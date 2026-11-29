@@ -41,7 +41,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['ctrl-yz', 'sportech-sneakers']);
 
   const categories = [
-    { id: 'all', label: 'الكل (9 قوالب حصرية)' },
+    { id: 'all', label: 'الكل (30 قالباً مميزاً)' },
     { id: 'streetwear_3d', label: '🔥 أوفر سايز 3D (CTRL YZ)', matchId: 'ctrl-yz' },
     { id: 'sports', label: '👟 كوتشيات ورياضة', matchId: 'sportech-sneakers' },
     { id: 'single_product', label: '⚡ صفحة هبوط منتج متخصص', matchId: 'cloudrunner-product' },
@@ -121,7 +121,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   سكتش أوردر
                 </span>
                 <span className="text-[10px] text-[#D9722B] font-bold font-mono">
-                  TEMPLATES SHOWCASE • 9 قوالب
+                  TEMPLATES SHOWCASE • 30 قالباً
                 </span>
               </div>
             </div>

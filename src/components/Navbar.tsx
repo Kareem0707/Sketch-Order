@@ -10,6 +10,9 @@ import {
   Store,
   Sun,
   Moon,
+  Copy,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
@@ -23,6 +26,7 @@ interface NavbarProps {
   onOpenTemplates: () => void;
   onOpenOwnerAdmin: () => void;
   onOpenMerchantPortal: () => void;
+  onOpenMySite?: () => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   isAdminAuthenticated?: boolean;
@@ -34,13 +38,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTemplates,
   onOpenOwnerAdmin,
   onOpenMerchantPortal,
+  onOpenMySite,
   isDarkMode,
   onToggleDarkMode,
   isAdminAuthenticated: propIsAdmin,
 }) => {
   const [soundOn, setSoundOn] = useState(getSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [hasActiveMerchantStore, setHasActiveMerchantStore] = useState<boolean>(true);
+  const [hasActiveMerchantStore, setHasActiveMerchantStore] = useState<boolean>(false);
+  const [mySiteSubdomain, setMySiteSubdomain] = useState<string | null>(null);
+  const [copiedMySite, setCopiedMySite] = useState<boolean>(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
 
   // Listen for admin auth updates and storage events
@@ -58,18 +65,49 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  // Check if any tenant store is activated
+  // My Site: show only when a logged-in client has a deployed store.
+  // NOTE: still localStorage for now; Phase 2 must load ownerId -> subdomain from Supabase so it works across devices.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('sketch_tenant_stores');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setHasActiveMerchantStore(Object.keys(parsed).length > 0);
+    const computeMySite = () => {
+      try {
+        const raw = localStorage.getItem('sketch_tenant_stores');
+        const parsed = raw ? JSON.parse(raw) : {};
+        const keys = Object.keys(parsed);
+        setHasActiveMerchantStore(keys.length > 0);
+        const logged = localStorage.getItem('sketch_logged_merchant');
+        const clean = (logged || '').replace(/\.sketchorder\.(com|store)$/, '').trim();
+        if (clean && parsed[clean]) { setMySiteSubdomain(clean); return; }
+        if (clean && keys.length > 0 && keys.includes(clean)) { setMySiteSubdomain(clean); return; }
+        // Fall back to the first active store only when a merchant is logged in.
+        if (logged && keys.length > 0) { setMySiteSubdomain(keys[0]); return; }
+        setMySiteSubdomain(null);
+      } catch {
+        setHasActiveMerchantStore(false);
+        setMySiteSubdomain(null);
       }
-    } catch {
-      setHasActiveMerchantStore(true);
-    }
+    };
+    computeMySite();
+    window.addEventListener('storage', computeMySite);
+    window.addEventListener('sketch_tenant_store_activated', computeMySite as any);
+    return () => {
+      window.removeEventListener('storage', computeMySite);
+      window.removeEventListener('sketch_tenant_store_activated', computeMySite as any);
+    };
   }, []);
+
+  const mySiteLink = mySiteSubdomain ? `https://{mySiteSubdomain}.sketchorder.store` : null;
+  const handleCopyMySiteLink = () => {
+    if (!mySiteLink) return;
+    try { navigator.clipboard.writeText(mySiteLink); } catch {}
+    playClick();
+    setCopiedMySite(true);
+    setTimeout(() => setCopiedMySite(false), 2500);
+  };
+  const handleOpenMySite = () => {
+    playClick();
+    if (onOpenMySite) { onOpenMySite(); return; }
+    if (mySiteLink) window.open(mySiteLink, '_blank');
+  };
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -173,6 +211,36 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
+            {/* My Site — persistent button, only when the logged-in client has a deployed store */}
+            {mySiteSubdomain && mySiteLink && (
+              <div className="hidden md:flex items-center gap-1">
+                <button
+                  onClick={handleOpenMySite}
+                  className="relative p-2 sm:px-3 sm:py-1.5 border-2 sketch-border-2 items-center gap-1.5 text-xs font-black transition-all bg-[#D9722B] text-white border-[#D9722B] hover:bg-[#C25E1D] flex"
+                  title="موقعي — افتح متجرك الخاص"
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  <span>موقعي</span>
+                </button>
+                <button
+                  onClick={handleCopyMySiteLink}
+                  className="p-2 border-2 sketch-border-2 flex items-center justify-center text-xs font-black bg-white dark:bg-zinc-900 border-[#0F0F0F] dark:border-zinc-700 text-[#D9722B]"
+                  title="نسخ لينك متجري"
+                  aria-label="نسخ لينك متجري"
+                >
+                  {copiedMySite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  onClick={() => window.open(mySiteLink, '_blank')}
+                  className="p-2 border-2 sketch-border-2 flex items-center justify-center text-xs font-black bg-white dark:bg-zinc-900 border-[#0F0F0F] dark:border-zinc-700 text-[#D9722B]"
+                  title="فتح متجري في تبويب جديد"
+                  aria-label="فتح متجري في تبويب جديد"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Owner Admin: Hidden from public, ONLY visible on devices authenticated via secret link */}
             {isAdminAuthenticated && (
               <button
@@ -261,6 +329,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
             }`}
           >
+            {mySiteSubdomain && mySiteLink && (
+              <button
+                onClick={() => { playClick(); setMobileMenuOpen(false); handleOpenMySite(); }}
+                className="w-full text-right p-3 text-xs font-black bg-[#D9722B] text-white flex items-center justify-between rounded-xl shadow-xs"
+              >
+                <span className="flex items-center gap-2"><Store className="w-4 h-4" /><span>موقعي — افتح متجري</span></span>
+                <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold" dir="ltr">{mySiteLink}</span>
+              </button>
+            )}
+
             <button
               onClick={() => {
                 playClick();
@@ -273,7 +351,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Grid className="w-4 h-4" />
                 <span>كتالوج قوالب المتاجر الحصرية</span>
               </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">9 قوالب</span>
+              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">30 قالباً</span>
             </button>
 
             <button

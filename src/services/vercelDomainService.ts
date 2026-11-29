@@ -1,54 +1,28 @@
 import type { LiveDnsCheckResult, VercelConfig, VercelDomainRecord } from '../types';
 
 const VERCEL_ANYCAST_IPS = ['76.76.21.21', '76.76.21.22', '76.76.21.98', '76.76.21.9'];
-const STORAGE_VERCEL_TOKEN = 'sketch_vercel_token';
-const STORAGE_VERCEL_PROJECT_ID = 'sketch_vercel_project_id';
-const STORAGE_VERCEL_TEAM_ID = 'sketch_vercel_team_id';
 
 /**
- * Retrieve Vercel API configuration from env or localStorage
+ * Retrieve Vercel API configuration from env only - Phase 2 server only
  */
+ // TODO Phase 2: Vercel credentials must live on the server only. Never store a Vercel token in the browser.
 export const getActiveVercelConfig = (): VercelConfig => {
   const envToken = (import.meta as any).env?.VITE_VERCEL_TOKEN;
   const envProjectId = (import.meta as any).env?.VITE_VERCEL_PROJECT_ID;
   const envTeamId = (import.meta as any).env?.VITE_VERCEL_TEAM_ID;
-
-  const savedToken = localStorage.getItem(STORAGE_VERCEL_TOKEN);
-  const savedProjectId = localStorage.getItem(STORAGE_VERCEL_PROJECT_ID);
-  const savedTeamId = localStorage.getItem(STORAGE_VERCEL_TEAM_ID);
-
   return {
-    token: (savedToken || envToken || '').trim(),
-    projectId: (savedProjectId || envProjectId || 'sketch-order').trim(),
-    teamId: (savedTeamId || envTeamId || '').trim() || undefined,
+    token: (envToken || '').trim(),
+    projectId: (envProjectId || 'sketch-order').trim(),
+    teamId: (envTeamId || '').trim() || undefined,
   };
 };
 
 /**
- * Save Vercel API configuration to localStorage
+ * Save Vercel API configuration - disabled, server only
  */
-export const saveVercelConfig = (config: VercelConfig): void => {
-  try {
-    if (config.token) {
-      localStorage.setItem(STORAGE_VERCEL_TOKEN, config.token.trim());
-    } else {
-      localStorage.removeItem(STORAGE_VERCEL_TOKEN);
-    }
-
-    if (config.projectId) {
-      localStorage.setItem(STORAGE_VERCEL_PROJECT_ID, config.projectId.trim());
-    } else {
-      localStorage.removeItem(STORAGE_VERCEL_PROJECT_ID);
-    }
-
-    if (config.teamId) {
-      localStorage.setItem(STORAGE_VERCEL_TEAM_ID, config.teamId.trim());
-    } else {
-      localStorage.removeItem(STORAGE_VERCEL_TEAM_ID);
-    }
-  } catch (err) {
-    console.error('Failed to save Vercel config:', err);
-  }
+ // TODO Phase 2: Do not save Vercel credentials in localStorage. Move Vercel calls to the server.
+export const saveVercelConfig = (_config: VercelConfig): void => {
+  console.warn('Saving Vercel config in the browser is disabled. Vercel API calls must move to the server in Phase 2.');
 };
 
 /**
@@ -179,231 +153,38 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
   }
 };
 
-/**
- * Helper to construct Vercel API URL with optional teamId
- */
-const getVercelApiUrl = (endpoint: string, teamId?: string): string => {
-  const base = `https://api.vercel.com${endpoint}`;
-  if (teamId) {
-    const separator = base.includes('?') ? '&' : '?';
-    return `${base}${separator}teamId=${encodeURIComponent(teamId)}`;
-  }
-  return base;
-};
+ // TODO Phase 2: Direct Vercel API calls from the browser are disabled. Use a server endpoint instead.
 
 /**
  * Test connection to Vercel API with project credentials
  */
-export const testVercelConnection = async (): Promise<{
-  success: boolean;
-  project?: any;
-  error?: string;
-}> => {
-  const config = getActiveVercelConfig();
-  if (!config.token || !config.projectId) {
-    return {
-      success: false,
-      error: 'يرجى إدخال Vercel Token و Project ID أولاً.',
-    };
-  }
-
-  try {
-    const url = getVercelApiUrl(`/v9/projects/${encodeURIComponent(config.projectId)}`, config.teamId);
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data.error?.message || `Vercel API returned status ${res.status}`,
-      };
-    }
-
-    return {
-      success: true,
-      project: data,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err?.message || 'فشل الاتصال بـ Vercel API.',
-    };
-  }
+export const testVercelConnection = async (): Promise<{ success: boolean; project?: any; error?: string }> => {
+  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
 };
 
 /**
  * Real Vercel API: Add custom domain to the Vercel project
  */
 export const addDomainToVercel = async (
-  domainRaw: string
-): Promise<{
-  success: boolean;
-  data?: VercelDomainRecord;
-  error?: string;
-}> => {
-  const config = getActiveVercelConfig();
-  const domain = domainRaw
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
-    .trim()
-    .toLowerCase();
-
-  if (!config.token || !config.projectId) {
-    return {
-      success: false,
-      error: 'Vercel Token أو Project ID غير مهيأ. يمكنك تهيئته في لوحة الإدارة أو ملف .env.',
-    };
-  }
-
-  try {
-    const url = getVercelApiUrl(
-      `/v10/projects/${encodeURIComponent(config.projectId)}/domains`,
-      config.teamId
-    );
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ name: domain }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data.error?.message || `تعذر إضافة الدومين إلى فيرسل (${res.status})`,
-      };
-    }
-
-    return {
-      success: true,
-      data,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err?.message || 'خطأ أثناء الاتصال بـ Vercel API.',
-    };
-  }
+  _domainRaw: string
+): Promise<{ success: boolean; data?: VercelDomainRecord; error?: string }> => {
+  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
 };
 
 /**
  * Real Vercel API: Verify custom domain on Vercel
  */
 export const verifyDomainOnVercel = async (
-  domainRaw: string
-): Promise<{
-  success: boolean;
-  verified?: boolean;
-  data?: any;
-  error?: string;
-}> => {
-  const config = getActiveVercelConfig();
-  const domain = domainRaw
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
-    .trim()
-    .toLowerCase();
-
-  if (!config.token || !config.projectId) {
-    return {
-      success: false,
-      error: 'بيانات Vercel API غير مكتملة.',
-    };
-  }
-
-  try {
-    const url = getVercelApiUrl(
-      `/v9/projects/${encodeURIComponent(config.projectId)}/domains/${encodeURIComponent(domain)}/verify`,
-      config.teamId
-    );
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data.error?.message || `فشل فحص توثيق الدومين على فيرسل (${res.status})`,
-      };
-    }
-
-    return {
-      success: true,
-      verified: data.verified,
-      data,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err?.message || 'خطأ في فحص توثيق الدومين على فيرسل.',
-    };
-  }
+  _domainRaw: string
+): Promise<{ success: boolean; verified?: boolean; data?: any; error?: string }> => {
+  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
 };
 
 /**
  * Real Vercel API: List all domains attached to this Vercel project
  */
-export const listVercelProjectDomains = async (): Promise<{
-  success: boolean;
-  domains?: VercelDomainRecord[];
-  error?: string;
-}> => {
-  const config = getActiveVercelConfig();
-  if (!config.token || !config.projectId) {
-    return {
-      success: false,
-      error: 'بيانات Vercel API غير مهيأة.',
-    };
-  }
-
-  try {
-    const url = getVercelApiUrl(
-      `/v9/projects/${encodeURIComponent(config.projectId)}/domains`,
-      config.teamId
-    );
-
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data.error?.message || 'تعذر جلب دومينات المشروع من فيرسل.',
-      };
-    }
-
-    return {
-      success: true,
-      domains: data.domains || [],
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err?.message || 'فشل الاتصال بـ Vercel.',
-    };
-  }
+export const listVercelProjectDomains = async (): Promise<{ success: boolean; domains?: VercelDomainRecord[]; error?: string }> => {
+  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
 };
 
 /**

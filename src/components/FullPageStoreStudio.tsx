@@ -193,6 +193,278 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
  description: 'الهوية الأصلية لسكتش أوردر: حبر أسود وظلال قاسية 0px بدون تدرجات وتميمة سكتش مان.',
  tag: 'الهوية الأصلية ',
  previewImage: 'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=600&auto=format&fit=crop&q=80',
+ }, {
+ id: 'glow-beauty',
+ name: 'جلو بيوتي للتجميل',
+ nameEn: 'Glow Beauty',
+ categoryBadge: 'تجميل وعناية',
+ themeStyle: 'editorial',
+ accentColor: '#E8A0B4',
+ bgPage: '#FFF7F5',
+ cardBg: '#FFFFFF',
+ description: 'واجهة تحريرية راقية للعناية بالبشرة، صورة وجه كبيرة على اليسار ونص على اليمين، أقسام روتين ومكونات وتقييمات.',
+ tag: 'تحريري راقٍ',
+ previewImage: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'brew-coffee',
+ name: 'برو كوفي للمحمصة',
+ nameEn: 'Brew Coffee Roasters',
+ categoryBadge: 'قهوة ومحمصة',
+ themeStyle: 'warm-dark',
+ accentColor: '#8B5E34',
+ bgPage: '#1F150E',
+ cardBg: '#2A1D12',
+ description: 'دافئ داكن للمحمصات، قائمة مشروبات أفقية، أقسام منيو واشتراك شهري وموقع المحمصة.',
+ tag: 'دافئ داكن',
+ previewImage: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'tech-gadgets',
+ name: 'تك جادجتس للإلكترونيات',
+ nameEn: 'Tech Gadgets',
+ categoryBadge: 'إلكترونيات وأدوات',
+ themeStyle: 'grid-dark',
+ accentColor: '#0F172A',
+ bgPage: '#0B1220',
+ cardBg: '#111827',
+ description: 'شبكة داكنة للإلكترونيات، منتج واحد كبير مع مواصفات جانبية، أقسام مقارنة وتوافق وضمان.',
+ tag: 'شبكة داكنة',
+ previewImage: 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'handmade-craft',
+ name: 'هاند ميد كرافت',
+ nameEn: 'Handmade Craft',
+ categoryBadge: 'هاندميد وحرف',
+ themeStyle: 'paper',
+ accentColor: '#92400E',
+ bgPage: '#FDF6EC',
+ cardBg: '#FFFFFF',
+ description: 'ورقي دافئ بخط يدوي، هيرو قصة الصانع، أقسام ورشة وطلب مخصص وخامات طبيعية.',
+ tag: 'ورقي يدوي',
+ previewImage: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'kids-toys',
+ name: 'كيدز تويز للألعاب',
+ nameEn: 'Kids Toys',
+ categoryBadge: 'ألعاب أطفال',
+ themeStyle: 'playful',
+ accentColor: '#F59E0B',
+ bgPage: '#FFF8E6',
+ cardBg: '#FFFFFF',
+ description: 'مرح بألوان دافئة وخط مستدير، هيرو شخصيات، أقسام حسب العمر وأمان وهدايا.',
+ tag: 'مرح وملون',
+ previewImage: 'https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'fit-supplements',
+ name: 'فيت للمكملات',
+ nameEn: 'Fit Supplements',
+ categoryBadge: 'مكملات ولياقة',
+ themeStyle: 'bold',
+ accentColor: '#16A34A',
+ bgPage: '#0A0A0A',
+ cardBg: '#18181B',
+ description: 'أسود وأخضر جريء، هيرو قبل/بعد، أقسام أهداف وجرعات ومدرب.',
+ tag: 'جريء رياضي',
+ previewImage: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'abaya-modest',
+ name: 'عباية مودست',
+ nameEn: 'Abaya Modest',
+ categoryBadge: 'ملابس محتشمة',
+ themeStyle: 'luxury',
+ accentColor: '#78716C',
+ bgPage: '#FAF7F2',
+ cardBg: '#FFFFFF',
+ description: 'هادئ فاخر للعبايات، هيرو موديل كامل، أقسام مقاسات وأقمشة وحجاب.',
+ tag: 'هادئ فاخر',
+ previewImage: 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'pet-store',
+ name: 'بيت ستور للحيوانات',
+ nameEn: 'Pet Store',
+ categoryBadge: 'حيوانات أليفة',
+ themeStyle: 'warm',
+ accentColor: '#EA580C',
+ bgPage: '#FFF7ED',
+ cardBg: '#FFFFFF',
+ description: 'مرح دافئ، هيرو صورة حيوان، أقسام طعام وألعاب وعيادة بيطرية.',
+ tag: 'مرح دافئ',
+ previewImage: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'bloom-flowers',
+ name: 'بلوم للورد',
+ nameEn: 'Bloom Flowers',
+ categoryBadge: 'ورد وهدايا',
+ themeStyle: 'romantic',
+ accentColor: '#DB2777',
+ bgPage: '#FFF5F7',
+ cardBg: '#FFFFFF',
+ description: 'رومانسي للورد، هيرو باقة كبيرة، أقسام مناسبات واشتراك أسبوعي وبطاقة إهداء.',
+ tag: 'رومانسي',
+ previewImage: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'book-stationery',
+ name: 'بوك ستور للكتب',
+ nameEn: 'Book Stationery',
+ categoryBadge: 'كتب وقرطاسية',
+ themeStyle: 'classic',
+ accentColor: '#44403C',
+ bgPage: '#FAF6EF',
+ cardBg: '#FFFFFF',
+ description: 'ورقي كلاسيكي، هيرو رف كتب، أقسام إصدارات ومؤلفون وقراءة.',
+ tag: 'كلاسيكي ورقي',
+ previewImage: 'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'mobile-accessories',
+ name: 'موبايل أكسسوارات',
+ nameEn: 'Mobile Accessories',
+ categoryBadge: 'إكسسوارات موبايل',
+ themeStyle: 'clean',
+ accentColor: '#0284C7',
+ bgPage: '#FFFFFF',
+ cardBg: '#FFFFFF',
+ description: 'نظيف أبيض، هيرو منتج على خلفية ملونة، أقسام جرابات وشواحن وخصم حزمة.',
+ tag: 'نظيف أبيض',
+ previewImage: 'https://images.unsplash.com/photo-1601593346740-925612772716?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'boho-decor',
+ name: 'بوهو ديكور',
+ nameEn: 'Boho Decor',
+ categoryBadge: 'ديكور بوهو',
+ themeStyle: 'earthy',
+ accentColor: '#A16207',
+ bgPage: '#FAF3E3',
+ cardBg: '#FFFFFF',
+ description: 'ترابي لغرف كاملة، هيرو غرفة، أقسام غرف وإلهام ومقاسات.',
+ tag: 'ترابي دافئ',
+ previewImage: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'fresh-grocery',
+ name: 'فريش جروسري',
+ nameEn: 'Fresh Grocery',
+ categoryBadge: 'خضار وفاكهة',
+ themeStyle: 'fresh',
+ accentColor: '#15803D',
+ bgPage: '#F0FDF4',
+ cardBg: '#FFFFFF',
+ description: 'أخضر وأبيض طازج، هيرو سلة، أقسام موسمي وتوصيل اليوم ووصفات.',
+ tag: 'طازج أخضر',
+ previewImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'men-fashion',
+ name: 'رجالي كلاسيك',
+ nameEn: 'Men Fashion',
+ categoryBadge: 'ملابس رجالي',
+ themeStyle: 'tailored',
+ accentColor: '#1E3A5F',
+ bgPage: '#F8FAFC',
+ cardBg: '#FFFFFF',
+ description: 'مخيّط أنيق للرجالي، هيرو بدلة كاملة، أقسام بدل وقمصان وإكسسوارات رجالي.',
+ tag: 'مخيّط أنيق',
+ previewImage: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'women-fashion',
+ name: 'نسائي أنيق',
+ nameEn: 'Women Fashion',
+ categoryBadge: 'ملابس نسائي',
+ themeStyle: 'chic',
+ accentColor: '#9D174D',
+ bgPage: '#FFF9FA',
+ cardBg: '#FFFFFF',
+ description: 'شيك نسائي، هيرو إطلالة كاملة، أقسام فساتين وبلوزات وأحذية نسائي.',
+ tag: 'شيك نسائي',
+ previewImage: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'formal-shoes',
+ name: 'أحذية رسمية',
+ nameEn: 'Formal Shoes',
+ categoryBadge: 'أحذية رسمية',
+ themeStyle: 'polished',
+ accentColor: '#292524',
+ bgPage: '#FAFAF9',
+ cardBg: '#FFFFFF',
+ description: 'لامع رسمي، هيرو حذاء جلد على خلفية داكنة، أقسام جلد ومقاسات وعناية.',
+ tag: 'رسمي لامع',
+ previewImage: 'https://images.unsplash.com/photo-1614252369475-531eba835eb1?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'luxury-watches',
+ name: 'ساعات فاخرة',
+ nameEn: 'Luxury Watches',
+ categoryBadge: 'ساعات فاخرة',
+ themeStyle: 'luxury-dark',
+ accentColor: '#B45309',
+ bgPage: '#0C0A09',
+ cardBg: '#1C1917',
+ description: 'داكن فاخر للساعات، هيرو ساعة ماكرو، أقسام حركة وضمان وشهادة أصالة.',
+ tag: 'فاخر داكن',
+ previewImage: 'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'smart-watches',
+ name: 'ساعات ذكية',
+ nameEn: 'Smart Watches',
+ categoryBadge: 'ساعات ذكية',
+ themeStyle: 'tech',
+ accentColor: '#0369A1',
+ bgPage: '#F0F9FF',
+ cardBg: '#FFFFFF',
+ description: 'تقني نظيف، هيرو ساعة مع شاشة حية، أقسام تتبع صحي وبطارية وتوافق.',
+ tag: 'تقني نظيف',
+ previewImage: 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'phones-store',
+ name: 'فون ستور',
+ nameEn: 'Phones Store',
+ categoryBadge: 'موبايلات',
+ themeStyle: 'showcase',
+ accentColor: '#111827',
+ bgPage: '#FFFFFF',
+ cardBg: '#FFFFFF',
+ description: 'عرض منتج واحد كبير للموبايلات، مواصفات جانبية، أقسام كاميرا وبطارية وعروض تقسيط.',
+ tag: 'عرض منتج',
+ previewImage: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'laptops-store',
+ name: 'لابتوب ستور',
+ nameEn: 'Laptops Store',
+ categoryBadge: 'لابتوبات',
+ themeStyle: 'pro',
+ accentColor: '#334155',
+ bgPage: '#F1F5F9',
+ cardBg: '#FFFFFF',
+ description: 'احترافي للابتوبات، هيرو جهاز مفتوح، أقسام معالج وذاكرة وضمان واستخدامات.',
+ tag: 'احترافي',
+ previewImage: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&auto=format&fit=crop&q=80',
+ },
+ {
+ id: 'gemini-subs',
+ name: 'اشتراكات تقنية',
+ nameEn: 'Tech Subscriptions',
+ categoryBadge: 'اشتراكات تقنية',
+ themeStyle: 'subscription',
+ accentColor: '#7C3AED',
+ bgPage: '#F5F3FF',
+ cardBg: '#FFFFFF',
+ description: 'اشتراكات Gemini و ChatGPT وبث وبرامج: باقات شهرية وسنوية، جدول مقارنة، تفعيل فوري بعد الدفع.',
+ tag: 'باقات اشتراك',
+ previewImage: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=600&auto=format&fit=crop&q=80',
  },
 ];
 
@@ -200,7 +472,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
 // REALISTIC PRODUCTS DATASETS
 // -------------------------------------------------------------
 
-export const DEFAULT_PRODUCTS_MAP: Record<TemplateId, CustomProduct[]> = {
+export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]> = {
  'sportech-sneakers': [
  {
  id: 'sp-1',
@@ -540,7 +812,7 @@ export const DEFAULT_PRODUCTS_MAP: Record<TemplateId, CustomProduct[]> = {
  ],
 };
 
-export const DEFAULT_TAGLINES_MAP: Record<TemplateId, string> = {
+export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
   'sportech-sneakers': 'المتجر الأول في مصر للكوتشيات والمستلزمات الرياضية الأصلية',
   'cloudrunner-product': 'حذاء الجري فائق الخفة والممتص للصدمات لتجربة مشي وركض استثنائية',
   'dinereserve-food': 'تجربة طعام فاخرة في قلب القاهرة مع حجوزات طاولات فورية وقائمة استثنائية',
@@ -552,7 +824,7 @@ export const DEFAULT_TAGLINES_MAP: Record<TemplateId, string> = {
   'sketch-comic': 'تصميم ورقي مصري مميز مستوحى من فن الكوميكس والرسومات اليدوية',
 };
 
-export const TEMPLATE_NAMES_MAP: Record<TemplateId, string> = {
+export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string> = {
   'sportech-sneakers': 'سبورتك إيجيبت (SPORTECH)',
   'cloudrunner-product': 'نايكي ستور • Cloud Runner 2',
   'dinereserve-food': 'داين ريزيرف • DineReserve',
@@ -564,7 +836,7 @@ export const TEMPLATE_NAMES_MAP: Record<TemplateId, string> = {
   'sketch-comic': 'سكتش أوردر كوميكس (Hand-Drawn)',
 };
 
-export const TEMPLATE_TAGLINES_MAP: Record<TemplateId, string> = {
+export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
   'sportech-sneakers': 'المتجر الأول في مصر للكوتشيات والمستلزمات الرياضية الأصلية',
   'cloudrunner-product': 'حذاء ركض محبوك بتقنية استجابة فورية وخفة لا مثيل لها',
   'dinereserve-food': 'تجربة طعام فاخرة وحجز طاولات VIP في أرقى مطاعم العاصمة',
@@ -576,7 +848,7 @@ export const TEMPLATE_TAGLINES_MAP: Record<TemplateId, string> = {
   'sketch-comic': 'هوية مرسومة يدوياً بالحبر الأسود للمتاجر الإبداعية والمميزة',
 };
 
-export const TEMPLATE_NICHES_MAP: Record<TemplateId, CustomStoreConfig['niche']> = {
+export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['niche']> = {
   'sportech-sneakers': 'sneakers',
   'cloudrunner-product': 'sneakers',
   'dinereserve-food': 'food',
@@ -588,7 +860,7 @@ export const TEMPLATE_NICHES_MAP: Record<TemplateId, CustomStoreConfig['niche']>
   'sketch-comic': 'handmade',
 };
 
-export const TEMPLATE_DOMAINS_MAP: Record<TemplateId, string> = {
+export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string> = {
   'sportech-sneakers': 'sportech-eg.store',
   'cloudrunner-product': 'cloudrunner-nike.eg',
   'dinereserve-food': 'dinereserve.com',
@@ -613,7 +885,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     niche: TEMPLATE_NICHES_MAP[tmplId] || 'sneakers',
     templateId: tmplId,
     accentColor: meta.accentColor,
-    customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `${tmplId}.sketchorder.com`,
+    customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `${tmplId}.sketchorder.store`,
     currency: 'ج.م',
     whatsappNumber: '01012345678',
     governorate: 'القاهرة والجيزة',
@@ -632,7 +904,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
   };
 };
 
-export const DEFAULT_CATEGORIES_MAP: Record<TemplateId, string[]> = {
+export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]> = {
  'sportech-sneakers': ['الكل', 'سنيكرز', 'كرة قدم', 'كرة سلة', 'جيم وتدريب', 'قمصان'],
  'cloudrunner-product': ['الكل', 'كوتشيات ركض', 'ملابس ركض', 'إكسسوارات'],
  'dinereserve-food': ['الكل', 'ستيك هاوس', 'سوشي', 'إيطالي', 'كافيه وحلويات'],
@@ -776,7 +1048,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       niche: TEMPLATE_NICHES_MAP[tmplId] || 'sneakers',
       templateId: tmplId,
       accentColor: meta.accentColor,
-      customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `${tmplId}.sketchorder.com`,
+      customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `${tmplId}.sketchorder.store`,
       currency: 'ج.م',
       whatsappNumber: '01012345678',
       governorate: 'القاهرة والجيزة',
@@ -1302,8 +1574,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <span className="text-[#D9722B] font-bold">https://</span>
               <input
                 type="text"
-                value={storeConfig.customDomain.replace('.sketchorder.com', '')}
-                onChange={(e) => setStoreConfig((prev) => ({ ...prev, customDomain: `${e.target.value}.sketchorder.com` }))}
+                value={storeConfig.customDomain.replace('.sketchorder.store', '').replace('.sketchorder.store', '')}
+                onChange={(e) => setStoreConfig((prev) => ({ ...prev, customDomain: `${e.target.value}.sketchorder.store` }))}
                 className="bg-transparent text-white font-bold outline-none flex-1 font-mono"
               />
               <span className="text-slate-500 font-bold">.store</span>
@@ -1342,6 +1614,38 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* 4. Store Images — ImageField pattern (logo / hero / banner). Upload, preview, replace, remove.
+            NOTE: image references are stored in storeConfig.images for now; persistent storage must move
+            to a database + Supabase Storage in the next phase, not localStorage. Max 2MB per image. */}
+        <div className="space-y-2.5 sketch-border-1 border-2 border-slate-700 bg-slate-900/80 p-3 shadow-[-2px_2px_0px_#000]">
+          <label className="font-heading font-black text-xs text-white block">صور المتجر — غيّر كل الصور:</label>
+          {(['logo', 'hero', 'banner'] as const).map((key) => {
+            const label = key === 'logo' ? 'اللوجو' : key === 'hero' ? 'صورة الهيرو' : 'البانر';
+            const value = storeConfig.images?.[key] || '';
+            return (
+              <div key={key} className="space-y-1">
+                <span className="text-[10px] text-slate-400 font-bold block">{label}:</span>
+                <div className="flex items-center gap-2">
+                  {value ? (<img src={value} alt={label} className="w-12 h-12 object-cover rounded-lg border border-slate-600" />) : (<span className="w-12 h-12 rounded-lg border border-dashed border-slate-600 flex items-center justify-center text-[10px] text-slate-500">بدون صورة</span>)}
+                  <label className="flex-1 text-center p-2 rounded-xl bg-slate-950 border-2 border-slate-700 text-white text-[11px] font-bold cursor-pointer hover:border-[#D9722B]">
+                    رفع / استبدال
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                      const file = e.target.files?.[0]; if (!file) return;
+                      if (file.size > 2 * 1024 * 1024) { alert('حجم الصورة أكبر من 2MB'); return; }
+                      const reader = new FileReader();
+                      reader.onloadend = () => { setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), [key]: reader.result as string } })); };
+                      reader.readAsDataURL(file);
+                    }} />
+                  </label>
+                  {value ? (<button type="button" onClick={() => setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), [key]: undefined } }))} className="p-2 rounded-xl border border-red-500/50 text-red-400 text-[11px] font-bold">حذف</button>) : null}
+                </div>
+                <input type="url" value={value} placeholder="أو الصق رابط صورة" onChange={(e) => setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), [key]: e.target.value } }))} className="w-full p-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-[11px] font-mono" dir="ltr" />
+              </div>
+            );
+          })}
+          <p className="text-[10px] text-slate-400 font-bold">حد أقصى 2MB للصورة. الحفظ الدائم في قاعدة البيانات في المرحلة 2، مش localStorage.</p>
         </div>
 
         {/* Direct Action Card */}
@@ -1408,7 +1712,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
  </div>
  <div className="flex-1 max-w-md mx-auto flex items-center justify-center gap-2 bg-slate-950 px-4 py-1 rounded-full border border-slate-800 text-xs font-mono text-slate-300" dir="ltr">
  <span className="text-zinc-400"> https://</span>
- <span>{storeConfig.customDomain || 'mybrand.sketchorder.com'}</span>
+ <span>{storeConfig.customDomain || 'mybrand.sketchorder.store'}</span>
  </div>
  <div className="text-[11px] text-zinc-400 font-bold hidden sm:block font-mono">
  DESKTOP VIEW (100%)

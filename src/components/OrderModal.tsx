@@ -85,6 +85,12 @@ const PLAN_INFO = {
  },
 };
 
+// InstaPay only — Kareem's business number, given explicitly on 2026-11-29.
+const INSTAPAY_NUMBER = '01116610361';
+const INSTAPAY_LINK = 'https://www.instapay.eg/';
+// Receipt preview only in browser, max 2MB. Do NOT persist large base64 in localStorage; upload to storage in Phase 2.
+const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
+
 export const OrderModal: React.FC<OrderModalProps> = ({
  isOpen,
  onClose,
@@ -202,9 +208,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
  const [stampDate, setStampDate] = useState<string>('');
  const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
+ const [receiptFileName, setReceiptFileName] = useState<string>('');
+ const [receiptError, setReceiptError] = useState<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  const [generatedOrderId, setGeneratedOrderId] = useState<string>('');
- const [copiedField, setCopiedField] = useState<'instapay' | 'vodafone' | null>(null);
+ const [copiedField, setCopiedField] = useState<'instapay' | null>(null);
  const [stepErrors, setStepErrors] = useState<{ [key: string]: string }>({});
 
  useEffect(() => {
@@ -239,7 +247,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  : formData.storeName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'mybrand';
 
  // Copy helper with feedback
- const handleCopyText = (text: string, type: 'instapay' | 'vodafone') => {
+ const handleCopyText = (text: string, type: 'instapay') => {
  navigator.clipboard.writeText(text);
  playCashSound();
  setCopiedField(type);
@@ -248,16 +256,20 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  }, 2500);
  };
 
- const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+ // Receipt is REQUIRED. Preview only in browser, max 2MB. Upload to storage in Phase 2; never persist large base64 in localStorage.
+const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  const file = e.target.files?.[0];
- if (file) {
+ if (!file) return;
+ if (!file.type.startsWith('image/')) { setReceiptError('ارفع صورة فقط (PNG أو JPG).'); return; }
+ if (file.size > RECEIPT_MAX_BYTES) { setReceiptError('حجم الصورة أكبر من 2MB — صغّر الصورة وحاول تاني.'); return; }
+ setReceiptError('');
+ setReceiptFileName(file.name);
  const reader = new FileReader();
  reader.onloadend = () => {
  setReceiptBase64(reader.result as string);
  playClick();
  };
  reader.readAsDataURL(file);
- }
  };
 
  // Step 1 Validation
@@ -314,12 +326,17 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  const handleSubmit = (e: React.FormEvent) => {
  e.preventDefault();
+ if (!receiptBase64) {
+ setStepErrors({ receipt: 'صورة التحويل إجبارية — ارفع سكرين شوت التحويل من إنستاباي قبل إرسال الطلب' });
+ return;
+ }
  playStampSlam();
 
  const orderId = `SK-${Math.floor(1000 + Math.random() * 9000)}`;
  setGeneratedOrderId(orderId);
 
- const fullSubdomain = `${cleanSubdomain}.sketchorder.com`;
+ const fullSubdomain = cleanSubdomain;
+ const storeLink = `https://{cleanSubdomain}.sketchorder.store`;
 
  // Save order in localStorage so it appears in the Owner Admin Dashboard
  const newOrder: ClientOrderRequest = {
@@ -336,12 +353,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  amount: currentPlan.price,
  templateId: initialStoreConfig ? initialStoreConfig.templateId : 'sportech-sneakers',
  templateName: initialStoreConfig ? initialStoreConfig.storeName : 'سبورتك الرياضي',
- paymentMethod: formData.paymentMethod.includes('إنستاباي')
- ? 'instapay'
- : formData.paymentMethod.includes('فودافون')
- ? 'vodafone_cash'
- : 'card',
- receiptImageUrl: receiptBase64 || undefined,
+ paymentMethod: 'instapay', // InstaPay only
+ receiptImageUrl: receiptBase64 || undefined, // Preview reference only (max 2MB). Phase 2: upload to Supabase Storage and store the URL.
+    receiptImageName: receiptFileName || undefined,
+    receiptUploadedAt: new Date().toISOString(),
  notes: formData.notes,
  status: 'pending_review',
  };
@@ -375,9 +390,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  const handleSendToWhatsApp = () => {
  playClick();
- const domainPart = `\n- الساب دومين المطلوب: ${cleanSubdomain}.sketchorder.com`;
+ const domainPart = `\n- لينك المتجر المطلوب: https://{cleanSubdomain}.sketchorder.store`;
  const templatePart = initialStoreConfig ? `\n- التيمبليت المختار: ${initialStoreConfig.templateId}` : '';
- const receiptPart = receiptBase64 ? '\n- سكرين شوت التحويل: تم إرفاقها ومحفوظة بالسيستم ✓' : '';
+ const receiptPart = receiptBase64 ? '
+- سكرين شوت التحويل: مرفق (اسم الملف: ${receiptFileName || '—'}) — يُراجع في لوحة الأدمن قبل التفعيل' : '';
  const emailPart = formData.customerEmail
    ? `\n- البريد الإلكتروني الموثق (Google): ${formData.customerEmail} ${formData.isGoogleVerified ? '✓' : ''}`
    : '';
@@ -395,7 +411,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 يرجى مراجعة التحويل وتفعيل المتجر فوراً!`;
 
  const encoded = encodeURIComponent(message);
- window.open(`https://wa.me/201000000000?text=${encoded}`, '_blank');
+ window.open(`https://wa.me/TODO_REPLACE_WITH_REAL_WHATSAPP_NUMBER?text=${encoded}`, '_blank');
  };
 
  return (
@@ -661,7 +677,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  className="w-full p-2.5 text-xs font-bold font-mono border-2 border-r-0 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
  />
  <span className="p-2.5 bg-neutral-100 dark:bg-slate-800 border-2 border-[#0F0F0F] dark:border-slate-700 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
- .sketchorder.com
+ .sketchorder.store
  </span>
  </div>
 
@@ -672,7 +688,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  <span>مبروك! الدومين ده متاح حالياً ✓</span>
  </div>
  <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
- {cleanSubdomain}.sketchorder.com
+ {cleanSubdomain}.sketchorder.store
  </span>
  </div>
  </div>
@@ -975,7 +991,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
              اسم المتجر: <strong>{formData.storeName || "متجري الجديد"}</strong>
            </span>
            <span className="font-mono text-[11px] text-[#D9722B] font-bold" dir="ltr">
-             https://{cleanSubdomain}.sketchorder.com
+             https://{cleanSubdomain}.sketchorder.store
            </span>
          </div>
        </div>
@@ -986,15 +1002,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">
  اختر طريقة الدفع المناسبة لك:
  </label>
- <select
- value={formData.paymentMethod}
- onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
- className="w-full p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-2 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white focus:outline-hidden"
- >
- <option value="إنستاباي (InstaPay)"> إنستاباي (InstaPay) - تحويل فوري لحظي</option>
- <option value="محفظة فودافون كاش"> محفظة فودافون كاش / أورنج كاش</option>
- <option value="كروت بنكية وفيزا وميزة"> بطاقة بنكية / فيزا / ميزة</option>
- </select>
+ <div className="w-full p-3 text-sm font-black border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-2 bg-emerald-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between">
+ <span>إنستاباي (InstaPay) — تحويل فوري لحظي</span>
+ <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">طريقة الدفع الوحيدة</span>
+ </div>
  </div>
 
  {/* 1-Click Copy Accounts Box */}
@@ -1006,15 +1017,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  {/* InstaPay Copy Row */}
  <div className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 border border-[#0F0F0F]/30 dark:border-slate-700 rounded-xl">
  <div className="text-right">
- <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400"> عنوان إنستاباي (InstaPay IPA):</div>
+ <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400"> رقم إنستاباي للتحويل:</div>
  <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]">
- kareem07@instapay
+ 01116610361
  </div>
  </div>
 
  <button
  type="button"
- onClick={() => handleCopyText('kareem07@instapay', 'instapay')}
+ onClick={() => handleCopyText('01116610361', 'instapay')}
  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
  copiedField === 'instapay'
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white'
@@ -1035,44 +1046,21 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  </button>
  </div>
 
- {/* Vodafone Cash Copy Row */}
- <div className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 border border-[#0F0F0F]/30 dark:border-slate-700 rounded-xl">
- <div className="text-right">
- <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400"> رقم فودافون كاش:</div>
- <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
- 01023456789
- </div>
- </div>
+ <a href={INSTAPAY_LINK} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 p-2.5 bg-[#6C2BD9] text-white rounded-xl text-xs font-black hover:opacity-90">
+ <ExternalLink className="w-4 h-4" />
+ <span>افتح تطبيق / موقع إنستاباي وحوّل على 01116610361</span>
+ </a>
 
- <button
- type="button"
- onClick={() => handleCopyText('01023456789', 'vodafone')}
- className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
- copiedField === 'vodafone'
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white'
- : 'bg-zinc-100 dark:bg-zinc-800/60 text-[#D9722B] dark:text-[#E88B4D] border border-zinc-200 dark:border-[#D9722B] hover:bg-zinc-200 dark:hover:bg-zinc-700'
- }`}
- >
- {copiedField === 'vodafone' ? (
- <>
- <Check className="w-3.5 h-3.5" />
- <span>تم النسخ ✓</span>
- </>
- ) : (
- <>
- <Copy className="w-3.5 h-3.5" />
- <span>نسخ بضغطة واحدة</span>
- </>
- )}
- </button>
  </div>
  </div>
 
  {/* Receipt Upload Box */}
  <div>
  <label className="block text-xs font-black mb-1.5 text-slate-900 dark:text-slate-200">
- إرفاق إيصال التحويل (لتسريع اعتماد وتفعيل المتجر):
+ إرفاق صورة التحويل من إنستاباي (إجباري — لن يُرسل الطلب بدونها):
  </label>
+ {receiptError ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{receiptError}</div>) : null}
+ {stepErrors.receipt ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{stepErrors.receipt}</div>) : null}
  {receiptBase64 ? (
  <div className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-900 border-2 border-[#D9722B] dark:border-[#D9722B]/60 dark:border-[#D9722B] rounded-xl shadow-xs">
  <div className="flex items-center gap-2.5">
@@ -1095,7 +1083,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  ) : (
  <label className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-[#0F0F0F] dark:border-slate-700 sketch-border-tag bg-white dark:bg-slate-900 hover:bg-neutral-50 dark:hover:bg-slate-800 cursor-pointer text-xs font-black transition-colors">
  <Upload className="w-4 h-4 text-[#0F0F0F] dark:text-slate-200" />
- <span>اضغط هنا لرفع سكرين شوت التحويل (PNG / JPG) </span>
+ <span>اضغط هنا لرفع سكرين شوت التحويل (PNG / JPG — حد أقصى 2MB) </span>
  <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" />
  </label>
  )}
@@ -1180,7 +1168,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  التاريخ: {stampDate} • {currentPlan.name} • {currentPlan.priceDisplay}
  </div>
  <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B]" dir="ltr">
- https://{cleanSubdomain}.sketchorder.com
+ https://{cleanSubdomain}.sketchorder.store
  </div>
  {formData.customerEmail && (
    <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex items-center justify-center gap-1.5" dir="ltr">

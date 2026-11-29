@@ -15,7 +15,6 @@ interface SecretAdminGateModalProps {
 }
 
 const STORAGE_ADMIN_AUTH = 'sketch_admin_authenticated';
-const STORAGE_ADMIN_PWD = 'sketch_admin_master_password';
 const STORAGE_ADMIN_EMAIL = 'sketch_admin_email';
 
 export const AUTHORIZED_OWNER_EMAIL = 'kelshafie8743@gmail.com';
@@ -60,16 +59,15 @@ export const setDeviceAdminAuthenticated = (auth: boolean): void => {
   } catch {}
 };
 
+ // TODO Phase 2: Master-password login must be verified server-side. Do not store passwords in localStorage.
 export const getAdminMasterPassword = (): string => {
   const envPwd = (import.meta as any).env?.VITE_ADMIN_MASTER_PASSWORD;
-  const saved = localStorage.getItem(STORAGE_ADMIN_PWD);
-  return (saved || envPwd || 'admin2026').trim();
+  return (envPwd || '').trim();
 };
 
-export const setAdminMasterPassword = (newPwd: string): void => {
-  try {
-    localStorage.setItem(STORAGE_ADMIN_PWD, newPwd.trim());
-  } catch {}
+ // TODO Phase 2: Do not store admin passwords in the browser. Set a new admin password server-side only.
+export const setAdminMasterPassword = (_newPwd: string): void => {
+  console.warn('Admin password change is disabled in the browser. Use server-side admin setup in Phase 2.');
 };
 
 export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
@@ -145,11 +143,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
 
     const currentExpected = getAdminMasterPassword();
 
-    if (
-      password.trim() === currentExpected ||
-      password.trim() === 'sketch2026admin' ||
-      password.trim() === 'admin2026'
-    ) {
+    if (currentExpected && password.trim() === currentExpected) {
       playCashSound();
       setIsSuccess(true);
       setSuccessUser(`مدير المنصة (Master Password)`);
@@ -301,7 +295,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 <div>
                   <label className="block text-xs font-black mb-1.5 flex items-center justify-between">
                     <span>كلمة مرور الإدارة الرئيسية:</span>
-                    <span className="text-[10px] text-zinc-400 font-normal">الافتراضية: admin2026</span>
+                    <span className="text-[10px] text-zinc-400 font-normal">TODO: set a new admin password server-side in Phase 2</span>
                   </label>
                   <div className="relative">
                     <input

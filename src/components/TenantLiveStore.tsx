@@ -34,6 +34,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onBackToHome,
 }) => {
  const [store, setStore] = useState<TenantStoreAccount | null>(null);
+ const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
  const [searchQuery, setSearchQuery] = useState<string>('');
  const [cart, setCart] = useState<CartItem[]>([]);
@@ -68,62 +69,26 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  console.error(e);
  }
 
- // Fallback if not found - dynamic per template/subdomain
-    const validTmplId: TemplateId = (subdomain in DEFAULT_PRODUCTS_MAP ? subdomain : 'sportech-sneakers') as TemplateId;
-    const tmplMetaMap: Record<TemplateId, { name: string; tagline: string; niche: any }> = {
-      'sportech-sneakers': { name: 'سبورتك إيجيبت (SPORTECH)', tagline: 'المتجر الأول في مصر للكوتشيات والمستلزمات الرياضية الأصلية', niche: 'sneakers' },
-      'cloudrunner-product': { name: 'نايكي ستور • Cloud Runner 2', tagline: 'حذاء ركض محبوك بتقنية استجابة فورية وخفة لا مثيل لها', niche: 'sneakers' },
-      'dinereserve-food': { name: 'داين ريزيرف • DineReserve', tagline: 'تجربة طعام فاخرة وحجز طاولات VIP في أرقى مطاعم العاصمة', niche: 'food' },
-      'fasco-fashion': { name: 'فاسكو ستريت وير (FASCO)', tagline: 'كولكشن ستريت وير وأوفر سايز شبابي مستوحى من أحدث صيحات الموضة', niche: 'streetwear' },
-      'burger-club': { name: 'برجر كلوب (Burger Club & Fries)', tagline: 'ألذ برجر سماش باللحم البقري الطازج والبطاطس المقرمشة بالجبنة', niche: 'food' },
-      'panto-minimal': { name: 'بانتو للأثاث الاسكندنافي (Panto)', tagline: 'أثاث وديكور اسكندنافي عصري يضفي الدفء والأناقة على منزلك', niche: 'furniture' },
-      'velvety-jewelry': { name: 'فيلفيتي للعطور والمجوهرات (Velvety)', tagline: 'عطور شرقية فاخرة ومجوهرات ذهبية مصممة لتبرز جمالك', niche: 'beauty' },
-      'ctrl-yz': { name: 'كنترول واي زد (CTRL YZ • 3D Streetwear)', tagline: 'WEAR YOUR IDEA • أزياء أوفر سايز فاخرة مع طباعة 3D مجسمة', niche: 'streetwear' },
-      'sketch-comic': { name: 'سكتش أوردر كوميكس (Hand-Drawn)', tagline: 'هوية مرسومة يدوياً بالحبر الأسود للمتاجر الإبداعية والمميزة', niche: 'handmade' },
-    };
-    const tmplMeta = tmplMetaMap[validTmplId] || { name: `${subdomain.toUpperCase()} Store`, tagline: 'تسوق أفضل المنتجات العصرية بأعلى جودة وضمان حقيقي', niche: 'sneakers' };
-
-    const prods = DEFAULT_PRODUCTS_MAP[validTmplId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'];
-    const cats = DEFAULT_CATEGORIES_MAP[validTmplId] || ['الكل'];
-
-    const fallbackStore: TenantStoreAccount = {
-      tenantId: `tenant_${subdomain}`,
-      subdomain,
-      brandName: tmplMeta.name,
-      ownerName: 'المدير',
-      ownerPhone: '01012345678',
-      planTier: 'pro',
-      status: 'active',
-      templateId: validTmplId,
-      createdAt: new Date().toISOString(),
-      salesTotal: 0,
-      ordersCount: 0,
-      storeConfig: {
-        storeName: tmplMeta.name,
-        tagline: tmplMeta.tagline,
-        niche: tmplMeta.niche,
-        templateId: validTmplId,
-        accentColor: '#D9722B',
-        customDomain: `${subdomain}.sketchorder.com`,
-        currency: 'ج.م',
-        whatsappNumber: '01012345678',
-        governorate: 'القاهرة',
-        sections: {
-          heroBanner: true,
-          categoriesBar: true,
-          sizeGuide: true,
-          bestSellers: true,
-          flashSale: true,
-          reviewsSection: true,
-          instantWhatsappCart: true,
-          analyticsDashboard: true,
-        },
-        categories: cats,
-        products: prods,
-      },
-    };
-    setStore(fallbackStore);
+ // Store not found: do NOT build a fake default store. Show a clear not-found state.
+    setStoreNotFound(true);
+    setStore(null);
+    return;
  }, [subdomain]);
+
+ if (storeNotFound) {
+ return (
+ <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
+ <div className="text-center space-y-4 max-w-md">
+ <p className="text-5xl font-black">المتجر غير موجود</p>
+ <p className="font-bold text-slate-300">اللينك {`https://{subdomain}.sketchorder.store`} لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.</p>
+ <div className="flex items-center justify-center gap-2">
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black text-xs">الرجوع للرئيسية</button>
+ <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">تصفح القوالب</button>
+ </div>
+ </div>
+ </div>
+ );
+ }
 
  if (!store) {
  return (
@@ -254,7 +219,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
             <span className="w-2 h-2 rounded-full bg-[#38BDF8] animate-ping"></span>
             <span className="font-bold">المتجر المباشر الحقيقي للزبائن (CTRL YZ):</span>
             <span className="font-mono text-[#38BDF8] font-black">
-              https://{subdomain}.sketchorder.com
+              https://{subdomain}.sketchorder.store
             </span>
           </div>
           <button
@@ -364,7 +329,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <span className="w-2 h-2 rounded-full bg-[#D9722B] animate-ping"></span>
  <span className="font-bold">أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:</span>
  <span className="font-mono text-zinc-400 font-black">
- https://{subdomain}.sketchorder.com
+ https://{subdomain}.sketchorder.store
  </span>
  </div>
 

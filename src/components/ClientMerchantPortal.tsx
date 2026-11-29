@@ -113,7 +113,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  niche: 'sneakers',
  templateId: 'sportech-sneakers',
  accentColor: '#52525B',
- customDomain: 'sportech.sketchorder.com',
+ customDomain: 'sportech.sketchorder.store',
  currency: 'ج.م',
  whatsappNumber: '01012345678',
  governorate: 'القاهرة',
@@ -240,7 +240,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const handleLogin = (subdomainToLogin: string) => {
  playClick();
  setLoginError(null);
- const subClean = subdomainToLogin.trim().toLowerCase().replace('.sketchorder.com', '');
+ const subClean = subdomainToLogin.trim().toLowerCase().replace('.sketchorder.store', '');
  const store = allStores[subClean];
  if (store) {
  setActiveSubdomain(subClean);
@@ -347,9 +347,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const actualLiveDomain = currentStore?.storeConfig?.customDomain && !currentStore.storeConfig.customDomain.includes('sketchorder.com')
+  const actualLiveDomain = currentStore?.storeConfig?.customDomain && !currentStore.storeConfig.customDomain.includes('sketchorder.')
     ? currentStore.storeConfig.customDomain
-    : `${currentStore?.subdomain || 'sportech'}.store`;
+    : `${currentStore?.subdomain || 'sportech'}.sketchorder.store`;
 
   const handleCopyActualDomain = () => {
     playClick();
@@ -530,7 +530,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  />
  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono opacity-50 pointer-events-none">
- .sketchorder.com
+ .sketchorder.store
  </span>
  </div>
  </div>
@@ -1203,14 +1203,27 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">رابط صورة المنتج (Image URL):</label>
+ <label className="block font-bold mb-1">صورة المنتج — ارفع صورة أو الصق رابطاً:</label>
+ {newProductImage ? (<img src={newProductImage} alt="معاينة المنتج" className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
+ <label className="w-full p-2.5 rounded-xl border border-dashed border-inherit/40 bg-inherit font-bold text-center block cursor-pointer mb-2">
+ رفع صورة المنتج (حد أقصى 2MB)
+ <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+ const file = e.target.files?.[0]; if (!file) return;
+ if (file.size > 2 * 1024 * 1024) { alert('حجم الصورة أكبر من 2MB'); return; }
+ const reader = new FileReader();
+ reader.onloadend = () => setNewProductImage(reader.result as string);
+ reader.readAsDataURL(file);
+ }} />
+ </label>
  <input
  type="url"
- required
  value={newProductImage}
  onChange={(e) => setNewProductImage(e.target.value)}
+ placeholder="أو الصق رابط صورة https://..."
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
+ dir="ltr"
  />
+ <p className="text-[10px] opacity-60 mt-1 font-bold">ملاحظة: الصورة تُحفظ كمرجع في إعدادات المتجر الآن؛ الحفظ الدائم في قاعدة البيانات + Supabase Storage في المرحلة 2، مش localStorage.</p>
  </div>
 
  <button

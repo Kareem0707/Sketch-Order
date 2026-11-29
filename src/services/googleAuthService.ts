@@ -39,40 +39,30 @@ declare global {
 
 const STORAGE_KEY_CLIENT_ID = 'sketch_google_client_id';
 const STORAGE_KEY_USER_PROFILE = 'sketch_customer_google_account';
-export const DEFAULT_GOOGLE_CLIENT_ID = '583524414496-pap3nvm82t5i7fl3i9od8bj60maec9gc.apps.googleusercontent.com';
+export const DEFAULT_GOOGLE_CLIENT_ID = ''; // TODO: Set VITE_GOOGLE_CLIENT_ID in env. No default Client ID in code.
 
 /**
- * Get active Google Client ID from Environment variable or localStorage or official default
+ * Get active Google Client ID from environment variable only
  */
+ // TODO Phase 2: Google sign-in must be verified server-side. Client ID comes from env only.
 export const getActiveGoogleClientId = (): string => {
   try {
     const envId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID;
     if (envId && envId.trim() && !envId.includes('your-google-client-id')) {
       return envId.trim();
     }
-    const saved = localStorage.getItem(STORAGE_KEY_CLIENT_ID);
-    if (saved && saved.trim()) {
-      return saved.trim();
-    }
   } catch (err) {
     console.error('Error reading Google Client ID:', err);
   }
-  return DEFAULT_GOOGLE_CLIENT_ID;
+  return '';
 };
 
 /**
- * Save user-configured Google Client ID to localStorage
+ * Save Google Client ID - disabled, env only
  */
-export const saveGoogleClientId = (clientId: string): void => {
-  try {
-    if (clientId && clientId.trim()) {
-      localStorage.setItem(STORAGE_KEY_CLIENT_ID, clientId.trim());
-    } else {
-      localStorage.removeItem(STORAGE_KEY_CLIENT_ID);
-    }
-  } catch (err) {
-    console.error('Error saving Google Client ID:', err);
-  }
+ // TODO: Do not store Google Client ID in localStorage. Configure it via env only.
+export const saveGoogleClientId = (_clientId: string): void => {
+  console.warn('Saving Google Client ID in the browser is disabled. Use env only.');
 };
 
 /**

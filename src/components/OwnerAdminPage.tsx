@@ -60,61 +60,9 @@ interface OwnerAdminPageProps {
   onToggleDarkMode: () => void;
 }
 
-const DEFAULT_ORDERS_MOCK: ClientOrderRequest[] = [
- {
- id: 'SK-7352',
- createdAt: '2026-11-13 10:15',
- clientName: 'كريم محمود',
- whatsappNumber: '01012345678',
- brandName: 'سبورتك إيجيبت (SPORTECH)',
- subdomain: 'sportech',
- selectedPlan: 'pro',
- planName: 'باقة المحترفين والنمو',
- amount: 2400,
- templateId: 'sportech-sneakers',
- templateName: 'سبورتك الرياضي (SPORTECH)',
- paymentMethod: 'instapay',
- transactionRef: 'IP-998241284',
- receiptImageUrl: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=600&auto=format&fit=crop&q=80',
- notes: 'عايز أربط الدومين باسم sportech-eg.store فوراً واستلم المتجر النهاردة.',
- status: 'pending_review',
- },
- {
- id: 'SK-9281',
- createdAt: '2026-11-12 18:30',
- clientName: 'أحمد الشناوي',
- whatsappNumber: '01123456789',
- brandName: 'كوتشيات الشناوي (Sneakers Hub)',
- subdomain: 'alshinnawy',
- selectedPlan: 'standard',
- planName: 'الباقة الاقتصادية',
- amount: 1250,
- templateId: 'cloudrunner-product',
- templateName: 'صفحة منتج نايكي (Cloud Runner 2)',
- paymentMethod: 'instapay',
- transactionRef: 'IP-6452041284',
- receiptImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
- status: 'pending_review',
- },
- {
- id: 'SK-4274',
- createdAt: '2026-11-11 14:05',
- clientName: 'سارة مصطفى',
- whatsappNumber: '01208765432',
- brandName: 'فاسكو كايرو ستريت',
- subdomain: 'fasco-cairo',
- selectedPlan: 'pro',
- planName: 'باقة المحترفين والنمو',
- amount: 2400,
- templateId: 'fasco-fashion',
- templateName: 'فاسكو ستريت وير (FASCO)',
- paymentMethod: 'vodafone_cash',
- transactionRef: 'VF-19283749',
- receiptImageUrl: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=600&auto=format&fit=crop&q=80',
- status: 'deployed_live',
- approvedAt: '2026-11-11 14:30',
- },
-];
+ // Phase 1: Demo data is disabled. Real orders must come from storage/backend only.
+ // TODO Phase 2: Load real orders from Supabase. Keep demo data separate and opt-in only.
+const DEFAULT_ORDERS_MOCK: ClientOrderRequest[] = [];
 
 export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   onBackToHome,
@@ -253,7 +201,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               niche: 'sneakers',
               templateId: 'sportech-sneakers',
               accentColor: '#52525B',
-              customDomain: 'sportech.sketchorder.com',
+              customDomain: 'sportech.sketchorder.store',
               currency: 'ج.م',
               whatsappNumber: '01012345678',
               governorate: 'القاهرة',
@@ -289,7 +237,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               niche: 'streetwear',
               templateId: 'fasco-fashion',
               accentColor: '#52525B',
-              customDomain: 'fasco.sketchorder.com',
+              customDomain: 'fasco.sketchorder.store',
               currency: 'ج.م',
               whatsappNumber: '01122334455',
               governorate: 'الجيزة',
@@ -350,7 +298,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     const name = current ? current.brandName : subdomain;
     if (
       confirm(
-        `هل أنت متأكد تماماً من حذف متجر "${name}" والدومين (${subdomain}.sketchorder.com) نهائياً؟\nلن يتمكن العميل أو زبائنه من الدخول إليه مجدداً.`
+        `هل أنت متأكد تماماً من حذف متجر "${name}" والدومين (${subdomain}.sketchorder.store) نهائياً؟\nلن يتمكن العميل أو زبائنه من الدخول إليه مجدداً.`
       )
     ) {
       const updated = { ...tenantStores };
@@ -369,12 +317,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  if (savedOrders) {
  setOrders(JSON.parse(savedOrders));
  } else {
- localStorage.setItem('sketch_order_client_requests', JSON.stringify(DEFAULT_ORDERS_MOCK));
- setOrders(DEFAULT_ORDERS_MOCK);
- }
+      // Phase 1: Do not seed demo orders as real orders.
+      setOrders([]);
+    }
  } catch {
- setOrders(DEFAULT_ORDERS_MOCK);
- }
+    // Phase 1: Do not fall back to demo orders.
+    setOrders([]);
+  }
  }, []);
 
  const saveOrders = (newOrders: ClientOrderRequest[]) => {
@@ -434,7 +383,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  niche: 'sneakers',
  templateId: order.templateId,
  accentColor: templateMeta.accentColor,
- customDomain: `${order.subdomain}.sketchorder.com`,
+ customDomain: `${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store`,
  currency: 'ج.م',
  whatsappNumber: order.whatsappNumber,
  governorate: 'القاهرة',
@@ -467,7 +416,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  console.error('Failed to provision tenant store:', err);
  }
 
- setActionSuccessMessage(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! `);
+ setActionSuccessMessage(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: https://{order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store — انسخه وأرسله للعميل.`);
  setTimeout(() => setActionSuccessMessage(null), 4000);
  };
 
@@ -481,13 +430,17 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  const handleResetDefaults = () => {
  playClick();
- if (confirm('هل تريد إعادة تعيين الطلبات التجريبية للوضع الافتراضي؟')) {
- saveOrders(DEFAULT_ORDERS_MOCK);
+ if (confirm('هل تريد مسح كل الطلبات؟ هذا الإجراء لا يسترجع بيانات تجريبية.')) {
+      // Phase 1: Demo reset is disabled. This clears real orders only.
+      saveOrders([]);
  }
  };
 
  const handleAddNewDemoOrder = () => {
  playCashSound();
+  // TODO Phase 2: Demo orders are disabled in Phase 1. Use real orders only.
+  console.warn('Demo orders are disabled in Phase 1.');
+  return;
  const demoId = `SK-${Math.floor(1000 + Math.random() * 9000)}`;
  const randomSub = `store-${Math.floor(100 + Math.random() * 900)}`;
  const newDemo: ClientOrderRequest = {
@@ -984,7 +937,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  {order.brandName}
  </h3>
  <span className="text-xs font-mono font-bold text-slate-400">
- ({order.subdomain}.sketchorder.com)
+ ({order.subdomain}.sketchorder.store)
  </span>
  </div>
 
@@ -1063,7 +1016,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  {/* Receipt Preview */}
  <div>
- <span className="text-slate-400 block mb-1">سكرين شوت التحويل:</span>
+ <span className="text-slate-400 block mb-1">صورة تحويل إنستاباي (إجبارية — الدفع إنستاباي فقط على 01116610361):</span>
  {order.receiptImageUrl ? (
  <button
  onClick={() => setSelectedReceiptUrl(order.receiptImageUrl || null)}
@@ -1082,7 +1035,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </div>
  </button>
  ) : (
- <span className="text-slate-400 text-[11px]">بدون سكرين مرفق</span>
+ <span className="text-red-500 text-[11px] font-black">بدون سكرين مرفق — لا توافق قبل مراجعة إيصال التحويل</span>
  )}
  </div>
  </div>
@@ -1117,7 +1070,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <ExternalLink className="w-3.5 h-3.5" />
- <span>زيارة المتجر المباشر ({order.subdomain}.sketchorder.com)</span>
+ <span>زيارة المتجر المباشر ({order.subdomain}.sketchorder.store)</span>
  </button>
 
  {/* Open Merchant Portal button */}
@@ -1220,7 +1173,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           <div className="flex items-center gap-2">
                             <h3 className="font-heading font-black text-base">{store.brandName}</h3>
                             <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-slate-800 text-[#D9722B] dark:text-[#E88B4D] font-bold">
-                              {subdomain}.sketchorder.com
+                              {subdomain}.sketchorder.store
                             </span>
                           </div>
                           <div className="text-xs opacity-60 mt-0.5">

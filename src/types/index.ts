@@ -7,7 +7,28 @@ export type TemplateId =
   | 'panto-minimal'          // Panto Minimal Scandinavian Furniture
   | 'velvety-jewelry'        // Velvety Beauty, Perfumes & Jewelry
   | 'ctrl-yz'          // CTRL YZ 3D Oversized Cyberpunk & Streetwear
-  | 'sketch-comic';          // The signature 2D stickman hand-drawn comic style
+  | 'sketch-comic'           // The signature 2D stickman hand-drawn comic style
+  | 'glow-beauty';
+  | 'brew-coffee';
+  | 'tech-gadgets';
+  | 'handmade-craft';
+  | 'kids-toys';
+  | 'fit-supplements';
+  | 'abaya-modest';
+  | 'pet-store';
+  | 'bloom-flowers';
+  | 'book-stationery';
+  | 'mobile-accessories';
+  | 'boho-decor';
+  | 'fresh-grocery';
+  | 'men-fashion';
+  | 'women-fashion';
+  | 'formal-shoes';
+  | 'luxury-watches';
+  | 'smart-watches';
+  | 'phones-store';
+  | 'laptops-store';
+  | 'gemini-subs';
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -42,6 +63,9 @@ export interface StoreTemplate {
   description: string;
   previewImage: string;
   categories: string[];
+  priceTier?: 'standard' | 'pro' | 'custom';
+  layout?: string;
+  heroStyle?: string;
 }
 
 export interface CustomProduct {
@@ -73,7 +97,7 @@ export interface StoreSectionToggle {
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
-  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty';
+  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes';
   templateId: TemplateId;
   themeId?: StoreThemeId;
   accentColor: string;
@@ -93,6 +117,8 @@ export interface CustomStoreConfig {
   };
   categories: string[];
   products: CustomProduct[];
+  images?: { logo?: string; hero?: string; banner?: string; };
+  // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 
 export type StoreProduct = CustomProduct;
@@ -165,9 +191,11 @@ export interface ClientOrderRequest {
   amount: number | string;
   templateId: TemplateId;
   templateName: string;
-  paymentMethod: 'instapay' | 'vodafone_cash' | 'card';
+  paymentMethod: 'instapay'; // InstaPay only — Kareem, 2026-11-29. No Vodafone Cash, no card.
   transactionRef?: string;
-  receiptImageUrl?: string;
+  receiptImageUrl?: string; // Transfer receipt image reference (max 2MB preview; upload to storage in Phase 2)
+  receiptImageName?: string;
+  receiptUploadedAt?: string;
   notes?: string;
   status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
   approvedAt?: string;
