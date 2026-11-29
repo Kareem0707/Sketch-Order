@@ -8,26 +8,26 @@ export type TemplateId =
   | 'velvety-jewelry'        // Velvety Beauty, Perfumes & Jewelry
   | 'ctrl-yz'          // CTRL YZ 3D Oversized Cyberpunk & Streetwear
   | 'sketch-comic'           // The signature 2D stickman hand-drawn comic style
-  | 'glow-beauty';
-  | 'brew-coffee';
-  | 'tech-gadgets';
-  | 'handmade-craft';
-  | 'kids-toys';
-  | 'fit-supplements';
-  | 'abaya-modest';
-  | 'pet-store';
-  | 'bloom-flowers';
-  | 'book-stationery';
-  | 'mobile-accessories';
-  | 'boho-decor';
-  | 'fresh-grocery';
-  | 'men-fashion';
-  | 'women-fashion';
-  | 'formal-shoes';
-  | 'luxury-watches';
-  | 'smart-watches';
-  | 'phones-store';
-  | 'laptops-store';
+  | 'glow-beauty'
+  | 'brew-coffee'
+  | 'tech-gadgets'
+  | 'handmade-craft'
+  | 'kids-toys'
+  | 'fit-supplements'
+  | 'abaya-modest'
+  | 'pet-store'
+  | 'bloom-flowers'
+  | 'book-stationery'
+  | 'mobile-accessories'
+  | 'boho-decor'
+  | 'fresh-grocery'
+  | 'men-fashion'
+  | 'women-fashion'
+  | 'formal-shoes'
+  | 'luxury-watches'
+  | 'smart-watches'
+  | 'phones-store'
+  | 'laptops-store'
   | 'gemini-subs';
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';

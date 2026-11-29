@@ -392,8 +392,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  playClick();
  const domainPart = `\n- لينك المتجر المطلوب: https://{cleanSubdomain}.sketchorder.store`;
  const templatePart = initialStoreConfig ? `\n- التيمبليت المختار: ${initialStoreConfig.templateId}` : '';
- const receiptPart = receiptBase64 ? '
-- سكرين شوت التحويل: مرفق (اسم الملف: ${receiptFileName || '—'}) — يُراجع في لوحة الأدمن قبل التفعيل' : '';
+ const receiptPart = receiptBase64 ? `\n- سكرين شوت التحويل: مرفق (اسم الملف: ${receiptFileName || '—'}) — يُراجع في لوحة الأدمن قبل التفعيل` : '';
  const emailPart = formData.customerEmail
    ? `\n- البريد الإلكتروني الموثق (Google): ${formData.customerEmail} ${formData.isGoogleVerified ? '✓' : ''}`
    : '';

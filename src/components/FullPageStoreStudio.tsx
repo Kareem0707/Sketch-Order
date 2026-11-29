@@ -472,7 +472,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
 // REALISTIC PRODUCTS DATASETS
 // -------------------------------------------------------------
 
-export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]> = {
+export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
  'sportech-sneakers': [
  {
  id: 'sp-1',
@@ -812,7 +812,7 @@ export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]> =
  ],
 };
 
-export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
+export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'sportech-sneakers': 'المتجر الأول في مصر للكوتشيات والمستلزمات الرياضية الأصلية',
   'cloudrunner-product': 'حذاء الجري فائق الخفة والممتص للصدمات لتجربة مشي وركض استثنائية',
   'dinereserve-food': 'تجربة طعام فاخرة في قلب القاهرة مع حجوزات طاولات فورية وقائمة استثنائية',
@@ -824,7 +824,7 @@ export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
   'sketch-comic': 'تصميم ورقي مصري مميز مستوحى من فن الكوميكس والرسومات اليدوية',
 };
 
-export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string> = {
+export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string>> = {
   'sportech-sneakers': 'سبورتك إيجيبت (SPORTECH)',
   'cloudrunner-product': 'نايكي ستور • Cloud Runner 2',
   'dinereserve-food': 'داين ريزيرف • DineReserve',
@@ -836,7 +836,7 @@ export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string> = {
   'sketch-comic': 'سكتش أوردر كوميكس (Hand-Drawn)',
 };
 
-export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
+export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'sportech-sneakers': 'المتجر الأول في مصر للكوتشيات والمستلزمات الرياضية الأصلية',
   'cloudrunner-product': 'حذاء ركض محبوك بتقنية استجابة فورية وخفة لا مثيل لها',
   'dinereserve-food': 'تجربة طعام فاخرة وحجز طاولات VIP في أرقى مطاعم العاصمة',
@@ -848,7 +848,7 @@ export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string> = {
   'sketch-comic': 'هوية مرسومة يدوياً بالحبر الأسود للمتاجر الإبداعية والمميزة',
 };
 
-export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['niche']> = {
+export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['niche']>> = {
   'sportech-sneakers': 'sneakers',
   'cloudrunner-product': 'sneakers',
   'dinereserve-food': 'food',
@@ -860,7 +860,7 @@ export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['
   'sketch-comic': 'handmade',
 };
 
-export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string> = {
+export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
   'sportech-sneakers': 'sportech-eg.store',
   'cloudrunner-product': 'cloudrunner-nike.eg',
   'dinereserve-food': 'dinereserve.com',
@@ -904,7 +904,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
   };
 };
 
-export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]> = {
+export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
  'sportech-sneakers': ['الكل', 'سنيكرز', 'كرة قدم', 'كرة سلة', 'جيم وتدريب', 'قمصان'],
  'cloudrunner-product': ['الكل', 'كوتشيات ركض', 'ملابس ركض', 'إكسسوارات'],
  'dinereserve-food': ['الكل', 'ستيك هاوس', 'سوشي', 'إيطالي', 'كافيه وحلويات'],
