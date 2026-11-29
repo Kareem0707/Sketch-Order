@@ -16,7 +16,7 @@ import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthent
 import { Hammer, ArrowLeft, Grid } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
-import { isSupabaseConfigured } from './lib/supabase';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 
 // Unified store link format: https://<subdomain>.sketchorder.store
 // The hash route #/store/<subdomain> is kept working for now.
@@ -57,12 +57,37 @@ export const App: React.FC = () => {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
   const [isSecretGateOpen, setIsSecretGateOpen] = useState<boolean>(false);
 
+  // Supabase password recovery: the reset email link lands here as
+  // #access_token=...&type=recovery (Site URL must be the live site,
+  // not localhost, or the link breaks on the user's phone).
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState('');
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryDone, setRecoveryDone] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
     const handleUrlRouteCheck = () => {
       const rawHash = window.location.hash || '';
       const cleanHash = rawHash.toLowerCase().trim();
       const params = new URLSearchParams(window.location.search);
+
+      // 0. Supabase password recovery link: #access_token=...&type=recovery.
+      // Let the client exchange the token from the URL first, then clear
+      // the token out of the address bar and show the reset form.
+      if (rawHash.includes('type=recovery')) {
+        if (supabase) {
+          supabase.auth.getSession().then(() => {
+            try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+            setIsPasswordRecovery(true);
+          });
+        } else {
+          setIsPasswordRecovery(true);
+        }
+        return;
+      }
 
       // 1. Direct Storefront Route: #/store/:subdomain or ?store=:subdomain or #store=:subdomain
       let detectedStoreSubdomain: string | null = null;
@@ -146,6 +171,53 @@ export const App: React.FC = () => {
       window.removeEventListener('popstate', handleUrlRouteCheck);
     };
   }, []);
+
+  // Backup: catch the Supabase PASSWORD_RECOVERY event if the token
+  // arrives without the hash check above catching it.
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+    });
+    return () => { listener.subscription.unsubscribe(); };
+  }, []);
+
+  const handleRecoverySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRecoveryError('');
+    if (!supabase) {
+      setRecoveryError('الباك إند غير متوصل. تأكد من إعدادات Supabase.');
+      return;
+    }
+    if (recoveryPassword.trim().length < 6) {
+      setRecoveryError('كلمة السر لازم تكون 6 حروف على الأقل.');
+      return;
+    }
+    if (recoveryPassword !== recoveryConfirm) {
+      setRecoveryError('كلمتا السر غير متطابقتين.');
+      return;
+    }
+    setRecoveryBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+    setRecoveryBusy(false);
+    if (error) {
+      const msg = (error.message || '').toLowerCase();
+      if (msg.includes('expired') || msg.includes('invalid') || msg.includes('session')) {
+        setRecoveryError('اللينك منتهي أو غير صالح. اطلب إيميل إعادة تعيين جديد من لوحة Supabase.');
+      } else {
+        setRecoveryError(`حصل خطأ: ${error.message}`);
+      }
+      return;
+    }
+    setRecoveryPassword('');
+    setRecoveryConfirm('');
+    setRecoveryDone(true);
+  };
+
+  const handleRecoveryGoToAdmin = () => {
+    setIsPasswordRecovery(false);
+    window.location.hash = '#secret-admin';
+  };
 
   // Dark Theme Management
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -303,6 +375,74 @@ export const App: React.FC = () => {
           initialStoreConfig={activeCustomStore}
           initialPlan={selectedPlan}
         />
+      </div>
+    );
+  }
+
+  // ==========================================================
+  // 2b. SUPABASE PASSWORD RECOVERY (reset link from email)
+  // ==========================================================
+  if (isPasswordRecovery) {
+    return (
+      <div dir="rtl" className="min-h-screen flex items-center justify-center bg-white dark:bg-[#141416] p-4 font-body">
+        <div className="w-full max-w-md bg-white dark:bg-[#0F172A] border-2 border-[#0F0F0F] dark:border-slate-700 rounded-2xl p-6 sm:p-8 shadow-xl">
+          <h1 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white text-center mb-2">
+            تعيين كلمة سر جديدة
+          </h1>
+          <p className="text-sm font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center mb-6">
+            دي صفحة إعادة تعيين باسورد حساب الأدمن (karimo07zsc@gmail.com).
+          </p>
+          {recoveryDone ? (
+            <div className="text-center">
+              <p className="text-base font-black text-green-600 dark:text-green-400 mb-6">
+                تم تغيير كلمة السر بنجاح.
+              </p>
+              <button
+                onClick={handleRecoveryGoToAdmin}
+                className="w-full py-3 px-6 bg-[#D9722B] text-white font-black rounded-xl hover:opacity-90 transition active:scale-95"
+              >
+                الذهاب للوحة الأدمن
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleRecoverySubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">كلمة السر الجديدة</label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  required
+                  value={recoveryPassword}
+                  onChange={(e) => setRecoveryPassword(e.target.value)}
+                  placeholder="6 حروف على الأقل"
+                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">تأكيد كلمة السر</label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  required
+                  value={recoveryConfirm}
+                  onChange={(e) => setRecoveryConfirm(e.target.value)}
+                  placeholder="اكتبها تاني"
+                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+                />
+              </div>
+              {recoveryError && (
+                <p className="text-sm font-bold text-red-600 dark:text-red-400">{recoveryError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={recoveryBusy}
+                className="w-full py-3 px-6 bg-[#D9722B] text-white font-black rounded-xl hover:opacity-90 transition active:scale-95 disabled:opacity-50"
+              >
+                {recoveryBusy ? 'جاري الحفظ...' : 'حفظ كلمة السر الجديدة'}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     );
   }
