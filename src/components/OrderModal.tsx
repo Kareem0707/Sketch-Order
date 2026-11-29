@@ -86,7 +86,6 @@ const PLAN_INFO = {
 };
 
 // InstaPay only — Kareem's business number, given explicitly on 2026-11-29.
-const INSTAPAY_NUMBER = '01116610361';
 const INSTAPAY_LINK = 'https://www.instapay.eg/';
 // Receipt preview only in browser, max 2MB. Do NOT persist large base64 in localStorage; upload to storage in Phase 2.
 const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
@@ -336,7 +335,6 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  setGeneratedOrderId(orderId);
 
  const fullSubdomain = cleanSubdomain;
- const storeLink = `https://{cleanSubdomain}.sketchorder.store`;
 
  // Save order in localStorage so it appears in the Owner Admin Dashboard
  const newOrder: ClientOrderRequest = {
@@ -1050,7 +1048,6 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <span>افتح تطبيق / موقع إنستاباي وحوّل على 01116610361</span>
  </a>
 
- </div>
  </div>
 
  {/* Receipt Upload Box */}

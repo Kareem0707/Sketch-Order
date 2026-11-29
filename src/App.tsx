@@ -20,7 +20,7 @@ import { playClick, playPaperFlip } from './utils/soundEffects';
 // Unified store link format: https://<subdomain>.sketchorder.store
 // The hash route #/store/<subdomain> is kept working for now.
 export const getStoreLink = (subdomain: string) =>
-  `https://{subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
+  `https://${subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
 const getLoggedMySiteSubdomain = (): string | null => {
   try {
     const logged = localStorage.getItem('sketch_logged_merchant');

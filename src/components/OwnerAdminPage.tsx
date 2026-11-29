@@ -62,7 +62,6 @@ interface OwnerAdminPageProps {
 
  // Phase 1: Demo data is disabled. Real orders must come from storage/backend only.
  // TODO Phase 2: Load real orders from Supabase. Keep demo data separate and opt-in only.
-const DEFAULT_ORDERS_MOCK: ClientOrderRequest[] = [];
 
 export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   onBackToHome,
@@ -361,7 +360,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const templateMeta =
  STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES[0];
  const prods =
- DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'];
+ DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'] || [];
  const cats =
  DEFAULT_CATEGORIES_MAP[order.templateId] || ['الكل', 'منتجات مميزة'];
 

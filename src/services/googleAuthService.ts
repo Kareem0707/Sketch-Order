@@ -37,7 +37,6 @@ declare global {
   }
 }
 
-const STORAGE_KEY_CLIENT_ID = 'sketch_google_client_id';
 const STORAGE_KEY_USER_PROFILE = 'sketch_customer_google_account';
 export const DEFAULT_GOOGLE_CLIENT_ID = ''; // TODO: Set VITE_GOOGLE_CLIENT_ID in env. No default Client ID in code.
 

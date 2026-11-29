@@ -127,8 +127,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  instantWhatsappCart: true,
  analyticsDashboard: true,
  },
- categories: DEFAULT_CATEGORIES_MAP['sportech-sneakers'],
- products: DEFAULT_PRODUCTS_MAP['sportech-sneakers'],
+ categories: DEFAULT_CATEGORIES_MAP['sportech-sneakers'] ?? [],
+ products: DEFAULT_PRODUCTS_MAP['sportech-sneakers'] ?? [],
  },
  };
  const initial = { sportech: defaultStore };

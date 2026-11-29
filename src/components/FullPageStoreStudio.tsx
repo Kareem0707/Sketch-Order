@@ -67,7 +67,7 @@ export interface StudioTemplateMeta {
  name: string;
  nameEn: string;
  categoryBadge: string;
- themeStyle: 'modern' | 'luxury-dark' | 'minimal' | 'retro' | 'sketch';
+ themeStyle: 'modern' | 'luxury-dark' | 'minimal' | 'retro' | 'sketch' | 'editorial' | 'warm-dark' | 'grid-dark' | 'paper' | 'playful' | 'bold' | 'luxury' | 'warm' | 'romantic' | 'classic' | 'clean' | 'earthy' | 'fresh' | 'tailored' | 'chic' | 'polished' | 'tech' | 'showcase' | 'pro' | 'subscription';
  accentColor: string;
  bgPage: string;
  cardBg: string;
@@ -877,7 +877,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     return customConfig;
   }
   const meta = STUDIO_TEMPLATES.find((t) => t.id === tmplId) || STUDIO_TEMPLATES[0];
-  const prods = DEFAULT_PRODUCTS_MAP[tmplId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'];
+  const prods = DEFAULT_PRODUCTS_MAP[tmplId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'] || [];
   const cats = DEFAULT_CATEGORIES_MAP[tmplId] || ['الكل'];
   return {
     storeName: TEMPLATE_NAMES_MAP[tmplId] || meta.name,
@@ -1036,7 +1036,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
  const handleSelectTemplate = (tmplId: TemplateId) => {
     playPaperFlip();
     const meta = STUDIO_TEMPLATES.find((t) => t.id === tmplId) || STUDIO_TEMPLATES[0];
-    const newProds = DEFAULT_PRODUCTS_MAP[tmplId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'];
+    const newProds = DEFAULT_PRODUCTS_MAP[tmplId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'] || [];
     const newCats = DEFAULT_CATEGORIES_MAP[tmplId] || ['الكل'];
 
     setSelectedTemplateId(tmplId);

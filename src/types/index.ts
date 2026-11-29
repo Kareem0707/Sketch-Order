@@ -55,7 +55,7 @@ export interface StoreTemplate {
   nameEn: string;
   categoryName: string;
   badge: string;
-  themeStyle: 'modern' | 'luxury-dark' | 'minimal' | 'retro' | 'sketch';
+  themeStyle: 'modern' | 'luxury-dark' | 'minimal' | 'retro' | 'sketch' | 'editorial' | 'warm-dark' | 'grid-dark' | 'paper' | 'playful' | 'bold' | 'luxury' | 'warm' | 'romantic' | 'classic' | 'clean' | 'earthy' | 'fresh' | 'tailored' | 'chic' | 'polished' | 'tech' | 'showcase' | 'pro' | 'subscription';
   accentColor: string;
   bgPage: string;
   cardBg: string;

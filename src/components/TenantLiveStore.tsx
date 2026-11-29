@@ -17,10 +17,8 @@ import type {
  TenantCustomerOrder,
  CustomProduct,
  CartItem,
- TemplateId,
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
-import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
 
 interface TenantLiveStoreProps {
  subdomain: string;
