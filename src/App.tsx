@@ -16,6 +16,7 @@ import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthent
 import { Hammer, ArrowLeft, Grid } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
+import { isSupabaseConfigured } from './lib/supabase';
 
 // Unified store link format: https://<subdomain>.sketchorder.store
 // The hash route #/store/<subdomain> is kept working for now.
@@ -25,6 +26,9 @@ const getLoggedMySiteSubdomain = (): string | null => {
   try {
     const logged = localStorage.getItem('sketch_logged_merchant');
     if (logged) return logged.replace(/\.sketchorder\.(com|store)$/, '').trim() || null;
+    // When Supabase is configured, stores live in the database, not in
+    // localStorage — there is no local stores record to fall back to.
+    if (isSupabaseConfigured) return null;
     const raw = localStorage.getItem('sketch_tenant_stores');
     if (raw) { const keys = Object.keys(JSON.parse(raw)); return keys[0] || null; }
   } catch {}

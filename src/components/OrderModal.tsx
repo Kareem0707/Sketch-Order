@@ -29,6 +29,8 @@ import {
   renderGoogleOfficialButton,
 } from '../services/googleAuthService';
 import { isVercelConfigured, addDomainToVercel } from '../services/vercelDomainService';
+import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import { submitWebsiteOrder } from '../lib/storePersistence';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 
@@ -207,8 +209,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
  const [stampDate, setStampDate] = useState<string>('');
  const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
+ const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptFileName, setReceiptFileName] = useState<string>('');
  const [receiptError, setReceiptError] = useState<string>('');
+ const [submitWarning, setSubmitWarning] = useState<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  const [generatedOrderId, setGeneratedOrderId] = useState<string>('');
  const [copiedField, setCopiedField] = useState<'instapay' | null>(null);
@@ -263,6 +267,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  if (file.size > RECEIPT_MAX_BYTES) { setReceiptError('حجم الصورة أكبر من 2MB — صغّر الصورة وحاول تاني.'); return; }
  setReceiptError('');
  setReceiptFileName(file.name);
+ setReceiptFile(file);
  const reader = new FileReader();
  reader.onloadend = () => {
  setReceiptBase64(reader.result as string);
@@ -323,7 +328,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  }
  };
 
- const handleSubmit = (e: React.FormEvent) => {
+ const handleSubmit = async (e: React.FormEvent) => {
  e.preventDefault();
  if (!receiptBase64) {
  setStepErrors({ receipt: 'صورة التحويل إجبارية — ارفع سكرين شوت التحويل من إنستاباي قبل إرسال الطلب' });
@@ -336,7 +341,9 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 
  const fullSubdomain = cleanSubdomain;
 
- // Save order in localStorage so it appears in the Owner Admin Dashboard
+ // Save the order so it appears in the Owner Admin Dashboard.
+ // Phase 2: Supabase first (order row + receipt upload); on any failure
+ // the order is saved to localStorage instead and a warning is shown.
  const newOrder: ClientOrderRequest = {
  id: orderId,
  createdAt: new Date().toLocaleString('ar-EG'),
@@ -352,26 +359,24 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  templateId: initialStoreConfig ? initialStoreConfig.templateId : 'sportech-sneakers',
  templateName: initialStoreConfig ? initialStoreConfig.storeName : 'سبورتك الرياضي',
  paymentMethod: 'instapay', // InstaPay only
- receiptImageUrl: receiptBase64 || undefined, // Preview reference only (max 2MB). Phase 2: upload to Supabase Storage and store the URL.
+ receiptImageUrl: receiptBase64 || undefined, // Preview + local-fallback copy. In Supabase mode the file is uploaded to Storage and only its path is stored.
     receiptImageName: receiptFileName || undefined,
     receiptUploadedAt: new Date().toISOString(),
  notes: formData.notes,
  status: 'pending_review',
  };
 
- try {
- const existing = localStorage.getItem('sketch_order_client_requests');
- const parsed = existing ? JSON.parse(existing) : [];
- const updated = [newOrder, ...parsed];
- localStorage.setItem('sketch_order_client_requests', JSON.stringify(updated));
+ const result = await submitWebsiteOrder(newOrder, receiptFile);
+ if (result.error) {
+ setSubmitWarning('تعذّر الحفظ أونلاين، فتم حفظ طلبك على هذا الجهاز مؤقتاً وسيظهر في لوحة الأدمن. أرسل سكرين التحويل عبر الواتساب للتأكيد.');
+ } else {
+ setSubmitWarning('');
+ }
  window.dispatchEvent(new Event('sketch_order_new_request'));
 
  // Auto-provision domain on Vercel if configured
  if (isVercelConfigured()) {
-   addDomainToVercel(fullSubdomain).catch((err) => console.error('Vercel domain provisioning:', err));
- }
- } catch {
- // ignore
+ addDomainToVercel(fullSubdomain).catch((err) => console.error('Vercel domain provisioning:', err));
  }
 
  confetti({
@@ -388,7 +393,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 
  const handleSendToWhatsApp = () => {
  playClick();
- const domainPart = `\n- لينك المتجر المطلوب: https://{cleanSubdomain}.sketchorder.store`;
+ const domainPart = `\n- لينك المتجر المطلوب: https://${cleanSubdomain}.sketchorder.store`;
  const templatePart = initialStoreConfig ? `\n- التيمبليت المختار: ${initialStoreConfig.templateId}` : '';
  const receiptPart = receiptBase64 ? `\n- سكرين شوت التحويل: مرفق (اسم الملف: ${receiptFileName || '—'}) — يُراجع في لوحة الأدمن قبل التفعيل` : '';
  const emailPart = formData.customerEmail
@@ -408,7 +413,8 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 يرجى مراجعة التحويل وتفعيل المتجر فوراً!`;
 
  const encoded = encodeURIComponent(message);
- window.open(`https://wa.me/TODO_REPLACE_WITH_REAL_WHATSAPP_NUMBER?text=${encoded}`, '_blank');
+ if (!ADMIN_WHATSAPP_NUMBER) return;
+ window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encoded}`, '_blank');
  };
 
  return (
@@ -1070,7 +1076,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  </div>
  <button
  type="button"
- onClick={() => setReceiptBase64(null)}
+ onClick={() => { setReceiptBase64(null); setReceiptFile(null); }}
  className="text-xs text-red-600 dark:text-red-400 font-bold hover:underline px-2 py-1"
  >
  حذف واستبدال
@@ -1174,6 +1180,12 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  )}
  </div>
 
+ {submitWarning ? (
+ <div className="max-w-md mx-auto p-3 rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold">
+ {submitWarning}
+ </div>
+ ) : null}
+
  <div className="space-y-1.5 px-2">
  <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white">
  ألف مبروك يا {formData.fullName}! 
@@ -1184,6 +1196,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+ {ADMIN_WHATSAPP_NUMBER ? (
  <button
  onClick={handleSendToWhatsApp}
  className="btn-sketch btn-sketch-primary w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
@@ -1191,6 +1204,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <span>متابعة فورية عبر الواتساب</span>
  <Send className="w-4 h-4" />
  </button>
+ ) : null}
 
  <button
  onClick={() => {

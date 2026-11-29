@@ -36,6 +36,15 @@ import {
  getVercelCliAddCommand,
 } from '../services/vercelDomainService';
 import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  loadTenantStores as loadTenantStoresFromDb,
+  loadTenantOrders as loadTenantOrdersFromDb,
+  saveTenantStore,
+  submitTenantOrder,
+  updateTenantOrderStatus,
+  saveTenantOrdersLocal,
+} from '../lib/storePersistence';
 
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
@@ -85,8 +94,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [copiedCliCmd, setCopiedCliCmd] = useState<boolean>(false);
  const [vercelAddNote, setVercelAddNote] = useState<string | null>(null);
 
- // Load stores from localStorage
- const loadStores = () => {
+ // Load stores: Supabase when configured (real stores only, no demo seed),
+ // localStorage otherwise.
+ const loadStores = async () => {
+ if (isSupabaseConfigured) {
+ const stores = await loadTenantStoresFromDb();
+ setAllStores(stores);
+ return stores;
+ }
  try {
  const raw = localStorage.getItem('sketch_tenant_stores');
  if (raw) {
@@ -141,8 +156,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  };
 
- // Seed default customer orders if empty for this tenant
- const loadOrders = (subdomain: string) => {
+ // Load customer orders for a tenant: Supabase when configured (real orders
+ // only, no demo seed), localStorage otherwise.
+ const loadOrders = async (subdomain: string) => {
+ if (isSupabaseConfigured) {
+ setOrders(await loadTenantOrdersFromDb(subdomain));
+ return;
+ }
  try {
  const key = `sketch_tenant_orders_${subdomain}`;
  const savedOrders = localStorage.getItem(key);
@@ -207,31 +227,37 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  useEffect(() => {
- const stores = loadStores();
+ let cancelled = false;
+ const init = async () => {
+ const stores = await loadStores();
+ if (cancelled) return;
  // Auto-login if initialSubdomain is passed or stored in localStorage
  const savedMerchant = initialSubdomain || localStorage.getItem('sketch_logged_merchant');
  if (savedMerchant && stores[savedMerchant]) {
  setActiveSubdomain(savedMerchant);
  setCurrentStore(stores[savedMerchant]);
- loadOrders(savedMerchant);
+ void loadOrders(savedMerchant);
  } else if (Object.keys(stores).length > 0) {
  // Pick first active store as default login candidate
  const firstSub = Object.keys(stores)[0];
  setLoginInput(firstSub);
  }
+ };
+ void init();
 
  // Listen for new orders triggered from TenantLiveStore
  const handleNewOrderEvent = (e: Event) => {
  const customEvent = e as CustomEvent;
  if (customEvent.detail && customEvent.detail.subdomain) {
  if (activeSubdomain && activeSubdomain === customEvent.detail.subdomain) {
- loadOrders(activeSubdomain);
+ void loadOrders(activeSubdomain);
  playCashSound();
  }
  }
  };
  window.addEventListener('sketch_new_tenant_order', handleNewOrderEvent);
  return () => {
+ cancelled = true;
  window.removeEventListener('sketch_new_tenant_order', handleNewOrderEvent);
  };
  }, [initialSubdomain, activeSubdomain]);
@@ -246,7 +272,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setActiveSubdomain(subClean);
  setCurrentStore(store);
  localStorage.setItem('sketch_logged_merchant', subClean);
- loadOrders(subClean);
+ void loadOrders(subClean);
  } else {
  setLoginError(`لم يتم العثور على متجر بالدومين "${subClean}". جرب سبورتك (sportech) أو تواصل مع الدعم.`);
  }
@@ -259,8 +285,20 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  localStorage.removeItem('sketch_logged_merchant');
  };
 
+ // Persist the stores record: Supabase upsert of the active store when
+ // configured, exact previous localStorage behavior otherwise.
+ const persistStores = async (updatedStores: Record<string, TenantStoreAccount>) => {
+ setAllStores(updatedStores);
+ if (isSupabaseConfigured && activeSubdomain) {
+ const saved = await saveTenantStore(updatedStores[activeSubdomain]);
+ if (!saved) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ } else {
+ localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ }
+ };
+
  // Change Customer Order Status
- const handleUpdateOrderStatus = (
+ const handleUpdateOrderStatus = async (
  orderId: string,
  newStatus: TenantCustomerOrder['status']
  ) => {
@@ -268,10 +306,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (!activeSubdomain) return;
  const updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
  setOrders(updated);
+ if (isSupabaseConfigured) {
+ await updateTenantOrderStatus(activeSubdomain, orderId, newStatus);
+ } else {
  try {
  localStorage.setItem(`sketch_tenant_orders_${activeSubdomain}`, JSON.stringify(updated));
  } catch (e) {
  console.error(e);
+ }
  }
  };
 
@@ -306,8 +348,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- setAllStores(updatedStores);
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ void persistStores(updatedStores);
 
  setIsAddProductOpen(false);
  setNewProductName('');
@@ -328,8 +369,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- setAllStores(updatedStores);
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ void persistStores(updatedStores);
  }
  };
 
@@ -392,8 +432,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     };
     setCurrentStore(updatedStore);
     const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
-    setAllStores(updatedStores);
-    localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+    void persistStores(updatedStores);
     setIsEditDomainModalOpen(false);
 
     // Run live DNS check immediately
@@ -401,7 +440,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
   };
 
  // Simulate a new customer order for instant testing
- const handleSimulateNewCustomerOrder = () => {
+ const handleSimulateNewCustomerOrder = async () => {
  if (!activeSubdomain || !currentStore) return;
  playCashSound();
  const randomProduct = currentStore.storeConfig.products[0];
@@ -428,7 +467,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  const updated = [newOrd, ...orders];
  setOrders(updated);
- localStorage.setItem(`sketch_tenant_orders_${activeSubdomain}`, JSON.stringify(updated));
 
  // Update store sales
  const updatedStore = {
@@ -438,8 +476,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
+ if (isSupabaseConfigured) {
+ await submitTenantOrder(newOrd, currentStore);
+ void persistStores(updatedStores);
+ } else {
+ saveTenantOrdersLocal(activeSubdomain, updated);
  setAllStores(updatedStores);
  localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ }
  };
 
  // ==========================================================

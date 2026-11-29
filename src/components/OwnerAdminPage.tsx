@@ -47,6 +47,17 @@ import {
   setDeviceAdminAuthenticated,
 } from './SecretAdminGateModal';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import type { Session } from '@supabase/supabase-js';
+import {
+  loadWebsiteOrders,
+  saveWebsiteOrdersLocal,
+  updateWebsiteOrderStatus,
+  deleteWebsiteOrder,
+  loadTenantStores as loadTenantStoresFromDb,
+  saveTenantStore,
+  deleteTenantStore,
+} from '../lib/storePersistence';
 import logoSquareImg from '../assets/sketch-order-logo-square.png';
 import mascotPng from '../assets/sketch-mascot.png';
 import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
@@ -79,6 +90,45 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+
+  // Supabase admin sign-in (Phase 2). The admin panel reads website orders
+  // and writes tenant stores, which RLS allows only for signed-in users.
+  // The admin user is created in Supabase Auth (see supabase/schema.sql).
+  // Session persists per device; the local master-password gate stays as-is.
+  const [sbSession, setSbSession] = useState<Session | null>(null);
+  const [sbAuthEmail, setSbAuthEmail] = useState('');
+  const [sbAuthPassword, setSbAuthPassword] = useState('');
+  const [sbAuthError, setSbAuthError] = useState('');
+  const [sbAuthBusy, setSbAuthBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSbSession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSbSession(session);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const handleSupabaseSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setSbAuthBusy(true);
+    setSbAuthError('');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: sbAuthEmail.trim(),
+      password: sbAuthPassword,
+    });
+    setSbAuthBusy(false);
+    if (error) {
+      setSbAuthError('بيانات الدخول غير صحيحة — تأكد من الإيميل وكلمة السر.');
+    }
+  };
+
+  const handleSupabaseSignOut = async () => {
+    playClick();
+    if (supabase) await supabase.auth.signOut();
+  };
 
   // Vercel config & live state
   const [vercelToken, setVercelToken] = useState(getActiveVercelConfig().token);
@@ -174,8 +224,14 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     setDnsCheckResult(res);
   };
 
-  // Load tenant stores from localStorage
-  const loadTenantStores = () => {
+  // Load tenant stores: Supabase when configured and signed in, localStorage otherwise.
+  // In Supabase mode no demo stores are seeded — only real approved stores.
+  const loadTenantStores = async () => {
+    if (isSupabaseConfigured) {
+      if (!sbSession) return;
+      setTenantStores(await loadTenantStoresFromDb());
+      return;
+    }
     try {
       const raw = localStorage.getItem('sketch_tenant_stores');
       if (raw) {
@@ -264,11 +320,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   };
 
   useEffect(() => {
-    loadTenantStores();
-  }, []);
+    void loadTenantStores();
+  }, [sbSession]);
 
   // Toggle store active / suspended
-  const handleToggleTenantStatus = (subdomain: string) => {
+  const handleToggleTenantStatus = async (subdomain: string) => {
     playClick();
     const current = tenantStores[subdomain];
     if (!current) return;
@@ -281,7 +337,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       },
     };
     setTenantStores(updated);
-    localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+    if (isSupabaseConfigured && sbSession) {
+      const saved = await saveTenantStore(updated[subdomain]);
+      if (!saved) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+    } else {
+      localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+    }
     setActionSuccessMessage(
       newStatus === 'active'
         ? `تم تفعيل وتشغيل متجر "${current.brandName}" لايف بنجاح!`
@@ -291,7 +352,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   };
 
   // Permanently delete store & subdomain
-  const handleDeleteTenantStore = (subdomain: string) => {
+  const handleDeleteTenantStore = async (subdomain: string) => {
     playClick();
     const current = tenantStores[subdomain];
     const name = current ? current.brandName : subdomain;
@@ -303,14 +364,29 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       const updated = { ...tenantStores };
       delete updated[subdomain];
       setTenantStores(updated);
-      localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+      if (isSupabaseConfigured && sbSession) {
+        const deleted = await deleteTenantStore(subdomain);
+        if (!deleted) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+      } else {
+        localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+      }
       setActionSuccessMessage(`تم حذف متجر "${name}" والدومين الفرعي نهائياً.`);
       setTimeout(() => setActionSuccessMessage(null), 4000);
     }
   };
 
- // Load orders from localStorage or defaults
+ // Load orders: Supabase when configured and signed in (receipt shown via a
+ // signed URL resolved in loadWebsiteOrders), localStorage otherwise.
  useEffect(() => {
+ const load = async () => {
+ if (isSupabaseConfigured) {
+ if (!sbSession) {
+ setOrders([]);
+ return;
+ }
+ setOrders(await loadWebsiteOrders());
+ return;
+ }
  try {
  const savedOrders = localStorage.getItem('sketch_order_client_requests');
  if (savedOrders) {
@@ -323,39 +399,51 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     // Phase 1: Do not fall back to demo orders.
     setOrders([]);
   }
- }, []);
+ };
+ void load();
+ }, [sbSession]);
 
  const saveOrders = (newOrders: ClientOrderRequest[]) => {
  setOrders(newOrders);
- try {
- localStorage.setItem('sketch_order_client_requests', JSON.stringify(newOrders));
- } catch (e) {
- console.error(e);
- }
+ saveWebsiteOrdersLocal(newOrders);
  };
 
  // 1-Click Store Approval & Automatic Tenant Provisioning
- const handleApproveAndDeploy = (order: ClientOrderRequest) => {
+ const handleApproveAndDeploy = async (order: ClientOrderRequest) => {
  playCashSound();
  
  // 1. Update order status
+ const approvedAtDisplay = new Date().toLocaleString('ar-EG');
  const updated = orders.map((o) =>
  o.id === order.id
  ? {
  ...o,
  status: 'deployed_live' as const,
- approvedAt: new Date().toLocaleString('ar-EG'),
+ approvedAt: approvedAtDisplay,
  }
  : o
  );
- saveOrders(updated);
 
- // 2. Automatically provision Tenant Store into `sketch_tenant_stores`
+ // 2. Provision the Tenant Store. Supabase first when configured and signed
+ // in; localStorage fallback so an approval is never lost.
+ const provisionTenantLocally = (tenant: TenantStoreAccount) => {
  try {
  const existingStoresRaw = localStorage.getItem('sketch_tenant_stores');
  const stores: Record<string, TenantStoreAccount> = existingStoresRaw
  ? JSON.parse(existingStoresRaw)
  : {};
+ stores[tenant.subdomain] = tenant;
+ localStorage.setItem('sketch_tenant_stores', JSON.stringify(stores));
+ setTenantStores(stores);
+ window.dispatchEvent(
+ new CustomEvent('sketch_tenant_store_activated', {
+ detail: { subdomain: tenant.subdomain, brandName: tenant.brandName },
+ })
+ );
+ } catch (err) {
+ console.error('Failed to provision tenant store:', err);
+ }
+ };
 
  const templateMeta =
  STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES[0];
@@ -401,37 +489,60 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  },
  };
 
- stores[order.subdomain] = newTenant;
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(stores));
-      setTenantStores(stores);
-
- // Dispatch storage event to alert other tabs/components
+ if (isSupabaseConfigured && sbSession) {
+ const statusSaved = await updateWebsiteOrderStatus(
+ order.id,
+ 'deployed_live',
+ new Date().toISOString(),
+ );
+ const storeSaved = statusSaved ? await saveTenantStore(newTenant) : false;
+ if (statusSaved && storeSaved) {
+ setOrders(updated);
+ setTenantStores({ ...tenantStores, [order.subdomain]: newTenant });
  window.dispatchEvent(
  new CustomEvent('sketch_tenant_store_activated', {
  detail: { subdomain: order.subdomain, brandName: order.brandName },
  })
  );
- } catch (err) {
- console.error('Failed to provision tenant store:', err);
+ } else {
+ // Supabase failed mid-way: fall back to the local save so nothing is lost.
+ saveOrders(updated);
+ provisionTenantLocally(newTenant);
+ }
+ } else {
+ saveOrders(updated);
+ provisionTenantLocally(newTenant);
  }
 
  setActionSuccessMessage(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: https://{order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store — انسخه وأرسله للعميل.`);
  setTimeout(() => setActionSuccessMessage(null), 4000);
  };
 
- const handleDeleteOrder = (id: string) => {
+ const handleDeleteOrder = async (id: string) => {
  playClick();
  if (confirm('هل أنت متأكد من حذف هذا الطلب؟')) {
  const updated = orders.filter((o) => o.id !== id);
+ if (isSupabaseConfigured && sbSession) {
+ const deleted = await deleteWebsiteOrder(id);
+ if (!deleted) saveOrders(updated);
+ else setOrders(updated);
+ } else {
  saveOrders(updated);
+ }
  }
  };
 
- const handleResetDefaults = () => {
+ const handleResetDefaults = async () => {
  playClick();
  if (confirm('هل تريد مسح كل الطلبات؟ هذا الإجراء لا يسترجع بيانات تجريبية.')) {
       // Phase 1: Demo reset is disabled. This clears real orders only.
-      saveOrders([]);
+      if (isSupabaseConfigured && sbSession) {
+        const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o.id)));
+        if (results.every(Boolean)) setOrders([]);
+        else saveOrders([]);
+      } else {
+        saveOrders([]);
+      }
  }
  };
 
@@ -487,6 +598,26 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  o.id.toLowerCase().includes(searchQuery.toLowerCase());
  return matchesStatus && matchesSearch;
  });
+
+ // Supabase admin sign-in gate (Phase 2): website orders can only be read
+ // by a signed-in admin, so the panel shows this sign-in form until the
+ // admin signs in with the Supabase Auth user (see supabase/schema.sql).
+ if (isSupabaseConfigured && !sbSession) {
+ return (
+ <div className={`min-h-screen flex items-center justify-center p-4 ${isDarkMode ? 'bg-[#141416] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'} font-body`}>
+ <form onSubmit={handleSupabaseSignIn} className="w-full max-w-sm bg-white dark:bg-slate-900 border-2 border-[#0F0F0F] dark:border-slate-700 rounded-2xl p-6 space-y-4 shadow-xl">
+ <h1 className="font-heading font-black text-lg text-center">دخول الأدمن — Supabase</h1>
+ <p className="text-xs font-bold opacity-70 text-center">سجّل دخولك بحساب الأدمن المنشأ في Supabase Auth لعرض الطلبات.</p>
+ <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800" />
+ <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder="كلمة السر" dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800" />
+ {sbAuthError ? (<div className="text-xs font-black text-red-600 dark:text-red-400">{sbAuthError}</div>) : null}
+ <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#D9722B] text-white font-black text-sm disabled:opacity-60">
+ {sbAuthBusy ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول'}
+ </button>
+ </form>
+ </div>
+ );
+ }
 
  return (
  <div
@@ -564,6 +695,18 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden md:inline">خروج وإخفاء الأيقونة</span>
             </button>
+
+            {/* Supabase sign-out (Phase 2): shown only when the admin is signed in to Supabase */}
+            {isSupabaseConfigured && sbSession ? (
+              <button
+                onClick={handleSupabaseSignOut}
+                className="px-3 py-2 rounded-xl border-2 border-emerald-500/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
+                title={`متصل بـ Supabase (${sbSession.user.email}) — اضغط لتسجيل الخروج`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">خروج Supabase</span>
+              </button>
+            ) : null}
 
             {/* Dark Mode Button */}
             <button

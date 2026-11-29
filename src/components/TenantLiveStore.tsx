@@ -19,6 +19,7 @@ import type {
  CartItem,
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { loadTenantStore, submitTenantOrder } from '../lib/storePersistence';
 
 interface TenantLiveStoreProps {
  subdomain: string;
@@ -52,25 +53,27 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'instapay' | 'vodafone_cash'>('cash_on_delivery');
  const [orderNotes, setOrderNotes] = useState<string>('');
 
- // Load store config
+ // Load store config: Supabase when configured, localStorage otherwise.
  useEffect(() => {
- try {
- const raw = localStorage.getItem('sketch_tenant_stores');
- if (raw) {
- const parsed: Record<string, TenantStoreAccount> = JSON.parse(raw);
- if (parsed[subdomain]) {
- setStore(parsed[subdomain]);
+ let cancelled = false;
+ const load = async () => {
+ const found = await loadTenantStore(subdomain);
+ if (cancelled) return;
+ if (found) {
+ setStore(found);
+ setStoreNotFound(false);
  return;
  }
- }
- } catch (e) {
- console.error(e);
- }
-
  // Store not found: do NOT build a fake default store. Show a clear not-found state.
-    setStoreNotFound(true);
-    setStore(null);
-    return;
+ setStoreNotFound(true);
+ setStore(null);
+ };
+ setStore(null);
+ setStoreNotFound(false);
+ void load();
+ return () => {
+ cancelled = true;
+ };
  }, [subdomain]);
 
  if (storeNotFound) {
@@ -144,7 +147,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const grandTotal = cartSubtotal + shippingFee;
 
  // Submit Order
- const handleCompleteOrder = (e: React.FormEvent) => {
+ const handleCompleteOrder = async (e: React.FormEvent) => {
  e.preventDefault();
  if (cart.length === 0) return;
  playCashSound();
@@ -165,34 +168,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  notes: orderNotes,
  };
 
- // 1. Save in tenant orders
- try {
- const orderKey = `sketch_tenant_orders_${subdomain}`;
- const savedOrdersRaw = localStorage.getItem(orderKey);
- const currentOrders: TenantCustomerOrder[] = savedOrdersRaw ? JSON.parse(savedOrdersRaw) : [];
- const updatedOrders = [newOrder, ...currentOrders];
- localStorage.setItem(orderKey, JSON.stringify(updatedOrders));
+ // 1. Save the order (Supabase tenant_orders when configured, with
+ // localStorage fallback) and bump the store's sales counters.
+ await submitTenantOrder(newOrder, store);
 
- // 2. Update store stats
- const rawStores = localStorage.getItem('sketch_tenant_stores');
- if (rawStores) {
- const stores = JSON.parse(rawStores);
- if (stores[subdomain]) {
- stores[subdomain].salesTotal = (stores[subdomain].salesTotal || 0) + grandTotal;
- stores[subdomain].ordersCount = (stores[subdomain].ordersCount || 0) + 1;
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(stores));
- }
- }
-
- // 3. Dispatch global event so merchant dashboard updates live
+ // 2. Dispatch global event so merchant dashboard updates live
  window.dispatchEvent(
  new CustomEvent('sketch_new_tenant_order', {
  detail: { subdomain, order: newOrder },
  })
  );
- } catch (err) {
- console.error(err);
- }
 
  setOrderConfirmed(newOrder);
  setCart([]);
