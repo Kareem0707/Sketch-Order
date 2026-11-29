@@ -165,6 +165,7 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     brandName: row.brand_name,
     ownerName: row.owner_name,
     ownerPhone: row.owner_phone,
+    ownerEmail: row.owner_email ?? undefined,
     planTier: row.plan_tier,
     status: row.status,
     templateId: row.template_id as TemplateId,
@@ -185,6 +186,7 @@ function tenantStoreAccountToRow(
     brand_name: store.brandName,
     owner_name: store.ownerName,
     owner_phone: store.ownerPhone,
+    owner_email: store.ownerEmail ?? null,
     plan_tier: store.planTier,
     status: store.status,
     template_id: store.templateId,
@@ -451,6 +453,44 @@ export async function loadTenantStores(): Promise<Record<string, TenantStoreAcco
     console.error('Supabase stores load failed, falling back to localStorage:', err);
     return readLocalStores();
   }
+}
+
+/**
+ * Load the tenant stores owned by one client email, keyed by subdomain.
+ * Supabase path queries tenant_stores by owner_email; the localStorage
+ * fallback filters the local stores record by the mapped ownerEmail.
+ * Never throws — returns an empty record on any failure.
+ */
+export async function loadTenantStoresByOwnerEmail(
+  email: string,
+): Promise<Record<string, TenantStoreAccount>> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return {};
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('tenant_stores')
+        .select('*')
+        .ilike('owner_email', cleanEmail)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as TenantStoreRow[];
+      const stores: Record<string, TenantStoreAccount> = {};
+      for (const row of rows) stores[row.subdomain] = tenantStoreRowToAccount(row);
+      return stores;
+    } catch (err) {
+      console.error('Supabase stores-by-owner load failed:', err);
+      return {};
+    }
+  }
+  const local = readLocalStores();
+  const stores: Record<string, TenantStoreAccount> = {};
+  for (const [subdomain, store] of Object.entries(local)) {
+    if ((store.ownerEmail || '').trim().toLowerCase() === cleanEmail) {
+      stores[subdomain] = store;
+    }
+  }
+  return stores;
 }
 
 /** Load one store by subdomain. Returns null when it does not exist (or is not active for anon). */

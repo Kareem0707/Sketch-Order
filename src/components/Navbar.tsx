@@ -13,10 +13,15 @@ import {
   Copy,
   Check,
   ExternalLink,
+  KeyRound,
+  ChevronDown,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
 import { isDeviceAdminAuthenticated } from './SecretAdminGateModal';
+import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
+import { isSupabaseConfigured } from '../lib/supabase';
+import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 
@@ -25,11 +30,15 @@ interface NavbarProps {
   onOpenStudio: () => void;
   onOpenTemplates: () => void;
   onOpenOwnerAdmin: () => void;
-  onOpenMerchantPortal: () => void;
-  onOpenMySite?: () => void;
+  onOpenMerchantPortal: (subdomain?: string) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   isAdminAuthenticated?: boolean;
+}
+
+interface MyStoreItem {
+  subdomain: string;
+  brandName: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -38,16 +47,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTemplates,
   onOpenOwnerAdmin,
   onOpenMerchantPortal,
-  onOpenMySite,
   isDarkMode,
   onToggleDarkMode,
   isAdminAuthenticated: propIsAdmin,
 }) => {
   const [soundOn, setSoundOn] = useState(getSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [hasActiveMerchantStore, setHasActiveMerchantStore] = useState<boolean>(false);
-  const [mySiteSubdomain, setMySiteSubdomain] = useState<string | null>(null);
-  const [copiedMySite, setCopiedMySite] = useState<boolean>(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
 
   // Listen for admin auth updates and storage events
@@ -65,48 +70,71 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  // My Site: show only when a logged-in client has a deployed store.
-  // NOTE: still localStorage for now; Phase 2 must load ownerId -> subdomain from Supabase so it works across devices.
+  // "مواقعي" (My Sites): every store this client owns.
+  // Supabase path: load by the stored client email (owner_email).
+  // Local fallback: the local stores record, filtered to the logged
+  // merchant when one is set, else every store on this device.
+  const [myStores, setMyStores] = useState<MyStoreItem[]>([]);
+  const [mySitesOpen, setMySitesOpen] = useState(false);
+  const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
+
   useEffect(() => {
-    const computeMySite = () => {
+    let cancelled = false;
+    const loadMyStores = async () => {
       try {
+        const email = localStorage.getItem('sketch_client_email');
+        if (isSupabaseConfigured && email) {
+          const stores = await loadTenantStoresByOwnerEmail(email);
+          if (cancelled) return;
+          setMyStores(
+            Object.values(stores).map((s) => ({ subdomain: s.subdomain, brandName: s.brandName })),
+          );
+          return;
+        }
         const raw = localStorage.getItem('sketch_tenant_stores');
-        const parsed = raw ? JSON.parse(raw) : {};
-        const keys = Object.keys(parsed);
-        setHasActiveMerchantStore(keys.length > 0);
-        const logged = localStorage.getItem('sketch_logged_merchant');
-        const clean = (logged || '').replace(/\.sketchorder\.(com|store)$/, '').trim();
-        if (clean && parsed[clean]) { setMySiteSubdomain(clean); return; }
-        if (clean && keys.length > 0 && keys.includes(clean)) { setMySiteSubdomain(clean); return; }
-        // Fall back to the first active store only when a merchant is logged in.
-        if (logged && keys.length > 0) { setMySiteSubdomain(keys[0]); return; }
-        setMySiteSubdomain(null);
+        const parsed: Record<string, TenantStoreAccount> = raw ? JSON.parse(raw) : {};
+        const all = Object.values(parsed);
+        // Prefer stores owned by the stored client email (set at order
+        // time); otherwise show every store on this device so a second
+        // purchase is not hidden behind the first login.
+        const emailNorm = (email || '').trim().toLowerCase();
+        const byEmail = emailNorm
+          ? all.filter((s) => (s.ownerEmail || '').trim().toLowerCase() === emailNorm)
+          : [];
+        const filtered = byEmail.length > 0 ? byEmail : all;
+        if (cancelled) return;
+        setMyStores(filtered.map((s) => ({ subdomain: s.subdomain, brandName: s.brandName })));
       } catch {
-        setHasActiveMerchantStore(false);
-        setMySiteSubdomain(null);
+        if (!cancelled) setMyStores([]);
       }
     };
-    computeMySite();
-    window.addEventListener('storage', computeMySite);
-    window.addEventListener('sketch_tenant_store_activated', computeMySite as any);
+    void loadMyStores();
+    window.addEventListener('storage', loadMyStores);
+    window.addEventListener('sketch_tenant_store_activated', loadMyStores as any);
     return () => {
-      window.removeEventListener('storage', computeMySite);
-      window.removeEventListener('sketch_tenant_store_activated', computeMySite as any);
+      cancelled = true;
+      window.removeEventListener('storage', loadMyStores);
+      window.removeEventListener('sketch_tenant_store_activated', loadMyStores as any);
     };
   }, []);
 
-  const mySiteLink = mySiteSubdomain ? `https://{mySiteSubdomain}.sketchorder.store` : null;
-  const handleCopyMySiteLink = () => {
-    if (!mySiteLink) return;
-    try { navigator.clipboard.writeText(mySiteLink); } catch {}
+  const getStoreLink = (subdomain: string) =>
+    `https://${subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
+  const handleCopyStoreLink = (subdomain: string) => {
+    try { navigator.clipboard.writeText(getStoreLink(subdomain)); } catch {}
     playClick();
-    setCopiedMySite(true);
-    setTimeout(() => setCopiedMySite(false), 2500);
+    setCopiedSubdomain(subdomain);
+    setTimeout(() => setCopiedSubdomain((prev) => (prev === subdomain ? null : prev)), 2500);
   };
-  const handleOpenMySite = () => {
+  const handleOpenStore = (subdomain: string) => {
     playClick();
-    if (onOpenMySite) { onOpenMySite(); return; }
-    if (mySiteLink) window.open(mySiteLink, '_blank');
+    window.open(getStoreLink(subdomain), '_blank');
+  };
+  const handleOpenStorePortal = (subdomain: string) => {
+    playClick();
+    setMySitesOpen(false);
+    setMobileMenuOpen(false);
+    onOpenMerchantPortal(subdomain);
   };
 
   const toggleSound = () => {
@@ -203,7 +231,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Store className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
               <span>بوابة التاجر</span>
-              {hasActiveMerchantStore && (
+              {myStores.length > 0 && (
                 <span className="absolute -top-1 -right-1 flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D9722B] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-[#D9722B]"></span>
@@ -211,33 +239,84 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* My Site — persistent button, only when the logged-in client has a deployed store */}
-            {mySiteSubdomain && mySiteLink && (
-              <div className="hidden md:flex items-center gap-1">
+            {/* مواقعي — dropdown listing every store the client owns */}
+            {myStores.length > 0 && (
+              <div className="hidden md:block relative">
                 <button
-                  onClick={handleOpenMySite}
+                  onClick={() => {
+                    playClick();
+                    setMySitesOpen((prev) => !prev);
+                  }}
                   className="relative p-2 sm:px-3 sm:py-1.5 border-2 sketch-border-2 items-center gap-1.5 text-xs font-black transition-all bg-[#D9722B] text-white border-[#D9722B] hover:bg-[#C25E1D] flex"
-                  title="موقعي — افتح متجرك الخاص"
+                  title="مواقعي — متاجرك المفعّلة"
+                  aria-label="مواقعي"
+                  aria-expanded={mySitesOpen}
                 >
                   <Store className="w-3.5 h-3.5" />
-                  <span>موقعي</span>
+                  <span>مواقعي</span>
+                  <span className="min-w-4 h-4 px-1 rounded-full bg-white text-[#D9722B] text-[10px] font-black flex items-center justify-center">
+                    {myStores.length}
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mySitesOpen ? 'rotate-180' : ''}`} />
                 </button>
-                <button
-                  onClick={handleCopyMySiteLink}
-                  className="p-2 border-2 sketch-border-2 flex items-center justify-center text-xs font-black bg-white dark:bg-zinc-900 border-[#0F0F0F] dark:border-zinc-700 text-[#D9722B]"
-                  title="نسخ لينك متجري"
-                  aria-label="نسخ لينك متجري"
-                >
-                  {copiedMySite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  onClick={() => window.open(mySiteLink, '_blank')}
-                  className="p-2 border-2 sketch-border-2 flex items-center justify-center text-xs font-black bg-white dark:bg-zinc-900 border-[#0F0F0F] dark:border-zinc-700 text-[#D9722B]"
-                  title="فتح متجري في تبويب جديد"
-                  aria-label="فتح متجري في تبويب جديد"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
+
+                {mySitesOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
+                    <div
+                      className={`absolute top-full mt-2 end-0 z-50 w-80 max-w-[90vw] max-h-96 overflow-y-auto rounded-xl border-2 p-2 space-y-1.5 shadow-xl ${
+                        isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
+                      }`}
+                    >
+                      <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
+                        متاجرك المفعّلة ({myStores.length})
+                      </p>
+                      {myStores.map((store) => (
+                        <div
+                          key={store.subdomain}
+                          className={`flex items-center gap-2 p-2 rounded-lg border ${
+                            isDarkMode ? 'border-zinc-700 bg-zinc-900/60' : 'border-zinc-200 bg-zinc-50'
+                          }`}
+                        >
+                          <div className="flex-1 min-w-0 text-right">
+                            <p className="text-xs font-black truncate">{store.brandName}</p>
+                            <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
+                              {getStoreLink(store.subdomain)}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleOpenStore(store.subdomain)}
+                            className="p-1.5 rounded-lg border-2 border-[#D9722B] text-[#D9722B] hover:bg-[#D9722B]/10 shrink-0"
+                            title="فتح المتجر في تبويب جديد"
+                            aria-label={`فتح متجر ${store.brandName}`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleCopyStoreLink(store.subdomain)}
+                            className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
+                            title="نسخ لينك المتجر"
+                            aria-label={`نسخ لينك متجر ${store.brandName}`}
+                          >
+                            {copiedSubdomain === store.subdomain ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => handleOpenStorePortal(store.subdomain)}
+                            className="p-1.5 rounded-lg bg-[#D9722B] text-white hover:bg-[#C25E1D] shrink-0"
+                            title="الدخول للوحة تحكم المتجر"
+                            aria-label={`لوحة تحكم متجر ${store.brandName}`}
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -329,14 +408,43 @@ export const Navbar: React.FC<NavbarProps> = ({
               isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
             }`}
           >
-            {mySiteSubdomain && mySiteLink && (
-              <button
-                onClick={() => { playClick(); setMobileMenuOpen(false); handleOpenMySite(); }}
-                className="w-full text-right p-3 text-xs font-black bg-[#D9722B] text-white flex items-center justify-between rounded-xl shadow-xs"
-              >
-                <span className="flex items-center gap-2"><Store className="w-4 h-4" /><span>موقعي — افتح متجري</span></span>
-                <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold" dir="ltr">{mySiteLink}</span>
-              </button>
+            {myStores.length > 0 && (
+              <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
+                <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">مواقعي ({myStores.length})</p>
+                {myStores.map((store) => (
+                  <div
+                    key={store.subdomain}
+                    className="flex items-center gap-2 p-2 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700"
+                  >
+                    <div className="flex-1 min-w-0 text-right">
+                      <p className="text-xs font-black truncate">{store.brandName}</p>
+                      <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
+                        {getStoreLink(store.subdomain)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        playClick();
+                        setMobileMenuOpen(false);
+                        handleOpenStore(store.subdomain);
+                      }}
+                      className="p-2 rounded-lg border-2 border-[#D9722B] text-[#D9722B] shrink-0"
+                      title="فتح المتجر"
+                      aria-label={`فتح متجر ${store.brandName}`}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleOpenStorePortal(store.subdomain)}
+                      className="p-2 rounded-lg bg-[#D9722B] text-white shrink-0"
+                      title="لوحة تحكم المتجر"
+                      aria-label={`لوحة تحكم متجر ${store.brandName}`}
+                    >
+                      <KeyRound className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
 
             <button

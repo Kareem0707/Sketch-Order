@@ -16,24 +16,12 @@ import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthent
 import { Hammer, ArrowLeft, Grid } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { supabase } from './lib/supabase';
 
 // Unified store link format: https://<subdomain>.sketchorder.store
 // The hash route #/store/<subdomain> is kept working for now.
 export const getStoreLink = (subdomain: string) =>
   `https://${subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
-const getLoggedMySiteSubdomain = (): string | null => {
-  try {
-    const logged = localStorage.getItem('sketch_logged_merchant');
-    if (logged) return logged.replace(/\.sketchorder\.(com|store)$/, '').trim() || null;
-    // When Supabase is configured, stores live in the database, not in
-    // localStorage — there is no local stores record to fall back to.
-    if (isSupabaseConfigured) return null;
-    const raw = localStorage.getItem('sketch_tenant_stores');
-    if (raw) { const keys = Object.keys(JSON.parse(raw)); return keys[0] || null; }
-  } catch {}
-  return null;
-};
 
 type ViewMode =
   | 'home'
@@ -293,13 +281,6 @@ export const App: React.FC = () => {
     setViewMode('home');
   };
 
-  const openMySite = () => {
-    playClick();
-    const sub = getLoggedMySiteSubdomain();
-    if (sub) { openTenantLiveStore(sub); return; }
-    openMerchantPortal();
-  };
-
   const openMerchantPortal = (subdomain?: string) => {
     playClick();
     const targetSub = subdomain || activeTenantSubdomain || 'sportech';
@@ -513,8 +494,7 @@ export const App: React.FC = () => {
         onOpenStudio={openFullStudio}
         onOpenTemplates={openTemplatesShowcase}
         onOpenOwnerAdmin={openOwnerAdmin}
-        onOpenMerchantPortal={() => openMerchantPortal()}
-        onOpenMySite={openMySite}
+        onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
         isAdminAuthenticated={isAdminAuthenticated}

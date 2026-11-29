@@ -223,6 +223,7 @@ export interface TenantStoreAccount {
   brandName: string;
   ownerName: string;
   ownerPhone: string;
+  ownerEmail?: string; // Client email from the website order — used to list the client's stores (مواقعي) and to send the activation email.
   planTier: 'standard' | 'pro' | 'custom';
   status: 'active' | 'pending' | 'suspended';
   templateId: TemplateId;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
  ArrowRight,
  CheckCircle2,
@@ -58,8 +58,8 @@ import {
   saveTenantStore,
   deleteTenantStore,
 } from '../lib/storePersistence';
+import { sendStoreActivatedEmail } from '../lib/emailNotifications';
 import logoSquareImg from '../assets/sketch-order-logo-square.png';
-import mascotPng from '../assets/sketch-mascot.png';
 import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
 
 interface OwnerAdminPageProps {
@@ -90,6 +90,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+
+  // Success banner auto-hide timer (resettable so a follow-up message —
+  // e.g. the email result after an approval — is not cut off early).
+  const successTimeoutRef = useRef<number | null>(null);
+  const showSuccess = (message: string, hideAfterMs = 5000) => {
+    setActionSuccessMessage(message);
+    if (successTimeoutRef.current) window.clearTimeout(successTimeoutRef.current);
+    successTimeoutRef.current = window.setTimeout(() => setActionSuccessMessage(null), hideAfterMs);
+  };
 
   // Supabase admin sign-in (Phase 2). The admin panel reads website orders
   // and writes tenant stores, which RLS allows only for signed-in users.
@@ -458,6 +467,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  brandName: order.brandName,
  ownerName: order.clientName,
  ownerPhone: order.whatsappNumber,
+ ownerEmail: order.customerEmail,
  planTier: order.selectedPlan,
  status: 'active',
  templateId: order.templateId,
@@ -514,8 +524,20 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  provisionTenantLocally(newTenant);
  }
 
- setActionSuccessMessage(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: https://{order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store — انسخه وأرسله للعميل.`);
- setTimeout(() => setActionSuccessMessage(null), 4000);
+ const storeLink = `https://${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store`;
+ // Confirmation email (EmailJS, free tier): fire-and-forget — it never
+ // blocks or fails the approval. The banner first shows the link, then
+ // updates with the email result once the send resolves.
+ showSuccess(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — انسخه وأرسله للعميل.`);
+ sendStoreActivatedEmail(order, storeLink).then((sent) => {
+   showSuccess(
+     sent
+       ? `تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — وتم إرسال إيميل التأكيد للعميل.`
+       : `تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — تعذّر إرسال إيميل التأكيد — انسخ اللينك وأرسله للعميل يدوياً.`,
+   );
+ }).catch(() => {
+   // sendStoreActivatedEmail never throws; this is purely defensive.
+ });
  };
 
  const handleDeleteOrder = async (id: string) => {
@@ -625,88 +647,59 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  isDarkMode ? 'bg-[#141416] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'
  } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-20`}
  >
- {/* ======================================================== */}
- {/* 1. TOP HEADER IN STRICT SKETCH THEME */}
- {/* ======================================================== */}
- <header
- className={`sticky top-0 z-40 border-b-2 transition-colors ${
- isDarkMode
- ? 'bg-[#141416]/95 border-slate-700 shadow-md'
- : 'bg-[#FFFDF9]/95 border-[#0F0F0F] shadow-xs'
- } backdrop-blur-md`}
- >
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
- {/* Back & Logo */}
- <div className="flex items-center gap-3">
- <button
- onClick={() => {
- playClick();
- onBackToHome();
- }}
- className={`flex items-center gap-2 px-3.5 py-2 text-xs font-black transition-transform active:scale-95 ${
- isDarkMode
- ? 'btn-sketch-dark bg-slate-900 border-2 border-slate-700 text-white'
- : 'btn-sketch btn-sketch-secondary border-2 border-[#0F0F0F]'
- }`}
- >
- <ArrowRight className="w-4 h-4 ml-0.5" />
- <span>العودة للرئيسية</span>
- </button>
+      {/* ======================================================== */}
+      {/* 1. TOP HEADER — TWO SLIM BARS (mobile-first) */}
+      {/* Bar 1: sticky, h-11, back + logo + short title + LIVE + icons */}
+      {/* Bar 2: compact actions, horizontally scrollable on mobile */}
+      {/* ======================================================== */}
+      <header
+        className={`sticky top-0 z-40 border-b-2 transition-colors ${
+          isDarkMode
+            ? 'bg-[#141416]/95 border-slate-700 shadow-md'
+            : 'bg-[#FFFDF9]/95 border-[#0F0F0F] shadow-xs'
+        } backdrop-blur-md`}
+      >
+        {/* Bar 1 */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              onClick={() => {
+                playClick();
+                onBackToHome();
+              }}
+              className={`p-1.5 rounded-lg border-2 shrink-0 transition-transform active:scale-95 ${
+                isDarkMode
+                  ? 'bg-slate-900 border-slate-700 text-white'
+                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
+              }`}
+              title="العودة للرئيسية"
+              aria-label="العودة للرئيسية"
+            >
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <img
+              src={logoSquareImg}
+              alt="Sketch Order"
+              className={`w-7 h-7 object-contain shrink-0 ${isDarkMode ? 'invert' : ''}`}
+            />
+            <h1 className="font-heading font-black text-sm sm:text-lg leading-none truncate">
+              لوحة الأدمن
+            </h1>
+            <span className="text-[10px] font-mono font-black bg-[#D9722B] text-white px-2 py-0.5 rounded-full border border-[#D9722B] shadow-xs shrink-0">
+              LIVE SAAS
+            </span>
+          </div>
 
- <div className="flex items-center gap-2.5 border-r-2 border-inherit pr-3">
- <img
- src={logoSquareImg}
- alt="Sketch Order"
- className={`w-9 h-9 object-contain ${isDarkMode ? 'invert' : ''}`}
- />
- <img src={mascotPng} alt="Mascot" className="w-8 h-8 object-contain hidden sm:block -rotate-6" />
- <div>
- <div className="flex items-center gap-2">
- <h1 className="font-heading font-black text-lg sm:text-xl leading-none">
- لوحة تحكم إدارة المنصة (Owner Admin)
- </h1>
- <span className="text-[10px] font-mono font-black bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-2 py-0.5 rounded-full border border-[#D9722B] shadow-xs">
- LIVE SAAS
- </span>
- </div>
- <p className="text-[11px] font-bold opacity-70">
- مراجعة طلبات الشراء، فحص سكرينات التحويل وتفعيل المتاجر المستقلة فوراً
- </p>
- </div>
- </div>
- </div>
-
- {/* Actions & Dark Theme Toggle */}
- <div className="flex items-center gap-2 sm:gap-3">
- <button
- onClick={handleAddNewDemoOrder}
- className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95 -rotate-1"
- >
- <Plus className="w-4 h-4" />
- <span className="hidden sm:inline">طلب تجريبي جديد</span>
- </button>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Logout and hide admin icon button */}
             <button
               onClick={handleLogoutAndHide}
-              className="px-3 py-2 rounded-xl border-2 border-red-500/60 bg-red-500/10 hover:bg-red-500/20 text-red-500 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
+              className="p-1.5 rounded-lg border-2 border-red-500/60 bg-red-500/10 hover:bg-red-500/20 text-red-500 transition-all shadow-xs"
               title="تسجيل الخروج وإلغاء تذكر هذا الجهاز وإخفاء الأيقونة"
+              aria-label="خروج وإخفاء الأيقونة"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">خروج وإخفاء الأيقونة</span>
+              <LogOut className="w-4 h-4" />
             </button>
-
-            {/* Supabase sign-out (Phase 2): shown only when the admin is signed in to Supabase */}
-            {isSupabaseConfigured && sbSession ? (
-              <button
-                onClick={handleSupabaseSignOut}
-                className="px-3 py-2 rounded-xl border-2 border-emerald-500/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
-                title={`متصل بـ Supabase (${sbSession.user.email}) — اضغط لتسجيل الخروج`}
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">خروج Supabase</span>
-              </button>
-            ) : null}
 
             {/* Dark Mode Button */}
             <button
@@ -714,15 +707,57 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 playClick();
                 onToggleDarkMode();
               }}
-              className={`p-2.5 rounded-xl border-2 font-bold text-xs flex items-center gap-1.5 transition-all ${
+              className={`p-1.5 rounded-lg border-2 transition-all ${
                 isDarkMode
-                  ? 'bg-[#D9722B]/10 border-[#D9722B] dark:border-[#D9722B]/60 text-zinc-400 hover:bg-[#C25E1D]/20'
+                  ? 'bg-[#D9722B]/10 border-[#D9722B]/60 text-zinc-400 hover:bg-[#C25E1D]/20'
                   : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
               }`}
               title={isDarkMode ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي (Dark)'}
+              aria-label="تبديل الثيم"
             >
               {isDarkMode ? <Sun className="w-4 h-4 text-zinc-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
             </button>
+          </div>
+        </div>
+
+        {/* Bar 2 — compact admin actions (scrollable on mobile) */}
+        <div className="border-t border-inherit/15">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2 overflow-x-auto scrollbar-none whitespace-nowrap">
+            <button
+              onClick={handleAddNewDemoOrder}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>طلب تجريبي</span>
+            </button>
+
+            <button
+              onClick={handleCopySecretUrl}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+            >
+              {copiedSecretUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSecretUrl ? 'تم نسخ الرابط السري!' : 'نسخ الرابط السري'}</span>
+            </button>
+
+            <button
+              onClick={() => setIsChangePwdOpen(true)}
+              className="shrink-0 px-3 py-1.5 rounded-lg border border-inherit/40 bg-neutral-100 dark:bg-slate-800 text-xs font-bold hover:border-amber-500 flex items-center gap-1.5 transition-transform active:scale-95"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-amber-500" />
+              <span>تغيير كلمة المرور</span>
+            </button>
+
+            {/* Supabase sign-out (Phase 2): shown only when the admin is signed in to Supabase */}
+            {isSupabaseConfigured && sbSession ? (
+              <button
+                onClick={handleSupabaseSignOut}
+                className="shrink-0 px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
+                title={`متصل بـ Supabase (${sbSession.user.email}) — اضغط لتسجيل الخروج`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>خروج Supabase</span>
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -746,7 +781,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
         {/* Secret Admin Vault Banner & Secret URL Card */}
         <section
-          className={`p-4 sm:p-5 rounded-2xl border-2 sketch-border-2 transition-all ${
+          className={`p-3 sm:p-5 rounded-2xl border-2 sketch-border-2 transition-all ${
             isDarkMode
               ? 'bg-amber-950/20 border-amber-500/40 text-amber-200'
               : 'bg-amber-50 border-amber-600/40 text-amber-950'
@@ -759,7 +794,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-heading font-black text-sm sm:text-base">
+                  <h3 className="font-heading font-black text-xs sm:text-base">
                     جلسة إدارة سرية موثقة على هذا الجهاز (Secret Admin Session)
                   </h3>
                   <span className="text-[10px] font-mono bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">
@@ -797,82 +832,82 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
  {/* KPI 1: Revenue */}
  <div
- className={`p-3 sm:p-5 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
+ className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
  ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-1 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 truncate">إجمالي الإيرادات</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">إجمالي الإيرادات</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
- <div className="text-xl sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
  {totalRevenue.toLocaleString()} <span className="text-xs sm:text-sm font-heading">ج.م</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1 truncate">دفع لمرة واحدة • صافي 100%</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">دفع لمرة واحدة • صافي 100%</p>
  </div>
 
  {/* KPI 2: Live Stores */}
  <div
- className={`p-3 sm:p-5 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
+ className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
  ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-2 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 truncate">متاجر مفعلة ونشطة</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">متاجر مفعلة ونشطة</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <Store className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
- <div className="text-xl sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
  {liveCount} <span className="text-xs sm:text-sm font-heading">متجر</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1 truncate">دومينات ساب مستقلة</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">دومينات ساب مستقلة</p>
  </div>
 
  {/* KPI 3: Pending Review */}
  <div
- className={`p-3 sm:p-5 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
+ className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
  ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-3 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 truncate">بانتظار المراجعة</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">بانتظار المراجعة</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold animate-pulse shrink-0">
  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
- <div className="text-xl sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
  {pendingCount} <span className="text-xs sm:text-sm font-heading">طلب جديد</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1 truncate">تحويل فودافون/إنستاباي</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">تحويل فودافون/إنستاباي</p>
  </div>
 
  {/* KPI 4: Total Orders */}
  <div
- className={`p-3 sm:p-5 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
+ className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
  ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-1 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 truncate">إجمالي الطلبات</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">إجمالي الطلبات</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
- <div className="text-xl sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
  {orders.length} <span className="text-xs sm:text-sm font-heading">طلب</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1 truncate">نسبة الإغلاق 94%</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">نسبة الإغلاق 94%</p>
  </div>
  </section>
 
@@ -891,7 +926,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playClick();
  setFilterStatus('all');
  }}
- className={`px-4 py-2 rounded-xl text-xs font-black transition-all border ${
+ className={`px-4 py-2 rounded-xl text-xs font-black transition-all border shrink-0 whitespace-nowrap ${
  filterStatus === 'all'
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-xs'
  : 'bg-transparent border-inherit opacity-70 hover:opacity-100'
@@ -904,7 +939,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playClick();
  setFilterStatus('pending');
  }}
- className={`px-4 py-2 rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
+ className={`px-4 py-2 rounded-xl text-xs font-black transition-all border shrink-0 whitespace-nowrap flex items-center gap-1.5 ${
  filterStatus === 'pending'
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-xs'
  : 'bg-transparent border-inherit opacity-70 hover:opacity-100'
@@ -918,7 +953,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playClick();
  setFilterStatus('approved');
  }}
- className={`px-4 py-2 rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 ${
+ className={`px-4 py-2 rounded-xl text-xs font-black transition-all border shrink-0 whitespace-nowrap flex items-center gap-1.5 ${
  filterStatus === 'approved'
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-xs'
  : 'bg-transparent border-inherit opacity-70 hover:opacity-100'
@@ -962,13 +997,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       {/* ======================================================== */}
       {/* 4. MAIN VIEW TABS: ORDERS vs TENANT SUBDOMAINS */}
       {/* ======================================================== */}
-      <div className="flex flex-wrap items-center gap-3 border-b-2 border-inherit pb-3">
+      <div className="flex items-center gap-3 overflow-x-auto scrollbar-none border-b-2 border-inherit pb-3">
         <button
           onClick={() => {
             playClick();
             setAdminViewTab('orders');
           }}
-          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 shrink-0 whitespace-nowrap ${
             adminViewTab === 'orders'
               ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm -rotate-1'
               : 'bg-transparent border-inherit opacity-75 hover:opacity-100'
@@ -983,7 +1018,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             playClick();
             setAdminViewTab('tenants');
           }}
-          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 shrink-0 whitespace-nowrap ${
             adminViewTab === 'tenants'
               ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm rotate-1'
               : 'bg-transparent border-inherit opacity-75 hover:opacity-100'
@@ -998,7 +1033,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             playClick();
             setAdminViewTab('vercel_hub');
           }}
-          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 shrink-0 whitespace-nowrap ${
             adminViewTab === 'vercel_hub'
               ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm -rotate-1'
               : 'bg-transparent border-inherit opacity-75 hover:opacity-100'
@@ -1013,7 +1048,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             playClick();
             setAdminViewTab('google_cloud');
           }}
-          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 ${
+          className={`px-5 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border-2 flex items-center gap-2 shrink-0 whitespace-nowrap ${
             adminViewTab === 'google_cloud'
               ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm rotate-1'
               : 'bg-transparent border-inherit opacity-75 hover:opacity-100'

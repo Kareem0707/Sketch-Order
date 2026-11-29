@@ -374,6 +374,18 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  }
  window.dispatchEvent(new Event('sketch_order_new_request'));
 
+ // Remember this client on the device so the navbar "مواقعي" menu can
+ // list their stores (loaded by owner email from Supabase when configured,
+ // or from the local stores record otherwise).
+ try {
+   if (formData.customerEmail?.trim()) {
+     localStorage.setItem('sketch_client_email', formData.customerEmail.trim());
+   }
+   if (!localStorage.getItem('sketch_logged_merchant')) {
+     localStorage.setItem('sketch_logged_merchant', fullSubdomain);
+   }
+ } catch {}
+
  // Auto-provision domain on Vercel if configured
  if (isVercelConfigured()) {
  addDomainToVercel(fullSubdomain).catch((err) => console.error('Vercel domain provisioning:', err));
