@@ -191,3 +191,10 @@ grant select, insert, update, delete on public.tenant_stores to authenticated;
 grant insert on public.tenant_orders to anon;
 grant update (status) on public.tenant_orders to anon;
 grant select, insert, update, delete on public.tenant_orders to authenticated;
+
+-- Storage grants (same missing-grants issue as the tables): anon and
+-- authenticated also need DML privileges on storage.objects for receipt
+-- uploads and signed-URL reads; the RLS policies above still restrict
+-- uploads to the receipts bucket and reads to the signed-in admin.
+grant select, insert, update, delete on storage.objects to anon;
+grant select, insert, update, delete on storage.objects to authenticated;
