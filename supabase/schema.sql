@@ -170,3 +170,24 @@ create policy "anon can upload receipts"
 drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
   on storage.objects for select to authenticated using (bucket_id = 'receipts');
+
+-- ---------- table grants (bug found 2026-11-30 by live test) ----------
+-- This Supabase project grants anon/authenticated only REFERENCES, TRIGGER
+-- and TRUNCATE on these tables by default, so the RLS policies above were
+-- not enough on their own: every Supabase call was denied with 42501
+-- (permission denied) before any policy was evaluated. Grant exactly the
+-- privileges each role needs; the RLS policies still decide WHICH rows
+-- each role can touch. Safe to re-run: grants are idempotent.
+-- website_orders: anon inserts orders and attaches receipts; admin does everything.
+grant insert on public.website_orders to anon;
+grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to anon;
+grant select, insert, update, delete on public.website_orders to authenticated;
+-- tenant_stores: anon reads active stores (public storefront) and updates the
+-- merchant columns; admin does everything.
+grant select on public.tenant_stores to anon;
+grant update (store_config, sales_total, orders_count) on public.tenant_stores to anon;
+grant select, insert, update, delete on public.tenant_stores to authenticated;
+-- tenant_orders: anon inserts customer orders and updates status; admin does everything.
+grant insert on public.tenant_orders to anon;
+grant update (status) on public.tenant_orders to anon;
+grant select, insert, update, delete on public.tenant_orders to authenticated;

@@ -314,16 +314,18 @@ export async function submitWebsiteOrder(
     return { savedTo: 'local' };
   }
 
+  // The row id is generated here, not read back from the database:
+  // anon has no SELECT policy on website_orders (customer PII stays
+  // admin-only), so `.insert().select('id')` would return zero rows and
+  // fail even though the insert itself succeeded.
+  const newRowId = crypto.randomUUID();
   let insertedRowId: string | null = null;
   try {
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('website_orders')
-      .insert(clientOrderToWebsiteOrderRow(order, null))
-      .select('id')
-      .single();
+      .insert({ id: newRowId, ...clientOrderToWebsiteOrderRow(order, null) });
     if (error) throw error;
-    if (!data) throw new Error('Order insert returned no row');
-    insertedRowId = (data as { id: string }).id;
+    insertedRowId = newRowId;
 
     if (receiptFile) {
       const safeName = receiptFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
