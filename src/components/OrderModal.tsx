@@ -27,6 +27,7 @@ import {
   saveGoogleClientId,
   initGoogleIdentity,
   renderGoogleOfficialButton,
+  getStoredGoogleProfile,
 } from '../services/googleAuthService';
 import { isVercelConfigured, addDomainToVercel } from '../services/vercelDomainService';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
@@ -168,6 +169,25 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setStepErrors((prev) => ({ ...prev, customerEmail: '' }));
    }
  };
+
+ // Refresh the stored Google profile whenever the modal OPENS: the client
+ // may have signed in via the navbar after this component first mounted,
+ // and the form's useState initializer only ran once (stale profile bug).
+ useEffect(() => {
+   if (!isOpen) return;
+   const p = getStoredGoogleProfile();
+   if (p) {
+     setFormData((prev) => ({
+       ...prev,
+       customerEmail: prev.customerEmail || p.email,
+       fullName: prev.fullName || p.name,
+       isGoogleVerified: true,
+       googleProfile: p,
+     }));
+     setGoogleEmailInput(p.email);
+     setGoogleNameInput(p.name);
+   }
+ }, [isOpen]);
 
  useEffect(() => {
    const activeId = getActiveGoogleClientId();
@@ -1187,7 +1207,11 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  {formData.customerEmail && (
    <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex items-center justify-center gap-1.5" dir="ltr">
      <span>{formData.customerEmail}</span>
-     <span className="text-[10px]">✓ موثق بحساب Google</span>
+     {formData.isGoogleVerified ? (
+       <span className="text-[10px]">✓ موثق بحساب Google</span>
+     ) : (
+       <span className="text-[10px]">بريد التواصل (غير موثق بجوجل)</span>
+     )}
    </div>
  )}
  </div>

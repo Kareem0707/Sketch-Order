@@ -40,17 +40,33 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['ctrl-yz', 'sportech-sneakers']);
 
+  // Category filter built from the 30 templates' OWN categories — every
+  // filter button matches all templates of that category (no single-
+  // template filters, no template is hidden from the list).
+  const CATEGORY_LABELS: Record<string, string> = {
+    shoes: '👟 أحذية',
+    food: '🥩 مطاعم وأكل',
+    clothes: '👕 أزياء وملابس',
+    furniture: '🛋️ أثاث وديكور',
+    beauty: '✨ تجميل وعناية',
+    electronics: '⚡ إلكترونيات',
+    handmade: '🧶 يدوي وحرفي',
+    kids: '🧸 أطفال وألعاب',
+    supplements: '💪 مكملات وصحة',
+    pets: '🐾 حيوانات أليفة',
+    flowers: '🌸 ورد ونباتات',
+    books: '📚 كتب وقرطاسية',
+    decor: '🕯️ ديكور منزلي',
+    grocery: '🥬 بقالة وخضار',
+    watches: '⌚ ساعات',
+    subscriptions: '💳 اشتراكات رقمية',
+  };
   const categories = [
     { id: 'all', label: 'الكل (30 قالباً مميزاً)' },
-    { id: 'streetwear_3d', label: '🔥 أوفر سايز 3D (CTRL YZ)', matchId: 'ctrl-yz' },
-    { id: 'sports', label: '👟 كوتشيات ورياضة', matchId: 'sportech-sneakers' },
-    { id: 'single_product', label: '⚡ صفحة هبوط منتج متخصص', matchId: 'cloudrunner-product' },
-    { id: 'food', label: '🥩 مطاعم وأكلات فاخرة', matchId: 'dinereserve-food' },
-    { id: 'streetwear', label: '👕 أزياء وكاجوال (FASCO)', matchId: 'fasco-fashion' },
-    { id: 'fastfood', label: '🍔 برجر وساندوتشات', matchId: 'burger-club' },
-    { id: 'furniture', label: '🛋️ أثاث وديكور اسكندنافي', matchId: 'panto-minimal' },
-    { id: 'jewelry', label: '✨ عطور ومجوهرات ذهب', matchId: 'velvety-jewelry' },
-    { id: 'sketch', label: '✏️ سكتش وكوميكس يدوي', matchId: 'sketch-comic' },
+    ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category))).map((cat) => ({
+      id: cat,
+      label: CATEGORY_LABELS[cat] || cat,
+    })),
   ];
 
   const handleToggleLike = (id: string, e: React.MouseEvent) => {
@@ -65,8 +81,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
     const matchesCategory =
-      selectedCategoryFilter === 'all' ||
-      categories.find((c) => c.id === selectedCategoryFilter)?.matchId === tmpl.id;
+      selectedCategoryFilter === 'all' || tmpl.category === selectedCategoryFilter;
     const matchesSearch =
       searchQuery === '' ||
       tmpl.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -253,7 +268,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           </div>
 
           {/* Category Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 pt-1 justify-start sm:justify-center">
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 pt-1 justify-start">
             {categories.map((cat, idx) => {
               const isSelected = selectedCategoryFilter === cat.id;
               return (
@@ -312,7 +327,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                       {tmpl.name}
                     </h3>
                     <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 font-bold leading-relaxed">
-                      تصميم سريع وبسيط لزيادة المبيعات • متجر إلكتروني متكامل
+                      {tmpl.description}
                     </p>
                     
                     {/* Category Pill Tag (As in Reference Screenshot) */}
@@ -331,7 +346,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                       title="إعجاب بالقالب"
                     >
                       <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#D9722B] text-[#D9722B]' : 'text-zinc-400'}`} />
-                      <span>{isLiked ? '3.5k' : '3.4k'} إعجاب</span>
+                      <span>{isLiked ? 'أعجبك' : 'إعجاب'}</span>
                     </button>
                     <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="w-4 h-4" />

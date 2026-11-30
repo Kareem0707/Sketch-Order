@@ -570,3 +570,51 @@ html body {
 .animate-breathe {
   animation: breathe-gentle 5s ease-in-out infinite;
 }
+
+/* ============================================================ */
+/* STUDIO LIGHT THEME (default) — website look for the Studio  */
+/* ============================================================ */
+/* The Studio chrome (header, bars, side panels, admin view) is marked
+   .studio-chrome and wrapped in .studio-light when the Studio theme is
+   light. The dark slate chrome is restyled to the website's cream/paper
+   look with black hand-drawn borders; the phone preview keeps its own
+   template colours (it is NOT inside .studio-chrome). Orange primary
+   buttons keep their white text. */
+.studio-light .studio-chrome {
+  background-color: #faf8f5;
+  color: #0f0f0f;
+}
+.studio-light .studio-chrome .bg-slate-950,
+.studio-light .studio-chrome .bg-slate-900,
+.studio-light .studio-chrome .bg-slate-900\/90,
+.studio-light .studio-chrome .bg-slate-900\/80,
+.studio-light .studio-chrome .bg-slate-800,
+.studio-light .studio-chrome .bg-slate-800\/10 {
+  background-color: #ffffff;
+}
+.studio-light .studio-chrome .bg-\[\#0F1420\],
+.studio-light .studio-chrome .bg-\[\#0B0F19\] {
+  background-color: #faf8f5;
+}
+.studio-light .studio-chrome .bg-slate-950\/60 {
+  background-color: rgba(255, 255, 255, 0.75);
+}
+.studio-light .studio-chrome .text-white,
+.studio-light .studio-chrome .text-slate-100,
+.studio-light .studio-chrome .text-slate-200 {
+  color: #0f0f0f;
+}
+.studio-light .studio-chrome .text-slate-300 {
+  color: #334155;
+}
+.studio-light .studio-chrome .text-slate-400,
+.studio-light .studio-chrome .text-slate-500 {
+  color: #64748b;
+}
+.studio-light .studio-chrome .border-slate-700,
+.studio-light .studio-chrome .border-slate-800 {
+  border-color: rgba(15, 15, 15, 0.25);
+}
+.studio-light .studio-chrome .bg-\[\#D9722B\].text-white {
+  color: #ffffff;
+}

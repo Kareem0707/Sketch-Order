@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
-import { FullPageStoreStudio } from './components/FullPageStoreStudio';
+import { FullPageStoreStudio, STUDIO_DRAFT_KEY } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
 import { OwnerAdminPage } from './components/OwnerAdminPage';
 import { ClientMerchantPortal } from './components/ClientMerchantPortal';
@@ -39,7 +39,19 @@ export const App: React.FC = () => {
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
   const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('sportech');
-  const [activeStudioTemplateId, setActiveStudioTemplateId] = useState<TemplateId>('sportech-sneakers');
+  // The Studio autosaves its draft (template + config) to localStorage;
+  // restore the saved template choice on reload so a returning user lands
+  // on the template they were editing, not SPORTECH.
+  const [activeStudioTemplateId, setActiveStudioTemplateId] = useState<TemplateId>(() => {
+    try {
+      const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.templateId === 'string') return parsed.templateId as TemplateId;
+      }
+    } catch {}
+    return 'sportech-sneakers';
+  });
 
   // Secret Admin Vault & Authentication
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
@@ -249,6 +261,16 @@ export const App: React.FC = () => {
 
   const openFullStudio = () => {
     playClick();
+    window.location.hash = '#/studio';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setViewMode('studio');
+  };
+
+  // Homepage template card click: open the Studio WITH that template loaded.
+  const openStudioWithTemplate = (tId: TemplateId) => {
+    playPaperFlip();
+    setActiveStudioTemplateId(tId);
+    setActiveCustomStore(null);
     window.location.hash = '#/studio';
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('studio');
@@ -512,6 +534,7 @@ export const App: React.FC = () => {
           }}
           onExplorePlayground={openFullStudio}
           onOpenStudio={openFullStudio}
+          onOpenStudioWithTemplate={openStudioWithTemplate}
           onOpenTemplates={openTemplatesShowcase}
           onOpenMerchantPortal={() => openMerchantPortal()}
         />

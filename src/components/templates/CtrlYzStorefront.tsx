@@ -379,7 +379,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   {/* Bottom Row: Price on left, Cart button on right */}
                   <div className="flex items-center justify-between pt-2 border-t border-white/5 mt-auto">
                     <span className="text-xl sm:text-2xl font-mono font-black text-[#38BDF8]">
-                      {product.price} EGP
+                      {product.price} ج.م
                     </span>
                     <button
                       onClick={(e) => {
@@ -486,7 +486,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                     {selectedProduct.name}
                   </h2>
                   <div className="text-2xl sm:text-3xl font-mono font-black text-[#38BDF8] mt-1">
-                    {selectedProduct.price} EGP
+                    {selectedProduct.price} ج.م
                   </div>
                 </div>
 
@@ -685,7 +685,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
               }}
               className={`${isMockup ? 'px-3.5 py-2 text-[11px]' : 'px-6 py-3 text-xs'} rounded-xl bg-[#38BDF8] hover:bg-[#0EA5E9] text-black font-black uppercase tracking-wider transition-transform active:scale-95 shadow-md shadow-[#38BDF8]/20 shrink-0 flex items-center gap-1.5`}
             >
-              <span>إتمام الطلب • {cartTotal} EGP</span>
+              <span>إتمام الطلب • {cartTotal} ج.م</span>
               <ArrowRight className="w-3 h-3 -scale-x-100" />
             </button>
           </div>

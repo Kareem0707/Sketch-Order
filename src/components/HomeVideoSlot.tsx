@@ -315,7 +315,10 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
                 <StickmanDoodle size={90} />
               </div>
 
-              {/* Dynamic Phase Storyboard */}
+              {/* Dynamic Phase Storyboard — shown ONLY while playing, so the
+                  quote text never shows through the paused play overlay. */}
+              {isPlaying && (
+              <div className="contents">
               {demoScenePhase === 'mess' && (
                 <div className="space-y-1.5 animate-fadeIn">
                   <span className="text-xs font-bold text-red-400 bg-red-950/60 px-3 py-0.5 rounded-full border border-red-500/30">
@@ -356,6 +359,8 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
                     الفاتورة بتروح تلقائياً للواتساب، واللوكيشن بيوصل للمندوب بدون مكالمات رايحة جاية.
                   </p>
                 </div>
+              )}
+              </div>
               )}
             </div>
 

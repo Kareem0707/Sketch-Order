@@ -1,0 +1,143 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import type { GoogleUserProfile } from '../types';
+import {
+  getActiveGoogleClientId,
+  getStoredGoogleProfile,
+  initGoogleIdentity,
+  renderGoogleOfficialButton,
+  clearStoredGoogleProfile,
+  isGoogleSdkReady,
+} from '../services/googleAuthService';
+import { playClick } from '../utils/soundEffects';
+
+/**
+ * Client Google sign-in (Fix 19/20).
+ *
+ * ANY Google account may sign in — there is deliberately NO email
+ * restriction here (the owner-only restriction lives in the admin gate,
+ * SecretAdminGateModal.tsx, and is NOT touched by this component).
+ *
+ * On sign-in the profile (name, email, picture) is stored in
+ * localStorage under 'sketch_customer_google_account' and
+ * 'sketch_client_email' is set to the Google email, so the "مواقعي"
+ * dropdown can list the client's own stores (by owner_email) and the
+ * order form can prefill name/email.
+ *
+ * NOTE: the Google OAuth consent screen is currently in TESTING mode with
+ * a single test user — real clients will see "access blocked" until the
+ * consent screen is published to Production (a Google Cloud console
+ * step, done separately from code).
+ */
+export const CLIENT_GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
+
+export const ClientGoogleSignIn: React.FC<{
+  compact?: boolean;
+  width?: number;
+  onAuthChange?: (profile: GoogleUserProfile | null) => void;
+}> = ({ compact = false, width = 200, onAuthChange }) => {
+  const [profile, setProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
+  const [ready, setReady] = useState(false);
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const initTriedRef = useRef(false);
+
+  const handleSignedIn = (p: GoogleUserProfile) => {
+    try {
+      localStorage.setItem('sketch_client_email', p.email);
+    } catch {}
+    setProfile(p);
+    window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: p }));
+    onAuthChange?.(p);
+  };
+
+  const handleSignOut = () => {
+    playClick();
+    clearStoredGoogleProfile();
+    try {
+      localStorage.removeItem('sketch_client_email');
+    } catch {}
+    setProfile(null);
+    window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
+    onAuthChange?.(null);
+  };
+
+  // Initialise GIS once and render the official Google button.
+  // The GIS script loads async, so retry a few times if it is not ready yet.
+  useEffect(() => {
+    if (profile) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (initTriedRef.current || attempts > 20) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (!getActiveGoogleClientId() || !isGoogleSdkReady()) return;
+      initTriedRef.current = true;
+      window.clearInterval(timer);
+      const ok = initGoogleIdentity(handleSignedIn);
+      if (ok && buttonRef.current) {
+        renderGoogleOfficialButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', width });
+        setReady(true);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
+
+  // Keep in sync when sign-in/out happens elsewhere (e.g. another tab).
+  useEffect(() => {
+    const refresh = () => setProfile(getStoredGoogleProfile());
+    window.addEventListener('storage', refresh);
+    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
+    };
+  }, []);
+
+  if (profile) {
+    return (
+      <div className="flex items-center gap-1.5 shrink-0" title={`مسجّل دخول بجوجل: ${profile.email}`}>
+        {profile.picture ? (
+          <img
+            src={profile.picture}
+            alt={profile.name}
+            className="w-7 h-7 rounded-full border-2 border-[#D9722B] object-cover"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+            {profile.name.charAt(0)}
+          </span>
+        )}
+        {!compact && (
+          <span className="hidden sm:block text-xs font-black max-w-24 truncate">{profile.name}</span>
+        )}
+        <button
+          onClick={handleSignOut}
+          className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-red-500 hover:border-red-400 transition-colors"
+          title="تسجيل الخروج من حساب جوجل"
+          aria-label="تسجيل الخروج من حساب جوجل"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  // No Google Client ID configured — the button cannot work; hide it
+  // quietly instead of showing a broken sign-in.
+  if (!getActiveGoogleClientId()) return null;
+
+  return (
+    <div className="shrink-0 flex items-center" title="تسجيل الدخول بجوجل — أي حساب جوجل">
+      <div ref={buttonRef} className="flex items-center" />
+      {!ready && (
+        <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 px-2">
+          جارٍ تجهيز زر جوجل…
+        </span>
+      )}
+    </div>
+  );
+};

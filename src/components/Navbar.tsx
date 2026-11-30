@@ -20,6 +20,9 @@ import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
 import { isDeviceAdminAuthenticated } from './SecretAdminGateModal';
 import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
+import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
+import { getStoredGoogleProfile } from '../services/googleAuthService';
+import type { GoogleUserProfile } from '../types';
 import { isSupabaseConfigured } from '../lib/supabase';
 import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
@@ -70,6 +73,19 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
+  // Signed-in client (Google, any account — no email restriction).
+  const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
+
+  useEffect(() => {
+    const refreshClient = () => setClientProfile(getStoredGoogleProfile());
+    window.addEventListener('storage', refreshClient);
+    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient as any);
+    return () => {
+      window.removeEventListener('storage', refreshClient);
+      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient as any);
+    };
+  }, []);
+
   // "مواقعي" (My Sites): every store this client owns.
   // Supabase path: load by the stored client email (owner_email).
   // Local fallback: the local stores record, filtered to the logged
@@ -111,10 +127,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     void loadMyStores();
     window.addEventListener('storage', loadMyStores);
     window.addEventListener('sketch_tenant_store_activated', loadMyStores as any);
+    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, loadMyStores as any);
     return () => {
       cancelled = true;
       window.removeEventListener('storage', loadMyStores);
       window.removeEventListener('sketch_tenant_store_activated', loadMyStores as any);
+      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, loadMyStores as any);
     };
   }, []);
 
@@ -239,8 +257,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* مواقعي — dropdown listing every store the client owns */}
-            {myStores.length > 0 && (
+            {/* Client Google sign-in (any Google account) — desktop */}
+            <div className="hidden md:block">
+              <ClientGoogleSignIn onAuthChange={setClientProfile} />
+            </div>
+
+            {/* مواقعي — dropdown listing every store the client owns.
+                Appears for a signed-in client even with 0 stores (empty
+                state + order CTA), so the client always finds their sites. */}
+            {(myStores.length > 0 || clientProfile) && (
               <div className="hidden md:block relative">
                 <button
                   onClick={() => {
@@ -271,6 +296,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
                         متاجرك المفعّلة ({myStores.length})
                       </p>
+                      {myStores.length === 0 && (
+                        <div className="px-2 py-3 text-center space-y-2">
+                          <p className="text-xs font-bold opacity-70 leading-relaxed">
+                            لسه معندكش متجر مفعّل على الحساب ده.
+                          </p>
+                          <button
+                            onClick={() => {
+                              playClick();
+                              setMySitesOpen(false);
+                              onOpenOrderModal();
+                            }}
+                            className="w-full py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black transition-colors"
+                          >
+                            اطلب متجرك الآن
+                          </button>
+                        </div>
+                      )}
                       {myStores.map((store) => (
                         <div
                           key={store.subdomain}
@@ -408,9 +450,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
             }`}
           >
-            {myStores.length > 0 && (
+            <div className={`rounded-xl border p-2 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
+              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">حسابك</p>
+              <div className="py-1.5">
+                <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
+              </div>
+            </div>
+
+            {(myStores.length > 0 || clientProfile) && (
               <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
                 <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">مواقعي ({myStores.length})</p>
+                {myStores.length === 0 && (
+                  <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">
+                    لسه معندكش متجر مفعّل على الحساب ده — اطلب متجرك من زر «امتلك متجرك» فوق.
+                  </p>
+                )}
                 {myStores.map((store) => (
                   <div
                     key={store.subdomain}
