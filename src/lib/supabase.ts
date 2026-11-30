@@ -29,8 +29,7 @@ export function getSupabase(): SupabaseClient {
   return supabase;
 }
 
-// TODO: Kareem to fill in his WhatsApp number for order notifications
-// (the number clients message after submitting a website order).
-// International format without '+' and without spaces, e.g. '2011116610361'.
-// Leave empty until then — the order form falls back to the placeholder link.
-export const ADMIN_WHATSAPP_NUMBER = '';
+// Kareem's WhatsApp number for order notifications (the number clients
+// message after submitting a website order). International format
+// without '+' and without spaces.
+export const ADMIN_WHATSAPP_NUMBER = '201090678070';

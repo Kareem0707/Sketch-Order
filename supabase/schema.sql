@@ -167,6 +167,14 @@ create policy "admin full access tenant_orders"
 drop policy if exists "anon can upload receipts" on storage.objects;
 create policy "anon can upload receipts"
   on storage.objects for insert to anon with check (bucket_id = 'receipts');
+-- Uploads with upsert:true run ON CONFLICT DO UPDATE, which needs an UPDATE
+-- policy too (bug found 2026-11-30: the receipt upload failed even with the
+-- INSERT policy and full storage grants). The code now uploads with
+-- upsert:false, but this policy keeps upserts possible for future callers.
+drop policy if exists "anon can update receipts" on storage.objects;
+create policy "anon can update receipts"
+  on storage.objects for update to anon
+  using (bucket_id = 'receipts') with check (bucket_id = 'receipts');
 drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
   on storage.objects for select to authenticated using (bucket_id = 'receipts');

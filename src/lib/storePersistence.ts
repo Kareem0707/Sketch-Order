@@ -330,9 +330,13 @@ export async function submitWebsiteOrder(
     if (receiptFile) {
       const safeName = receiptFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const receiptPath = `receipts/${insertedRowId}/${safeName}`;
+      // upsert is intentionally false: the path contains a fresh UUID, so
+      // no conflict can occur — and upsert:true makes Storage run an
+      // ON CONFLICT DO UPDATE, which needs an UPDATE policy on
+      // storage.objects that anon does not (and should not) have.
       const { error: uploadError } = await supabase.storage
         .from('receipts')
-        .upload(receiptPath, receiptFile, { upsert: true });
+        .upload(receiptPath, receiptFile, { upsert: false });
       if (uploadError) throw uploadError;
       const { error: updateError } = await supabase
         .from('website_orders')
