@@ -2011,8 +2011,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
  initialConfig = null,
   initialTemplateId,
  onOpenTemplatesPage,
- isDarkMode = false,
- onToggleDarkMode,
 }) => {
  // Main Studio States
  // Studio theme: LIGHT by default to match the website (cream paper,
