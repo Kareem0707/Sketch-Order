@@ -319,17 +319,17 @@ export async function submitWebsiteOrder(
   // admin-only), so `.insert().select('id')` would return zero rows and
   // fail even though the insert itself succeeded.
   const newRowId = crypto.randomUUID();
+  // The receipt is uploaded BEFORE the row is inserted, so the row is
+  // created with receipt_path already set. The old flow inserted the row
+  // and then updated it, but that UPDATE kept failing (anon cannot read
+  // the `id` column the update's WHERE clause needs), leaving
+  // receipt_path NULL even though the file had uploaded fine.
+  let receiptPath: string | null = null;
   let insertedRowId: string | null = null;
   try {
-    const { error } = await supabase
-      .from('website_orders')
-      .insert({ id: newRowId, ...clientOrderToWebsiteOrderRow(order, null) });
-    if (error) throw error;
-    insertedRowId = newRowId;
-
     if (receiptFile) {
       const safeName = receiptFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const receiptPath = `receipts/${insertedRowId}/${safeName}`;
+      receiptPath = `receipts/${newRowId}/${safeName}`;
       // upsert is intentionally false: the path contains a fresh UUID, so
       // no conflict can occur — and upsert:true makes Storage run an
       // ON CONFLICT DO UPDATE, which needs an UPDATE policy on
@@ -338,16 +338,13 @@ export async function submitWebsiteOrder(
         .from('receipts')
         .upload(receiptPath, receiptFile, { upsert: false });
       if (uploadError) throw uploadError;
-      const { error: updateError } = await supabase
-        .from('website_orders')
-        .update({
-          receipt_path: receiptPath,
-          receipt_name: receiptFile.name,
-          receipt_uploaded_at: order.receiptUploadedAt ?? new Date().toISOString(),
-        })
-        .eq('id', insertedRowId);
-      if (updateError) throw updateError;
     }
+
+    const { error } = await supabase
+      .from('website_orders')
+      .insert({ id: newRowId, ...clientOrderToWebsiteOrderRow(order, receiptPath) });
+    if (error) throw error;
+    insertedRowId = newRowId;
 
     return { savedTo: 'supabase' };
   } catch (err) {
