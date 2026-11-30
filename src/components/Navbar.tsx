@@ -265,8 +265,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* مواقعي — dropdown listing every store the client owns.
                 Appears for a signed-in client even with 0 stores (empty
                 state + order CTA), so the client always finds their sites. */}
-            {(myStores.length > 0 || clientProfile) && (
-              <div className="hidden md:block relative">
+            <div className="hidden md:block relative">
                 <button
                   onClick={() => {
                     playClick();
@@ -294,9 +293,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }`}
                     >
                       <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
-                        متاجرك المفعّلة ({myStores.length})
+                        {clientProfile ? `متاجرك المفعّلة (${myStores.length})` : 'مواقعي'}
                       </p>
-                      {myStores.length === 0 && (
+                      {!clientProfile && (
+                        <div className="px-2 py-3 text-center space-y-2">
+                          <p className="text-xs font-bold opacity-70 leading-relaxed">
+                            سجّل دخول بجوجل عشان تشوف مواقعك.
+                          </p>
+                          <div className="flex justify-center py-1">
+                            <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
+                          </div>
+                        </div>
+                      )}
+                      {clientProfile && myStores.length === 0 && (
                         <div className="px-2 py-3 text-center space-y-2">
                           <p className="text-xs font-bold opacity-70 leading-relaxed">
                             لسه معندكش متجر مفعّل على الحساب ده.
@@ -359,8 +368,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </>
                 )}
-              </div>
-            )}
+            </div>
 
             {/* Owner Admin: Hidden from public, ONLY visible on devices authenticated via secret link */}
             {isAdminAuthenticated && (
@@ -457,14 +465,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            {(myStores.length > 0 || clientProfile) && (
-              <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
-                <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">مواقعي ({myStores.length})</p>
-                {myStores.length === 0 && (
-                  <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">
-                    لسه معندكش متجر مفعّل على الحساب ده — اطلب متجرك من زر «امتلك متجرك» فوق.
+            <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
+              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">مواقعي ({myStores.length})</p>
+              {!clientProfile && (
+                <div className="px-1 py-2 text-center space-y-2">
+                  <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+                    سجّل دخول بجوجل عشان تشوف مواقعك.
                   </p>
-                )}
+                  <div className="flex justify-center py-1">
+                    <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
+                  </div>
+                </div>
+              )}
+              {clientProfile && myStores.length === 0 && (
+                <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">
+                  لسه معندكش متجر مفعّل على الحساب ده — اطلب متجرك من زر «امتلك متجرك» فوق.
+                </p>
+              )}
                 {myStores.map((store) => (
                   <div
                     key={store.subdomain}
@@ -498,8 +515,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
                   </div>
                 ))}
-              </div>
-            )}
+            </div>
 
             <button
               onClick={() => {

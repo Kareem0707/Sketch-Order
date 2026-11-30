@@ -360,7 +360,7 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'studio') {
     return (
-      <div className="min-h-screen bg-slate-950 font-sans text-slate-100 antialiased selection:bg-[#D9722B] selection:text-white">
+      <div className="min-h-screen bg-[#FAF8F5] font-sans text-[#0F0F0F] antialiased selection:bg-[#D9722B] selection:text-white">
         <FullPageStoreStudio
           onBackToHome={handleBackToHome}
           onBuyAndDeploy={handleBuyCustomStore}
