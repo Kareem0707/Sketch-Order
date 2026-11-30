@@ -136,6 +136,19 @@ create policy "anon can update tenant order status"
   on public.tenant_orders for update to anon
   using (true) with check (true);
 
+-- Website-order receipt attach (bug found 2026-11-30 by live test):
+-- the order submit flow inserts the row, uploads the receipt, then updates
+-- the row with the receipt path — but anon had no UPDATE grant on
+-- website_orders, so that update was denied, the row was deleted and the
+-- order fell back to localStorage (table stayed empty). Same pattern as
+-- above: revoke broad UPDATE, grant only the receipt columns.
+revoke update on public.website_orders from anon;
+grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to anon;
+drop policy if exists "anon can attach receipt to website order" on public.website_orders;
+create policy "anon can attach receipt to website order"
+  on public.website_orders for update to anon
+  using (true) with check (true);
+
 -- Admin: full access for signed-in users.
 -- TODO after creating the admin user in Supabase Auth:
 -- replace `auth.uid() is not null` with `auth.uid() = '<ADMIN_USER_UUID>'`
