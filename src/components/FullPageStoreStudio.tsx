@@ -15,8 +15,8 @@
 // - No merchant admin inside (it lives in its own portal), no demo
 //   analytics, no fake figures, no invented prices. All prices in EGP.
 //
-// Template data lives in ./studioData.ts (unchanged catalog: 30 templates
-// with their own products, prices, categories and images).
+// Template data lives in ./studioData.ts — 14 templates sourced from real
+// free Figma Community designs (CC BY 4.0, credited per template).
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -314,11 +314,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   return (
     <div
       dir="rtl"
-      style={{ fontFamily, '--acc': config.accentColor } as React.CSSProperties}
-      className="min-h-full text-[#0F0F0F]"
+      style={{ fontFamily, '--acc': config.accentColor, color: meta.textColor } as React.CSSProperties}
+      className="min-h-full"
     >
       {/* Store header */}
-      <div className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 bg-white/95 border-b-2 border-black/10">
+      <div
+        className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 border-b-2 border-black/10"
+        style={{ backgroundColor: meta.cardBg }}
+      >
         {config.images?.logo ? (
           <img src={config.images.logo} alt="شعار المتجر" className="w-9 h-9 rounded-full border-2 border-black/20 object-cover shrink-0" />
         ) : (
@@ -434,26 +437,140 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
         /* ------------------------------ Home screen ------------------------------ */
         <div style={{ backgroundColor: meta.bgPage }} className="pb-4">
           {config.sections.heroBanner && (
-            <div className="relative">
-              <img
-                src={config.images?.hero || meta.previewImage}
-                alt={config.storeName}
-                className="w-full h-44 object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-              <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
-                <p className="text-xs font-bold opacity-90 leading-relaxed">{config.tagline}</p>
-                <button
-                  type="button"
-                  onClick={scrollToProducts}
-                  className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black"
-                  style={{ backgroundColor: 'var(--acc)' }}
-                >
-                  تسوّق الآن
-                </button>
-              </div>
-            </div>
+            <>
+              {meta.heroStyle === 'split' ? (
+                <div className="flex items-stretch" style={{ backgroundColor: meta.cardBg }}>
+                  <div className="flex-1 p-4 flex flex-col justify-center">
+                    <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
+                    <p className="text-xs font-bold opacity-80 leading-relaxed mt-1">{config.tagline}</p>
+                    <button
+                      type="button"
+                      onClick={scrollToProducts}
+                      className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black self-start"
+                      style={{ backgroundColor: 'var(--acc)' }}
+                    >
+                      تسوّق الآن
+                    </button>
+                  </div>
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-2/5 object-cover"
+                  />
+                </div>
+              ) : meta.heroStyle === 'centered' ? (
+                <div className="px-4 py-6 text-center" style={{ backgroundColor: meta.bgPage }}>
+                  <h2 className="text-2xl font-black leading-tight">{config.storeName}</h2>
+                  <p className="text-xs font-bold opacity-80 leading-relaxed mt-1 max-w-xs mx-auto">{config.tagline}</p>
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={scrollToProducts}
+                      className="mt-3 px-5 py-2 rounded-full text-white text-xs font-black"
+                      style={{ backgroundColor: 'var(--acc)' }}
+                    >
+                      تسوّق الآن
+                    </button>
+                  </div>
+                </div>
+              ) : meta.heroStyle === 'banner' ? (
+                <div>
+                  <div className="px-4 py-3 text-center text-white" style={{ backgroundColor: 'var(--acc)' }}>
+                    <p className="text-sm font-black">🔥 {config.tagline}</p>
+                    <p className="text-xs font-bold opacity-90">{config.storeName}</p>
+                  </div>
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-full h-28 object-cover"
+                  />
+                </div>
+              ) : meta.heroStyle === 'giant' ? (
+                <div className="px-4 pt-5 pb-3" style={{ backgroundColor: meta.bgPage }}>
+                  <h2 className="font-black leading-none tracking-tight" style={{ fontSize: '2.4rem' }}>
+                    {config.storeName}
+                  </h2>
+                  <p className="text-xs font-black mt-2 uppercase tracking-widest opacity-70">{config.tagline}</p>
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-full h-40 object-cover rounded-xl mt-3"
+                  />
+                  <button
+                    type="button"
+                    onClick={scrollToProducts}
+                    className="mt-3 px-4 py-1.5 rounded-full text-white text-xs font-black"
+                    style={{ backgroundColor: 'var(--acc)' }}
+                  >
+                    تسوّق الآن
+                  </button>
+                </div>
+              ) : meta.heroStyle === 'playful' ? (
+                <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
+                  <div className="rounded-3xl p-4 text-center" style={{ backgroundColor: 'var(--acc)' }}>
+                    <h2 className="text-white text-2xl font-black leading-tight">{config.storeName}</h2>
+                    <p className="text-white/90 text-xs font-bold mt-1">{config.tagline}</p>
+                  </div>
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-full h-36 object-cover rounded-3xl mt-3 border-2 border-black/10"
+                  />
+                  <div className="flex justify-center mt-3">
+                    <button
+                      type="button"
+                      onClick={scrollToProducts}
+                      className="px-4 py-1.5 rounded-full text-white text-xs font-black"
+                      style={{ backgroundColor: 'var(--acc)' }}
+                    >
+                      تسوّق الآن
+                    </button>
+                  </div>
+                </div>
+              ) : meta.heroStyle === 'full-bleed' ? (
+                <div className="relative">
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-full h-56 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-80">{config.tagline}</p>
+                    <h2 className="text-2xl font-black leading-tight mt-1">{config.storeName}</h2>
+                    <button
+                      type="button"
+                      onClick={scrollToProducts}
+                      className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black"
+                      style={{ backgroundColor: 'var(--acc)' }}
+                    >
+                      تسوّق الآن
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="relative">
+                  <img
+                    src={config.images?.hero || meta.previewImage}
+                    alt={config.storeName}
+                    className="w-full h-44 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
+                    <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
+                    <p className="text-xs font-bold opacity-90 leading-relaxed">{config.tagline}</p>
+                    <button
+                      type="button"
+                      onClick={scrollToProducts}
+                      className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black"
+                      style={{ backgroundColor: 'var(--acc)' }}
+                    >
+                      تسوّق الآن
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {config.sections.categoriesBar && (
@@ -490,10 +607,24 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 <div className="grid grid-cols-2 gap-3">
                   {filtered.map((p) => {
                     const expanded = expandedId === p.id;
+                    const cardCls =
+                      meta.cardStyle === 'minimal'
+                        ? 'overflow-hidden'
+                        : meta.cardStyle === 'editorial'
+                          ? 'overflow-hidden border-2 border-black/10'
+                          : meta.cardStyle === 'rounded'
+                            ? 'rounded-3xl border-2 border-black/10 overflow-hidden shadow-sm'
+                            : 'rounded-2xl border-2 border-black/15 overflow-hidden';
+                    const imgCls =
+                      meta.cardStyle === 'editorial'
+                        ? 'w-full aspect-[4/5] object-cover'
+                        : meta.cardStyle === 'minimal'
+                          ? 'w-full aspect-square object-cover rounded-xl'
+                          : 'w-full aspect-square object-cover';
                     return (
                       <article
                         key={p.id}
-                        className="rounded-2xl border-2 border-black/15 overflow-hidden"
+                        className={cardCls}
                         style={{ backgroundColor: meta.cardBg }}
                       >
                         <button
@@ -501,7 +632,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                           onClick={() => onExpand(expanded ? null : p.id)}
                           className="block w-full text-right"
                         >
-                          <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
+                          <img src={p.imageUrl} alt={p.name} className={imgCls} />
                           <div className="p-2">
                             {p.badge && (
                               <span
@@ -646,9 +777,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const initialDraft = !initialConfig ? loadStudioDraft() : null;
   const draftMatchesRequest =
     !!initialDraft && (!initialTemplateId || initialTemplateId === initialDraft.templateId);
-  const initialId =
-    initialTemplateId ||
-    (initialConfig ? initialConfig.templateId : initialDraft?.templateId || 'sportech-sneakers');
+  // Old drafts / deep links may reference a removed template id — fall
+  // back to Kaira (the first Figma template) instead of breaking.
+  const isValidTemplate = (id: unknown): id is TemplateId =>
+    typeof id === 'string' && STUDIO_TEMPLATES.some((t) => t.id === id);
+  const initialId: TemplateId =
+    (initialTemplateId && isValidTemplate(initialTemplateId) ? initialTemplateId : undefined) ||
+    (initialConfig && isValidTemplate(initialConfig.templateId) ? initialConfig.templateId : undefined) ||
+    (initialDraft && isValidTemplate(initialDraft.templateId) ? initialDraft.templateId : undefined) ||
+    'kaira-fashion';
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateId>(
     draftMatchesRequest ? initialDraft!.templateId : initialId,
   );
@@ -661,6 +798,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     draftMatchesRequest && initialDraft?.selectedFont
       ? (initialDraft.selectedFont as FontId)
       : 'marhey',
+  );
+  // The template's own display font applies until the merchant picks a font
+  // manually; switching templates resets to the new template's font.
+  const [fontTouched, setFontTouched] = useState<boolean>(
+    !!(draftMatchesRequest && initialDraft?.selectedFont),
   );
 
   // The initializers above already apply the draft / requested template on
@@ -703,7 +845,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         JSON.stringify({
           templateId: selectedTemplateId,
           storeConfig,
-          selectedFont,
+          selectedFont: fontTouched ? selectedFont : undefined,
           savedAt: new Date().toISOString(),
         }),
       );
@@ -732,7 +874,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeConfig, selectedTemplateId, selectedFont]);
+  }, [storeConfig, selectedTemplateId, selectedFont, fontTouched]);
 
   const meta: StudioTemplateMeta =
     STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES[0];
@@ -741,6 +883,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     playPaperFlip();
     setSelectedTemplateId(tmplId);
     setStoreConfig(buildInitialStoreConfig(tmplId));
+    setFontTouched(false);
     setCart([]);
     setSelectedCategory('الكل');
     setScreen('home');
@@ -869,7 +1012,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const previewProps = {
     config: storeConfig,
     meta,
-    fontFamily: FONT_FAMILIES[selectedFont],
+    fontFamily: fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily,
     cart,
     onAddToCart: addToCart,
     onUpdateQty: updateQty,
@@ -1044,12 +1187,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       <main className="mx-auto max-w-7xl px-3 sm:px-4 py-4 flex flex-col lg:flex-row gap-4 items-start">
         {/* Preview — first on mobile */}
         <div className="order-1 lg:order-2 flex-1 min-w-0 w-full">
-          <div className="flex items-center justify-between mb-2 px-1">
+          <div className="flex items-center justify-between mb-1 px-1">
             <p className="text-xs font-black">معاينة حية — {meta.name}</p>
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? 'موبايل 390px' : viewportMode === 'tablet' ? 'تابلت 768px' : 'كمبيوتر 100%'}
             </p>
           </div>
+          <p className="text-[11px] font-bold opacity-60 px-1 mb-2">
+            تصميم Figma: {meta.figmaName} — {meta.figmaAuthor} (CC BY 4.0)
+          </p>
           <div
             className="mx-auto border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
             style={{ width: frameWidth, maxWidth: '100%' }}
@@ -1150,6 +1296,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     onClick={() => {
                       playClick();
                       setSelectedFont(f.id);
+                      setFontTouched(true);
                     }}
                     className={`px-3 py-2 rounded-xl border-2 text-xs font-black ${
                       selectedFont === f.id

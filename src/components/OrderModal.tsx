@@ -249,7 +249,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  customStoreConfig: initialStoreConfig,
  }));
  if (initialStoreConfig.customDomain) {
- setDesiredSubdomain(initialStoreConfig.customDomain.replace(/\..+$/, ''));
+ // customDomain is a full working link (https://sketchorder.vercel.app/#/store/<sub>)
+ // or a legacy "<sub>.sketchorder.store" value — extract the subdomain either way.
+ const fromLink = initialStoreConfig.customDomain.split('#/store/').pop() || initialStoreConfig.customDomain;
+ setDesiredSubdomain(fromLink.split(/[/?#]/)[0].replace(/\..+$/, ''));
  }
  }
  }, [initialStoreConfig]);
@@ -376,8 +379,8 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  selectedPlan: formData.selectedPlan,
  planName: currentPlan.name,
  amount: currentPlan.price,
- templateId: initialStoreConfig ? initialStoreConfig.templateId : 'sportech-sneakers',
- templateName: initialStoreConfig ? initialStoreConfig.storeName : 'سبورتك الرياضي',
+ templateId: initialStoreConfig ? initialStoreConfig.templateId : 'kaira-fashion',
+ templateName: initialStoreConfig ? initialStoreConfig.storeName : 'كايرا فاشن',
  paymentMethod: 'instapay', // InstaPay only
  receiptImageUrl: receiptBase64 || undefined, // Preview + local-fallback copy. In Supabase mode the file is uploaded to Storage and only its path is stored.
     receiptImageName: receiptFileName || undefined,
@@ -425,7 +428,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 
  const handleSendToWhatsApp = () => {
  playClick();
- const domainPart = `\n- لينك المتجر المطلوب: https://${cleanSubdomain}.sketchorder.store`;
+ const domainPart = `\n- لينك المتجر المطلوب: https://sketchorder.vercel.app/#/store/${cleanSubdomain}`;
  const templatePart = initialStoreConfig ? `\n- التيمبليت المختار: ${initialStoreConfig.templateId}` : '';
  const receiptPart = receiptBase64 ? `\n- سكرين شوت التحويل: مرفق (اسم الملف: ${receiptFileName || '—'}) — يُراجع في لوحة الأدمن قبل التفعيل` : '';
  const emailPart = formData.customerEmail
@@ -698,6 +701,9 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  </div>
 
  <div className="flex items-center" dir="ltr">
+ <span className="p-2.5 bg-neutral-100 dark:bg-slate-800 border-2 border-[#0F0F0F] dark:border-slate-700 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+ sketchorder.vercel.app/#/store/
+ </span>
  <input
  type="text"
  required
@@ -709,11 +715,8 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className="w-full p-2.5 text-xs font-bold font-mono border-2 border-r-0 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
+ className="w-full p-2.5 text-xs font-bold font-mono border-2 border-l-0 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
  />
- <span className="p-2.5 bg-neutral-100 dark:bg-slate-800 border-2 border-[#0F0F0F] dark:border-slate-700 text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
- .sketchorder.store
- </span>
  </div>
 
  {/* LIVE SUBDOMAIN AVAILABILITY BADGE */}
@@ -723,7 +726,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <span>مبروك! الدومين ده متاح حالياً ✓</span>
  </div>
  <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
- {cleanSubdomain}.sketchorder.store
+ sketchorder.vercel.app/#/store/{cleanSubdomain}
  </span>
  </div>
  </div>
@@ -1026,7 +1029,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
              اسم المتجر: <strong>{formData.storeName || "متجري الجديد"}</strong>
            </span>
            <span className="font-mono text-[11px] text-[#D9722B] font-bold" dir="ltr">
-             https://{cleanSubdomain}.sketchorder.store
+             https://sketchorder.vercel.app/#/store/{cleanSubdomain}
            </span>
          </div>
        </div>
@@ -1202,7 +1205,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  التاريخ: {stampDate} • {currentPlan.name} • {currentPlan.priceDisplay}
  </div>
  <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B]" dir="ltr">
- https://{cleanSubdomain}.sketchorder.store
+ https://sketchorder.vercel.app/#/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (
    <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex items-center justify-center gap-1.5" dir="ltr">

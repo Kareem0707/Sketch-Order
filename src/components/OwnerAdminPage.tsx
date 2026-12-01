@@ -247,25 +247,25 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
         setTenantStores(JSON.parse(raw));
       } else {
         const initialSeed: Record<string, TenantStoreAccount> = {
-          sportech: {
-            tenantId: 'tenant_sportech',
-            subdomain: 'sportech',
-            brandName: 'سبورتك إيجيبت (SPORTECH)',
+          kaira: {
+            tenantId: 'tenant_kaira',
+            subdomain: 'kaira',
+            brandName: 'كايرا فاشن (Kaira)',
             ownerName: 'كريم الأحمدي',
             ownerPhone: '01012345678',
             planTier: 'pro',
             status: 'active',
-            templateId: 'sportech-sneakers',
+            templateId: 'kaira-fashion',
             createdAt: '2026-03-01T10:00:00.000Z',
             salesTotal: 48900,
             ordersCount: 42,
             storeConfig: {
-              storeName: 'سبورتك إيجيبت (SPORTECH)',
-              tagline: 'تسوق أفضل كوتشيات سنيكرز أصلية وضمان استبدال فوري',
-              niche: 'sneakers',
-              templateId: 'sportech-sneakers',
-              accentColor: '#52525B',
-              customDomain: 'sportech.sketchorder.store',
+              storeName: 'كايرا فاشن (Kaira)',
+              tagline: 'أزياء نسائية أنيقة بتصميم بسيط — فساتين وبلوزات وجاكيتات',
+              niche: 'fashion',
+              templateId: 'kaira-fashion',
+              accentColor: '#111111',
+              customDomain: 'https://sketchorder.vercel.app/#/store/kaira',
               currency: 'ج.م',
               whatsappNumber: '01012345678',
               governorate: 'القاهرة',
@@ -279,29 +279,29 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
-              categories: ['الكل', 'كوتشيات جري', 'سنيكرز خروج', 'كاجوال سلايدز', 'شرابات واكسسوارات'],
+              categories: ['الكل', 'فساتين', 'بلوزات', 'جاكيتات', 'تيشيرتات'],
               products: [],
             },
           },
-          fasco: {
-            tenantId: 'tenant_fasco',
-            subdomain: 'fasco',
-            brandName: 'فاسكو ستريت وير (FASCO)',
+          shopery: {
+            tenantId: 'tenant_shopery',
+            subdomain: 'shopery',
+            brandName: 'فريش ماركت (Shopery)',
             ownerName: 'ياسين البدري',
             ownerPhone: '01122334455',
             planTier: 'pro',
             status: 'active',
-            templateId: 'fasco-fashion',
+            templateId: 'shopery-grocery',
             createdAt: '2026-03-02T12:00:00.000Z',
             salesTotal: 32400,
             ordersCount: 28,
             storeConfig: {
-              storeName: 'فاسكو ستريت وير (FASCO)',
-              tagline: 'ملابس أوفر سايز وتصميمات ستريت وير حصرية',
-              niche: 'streetwear',
-              templateId: 'fasco-fashion',
-              accentColor: '#52525B',
-              customDomain: 'fasco.sketchorder.store',
+              storeName: 'فريش ماركت (Shopery)',
+              tagline: 'خضار وفاكهة عضوية طازجة — توصيل اليوم',
+              niche: 'grocery',
+              templateId: 'shopery-grocery',
+              accentColor: '#16A34A',
+              customDomain: 'https://sketchorder.vercel.app/#/store/shopery',
               currency: 'ج.م',
               whatsappNumber: '01122334455',
               governorate: 'الجيزة',
@@ -315,7 +315,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
-              categories: ['الكل', 'هوديز قطن', 'تيشيرتات بوكسي', 'بناطيل كارجو'],
+              categories: ['الكل', 'خضار', 'فواكه', 'عسل وزيوت'],
               products: [],
             },
           },
@@ -367,7 +367,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     const name = current ? current.brandName : subdomain;
     if (
       confirm(
-        `هل أنت متأكد تماماً من حذف متجر "${name}" والدومين (${subdomain}.sketchorder.store) نهائياً؟\nلن يتمكن العميل أو زبائنه من الدخول إليه مجدداً.`
+        `هل أنت متأكد تماماً من حذف متجر "${name}" واللينك (https://sketchorder.vercel.app/#/store/${subdomain}) نهائياً؟\nلن يتمكن العميل أو زبائنه من الدخول إليه مجدداً.`
       )
     ) {
       const updated = { ...tenantStores };
@@ -457,7 +457,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const templateMeta =
  STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES[0];
  const prods =
- DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['sportech-sneakers'] || [];
+ DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['kaira-fashion'] || [];
  const cats =
  DEFAULT_CATEGORIES_MAP[order.templateId] || ['الكل', 'منتجات مميزة'];
 
@@ -477,10 +477,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  storeConfig: {
  storeName: order.brandName,
  tagline: templateMeta.description || 'أفضل المنتجات بأعلى جودة وضمان حقيقي',
- niche: 'sneakers',
+ niche: 'fashion',
  templateId: order.templateId,
+ // The bought plan travels inside store_config too (no schema migration)
+ // so the merchant portal can gate its tabs from it.
+ planTier: order.selectedPlan,
  accentColor: templateMeta.accentColor,
- customDomain: `${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store`,
+ customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
  currency: 'ج.م',
  whatsappNumber: order.whatsappNumber,
  governorate: 'القاهرة',
@@ -524,7 +527,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  provisionTenantLocally(newTenant);
  }
 
- const storeLink = `https://${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '')}.sketchorder.store`;
+ const storeLink = `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
  // Confirmation email (EmailJS, free tier): fire-and-forget — it never
  // blocks or fails the approval. The banner first shows the link, then
  // updates with the email result once the send resolves.
@@ -585,8 +588,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  selectedPlan: 'pro',
  planName: 'باقة المحترفين والنمو',
  amount: 2400,
- templateId: 'burger-club',
- templateName: 'برجر كلوب (Burger Club & Fries)',
+ templateId: 'restaurant-dscode',
+ templateName: 'مطعم الديوان (Restaurant)',
  paymentMethod: 'instapay',
  transactionRef: `IP-${Math.floor(100000000 + Math.random() * 900000000)}`,
  receiptImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
@@ -1114,7 +1117,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  {order.brandName}
  </h3>
  <span className="text-xs font-mono font-bold text-slate-400">
- ({order.subdomain}.sketchorder.store)
+ (https://sketchorder.vercel.app/#/store/{order.subdomain})
  </span>
  </div>
 
@@ -1247,7 +1250,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <ExternalLink className="w-3.5 h-3.5" />
- <span>زيارة المتجر المباشر ({order.subdomain}.sketchorder.store)</span>
+ <span>زيارة المتجر المباشر (sketchorder.vercel.app/#/store/{order.subdomain})</span>
  </button>
 
  {/* Open Merchant Portal button */}
@@ -1350,7 +1353,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           <div className="flex items-center gap-2">
                             <h3 className="font-heading font-black text-base">{store.brandName}</h3>
                             <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-slate-800 text-[#D9722B] dark:text-[#E88B4D] font-bold">
-                              {subdomain}.sketchorder.store
+                              sketchorder.vercel.app/#/store/{subdomain}
                             </span>
                           </div>
                           <div className="text-xs opacity-60 mt-0.5">
@@ -1608,7 +1611,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               <div className="flex gap-2 max-w-lg">
                 <input
                   type="text"
-                  placeholder="اكتب أي دومين لفحصه (مثال: sportech.store)"
+                  placeholder="اكتب أي دومين لفحصه (مثال: kaira.store)"
                   id="admin-dns-test-input"
                   className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
                   dir="ltr"

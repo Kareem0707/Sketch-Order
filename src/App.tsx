@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
-import { FullPageStoreStudio, STUDIO_DRAFT_KEY } from './components/FullPageStoreStudio';
+import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
 import { OwnerAdminPage } from './components/OwnerAdminPage';
 import { ClientMerchantPortal } from './components/ClientMerchantPortal';
@@ -18,10 +18,20 @@ import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
 
-// Unified store link format: https://<subdomain>.sketchorder.store
-// The hash route #/store/<subdomain> is kept working for now.
+// Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
+// sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
+// https://<subdomain>.sketchorder.store links were dead. sketchorder.vercel.app
+// is the only domain connected to the Vercel project, and its #/store/<sub>
+// hash route is the working per-store link.
+const cleanStoreSubdomain = (subdomain: string) => {
+  let s = subdomain.trim().toLowerCase();
+  const hashIdx = s.indexOf('#/store/');
+  if (hashIdx >= 0) s = s.slice(hashIdx + 8);
+  s = s.replace(/^https?:\/\//, '').split('/')[0].split('?')[0].split('#')[0];
+  return s.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '');
+};
 export const getStoreLink = (subdomain: string) =>
-  `https://${subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
+  `https://sketchorder.vercel.app/#/store/${cleanStoreSubdomain(subdomain)}`;
 
 type ViewMode =
   | 'home'
@@ -38,19 +48,20 @@ export const App: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'pro' | 'custom'>('pro');
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
-  const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('sportech');
+  const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('kaira');
   // The Studio autosaves its draft (template + config) to localStorage;
   // restore the saved template choice on reload so a returning user lands
-  // on the template they were editing, not SPORTECH.
+  // on the template they were editing, not the default. An old draft may
+  // reference a removed template id — fall back to Kaira.
   const [activeStudioTemplateId, setActiveStudioTemplateId] = useState<TemplateId>(() => {
     try {
       const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.templateId === 'string') return parsed.templateId as TemplateId;
+        if (parsed && typeof parsed.templateId === 'string' && STUDIO_TEMPLATES.some((t) => t.id === parsed.templateId)) return parsed.templateId as TemplateId;
       }
     } catch {}
-    return 'sportech-sneakers';
+    return 'kaira-fashion';
   });
 
   // Secret Admin Vault & Authentication
@@ -305,7 +316,7 @@ export const App: React.FC = () => {
 
   const openMerchantPortal = (subdomain?: string) => {
     playClick();
-    const targetSub = subdomain || activeTenantSubdomain || 'sportech';
+    const targetSub = subdomain || activeTenantSubdomain || 'kaira';
     setActiveTenantSubdomain(targetSub);
     window.location.hash = `#/portal/${targetSub}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -314,7 +325,7 @@ export const App: React.FC = () => {
 
   const openTenantLiveStore = (subdomain?: string) => {
     playClick();
-    const targetSub = subdomain || activeTenantSubdomain || 'sportech';
+    const targetSub = subdomain || activeTenantSubdomain || 'kaira';
     setActiveTenantSubdomain(targetSub);
     window.location.hash = `#/store/${targetSub}`;
     window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -16,19 +16,25 @@ import {
  X,
  Sun,
  Moon,
- AlertCircle,
  Globe,
  RefreshCw,
  CheckCircle2,
  AlertTriangle,
+ BarChart3,
+ Lock,
+ ShieldAlert,
+ TrendingUp,
 } from 'lucide-react';
 import type {
  TenantStoreAccount,
  TenantCustomerOrder,
  CustomProduct,
  LiveDnsCheckResult,
+ GoogleUserProfile,
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
+import { getStoredGoogleProfile } from '../services/googleAuthService';
 import {
  checkDomainLiveDns,
  addDomainToVercel,
@@ -39,6 +45,7 @@ import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStu
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   loadTenantStores as loadTenantStoresFromDb,
+  loadTenantStoresByOwnerEmail,
   loadTenantOrders as loadTenantOrdersFromDb,
   saveTenantStore,
   submitTenantOrder,
@@ -65,12 +72,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [currentStore, setCurrentStore] = useState<TenantStoreAccount | null>(null);
  const [allStores, setAllStores] = useState<Record<string, TenantStoreAccount>>({});
  
- // Login input states
- const [loginInput, setLoginInput] = useState<string>('sportech');
- const [loginError, setLoginError] = useState<string | null>(null);
+ // Owner-only access gate: only the store owner (Google email == owner_email)
+ // may enter the portal. The old subdomain-typing login is gone.
+ const [googleProfile, setGoogleProfile] = useState<GoogleUserProfile | null>(() =>
+ getStoredGoogleProfile(),
+ );
+ const [gate, setGate] = useState<'checking' | 'signin' | 'denied' | 'choose' | 'open'>('checking');
+ const [gateNote, setGateNote] = useState<string | null>(null);
+ const [myStores, setMyStores] = useState<TenantStoreAccount[]>([]);
+ const [storesReady, setStoresReady] = useState(false);
 
- // Tabs inside merchant portal
- const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'settings'>('orders');
+ // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
+ const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'analytics' | 'settings'>('orders');
 
  // Tenant customer orders
  const [orders, setOrders] = useState<TenantCustomerOrder[]>([]);
@@ -111,24 +124,25 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  } else {
  // Seed initial default store if empty
  const defaultStore: TenantStoreAccount = {
- tenantId: 'tenant_sportech',
- subdomain: 'sportech',
- brandName: 'سبورتك إيجيبت (SPORTECH)',
+ tenantId: 'tenant_kaira',
+ subdomain: 'kaira',
+ brandName: 'كايرا فاشن (Kaira)',
  ownerName: 'كريم محمود',
  ownerPhone: '01012345678',
  planTier: 'pro',
  status: 'active',
- templateId: 'sportech-sneakers',
+ templateId: 'kaira-fashion',
  createdAt: new Date().toISOString(),
- salesTotal: 4900,
- ordersCount: 3,
+ salesTotal: 0,
+ ordersCount: 0,
  storeConfig: {
- storeName: 'سبورتك إيجيبت (SPORTECH)',
- tagline: 'واجهة متجر سبورتك الرياضي بتصميم Figma التفاعلي العصري',
- niche: 'sneakers',
- templateId: 'sportech-sneakers',
- accentColor: '#52525B',
- customDomain: 'sportech.sketchorder.store',
+ storeName: 'كايرا فاشن (Kaira)',
+ tagline: 'أزياء نسائية أنيقة بتصميم بسيط — فساتين وبلوزات وجاكيتات',
+ niche: 'fashion',
+ templateId: 'kaira-fashion',
+ planTier: 'pro',
+ accentColor: '#111111',
+ customDomain: 'https://sketchorder.vercel.app/#/store/kaira',
  currency: 'ج.م',
  whatsappNumber: '01012345678',
  governorate: 'القاهرة',
@@ -142,11 +156,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  instantWhatsappCart: true,
  analyticsDashboard: true,
  },
- categories: DEFAULT_CATEGORIES_MAP['sportech-sneakers'] ?? [],
- products: DEFAULT_PRODUCTS_MAP['sportech-sneakers'] ?? [],
+ categories: DEFAULT_CATEGORIES_MAP['kaira-fashion'] ?? [],
+ products: DEFAULT_PRODUCTS_MAP['kaira-fashion'] ?? [],
  },
  };
- const initial = { sportech: defaultStore };
+ const initial = { kaira: defaultStore };
  localStorage.setItem('sketch_tenant_stores', JSON.stringify(initial));
  setAllStores(initial);
  return initial;
@@ -169,83 +183,152 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (savedOrders) {
  setOrders(JSON.parse(savedOrders));
  } else {
- const seedOrders: TenantCustomerOrder[] = [
- {
- id: 'ORD-8419',
- tenantSubdomain: subdomain,
- createdAt: 'منذ ساعتين (2026-11-13 11:20)',
- customerName: 'محمد عبد الله',
- customerPhone: '01155443322',
- customerGovernorate: 'القاهرة - مصر الجديدة',
- customerAddress: 'شارع الثورة، عمارة 14، الدور الثالث',
- items: [
- {
- id: 'sp-1',
- name: 'Nike Air Zoom Pegasus 40',
- price: 1199,
- quantity: 1,
- selectedSize: '43',
- category: 'سنيكرز',
- imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80',
- },
- ],
- totalAmount: 1249,
- paymentMethod: 'cash_on_delivery',
- status: 'new',
- notes: 'يرجى الاتصال قبل الوصول للتسليم',
- },
- {
- id: 'ORD-3912',
- tenantSubdomain: subdomain,
- createdAt: 'أمس (2026-11-12 16:45)',
- customerName: 'سارة إبراهيم',
- customerPhone: '01099887711',
- customerGovernorate: 'الجيزة - الشيخ زايد',
- customerAddress: 'كمبوند الخمائل، فيلا 21',
- items: [
- {
- id: 'sp-2',
- name: 'Adidas Predator Elite FT FG',
- price: 1499,
- quantity: 1,
- selectedSize: '42',
- category: 'كرة قدم',
- imageUrl: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=600&auto=format&fit=crop&q=80',
- },
- ],
- totalAmount: 1549,
- paymentMethod: 'instapay',
- status: 'delivered',
- },
- ];
- localStorage.setItem(key, JSON.stringify(seedOrders));
- setOrders(seedOrders);
+ // No saved orders: the list stays EMPTY. The portal never invents
+ // demo orders, so Analytics (Pro/Custom) only ever shows real sales.
+ setOrders([]);
  }
  } catch {
  setOrders([]);
  }
  };
 
+ // ---- Owner-only access gate -------------------------------------------
+ // The portal opens only for the store owner: the signed-in Google email
+ // must match the store's owner_email (case-insensitive). Nobody else —
+ // not even with the subdomain — gets in, and no store data is loaded
+ // before the check passes.
+ const openStore = (store: TenantStoreAccount) => {
+ setActiveSubdomain(store.subdomain);
+ setCurrentStore(store);
+ try {
+ localStorage.setItem('sketch_logged_merchant', store.subdomain);
+ } catch {}
+ setGate('open');
+ void loadOrders(store.subdomain);
+ };
+
+ const closePortalSession = () => {
+ setActiveSubdomain(null);
+ setCurrentStore(null);
+ setOrders([]);
+ };
+
+ const runGate = async () => {
+ const profile = getStoredGoogleProfile();
+ // Keep the profile object identity stable when the email is unchanged,
+ // otherwise the gate effect below would loop on every re-evaluation.
+ setGoogleProfile((prev) => (prev?.email === profile?.email ? prev : profile));
+ const googleEmail = (profile?.email || '').trim().toLowerCase();
+ const candidateSub = (initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
+ .trim()
+ .toLowerCase();
+ const candidate = candidateSub ? allStores[candidateSub] : undefined;
+
+ if (candidate) {
+ const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
+ if (ownerEmail) {
+ if (googleEmail && googleEmail === ownerEmail) {
+ openStore(candidate);
+ return;
+ }
+ closePortalSession();
+ if (googleEmail) {
+ setGate('denied');
+ setGateNote('هذا الحساب ليس صاحب هذا المتجر. سجّل دخول بحساب جوجل الخاص بصاحب المتجر للمتابعة.');
+ } else {
+ setGate('signin');
+ setGateNote('لوحة التحكم دي لصاحب المتجر بس — سجّل دخول بجوجل للمتابعة.');
+ }
+ return;
+ }
+ // The store has no owner email recorded: it cannot be verified by
+ // Google. Local-device legacy only (same as the old auto-login):
+ // the device that previously opened this store keeps access.
+ if (!isSupabaseConfigured) {
+ const logged = localStorage.getItem('sketch_logged_merchant');
+ if (logged === candidate.subdomain) {
+ openStore(candidate);
+ return;
+ }
+ }
+ closePortalSession();
+ if (!googleEmail) {
+ setGate('signin');
+ setGateNote('لوحة التحكم دي لصاحب المتجر بس — سجّل دخول بجوجل للمتابعة.');
+ } else {
+ setGate('denied');
+ setGateNote('تعذّر التحقق من ملكية هذا المتجر — لا يوجد إيميل مالك مسجل عليه.');
+ }
+ return;
+ }
+
+ // No target store: fall back to the signed-in account's own stores.
+ if (!googleEmail) {
+ closePortalSession();
+ setGate('signin');
+ setGateNote('لوحة التحكم دي لصاحب المتجر بس — سجّل دخول بجوجل للمتابعة.');
+ return;
+ }
+ const mine = await loadTenantStoresByOwnerEmail(googleEmail);
+ const list = Object.values(mine);
+ if (list.length === 1) {
+ openStore(list[0]);
+ return;
+ }
+ closePortalSession();
+ setMyStores(list);
+ setGate('choose');
+ };
+
+ const handleChooseStore = (subdomain: string) => {
+ playClick();
+ const store = myStores.find((s) => s.subdomain === subdomain) ?? allStores[subdomain];
+ if (!store) return;
+ const ownerEmail = (store.ownerEmail || '').trim().toLowerCase();
+ const googleEmail = (googleProfile?.email || '').trim().toLowerCase();
+ if (ownerEmail && googleEmail && ownerEmail === googleEmail) {
+ openStore(store);
+ return;
+ }
+ closePortalSession();
+ setGate('denied');
+ setGateNote('هذا الحساب ليس صاحب هذا المتجر.');
+ };
+
+ // Load the stores once on mount.
  useEffect(() => {
  let cancelled = false;
- const init = async () => {
- const stores = await loadStores();
- if (cancelled) return;
- // Auto-login if initialSubdomain is passed or stored in localStorage
- const savedMerchant = initialSubdomain || localStorage.getItem('sketch_logged_merchant');
- if (savedMerchant && stores[savedMerchant]) {
- setActiveSubdomain(savedMerchant);
- setCurrentStore(stores[savedMerchant]);
- void loadOrders(savedMerchant);
- } else if (Object.keys(stores).length > 0) {
- // Pick first active store as default login candidate
- const firstSub = Object.keys(stores)[0];
- setLoginInput(firstSub);
- }
+ void (async () => {
+ await loadStores();
+ if (!cancelled) setStoresReady(true);
+ })();
+ return () => {
+ cancelled = true;
  };
- void init();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, []);
 
- // Listen for new orders triggered from TenantLiveStore
+ // Re-run the owner check whenever the stores finish loading or the
+ // signed-in Google account changes (sign-in / sign-out, incl. other tabs).
+ useEffect(() => {
+ if (!storesReady) return;
+ void runGate();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [storesReady, googleProfile]);
+
+ // Keep the Google profile in sync when sign-in/out happens elsewhere.
+ useEffect(() => {
+ const refresh = () => setGoogleProfile(getStoredGoogleProfile());
+ window.addEventListener('storage', refresh);
+ window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
+ return () => {
+ window.removeEventListener('storage', refresh);
+ window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
+ };
+ }, []);
+
+ // Listen for new orders triggered from TenantLiveStore.
+ useEffect(() => {
  const handleNewOrderEvent = (e: Event) => {
  const customEvent = e as CustomEvent;
  if (customEvent.detail && customEvent.detail.subdomain) {
@@ -257,32 +340,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  window.addEventListener('sketch_new_tenant_order', handleNewOrderEvent);
  return () => {
- cancelled = true;
  window.removeEventListener('sketch_new_tenant_order', handleNewOrderEvent);
  };
- }, [initialSubdomain, activeSubdomain]);
-
- // Handle Login
- const handleLogin = (subdomainToLogin: string) => {
- playClick();
- setLoginError(null);
- const subClean = subdomainToLogin.trim().toLowerCase().replace('.sketchorder.store', '');
- const store = allStores[subClean];
- if (store) {
- setActiveSubdomain(subClean);
- setCurrentStore(store);
- localStorage.setItem('sketch_logged_merchant', subClean);
- void loadOrders(subClean);
- } else {
- setLoginError(`لم يتم العثور على متجر بالدومين "${subClean}". جرب سبورتك (sportech) أو تواصل مع الدعم.`);
- }
- };
+ }, [activeSubdomain]);
 
  const handleLogout = () => {
  playClick();
  setActiveSubdomain(null);
  setCurrentStore(null);
+ setOrders([]);
  localStorage.removeItem('sketch_logged_merchant');
+ setGate('signin');
+ setGateNote('سجّلت خروجك من لوحة التحكم.');
  };
 
  // Persist the stores record: Supabase upsert of the active store when
@@ -375,8 +444,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
   // Guaranteed 100% Working Live Store URL (No DNS wait required, live on deployed domain immediately)
   const guaranteedLiveStoreUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/#/store/${currentStore?.subdomain || activeSubdomain || 'sportech'}`
-    : `https://sketch-order.vercel.app/#/store/${currentStore?.subdomain || activeSubdomain || 'sportech'}`;
+    ? `${window.location.origin}/#/store/${currentStore?.subdomain || activeSubdomain || 'kaira'}`
+    : `https://sketchorder.vercel.app/#/store/${currentStore?.subdomain || activeSubdomain || 'kaira'}`;
 
   // Copy Store Link (Copies the guaranteed functional live URL)
   const handleCopyStoreLink = () => {
@@ -389,7 +458,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
   const actualLiveDomain = currentStore?.storeConfig?.customDomain && !currentStore.storeConfig.customDomain.includes('sketchorder.')
     ? currentStore.storeConfig.customDomain
-    : `${currentStore?.subdomain || 'sportech'}.sketchorder.store`;
+    : `https://sketchorder.vercel.app/#/store/${currentStore?.subdomain || 'kaira'}`;
 
   const handleCopyActualDomain = () => {
     playClick();
@@ -487,9 +556,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  // ==========================================================
- // VIEW A: MERCHANT LOGIN SCREEN (If not logged in)
+ // VIEW A: OWNER-ONLY GATE (sign-in / denied / choose store)
+ // The dashboard below renders only when gate === 'open'.
  // ==========================================================
- if (!activeSubdomain || !currentStore) {
+ if (gate !== 'open' || !activeSubdomain || !currentStore) {
  return (
  <div
  className={`min-h-screen flex flex-col justify-between transition-colors ${
@@ -522,83 +592,78 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  </header>
 
- {/* Login Card */}
+ {/* Owner-only access gate */}
  <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-fadeIn">
+ {gate === 'checking' ? (
  <div
- className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl transition-all ${
+ className={`p-8 rounded-3xl border-2 shadow-2xl text-center space-y-4 ${
  isDarkMode
  ? 'bg-[#111827] border-slate-700 shadow-[6px_6px_0px_#1E293B]'
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
- } sketch-border-1 text-center space-y-5`}
+ }`}
  >
- <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] dark:border-[#D9722B]/60 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center -rotate-3">
- <Store className="w-8 h-8" />
+ <RefreshCw className="w-8 h-8 mx-auto text-[#D9722B] animate-spin" />
+ <p className="font-black text-sm">جاري التحقق من ملكية المتجر…</p>
  </div>
-
+ ) : gate === 'denied' ? (
+ <div
+ className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl text-center space-y-5 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[6px_6px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/10 border-2 border-red-500 text-red-500 flex items-center justify-center -rotate-3">
+ <ShieldAlert className="w-8 h-8" />
+ </div>
  <div>
- <h2 className="font-heading font-black text-2xl">بوابة دخول أصحاب المتاجر</h2>
- <p className="text-xs font-bold opacity-70 mt-1">
- سجل دخولك لإدارة منتجاتك، متابعة أوردرات زبائنك وتحليل مبيعاتك
+ <h2 className="font-heading font-black text-2xl">الدخول غير مسموح</h2>
+ <p className="text-xs font-bold opacity-70 mt-1 leading-relaxed">
+ {gateNote || 'لوحة التحكم دي لصاحب المتجر بس.'}
+ </p>
+ <p className="text-xs font-bold opacity-70 mt-2 leading-relaxed">
+ سجّل دخول بحساب جوجل الخاص بصاحب المتجر للمتابعة، أو تواصل مع دعم Sketch Order.
  </p>
  </div>
-
- {loginError && (
- <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold flex items-center gap-2 text-right">
- <AlertCircle className="w-4 h-4 shrink-0" />
- <span>{loginError}</span>
+ <div className="flex justify-center">
+ <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
  </div>
- )}
-
- <form
- onSubmit={(e) => {
- e.preventDefault();
- handleLogin(loginInput);
- }}
- className="space-y-4 text-right"
- >
- <div>
- <label className="block text-xs font-black mb-1.5 opacity-80">
- اسم الدومين الفرعي لمتجرك (Subdomain):
- </label>
- <div className="relative">
- <input
- type="text"
- required
- value={loginInput}
- onChange={(e) => setLoginInput(e.target.value)}
- placeholder="مثال: sportech"
- className={`w-full p-3 rounded-xl font-mono text-sm font-bold border-2 outline-none transition-colors ${
- isDarkMode
- ? 'bg-slate-900 border-slate-700 text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
- : 'bg-[#FAF8F5] border-[#0F0F0F] text-[#0F0F0F] focus:border-[#D9722B] dark:border-[#D9722B]/60'
- }`}
- />
- <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono opacity-50 pointer-events-none">
- .sketchorder.store
- </span>
- </div>
- </div>
-
  <button
- type="submit"
- className="w-full py-3.5 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2"
+ onClick={() => {
+ playClick();
+ onBackToHome();
+ }}
+ className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-sm"
  >
- <span>دخول لوحة تحكم متجري </span>
- <ArrowRight className="w-4 h-4 -scale-x-100" />
+ العودة للرئيسية
  </button>
- </form>
-
- {/* Quick Demo Login Buttons */}
- <div className="pt-4 border-t border-inherit/20 space-y-2">
- <span className="text-[11px] font-bold opacity-60 block">
- متاجر مفعلة جاهزة للدخول بضغطة واحدة للتجربة:
- </span>
+ </div>
+ ) : gate === 'choose' ? (
+ <div
+ className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl text-center space-y-5 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[6px_6px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] text-[#D9722B] flex items-center justify-center -rotate-3">
+ <Store className="w-8 h-8" />
+ </div>
+ <div>
+ <h2 className="font-heading font-black text-2xl">متاجرك</h2>
+ <p className="text-xs font-bold opacity-70 mt-1">اختر المتجر اللي عايز تديره:</p>
+ </div>
+ {myStores.length === 0 ? (
+ <p className="text-xs font-bold opacity-70 leading-relaxed">
+ لا توجد متاجر مسجلة على حساب جوجل ده. لو اشتريت متجر بإيميل تاني، سجّل دخول بالإيميل ده.
+ </p>
+ ) : (
  <div className="flex flex-col gap-2">
- {Object.values(allStores).map((st) => (
+ {myStores.map((st) => (
  <button
  key={st.subdomain}
  type="button"
- onClick={() => handleLogin(st.subdomain)}
+ onClick={() => handleChooseStore(st.subdomain)}
  className={`w-full p-2.5 rounded-xl border text-xs font-black flex items-center justify-between transition-colors ${
  isDarkMode
  ? 'bg-slate-900 hover:bg-slate-800 border-slate-700'
@@ -615,8 +680,49 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </button>
  ))}
  </div>
+ )}
+ <div className="flex justify-center">
+ <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
  </div>
  </div>
+ ) : (
+ <div
+ className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl text-center space-y-5 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[6px_6px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] text-[#D9722B] flex items-center justify-center -rotate-3">
+ <Store className="w-8 h-8" />
+ </div>
+ <div>
+ <h2 className="font-heading font-black text-2xl">بوابة دخول أصحاب المتاجر</h2>
+ <p className="text-xs font-bold opacity-70 mt-1 leading-relaxed">
+ لوحة التحكم دي لصاحب المتجر بس. سجّل دخول بحساب جوجل اللي اشتريت بيه المتجر.
+ </p>
+ {gateNote && (
+ <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
+ )}
+ </div>
+ <div className="flex justify-center">
+ <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
+ </div>
+ <p className="text-[11px] font-bold opacity-60 leading-relaxed">
+ بعد تسجيل الدخول هنتحقق إن الإيميل ده هو إيميل صاحب المتجر قبل ما نفتح لوحة التحكم.
+ لو زر جوجل مش ظاهر، يبقى تسجيل الدخول بجوجل مش مفعّل على المنصة حالياً — تواصل مع الدعم.
+ </p>
+ <button
+ onClick={() => {
+ playClick();
+ onBackToHome();
+ }}
+ className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-sm"
+ >
+ العودة للرئيسية
+ </button>
+ </div>
+ )}
  </div>
 
  <footer className="py-4 text-center text-xs opacity-50 font-bold">
@@ -633,6 +739,62 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  .filter((o) => o.status !== 'cancelled')
  .reduce((sum, o) => sum + o.totalAmount, 0);
  const newOrdersCount = orders.filter((o) => o.status === 'new').length;
+
+ // ---- Plan gating: the bought plan decides the portal's features ----
+ // Standard = orders + products. Pro/Custom = + real Analytics.
+ // Stores provisioned before plans were recorded default to Standard —
+ // Pro features are never granted by default.
+ const rawPlan = currentStore.planTier ?? currentStore.storeConfig.planTier;
+ const planTier: 'standard' | 'pro' | 'custom' =
+ rawPlan === 'pro' || rawPlan === 'custom' ? rawPlan : 'standard';
+ const hasAnalytics = planTier === 'pro' || planTier === 'custom';
+ const PLAN_AR_NAME: Record<typeof planTier, string> = {
+ standard: 'الباقة الاقتصادية',
+ pro: 'باقة المحترفين والنمو',
+ custom: 'الباقة المخصصة (Custom 3D)',
+ };
+
+ // ---- Real Analytics (Pro/Custom only) — computed ONLY from the store's
+ // real orders. No demo figures, no invented numbers: empty means empty. ----
+ const analyticsBillableOrders = orders.filter((o) => o.status !== 'cancelled');
+ const analyticsRevenue = analyticsBillableOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+ const avgOrderValue =
+ analyticsBillableOrders.length > 0 ? Math.round(analyticsRevenue / analyticsBillableOrders.length) : 0;
+ const deliveredCount = orders.filter((o) => o.status === 'delivered').length;
+ const statusCounts: Record<TenantCustomerOrder['status'], number> = {
+ new: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0,
+ };
+ orders.forEach((o) => {
+ statusCounts[o.status] += 1;
+ });
+ const STATUS_LABELS: Record<TenantCustomerOrder['status'], string> = {
+ new: 'طلب جديد',
+ confirmed: 'مؤكد',
+ shipped: 'خرج مع المندوب',
+ delivered: 'تم التسليم',
+ cancelled: 'ملغي',
+ };
+ const topProductsMap = new Map<
+ string,
+ { name: string; units: number; revenue: number; imageUrl: string }
+ >();
+ analyticsBillableOrders.forEach((o) => {
+ o.items.forEach((item) => {
+ const entry = topProductsMap.get(item.name) ?? {
+ name: item.name,
+ units: 0,
+ revenue: 0,
+ imageUrl: item.imageUrl,
+ };
+ entry.units += item.quantity;
+ entry.revenue += item.price * item.quantity;
+ topProductsMap.set(item.name, entry);
+ });
+ });
+ const topProducts = [...topProductsMap.values()]
+ .sort((a, b) => b.revenue - a.revenue)
+ .slice(0, 5);
+ const recentAnalyticsOrders = orders.slice(0, 5);
 
  return (
  <div
@@ -925,7 +1087,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <Globe className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
  <div className="text-lg font-black font-mono text-[#D9722B] dark:text-[#E88B4D] truncate">
- {currentStore.subdomain}.store
+ sketchorder.vercel.app/#/store/{currentStore.subdomain}
  </div>
  <p className="text-[11px] font-bold text-zinc-400 mt-1">
  ✓ شهادة SSL مفعلة • سرعة تحميل 99/100
@@ -971,6 +1133,25 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <span>إدارة المنتجات ({currentStore.storeConfig.products.length})</span>
+ </button>
+
+ <button
+ onClick={() => {
+ playClick();
+ setActiveTab('analytics');
+ }}
+ className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border flex items-center gap-1.5 ${
+ activeTab === 'analytics'
+ ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
+ : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
+ }`}
+ title={hasAnalytics ? 'تحليلات مبيعات متجرك' : 'التحليلات متاحة في الباقة الاحترافية والمخصصة'}
+ >
+ {hasAnalytics ? <BarChart3 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+ <span>التحليلات</span>
+ {!hasAnalytics && (
+ <span className="text-[10px] font-bold opacity-70">(احترافية)</span>
+ )}
  </button>
  </div>
 
@@ -1186,6 +1367,182 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ))}
  </div>
+ </div>
+ )}
+ {/* ======================================================== */}
+ {/* TAB 3: ANALYTICS (Pro/Custom only — real orders only) */}
+ {/* ======================================================== */}
+ {activeTab === 'analytics' && (
+ <div className="space-y-4 animate-fadeIn">
+ {!hasAnalytics ? (
+ <div className="p-8 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-4">
+ <Lock className="w-10 h-10 mx-auto opacity-40" />
+ <h3 className="font-heading font-black text-lg">التحليلات في الباقة الاحترافية</h3>
+ <p className="text-xs font-bold opacity-70 max-w-md mx-auto leading-relaxed">
+ باقتك الحالية هي {PLAN_AR_NAME[planTier]}. تحليلات مبيعات متجرك الكاملة
+ (إجمالي الإيرادات، متوسط قيمة الطلب، الطلبات حسب الحالة، وأعلى المنتجات مبيعاً)
+ متاحة في باقة المحترفين والنمو والباقة المخصصة فقط.
+ </p>
+ <p className="text-[11px] font-bold opacity-60">
+ لترقية باقتك تواصل مع دعم Sketch Order عبر واتساب.
+ </p>
+ </div>
+ ) : orders.length === 0 ? (
+ <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
+ <BarChart3 className="w-10 h-10 mx-auto opacity-30" />
+ <h3 className="font-heading font-black text-lg">لا توجد مبيعات بعد</h3>
+ <p className="text-xs opacity-70">
+ أول ما يوصلك أوردرات حقيقية هتظهر هنا إيراداتك وأعلى منتجاتك مبيعاً.
+ </p>
+ </div>
+ ) : (
+ <>
+ <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+ <div
+ className={`p-5 rounded-2xl border-2 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="flex items-center justify-between mb-2">
+ <span className="text-xs font-mono font-black opacity-75">إجمالي الإيرادات (بدون الملغي)</span>
+ <DollarSign className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ </div>
+ <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ {analyticsRevenue.toLocaleString()} <span className="text-sm font-heading">ج.م</span>
+ </div>
+ <p className="text-[11px] font-bold opacity-60 mt-1">من أوردرات حقيقية مستلمة</p>
+ </div>
+
+ <div
+ className={`p-5 rounded-2xl border-2 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="flex items-center justify-between mb-2">
+ <span className="text-xs font-mono font-black opacity-75">عدد الطلبات المستلمة</span>
+ <ShoppingBag className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ </div>
+ <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ {orders.length} <span className="text-sm font-heading">طلب</span>
+ </div>
+ <p className="text-[11px] font-bold opacity-60 mt-1">منهم {deliveredCount} تم تسليمهم</p>
+ </div>
+
+ <div
+ className={`p-5 rounded-2xl border-2 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="flex items-center justify-between mb-2">
+ <span className="text-xs font-mono font-black opacity-75">متوسط قيمة الطلب</span>
+ <TrendingUp className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ </div>
+ <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ {avgOrderValue.toLocaleString()} <span className="text-sm font-heading">ج.م</span>
+ </div>
+ <p className="text-[11px] font-bold opacity-60 mt-1">إيرادات ÷ عدد الطلبات (بدون الملغي)</p>
+ </div>
+
+ <div
+ className={`p-5 rounded-2xl border-2 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <div className="flex items-center justify-between mb-2">
+ <span className="text-xs font-mono font-black opacity-75">طلبات تم تسليمها</span>
+ <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ </div>
+ <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ {deliveredCount} <span className="text-sm font-heading">طلب</span>
+ </div>
+ <p className="text-[11px] font-bold opacity-60 mt-1">من إجمالي {orders.length} طلب مستلم</p>
+ </div>
+ </div>
+
+ <div className="flex flex-wrap gap-2">
+ {(Object.keys(statusCounts) as TenantCustomerOrder['status'][]).map((st) => (
+ <span
+ key={st}
+ className="px-3 py-1.5 rounded-full border-2 border-inherit/20 text-xs font-black"
+ >
+ {STATUS_LABELS[st]}: <span className="font-mono">{statusCounts[st]}</span>
+ </span>
+ ))}
+ </div>
+
+ <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+ <div
+ className={`p-5 rounded-2xl border-2 space-y-3 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <h4 className="font-heading font-black text-sm flex items-center gap-2">
+ <TrendingUp className="w-4 h-4 text-[#D9722B]" />
+ أعلى المنتجات مبيعاً (حسب الإيراد)
+ </h4>
+ {topProducts.length === 0 ? (
+ <p className="text-xs font-bold opacity-60">لا توجد منتجات مباعة بعد.</p>
+ ) : (
+ topProducts.map((p, i) => (
+ <div
+ key={p.name}
+ className="flex items-center gap-3 border-b border-inherit/10 pb-2 last:border-0 last:pb-0"
+ >
+ <span className="font-mono font-black text-[#D9722B]">{i + 1}</span>
+ {p.imageUrl ? (
+ <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border" />
+ ) : null}
+ <div className="flex-1 min-w-0">
+ <div className="font-bold text-xs line-clamp-1">{p.name}</div>
+ <div className="text-[11px] opacity-60">{p.units} قطعة مباعة</div>
+ </div>
+ <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]">
+ {p.revenue.toLocaleString()} ج.م
+ </div>
+ </div>
+ ))
+ )}
+ </div>
+
+ <div
+ className={`p-5 rounded-2xl border-2 space-y-3 ${
+ isDarkMode
+ ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <h4 className="font-heading font-black text-sm">أحدث الطلبات</h4>
+ {recentAnalyticsOrders.map((o) => (
+ <div
+ key={o.id}
+ className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-2 last:border-0 last:pb-0 text-xs"
+ >
+ <div className="min-w-0">
+ <span className="font-mono font-black">#{o.id}</span>
+ <span className="opacity-70"> — {o.customerName}</span>
+ </div>
+ <div className="flex items-center gap-2 shrink-0">
+ <span className="font-bold opacity-70">{STATUS_LABELS[o.status]}</span>
+ <span className="font-mono font-black text-[#D9722B] dark:text-[#E88B4D]">
+ {o.totalAmount.toLocaleString()} ج.م
+ </span>
+ </div>
+ </div>
+ ))}
+ </div>
+ </div>
+ </>
+ )}
  </div>
  )}
  </section>

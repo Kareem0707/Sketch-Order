@@ -1,4 +1,3 @@
-import { CtrlYzStorefront } from './templates/CtrlYzStorefront';
 import React, { useState, useEffect } from 'react';
 import {
  ShoppingBag,
@@ -20,6 +19,7 @@ import type {
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { loadTenantStore, submitTenantOrder } from '../lib/storePersistence';
+import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 
 interface TenantLiveStoreProps {
  subdomain: string;
@@ -81,7 +81,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
  <div className="text-center space-y-4 max-w-md">
  <p className="text-5xl font-black">المتجر غير موجود</p>
- <p className="font-bold text-slate-300">اللينك {`https://{subdomain}.sketchorder.store`} لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.</p>
+ <p className="font-bold text-slate-300">اللينك {`https://sketchorder.vercel.app/#/store/${subdomain}`} لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.</p>
  <div className="flex items-center justify-center gap-2">
  <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black text-xs">الرجوع للرئيسية</button>
  <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">تصفح القوالب</button>
@@ -103,7 +103,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
 
  const { storeConfig } = store;
- const isDarkTemplate = store.templateId === 'dinereserve-food' || store.templateId === 'ctrl-yz';
+ const templateMeta = STUDIO_TEMPLATES.find((t) => t.id === store.templateId);
+ const isDarkTemplate = templateMeta?.dark ?? false;
 
  const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor) => {
  playCashSound();
@@ -193,103 +194,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  p.category.toLowerCase().includes(searchQuery.toLowerCase());
  return matchesCategory && matchesSearch;
  });
-  if (store.templateId === 'ctrl-yz') {
-    return (
-      <div className="min-h-screen bg-[#0B0E14] text-white">
-        {/* Simulator Bar */}
-        <div className="bg-slate-950 text-white border-b border-slate-800 text-xs py-2 px-4 flex items-center justify-between select-none sticky top-0 z-50">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#38BDF8] animate-ping"></span>
-            <span className="font-bold">المتجر المباشر الحقيقي للزبائن (CTRL YZ):</span>
-            <span className="font-mono text-[#38BDF8] font-black">
-              https://{subdomain}.sketchorder.store
-            </span>
-          </div>
-          <button
-            onClick={() => {
-              playClick();
-              onBackToHome();
-            }}
-            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
-          >
-            الرئيسية
-          </button>
-        </div>
-
-        <CtrlYzStorefront
-          products={storeConfig.products}
-          onAddToCart={(p, sz) => handleAddToCart(p, sz)}
-          cartItems={cart}
-          onCheckoutClick={() => setIsCheckoutOpen(true)}
-          isMockup={false}
-        />
-
-        {/* Checkout Modal */}
-        {isCheckoutOpen && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md p-4 flex items-center justify-center animate-fadeIn">
-            <div className="w-full max-w-lg bg-[#0F141F] border border-white/20 rounded-3xl p-6 text-white space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h3 className="font-heading font-black text-lg">إتمام الطلب • الدفع عند الاستلام</h3>
-                <button onClick={() => setIsCheckoutOpen(false)}>
-                  <X className="w-5 h-5 text-slate-400 hover:text-white" />
-                </button>
-              </div>
-
-              <form onSubmit={handleCompleteOrder} className="space-y-3 text-xs">
-                <div>
-                  <label className="block text-slate-300 mb-1 font-bold">الاسم ثلاثي:</label>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="مثال: كريم أحمد محمود"
-                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-300 mb-1 font-bold">رقم الهاتف (واتساب):</label>
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="مثال: 01012345678"
-                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-300 mb-1 font-bold">عنوان التوصيل بالتفصيل:</label>
-                  <input
-                    type="text"
-                    required
-                    value={customerAddress}
-                    onChange={(e) => setCustomerAddress(e.target.value)}
-                    placeholder="المدينة، الشارع، رقم العمارة والشقة"
-                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-200">إجمالي الأوردر:</span>
-                  <span className="font-mono font-black text-sm text-[#38BDF8]">
-                    {cart.reduce((sum, item) => sum + item.price * item.quantity, 0)} {storeConfig.currency}
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-[#38BDF8] hover:bg-[#0EA5E9] text-black font-black text-xs shadow-lg transition-transform active:scale-95"
-                >
-                  تأكيد وإرسال الأوردر فورا 🚀
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
 
 
 
@@ -312,7 +216,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <span className="w-2 h-2 rounded-full bg-[#D9722B] animate-ping"></span>
  <span className="font-bold">أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:</span>
  <span className="font-mono text-zinc-400 font-black">
- https://{subdomain}.sketchorder.store
+ https://sketchorder.vercel.app/#/store/{subdomain}
  </span>
  </div>
 

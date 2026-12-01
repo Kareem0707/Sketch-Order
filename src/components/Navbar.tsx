@@ -136,8 +136,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, []);
 
+  const cleanStoreSubdomain = (subdomain: string) => {
+    let s = subdomain.trim().toLowerCase();
+    const hashIdx = s.indexOf('#/store/');
+    if (hashIdx >= 0) s = s.slice(hashIdx + 8);
+    s = s.replace(/^https?:\/\//, '').split('/')[0].split('?')[0].split('#')[0];
+    return s.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '');
+  };
   const getStoreLink = (subdomain: string) =>
-    `https://${subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}.sketchorder.store`;
+    `https://sketchorder.vercel.app/#/store/${cleanStoreSubdomain(subdomain)}`;
   const handleCopyStoreLink = (subdomain: string) => {
     try { navigator.clipboard.writeText(getStoreLink(subdomain)); } catch {}
     playClick();
@@ -529,7 +536,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Grid className="w-4 h-4" />
                 <span>كتالوج قوالب المتاجر الحصرية</span>
               </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">30 قالباً</span>
+              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">14 قالباً من Figma</span>
             </button>
 
             <button

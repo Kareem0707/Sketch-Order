@@ -28,7 +28,7 @@ Marketers can browse ready-made store templates, order a store, and receive it l
 - Vercel API calls from the browser are disabled in Phase 1. Domain provisioning must move to a server in Phase 2.
 - Receipt images are preview-only in the browser. They are NOT stored as base64 in `localStorage` anymore. Receipt upload to storage is planned for Phase 2.
 - Demo orders are disabled. Real orders only.
-- SEO: `robots.txt` and `sitemap.xml` are included for `https://sketchorder.store`. Each tenant store does not yet have its own meta tags.
+- SEO: `robots.txt` and `sitemap.xml` are included for `https://sketchorder.vercel.app`. Each tenant store does not yet have its own meta tags.
 
 ## How to run locally
 

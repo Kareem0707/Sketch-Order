@@ -3,4 +3,4 @@ Allow: /
 Disallow: /#secret-admin
 Disallow: /#owner_admin
 
-Sitemap: https://sketchorder.store/sitemap.xml
+Sitemap: https://sketchorder.vercel.app/sitemap.xml

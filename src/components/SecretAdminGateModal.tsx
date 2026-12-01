@@ -160,7 +160,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     }
   };
 
-  const secretLinkFull = `${typeof window !== 'undefined' ? window.location.origin : 'https://sketch-order.vercel.app'}/#secret-admin`;
+  const secretLinkFull = `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#secret-admin`;
 
   const handleCopySecretLink = () => {
     playClick();

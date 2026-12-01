@@ -1,34 +1,18 @@
 export type TemplateId =
-  | 'sportech-sneakers'      // SPORTECH Sports & Sneakers
-  | 'cloudrunner-product'    // Nike Cloud Runner 2 Single Product Page
-  | 'dinereserve-food'       // DineReserve Luxury Dark Restaurant & Dining
-  | 'fasco-fashion'          // FASCO Streetwear & Oversized Fashion
-  | 'burger-club'            // Burger Club Fast Food & Sandwiches
-  | 'panto-minimal'          // Panto Minimal Scandinavian Furniture
-  | 'velvety-jewelry'        // Velvety Beauty, Perfumes & Jewelry
-  | 'ctrl-yz'          // CTRL YZ 3D Oversized Cyberpunk & Streetwear
-  | 'sketch-comic'           // The signature 2D stickman hand-drawn comic style
-  | 'glow-beauty'
-  | 'brew-coffee'
-  | 'tech-gadgets'
-  | 'handmade-craft'
-  | 'kids-toys'
-  | 'fit-supplements'
-  | 'abaya-modest'
-  | 'pet-store'
-  | 'bloom-flowers'
-  | 'book-stationery'
-  | 'mobile-accessories'
-  | 'boho-decor'
-  | 'fresh-grocery'
-  | 'men-fashion'
-  | 'women-fashion'
-  | 'formal-shoes'
-  | 'luxury-watches'
-  | 'smart-watches'
-  | 'phones-store'
-  | 'laptops-store'
-  | 'gemini-subs';
+  | 'kaira-fashion'        // Kaira — Clean Minimal Fashion (Figma: TemplatesJungle)
+  | 'stardesign-fashion'   // Editorial Fashion (Figma: StarDesign)
+  | 'sneaker-soul'         // SNEAKER SOUL — Bold Streetwear (Figma: Byron Robertson)
+  | 'watch-studio'         // Watch Store (Figma: imran naeem)
+  | 'electronics-eshop'    // Electronics Eshop (Figma: Amir Rustamov)
+  | 'cryonix-saas'         // SaaS & Digital Subscriptions (Figma: Auric-Studio)
+  | 'yousuf-beauty'        // Natural Beauty — Cosmetics (Figma: Yousuf Raza)
+  | 'restaurant-dscode'    // Restaurant (Figma: DSCODE)
+  | '3legant-furniture'    // 3legant — Modern Furniture (Figma: Jenkate)
+  | 'kids-toys-figma'      // Kids Toys & Games (Figma: Summit Nautiyal)
+  | 'baby-toys'            // Baby Toys (Figma: Nguyen Nam)
+  | 'protein-mart'         // Protein Mart — Fitness Supplements (Figma: Zahid)
+  | 'chilso-jewelers'      // Chilso Jewelers — Dark Luxury (Figma: Muhammad Danish)
+  | 'shopery-grocery';     // Shopery — Organic eCommerce (Figma: Templatecookie)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -118,6 +102,9 @@ export interface CustomStoreConfig {
   categories: string[];
   products: CustomProduct[];
   images?: { logo?: string; hero?: string; banner?: string; };
+  // The plan the client bought (standard/pro/custom) — stored here too so it
+  // travels inside store_config (no schema migration) and gates portal tabs.
+  planTier?: 'standard' | 'pro' | 'custom';
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

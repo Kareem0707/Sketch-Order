@@ -32,7 +32,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenTemplates,
   onOpenMerchantPortal,
 }) => {
-  // Templates grid: show the first 6, "show more" reveals all 30.
+  // Templates grid: show the first 6, "show more" reveals all 14 Figma templates.
   const [showAllTemplates, setShowAllTemplates] = React.useState(false);
   const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
 
@@ -140,7 +140,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </h3>
             </div>
             <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-              30 قالباً جاهزاً
+              14 قالباً من Figma
             </span>
           </div>
 
@@ -186,7 +186,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="w-full py-2.5 px-3 rounded-xl border-2 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-neutral-100 dark:hover:bg-slate-700 text-xs font-black font-heading text-zinc-900 dark:text-white transition-all flex items-center justify-center gap-1.5"
             >
               <Grid className="w-3.5 h-3.5 text-[#D9722B]" />
-              <span>{showAllTemplates ? 'عرض أقل' : 'عرض كل القوالب الـ 30'}</span>
+              <span>{showAllTemplates ? 'عرض أقل' : 'عرض كل القوالب الـ 14'}</span>
             </button>
             <button
               onClick={() => {
@@ -196,7 +196,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="w-full py-2.5 px-3 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all flex items-center justify-center gap-1.5"
             >
               <Grid className="w-3.5 h-3.5" />
-              <span>تصفح كل القوالب الـ 30 في صفحة مستقلة</span>
+              <span>تصفح كل القوالب الـ 14 في صفحة مستقلة</span>
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
             <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400 pt-1">
@@ -210,8 +210,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">30</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">قالباً جاهزاً لكل الأنشطة</div>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">14</div>
+            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">قالباً من تصاميم Figma الحقيقية</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">0%</div>
