@@ -6,6 +6,7 @@ import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
 import { OwnerAdminPage } from './components/OwnerAdminPage';
 import { ClientMerchantPortal } from './components/ClientMerchantPortal';
 import { TenantLiveStore } from './components/TenantLiveStore';
+import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
 import { SplitSimulator } from './components/SplitSimulator';
 import { PricingPackages } from './components/PricingPackages';
 import { FaqSection } from './components/FaqSection';
@@ -37,6 +38,7 @@ type ViewMode =
   | 'home'
   | 'templates'
   | 'studio'
+  | 'privacy'
   | 'owner_admin'
   | 'merchant_portal'
   | 'tenant_live_store';
@@ -143,6 +145,13 @@ export const App: React.FC = () => {
         return;
       }
 
+      // 4b. Privacy Policy Route: #/privacy (public page; required by
+      // Google for publishing the OAuth consent screen).
+      if (cleanHash === '#/privacy' || cleanHash === '#privacy' || params.get('view') === 'privacy') {
+        setViewMode('privacy');
+        return;
+      }
+
       // 5. Secret Admin Vault & Authentication: #secret-admin or #/secret-admin
       const isSecretTriggered =
         cleanHash === '#secret-admin' ||
@@ -166,7 +175,7 @@ export const App: React.FC = () => {
       if (cleanHash === '' || cleanHash === '#' || cleanHash === '#home') {
         // Only reset if currently showing a routed full-page view
         setViewMode((current) => {
-          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'owner_admin') {
+          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'owner_admin') {
             return 'home';
           }
           return current;
@@ -363,6 +372,15 @@ export const App: React.FC = () => {
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
       />
+    );
+  }
+
+  // ==========================================================
+  // 1b. PRIVACY POLICY PAGE (صفحة سياسة الخصوصية)
+  // ==========================================================
+  if (viewMode === 'privacy') {
+    return (
+      <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
     );
   }
 

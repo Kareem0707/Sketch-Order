@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -94,6 +94,38 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mySitesOpen, setMySitesOpen] = useState(false);
   const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
 
+  const headerRef = useRef<HTMLElement | null>(null);
+  const mySitesRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the "مواقعي" dropdown / mobile menu on outside click or Escape.
+  // (The dropdown's fixed backdrop alone does not cover the page: the
+  // header's backdrop-blur makes fixed descendants relative to the header.)
+  useEffect(() => {
+    if (!mySitesOpen && !mobileMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (mySitesOpen && mySitesRef.current && !mySitesRef.current.contains(target)) {
+        setMySitesOpen(false);
+      }
+      if (mobileMenuOpen && headerRef.current && !headerRef.current.contains(target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMySitesOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mySitesOpen, mobileMenuOpen]);
+
   useEffect(() => {
     let cancelled = false;
     const loadMyStores = async () => {
@@ -180,6 +212,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
+      ref={headerRef}
       className={`sticky top-0 z-40 select-none border-b transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#141416]/95 border-slate-800 text-white shadow-md'
@@ -272,7 +305,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* مواقعي — dropdown listing every store the client owns.
                 Appears for a signed-in client even with 0 stores (empty
                 state + order CTA), so the client always finds their sites. */}
-            <div className="hidden md:block relative">
+            <div className="hidden md:block relative" ref={mySitesRef}>
                 <button
                   onClick={() => {
                     playClick();

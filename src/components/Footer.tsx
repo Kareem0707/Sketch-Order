@@ -139,8 +139,13 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Bottom Bar: Copyright & Back to Top */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">
-          <div>
-            © {new Date().getFullYear()} سكتش أوردر (Sketch Order EG). جميع الحقوق محفوظة لأصحاب المتاجر المستقلة في مصر.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              © {new Date().getFullYear()} سكتش أوردر (Sketch Order EG). جميع الحقوق محفوظة لأصحاب المتاجر المستقلة في مصر.
+            </span>
+            <a href="#/privacy" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">
+              سياسة الخصوصية
+            </a>
           </div>
 
           <button
