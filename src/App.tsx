@@ -14,10 +14,11 @@ import { CoreFeaturesSection } from './components/CoreFeaturesSection';
 import { Footer } from './components/Footer';
 import { OrderModal } from './components/OrderModal';
 import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthenticated } from './components/SecretAdminGateModal';
-import { Hammer, ArrowLeft, Grid } from 'lucide-react';
+import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
+import { useLanguage } from './i18n';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
 // sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
@@ -44,6 +45,8 @@ type ViewMode =
   | 'tenant_live_store';
 
 export const App: React.FC = () => {
+  const { t } = useLanguage();
+
   // Global View Routing
   const [viewMode, setViewMode] = useState<ViewMode>('home');
   const [orderModalOpen, setOrderModalOpen] = useState<boolean>(false);
@@ -215,15 +218,15 @@ export const App: React.FC = () => {
     e.preventDefault();
     setRecoveryError('');
     if (!supabase) {
-      setRecoveryError('الباك إند غير متوصل. تأكد من إعدادات Supabase.');
+      setRecoveryError(t('app.001'));
       return;
     }
     if (recoveryPassword.trim().length < 6) {
-      setRecoveryError('كلمة السر لازم تكون 6 حروف على الأقل.');
+      setRecoveryError(t('app.002'));
       return;
     }
     if (recoveryPassword !== recoveryConfirm) {
-      setRecoveryError('كلمتا السر غير متطابقتين.');
+      setRecoveryError(t('app.003'));
       return;
     }
     setRecoveryBusy(true);
@@ -232,9 +235,9 @@ export const App: React.FC = () => {
     if (error) {
       const msg = (error.message || '').toLowerCase();
       if (msg.includes('expired') || msg.includes('invalid') || msg.includes('session')) {
-        setRecoveryError('اللينك منتهي أو غير صالح. اطلب إيميل إعادة تعيين جديد من لوحة Supabase.');
+        setRecoveryError(t('app.004'));
       } else {
-        setRecoveryError(`حصل خطأ: ${error.message}`);
+        setRecoveryError(t('app.031', { error: error.message }));
       }
       return;
     }
@@ -425,50 +428,42 @@ export const App: React.FC = () => {
   // ==========================================================
   if (isPasswordRecovery) {
     return (
-      <div dir="rtl" className="min-h-screen flex items-center justify-center bg-white dark:bg-[#141416] p-4 font-body">
-        <div className="w-full max-w-md bg-white dark:bg-[#0F172A] border-2 border-[#0F0F0F] dark:border-slate-700 rounded-2xl p-6 sm:p-8 shadow-xl">
-          <h1 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white text-center mb-2">
-            تعيين كلمة سر جديدة
-          </h1>
-          <p className="text-sm font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center mb-6">
-            دي صفحة إعادة تعيين باسورد حساب الأدمن (karimo07zsc@gmail.com).
-          </p>
+      <div dir="rtl" className="min-h-screen flex items-center justify-center bg-white dark:bg-[#111111] p-4 font-body">
+        <div className="w-full max-w-md bg-white dark:bg-[#111111] border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl p-6 sm:p-8 shadow-xl">
+          <h1 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white text-center mb-2">{t('app.009')}</h1>
+          <p className="text-sm font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center mb-6">{t('app.010')}</p>
           {recoveryDone ? (
             <div className="text-center">
-              <p className="text-base font-black text-green-600 dark:text-green-400 mb-6">
-                تم تغيير كلمة السر بنجاح.
-              </p>
+              <p className="text-base font-black text-green-600 dark:text-green-400 mb-6">{t('app.011')}</p>
               <button
                 onClick={handleRecoveryGoToAdmin}
                 className="w-full py-3 px-6 bg-[#D9722B] text-white font-black rounded-xl hover:opacity-90 transition active:scale-95"
-              >
-                الذهاب للوحة الأدمن
-              </button>
+              >{t('app.012')}</button>
             </div>
           ) : (
             <form onSubmit={handleRecoverySubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">كلمة السر الجديدة</label>
+                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">{t('app.013')}</label>
                 <input
                   type="password"
                   dir="ltr"
                   required
                   value={recoveryPassword}
                   onChange={(e) => setRecoveryPassword(e.target.value)}
-                  placeholder="6 حروف على الأقل"
-                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+                  placeholder={t('app.005')}
+                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] rounded-xl bg-white dark:bg-[#262626]"
                 />
               </div>
               <div>
-                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">تأكيد كلمة السر</label>
+                <label className="block text-sm font-black text-[#0F0F0F] dark:text-white mb-1">{t('app.014')}</label>
                 <input
                   type="password"
                   dir="ltr"
                   required
                   value={recoveryConfirm}
                   onChange={(e) => setRecoveryConfirm(e.target.value)}
-                  placeholder="اكتبها تاني"
-                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+                  placeholder={t('app.006')}
+                  className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] rounded-xl bg-white dark:bg-[#262626]"
                 />
               </div>
               {recoveryError && (
@@ -479,7 +474,7 @@ export const App: React.FC = () => {
                 disabled={recoveryBusy}
                 className="w-full py-3 px-6 bg-[#D9722B] text-white font-black rounded-xl hover:opacity-90 transition active:scale-95 disabled:opacity-50"
               >
-                {recoveryBusy ? 'جاري الحفظ...' : 'حفظ كلمة السر الجديدة'}
+                {recoveryBusy ? t('app.007') : t('app.008')}
               </button>
             </form>
           )}
@@ -539,7 +534,7 @@ export const App: React.FC = () => {
     <div
       className={`min-h-screen transition-colors duration-200 ${
         isDarkMode
-          ? 'bg-[#141416] text-[#F8FAFC]'
+          ? 'bg-[#111111] text-[#F8FAFC]'
           : 'bg-white text-[#0F0F0F]'
       } font-body selection:bg-[#D9722B] selection:text-white antialiased`}
     >
@@ -587,18 +582,14 @@ export const App: React.FC = () => {
         <section
           className={`py-12 border-y-2 select-none transition-colors ${
             isDarkMode
-              ? 'bg-[#0F172A] border-slate-700'
+              ? 'bg-[#111111] border-[#333333]'
               : 'bg-[#FAF9F6] border-[#0F0F0F]'
           }`}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-10">
-              <span className="text-xs font-mono font-bold bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-3 py-1 sketch-border-pill -rotate-1 inline-block mb-2">
-                HOW IT WORKS • ببساطة وبدون تعقيد
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-black font-heading">
-                إزاي بتمتلك متجرك المستقل في 3 خطوات عملية؟
-              </h2>
+              <span className="text-xs font-mono font-bold bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-3 py-1 sketch-border-pill -rotate-1 inline-block mb-2">{t('app.015')}</span>
+              <h2 className="text-2xl sm:text-4xl font-black font-heading">{t('app.016')}</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -606,7 +597,7 @@ export const App: React.FC = () => {
               <div
                 className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
-                    ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
                 } sketch-border-2`}
               >
@@ -614,24 +605,19 @@ export const App: React.FC = () => {
                   <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
                     1
                   </span>
-                  <span className="text-xs font-bold opacity-70">الخطوة الأولى</span>
+                  <span className="text-xs font-bold opacity-70">{t('app.017')}</span>
                 </div>
-                <h3 className="text-lg font-black font-heading">
-                  ادخل الاستوديو واختار التيمبليت
-                </h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">
-                  اختار المظهر اللي يعجبك (متجر سبورتك الرياضي، صفحة كوتشيات نايكي تفصيلية، مطاعم دارك فاخر، أو ستايل كوميكس مرسوم). عدّل الاسم واللينك والأقسام فورياً.
-                </p>
+                <h3 className="text-lg font-black font-heading">{t('app.018')}</h3>
+                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.019')}</p>
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  ✓ تجربة مجانية فورية في صفحة كاملة
-                </div>
+                  <Check className="w-3 h-3 inline" />{t('app.020')}</div>
               </div>
 
               {/* Step 2 */}
               <div
                 className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
-                    ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
                 } sketch-border-1`}
               >
@@ -639,24 +625,19 @@ export const App: React.FC = () => {
                   <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
                     2
                   </span>
-                  <span className="text-xs font-bold opacity-70">الخطوة الثانية</span>
+                  <span className="text-xs font-bold opacity-70">{t('app.021')}</span>
                 </div>
-                <h3 className="text-lg font-black font-heading">
-                  جرّب لوحة تحكم التاجر بنفسك
-                </h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">
-                  جرب تضيف منتجك الخاص وصورك، تتحكم في الأقسام، وتشوف سيستم تحليل المبيعات وصافي الربح الحقيقي شغال قدام عينك بالجنيه المصري.
-                </p>
+                <h3 className="text-lg font-black font-heading">{t('app.022')}</h3>
+                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.023')}</p>
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  ✓ لوحة تحكم متكاملة + تحليلات الأرباح
-                </div>
+                  <Check className="w-3 h-3 inline" />{t('app.024')}</div>
               </div>
 
               {/* Step 3 */}
               <div
                 className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
-                    ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1E293B]'
+                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
                 } sketch-border-3`}
               >
@@ -664,17 +645,12 @@ export const App: React.FC = () => {
                   <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
                     3
                   </span>
-                  <span className="text-xs font-bold opacity-70">الخطوة الثالثة</span>
+                  <span className="text-xs font-bold opacity-70">{t('app.025')}</span>
                 </div>
-                <h3 className="text-lg font-black font-heading">
-                  اشتري واستلم متجرك في خلال دقايق
-                </h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">
-                  دفع مرة واحدة بإنستاباي أو فودافون كاش أو فيزا. بنسلمك متجرك المستقل بلينكك الخاص على sketchorder.vercel.app ملكك مدى الحياة بدون أي اشتراكات أو نسب مبيعات.
-                </p>
+                <h3 className="text-lg font-black font-heading">{t('app.026')}</h3>
+                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.027')}</p>
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  ✓ تملك كامل 100% بدون نسب مبيعات
-                </div>
+                  <Check className="w-3 h-3 inline" />{t('app.028')}</div>
               </div>
             </div>
 
@@ -685,7 +661,7 @@ export const App: React.FC = () => {
                 className="btn-sketch btn-sketch-primary text-sm sm:text-base py-3 px-6 -rotate-1 font-heading inline-flex items-center gap-2"
               >
                 <Grid className="w-5 h-5 text-zinc-400" />
-                <span>قوالب المتاجر</span>
+                <span>{t('app.029')}</span>
                 <ArrowLeft className="w-4 h-4 mr-1" />
               </button>
 
@@ -693,12 +669,12 @@ export const App: React.FC = () => {
                 onClick={openFullStudio}
                 className={`text-sm sm:text-base py-3 px-6 rounded-2xl border-2 font-heading font-black inline-flex items-center gap-2 transition-transform active:scale-95 ${
                   isDarkMode
-                    ? 'bg-slate-900 border-slate-700 text-white hover:bg-slate-800'
+                    ? 'bg-[#1C1C1C] border-[#333333] text-white hover:bg-[#262626]'
                     : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
                 }`}
               >
                 <Hammer className="w-5 h-5 text-[#D9722B] dark:text-[#E88B4D]" />
-                <span>استوديو تخصيص المتجر (لايف)</span>
+                <span>{t('app.030')}</span>
               </button>
             </div>
           </div>

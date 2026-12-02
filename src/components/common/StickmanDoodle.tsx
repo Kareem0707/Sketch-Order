@@ -1,5 +1,6 @@
 import React from 'react';
 import mascotPng from '../../assets/sketch-mascot.png';
+import { useLanguage } from '../../i18n';
 
 export type StickmanPose =
   | 'mascot'
@@ -23,6 +24,8 @@ export const StickmanDoodle: React.FC<StickmanProps> = ({
   size = 140,
   animated = true,
 }) => {
+  const { t } = useLanguage();
+
   const animClass = animated ? 'animate-wobble-slow' : '';
 
   return (
@@ -32,7 +35,7 @@ export const StickmanDoodle: React.FC<StickmanProps> = ({
     >
       <img
         src={mascotPng}
-        alt="سكتش مان - تميمة سكتش أوردر"
+        alt={t('doodle.008')}
         className="w-full h-full object-contain select-none pointer-events-none transition-transform"
       />
     </div>

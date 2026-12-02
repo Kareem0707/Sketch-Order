@@ -1,111 +1,111 @@
 import React from 'react';
-import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
+import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap, Check } from 'lucide-react';
 import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
+import { useLanguage, type TFunction } from '../i18n';
 
 interface PricingPackagesProps {
  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
 }
 
-export const PRICING_PLANS: PricingPlan[] = [
+export const getPricingPlans = (t: TFunction): PricingPlan[] => [
  {
  id: 'standard',
- name: 'الباقة الاقتصادية',
+ name: t('pricing.plan.standard.name'),
  nameEn: 'Economy Store',
  price: 1250,
- priceDisplay: '1,250 ج.م',
- description: 'مناسبة للمشاريع الناشئة والبدايات البسيطة اللي محتاجة متجر سريع ومنظم لاستقبال الأوردرات بدون تعقيد.',
+ priceDisplay: t('common.currency', { amount: (1250).toLocaleString('en-US') }),
+ description: t('pricing.plan.standard.description'),
  features: [
- 'استقبال وتنظيم الأوردرات أوتوماتيك على الواتساب',
- 'قاعدة بيانات سريعة (DataBase) لحفظ بيانات الزباين والطلبات',
- 'لوحة تحكم سهلة لإضافة وتعديل المنتجات والأسعار',
- 'إمكانية إضافة حتى 4 أقسام/تصنيفات فقط',
- 'لينك خاص بمتجرك مجاناً',
- 'الدفع مرة واحدة فقط والضمان مدى الحياة',
- 'تسليم وتفعيل المتجر في خلال دقايق معدودة',
+ t('pricing.plan.standard.feature.1'),
+ t('pricing.plan.standard.feature.2'),
+ t('pricing.plan.standard.feature.3'),
+ t('pricing.plan.standard.feature.4'),
+ t('pricing.plan.standard.feature.5'),
+ t('pricing.plan.standard.feature.6'),
+ t('pricing.plan.standard.feature.7'),
  ],
- limitations: 'حد أقصى 4 أقسام داخل المتجر',
+ limitations: t('pricing.plan.standard.limitations'),
  },
  {
  id: 'pro',
- name: 'باقة المحترفين والنمو',
+ name: t('pricing.plan.pro.name'),
  nameEn: 'Growth & Analytics Pro',
  price: 2400,
- priceDisplay: '2,400 ج.م',
+ priceDisplay: t('common.currency', { amount: (2400).toLocaleString('en-US') }),
  isPopular: true,
- badge: 'الأكثر طلباً واختياراً ',
- description: 'الحل الشامل لبراندات الملابس، الكوتشيات، والمطاعم اللي محتاجة سيستم إدارة متكامل وتحليل أرباح احترافي.',
+ badge: t('pricing.plan.pro.badge'),
+ description: t('pricing.plan.pro.description'),
  features: [
- 'عدد لا نهائي من إضافة الأقسام والمنتجات والصور بدون أي حدود',
- 'سيستم ذكي متكامل لتحليل المبيعات وصافي الأرباح (Analytics Dashboard)',
- 'تقارير إجمالي الأرباح، التكاليف، وحساب صافي الربح الحقيقي',
- 'معرفة أكثر المنتجات مبيعاً وأوقات الذروة في الأوردرات',
- 'ربط الدفع الإلكتروني: إنستاباي، فودافون كاش، وكروت ميزة وفيزا',
- 'تحديد مقاسات وألوان ديناميكية مع فحص فوري للمخزون',
- 'الدفع مرة واحدة فقط والضمان مدى الحياة لمتجرك',
- 'سرعة فائقة في التواصل مع الدعم الفني المباشر',
- 'تسليم وتفعيل المتجر في خلال دقايق',
+ t('pricing.plan.pro.feature.1'),
+ t('pricing.plan.pro.feature.2'),
+ t('pricing.plan.pro.feature.3'),
+ t('pricing.plan.pro.feature.4'),
+ t('pricing.plan.pro.feature.5'),
+ t('pricing.plan.pro.feature.6'),
+ t('pricing.plan.pro.feature.7'),
+ t('pricing.plan.pro.feature.8'),
+ t('pricing.plan.pro.feature.9'),
  ],
  },
  {
  id: 'custom',
- name: 'الباقة المخصصة (Custom 3D)',
+ name: t('pricing.plan.custom.name'),
  nameEn: 'VIP Custom Experience',
  price: 'custom',
- priceDisplay: 'سعر مخصص حسب المطلوب',
- badge: 'واجهة خاصة بالكامل ',
- description: 'تصميم واجهة مخصصة بالكامل لعلامتك التجارية من الصفر مع عناصر 3D تفاعلية وأنيميشن (السعر يختلف على حسب المطلوب ومتطلبات براندك).',
+ priceDisplay: t('pricing.plan.custom.priceDisplay'),
+ badge: t('pricing.plan.custom.badge'),
+ description: t('pricing.plan.custom.description'),
  features: [
- 'كل مميزات باقة الـ Pro (أقسام لا نهائية + سيستم الأرباح وDataBase متطورة)',
- 'تصميم واجهة مخصصة بالكامل (Custom UI/UX) مش مجرد تيمبليت جاهز',
- 'عناصر ثلاثية الأبعاد تفاعلية (3D Interactive Models) للمنتجات',
- 'إمكانية دوران المنتج 360 درجة وتفاعل حركي فائق السلاسة',
- 'أنيميشن سينمائي مخصص ومؤثرات صوتية فريدة لشخصية براندك',
- 'ربط مباشر مع شركات الشحن المصرية (بوالص شحن بنقرة واحدة)',
- 'أولوية دعم فني VIP وتحديثات مستمرة لمتجرك',
- 'الضمان مدى الحياة وتواصل فوري ومباشر مع الدعم',
+ t('pricing.plan.custom.feature.1'),
+ t('pricing.plan.custom.feature.2'),
+ t('pricing.plan.custom.feature.3'),
+ t('pricing.plan.custom.feature.4'),
+ t('pricing.plan.custom.feature.5'),
+ t('pricing.plan.custom.feature.6'),
+ t('pricing.plan.custom.feature.7'),
+ t('pricing.plan.custom.feature.8'),
  ],
  },
 ];
 
 export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }) => {
+  const { t } = useLanguage();
+
  return (
- <section id="pricing-plans" className="scroll-mt-24 py-16 bg-white dark:bg-[#141416] border-t-2 border-[#0F0F0F] dark:border-slate-800 select-none transition-colors">
+ <section id="pricing-plans" className="scroll-mt-24 py-16 bg-white dark:bg-[#111111] border-t-2 border-[#0F0F0F] dark:border-[#262626] select-none transition-colors">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
  
  {/* Header */}
  <div className="text-center max-w-3xl mx-auto mb-12">
  
  {/* Guarantees Tag */}
- <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-pill text-xs font-black mb-4 bg-[#FAF9F6] dark:bg-[#151D2A] text-[#0F0F0F] dark:text-slate-100 -rotate-1">
+ <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill text-xs font-black mb-4 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 -rotate-1">
  <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
  <CheckCircle2 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>دفع مرة واحدة فقط</span>
+ <span>{t('pricing.003')}</span>
  </span>
  <span className="text-slate-300 dark:text-slate-600">•</span>
  <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
  <ShieldCheck className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>الضمان مدى الحياة</span>
+ <span>{t('order.066')}</span>
  </span>
  <span className="text-slate-300 dark:text-slate-600">•</span>
  <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
  <Zap className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>سرعة التواصل مع الدعم</span>
+ <span>{t('pricing.004')}</span>
  </span>
  </div>
 
  <h2 className="text-3xl sm:text-5xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight mb-4">
- 3 باقات عملية واضحة.. اختار اللي يناسب حجم شغلك
- </h2>
+ 3 <span className="font-curly">{t('pricing.005')}</span>{t('pricing.006')}</h2>
 
- <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">
- دفع مرة واحدة فقط وبدون أي اشتراكات شهرية أو نسب مقتطعة من مبيعاتك. متجرك بيكون ملكك 100% ويتم تسليمه في خلال دقايق.
- </p>
+ <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
  </div>
 
  {/* 3 Packages Grid */}
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
- {PRICING_PLANS.map((plan) => {
+ {getPricingPlans(t).map((plan) => {
  const isPro = plan.id === 'pro';
  const isCustom = plan.id === 'custom';
 
@@ -114,10 +114,10 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  key={plan.id}
  className={`relative border-3 p-6 sm:p-7 flex flex-col justify-between transition-all ${
  isPro
- ? 'border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#1E293B] text-[#0F0F0F] dark:text-white sketch-border-1 sketch-shadow-xl scale-100 lg:-translate-y-2 ring-2 ring-[#0F0F0F] dark:ring-[#D9722B]/40'
+ ? 'border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white sketch-border-1 sketch-shadow-xl scale-100 lg:-translate-y-2 ring-2 ring-[#0F0F0F] dark:ring-[#D9722B]/40'
  : isCustom
- ? 'border-[#0F0F0F] dark:border-slate-700 bg-[#FAF9F6] dark:bg-[#151D2A] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
- : 'border-[#0F0F0F]/70 dark:border-slate-700 bg-white dark:bg-[#151D2A] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-slate-500'
+ ? 'border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
+ : 'border-[#0F0F0F]/70 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-[#4A4A4A]'
  }`}
  >
  {/* Popular / VIP Badge */}
@@ -129,7 +129,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
 
  <div>
  {/* Plan Title & En label */}
- <div className="border-b-2 border-[#0F0F0F] dark:border-slate-700 pb-4 mb-4">
+ <div className="border-b-2 border-[#0F0F0F] dark:border-[#333333] pb-4 mb-4">
  <div className="text-xs font-mono font-bold text-[#0F0F0F]/60 dark:text-slate-400">
  {plan.nameEn}
  </div>
@@ -144,18 +144,13 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  <span className={`text-4xl font-black font-mono tracking-tight ${isPro ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-[#0F0F0F] dark:text-white'}`}>
  {plan.price.toLocaleString()}
  </span>
- <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">
- ج.م <span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">(دفع مرة واحدة)</span>
+ <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
  </span>
  </>
  ) : (
  <div className="space-y-0.5">
- <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">
- سعر مخصص حسب المطلوب
- </span>
- <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">
- (السعر بيختلف على حسب المتطلبات والـ 3D)
- </span>
+ <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{t('order.016')}</span>
+ <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{t('pricing.010')}</span>
  </div>
  )}
  </div>
@@ -167,21 +162,21 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
 
  {/* Feature Icons Highlights */}
  <div className="py-2 mb-3 grid grid-cols-2 gap-2 text-[11px] font-bold text-[#0F0F0F]/80 dark:text-slate-300">
- <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-slate-700 sketch-border-tag bg-neutral-50 dark:bg-slate-900/60">
+ <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
  <Database className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>داتابيز للطلبات</span>
+ <span>{t('pricing.011')}</span>
  </div>
 
- <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-slate-700 sketch-border-tag bg-neutral-50 dark:bg-slate-900/60">
+ <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
  {isCustom ? (
  <>
  <Box className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>3D تفاعلي مخصص</span>
+ <span>{t('pricing.012')}</span>
  </>
  ) : (
  <>
  <BarChart3 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{isPro ? 'سيستم الأرباح' : 'لوحة تحكم'}</span>
+ <span>{isPro ? t('pricing.001') : t('pricing.002')}</span>
  </>
  )}
  </div>
@@ -192,7 +187,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  {plan.features.map((feat, i) => (
  <li key={i} className="flex items-start gap-2">
  <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
- ✓
+ <Check className="w-2.5 h-2.5" />
  </span>
  <span className="leading-snug">{feat}</span>
  </li>
@@ -201,14 +196,14 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
 
  {/* Limitation warning if any */}
  {plan.limitations && (
- <div className="p-2 border border-[#0F0F0F] dark:border-slate-700 bg-neutral-100 dark:bg-slate-900 sketch-border-tag text-[11px] font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center my-2">
- ملاحظة: {plan.limitations}
+ <div className="p-2 border border-[#0F0F0F] dark:border-[#333333] bg-neutral-100 dark:bg-[#1C1C1C] sketch-border-tag text-[11px] font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center my-2">
+ {t('pricing.030')}: {plan.limitations}
  </div>
  )}
  </div>
 
  {/* Plan Action CTA Button */}
- <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-slate-700 mt-4">
+ <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-[#333333] mt-4">
  <button
  onClick={() => {
  playClick();
@@ -218,11 +213,11 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  isPro
  ? 'btn-sketch-primary -rotate-1'
  : isCustom
- ? 'bg-[#0F0F0F] bg-[#0F0F0F] dark:bg-slate-800 text-white rotate-1 hover:bg-neutral-800 dark:hover:bg-slate-700'
- : 'bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-slate-700'
+ ? 'bg-[#0F0F0F] bg-[#0F0F0F] dark:bg-[#262626] text-white rotate-1 hover:bg-neutral-800 dark:hover:bg-[#2E2E2E]'
+ : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#2E2E2E]'
  }`}
  >
- <span>اختر هذه الباقة واستلم في دقايق</span>
+ <span>{t('pricing.013')}</span>
  <ArrowLeft className="w-4 h-4 mr-auto" />
  </button>
  </div>
@@ -233,18 +228,14 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  {/* Ownership Guarantee Callout */}
- <div className="mt-12 p-4 sm:p-6 border-2 border-dashed border-[#0F0F0F] dark:border-slate-700 sketch-border-1 bg-[#FAF9F6] dark:bg-[#151D2A] text-[#0F0F0F] dark:text-white flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
+ <div className="mt-12 p-4 sm:p-6 border-2 border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-1 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
  <div className="flex items-center gap-3">
- <div className="w-12 h-12 border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-circle flex items-center justify-center font-black text-xl bg-white dark:bg-slate-900 shrink-0">
+ <div className="w-12 h-12 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle flex items-center justify-center font-black text-xl bg-white dark:bg-[#1C1C1C] shrink-0">
  
  </div>
  <div>
- <h4 className="font-heading font-black text-base sm:text-lg">
- ضمان التملك الدائم وسرعة التنفيذ
- </h4>
- <p className="text-xs font-bold opacity-75">
- كل الباقات تشمل تسليم المتجر واللينك الخاص في خلال دقايق بدون أي اشتراك شهري، وإيميلك ملكك لن يتغير وأرباحك تدخل في جيبك بنسبة 100%.
- </p>
+ <h4 className="font-heading font-black text-base sm:text-lg">{t('pricing.014')}</h4>
+ <p className="text-xs font-bold opacity-75">{t('pricing.015')}</p>
  </div>
  </div>
  </div>

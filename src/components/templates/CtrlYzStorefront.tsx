@@ -27,7 +27,7 @@ export const CTRL_YZ_ALL_PRODUCTS: CustomProduct[] = Array.from({ length: 39 }).
     costPrice: 240,
     category: num > 25 ? 'هوديز أوفر سايز 3D' : num > 12 ? 'تيشرتات ستريت وير' : 'كولكشن الشارع 2026',
     tag: num >= 37 || num <= 3 ? 'Best Seller' : 'New Drop',
-    badge: num >= 37 || num <= 3 ? 'الأكثر مبيعاً 🔵' : undefined,
+    badge: num >= 37 || num <= 3 ? 'الأكثر مبيعاً' : undefined,
     imageUrl: `/assets/products/ctrl-yz/product-${num}.${ext}`,
     rating: 4.9,
     reviewsCount: 120 + (num * 3),
@@ -113,7 +113,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
     e.preventDefault();
     if (!trackingCode.trim()) return;
     playClick();
-    setTrackingResult(`الطلب #${trackingCode.trim()} قيد الشحن حالياً مع مندوب شركة فاست دليفري، موعد الوصول المتوقع خلال 24 ساعة 🚚`);
+    setTrackingResult(`الطلب #${trackingCode.trim()} قيد الشحن حالياً مع مندوب شركة فاست دليفري، موعد الوصول المتوقع خلال 24 ساعة`);
   };
 
   const cartTotal = activeCart.reduce((sum, item) => sum + item.price * item.quantity, 0);

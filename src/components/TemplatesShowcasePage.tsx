@@ -5,6 +5,7 @@ import {
   Search,
   CheckCircle2,
   Heart,
+  MessageCircle,
   ExternalLink,
   ShoppingBag,
   Sparkles,
@@ -18,6 +19,8 @@ import { playClick, playPaperFlip } from '../utils/soundEffects';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import mascotScarfImg from '../assets/sketch-mascot-scarf.png';
+import { useLanguage } from '../i18n';
+import { tplName, tplDescription, tplBadge } from '../i18n/templateText';
 
 interface TemplatesShowcasePageProps {
   onBackToHome: () => void;
@@ -36,28 +39,36 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   isDarkMode,
   onToggleDarkMode,
 }) => {
+  const { t } = useLanguage();
+
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
 
-  // Category filter built from the 37 templates' OWN categories — every
+  // Category filter built from the 67 templates' OWN categories — every
   // filter button matches all templates of that category (no single-
   // template filters, no template is hidden from the list).
+  // Category labels live in the locale files (categories.<id>); the Arabic
+  // map below is only the fallback when a key is missing.
   const CATEGORY_LABELS: Record<string, string> = {
-    fashion: '👕 ملابس وأزياء',
-    electronics: '⚡ إلكترونيات',
-    food: '🥩 طعام ومشروبات',
-    beauty: '✨ تجميل وعطور',
-    home: '🛋️ أثاث وديكور',
-    kids: '🧸 أطفال وألعاب',
-    sports: '🏃 رياضة ولياقة',
-    general: '🛍️ متاجر متنوعة',
+    fashion: 'ملابس وأزياء',
+    electronics: 'إلكترونيات',
+    food: 'طعام ومشروبات',
+    beauty: 'تجميل وعطور',
+    home: 'أثاث وديكور',
+    kids: 'أطفال وألعاب',
+    sports: 'رياضة ولياقة',
+    general: 'متاجر متنوعة',
+  };
+  const categoryLabel = (cat: string): string => {
+    const v = t(`categories.${cat}`);
+    return v === `categories.${cat}` ? CATEGORY_LABELS[cat] || cat : v;
   };
   const categories = [
-    { id: 'all', label: 'الكل (37 قالباً)' },
+    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }) },
     ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category))).map((cat) => ({
       id: cat,
-      label: CATEGORY_LABELS[cat] || cat,
+      label: categoryLabel(cat),
     })),
   ];
 
@@ -76,17 +87,17 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       selectedCategoryFilter === 'all' || tmpl.category === selectedCategoryFilter;
     const matchesSearch =
       searchQuery === '' ||
-      tmpl.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tplName(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
       tmpl.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tmpl.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tmpl.categoryBadge.toLowerCase().includes(searchQuery.toLowerCase());
+      tplDescription(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tplBadge(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
   return (
     <div
       className={`min-h-screen transition-colors duration-200 ${
-        isDarkMode ? 'bg-[#141416] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F] paper-pattern'
+        isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F] paper-pattern'
       } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-24`}
     >
       {/* ======================================================== */}
@@ -95,7 +106,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       <header
         className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
           isDarkMode
-            ? 'bg-[#141416]/90 border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.5)]'
+            ? 'bg-[#111111]/90 border-[#262626] shadow-[0_4px_20px_rgba(0,0,0,0.5)]'
             : 'bg-[#FAF8F5]/95 border-[#0F0F0F]/20 shadow-xs'
         }`}
       >
@@ -109,27 +120,23 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               }}
               className={`shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border-2 ${
                 isDarkMode
-                  ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
+                  ? 'bg-[#1C1C1C] hover:bg-[#262626] border-[#333333] text-slate-200'
                   : 'bg-white hover:bg-slate-100 border-[#0F0F0F] text-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
               } sketch-border-1 active:scale-95`}
             >
               <ArrowRight className="w-4 h-4 ml-0.5 -scale-x-100" />
-              <span>الرئيسية</span>
+              <span>{t('hero.003')}</span>
             </button>
 
-            <div className="flex items-center gap-2.5 border-r-2 border-[#0F0F0F]/15 dark:border-slate-800 pr-3 min-w-0">
+            <div className="flex items-center gap-2.5 border-r-2 border-[#0F0F0F]/15 dark:border-[#262626] pr-3 min-w-0">
               <img
                 src={isDarkMode ? brushLogoWhite : brushLogoBlack}
-                alt="سكتش أوردر"
+                alt={t('hero.008')}
                 className="h-8 sm:h-12 object-contain shrink-0"
               />
               <div className="min-w-0">
-                <span className="font-heading font-black text-base sm:text-lg tracking-tight block leading-none">
-                  سكتش أوردر
-                </span>
-                <span className="text-[10px] text-[#D9722B] font-bold font-mono block truncate">
-                  TEMPLATES SHOWCASE • 37 قالباً جاهزاً
-                </span>
+                <span className="font-heading font-black text-base sm:text-lg tracking-tight block leading-none font-curly">{t('hero.008')}</span>
+                <span className="text-[10px] text-[#D9722B] font-bold font-mono block truncate">{t('showcase.007')}</span>
               </div>
             </div>
           </div>
@@ -141,22 +148,22 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 playClick();
                 onToggleDarkMode();
               }}
-              className={`p-2 rounded-xl transition-all border-2 flex items-center gap-1.5 text-xs font-bold ${
+              className={`p-2 rounded-xl transition-all border-2 sketch-border-tag sketch-shadow-sm flex items-center gap-1.5 text-xs font-bold ${
                 isDarkMode
-                  ? 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
-                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100 shadow-[-2px_2px_0px_#0F0F0F]'
-              } sketch-border-tag`}
-              title={isDarkMode ? 'التبديل للوضع النهاري' : 'التبديل للوضع الليلي'}
+                  ? 'bg-[#1C1C1C] border-[#333333] text-slate-200 hover:bg-[#262626]'
+                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
+              }`}
+              title={isDarkMode ? t('nav.012') : t('nav.013')}
             >
               {isDarkMode ? (
                 <>
                   <Sun className="w-4 h-4 text-[#D9722B]" />
-                  <span className="hidden md:inline">الوضع الفاتح</span>
+                  <span className="hidden md:inline">{t('nav.024')}</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-4 h-4 text-slate-800" />
-                  <span className="hidden md:inline">الوضع الداكن</span>
+                  <span className="hidden md:inline">{t('nav.025')}</span>
                 </>
               )}
             </button>
@@ -169,7 +176,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs sm:text-sm flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-none transition-transform active:scale-95 border-2 border-[#0F0F0F] dark:border-[#D9722B]"
             >
               <Rocket className="w-4 h-4" />
-              <span>امتلك موقعك الآن</span>
+              <span>{t('showcase.008')}</span>
             </button>
           </div>
         </div>
@@ -182,12 +189,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         <div
           className={`relative p-6 sm:p-8 rounded-3xl border-2 sm:border-3 ${
             isDarkMode
-              ? 'bg-[#111827]/80 border-slate-700 shadow-[6px_6px_0px_#1E293B]'
+              ? 'bg-[#1C1C1C]/80 border-[#333333] shadow-[6px_6px_0px_#262626]'
               : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
           } sketch-border-2 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6`}
         >
           {/* Tape decoration */}
-          <div className="absolute -top-3 left-10 w-28 h-7 bg-amber-100 dark:bg-slate-800 border border-[#0F0F0F]/30 -rotate-3 text-[9px] font-mono font-bold flex items-center justify-center opacity-85 shadow-xs">
+          <div className="absolute -top-3 left-10 w-28 h-7 bg-amber-100 dark:bg-[#262626] border border-[#0F0F0F]/30 -rotate-3 text-[9px] font-mono font-bold flex items-center justify-center opacity-85 shadow-xs">
             SKETCH ORDER • 2026
           </div>
 
@@ -195,33 +202,26 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           <div className="space-y-3 z-10 max-w-2xl text-right">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#D9722B]/10 text-[#D9722B] border border-[#D9722B]/30">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>معرض القوالب الجاهزة المكتملة فرونت إند وباك إند 100%</span>
+              <span>{t('showcase.009')}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-heading tracking-tight leading-tight">
-              كتالوج قوالب المتاجر الإلكترونية <br />
-              <span className="text-[#D9722B] underline decoration-wavy decoration-[#D9722B]/50">
-                الحصرية والمصممة للبيع الفوري
-              </span>
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-heading tracking-tight leading-tight">{t('showcase.010')}<br />
+              <span className="text-[#D9722B] underline decoration-wavy decoration-[#D9722B]/50 font-curly">{t('showcase.011')}</span>
             </h1>
 
-            <p className="text-xs sm:text-sm opacity-80 leading-relaxed font-bold max-w-xl">
-              كل تيمبليت هنا مش مجرد لقطة شاشة أو تصميم مبدئي؛ دا نظام ويب حقيقي متكامل جاهز بمنتجاته الحقيقية، سلة
-              تسوق، ربط مع واتساب، ولوحة تحكم تاجر مستقلة تسلمه لزبونك ويبدأ يبيع خلال دقائق!
-            </p>
+            <p className="text-xs sm:text-sm opacity-80 leading-relaxed font-bold max-w-xl">{t('showcase.012')}</p>
 
             {/* Mascot Speech Bubble */}
             <div
               className={`inline-flex items-center gap-2.5 p-3 rounded-2xl border-2 ${
                 isDarkMode
-                  ? 'bg-slate-900 border-slate-700 text-slate-200'
+                  ? 'bg-[#1C1C1C] border-[#333333] text-slate-200'
                   : 'bg-[#FAF8F5] border-[#0F0F0F] text-[#0F0F0F]'
               } sketch-border-tag text-xs font-bold shadow-xs`}
             >
-              <span className="text-base">💬</span>
+              <MessageCircle className="w-5 h-5 text-[#D9722B] shrink-0" />
               <span>
-                "دوس على <span className="text-[#D9722B] font-black">معاينة وتعديل في الاستوديو</span> عشان تفتح لوحة
-                التحكم وتغير الألوان والمنتجات وتشوف النتيجة لايف!"
+                {t('showcase.021')} <span className="text-[#D9722B] font-black">{t('showcase.014')}</span> {t('showcase.022')}
               </span>
             </div>
           </div>
@@ -231,13 +231,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             <div className="w-32 h-44 sm:w-44 sm:h-56 relative animate-float-subtle">
               <img
                 src={mascotScarfImg}
-                alt="شخصية سكتش أوردر"
+                alt={t('showcase.002')}
                 className="w-full h-full object-contain filter drop-shadow-md"
               />
             </div>
-            <div className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#D9722B] text-white -mt-2 shadow-xs">
-              تميمة سكتش مان 🧣
-            </div>
+            <div className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#D9722B] text-white -mt-2 shadow-xs">{t('showcase.016')}</div>
           </div>
         </div>
 
@@ -248,12 +246,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             <Search className="w-4 h-4 absolute right-3.5 top-3.5 text-slate-400 pointer-events-none" />
             <input
               type="text"
-              placeholder="ابحث عن تيمبليت بالاسم أو النشاط (مثلاً: أوفر سايز، كوتشيات، برجر)..."
+              placeholder={t('showcase.003')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`w-full pr-10 pl-4 py-2.5 border-2 text-xs font-bold transition-all ${
                 isDarkMode
-                  ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500 focus:border-[#D9722B]'
+                  ? 'bg-[#1C1C1C] border-[#333333] text-white placeholder-slate-500 focus:border-[#D9722B]'
                   : 'bg-white border-[#0F0F0F] text-[#0F0F0F] placeholder-slate-400 focus:border-[#D9722B] shadow-[-2px_2px_0px_#0F0F0F]'
               } sketch-border-2 outline-none`}
             />
@@ -274,7 +272,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     isSelected
                       ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-white dark:text-slate-950 dark:border-white shadow-[-3px_3px_0px_#D9722B]'
                       : isDarkMode
-                      ? 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                      ? 'bg-[#1C1C1C] text-slate-300 border-[#262626] hover:border-[#333333]'
                       : 'bg-white text-slate-800 border-[#0F0F0F]/30 hover:border-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
                   } sketch-border-tag active:scale-95`}
                   style={{ transform: `rotate(${(idx % 3) - 1}deg)` }}
@@ -316,16 +314,16 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
                   <div className="space-y-2 text-center">
                     <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug">
-                      {tmpl.name}
+                      {tplName(tmpl, t)}
                     </h3>
                     <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 font-bold leading-relaxed">
-                      {tmpl.description}
+                      {tplDescription(tmpl, t)}
                     </p>
                     
                     {/* Category Pill Tag (As in Reference Screenshot) */}
                     <div className="pt-1 flex items-center justify-center">
                       <span className="px-3.5 py-1 rounded-full text-xs font-black bg-neutral-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 shadow-2xs">
-                        {tmpl.categoryBadge}
+                        {tplBadge(tmpl, t)}
                       </span>
                     </div>
                   </div>
@@ -335,14 +333,14 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     <button
                       onClick={(e) => handleToggleLike(tmpl.id, e)}
                       className="flex items-center gap-1.5 hover:text-[#D9722B] transition-colors"
-                      title="إعجاب بالقالب"
+                      title={t('showcase.004')}
                     >
                       <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#D9722B] text-[#D9722B]' : 'text-zinc-400'}`} />
-                      <span>{isLiked ? 'أعجبك' : 'إعجاب'}</span>
+                      <span>{isLiked ? t('showcase.005') : t('showcase.006')}</span>
                     </button>
                     <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>شامل مجاناً بالباقة</span>
+                      <span>{t('showcase.017')}</span>
                     </span>
                   </div>
 
@@ -357,7 +355,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                       className="w-full py-3 px-4 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
                     >
                       <Rocket className="w-4 h-4" />
-                      <span>معاينة وتعديل في الاستوديو (لايف)</span>
+                      <span>{t('showcase.018')}</span>
                     </button>
 
                     {/* Secondary Row: Direct Live Store & Order */}
@@ -374,7 +372,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                         }`}
                       >
                         <ExternalLink className="w-3.5 h-3.5 text-[#D9722B]" />
-                        <span>فتح المتجر المباشر</span>
+                        <span>{t('showcase.019')}</span>
                       </button>
 
                       <button
@@ -385,7 +383,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                         className="py-2.5 px-3 rounded-xl bg-black dark:bg-white text-white dark:text-black font-black text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>طلب القالب فوراً</span>
+                        <span>{t('showcase.020')}</span>
                       </button>
                     </div>
                   </div>

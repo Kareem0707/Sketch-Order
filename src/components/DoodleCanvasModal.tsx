@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Trash2, Download, Smile } from 'lucide-react';
 import { playClick, playPencilScratch, playPaperFlip } from '../utils/soundEffects';
+import { useLanguage } from '../i18n';
 
 interface DoodleCanvasModalProps {
  isOpen: boolean;
@@ -11,6 +12,8 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  isOpen,
  onClose,
 }) => {
+  const { t } = useLanguage();
+
  const canvasRef = useRef<HTMLCanvasElement>(null);
  const [isDrawing, setIsDrawing] = useState(false);
  const [lineWidth, setLineWidth] = useState(3.5);
@@ -35,7 +38,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  ctx.font = '18px Cairo';
  ctx.fillStyle = 'rgba(15, 15, 15, 0.25)';
  ctx.textAlign = 'center';
- ctx.fillText(' ارسم شخبطتك أو فكرة متجرك هنا بحرية...', canvas.width / 2, canvas.height / 2);
+ ctx.fillText(t('doodle.001'), canvas.width / 2, canvas.height / 2);
  }, [isOpen]);
 
  if (!isOpen) return null;
@@ -170,9 +173,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  <span className="w-7 h-7 border-2 border-[#0F0F0F] sketch-border-circle flex items-center justify-center font-bold text-xs bg-white">
  
  </span>
- <h3 className="text-xl font-black font-heading text-[#0F0F0F]">
- لوحة الرسم السريعة (The Doodle Pad)
- </h3>
+ <h3 className="text-xl font-black font-heading text-[#0F0F0F]">{t('doodle.002')}</h3>
  </div>
 
  <button
@@ -191,7 +192,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  
  {/* Pen Size */}
  <div className="flex items-center gap-2">
- <span>سُمك الريشة:</span>
+ <span>{t('doodle.003')}</span>
  {[2, 4, 7].map((size) => (
  <button
  key={size}
@@ -203,7 +204,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  lineWidth === size ? 'bg-[#0F0F0F] text-white' : 'bg-white'
  }`}
  >
- {size === 2 ? '•' : size === 4 ? '●' : '⬛'}
+ <span style={{ width: size + 2, height: size + 2 }} className="rounded-full bg-current" />
  </button>
  ))}
  </div>
@@ -215,7 +216,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  className="px-2.5 py-1 border border-[#0F0F0F] sketch-border-tag bg-white hover:bg-neutral-100 flex items-center gap-1"
  >
  <Smile className="w-3.5 h-3.5" />
- <span>اختم ستيك مان</span>
+ <span>{t('doodle.004')}</span>
  </button>
 
  <button
@@ -223,7 +224,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  className="px-2.5 py-1 border border-[#0F0F0F] sketch-border-tag bg-white hover:bg-neutral-100 flex items-center gap-1"
  >
  <Trash2 className="w-3.5 h-3.5" />
- <span>مسح</span>
+ <span>{t('doodle.005')}</span>
  </button>
 
  <button
@@ -231,7 +232,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  className="px-2.5 py-1 border border-[#0F0F0F] sketch-border-tag bg-[#0F0F0F] text-white flex items-center gap-1"
  >
  <Download className="w-3.5 h-3.5" />
- <span>حفظ السكتش</span>
+ <span>{t('doodle.006')}</span>
  </button>
  </div>
 
@@ -253,9 +254,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  </div>
 
  {/* Footer tip */}
- <div className="mt-3 text-[11px] font-mono text-center text-[#0F0F0F]/70">
- * ارسم فكرتك، احفظها، وأرفقها في استمارة طلب موقعك!
- </div>
+ <div className="mt-3 text-[11px] font-mono text-center text-[#0F0F0F]/70">{t('doodle.007')}</div>
 
  </div>
  </div>

@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
-import { CheckSquare, Sparkles, ArrowLeft } from 'lucide-react';
+import { CheckSquare, Sparkles, ArrowLeft, Check, RotateCcw } from 'lucide-react';
 import type { FeatureItem } from '../types';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playCheckmark, playClick } from '../utils/soundEffects';
+import { useLanguage, type TFunction } from '../i18n';
 
 interface FeatureChecklistProps {
  onSelectPlanAndOrder: (selectedFeatures: string[]) => void;
 }
 
-const AVAILABLE_FEATURES: FeatureItem[] = [
+const getAvailableFeatures = (t: TFunction): FeatureItem[] => [
  // Category: Core
  {
  id: 'f-core-store',
- title: 'متجر سكتش متجاوب وسريع كالصاروخ',
- description: 'واجهة متجر تفاعلية بأسلوب الرسم اليدوي، بتفتح في أقل من ثانية على شبكات الـ 4G والموبايل في مصر.',
+ title: t('checklist.feature.f-core-store.title'),
+ description: t('checklist.feature.f-core-store.description'),
  category: 'core',
  basePrice: 1850,
  daysNeeded: 2,
@@ -22,8 +23,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-core-cart',
- title: 'سلة مشتريات فورية مرسومة (Fast Sketch Cart)',
- description: 'إضافة المنتجات وتحديد المقاسات والكميات بنقرة واحدة، مع حساب فوري للإجمالي والشحن.',
+ title: t('checklist.feature.f-core-cart.title'),
+ description: t('checklist.feature.f-core-cart.description'),
  category: 'core',
  basePrice: 500,
  daysNeeded: 1,
@@ -32,8 +33,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-core-domain',
- title: 'لينك خاص بمتجرك وشهادة SSL',
- description: 'لينك خاص بمتجرك على sketchorder.vercel.app ملكك بالكامل مع حماية وتشفير عالي وأعلى درجات الموثوقية.',
+ title: t('checklist.feature.f-core-domain.title'),
+ description: t('checklist.feature.f-core-domain.description'),
  category: 'core',
  basePrice: 450,
  daysNeeded: 1,
@@ -44,8 +45,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  // Category: Orders & WhatsApp
  {
  id: 'f-ord-whatsapp',
- title: 'ربط فوري مباشر بالواتساب (Direct WhatsApp Sync)',
- description: 'تفاصيل السلة، الاسم، المقاس، ورابط اللوكيشن بتتحول لرسالة واتساب منسقة فور الضغط على تأكيد الأوردر.',
+ title: t('checklist.feature.f-ord-whatsapp.title'),
+ description: t('checklist.feature.f-ord-whatsapp.description'),
  category: 'orders',
  basePrice: 650,
  daysNeeded: 1,
@@ -54,8 +55,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-ord-invoice',
- title: 'مولّد الفواتير الورقية المرسومة (Handmade Invoices)',
- description: 'إصدار فواتير وإيصالات استلام بتصميم الورق والكربون مع باركود سكتش جاهز للطباعة وتسليمه للمندوب.',
+ title: t('checklist.feature.f-ord-invoice.title'),
+ description: t('checklist.feature.f-ord-invoice.description'),
  category: 'orders',
  basePrice: 400,
  daysNeeded: 1,
@@ -64,8 +65,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-ord-tracking',
- title: 'تتبع حالة الأوردر بالرسوم الكرتونية',
- description: 'صفحة مرحة لزبونك توضح مراحل الطلب (جاري تجهيز الكوتشي -> تم الشحن للمندوب -> تم التسليم ).',
+ title: t('checklist.feature.f-ord-tracking.title'),
+ description: t('checklist.feature.f-ord-tracking.description'),
  category: 'orders',
  basePrice: 550,
  daysNeeded: 2,
@@ -76,8 +77,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  // Category: Custom Identity & Mascots
  {
  id: 'f-brand-stickman',
- title: 'تصميم شخصية ستيك مان كرتونية مخصوصة لبراندك',
- description: 'رسم تميمة كرتونية تعبر عن نشاطك (باريستا، خياط، ديزاينر، كوتش) بـ 6 وضعيات كرتونية مصرية مبهجة.',
+ title: t('checklist.feature.f-brand-stickman.title'),
+ description: t('checklist.feature.f-brand-stickman.description'),
  category: 'identity',
  basePrice: 950,
  daysNeeded: 3,
@@ -86,8 +87,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-brand-icons',
- title: 'حزمة أيقونات مرسومة يدوياً خصيصاً لمنتجاتك',
- description: 'أيقونات فريدة تعكس هويتك وتستبدل الأيقونات الجاهزة والمملة المنتشرة في السوق.',
+ title: t('checklist.feature.f-brand-icons.title'),
+ description: t('checklist.feature.f-brand-icons.description'),
  category: 'identity',
  basePrice: 450,
  daysNeeded: 2,
@@ -96,8 +97,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-brand-sound',
- title: 'مؤثرات صوتية تفاعلية (صوت قلم رصاص وورق كشكول)',
- description: 'أصوات خفيفة وممتعة عند النقر على الأزرار والإضافة للسلة تشد انتباه المتسوق.',
+ title: t('checklist.feature.f-brand-sound.title'),
+ description: t('checklist.feature.f-brand-sound.description'),
  category: 'identity',
  basePrice: 350,
  daysNeeded: 1,
@@ -108,8 +109,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  // Category: Integrations & Payments
  {
  id: 'f-pay-online',
- title: 'ربط إنستاباي، فودافون كاش، وكروت ميزة والفيزا',
- description: 'تحصيل الفلوس فورياً في محفظتك أو حسابك البنكي بدون وسطاء وبأعلى معايير الأمان المالي.',
+ title: t('checklist.feature.f-pay-online.title'),
+ description: t('checklist.feature.f-pay-online.description'),
  category: 'integrations',
  basePrice: 850,
  daysNeeded: 2,
@@ -118,8 +119,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-ship-sync',
- title: 'ربط شركات الشحن والتوصيل لمحافظات مصر',
- description: 'حساب تكلفة الشحن التلقائية حسب المحافظة (القاهرة، الجيزة، الإسكندرية، الصعيد) وطباعة البوليصة بنقرة واحدة.',
+ title: t('checklist.feature.f-ship-sync.title'),
+ description: t('checklist.feature.f-ship-sync.description'),
  category: 'integrations',
  basePrice: 650,
  daysNeeded: 2,
@@ -131,6 +132,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
 export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  onSelectPlanAndOrder,
 }) => {
+  const { t } = useLanguage();
+
  const [selectedIds, setSelectedIds] = useState<string[]>([
  'f-core-store',
  'f-core-cart',
@@ -149,7 +152,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
 
  const selectAll = () => {
  playClick();
- setSelectedIds(AVAILABLE_FEATURES.map((f) => f.id));
+ setSelectedIds(getAvailableFeatures(t).map((f) => f.id));
  };
 
  const resetSelection = () => {
@@ -157,15 +160,15 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  setSelectedIds(['f-core-store', 'f-core-cart', 'f-ord-whatsapp']);
  };
 
- const selectedItems = AVAILABLE_FEATURES.filter((f) => selectedIds.includes(f.id));
+ const selectedItems = getAvailableFeatures(t).filter((f) => selectedIds.includes(f.id));
  const rawTotal = selectedItems.reduce((acc, f) => acc + f.basePrice, 0);
  const discount = Math.round(rawTotal * 0.2);
  const finalPrice = rawTotal - discount;
 
  const filteredFeatures =
  activeCategory === 'all'
- ? AVAILABLE_FEATURES
- : AVAILABLE_FEATURES.filter((f) => f.category === activeCategory);
+ ? getAvailableFeatures(t)
+ : getAvailableFeatures(t).filter((f) => f.category === activeCategory);
 
  return (
  <section id="blueprint-builder" className="py-16 paper-grid relative">
@@ -173,26 +176,20 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  
  {/* Header */}
  <div className="text-center max-w-3xl mx-auto mb-12">
- <div className="inline-block border-2 border-[#0F0F0F] bg-white px-3 py-1 sketch-border-tag text-xs font-black rotate-1 mb-3 sketch-shadow-sm">
- منضدة المهندس المعماري • حدد احتياجاتك بالجنيه المصري
- </div>
+ <div className="inline-block border-2 border-[#0F0F0F] bg-white px-3 py-1 sketch-border-tag text-xs font-black rotate-1 mb-3 sketch-shadow-sm">{t('checklist.010')}</div>
 
- <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F]">
- ابنِ باقة متجرك قطعة بقطعة وبسعر شفاف
- </h2>
+ <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F]">{t('checklist.011')}<span className="font-curly">{t('checklist.012')}</span>{t('checklist.013')}</h2>
 
- <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80">
- انقر على المربعات المرسومة يدوياً لاختيار ميزات متجرك، وشاهد التكلفة الإجمالية ومدة التسليم بتتحسب قدام عينك بدون أي رسوم خفية.
- </p>
+ <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80">{t('checklist.014')}</p>
 
  {/* Category Filter Tabs */}
  <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
  {[
- { id: 'all', label: 'الكل (11 ميزة)' },
- { id: 'core', label: 'الأساسيات الهندسية ' },
- { id: 'orders', label: 'الطلبات والواتساب ' },
- { id: 'identity', label: 'الهوية والستيك مان ' },
- { id: 'integrations', label: 'إنستاباي والشحن ' },
+ { id: 'all', label: t('checklist.001') },
+ { id: 'core', label: t('checklist.002') },
+ { id: 'orders', label: t('checklist.003') },
+ { id: 'identity', label: t('checklist.004') },
+ { id: 'integrations', label: t('checklist.005') },
  ].map((tab) => (
  <button
  key={tab.id}
@@ -241,14 +238,14 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  {selectedIds.includes('f-core-domain') ? ' sketchorder.vercel.app/#/store/your-brand [SECURE SSL]' : ' sketchorder.vercel.app/#/store/your-brand'}
  </span>
  <span className="text-[10px] font-bold">
- {selectedIds.includes('f-brand-sound') ? ' أصوات مفعلة' : ' صامت'}
+ {selectedIds.includes('f-brand-sound') ? t('checklist.006') : t('checklist.007')}
  </span>
  </div>
 
  <div className="grid grid-cols-2 gap-2 text-center text-xs font-bold">
  <div className="border border-[#0F0F0F] p-2.5 bg-white sketch-border-tag flex flex-col items-center justify-center">
  <span className="text-xl"></span>
- <span className="text-[11px] mt-1">كتالوج سكتش حي</span>
+ <span className="text-[11px] mt-1">{t('checklist.015')}</span>
  </div>
 
  <div
@@ -260,66 +257,57 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  {selectedIds.includes('f-ord-whatsapp') ? '' : ''}
  </span>
  <span className="text-[11px] mt-1">
- {selectedIds.includes('f-ord-whatsapp') ? 'ربط واتساب فوري' : 'بدون واتساب'}
+ {selectedIds.includes('f-ord-whatsapp') ? t('checklist.008') : t('checklist.009')}
  </span>
  </div>
  </div>
 
  {selectedIds.includes('f-brand-stickman') && (
  <div className="border-2 border-[#0F0F0F] p-2 bg-white sketch-border-3 text-xs font-bold flex items-center justify-between">
- <span> تميمة ستيك مان مخصصة للعلامة</span>
- <span className="font-mono text-[10px] bg-[#0F0F0F] text-white px-1.5 py-0.5 sketch-border-pill">
- 6 وضعيات
- </span>
+ <span>{t('checklist.016')}</span>
+ <span className="font-mono text-[10px] bg-[#0F0F0F] text-white px-1.5 py-0.5 sketch-border-pill">{t('checklist.017')}</span>
  </div>
  )}
 
  <div className="flex flex-wrap gap-1.5 pt-1">
  {selectedIds.includes('f-pay-online') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">
- إنستاباي + فودافون كاش
- </span>
+ <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.018')}</span>
  )}
  {selectedIds.includes('f-ship-sync') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">
- شحن محافظات مصر
- </span>
+ <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.019')}</span>
  )}
  {selectedIds.includes('f-ord-invoice') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">
- فواتير ورقية
- </span>
+ <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.020')}</span>
  )}
  </div>
  </div>
 
  <div className="border-t border-dashed border-[#0F0F0F] pt-2 mt-3 flex justify-between items-center text-[11px] font-mono font-bold text-[#0F0F0F]/80">
- <span>المكونات المختارة: {selectedIds.length} من 11</span>
- <span>المخطط: جاهز للتنفيذ الفوري ✓</span>
+ <span>{t('checklist.030', { count: selectedIds.length })}</span>
+ <span>{t('checklist.021')}<Check className="w-3.5 h-3.5 inline text-emerald-600" /></span>
  </div>
  </div>
 
  {/* Price & Delivery Live Estimate Box */}
  <div className="mt-4 pt-4 border-t-2 border-[#0F0F0F] space-y-3">
  <div className="flex justify-between items-baseline">
- <span className="text-sm font-bold">التكلفة التقديرية الإجمالية:</span>
+ <span className="text-sm font-bold">{t('checklist.022')}</span>
  <div className="text-right">
  <span className="text-xs text-[#0F0F0F]/60 line-through font-mono ml-2">
- {rawTotal} ج.م
+ {t('common.currency', { amount: rawTotal })}
  </span>
  <span className="text-3xl font-black font-heading tracking-tight">
- {finalPrice} <span className="text-sm font-bold">ج.م</span>
+ {finalPrice} <span className="text-sm font-bold">{t('pricing.008')}</span>
  </span>
  </div>
  </div>
 
  <div className="flex justify-between items-center text-xs font-bold text-[#0F0F0F]/85 border-b border-dashed border-[#0F0F0F] pb-2">
- <span> مدة التسليم المتوقعة:</span>
- <span className="font-bold text-[#D9722B] dark:text-[#E88B4D]">في خلال دقايق معدودة </span>
+ <span>{t('checklist.023')}</span>
+ <span className="font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('checklist.024')}</span>
  </div>
 
- <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">
- وفّرت <span className="font-mono font-black text-sm">{discount} ج.م</span> بخصم حزمة المخطط الهندسي!
+ <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">{t('checklist.025')}<span className="font-mono font-black text-sm">{t('common.currency', { amount: discount })}</span>
  </div>
 
  <button
@@ -330,7 +318,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  className="btn-sketch btn-sketch-primary w-full text-base py-3.5 -rotate-1"
  >
  <Sparkles className="w-5 h-5" />
- <span>اعتمد هذا المخطط واطلب الآن</span>
+ <span>{t('checklist.026')}</span>
  <ArrowLeft className="w-4 h-4 mr-auto" />
  </button>
  </div>
@@ -342,14 +330,12 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  onClick={selectAll}
  className="hover:underline flex items-center gap-1"
  >
- <CheckSquare className="w-4 h-4" /> تحديد جميع المميزات (الحزمة الشاملة)
- </button>
+ <CheckSquare className="w-4 h-4" />{t('checklist.027')}</button>
  <button
  onClick={resetSelection}
  className="hover:underline opacity-70"
  >
- ↺ إعادة الضبط
- </button>
+ <RotateCcw className="w-3.5 h-3.5 inline" />{t('checklist.028')}</button>
  </div>
 
  </div>
@@ -391,7 +377,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <polyline points="20 6 9 17 4 12" />
  </svg>
  ) : (
- <span className="opacity-0">✓</span>
+ <span className="opacity-0"><Check className="w-4 h-4" /></span>
  )}
  </div>
 
@@ -402,7 +388,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <span>{item.title}</span>
  </h3>
  <span className="text-sm font-mono font-black shrink-0">
- +{item.basePrice} ج.م
+ +{t('common.currency', { amount: item.basePrice })}
  </span>
  </div>
 
@@ -411,9 +397,9 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  </p>
 
  <div className="flex items-center gap-3 pt-1 text-[11px] font-mono font-bold text-[#0F0F0F]/60">
- <span className="text-[#D9722B] dark:text-[#E88B4D]">التسليم: في خلال دقايق</span>
+ <span className="text-[#D9722B] dark:text-[#E88B4D]">{t('checklist.029')}</span>
  <span>•</span>
- <span>وحدة المخطط: {item.blueprintModule}</span>
+ <span>{t('checklist.031', { module: item.blueprintModule })}</span>
  </div>
  </div>
 

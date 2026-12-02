@@ -16,6 +16,7 @@ import {
   KeyRound,
   ChevronDown,
   LayoutDashboard,
+  Globe,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
@@ -28,6 +29,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
+import { useLanguage, LANGUAGES } from '../i18n';
 
 interface NavbarProps {
   onOpenOrderModal: () => void;
@@ -55,6 +57,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleDarkMode,
   isAdminAuthenticated: propIsAdmin,
 }) => {
+  const { t, lang, setLang } = useLanguage();
+
   const [soundOn, setSoundOn] = useState(getSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
@@ -93,21 +97,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   // merchant when one is set, else every store on this device.
   const [myStores, setMyStores] = useState<MyStoreItem[]>([]);
   const [mySitesOpen, setMySitesOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
 
   const headerRef = useRef<HTMLElement | null>(null);
   const mySitesRef = useRef<HTMLDivElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Close the "مواقعي" dropdown / mobile menu on outside click or Escape.
   // (The dropdown's fixed backdrop alone does not cover the page: the
   // header's backdrop-blur makes fixed descendants relative to the header.)
   useEffect(() => {
-    if (!mySitesOpen && !mobileMenuOpen) return;
+    if (!mySitesOpen && !mobileMenuOpen && !langMenuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
       if (mySitesOpen && mySitesRef.current && !mySitesRef.current.contains(target)) {
         setMySitesOpen(false);
+      }
+      if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(target)) {
+        setLangMenuOpen(false);
       }
       if (mobileMenuOpen && headerRef.current && !headerRef.current.contains(target)) {
         setMobileMenuOpen(false);
@@ -116,6 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMySitesOpen(false);
+        setLangMenuOpen(false);
         setMobileMenuOpen(false);
       }
     };
@@ -125,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [mySitesOpen, mobileMenuOpen]);
+  }, [mySitesOpen, mobileMenuOpen, langMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,8 +206,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   // Control-panel icon (shows the moment the client signs in with
-  // Google): one store → straight to its portal; several stores (or
-  // none yet) → open the مواقعي dropdown to pick a store / order one.
+  // Google): one store -> straight to its portal; several stores (or
+  // none yet) -> open the مواقعي dropdown to pick a store / order one.
   const handleDashboardClick = () => {
     playClick();
     if (myStores.length === 1) {
@@ -228,7 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       ref={headerRef}
       className={`sticky top-0 z-40 select-none border-b transition-colors duration-200 ${
         isDarkMode
-          ? 'bg-[#141416]/95 border-slate-800 text-white shadow-md'
+          ? 'bg-[#111111]/95 border-[#262626] text-white shadow-md'
           : 'bg-[#FAF8F5]/95 border-[#0F0F0F]/15 text-[#0F0F0F] shadow-xs'
       } backdrop-blur-md`}
     >
@@ -245,7 +255,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             className="flex items-center gap-1.5 group shrink-0 focus:outline-hidden"
-            title="سكتش أوردر - الرئيسية"
+            title={t('nav.001')}
           >
             <img
               src={isDarkMode ? brushLogoWhite : brushLogoBlack}
@@ -263,25 +273,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                 if (onOpenTemplates) onOpenTemplates();
               }}
               className="font-black px-3.5 py-1.5 border-2 border-[#D9722B] dark:border-[#D9722B]/60 sketch-border-tag bg-[#D9722B]/10 hover:bg-[#D9722B] text-[#D9722B] dark:text-[#E88B4D] hover:text-white transition-all flex items-center gap-1.5 sketch-shadow-sm -rotate-1 active:scale-95"
-              title="تصفح جميع قوالب المتاجر في صفحة كاملة"
+              title={t('nav.002')}
             >
               <Grid className="w-3.5 h-3.5" />
-              <span>قوالب المتاجر</span>
+              <span>{t('app.029')}</span>
             </button>
 
             <button
               onClick={() => handleNavClick('core-features')}
               className="hover:underline underline-offset-4 transition-all text-zinc-700 dark:text-zinc-300 hover:text-[#D9722B] dark:hover:text-[#E88B4D]"
-            >
-              المميزات والضمان
-            </button>
+            >{t('nav.026')}</button>
 
             <button
               onClick={() => handleNavClick('pricing-plans')}
               className="font-black hover:underline underline-offset-4 transition-all text-[#D9722B] dark:text-[#E88B4D]"
-            >
-              الباقات والأسعار
-            </button>
+            >{t('nav.027')}</button>
           </nav>
 
           {/* 3. Action Buttons (Clean, Mobile-Optimized, No Overcrowding) */}
@@ -298,10 +304,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-[#D9722B] hover:text-zinc-100'
                   : 'border-[#0F0F0F] bg-white text-[#0F0F0F] hover:bg-neutral-50 sketch-shadow-sm'
               }`}
-              title="بوابة التاجر - لوحة تحكم المتجر"
+              title={t('nav.003')}
             >
               <Store className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
-              <span>بوابة التاجر</span>
+              <span>{t('nav.028')}</span>
               {myStores.length > 0 && (
                 <span className="absolute -top-1 -right-1 flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D9722B] opacity-75"></span>
@@ -325,12 +331,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setMySitesOpen((prev) => !prev);
                   }}
                   className="relative p-2 sm:px-3 sm:py-1.5 border-2 sketch-border-2 items-center gap-1.5 text-xs font-black transition-all bg-[#D9722B] text-white border-[#D9722B] hover:bg-[#C25E1D] flex"
-                  title="مواقعي — متاجرك المفعّلة"
-                  aria-label="مواقعي"
+                  title={t('nav.004')}
+                  aria-label={t('nav.005')}
                   aria-expanded={mySitesOpen}
                 >
                   <Store className="w-3.5 h-3.5" />
-                  <span>مواقعي</span>
+                  <span>{t('nav.005')}</span>
                   <span className="min-w-4 h-4 px-1 rounded-full bg-white text-[#D9722B] text-[10px] font-black flex items-center justify-center">
                     {myStores.length}
                   </span>
@@ -346,13 +352,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }`}
                     >
                       <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
-                        {clientProfile ? `متاجرك المفعّلة (${myStores.length})` : 'مواقعي'}
+                        {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
                       </p>
                       {!clientProfile && (
                         <div className="px-2 py-3 text-center space-y-2">
-                          <p className="text-xs font-bold opacity-70 leading-relaxed">
-                            سجّل دخول بجوجل عشان تشوف مواقعك.
-                          </p>
+                          <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
                           <div className="flex justify-center py-1">
                             <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
                           </div>
@@ -360,9 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       )}
                       {clientProfile && myStores.length === 0 && (
                         <div className="px-2 py-3 text-center space-y-2">
-                          <p className="text-xs font-bold opacity-70 leading-relaxed">
-                            لسه معندكش متجر مفعّل على الحساب ده.
-                          </p>
+                          <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.030')}</p>
                           <button
                             onClick={() => {
                               playClick();
@@ -370,9 +372,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               onOpenOrderModal();
                             }}
                             className="w-full py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black transition-colors"
-                          >
-                            اطلب متجرك الآن
-                          </button>
+                          >{t('nav.031')}</button>
                         </div>
                       )}
                       {myStores.map((store) => (
@@ -391,16 +391,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <button
                             onClick={() => handleOpenStore(store.subdomain)}
                             className="p-1.5 rounded-lg border-2 border-[#D9722B] text-[#D9722B] hover:bg-[#D9722B]/10 shrink-0"
-                            title="فتح المتجر في تبويب جديد"
-                            aria-label={`فتح متجر ${store.brandName}`}
+                            title={t('nav.006')}
+                            aria-label={t('nav.043', { name: store.brandName })}
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleCopyStoreLink(store.subdomain)}
                             className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
-                            title="نسخ لينك المتجر"
-                            aria-label={`نسخ لينك متجر ${store.brandName}`}
+                            title={t('nav.007')}
+                            aria-label={t('nav.044', { name: store.brandName })}
                           >
                             {copiedSubdomain === store.subdomain ? (
                               <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -411,8 +411,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <button
                             onClick={() => handleOpenStorePortal(store.subdomain)}
                             className="p-1.5 rounded-lg bg-[#D9722B] text-white hover:bg-[#C25E1D] shrink-0"
-                            title="الدخول للوحة تحكم المتجر"
-                            aria-label={`لوحة تحكم متجر ${store.brandName}`}
+                            title={t('nav.008')}
+                            aria-label={t('nav.045', { name: store.brandName })}
                           >
                             <KeyRound className="w-3.5 h-3.5" />
                           </button>
@@ -433,8 +433,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? 'border-zinc-700 bg-zinc-900 text-[#E88B4D] hover:bg-zinc-800'
                     : 'border-[#0F0F0F] bg-white text-[#D9722B] hover:bg-neutral-50 sketch-shadow-sm'
                 }`}
-                title="لوحة تحكم متجرك"
-                aria-label="لوحة تحكم متجرك"
+                title={t('nav.009')}
+                aria-label={t('nav.009')}
               >
                 <LayoutDashboard className="w-4 h-4" />
               </button>
@@ -452,13 +452,68 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? 'border-amber-500/80 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25'
                     : 'border-amber-600 bg-amber-50 text-amber-700 hover:bg-amber-100 sketch-shadow-sm'
                 }`}
-                title="لوحة تحكم المنصة والطلبات (جلسة سرية للمالك)"
-                aria-label="لوحة تحكم المنصة"
+                title={t('nav.010')}
+                aria-label={t('nav.011')}
               >
                 <ShieldCheck className="w-4 h-4 text-amber-500" />
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-slate-900"></span>
               </button>
             )}
+
+            {/* Language switcher — globe + dropdown (same pattern as مواقعي) */}
+            <div className="relative" ref={langMenuRef}>
+              <button
+                onClick={() => {
+                  playClick();
+                  setLangMenuOpen((prev) => !prev);
+                }}
+                className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center gap-1 transition-all ${
+                  isDarkMode
+                    ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
+                    : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
+                }`}
+                title={t('nav.049')}
+                aria-label={t('nav.050')}
+                aria-expanded={langMenuOpen}
+              >
+                <Globe className="w-4 h-4" />
+                <span className="hidden sm:inline text-[11px] font-black">
+                  {LANGUAGES.find((l) => l.code === lang)?.nativeName}
+                </span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {langMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
+                  <div
+                    className={`absolute top-full mt-2 end-0 z-50 w-48 rounded-xl border-2 p-1.5 space-y-0.5 shadow-xl ${
+                      isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
+                    }`}
+                  >
+                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">{t('nav.049')}</p>
+                    {LANGUAGES.map((l) => (
+                      <button
+                        key={l.code}
+                        onClick={() => {
+                          playClick();
+                          setLang(l.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
+                          l.code === lang
+                            ? 'bg-[#D9722B]/15 text-[#D9722B] dark:text-[#E88B4D]'
+                            : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        <span>{l.nativeName}</span>
+                        {l.code === lang && <Check className="w-4 h-4" />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* Sketch-Styled Theme Toggle Button */}
             <button
@@ -466,13 +521,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 playClick();
                 onToggleDarkMode();
               }}
-              className={`p-1.5 sm:p-2 border-2 sketch-border-circle flex items-center justify-center transition-all hover:rotate-12 ${
+              className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center transition-all hover:rotate-12 ${
                 isDarkMode
-                  ? 'border-zinc-700 bg-zinc-900 text-amber-400 hover:bg-zinc-800'
-                  : 'border-[#0F0F0F] bg-white text-[#0F0F0F] hover:bg-neutral-50 sketch-shadow-sm'
+                  ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
+                  : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
               }`}
-              title={isDarkMode ? 'التبديل للوضع النهاري' : 'التبديل للوضع الليلي'}
-              aria-label="تبديل الثيم"
+              title={isDarkMode ? t('nav.012') : t('nav.013')}
+              aria-label={t('nav.014')}
             >
               {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
             </button>
@@ -480,7 +535,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Sound FX Toggle Button (Desktop only) */}
             <button
               onClick={toggleSound}
-              title={soundOn ? 'المؤثرات الصوتية مفعلة' : 'المؤثرات الصوتية مكتومة'}
+              title={soundOn ? t('nav.015') : t('nav.016')}
               className={`hidden sm:flex items-center justify-center p-2 border-2 sketch-border-circle transition-all ${
                 soundOn
                   ? 'border-[#D9722B] text-[#D9722B] bg-[#D9722B]/10'
@@ -488,7 +543,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'border-zinc-700 text-zinc-500 hover:text-zinc-300'
                   : 'border-[#0F0F0F]/30 text-zinc-400 hover:text-zinc-600'
               }`}
-              aria-label="المؤثرات الصوتية"
+              aria-label={t('nav.017')}
             >
               {soundOn ? <Volume2 className="w-4 h-4 text-[#D9722B]" /> : <VolumeX className="w-4 h-4" />}
             </button>
@@ -502,7 +557,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="btn-sketch btn-sketch-primary text-xs sm:text-sm py-1.5 px-3 sm:px-4 whitespace-nowrap -rotate-1 active:scale-95"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>امتلك متجرك</span>
+              <span>{t('nav.032')}</span>
             </button>
 
             {/* Signed-in Google avatar (mobile top bar). On md+ the
@@ -518,8 +573,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setMobileMenuOpen((prev) => !prev);
                 }}
                 className="md:hidden shrink-0 focus:outline-hidden"
-                title={`حسابك: ${clientProfile.name} — اضغط لفتح القائمة`}
-                aria-label="حسابك"
+                title={t('nav.046', { name: clientProfile.name })}
+                aria-label={t('nav.018')}
               >
                 {clientProfile.picture ? (
                   <img
@@ -545,7 +600,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`lg:hidden p-1.5 sm:p-2 border-2 sketch-border-1 transition-all ${
                 isDarkMode ? 'border-zinc-700 bg-zinc-900 text-white' : 'border-[#0F0F0F] bg-white text-[#0F0F0F] sketch-shadow-sm'
               }`}
-              aria-label="القائمة"
+              aria-label={t('nav.019')}
             >
               {mobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
@@ -560,28 +615,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <div className={`rounded-xl border p-2 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
-              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">حسابك</p>
+              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">{t('nav.018')}</p>
               <div className="py-1.5">
                 <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
               </div>
             </div>
 
             <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
-              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">مواقعي ({myStores.length})</p>
+              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">{t('nav.047', { count: myStores.length })}</p>
               {!clientProfile && (
                 <div className="px-1 py-2 text-center space-y-2">
-                  <p className="text-[11px] font-bold opacity-70 leading-relaxed">
-                    سجّل دخول بجوجل عشان تشوف مواقعك.
-                  </p>
+                  <p className="text-[11px] font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
                   <div className="flex justify-center py-1">
                     <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
                   </div>
                 </div>
               )}
               {clientProfile && myStores.length === 0 && (
-                <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">
-                  لسه معندكش متجر مفعّل على الحساب ده — اطلب متجرك من زر «امتلك متجرك» فوق.
-                </p>
+                <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">{t('nav.033')}</p>
               )}
                 {myStores.map((store) => (
                   <div
@@ -601,16 +652,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                         handleOpenStore(store.subdomain);
                       }}
                       className="p-2 rounded-lg border-2 border-[#D9722B] text-[#D9722B] shrink-0"
-                      title="فتح المتجر"
-                      aria-label={`فتح متجر ${store.brandName}`}
+                      title={t('nav.020')}
+                      aria-label={t('nav.043', { name: store.brandName })}
                     >
                       <ExternalLink className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleOpenStorePortal(store.subdomain)}
                       className="p-2 rounded-lg bg-[#D9722B] text-white shrink-0"
-                      title="لوحة تحكم المتجر"
-                      aria-label={`لوحة تحكم متجر ${store.brandName}`}
+                      title={t('nav.021')}
+                      aria-label={t('nav.045', { name: store.brandName })}
                     >
                       <KeyRound className="w-4 h-4" />
                     </button>
@@ -619,7 +670,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Control-panel entry — same as the top-bar icon: one store
-                → its portal; no store → order; several → the مواقعي list
+                -> its portal; no store -> order; several -> the مواقعي list
                 above has a portal button per store. */}
             {clientProfile && (
               <button
@@ -641,10 +692,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <LayoutDashboard className="w-4 h-4 text-[#D9722B]" />
-                  <span>لوحة تحكم متجري</span>
+                  <span>{t('nav.034')}</span>
                 </span>
                 <span className="text-[10px] bg-[#D9722B]/15 text-[#D9722B] px-2 py-0.5 rounded-full font-bold">
-                  {myStores.length === 1 ? 'افتح لوحة التحكم' : myStores.length > 1 ? `${myStores.length} متاجر` : 'اطلب متجرك'}
+                  {myStores.length === 1 ? t('nav.022') : myStores.length > 1 ? t('nav.048', { count: myStores.length }) : t('nav.023')}
                 </span>
               </button>
             )}
@@ -659,9 +710,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <span className="flex items-center gap-2">
                 <Grid className="w-4 h-4" />
-                <span>كتالوج قوالب المتاجر الحصرية</span>
+                <span>{t('nav.035')}</span>
               </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">37 قالباً جاهزاً</span>
+              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">{t('nav.036')}</span>
             </button>
 
             <button
@@ -678,9 +729,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <span className="flex items-center gap-2">
                 <Store className="w-4 h-4 text-[#D9722B]" />
-                <span>بوابة التاجر (لوحة تحكم المتجر)</span>
+                <span>{t('nav.037')}</span>
               </span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">نشط الآن</span>
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">{t('nav.038')}</span>
             </button>
 
             {isAdminAuthenticated && (
@@ -694,7 +745,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-400" />
-                  <span>لوحة تحكم المنصة والطلبات (المالك)</span>
+                  <span>{t('nav.039')}</span>
                 </span>
                 <span className="text-[10px] bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">
                   Admin
@@ -709,25 +760,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onToggleDarkMode();
                 }}
                 className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg flex items-center justify-between"
-                aria-label="تبديل الثيم"
+                aria-label={t('nav.014')}
               >
                 <span className="flex items-center gap-2">
-                  {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-                  <span>{isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}</span>
+                  <span className={`w-8 h-8 shrink-0 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center ${isDarkMode ? 'border-[#3A3A3A] bg-[#1C1C1C]' : 'border-[#0F0F0F] bg-white'}`}>
+                    {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
+                  </span>
+                  <span>{isDarkMode ? t('nav.024') : t('nav.025')}</span>
                 </span>
               </button>
               <button
                 onClick={() => handleNavClick('core-features')}
                 className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg"
-              >
-                المميزات الثلاث وضمان مدى الحياة
-              </button>
+              >{t('nav.040')}</button>
               <button
                 onClick={() => handleNavClick('pricing-plans')}
                 className="w-full text-right p-2 text-xs font-black text-[#D9722B] dark:text-[#E88B4D] hover:bg-neutral-500/10 rounded-lg"
-              >
-                الباقات والأسعار الرسمية
-              </button>
+              >{t('nav.041')}</button>
             </div>
           </div>
         )}

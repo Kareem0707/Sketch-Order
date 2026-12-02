@@ -37,7 +37,9 @@ export const isVercelConfigured = (): boolean => {
  * Perform a REAL live DNS resolution via Google Public DNS-over-HTTPS (DoH)
  * This directly checks if the domain points to Vercel (76.76.21.21) on the global internet!
  */
-export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsCheckResult> => {
+import type { TFunction } from '../i18n';
+
+export const checkDomainLiveDns = async (domainRaw: string, t?: TFunction): Promise<LiveDnsCheckResult> => {
   const domain = domainRaw
     .replace(/^https?:\/\//i, '')
     .replace(/\/.*$/, '')
@@ -53,7 +55,7 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
       resolvedIps: [],
       cnameTargets: [],
       status: 'error',
-      message: 'اسم الدومين غير صحيح أو فارغ.',
+      message: t ? t('admin.vercel.invalidDomain') : 'اسم الدومين غير صحيح أو فارغ.',
       checkedAt: nowIso,
     };
   }
@@ -111,7 +113,7 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
         cnameTargets,
         status: 'pointing_to_vercel',
         rawAnswer: aData,
-        message: `تم التحقق الفعلي عبر Google DNS: الدومين موجه لسيرفرات Vercel بنجاح (${resolvedIps.join(', ') || cnameTargets.join(', ')}). المتجر شغال ومفعل عالمياً.`,
+        message: t ? t('admin.vercel.dnsOk', { ips: resolvedIps.join(', ') || cnameTargets.join(', ') }) : `تم التحقق الفعلي عبر Google DNS: الدومين موجه لسيرفرات Vercel بنجاح (${resolvedIps.join(', ') || cnameTargets.join(', ')}). المتجر شغال ومفعل عالمياً.`,
         checkedAt: nowIso,
       };
     }
@@ -124,7 +126,7 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
         cnameTargets: [],
         status: 'not_found',
         rawAnswer: aData,
-        message: `الدومين (${domain}) غير مسجل أو لم يتم إضافة سجلات DNS له بعد. يرجى التوجه لشركة الدومين (Namecheap, GoDaddy, الخ) وإضافة سجل A بالقيمة 76.76.21.21`,
+        message: t ? t('admin.vercel.dnsNotFound', { domain }) : `الدومين (${domain}) غير مسجل أو لم يتم إضافة سجلات DNS له بعد. يرجى التوجه لشركة الدومين (Namecheap, GoDaddy, الخ) وإضافة سجل A بالقيمة 76.76.21.21`,
         checkedAt: nowIso,
       };
     }
@@ -136,7 +138,7 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
       cnameTargets,
       status: 'not_pointing',
       rawAnswer: aData,
-      message: `الدومين موجه حالياً إلى (${resolvedIps.join(', ')}). للربط بسيرفرات فيرسل، يجب تغيير سجل A إلى 76.76.21.21 أو CNAME إلى cname.vercel-dns.com`,
+      message: t ? t('admin.vercel.dnsWrongTarget', { ips: resolvedIps.join(', ') }) : `الدومين موجه حالياً إلى (${resolvedIps.join(', ')}). للربط بسيرفرات فيرسل، يجب تغيير سجل A إلى 76.76.21.21 أو CNAME إلى cname.vercel-dns.com`,
       checkedAt: nowIso,
     };
   } catch (err: any) {
@@ -147,7 +149,7 @@ export const checkDomainLiveDns = async (domainRaw: string): Promise<LiveDnsChec
       resolvedIps: [],
       cnameTargets: [],
       status: 'error',
-      message: `تعذر الاتصال بسيرفر فحص DNS: ${err?.message || 'خطأ في الشبكة'}.`,
+      message: t ? t('admin.vercel.dnsError', { error: err?.message || 'خطأ في الشبكة' }) : `تعذر الاتصال بسيرفر فحص DNS: ${err?.message || 'خطأ في الشبكة'}.`,
       checkedAt: nowIso,
     };
   }

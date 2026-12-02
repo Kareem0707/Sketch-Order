@@ -11,6 +11,7 @@ import {
   Award,
 } from 'lucide-react';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
+import { useLanguage } from '../i18n';
 
 interface CoreFeaturesSectionProps {
   onOpenOrderModal: () => void;
@@ -23,6 +24,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   onOpenStudio: _onOpenStudio,
   className = '',
 }) => {
+  const { t } = useLanguage();
+
   const [selectedImageModal, setSelectedImageModal] = useState<{
     src: string;
     title: string;
@@ -33,48 +36,45 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   const features = [
     {
       id: 'buy-once',
-      title: 'اشتري مرة واحدة وامتلكه للأبد',
+      title: t('features.001'),
       titleEn: 'BUY ONCE, OWN FOREVER',
-      badge: '0% عمولات • بدون اشتراكات',
+      badge: t('features.002'),
       tagColor: 'bg-emerald-500 text-white dark:bg-emerald-600',
       image: '/assets/features/buy-once-own-forever.jpg',
       points: [
-        'ملكية كاملة 100% للمتجر واللينك الخاص وقاعدة البيانات.',
-        'بدون أي اشتراكات أو تجديدات شهرية مستنزفة.',
-        '0% عمولات على مبيعاتك - كل قرش تكسبه ملكك.',
+        t('features.003'),
+        t('features.004'),
+        t('features.005'),
       ],
       icon: ShoppingBag,
-      footerNote: 'وفر أكثر من 18,000 ج.م سنوياً مقارنة بالمنصات الأخرى',
     },
     {
       id: 'support-24-7',
-      title: 'دعم فني واستشارات سريعة 24/7',
+      title: t('features.006'),
       titleEn: '24/7 DEDICATED SUPPORT',
-      badge: 'متصل 24 ساعة في مصر',
+      badge: t('features.007'),
       tagColor: 'bg-[#D9722B] text-white dark:bg-[#D9722B]',
       image: '/assets/features/support-24-7.jpg',
       points: [
-        'فريق دعم مصري متاح 24 ساعة عبر الواتساب والمكالمات.',
-        'مساعدة خطوة بخطوة في رفع المنتجات وضبط الأسعار.',
-        'ربط فودافون كاش وإنستاباي وضبط أسعار الشحن.',
+        t('features.008'),
+        t('features.009'),
+        t('features.010'),
       ],
       icon: Headphones,
-      footerNote: 'دعم مباشر برقم واتساب وتواصل فوري مع مهندسي النظام',
     },
     {
       id: 'lifetime-warranty',
-      title: 'ضمان شامل مدى الحياة',
+      title: t('features.011'),
       titleEn: 'LIFETIME WARRANTY & PEACE OF MIND',
-      badge: 'معتمد وموثق 100% راحة بال',
+      badge: t('features.012'),
       tagColor: 'bg-blue-600 text-white dark:bg-blue-600',
       image: '/assets/features/lifetime-warranty.jpg',
       points: [
-        'ضمان فني شامل ضد أي أعطال أو توقف في السيرفرات.',
-        'تحديثات دورية مجانية وتطويرات أمنية مستمرة.',
-        'حماية قصوى 256-bit SSL ونسخ احتياطي يومي.',
+        t('features.013'),
+        t('features.014'),
+        t('features.015'),
       ],
       icon: ShieldCheck,
-      footerNote: 'أمان كامل واستقرار يضمن تشغيل متجرك بدون أي توقف',
     },
   ];
 
@@ -84,21 +84,17 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#151D2A] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-[#D9722B]" />
-            <span>مميزات سكتش أوردر الحصرية</span>
+            <span>{t('features.017')}</span>
           </div>
 
           <h2 className="text-2xl sm:text-4xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
-            المميزات الثلاثة اللي بتخليك{' '}
-            <span className="text-[#D9722B] dark:text-[#E88B4D] relative inline-block">
-              تبيع وأنت مطمئن
-            </span>
+            {t('features.024')}{' '}
+            <span className="text-[#D9722B] dark:text-[#E88B4D] relative inline-block font-curly">{t('features.018')}</span>
           </h2>
 
-          <p className="text-xs sm:text-sm font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            صممنا النظام مخصوص للتجار عشان تنهي استنزاف الاشتراكات الشهرية وتضمن استقرار متجرك للأبد.
-          </p>
+          <p className="text-xs sm:text-sm font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{t('features.019')}</p>
         </div>
 
         {/* 3 Compact Feature Cards Grid */}
@@ -108,12 +104,12 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             return (
               <div
                 key={feature.id}
-                className={`rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-600 bg-white dark:bg-[#111827] overflow-hidden sketch-shadow transition-transform hover:-translate-y-1.5 flex flex-col justify-between ${
+                className={`rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#111111] overflow-hidden sketch-shadow transition-transform hover:-translate-y-1.5 flex flex-col justify-between ${
                   idx === 0 ? 'sketch-border-1' : idx === 1 ? 'sketch-border-2' : 'sketch-border-3'
                 }`}
               >
                 {/* Card Top Artwork (Compact Height Image) */}
-                <div className="relative group bg-neutral-100 dark:bg-slate-800/80 border-b-2 sm:border-b-3 border-[#0F0F0F] dark:border-slate-700 h-36 sm:h-40 md:h-44 overflow-hidden cursor-pointer">
+                <div className="relative group bg-neutral-100 dark:bg-[#262626]/80 border-b-2 sm:border-b-3 border-[#0F0F0F] dark:border-[#333333] h-36 sm:h-40 md:h-44 overflow-hidden cursor-pointer">
                   <img
                     src={feature.image}
                     alt={feature.title}
@@ -148,7 +144,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                       });
                     }}
                     className="absolute bottom-2 left-2 p-1.5 rounded-lg bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs transition-colors shadow-sm opacity-0 group-hover:opacity-100"
-                    title="تكبير الرسم التوضيحي"
+                    title={t('features.016')}
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                   </button>
@@ -177,12 +173,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                     </ul>
                   </div>
 
-                  {/* Card Bottom Note & CTA */}
-                  <div className="pt-3 border-t-2 border-dashed border-[#0F0F0F]/15 dark:border-slate-700/80 space-y-2">
-                    <div className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-lg border border-[#D9722B]/20 text-center truncate">
-                      ✓ {feature.footerNote}
-                    </div>
-
+                  {/* Card Bottom CTA */}
+                  <div className="pt-3 border-t-2 border-dashed border-[#0F0F0F]/15 dark:border-[#333333]/80 space-y-2">
                     <button
                       onClick={() => {
                         playClick();
@@ -191,7 +183,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                       className="w-full btn-sketch btn-sketch-primary text-xs py-2 px-3 shadow-xs hover:scale-[1.02] transition-transform flex items-center justify-center gap-1.5 font-heading font-black"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>احجز متجرك بهذه الميزة</span>
+                      <span>{t('features.020')}</span>
                     </button>
                   </div>
                 </div>
@@ -202,18 +194,14 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
         </div>
 
         {/* Bottom Trust Guarantee Strip */}
-        <div className="rounded-2xl border-2 border-[#0F0F0F] dark:border-slate-700 bg-neutral-50 dark:bg-slate-900 p-3.5 sm:p-4 sketch-shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-right">
+        <div className="rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] p-3.5 sm:p-4 sketch-shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-right">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm -rotate-2">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="font-heading font-black text-sm text-[#0F0F0F] dark:text-white">
-                دعم فني مباشر بعد التسليم
-              </h4>
-              <p className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">
-                فريق الدعم معاك خطوة بخطوة بعد ما تستلم متجرك، وأي تعديل تحتاجه بنعمله معاك.
-              </p>
+              <h4 className="font-heading font-black text-sm text-[#0F0F0F] dark:text-white">{t('features.021')}</h4>
+              <p className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">{t('features.022')}</p>
             </div>
           </div>
 
@@ -222,9 +210,9 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
               playClick();
               onOpenOrderModal();
             }}
-            className="btn-sketch text-xs py-1.5 px-4 bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-slate-600 flex items-center gap-1 font-heading font-black shrink-0"
+            className="btn-sketch text-xs py-1.5 px-4 bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-[#3A3A3A] flex items-center gap-1 font-heading font-black shrink-0"
           >
-            <span>اطلب متجرك الآن</span>
+            <span>{t('nav.031')}</span>
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
           </button>
         </div>
@@ -236,8 +224,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       {/* ======================================================== */}
       {selectedImageModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="relative max-w-2xl w-full bg-white dark:bg-[#111827] rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-700 p-5 sketch-shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-200 dark:border-slate-700 pb-3">
+          <div className="relative max-w-2xl w-full bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-5 sketch-shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#333333] pb-3">
               <div>
                 <h3 className="font-heading font-black text-lg text-[#0F0F0F] dark:text-white">
                   {selectedImageModal.title}
@@ -246,13 +234,13 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
               </div>
               <button
                 onClick={() => setSelectedImageModal(null)}
-                className="p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-slate-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                className="p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-slate-700 aspect-4/3 bg-neutral-100">
+            <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-[#333333] aspect-4/3 bg-neutral-100">
               <img
                 src={selectedImageModal.src}
                 alt={selectedImageModal.title}
@@ -271,7 +259,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                 }}
                 className="btn-sketch btn-sketch-primary text-xs py-2 px-5 font-heading font-black"
               >
-                <span>احجز متجرك الآن</span>
+                <span>{t('features.023')}</span>
               </button>
             </div>
           </div>

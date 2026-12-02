@@ -1,8 +1,8 @@
 // Sketch Order — dual persistence layer (Phase 2: Supabase migration).
 //
 // Every function here has two paths:
-//   - Supabase configured  → read/write Postgres + Storage via the anon key.
-//   - Not configured      → the EXACT previous localStorage behavior
+//   - Supabase configured  -> read/write Postgres + Storage via the anon key.
+//   - Not configured      -> the EXACT previous localStorage behavior
 //     (same keys, same JSON shapes), so the app works unchanged offline.
 // Supabase errors never lose data silently: writes fall back to
 // localStorage and report the failure so the caller can surface it.
@@ -541,10 +541,10 @@ export async function loadTenantStore(
  * would silently clobber the other editor's product work. The writer's
  * non-product fields win (store name, tagline, accent, colour scheme,
  * sections, images, custom domain...), but products merge by id:
- *  - a product present in both → the incoming version wins (latest edit);
- *  - a product only in the base → kept, unless the incoming writer
+ *  - a product present in both -> the incoming version wins (latest edit);
+ *  - a product only in the base -> kept, unless the incoming writer
  *    deleted it (its id is in incoming.deletedProductIds);
- *  - a product only in the incoming → kept, unless the base writer
+ *  - a product only in the incoming -> kept, unless the base writer
  *    deleted it (its id is in base.deletedProductIds — a stale draft
  *    still holding a portal-deleted product must not resurrect it);
  *  - categories union (neither editor may drop the other's category);
@@ -621,7 +621,7 @@ export async function saveTenantStore(store: TenantStoreAccount): Promise<boolea
     // clobber the other editor's product work — and a stale writer could
     // roll back the sales counters a customer order just bumped (hence
     // the max() on the counters). No live row (new store / not readable
-    // for anon) → plain upsert, as before.
+    // for anon) -> plain upsert, as before.
     const live = await loadTenantStore(store.subdomain);
     const toSave = live
       ? {

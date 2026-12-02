@@ -18,6 +18,12 @@
   }
 
   h1, h2, h3, .font-heading {
+    font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Curly hand-drawn font — featured words ONLY (hero accent words,
+     section-title highlights, brand words). Never a global font. */
+  .font-curly {
     font-family: 'Marhey', 'Lalezar', cursive;
   }
 
@@ -203,14 +209,14 @@
 }
 
 .dark .btn-sketch {
-  border-color: #475569;
-  background-color: #111827;
+  border-color: #333333;
+  background-color: #1A1A1A;
   color: #F8FAFC;
   box-shadow: -4px 4px 0px #000000;
 }
 
 .dark .btn-sketch:hover {
-  background-color: #1E293B;
+  background-color: #262626;
   color: #FFFFFF;
   border-color: #D9722B;
   box-shadow: -6px 6px 0px #D9722B;
@@ -325,13 +331,13 @@
 /* ============================================================ */
 html.dark {
   --ink: #F4F4F5;
-  --paper: #141416;
-  --paper-soft: #1C1C20;
+  --paper: #111111;
+  --paper-soft: #1C1C1C;
   color-scheme: dark;
 }
 
 html.dark body {
-  background-color: #141416 !important;
+  background-color: #111111 !important;
   color: #F4F4F5 !important;
 }
 
@@ -355,22 +361,22 @@ html.dark .border-\[\#0F0F0F\] {
 
 /* Background remapping for warm chalkboard paper patterns */
 html.dark .paper-pattern {
-  background-color: #141416 !important;
+  background-color: #111111 !important;
   background-image: 
     radial-gradient(rgba(255, 255, 255, 0.12) 0.85px, transparent 0.85px),
-    radial-gradient(rgba(255, 255, 255, 0.12) 0.85px, #141416 0.85px) !important;
+    radial-gradient(rgba(255, 255, 255, 0.12) 0.85px, #111111 0.85px) !important;
   opacity: 1 !important;
 }
 
 html.dark .paper-grid {
-  background-color: #141416 !important;
+  background-color: #111111 !important;
   background-image: 
     linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px) !important;
 }
 
 html.dark .paper-ruled {
-  background-color: #141416 !important;
+  background-color: #111111 !important;
   background-image: linear-gradient(to bottom, transparent 27px, rgba(255, 255, 255, 0.06) 28px) !important;
 }
 
@@ -398,13 +404,13 @@ html.dark .sketch-shadow-pressed {
 /* Hand-drawn Sketch Buttons in Dark Mode (Rich Warm Graphite & Amber) */
 html.dark .btn-sketch {
   border: 2px solid #52525B !important;
-  background-color: #222226 !important;
+  background-color: #1C1C1C !important;
   color: #F4F4F5 !important;
   box-shadow: -4px 4px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 
 html.dark .btn-sketch:hover {
-  background-color: #2E2E34 !important;
+  background-color: #262626 !important;
   color: #FFFFFF !important;
   border-color: #D9722B !important;
   box-shadow: -6px 6px 0px #D9722B !important;
@@ -443,15 +449,15 @@ html.dark .scribble-overlay {
 html.dark .comic-hatch {
   background: repeating-linear-gradient(
     45deg,
-    #334155,
-    #334155 1.5px,
+    #262626,
+    #262626 1.5px,
     transparent 1.5px,
     transparent 6px
   );
 }
 
 html.dark .comic-dots {
-  background-image: radial-gradient(#475569 1.5px, transparent 1.5px);
+  background-image: radial-gradient(#333333 1.5px, transparent 1.5px);
   background-size: 8px 8px;
 }
 
@@ -536,7 +542,7 @@ html.dark .comic-dots {
 
 /* Atmospheric Subtle Depth Lighting & Subtle Motion */
 html.dark body {
-  background-color: #0B0F17;
+  background-color: #111111;
   background-image: 
     radial-gradient(ellipse 80% 40% at 50% -10%, rgba(217, 114, 43, 0.12), transparent 70%),
     radial-gradient(circle 1px at center, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
@@ -627,4 +633,15 @@ html body {
 }
 .studio-light .studio-chrome .bg-\[\#D9722B\].text-white {
   color: #ffffff;
+}
+
+/* Easy-orders marquee bar: duplicated text scrolls seamlessly. */
+.eo-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: eo-marquee 22s linear infinite;
+}
+@keyframes eo-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
 }

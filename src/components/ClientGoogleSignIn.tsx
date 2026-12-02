@@ -11,6 +11,7 @@ import {
 } from '../services/googleAuthService';
 import { supabase } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
+import { useLanguage } from '../i18n';
 
 /**
  * Client Google sign-in (Fix 19/20).
@@ -37,6 +38,7 @@ export const ClientGoogleSignIn: React.FC<{
   width?: number;
   onAuthChange?: (profile: GoogleUserProfile | null) => void;
 }> = ({ compact = false, width = 200, onAuthChange }) => {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
   const [ready, setReady] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
@@ -109,7 +111,7 @@ export const ClientGoogleSignIn: React.FC<{
 
   if (profile) {
     return (
-      <div className="flex items-center gap-1.5 shrink-0" title={`مسجّل دخول بجوجل: ${profile.email}`}>
+      <div className="flex items-center gap-1.5 shrink-0" title={t('auth.004', { email: profile.email })}>
         {profile.picture ? (
           <img
             src={profile.picture}
@@ -128,8 +130,8 @@ export const ClientGoogleSignIn: React.FC<{
         <button
           onClick={handleSignOut}
           className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-red-500 hover:border-red-400 transition-colors"
-          title="تسجيل الخروج من حساب جوجل"
-          aria-label="تسجيل الخروج من حساب جوجل"
+          title={t('auth.001')}
+          aria-label={t('auth.001')}
         >
           <LogOut className="w-3.5 h-3.5" />
         </button>
@@ -142,12 +144,10 @@ export const ClientGoogleSignIn: React.FC<{
   if (!getActiveGoogleClientId()) return null;
 
   return (
-    <div className="shrink-0 flex items-center" title="تسجيل الدخول بجوجل — أي حساب جوجل">
+    <div className="shrink-0 flex items-center" title={t('auth.002')}>
       <div ref={buttonRef} className="flex items-center" />
       {!ready && (
-        <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 px-2">
-          جارٍ تجهيز زر جوجل…
-        </span>
+        <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 px-2">{t('auth.003')}</span>
       )}
     </div>
   );

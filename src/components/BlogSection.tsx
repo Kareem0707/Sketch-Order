@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { BLOG_ARTICLES, type BlogArticle } from '../data/blogArticles';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
+import { useLanguage } from '../i18n';
+import { localizeBlogArticle } from '../i18n/templateText';
 
 interface BlogSectionProps {
   onOpenOrderModal: () => void;
@@ -25,21 +27,26 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   onOpenStudio,
   className = '',
 }) => {
+  const { t } = useLanguage();
+
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [readingArticle, setReadingArticle] = useState<BlogArticle | null>(null);
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
 
   const categories = [
-    { id: 'all', label: 'الكل (6 مقالات حصرية)' },
-    { id: 'ecommerce-egypt', label: '🇪🇬 التجارة الإلكترونية في مصر' },
-    { id: 'payments', label: '💳 فودافون كاش وإنستاباي' },
-    { id: 'growth', label: '🚀 مضاعفة المبيعات' },
-    { id: 'templates', label: '🎨 قوالب وتصاميم المتاجر' },
-    { id: 'shipping', label: '📦 الشحن وتقليل المرتجعات' },
+    { id: 'all', label: t('blog.001') },
+    { id: 'ecommerce-egypt', label: t('blog.002') },
+    { id: 'payments', label: t('blog.003') },
+    { id: 'growth', label: t('blog.004') },
+    { id: 'templates', label: t('blog.005') },
+    { id: 'shipping', label: t('blog.006') },
   ];
 
-  const filteredArticles = BLOG_ARTICLES.filter((article) => {
+  // Article cards show localized title / excerpt / category / read time;
+  // the full article body stays in Arabic by design.
+  const localizedArticles = BLOG_ARTICLES.map((a) => localizeBlogArticle(a, t));
+  const filteredArticles = localizedArticles.filter((article) => {
     const matchesCategory = selectedCategory === 'all' || article.category === selectedCategory;
     const matchesSearch =
       searchQuery === '' ||
@@ -68,25 +75,21 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         
         {/* Section Header with SEO Anchor */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#151D2A] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
             <BookOpen className="w-4 h-4 text-[#D9722B]" />
-            <span>KNOWLEDGE HUB & SEO • مدونة التجارة الإلكترونية في مصر</span>
+            <span>{t('blog.014')}</span>
           </div>
 
           <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
-            مقالات وأسرار تساعدك{' '}
-            <span className="text-[#D9722B] dark:text-[#E88B4D] relative inline-block">
-              تتصدر مبيعات السوق
-            </span>
+            {t('blog.025')}{' '}
+            <span className="text-[#D9722B] dark:text-[#E88B4D] relative inline-block font-curly">{t('blog.015')}</span>
           </h2>
 
-          <p className="text-sm sm:text-base font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            دليلك العملي لإنشاء متجرك، ربط بوابات الدفع، وتقليل المرتجعات، مع نصائح مجانية يكتبها نخبة من خبراء التجارة الرقمية في مصر.
-          </p>
+          <p className="text-sm sm:text-base font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{t('blog.016')}</p>
         </div>
 
         {/* Filter Tabs & Search Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b-2 border-[#0F0F0F]/15 dark:border-slate-700 pb-4">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b-2 border-[#0F0F0F]/15 dark:border-[#333333] pb-4">
           
           {/* Category Pills */}
           <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +103,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold font-heading transition-all ${
                   selectedCategory === cat.id
                     ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-slate-950 shadow-sm -translate-y-0.5'
-                    : 'bg-white dark:bg-slate-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-slate-700 hover:bg-neutral-100 dark:hover:bg-slate-700'
+                    : 'bg-white dark:bg-[#262626] text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-[#333333] hover:bg-neutral-100 dark:hover:bg-[#2E2E2E]'
                 }`}
               >
                 {cat.label}
@@ -113,10 +116,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
             <input
               type="text"
-              placeholder="ابحث عن موضوع أو كلمة دلالية..."
+              placeholder={t('blog.007')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pr-10 pl-3 py-2 rounded-xl border-2 border-[#0F0F0F]/20 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-zinc-800 dark:text-zinc-100 focus:outline-hidden focus:border-[#D9722B]"
+              className="w-full pr-10 pl-3 py-2 rounded-xl border-2 border-[#0F0F0F]/20 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-bold text-zinc-800 dark:text-zinc-100 focus:outline-hidden focus:border-[#D9722B]"
             />
           </div>
 
@@ -128,10 +131,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             <article
               key={article.id}
               onClick={() => handleOpenArticle(article)}
-              className="group rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-600 bg-white dark:bg-[#111827] overflow-hidden sketch-shadow hover:-translate-y-1.5 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between"
+              className="group rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#111111] overflow-hidden sketch-shadow hover:-translate-y-1.5 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between"
             >
               {/* Cover Image & Category Badge */}
-              <div className="relative aspect-16/10 bg-neutral-100 dark:bg-slate-800 overflow-hidden border-b-2 border-[#0F0F0F]/20 dark:border-slate-700">
+              <div className="relative aspect-16/10 bg-neutral-100 dark:bg-[#262626] overflow-hidden border-b-2 border-[#0F0F0F]/20 dark:border-[#333333]">
                 <img
                   src={article.coverImage}
                   alt={article.title}
@@ -169,14 +172,14 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 </div>
 
                 {/* Card Bottom Meta & Read Action */}
-                <div className="pt-3 border-t border-zinc-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-zinc-100 dark:border-[#262626] flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 font-bold">
                     <User className="w-3.5 h-3.5 text-[#D9722B]" />
                     <span className="truncate max-w-[120px]">{article.author}</span>
                   </div>
 
                   <span className="font-black text-[#D9722B] group-hover:underline flex items-center gap-1">
-                    <span>قراءة المقال</span>
+                    <span>{t('blog.017')}</span>
                     <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
                   </span>
                 </div>
@@ -187,20 +190,18 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
         {/* Empty state if search finds nothing */}
         {filteredArticles.length === 0 && (
-          <div className="text-center py-12 rounded-3xl border-2 border-dashed border-zinc-300 dark:border-slate-700 bg-white dark:bg-[#111827] p-8 space-y-3">
+          <div className="text-center py-12 rounded-3xl border-2 border-dashed border-zinc-300 dark:border-[#333333] bg-white dark:bg-[#111111] p-8 space-y-3">
             <BookOpen className="w-10 h-10 mx-auto text-zinc-400" />
             <h4 className="font-heading font-black text-lg text-zinc-700 dark:text-zinc-200">
-              لم نعثر على مقالات تطابق بحثك "{searchQuery}"
+              {t('blog.026', { query: searchQuery })}
             </h4>
             <p className="text-xs text-zinc-500">
-              جرب البحث بكلمات مثل "إنستاباي"، "فودافون كاش"، "شحن"، أو "ملابس".
+              {t('blog.027', { a: t('blog.008'), b: t('studio.002'), c: t('blog.009'), d: t('blog.010') })}
             </p>
             <button
               onClick={() => setSearchQuery('')}
               className="text-xs font-bold text-[#D9722B] underline pt-1"
-            >
-              عرض جميع المقالات
-            </button>
+            >{t('blog.019')}</button>
           </div>
         )}
 
@@ -211,10 +212,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
       {/* ======================================================== */}
       {readingArticle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
-          <div className="relative max-w-3xl w-full bg-white dark:bg-[#0F172A] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-600 shadow-2xl my-6 overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="relative max-w-3xl w-full bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] shadow-2xl my-6 overflow-hidden max-h-[90vh] flex flex-col">
             
             {/* Modal Header */}
-            <div className="bg-[#FAF8F5] dark:bg-[#111827] border-b-2 border-zinc-200 dark:border-slate-700 p-4 sm:p-5 flex items-center justify-between gap-4 sticky top-0 z-20">
+            <div className="bg-[#FAF8F5] dark:bg-[#111111] border-b-2 border-zinc-200 dark:border-[#333333] p-4 sm:p-5 flex items-center justify-between gap-4 sticky top-0 z-20">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-mono font-black px-2.5 py-0.5 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
                   {readingArticle.categoryLabel}
@@ -227,16 +228,16 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleShareArticle(readingArticle)}
-                  className="p-2 rounded-xl border border-zinc-300 dark:border-slate-700 hover:bg-neutral-100 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors"
-                  title="مشاركة رابط المقال"
+                  className="p-2 rounded-xl border border-zinc-300 dark:border-[#333333] hover:bg-neutral-100 dark:hover:bg-[#262626] text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  title={t('blog.011')}
                 >
                   <Share2 className="w-4 h-4 text-[#D9722B]" />
-                  <span className="hidden sm:inline">{copiedShareLink ? 'تم نسخ الرابط!' : 'مشاركة'}</span>
+                  <span className="hidden sm:inline">{copiedShareLink ? t('blog.012') : t('blog.013')}</span>
                 </button>
 
                 <button
                   onClick={() => setReadingArticle(null)}
-                  className="p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-slate-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
+                  className="p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -247,7 +248,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             <div className="p-6 sm:p-10 space-y-6 overflow-y-auto flex-1 font-body">
               
               {/* Article Title & Author */}
-              <div className="space-y-3 border-b-2 border-zinc-100 dark:border-slate-800 pb-5">
+              <div className="space-y-3 border-b-2 border-zinc-100 dark:border-[#262626] pb-5">
                 <h1 className="text-2xl sm:text-3xl font-black font-heading leading-tight text-[#0F0F0F] dark:text-white">
                   {readingArticle.title}
                 </h1>
@@ -266,7 +267,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               </div>
 
               {/* Cover Image in Article */}
-              <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-slate-700 aspect-16/9 bg-neutral-100">
+              <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-[#333333] aspect-16/9 bg-neutral-100">
                 <img
                   src={readingArticle.coverImage}
                   alt={readingArticle.title}
@@ -292,16 +293,14 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     </p>
 
                     {sec.quote && (
-                      <blockquote className="p-4 my-3 rounded-2xl bg-neutral-100 dark:bg-slate-800/80 border-r-4 border-[#0F0F0F] dark:border-slate-500 font-bold text-sm italic text-zinc-800 dark:text-zinc-200">
+                      <blockquote className="p-4 my-3 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border-r-4 border-[#0F0F0F] dark:border-[#4A4A4A] font-bold text-sm italic text-zinc-800 dark:text-zinc-200">
                         {sec.quote}
                       </blockquote>
                     )}
 
                     {sec.tips && sec.tips.length > 0 && (
                       <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 space-y-2">
-                        <span className="text-xs font-mono font-black text-emerald-700 dark:text-emerald-400 block">
-                          نقاط عملية لتطبيقها فوراً في متجرك:
-                        </span>
+                        <span className="text-xs font-mono font-black text-emerald-700 dark:text-emerald-400 block">{t('blog.020')}</span>
                         <ul className="space-y-1.5">
                           {sec.tips.map((t, tIdx) => (
                             <li key={tIdx} className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
@@ -317,8 +316,8 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               </div>
 
               {/* Conclusion */}
-              <div className="p-5 rounded-2xl bg-[#0F0F0F] text-white dark:bg-slate-900 border-2 border-[#0F0F0F] dark:border-slate-700 space-y-2">
-                <span className="text-xs font-mono font-bold text-[#D9722B]">الخلاصة والتوصية:</span>
+              <div className="p-5 rounded-2xl bg-[#0F0F0F] text-white dark:bg-[#1C1C1C] border-2 border-[#0F0F0F] dark:border-[#333333] space-y-2">
+                <span className="text-xs font-mono font-bold text-[#D9722B]">{t('blog.021')}</span>
                 <p className="text-sm font-bold leading-relaxed text-zinc-200">
                   {readingArticle.content.conclusion}
                 </p>
@@ -326,11 +325,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
               {/* SEO Keywords Tags Display */}
               <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-mono font-bold text-zinc-400 ml-1">الكلمات الدلالية:</span>
+                <span className="text-[11px] font-mono font-bold text-zinc-400 ml-1">{t('blog.022')}</span>
                 {readingArticle.seoKeywords.map((kw, kwIdx) => (
                   <span
                     key={kwIdx}
-                    className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-slate-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-slate-700"
+                    className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-[#262626] text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-[#333333]"
                   >
                     #{kw}
                   </span>
@@ -338,14 +337,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               </div>
 
               {/* In-Article Call to Action */}
-              <div className="pt-6 border-t-2 border-zinc-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 bg-neutral-50 dark:bg-slate-800/50 p-6 rounded-2xl">
+              <div className="pt-6 border-t-2 border-zinc-200 dark:border-[#262626] flex flex-col sm:flex-row items-center justify-between gap-4 bg-neutral-50 dark:bg-[#262626]/50 p-6 rounded-2xl">
                 <div>
-                  <h4 className="font-heading font-black text-base text-[#0F0F0F] dark:text-white">
-                    جاهز تمتلك متجرك بنفسك بدون اشتراكات شهرية؟
-                  </h4>
-                  <p className="text-xs font-bold text-zinc-500">
-                    ابدأ تجربتك المجانية في الاستوديو أو احجز متجرك بالعقد والضمان الآن.
-                  </p>
+                  <h4 className="font-heading font-black text-base text-[#0F0F0F] dark:text-white">{t('blog.023')}</h4>
+                  <p className="text-xs font-bold text-zinc-500">{t('blog.024')}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -354,9 +349,9 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                       setReadingArticle(null);
                       onOpenStudio();
                     }}
-                    className="btn-sketch text-xs py-2.5 px-4 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white"
+                    className="btn-sketch text-xs py-2.5 px-4 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white"
                   >
-                    <span>تجربة الاستوديو لايف</span>
+                    <span>{t('hero.012')}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -366,7 +361,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     className="btn-sketch btn-sketch-primary text-xs py-2.5 px-4"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>امتلك متجرك الآن</span>
+                    <span>{t('hero.006')}</span>
                   </button>
                 </div>
               </div>

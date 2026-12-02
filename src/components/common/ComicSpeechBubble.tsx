@@ -16,7 +16,7 @@ export const ComicSpeechBubble: React.FC<ComicSpeechBubbleProps> = ({
   return (
     <div className={`relative inline-block ${className}`}>
       <div
-        className={`bg-white dark:bg-[#1E293B] text-[#0F0F0F] dark:text-white border-[2.5px] border-[#0F0F0F] dark:border-slate-600 p-3 md:p-4 font-bold text-sm md:text-base sketch-shadow-sm transition-all duration-150 ${
+        className={`bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white border-[2.5px] border-[#0F0F0F] dark:border-[#3A3A3A] p-3 md:p-4 font-bold text-sm md:text-base sketch-shadow-sm transition-all duration-150 ${
           variant === 'scream'
             ? 'sketch-border-2 border-[3px]'
             : variant === 'thought'

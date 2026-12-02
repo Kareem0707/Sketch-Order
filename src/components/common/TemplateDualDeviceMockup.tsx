@@ -1,6 +1,9 @@
 import React from 'react';
 import type { StudioTemplateMeta } from '../FullPageStoreStudio';
 import { TEMPLATE_DOMAINS_MAP } from '../studioData';
+import { Lock, Zap, Search, ShoppingCart, Check, Menu, Flame, Footprints, Star, Smartphone, Home, Package, ArrowUpRight } from 'lucide-react';
+import { useLanguage } from '../../i18n';
+import { localizeMockupUi } from '../../i18n/templateText';
 
 interface TemplateDualDeviceMockupProps {
   template: StudioTemplateMeta;
@@ -619,6 +622,487 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#334155]',
   },
+  'clean-boutique': {
+    storeName: 'CLEAN BOUTIQUE',
+    headline: 'أزياء شتوية أنيقة',
+    subhead: 'هوديز وبناطيل بتصميم بسيط نظيف',
+    category1: 'بناطيل',
+    category2: 'هوديز',
+    category3: 'تيشيرتات',
+    item1Name: 'بنطلون واسع برجل عريضة',
+    item1Price: '350 ج.م',
+    item2Name: 'هودي بسحاب أمامي',
+    item2Price: '450 ج.م',
+    heroTag: 'كوليكشن شتوي',
+    navBg: 'bg-white',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'warm-basics': {
+    storeName: 'WARM BASICS',
+    headline: 'أساسيات رجالي بألوان دافئة',
+    subhead: 'سويت بانتس وتيشيرتات وبولو',
+    category1: 'بناطيل',
+    category2: 'تيشيرتات',
+    category3: 'قمصان',
+    item1Name: 'سويت بانتس رجالي قطن',
+    item1Price: '649 ج.م',
+    item2Name: 'قميص بولو قطن كلاسيك',
+    item2Price: '480 ج.م',
+    heroTag: 'تخفيضات',
+    navBg: 'bg-[#FAF6F1]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#7B4B2A]',
+  },
+  'active-wear': {
+    storeName: 'ACTIVE WEAR',
+    headline: 'ملابس رياضية بأداء عالٍ',
+    subhead: 'تيشيرتات وشورتات وأحذية جري',
+    category1: 'تيشيرتات',
+    category2: 'شورتات',
+    category3: 'أحذية',
+    item1Name: 'تيشيرت أداء رياضي',
+    item1Price: '479 ج.م',
+    item2Name: 'حذاء جري احترافي',
+    item2Price: '1,299 ج.م',
+    heroTag: 'تشكيلة الصيف',
+    navBg: 'bg-[#F5F0E8]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'handmade-craft': {
+    storeName: 'HANDMADE CRAFT',
+    headline: 'قطع يدوية بروح مختلفة',
+    subhead: 'أكواب ومزهريات وشموع',
+    category1: 'أكواب',
+    category2: 'ديكور',
+    category3: 'شموع',
+    item1Name: 'كوب شاي سيراميك يدوي',
+    item1Price: '175 ج.م',
+    item2Name: 'مزهرية سيراميك يدوية',
+    item2Price: '329 ج.م',
+    heroTag: 'صناعة يدوية',
+    navBg: 'bg-[#FDF8F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#A16207]',
+  },
+  'pet-world': {
+    storeName: 'PET WORLD',
+    headline: 'كل ما يحتاجه صديقك الأليف',
+    subhead: 'طعام وأسِرّة وألعاب',
+    category1: 'طعام قطط',
+    category2: 'طعام كلاب',
+    category3: 'ألعاب',
+    item1Name: 'طعام قطط جاف 2 كجم',
+    item1Price: '2,400 ج.م',
+    item2Name: 'سرير حيوانات مريح',
+    item2Price: '950 ج.م',
+    heroTag: 'عرض لفترة محدودة',
+    navBg: 'bg-[#FFFDF5]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#F59E0B]',
+  },
+  'rose-beauty': {
+    storeName: 'ROSE BEAUTY',
+    headline: 'تجميل وعناية بلمسة وردية',
+    subhead: 'منتجات مختارة بعناية',
+    category1: 'عناية بالبشرة',
+    category2: 'مكياج',
+    category3: 'شفاه',
+    item1Name: 'منظف خيار للبشرة',
+    item1Price: '1,199 ج.م',
+    item2Name: 'كريم وجه مرطب',
+    item2Price: '899 ج.م',
+    heroTag: 'إصدار محدود',
+    navBg: 'bg-[#FDF7F7]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#C0567A]',
+  },
+  'burger-house': {
+    storeName: 'BURGER HOUSE',
+    headline: 'برجر وبيتزا وفرايد تشيكن',
+    subhead: 'طعم يستاهل التجربة',
+    category1: 'برجر',
+    category2: 'بيتزا',
+    category3: 'فرايد تشيكن',
+    item1Name: 'برجر لحم بقري',
+    item1Price: '150 ج.م',
+    item2Name: 'بيتزا مارجريتا',
+    item2Price: '180 ج.م',
+    heroTag: 'عروض ساخنة',
+    navBg: 'bg-[#FFF7F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#DC2626]',
+  },
+  'optic-store': {
+    storeName: 'OPTIC STORE',
+    headline: 'نظارات طبية وشمسية',
+    subhead: 'رؤية واضحة وستايل خالد',
+    category1: 'نظارات طبية',
+    category2: 'نظارات شمسية',
+    category3: 'نظارات طبية',
+    item1Name: 'نظارة طبية مربعة',
+    item1Price: '5,500 ج.م',
+    item2Name: 'نظارة شمسية أفياتور',
+    item2Price: '3,200 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-white',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'tech-hub': {
+    storeName: 'TECH HUB',
+    headline: 'إلكترونيات بمواصفات واضحة',
+    subhead: 'هواتف وساعات وسماعات',
+    category1: 'هواتف',
+    category2: 'ساعات ذكية',
+    category3: 'صوتيات',
+    item1Name: 'هاتف ذكي رائد',
+    item1Price: '16,999 ج.م',
+    item2Name: 'ساعة ذكية',
+    item2Price: '829 ج.م',
+    heroTag: 'إصدار محدود',
+    navBg: 'bg-[#F8FAFC]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#2563EB]',
+  },
+  'home-atelier': {
+    storeName: 'HOME ATELIER',
+    headline: 'ديكور منزلي بروح فنية',
+    subhead: 'منحوتات ولوحات ومزهريات',
+    category1: 'منحوتات',
+    category2: 'مزهرية',
+    category3: 'لوحات',
+    item1Name: 'منحوتة تجريدية',
+    item1Price: '4,650 ج.م',
+    item2Name: 'مزهرية سيراميك',
+    item2Price: '1,850 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-[#2B2118]',
+    navText: 'text-white',
+    accentBg: 'bg-[#DD6B20]',
+  },
+  'oversized-tees': {
+    storeName: 'OVERSIZED TEES',
+    headline: 'تيشيرتات أوفرسايز بقصات واسعة',
+    subhead: 'أسود وأبيض وجرافيك',
+    category1: 'أوفرسايز',
+    category2: 'جرافيك',
+    category3: 'بيزك',
+    item1Name: 'تيشيرت أوفرسايز أسود',
+    item1Price: '320 ج.م',
+    item2Name: 'تيشيرت أوفرسايز أبيض',
+    item2Price: '320 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-white',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'hoodie-store': {
+    storeName: 'HOODIE STORE',
+    headline: 'هوديز بسحاب وبول أوفر',
+    subhead: 'دفء وراحة لكل يوم',
+    category1: 'بسحاب',
+    category2: 'بول أوفر',
+    category3: 'أطقم',
+    item1Name: 'هودي بسحاب أمامي',
+    item1Price: '450 ج.م',
+    item2Name: 'هودي بول أوفر',
+    item2Price: '420 ج.م',
+    heroTag: 'تشكيلة الشتاء',
+    navBg: 'bg-[#F9FAFB]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#374151]',
+  },
+  'joggers-pants': {
+    storeName: 'JOGGERS STORE',
+    headline: 'شروال وسويت بانتس واسع',
+    subhead: 'قطن 100% وراحة طول اليوم',
+    category1: 'سويت بانتس',
+    category2: 'جوجر',
+    category3: 'فليس',
+    item1Name: 'سويت بانتس واسع',
+    item1Price: '649 ج.م',
+    item2Name: 'جوجر بانتس',
+    item2Price: '549 ج.م',
+    heroTag: 'تخفيضات',
+    navBg: 'bg-[#FAF6F1]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#7B4B2A]',
+  },
+  'cargo-pants': {
+    storeName: 'CARGO STORE',
+    headline: 'بناطيل كارجو بجيوب عملية',
+    subhead: 'زيتي وأسود بقماش متين',
+    category1: 'كارجو طويل',
+    category2: 'كارجو شورت',
+    category3: 'واسع',
+    item1Name: 'كارجو زيتي',
+    item1Price: '550 ج.م',
+    item2Name: 'كارجو أسود',
+    item2Price: '550 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-[#F7F8F3]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#556B2F]',
+  },
+  'basic-tees': {
+    storeName: 'BASIC STORE',
+    headline: 'تيشيرتات بيزك قطن ناعم',
+    subhead: 'أبيض وأسود وكم طويل',
+    category1: 'بيزك',
+    category2: 'كم طويل',
+    category3: 'عروض',
+    item1Name: 'تيشيرت بيزك أبيض',
+    item1Price: '290 ج.م',
+    item2Name: 'تيشيرت بيزك أسود',
+    item2Price: '290 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-white',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'youth-shirts': {
+    storeName: 'SHIRT STORE',
+    headline: 'قمصان شبابي كاجوال',
+    subhead: 'كتان وفلانيل وأوفر شيرت',
+    category1: 'كتان',
+    category2: 'فلانيل',
+    category3: 'أوفر شيرت',
+    item1Name: 'قميص كتان',
+    item1Price: '550 ج.م',
+    item2Name: 'أوفر شيرت',
+    item2Price: '650 ج.م',
+    heroTag: 'تشكيلة جديدة',
+    navBg: 'bg-[#F8FAFC]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#1E3A5F]',
+  },
+  'summer-shorts': {
+    storeName: 'SHORTS STORE',
+    headline: 'شورتات صيفية خفيفة',
+    subhead: 'قطن وجينز وكتان',
+    category1: 'قطن',
+    category2: 'جينز',
+    category3: 'كتان',
+    item1Name: 'شورت قطن',
+    item1Price: '350 ج.م',
+    item2Name: 'شورت جينز',
+    item2Price: '420 ج.م',
+    heroTag: 'عروض الصيف',
+    navBg: 'bg-[#FFF8F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#F97316]',
+  },
+  'bomber-jackets': {
+    storeName: 'BOMBER STORE',
+    headline: 'جاكيتات بومبر وفيست',
+    subhead: 'ستايل شوارع جريء',
+    category1: 'بومبر',
+    category2: 'فيست',
+    category3: 'جاكيتات',
+    item1Name: 'بومبر أسود',
+    item1Price: '899 ج.م',
+    item2Name: 'بومبر زيتي',
+    item2Price: '899 ج.م',
+    heroTag: 'تشكيلة الشتاء',
+    navBg: 'bg-[#F5F5F4]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-zinc-900',
+  },
+  'tracksuits': {
+    storeName: 'TRACKSUIT STORE',
+    headline: 'ترنجات رياضية كاملة',
+    subhead: 'توب وبنطلون بألوان متناسقة',
+    category1: 'أطقم كاملة',
+    category2: 'توب',
+    category3: 'بناطيل',
+    item1Name: 'ترنج كامل',
+    item1Price: '899 ج.م',
+    item2Name: 'توب ترنج',
+    item2Price: '499 ج.م',
+    heroTag: 'تشكيلة رياضية',
+    navBg: 'bg-[#F0FDFD]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#0F766E]',
+  },
+  'graphic-tees': {
+    storeName: 'PRINT STORE',
+    headline: 'تيشيرتات مطبوعة',
+    subhead: 'أنمي وريترو ولوجو',
+    category1: 'أنمي',
+    category2: 'ريترو',
+    category3: 'لوجو',
+    item1Name: 'تيشيرت مطبوع',
+    item1Price: '340 ج.م',
+    item2Name: 'تيشيرت أنمي',
+    item2Price: '360 ج.م',
+    heroTag: 'طبعات جديدة',
+    navBg: 'bg-[#FFF7F5]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#DC2626]',
+  },
+  'pizza-house': {
+    storeName: 'PIZZA HOUSE',
+    headline: 'بيتزا طازجة من الفرن',
+    subhead: 'مارجريتا وببروني ودجاج',
+    category1: 'مارجريتا',
+    category2: 'ببروني',
+    category3: 'دجاج',
+    item1Name: 'بيتزا مارجريتا',
+    item1Price: '180 ج.م',
+    item2Name: 'بيتزا ببروني',
+    item2Price: '220 ج.م',
+    heroTag: 'عروض البيتزا',
+    navBg: 'bg-[#FFF7F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#DC2626]',
+  },
+  'shawarma-spot': {
+    storeName: 'SHAWARMA SPOT',
+    headline: 'شاورما دجاج ولحم على الفحم',
+    subhead: 'ساندوتشات وأطباق بصوصات مميزة',
+    category1: 'دجاج',
+    category2: 'لحم',
+    category3: 'أطباق',
+    item1Name: 'شاورما دجاج',
+    item1Price: '85 ج.م',
+    item2Name: 'شاورما لحم',
+    item2Price: '110 ج.م',
+    heroTag: 'عروض الشاورما',
+    navBg: 'bg-[#FFF8F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#EA580C]',
+  },
+  'koshari-egyptian': {
+    storeName: 'KOSHARI STYLE',
+    headline: 'كشري وأكل مصري أصيل',
+    subhead: 'ملوخية ومحشي بطعم البيت',
+    category1: 'كشري',
+    category2: 'ملوخية',
+    category3: 'محشي',
+    item1Name: 'كشري كبير',
+    item1Price: '60 ج.م',
+    item2Name: 'كشري وسط',
+    item2Price: '45 ج.م',
+    heroTag: 'أكل مصري أصيل',
+    navBg: 'bg-[#FDF6EC]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#92400E]',
+  },
+  'sushi-asian': {
+    storeName: 'SUSHI STYLE',
+    headline: 'سوشي وساشيمي ونودلز',
+    subhead: 'سمك طازج يومياً',
+    category1: 'رولز',
+    category2: 'نودلز',
+    category3: 'جيوزا',
+    item1Name: 'سلمون رول 8 قطع',
+    item1Price: '280 ج.م',
+    item2Name: 'كاليفورنيا رول',
+    item2Price: '240 ج.م',
+    heroTag: 'طازج يومياً',
+    navBg: 'bg-[#111111]',
+    navText: 'text-white',
+    accentBg: 'bg-[#DC2626]',
+  },
+  'grill-kebab': {
+    storeName: 'GRILL STYLE',
+    headline: 'مشويات وكباب على الفحم',
+    subhead: 'كفتة وكباب وفراخ مشوية',
+    category1: 'كفتة',
+    category2: 'كباب',
+    category3: 'فراخ',
+    item1Name: 'طبق كفتة',
+    item1Price: '220 ج.م',
+    item2Name: 'طبق كباب',
+    item2Price: '280 ج.م',
+    heroTag: 'مشويات على الفحم',
+    navBg: 'bg-[#FAF7F2]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#EA580C]',
+  },
+  'oriental-sweets': {
+    storeName: 'SWEETS STYLE',
+    headline: 'حلويات شرقية أصيلة',
+    subhead: 'بسبوسة وكنافة وبقلاوة',
+    category1: 'بسبوسة',
+    category2: 'كنافة',
+    category3: 'بقلاوة',
+    item1Name: 'بسبوسة 1 كجم',
+    item1Price: '180 ج.م',
+    item2Name: 'كنافة 1 كجم',
+    item2Price: '220 ج.م',
+    heroTag: 'طازجة كل يوم',
+    navBg: 'bg-[#FDF8F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#A16207]',
+  },
+  'juice-smoothie': {
+    storeName: 'JUICE STYLE',
+    headline: 'سموزي وعصائر طازجة',
+    subhead: 'مانجو وأفوكادو وديتوكس',
+    category1: 'سموزي',
+    category2: 'ديتوكس',
+    category3: 'عصائر',
+    item1Name: 'سموزي مانجو',
+    item1Price: '70 ج.م',
+    item2Name: 'سموزي أفوكادو',
+    item2Price: '90 ج.م',
+    heroTag: 'طازج يومياً',
+    navBg: 'bg-[#F7FEE7]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#65A30D]',
+  },
+  'healthy-food': {
+    storeName: 'HEALTHY STYLE',
+    headline: 'سلطات وبولز صحية',
+    subhead: 'دجاج مشوي وكينوا وسلمون',
+    category1: 'سلطات',
+    category2: 'بولز',
+    category3: 'بروتين',
+    item1Name: 'سلطة دجاج مشوي',
+    item1Price: '140 ج.م',
+    item2Name: 'كينوا بول',
+    item2Price: '160 ج.م',
+    heroTag: 'صحي وطازج',
+    navBg: 'bg-[#F7FEF9]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#16A34A]',
+  },
+  'seafood-house': {
+    storeName: 'SEAFOOD STYLE',
+    headline: 'مأكولات بحرية طازجة',
+    subhead: 'قاروص وجمبري وكاليماري',
+    category1: 'سمك',
+    category2: 'جمبري',
+    category3: 'باستا',
+    item1Name: 'قاروص مشوي',
+    item1Price: '320 ج.م',
+    item2Name: 'طبق جمبري',
+    item2Price: '380 ج.م',
+    heroTag: 'صيد اليوم',
+    navBg: 'bg-[#F0F9FF]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#0369A1]',
+  },
+  'fried-chicken': {
+    storeName: 'CRUNCHY STYLE',
+    headline: 'فرايد تشيكن مقرمش',
+    subhead: 'باكت وستربس وزنجر',
+    category1: 'باكت',
+    category2: 'ستربس',
+    category3: 'ساندوتشات',
+    item1Name: 'باكت فرايد تشيكن 8 قطع',
+    item1Price: '260 ج.م',
+    item2Name: 'ستربس دجاج',
+    item2Price: '140 ج.م',
+    heroTag: 'مقرمش وساخن',
+    navBg: 'bg-[#FFF7F0]',
+    navText: 'text-zinc-900',
+    accentBg: 'bg-[#DC2626]',
+  },
+
 };
 
 export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> = ({
@@ -626,7 +1110,9 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
   className = '',
   onPreviewClick,
 }) => {
-  const ui = TEMPLATE_UI_CONFIGS[template.id] || TEMPLATE_UI_CONFIGS['kaira-fashion'];
+  const { t } = useLanguage();
+
+  const ui = localizeMockupUi(template.id, TEMPLATE_UI_CONFIGS[template.id] || TEMPLATE_UI_CONFIGS['kaira-fashion'], t);
 
   return (
     <div
@@ -650,11 +1136,11 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
           </div>
           <div className="text-[8px] sm:text-[9px] font-mono font-bold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5 min-w-0" dir="ltr">
-            <span className="text-emerald-500 shrink-0">🔒</span>
+            <Lock className="w-2 h-2 text-emerald-500 shrink-0" />
             <span className="truncate">{TEMPLATE_DOMAINS_MAP[template.id] ?? `https://sketchorder.vercel.app/#/store/${template.id}`}</span>
           </div>
           <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-            💻 Desktop Web
+            Desktop Web
           </span>
         </div>
 
@@ -664,20 +1150,20 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
           {/* Desktop Web Navbar */}
           <div className="h-6 sm:h-7 bg-black/95 px-2.5 flex items-center justify-between border-b border-white/10 shrink-0">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded bg-[#D9722B] flex items-center justify-center text-[6px]">⚡</span>
+              <span className="w-2.5 h-2.5 rounded bg-[#D9722B] flex items-center justify-center"><Zap className="w-2 h-2 text-white" /></span>
               <span className="font-heading font-black text-[9px] sm:text-[10px] tracking-wide text-white">
                 {ui.storeName}
               </span>
             </div>
             <div className="hidden sm:flex items-center gap-2.5 text-[7px] font-bold text-zinc-300">
-              <span className="text-white">الرئيسية</span>
-              <span>المنتجات</span>
-              <span>العروض</span>
-              <span>تواصل</span>
+              <span className="text-white">{t('hero.003')}</span>
+              <span>{t('studio.031')}</span>
+              <span>{t('studio.030')}</span>
+              <span>{t('mockup.001')}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[7px] bg-white/10 px-1.5 py-0.5 rounded text-zinc-300 hidden sm:inline">🔍 بحث بالمتجر...</span>
-              <span className="w-4 h-4 rounded bg-[#D9722B] text-white flex items-center justify-center text-[7px] font-bold">🛒 2</span>
+              <span className="text-[7px] bg-white/10 px-1.5 py-0.5 rounded text-zinc-300 hidden sm:inline-flex items-center gap-1"><Search className="w-2 h-2" />{t('mockup.002')}</span>
+              <span className="w-4 h-4 rounded bg-[#D9722B] text-white flex items-center justify-center text-[7px] font-bold gap-0.5"><ShoppingCart className="w-2.5 h-2.5" /> 2</span>
             </div>
           </div>
 
@@ -703,9 +1189,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
                 {ui.subhead}
               </p>
               <div className="pt-0.5">
-                <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs">
-                  تسوق الكولكشن 🛍️
-                </span>
+                <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs">{t('mockup.003')}</span>
               </div>
             </div>
 
@@ -744,13 +1228,13 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
           {/* Desktop Categories & Trust Bar */}
           <div className="h-6 sm:h-7 bg-zinc-950/95 border-t border-white/10 px-2.5 flex items-center justify-between text-[7px] font-bold shrink-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-zinc-400">الأقسام:</span>
+              <span className="text-zinc-400">{t('mockup.004')}</span>
               <span className="px-1.5 py-0.5 rounded bg-white/10 text-white">{ui.category1}</span>
               <span className="px-1.5 py-0.5 rounded bg-white/10 text-white">{ui.category2}</span>
               <span className="px-1.5 py-0.5 rounded bg-white/10 text-white hidden sm:inline">{ui.category3}</span>
             </div>
             <div className="flex items-center gap-1 text-emerald-400 font-mono text-[6px] sm:text-[7px]">
-              <span>✓ شحن لجميع المحافظات • دفع عند الاستلام</span>
+              <span className="inline-flex items-center gap-1"><Check className="w-2.5 h-2.5" />{t('mockup.005')}</span>
             </div>
           </div>
 
@@ -767,7 +1251,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
         <div className="h-3.5 bg-black px-2 flex items-center justify-between text-white text-[5px] font-mono shrink-0">
           <span>10:30</span>
           <div className="w-7 h-1.5 rounded-full bg-zinc-900 border border-zinc-800"></div>
-          <span>5G 🔋</span>
+          <span>5G</span>
         </div>
 
         {/* Real Mobile Store Homepage Screen */}
@@ -775,23 +1259,23 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
           
           {/* Mobile Store Header */}
           <div className="h-5 sm:h-6 bg-black/95 px-2 flex items-center justify-between border-b border-white/15 shrink-0">
-            <span className="text-[8px]">☰</span>
+            <Menu className="w-2.5 h-2.5" />
             <span className="font-heading font-black text-[8px] text-white truncate max-w-[65px]">
               {ui.storeName}
             </span>
-            <span className="w-3.5 h-3.5 rounded-full bg-[#D9722B] text-white flex items-center justify-center text-[6px] font-bold">
-              🛒
+            <span className="w-3.5 h-3.5 rounded-full bg-[#D9722B] text-white flex items-center justify-center">
+              <ShoppingCart className="w-2 h-2" />
             </span>
           </div>
 
           {/* Mobile Stories / Quick Categories Row */}
           <div className="px-1.5 py-0.5 flex items-center justify-between bg-zinc-950/80 border-b border-white/10 shrink-0">
             <div className="flex items-center gap-1 overflow-hidden">
-              <span className="w-3.5 h-3.5 rounded-full border border-[#D9722B] bg-[#D9722B]/20 flex items-center justify-center text-[5px]">🔥</span>
-              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center text-[5px]">👟</span>
-              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center text-[5px]">⭐</span>
+              <span className="w-3.5 h-3.5 rounded-full border border-[#D9722B] bg-[#D9722B]/20 flex items-center justify-center"><Flame className="w-2 h-2 text-[#D9722B]" /></span>
+              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center"><Footprints className="w-2 h-2 text-white" /></span>
+              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center"><Star className="w-2 h-2 text-white" /></span>
             </div>
-            <span className="text-[6px] font-mono text-[#D9722B] font-bold">📱 موبايل</span>
+            <span className="text-[6px] font-mono text-[#D9722B] font-bold inline-flex items-center gap-0.5"><Smartphone className="w-2 h-2" />{t('studio.084')}</span>
           </div>
 
           {/* Mobile Hero Banner */}
@@ -809,7 +1293,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
               <span className="px-1.5 py-0.5 rounded bg-[#D9722B] text-[6px] font-bold">
                 {ui.heroTag}
               </span>
-              <span className="text-[6px] font-mono text-amber-300">★ 4.9</span>
+              <span className="text-[6px] font-mono text-amber-300 inline-flex items-center gap-0.5"><Star className="w-2 h-2" /> 4.9</span>
             </div>
 
             {/* Mobile Product Card & Quick WhatsApp Action */}
@@ -821,16 +1305,16 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
                 {ui.item1Price}
               </div>
               <div className="w-full py-0.5 rounded bg-emerald-600 text-white font-black text-[6px] text-center shadow-xs flex items-center justify-center gap-0.5">
-                <span>اطلب بالواتساب 💬</span>
+                <span>{t('mockup.006')}</span>
               </div>
             </div>
           </div>
 
           {/* Mobile Bottom Tabbar */}
           <div className="h-4 bg-black px-2.5 flex items-center justify-between text-[6px] text-zinc-400 border-t border-white/10 shrink-0">
-            <span className="text-white">🏠 رئيسية</span>
-            <span>🔍 بحث</span>
-            <span>📦 طلباتي</span>
+            <span className="text-white inline-flex items-center gap-0.5"><Home className="w-2 h-2" />{t('mockup.007')}</span>
+            <span className="inline-flex items-center gap-0.5"><Search className="w-2 h-2" />{t('mockup.008')}</span>
+            <span className="inline-flex items-center gap-0.5"><Package className="w-2 h-2" />{t('mockup.009')}</span>
           </div>
 
         </div>
@@ -844,18 +1328,18 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
       <div className="absolute top-2 right-2 z-30">
         <span className="px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-black font-mono shadow-md flex items-center gap-1 transition-colors">
           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-          <span>مجاني بالباقة</span>
+          <span>{t('mockup.010')}</span>
         </span>
       </div>
 
-      {/* Top Left: Circular Arrow Action Button ↗ */}
-      <div className="absolute top-2 left-2 z-30 w-6 h-6 rounded-full bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-white flex items-center justify-center shadow-md border border-slate-300 dark:border-slate-700 group-hover:bg-[#D9722B] group-hover:text-white group-hover:border-[#D9722B] transition-all duration-300 group-hover:scale-110">
-        <span className="text-[11px] font-black">↗</span>
+      {/* Top Left: Circular Arrow Action Button */}
+      <div className="absolute top-2 left-2 z-30 w-6 h-6 rounded-full bg-white/95 dark:bg-[#1C1C1C]/95 text-slate-800 dark:text-white flex items-center justify-center shadow-md border border-slate-300 dark:border-[#333333] group-hover:bg-[#D9722B] group-hover:text-white group-hover:border-[#D9722B] transition-all duration-300 group-hover:scale-110">
+        <ArrowUpRight className="w-3 h-3" />
       </div>
 
       {/* Bottom Corner Tag: Dual View Label */}
-      <div className="absolute bottom-1.5 right-2 z-10 text-[8px] font-mono font-bold text-zinc-600 dark:text-zinc-300 bg-white/90 dark:bg-slate-900/90 px-1.5 py-0.5 rounded-md backdrop-blur-xs border border-zinc-200 dark:border-slate-700 shadow-2xs">
-        📱 Phone + 💻 PC Web
+      <div className="absolute bottom-1.5 right-2 z-10 text-[8px] font-mono font-bold text-zinc-600 dark:text-zinc-300 bg-white/90 dark:bg-[#1C1C1C]/90 px-1.5 py-0.5 rounded-md backdrop-blur-xs border border-zinc-200 dark:border-[#333333] shadow-2xs">
+        Phone + PC Web
       </div>
     </div>
   );

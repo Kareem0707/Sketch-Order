@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X } from 'lucide-react';
 import { playCashSound, playClick } from '../utils/soundEffects';
 import {
   initGoogleIdentity,
   renderGoogleOfficialButton,
   getActiveGoogleClientId,
 } from '../services/googleAuthService';
+import { useLanguage } from '../i18n';
 
 interface SecretAdminGateModalProps {
   isOpen: boolean;
@@ -76,6 +77,8 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   onSuccess,
   isDarkMode = false,
 }) => {
+  const { t } = useLanguage();
+
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
@@ -110,7 +113,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
         }, 1200);
       } else {
         setErrorMsg(
-          `عذراً، الحساب (${email}) غير مصرح له بالدخول. لوحة الإدارة مخصصة حصرياً للمالك: ${AUTHORIZED_OWNER_EMAIL}`
+          t('gate.019', { email, owner: AUTHORIZED_OWNER_EMAIL })
         );
       }
     };
@@ -146,7 +149,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     if (currentExpected && password.trim() === currentExpected) {
       playCashSound();
       setIsSuccess(true);
-      setSuccessUser(`مدير المنصة (Master Password)`);
+      setSuccessUser(t('gate.001'));
 
       if (rememberDevice) {
         setDeviceAdminAuthenticated(true);
@@ -156,7 +159,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
         onSuccess();
       }, 900);
     } else {
-      setErrorMsg('كلمة المرور غير صحيحة! يرجى التأكد من كلمة مرور الإدارة.');
+      setErrorMsg(t('gate.002'));
     }
   };
 
@@ -188,7 +191,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               <span className="text-[10px] font-black tracking-widest uppercase bg-amber-500/20 text-amber-600 dark:text-amber-400 px-2.5 py-0.5 rounded-full border border-amber-500/30">
                 SECRET VAULT ACCESS
               </span>
-              <h2 className="text-lg font-black mt-0.5">البوابة السرية للإدارة</h2>
+              <h2 className="text-lg font-black mt-0.5">{t('gate.006')}</h2>
             </div>
           </div>
           <button
@@ -197,9 +200,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               onClose();
             }}
             className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-1 rounded-xl transition-colors"
-            title="إغلاق والعودة للموقع"
+            title={t('gate.003')}
           >
-            ✕
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -208,13 +211,10 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
             <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-500">
               <CheckCircle2 className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-black text-emerald-500">تم التوثيق بنجاح!</h3>
-            <p className="text-xs text-zinc-400 font-bold">
-              أهلاً بك: <span className="text-amber-400 font-mono">{successUser}</span>
+            <h3 className="text-xl font-black text-emerald-500">{t('gate.007')}</h3>
+            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}<span className="text-amber-400 font-mono">{successUser}</span>
             </p>
-            <p className="text-[11px] text-zinc-500">
-              جاري نقلك للوحة التحكم، وتم حفظ جلسة الإدارة لهذا المتصفح بنجاح.
-            </p>
+            <p className="text-[11px] text-zinc-500">{t('gate.009')}</p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -222,14 +222,12 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 space-y-1.5">
               <div className="flex items-center gap-2 font-black">
                 <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>لوحة التحكم مخصصة حصرياً للمالك:</span>
+                <span>{t('gate.010')}</span>
               </div>
               <p className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 text-center" dir="ltr">
                 {AUTHORIZED_OWNER_EMAIL}
               </p>
-              <p className="text-[10px] opacity-80 leading-relaxed">
-                سجل دخولك بحساب Google الخاص بك للتحقق التلقائي والوصول الفوري لطلبات العملاء وإعدادات المنصة.
-              </p>
+              <p className="text-[10px] opacity-80 leading-relaxed">{t('gate.011')}</p>
             </div>
 
             {/* Error Message Box */}
@@ -256,7 +254,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 }`}
               >
                 <GoogleGIcon />
-                <span>تسجيل جوجل للمالك</span>
+                <span>{t('gate.012')}</span>
               </button>
               <button
                 type="button"
@@ -272,7 +270,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>الباسورد الرئيسي</span>
+                <span>{t('gate.013')}</span>
               </button>
             </div>
 
@@ -283,8 +281,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                   <div ref={googleBtnContainerRef} className="mx-auto flex justify-center"></div>
                 </div>
 
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  سيتم السماح بالدخول فوراً في حال تطابق الإيميل مع <strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('gate.014')}<strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
                 </p>
               </div>
             )}
@@ -294,7 +291,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-black mb-1.5 flex items-center justify-between">
-                    <span>كلمة مرور الإدارة الرئيسية:</span>
+                    <span>{t('gate.015')}</span>
                     <span className="text-[10px] text-zinc-400 font-normal">TODO: set a new admin password server-side in Phase 2</span>
                   </label>
                   <div className="relative">
@@ -302,7 +299,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="أدخل كلمة المرور..."
+                      placeholder={t('gate.004')}
                       required
                       autoFocus
                       className={`w-full px-4 py-3 pl-11 rounded-2xl border-2 text-sm font-mono tracking-wider transition-all focus:outline-hidden ${
@@ -328,9 +325,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                     onChange={(e) => setRememberDevice(e.target.checked)}
                     className="w-4 h-4 accent-amber-500 rounded-md cursor-pointer"
                   />
-                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">
-                    حفظ الجلسة على هذا الجهاز لتظهر أيقونة الإدارة
-                  </span>
+                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
                 </label>
 
                 <div className="pt-2 flex gap-2">
@@ -339,7 +334,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                     className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 font-black rounded-2xl border-2 border-amber-600 shadow-md transition-all flex items-center justify-center gap-2 text-sm"
                   >
                     <KeyRound className="w-4 h-4" />
-                    <span>دخول بالباسورد</span>
+                    <span>{t('gate.017')}</span>
                   </button>
                 </div>
               </form>
@@ -348,14 +343,14 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
             {/* Secret Link Display & 1-Click Copy */}
             <div className="pt-3 border-t border-zinc-700/20 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-zinc-500 dark:text-zinc-400">
-                <span>الرابط السري المباشر للإدارة:</span>
+                <span>{t('gate.018')}</span>
                 <button
                   type="button"
                   onClick={handleCopySecretLink}
                   className="text-amber-500 hover:text-amber-600 flex items-center gap-1 font-mono text-[11px]"
                 >
                   {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedLink ? 'تم النسخ!' : 'نسخ الرابط'}</span>
+                  <span>{copiedLink ? t('portal.063') : t('gate.005')}</span>
                 </button>
               </div>
               <div

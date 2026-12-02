@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { playClick } from '../utils/soundEffects';
+import { useLanguage } from '../i18n';
 
 // ── فيديو الشاشة الرئيسية ──────────────────────────────────────────
 // يُضبط من الكود فقط: ضع رابط MP4 أو يوتيوب هنا عندما يرسل كريم الفيديو
@@ -28,6 +29,8 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
   onOpenStudio,
   className = '',
 }) => {
+  const { t } = useLanguage();
+
   // The video URL comes from code only (HOME_VIDEO_URL above, or the
   // initialVideoUrl prop) — never from a user-facing setting.
   const videoUrl = initialVideoUrl || HOME_VIDEO_URL;
@@ -117,7 +120,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  // No video yet → render nothing at all: no player, no title, no empty
+  // No video yet -> render nothing at all: no player, no title, no empty
   // black frame, no media error. The section reappears automatically once
   // HOME_VIDEO_URL (or initialVideoUrl) is set to a real video.
   if (!videoUrl) return null;
@@ -130,7 +133,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
       {/* ======================================================== */}
       <div
         ref={playerContainerRef}
-        className="relative group rounded-2xl sm:rounded-3xl border-3 sm:border-4 border-[#0F0F0F] dark:border-slate-600 bg-neutral-950 text-white sketch-shadow-lg overflow-hidden aspect-video flex flex-col justify-between"
+        className="relative group rounded-2xl sm:rounded-3xl border-3 sm:border-4 border-[#0F0F0F] dark:border-[#3A3A3A] bg-neutral-950 text-white sketch-shadow-lg overflow-hidden aspect-video flex flex-col justify-between"
       >
         {/* Wireframe CRT / Paper Background Lines */}
         <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:24px_24px] z-0"></div>
@@ -142,7 +145,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
           <div className="w-full h-full relative z-10">
             <iframe
               src={getYouTubeEmbedUrl(videoUrl)}
-              title="سكتش أوردر - فيديو الشاشة الرئيسية"
+              title={t('video.001')}
               className="w-full h-full border-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
@@ -173,7 +176,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               <button
                 onClick={togglePlay}
                 className="absolute inset-0 flex items-center justify-center bg-black/40 hover:bg-black/30 transition-colors z-20"
-                aria-label="تشغيل الفيديو"
+                aria-label={t('video.002')}
               >
                 <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#D9722B] text-white flex items-center justify-center shadow-xl transform group-hover:scale-110 transition-transform border-3 border-white">
                   <Play className="w-8 h-8 fill-current ml-1" />
@@ -197,7 +200,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               value={currentTime}
               onChange={handleScrub}
               className="w-full h-1.5 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-[#D9722B]"
-              aria-label="شريط تقدم الفيديو"
+              aria-label={t('video.003')}
             />
           </div>
 
@@ -209,7 +212,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               <button
                 onClick={togglePlay}
                 className="p-1.5 rounded-lg bg-zinc-800 hover:bg-[#D9722B] hover:text-white transition-colors"
-                title={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
+                title={isPlaying ? t('video.004') : t('video.005')}
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
               </button>
@@ -218,7 +221,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               <button
                 onClick={handleRestart}
                 className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors"
-                title="إعادة من البداية"
+                title={t('video.006')}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -232,7 +235,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               <button
                 onClick={toggleMute}
                 className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors"
-                title={isMuted ? 'إلغاء الكتم' : 'كتم الصوت'}
+                title={isMuted ? t('video.007') : t('video.008')}
               >
                 {isMuted ? <VolumeX className="w-3.5 h-3.5 text-red-400" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
@@ -249,7 +252,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
                   className="hidden md:inline-flex items-center gap-1 text-xs font-black text-white bg-[#D9722B] hover:bg-[#C25E1D] px-3 py-1 rounded-md transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>جرّب المتجر الآن</span>
+                  <span>{t('video.011')}</span>
                 </button>
               )}
 
@@ -257,7 +260,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               <button
                 onClick={toggleFullscreen}
                 className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors"
-                title={isFullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}
+                title={isFullscreen ? t('video.009') : t('video.010')}
               >
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               </button>

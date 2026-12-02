@@ -35,7 +35,37 @@ export type TemplateId =
   | 'modimal-fashion'      // modimal — Women's Clothing, 70+ screens (Figma Community; author not surfaced)
   | 'ourfit-streetwear'    // Ourfit — Streetwear / Urban Clothing (Figma: TemplatesJungle; free = homepage only)
   | 'kiddo-fashion'        // Kiddo — Kids Fashion (Figma: TemplatesJungle)
-  | 'ultras-fashion';      // Ultras — Casual Wear (Figma: TemplatesJungle)
+  | 'ultras-fashion'       // Ultras — Casual Wear (Figma: TemplatesJungle)
+  | 'clean-boutique'
+  | 'warm-basics'
+  | 'active-wear'
+  | 'handmade-craft'
+  | 'pet-world'
+  | 'rose-beauty'
+  | 'burger-house'
+  | 'optic-store'
+  | 'tech-hub'
+  | 'home-atelier'      // Clean Boutique — Minimal Fashion (Sketch Order original layout)
+  | 'oversized-tees'
+  | 'hoodie-store'
+  | 'joggers-pants'
+  | 'cargo-pants'
+  | 'basic-tees'
+  | 'youth-shirts'
+  | 'summer-shorts'
+  | 'bomber-jackets'
+  | 'tracksuits'
+  | 'graphic-tees'
+  | 'pizza-house'
+  | 'shawarma-spot'
+  | 'koshari-egyptian'
+  | 'sushi-asian'
+  | 'grill-kebab'
+  | 'oriental-sweets'
+  | 'juice-smoothie'
+  | 'healthy-food'
+  | 'seafood-house'
+  | 'fried-chicken';
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -92,6 +122,8 @@ export interface CustomProduct {
   rating?: number;
   reviewsCount?: number;
   soldCount?: string;
+  /** Key-feature bullets shown on the product page (e.g. phone specs). */
+  features?: string[];
 }
 
 export interface StoreSectionToggle {
@@ -111,12 +143,16 @@ export interface CustomStoreConfig {
   // The Studio color-scheme preset the merchant picked (studioColorSchemes.ts).
   // It travels with the order into tenant_stores.store_config so the bought
   // live store renders with the same tone (TenantLiveStore resolves it).
-  // Absent → the template's own colours (today's behavior).
+  // Absent -> the template's own colours (today's behavior).
   colorSchemeId?: string;
-  // Sync metadata for Studio ⇄ portal merges (see mergeStoreConfigs in
+  // Limited-offer countdown target (ISO date). Set by the template default
+  // (5 days ahead) when the template's eo.countdown is on; the merchant
+  // can change it in the Studio. Absent -> no countdown shown.
+  offerEndsAt?: string;
+  // Sync metadata for Studio <-> portal merges (see mergeStoreConfigs in
   // storePersistence.ts): ISO timestamp of the last config save, and the
   // ids of products deleted in either editor so a merge never resurrects
-  // them. Absent on old configs → treated as "very old".
+  // them. Absent on old configs -> treated as "very old".
   configUpdatedAt?: string;
   deletedProductIds?: string[];
   customDomain: string;

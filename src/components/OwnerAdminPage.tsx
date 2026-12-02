@@ -61,6 +61,7 @@ import {
 import { sendStoreActivatedEmail } from '../lib/emailNotifications';
 import logoSquareImg from '../assets/sketch-order-logo-square.png';
 import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
+import { useLanguage } from '../i18n';
 
 interface OwnerAdminPageProps {
   onBackToHome: () => void;
@@ -82,6 +83,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   isDarkMode,
   onToggleDarkMode,
 }) => {
+  const { t } = useLanguage();
+
   const [orders, setOrders] = useState<ClientOrderRequest[]>([]);
   const [tenantStores, setTenantStores] = useState<Record<string, TenantStoreAccount>>({});
   const [adminViewTab, setAdminViewTab] = useState<'orders' | 'tenants' | 'vercel_hub' | 'google_cloud'>('orders');
@@ -130,7 +133,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     });
     setSbAuthBusy(false);
     if (error) {
-      setSbAuthError('بيانات الدخول غير صحيحة — تأكد من الإيميل وكلمة السر.');
+      setSbAuthError(t('admin.001'));
     }
   };
 
@@ -187,18 +190,18 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       teamId: vercelTeamId || undefined,
     });
     setVercelConnStatus('testing');
-    setVercelConnMessage('جاري اختبار الاتصال بسيرفرات Vercel...');
+    setVercelConnMessage(t('admin.002'));
 
     const res = await testVercelConnection();
     if (res.success) {
       setVercelConnStatus('connected');
       setVercelConnMessage(
-        `✓ تم الاتصال بـ Vercel بنجاح! اسم المشروع: ${res.project?.name || vercelProjectId} (Framework: ${res.project?.framework || 'Vite'})`
+        t('admin.143', { name: res.project?.name || vercelProjectId, framework: res.project?.framework || 'Vite' })
       );
       handleFetchVercelDomains();
     } else {
       setVercelConnStatus('error');
-      setVercelConnMessage(`فشل الاتصال: ${res.error}`);
+      setVercelConnMessage(t('admin.144', { error: res.error }));
     }
   };
 
@@ -218,17 +221,17 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     const res = await addDomainToVercel(newDomainInput.trim());
     setIsAddingDomain(false);
     if (res.success) {
-      setActionSuccessMessage(`تمت إضافة الدومين (${newDomainInput}) إلى مشروع Vercel بنجاح!`);
+      setActionSuccessMessage(t('admin.145', { domain: newDomainInput }));
       setNewDomainInput('');
       handleFetchVercelDomains();
     } else {
-      alert(`خطأ: ${res.error}`);
+      alert(t('admin.146', { error: res.error }));
     }
   };
 
   const handleAdminDnsCheck = async (domain: string) => {
     setDnsCheckingDomain(domain);
-    const res = await checkDomainLiveDns(domain);
+    const res = await checkDomainLiveDns(domain, t);
     setDnsCheckingDomain(null);
     setDnsCheckResult(res);
   };
@@ -250,8 +253,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           kaira: {
             tenantId: 'tenant_kaira',
             subdomain: 'kaira',
-            brandName: 'كايرا فاشن (Kaira)',
-            ownerName: 'كريم الأحمدي',
+            brandName: t('portal.002'),
+            ownerName: t('admin.003'),
             ownerPhone: '01012345678',
             planTier: 'pro',
             status: 'active',
@@ -260,15 +263,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             salesTotal: 48900,
             ordersCount: 42,
             storeConfig: {
-              storeName: 'كايرا فاشن (Kaira)',
-              tagline: 'أزياء نسائية أنيقة بتصميم بسيط — فساتين وبلوزات وجاكيتات',
+              storeName: t('portal.002'),
+              tagline: t('portal.003'),
               niche: 'fashion',
               templateId: 'kaira-fashion',
               accentColor: '#111111',
               customDomain: 'https://sketchorder.vercel.app/#/store/kaira',
-              currency: 'ج.م',
+              currency: t('pricing.008'),
               whatsappNumber: '01012345678',
-              governorate: 'القاهرة',
+              governorate: t('order.031'),
               sections: {
                 heroBanner: true,
                 categoriesBar: true,
@@ -279,15 +282,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
-              categories: ['الكل', 'فساتين', 'بلوزات', 'جاكيتات', 'تيشيرتات'],
+              categories: [t('studio.026'), t('admin.004'), t('admin.005'), t('admin.006'), t('admin.007')],
               products: [],
             },
           },
           shopery: {
             tenantId: 'tenant_shopery',
             subdomain: 'shopery',
-            brandName: 'فريش ماركت (Shopery)',
-            ownerName: 'ياسين البدري',
+            brandName: t('admin.008'),
+            ownerName: t('admin.009'),
             ownerPhone: '01122334455',
             planTier: 'pro',
             status: 'active',
@@ -296,15 +299,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             salesTotal: 32400,
             ordersCount: 28,
             storeConfig: {
-              storeName: 'فريش ماركت (Shopery)',
-              tagline: 'خضار وفاكهة عضوية طازجة — توصيل اليوم',
+              storeName: t('admin.008'),
+              tagline: t('admin.010'),
               niche: 'grocery',
               templateId: 'shopery-grocery',
               accentColor: '#16A34A',
               customDomain: 'https://sketchorder.vercel.app/#/store/shopery',
-              currency: 'ج.م',
+              currency: t('pricing.008'),
               whatsappNumber: '01122334455',
-              governorate: 'الجيزة',
+              governorate: t('order.050'),
               sections: {
                 heroBanner: true,
                 categoriesBar: true,
@@ -315,7 +318,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
-              categories: ['الكل', 'خضار', 'فواكه', 'عسل وزيوت'],
+              categories: [t('studio.026'), t('admin.011'), t('admin.012'), t('admin.013')],
               products: [],
             },
           },
@@ -354,8 +357,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     }
     setActionSuccessMessage(
       newStatus === 'active'
-        ? `تم تفعيل وتشغيل متجر "${current.brandName}" لايف بنجاح!`
-        : `تم تعطيل متجر "${current.brandName}" مؤقتاً!`
+        ? t('admin.147', { name: current.brandName })
+        : t('admin.148', { name: current.brandName })
     );
     setTimeout(() => setActionSuccessMessage(null), 4000);
   };
@@ -367,7 +370,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     const name = current ? current.brandName : subdomain;
     if (
       confirm(
-        `هل أنت متأكد تماماً من حذف متجر "${name}" واللينك (https://sketchorder.vercel.app/#/store/${subdomain}) نهائياً؟\nلن يتمكن العميل أو زبائنه من الدخول إليه مجدداً.`
+        t('admin.149', { name, subdomain })
       )
     ) {
       const updated = { ...tenantStores };
@@ -379,7 +382,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       } else {
         localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
       }
-      setActionSuccessMessage(`تم حذف متجر "${name}" والدومين الفرعي نهائياً.`);
+      setActionSuccessMessage(t('admin.150', { name }));
       setTimeout(() => setActionSuccessMessage(null), 4000);
     }
   };
@@ -459,7 +462,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const prods =
  DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['kaira-fashion'] || [];
  const cats =
- DEFAULT_CATEGORIES_MAP[order.templateId] || ['الكل', 'منتجات مميزة'];
+ DEFAULT_CATEGORIES_MAP[order.templateId] || [t('studio.026'), t('admin.014')];
 
  const newTenant: TenantStoreAccount = {
  tenantId: `tenant_${order.subdomain}`,
@@ -476,7 +479,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  ordersCount: 0,
  storeConfig: {
  storeName: order.brandName,
- tagline: templateMeta.description || 'أفضل المنتجات بأعلى جودة وضمان حقيقي',
+ tagline: templateMeta.description || t('admin.015'),
  niche: 'fashion',
  templateId: order.templateId,
  // The bought plan travels inside store_config too (no schema migration)
@@ -488,9 +491,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  colorSchemeId: order.customStoreConfig?.colorSchemeId,
  accentColor: templateMeta.accentColor,
  customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
- currency: 'ج.م',
+ currency: t('pricing.008'),
  whatsappNumber: order.whatsappNumber,
- governorate: 'القاهرة',
+ governorate: t('order.031'),
  sections: {
  heroBanner: true,
  categoriesBar: true,
@@ -541,12 +544,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // Confirmation email (EmailJS, free tier): fire-and-forget — it never
  // blocks or fails the approval. The banner first shows the link, then
  // updates with the email result once the send resolves.
- showSuccess(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — انسخه وأرسله للعميل.`);
+ showSuccess(t('admin.151', { name: order.brandName, link: storeLink }));
  sendStoreActivatedEmail(order, storeLink, portalLink).then((sent) => {
    showSuccess(
      sent
-       ? `تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — وتم إرسال إيميل التأكيد للعميل.`
-       : `تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — تعذّر إرسال إيميل التأكيد — انسخ اللينك وأرسله للعميل يدوياً.`,
+       ? t('admin.152', { name: order.brandName, link: storeLink })
+       : t('admin.153', { name: order.brandName, link: storeLink }),
    );
  }).catch(() => {
    // sendStoreActivatedEmail never throws; this is purely defensive.
@@ -555,7 +558,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  const handleDeleteOrder = async (id: string) => {
  playClick();
- if (confirm('هل أنت متأكد من حذف هذا الطلب؟')) {
+ if (confirm(t('admin.016'))) {
  const updated = orders.filter((o) => o.id !== id);
  if (isSupabaseConfigured && sbSession) {
  const deleted = await deleteWebsiteOrder(id);
@@ -569,7 +572,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  const handleResetDefaults = async () => {
  playClick();
- if (confirm('هل تريد مسح كل الطلبات؟ هذا الإجراء لا يسترجع بيانات تجريبية.')) {
+ if (confirm(t('admin.017'))) {
       // Phase 1: Demo reset is disabled. This clears real orders only.
       if (isSupabaseConfigured && sbSession) {
         const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o.id)));
@@ -591,24 +594,24 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const newDemo: ClientOrderRequest = {
  id: demoId,
  createdAt: new Date().toLocaleString('ar-EG'),
- clientName: 'طارق الزيات',
+ clientName: t('admin.018'),
  whatsappNumber: '01099887766',
- brandName: 'برجر فاكتوري إيجيبت',
+ brandName: t('admin.019'),
  subdomain: randomSub,
  selectedPlan: 'pro',
- planName: 'باقة المحترفين والنمو',
+ planName: t('order.008'),
  amount: 2400,
  templateId: 'restaurant-dscode',
- templateName: 'مطعم الديوان (Restaurant)',
+ templateName: t('admin.020'),
  paymentMethod: 'instapay',
  transactionRef: `IP-${Math.floor(100000000 + Math.random() * 900000000)}`,
  receiptImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
- notes: 'تم التحويل عبر إنستاباي، في انتظار التفعيل فوراً.',
+ notes: t('admin.021'),
  status: 'pending_review',
  };
  const updated = [newDemo, ...orders];
  saveOrders(updated);
- setActionSuccessMessage(`تمت إضافة طلب جديد تجريبي (#${demoId}) بنجاح! `);
+ setActionSuccessMessage(t('admin.154', { id: demoId }));
  setTimeout(() => setActionSuccessMessage(null), 3500);
  };
 
@@ -639,15 +642,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // admin signs in with the Supabase Auth user (see supabase/schema.sql).
  if (isSupabaseConfigured && !sbSession) {
  return (
- <div className={`min-h-screen flex items-center justify-center p-4 ${isDarkMode ? 'bg-[#141416] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'} font-body`}>
- <form onSubmit={handleSupabaseSignIn} className="w-full max-w-sm bg-white dark:bg-slate-900 border-2 border-[#0F0F0F] dark:border-slate-700 rounded-2xl p-6 space-y-4 shadow-xl">
- <h1 className="font-heading font-black text-lg text-center">دخول الأدمن — Supabase</h1>
- <p className="text-xs font-bold opacity-70 text-center">سجّل دخولك بحساب الأدمن المنشأ في Supabase Auth لعرض الطلبات.</p>
- <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800" />
- <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder="كلمة السر" dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800" />
+ <div className={`min-h-screen flex items-center justify-center p-4 ${isDarkMode ? 'bg-[#111111] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'} font-body`}>
+ <form onSubmit={handleSupabaseSignIn} className="w-full max-w-sm bg-white dark:bg-[#1C1C1C] border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl p-6 space-y-4 shadow-xl">
+ <h1 className="font-heading font-black text-lg text-center">{t('admin.061')}</h1>
+ <p className="text-xs font-bold opacity-70 text-center">{t('admin.062')}</p>
+ <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] rounded-xl bg-white dark:bg-[#262626]" />
+ <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" className="w-full p-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] rounded-xl bg-white dark:bg-[#262626]" />
  {sbAuthError ? (<div className="text-xs font-black text-red-600 dark:text-red-400">{sbAuthError}</div>) : null}
  <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#D9722B] text-white font-black text-sm disabled:opacity-60">
- {sbAuthBusy ? 'جاري تسجيل الدخول...' : 'تسجيل الدخول'}
+ {sbAuthBusy ? t('admin.024') : t('admin.025')}
  </button>
  </form>
  </div>
@@ -657,7 +660,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  return (
  <div
  className={`min-h-screen transition-colors duration-200 ${
- isDarkMode ? 'bg-[#141416] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'
+ isDarkMode ? 'bg-[#111111] text-[#F8FAFC]' : 'bg-[#FAF8F5] text-[#0F0F0F]'
  } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-20`}
  >
       {/* ======================================================== */}
@@ -668,7 +671,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       <header
         className={`sticky top-0 z-40 border-b-2 transition-colors ${
           isDarkMode
-            ? 'bg-[#141416]/95 border-slate-700 shadow-md'
+            ? 'bg-[#111111]/95 border-[#333333] shadow-md'
             : 'bg-[#FFFDF9]/95 border-[#0F0F0F] shadow-xs'
         } backdrop-blur-md`}
       >
@@ -682,11 +685,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               }}
               className={`p-1.5 rounded-lg border-2 shrink-0 transition-transform active:scale-95 ${
                 isDarkMode
-                  ? 'bg-slate-900 border-slate-700 text-white'
+                  ? 'bg-[#1C1C1C] border-[#333333] text-white'
                   : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
               }`}
-              title="العودة للرئيسية"
-              aria-label="العودة للرئيسية"
+              title={t('portal.070')}
+              aria-label={t('portal.070')}
             >
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -695,9 +698,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               alt="Sketch Order"
               className={`w-7 h-7 object-contain shrink-0 ${isDarkMode ? 'invert' : ''}`}
             />
-            <h1 className="font-heading font-black text-sm sm:text-lg leading-none truncate">
-              لوحة الأدمن
-            </h1>
+            <h1 className="font-heading font-black text-sm sm:text-lg leading-none truncate">{t('admin.063')}</h1>
             <span className="text-[10px] font-mono font-black bg-[#D9722B] text-white px-2 py-0.5 rounded-full border border-[#D9722B] shadow-xs shrink-0">
               LIVE SAAS
             </span>
@@ -708,8 +709,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             <button
               onClick={handleLogoutAndHide}
               className="p-1.5 rounded-lg border-2 border-red-500/60 bg-red-500/10 hover:bg-red-500/20 text-red-500 transition-all shadow-xs"
-              title="تسجيل الخروج وإلغاء تذكر هذا الجهاز وإخفاء الأيقونة"
-              aria-label="خروج وإخفاء الأيقونة"
+              title={t('admin.026')}
+              aria-label={t('admin.027')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -720,15 +721,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 playClick();
                 onToggleDarkMode();
               }}
-              className={`p-1.5 rounded-lg border-2 transition-all ${
+              className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center transition-all hover:rotate-12 ${
                 isDarkMode
-                  ? 'bg-[#D9722B]/10 border-[#D9722B]/60 text-zinc-400 hover:bg-[#C25E1D]/20'
-                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
+                  ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
+                  : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
               }`}
-              title={isDarkMode ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي (Dark)'}
-              aria-label="تبديل الثيم"
+              title={isDarkMode ? t('admin.028') : t('admin.029')}
+              aria-label={t('nav.014')}
             >
-              {isDarkMode ? <Sun className="w-4 h-4 text-zinc-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
+              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
             </button>
           </div>
         </div>
@@ -741,7 +742,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               className="shrink-0 px-3 py-1.5 rounded-lg bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>طلب تجريبي</span>
+              <span>{t('admin.064')}</span>
             </button>
 
             <button
@@ -749,15 +750,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
             >
               {copiedSecretUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedSecretUrl ? 'تم نسخ الرابط السري!' : 'نسخ الرابط السري'}</span>
+              <span>{copiedSecretUrl ? t('admin.030') : t('admin.031')}</span>
             </button>
 
             <button
               onClick={() => setIsChangePwdOpen(true)}
-              className="shrink-0 px-3 py-1.5 rounded-lg border border-inherit/40 bg-neutral-100 dark:bg-slate-800 text-xs font-bold hover:border-amber-500 flex items-center gap-1.5 transition-transform active:scale-95"
+              className="shrink-0 px-3 py-1.5 rounded-lg border border-inherit/40 bg-neutral-100 dark:bg-[#262626] text-xs font-bold hover:border-amber-500 flex items-center gap-1.5 transition-transform active:scale-95"
             >
               <KeyRound className="w-3.5 h-3.5 text-amber-500" />
-              <span>تغيير كلمة المرور</span>
+              <span>{t('admin.065')}</span>
             </button>
 
             {/* Supabase sign-out (Phase 2): shown only when the admin is signed in to Supabase */}
@@ -765,10 +766,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               <button
                 onClick={handleSupabaseSignOut}
                 className="shrink-0 px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs"
-                title={`متصل بـ Supabase (${sbSession.user.email}) — اضغط لتسجيل الخروج`}
+                title={t('admin.155', { email: sbSession.user.email })}
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>خروج Supabase</span>
+                <span>{t('admin.066')}</span>
               </button>
             ) : null}
           </div>
@@ -807,16 +808,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-heading font-black text-xs sm:text-base">
-                    جلسة إدارة سرية موثقة على هذا الجهاز (Secret Admin Session)
-                  </h3>
-                  <span className="text-[10px] font-mono bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">
-                    مخفية عن الزوار
-                  </span>
+                  <h3 className="font-heading font-black text-xs sm:text-base">{t('admin.067')}</h3>
+                  <span className="text-[10px] font-mono bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">{t('admin.068')}</span>
                 </div>
-                <p className="text-xs opacity-80 mt-0.5 leading-relaxed">
-                  أيقونة الإدارة تظهر الآن على هذا المتصفح فقط ومخفية تماماً عن الزوار العاديين على الويب. استخدم الرابط السري أدناه للوصول إليها من أي جهاز آخر.
-                </p>
+                <p className="text-xs opacity-80 mt-0.5 leading-relaxed">{t('admin.069')}</p>
               </div>
             </div>
 
@@ -826,15 +821,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 className="btn-sketch text-xs py-2 px-3.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black flex items-center gap-1.5 shadow-sm"
               >
                 {copiedSecretUrl ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedSecretUrl ? 'تم نسخ الرابط السري!' : 'نسخ الرابط السري (#secret-admin)'}</span>
+                <span>{copiedSecretUrl ? t('admin.030') : t('admin.032')}</span>
               </button>
 
               <button
                 onClick={() => setIsChangePwdOpen(true)}
-                className="px-3.5 py-2 rounded-xl border border-inherit/40 bg-neutral-100 dark:bg-slate-800 text-xs font-bold hover:border-amber-500 flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-xl border border-inherit/40 bg-neutral-100 dark:bg-[#262626] text-xs font-bold hover:border-amber-500 flex items-center gap-1.5"
               >
                 <KeyRound className="w-4 h-4 text-amber-500" />
-                <span>تغيير كلمة المرور</span>
+                <span>{t('admin.065')}</span>
               </button>
             </div>
           </div>
@@ -847,80 +842,80 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <div
  className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
- ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-1 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">إجمالي الإيرادات</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">{t('admin.070')}</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
  <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
- {totalRevenue.toLocaleString()} <span className="text-xs sm:text-sm font-heading">ج.م</span>
+ {totalRevenue.toLocaleString()} <span className="text-xs sm:text-sm font-heading">{t('pricing.008')}</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">دفع لمرة واحدة • صافي 100%</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">{t('admin.071')}</p>
  </div>
 
  {/* KPI 2: Live Stores */}
  <div
  className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
- ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-2 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">متاجر مفعلة ونشطة</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">{t('admin.072')}</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <Store className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
  <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
- {liveCount} <span className="text-xs sm:text-sm font-heading">متجر</span>
+ {liveCount} <span className="text-xs sm:text-sm font-heading">{t('admin.073')}</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">دومينات ساب مستقلة</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">{t('admin.074')}</p>
  </div>
 
  {/* KPI 3: Pending Review */}
  <div
  className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
- ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-3 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">بانتظار المراجعة</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">{t('admin.075')}</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold animate-pulse shrink-0">
  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
  <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
- {pendingCount} <span className="text-xs sm:text-sm font-heading">طلب جديد</span>
+ {pendingCount} <span className="text-xs sm:text-sm font-heading">{t('portal.024')}</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">تحويل فودافون/إنستاباي</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">{t('admin.076')}</p>
  </div>
 
  {/* KPI 4: Total Orders */}
  <div
  className={`p-3 sm:p-5 min-w-0 rounded-2xl border-2 transition-transform hover:-translate-y-1 ${
  isDarkMode
- ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
  : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-1 relative overflow-hidden`}
  >
  <div className="flex items-center justify-between mb-1 sm:mb-2">
- <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">إجمالي الطلبات</span>
+ <span className="text-[11px] sm:text-xs font-mono font-black opacity-75 min-w-0">{t('admin.077')}</span>
  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#D9722B]/20 text-[#D9722B] dark:text-[#E88B4D] flex items-center justify-center font-bold shrink-0">
  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </div>
  </div>
  <div className="text-lg sm:text-3xl font-black font-mono tracking-tight text-[#D9722B] dark:text-[#E88B4D]">
- {orders.length} <span className="text-xs sm:text-sm font-heading">طلب</span>
+ {orders.length} <span className="text-xs sm:text-sm font-heading">{t('portal.094')}</span>
  </div>
- <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">نسبة الإغلاق 94%</p>
+ <p className="text-[10px] sm:text-[11px] font-bold opacity-60 mt-0.5 sm:mt-1">{t('admin.078')}</p>
  </div>
  </section>
 
@@ -929,7 +924,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  {/* ======================================================== */}
  <section
  className={`p-4 sm:p-5 rounded-2xl border-2 ${
- isDarkMode ? 'bg-[#111827] border-slate-700' : 'bg-white border-[#0F0F0F]'
+ isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'
  } sketch-border-2 flex flex-col md:flex-row items-center justify-between gap-4`}
  >
  {/* Filters */}
@@ -945,7 +940,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  : 'bg-transparent border-inherit opacity-70 hover:opacity-100'
  }`}
  >
- الكل ({orders.length})
+ {t('admin.156', { count: orders.length })}
  </button>
  <button
  onClick={() => {
@@ -959,7 +954,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }`}
  >
  <Clock className="w-3.5 h-3.5" />
- <span>بانتظار المراجعة ({pendingCount})</span>
+ <span>{t('admin.157', { count: pendingCount })}</span>
  </button>
  <button
  onClick={() => {
@@ -973,7 +968,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }`}
  >
  <CheckCircle2 className="w-3.5 h-3.5" />
- <span>متاجر مفعلة ومباشرة ({liveCount})</span>
+ <span>{t('admin.158', { count: liveCount })}</span>
  </button>
  </div>
 
@@ -983,12 +978,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none" />
  <input
  type="text"
- placeholder="ابحث بالاسم، البراند، الدومين، أو الهاتف..."
+ placeholder={t('admin.033')}
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  className={`w-full pr-10 pl-3 py-2 rounded-xl text-xs font-bold border-2 transition-all outline-none ${
  isDarkMode
- ? 'bg-slate-900 border-slate-700 text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
+ ? 'bg-[#1C1C1C] border-[#333333] text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
  : 'bg-[#FAF8F5] border-[#0F0F0F] text-[#0F0F0F] focus:border-[#D9722B] dark:border-[#D9722B]/60'
  }`}
  />
@@ -997,9 +992,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <button
  onClick={handleResetDefaults}
  className={`p-2 rounded-xl border-2 transition-colors opacity-70 hover:opacity-100 ${
- isDarkMode ? 'border-slate-700 text-slate-300' : 'border-[#0F0F0F] text-[#0F0F0F]'
+ isDarkMode ? 'border-[#333333] text-slate-300' : 'border-[#0F0F0F] text-[#0F0F0F]'
  }`}
- title="إعادة تعيين البيانات الافتراضية"
+ title={t('admin.034')}
  >
  <RefreshCw className="w-4 h-4" />
  </button>
@@ -1023,7 +1018,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           }`}
         >
           <Clock className="w-4 h-4" />
-          <span>طلبات الشراء وفحص التحويلات ({orders.length})</span>
+          <span>{t('admin.159', { count: orders.length })}</span>
         </button>
 
         <button
@@ -1038,7 +1033,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           }`}
         >
           <Globe className="w-4 h-4" />
-          <span>إدارة المتاجر والدومينات الفرعية ({Object.keys(tenantStores).length})</span>
+          <span>{t('admin.160', { count: Object.keys(tenantStores).length })}</span>
         </button>
 
         <button
@@ -1053,7 +1048,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           }`}
         >
           <Cloud className="w-4 h-4" />
-          <span>ربط Vercel API والدومينات الحقيقية</span>
+          <span>{t('admin.079')}</span>
         </button>
 
         <button
@@ -1068,7 +1063,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           }`}
         >
           <KeyRound className="w-4 h-4" />
-          <span>إعدادات Google Cloud OAuth</span>
+          <span>{t('admin.080')}</span>
         </button>
       </div>
 
@@ -1079,30 +1074,26 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       <section className="space-y-4">
  <div className="flex items-center justify-between">
  <h2 className="font-heading font-black text-xl">
- طلبات المتاجر وعمليات الدفع ({filteredOrders.length})
+ {t('admin.161', { count: filteredOrders.length })}
  </h2>
- <span className="text-xs font-bold opacity-60">
- يتم حفظ أي تحديث فورياً في التخزين المحلي للمنصة
- </span>
+ <span className="text-xs font-bold opacity-60">{t('admin.081')}</span>
  </div>
 
  {filteredOrders.length === 0 ? (
  <div
  className={`p-12 text-center rounded-3xl border-2 border-dashed ${
- isDarkMode ? 'border-slate-800 bg-slate-900/50' : 'border-slate-300 bg-white'
+ isDarkMode ? 'border-[#262626] bg-[#1C1C1C]/50' : 'border-slate-300 bg-white'
  } space-y-3`}
  >
  <Store className="w-10 h-10 mx-auto opacity-30" />
- <p className="font-heading font-black text-lg">لا توجد طلبات تطابق بحثك حالياً</p>
+ <p className="font-heading font-black text-lg">{t('admin.082')}</p>
  <button
  onClick={() => {
  setSearchQuery('');
  setFilterStatus('all');
  }}
  className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] underline"
- >
- إلغاء الفلاتر وعرض كل الطلبات
- </button>
+ >{t('admin.083')}</button>
  </div>
  ) : (
  <div className="grid grid-cols-1 gap-4">
@@ -1113,7 +1104,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  key={order.id}
  className={`p-5 rounded-2xl border-2 transition-all ${
  isDarkMode
- ? 'bg-[#111827] border-slate-700 hover:border-slate-500 shadow-[4px_4px_0px_#1E293B]'
+ ? 'bg-[#1C1C1C] border-[#333333] hover:border-[#4A4A4A] shadow-[4px_4px_0px_#262626]'
  : 'bg-white border-[#0F0F0F] hover:border-[#D9722B] dark:border-[#D9722B]/60 shadow-[4px_4px_0px_#0F0F0F]'
  } sketch-border-1 space-y-4`}
  >
@@ -1135,12 +1126,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  {isLive ? (
  <span className="px-3 py-1 rounded-full text-xs font-black bg-[#D9722B]/15 text-[#D9722B] dark:text-[#E88B4D] border border-[#D9722B]/30 flex items-center gap-1.5">
  <span className="w-2 h-2 rounded-full bg-[#D9722B] animate-ping"></span>
- <span>متجر مباشر وشغال </span>
+ <span>{t('admin.084')}</span>
  </span>
  ) : (
- <span className="px-3 py-1 rounded-full text-xs font-black bg-slate-200 dark:bg-slate-800 text-zinc-400 border border-slate-700 flex items-center gap-1.5">
+ <span className="px-3 py-1 rounded-full text-xs font-black bg-slate-200 dark:bg-[#262626] text-zinc-400 border border-[#333333] flex items-center gap-1.5">
  <Clock className="w-3.5 h-3.5 animate-spin" />
- <span>بانتظار الموافقة والتفعيل </span>
+ <span>{t('admin.085')}</span>
  </span>
  )}
  <span className="text-xs font-mono opacity-50">{order.createdAt}</span>
@@ -1151,11 +1142,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
  {/* Client info */}
  <div>
- <span className="text-slate-400 block mb-1">صاحب المتجر والواتساب:</span>
+ <span className="text-slate-400 block mb-1">{t('admin.086')}</span>
  <div className="font-black text-sm">{order.clientName}</div>
  <a
  href={`https://wa.me/20${order.whatsappNumber.replace(/^0/, '')}?text=${encodeURIComponent(
- `أهلاً يا ${order.clientName}، بخصوص طلب متجرك "${order.brandName}" على سكتش أوردر:`
+ t('admin.162', { name: order.clientName, store: order.brandName })
  )}`}
  target="_blank"
  rel="noreferrer"
@@ -1166,36 +1157,36 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </a>
  {order.customerEmail && (
    <a
-     href={`mailto:${order.customerEmail}?subject=${encodeURIComponent(`تفعيل متجر ${order.brandName} - سكتش أوردر`)}`}
+     href={`mailto:${order.customerEmail}?subject=${encodeURIComponent(t('admin.163', { store: order.brandName }))}`}
      className="text-emerald-500 font-mono text-[11px] font-bold flex items-center gap-1 mt-1 hover:underline"
-     title="مراسلة العميل عبر البريد الإلكتروني"
+     title={t('admin.035')}
    >
      <Mail className="w-3.5 h-3.5" />
      <span className="truncate">{order.customerEmail}</span>
-     {order.isGoogleVerified && <span className="text-[9px] bg-emerald-500/20 text-emerald-400 px-1 rounded">Google ✓</span>}
+     {order.isGoogleVerified && <span className="text-[9px] bg-emerald-500/20 text-emerald-400 px-1 rounded">Google</span>}
    </a>
  )}
  </div>
 
  {/* Package & Template */}
  <div>
- <span className="text-slate-400 block mb-1">الباقة والقالب المختار:</span>
+ <span className="text-slate-400 block mb-1">{t('admin.087')}</span>
  <div className="font-black text-sm">{order.planName}</div>
  <div className="text-[#D9722B] dark:text-[#E88B4D] font-bold mt-1">{order.templateName}</div>
  </div>
 
  {/* Payment & Amount */}
  <div>
- <span className="text-slate-400 block mb-1">طريقة الدفع والقيمة:</span>
+ <span className="text-slate-400 block mb-1">{t('admin.088')}</span>
  <div className="font-black text-base text-[#D9722B] dark:text-[#E88B4D] font-mono">
- {typeof order.amount === 'number' ? order.amount.toLocaleString() : order.amount} ج.م
+ {t('common.currency', { amount: typeof order.amount === 'number' ? order.amount.toLocaleString() : order.amount })}
  </div>
  <div className="font-bold opacity-80 mt-0.5">
  {order.paymentMethod === 'instapay'
- ? 'إنستاباي (InstaPay)'
+ ? t('order.032')
  : order.paymentMethod === 'vodafone_cash'
- ? 'فودافون كاش'
- : 'فيزا كارت'}
+ ? t('studio.002')
+ : t('admin.036')}
  {order.transactionRef && (
  <span className="block text-[11px] font-mono text-slate-400">
  Ref: {order.transactionRef}
@@ -1206,7 +1197,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  {/* Receipt Preview */}
  <div>
- <span className="text-slate-400 block mb-1">صورة تحويل إنستاباي (إجبارية — الدفع إنستاباي فقط على 01116610361):</span>
+ <span className="text-slate-400 block mb-1">{t('admin.089')}</span>
  {order.receiptImageUrl ? (
  <button
  onClick={() => setSelectedReceiptUrl(order.receiptImageUrl || null)}
@@ -1218,21 +1209,19 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="w-10 h-10 rounded-lg object-cover border"
  />
  <div>
- <span className="text-[11px] font-bold block group-hover:text-[#D9722B] dark:text-[#E88B4D]">
- معاينة السكرين
- </span>
- <span className="text-[10px] opacity-60">اضغط للتكبير </span>
+ <span className="text-[11px] font-bold block group-hover:text-[#D9722B] dark:text-[#E88B4D]">{t('admin.090')}</span>
+ <span className="text-[10px] opacity-60">{t('admin.091')}</span>
  </div>
  </button>
  ) : (
- <span className="text-red-500 text-[11px] font-black">بدون سكرين مرفق — لا توافق قبل مراجعة إيصال التحويل</span>
+ <span className="text-red-500 text-[11px] font-black">{t('admin.092')}</span>
  )}
  </div>
  </div>
 
  {order.notes && (
- <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-slate-700 text-xs text-zinc-700 dark:text-slate-300 break-words">
- <span className="font-bold">ملاحظات العميل: </span>
+ <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#333333] text-xs text-zinc-700 dark:text-slate-300 break-words">
+ <span className="font-bold">{t('admin.093')}</span>
  {order.notes}
  </div>
  )}
@@ -1247,7 +1236,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="px-5 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-2 shadow-sm transition-transform active:scale-95"
  >
  <Check className="w-4 h-4 stroke-[3]" />
- <span>الموافقة وتفعيل المتجر فوراً </span>
+ <span>{t('admin.094')}</span>
  </button>
  ) : (
  <div className="flex items-center gap-2">
@@ -1260,7 +1249,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <ExternalLink className="w-3.5 h-3.5" />
- <span>زيارة المتجر المباشر</span>
+ <span>{t('admin.095')}</span>
  </button>
 
  {/* Open Merchant Portal button */}
@@ -1271,12 +1260,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }}
  className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 border transition-all ${
  isDarkMode
- ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'
+ ? 'bg-[#262626] hover:bg-[#2E2E2E] text-white border-[#3A3A3A]'
  : 'bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300'
  }`}
  >
  <KeyRound className="w-3.5 h-3.5 text-zinc-400" />
- <span>دخول لوحة التاجر كصاحب المتجر</span>
+ <span>{t('admin.096')}</span>
  </button>
  </div>
  )}
@@ -1286,7 +1275,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <button
  onClick={() => handleDeleteOrder(order.id)}
  className="p-2 rounded-xl text-red-500 hover:bg-red-500/10 transition-colors"
- title="حذف الطلب"
+ title={t('admin.037')}
  >
  <Trash2 className="w-4 h-4" />
  </button>
@@ -1309,23 +1298,21 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             <div>
               <h2 className="font-heading font-black text-xl flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[#D9722B] dark:text-[#E88B4D]" />
-                <span>المتاجر المستقلة والدومينات الفرعية المنشأة ({Object.keys(tenantStores).length})</span>
+                <span>{t('admin.165', { count: Object.keys(tenantStores).length })}</span>
               </h2>
-              <p className="text-xs opacity-70 mt-1">
-                تحكم كامل في تفعيل أو إيقاف مؤقت أو حذف أي موقع فرعي تم شراؤه بواسطة عميل
-              </p>
+              <p className="text-xs opacity-70 mt-1">{t('admin.097')}</p>
             </div>
 
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-50" />
               <input
                 type="text"
-                placeholder="ابحث بالدومين أو اسم المتجر..."
+                placeholder={t('admin.038')}
                 value={tenantSearchQuery}
                 onChange={(e) => setTenantSearchQuery(e.target.value)}
                 className={`w-full pr-10 pl-3 py-2 rounded-xl text-xs font-bold border-2 transition-all outline-none ${
                   isDarkMode
-                    ? 'bg-slate-900 border-slate-700 text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
+                    ? 'bg-[#1C1C1C] border-[#333333] text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
                     : 'bg-[#FAF8F5] border-[#0F0F0F] text-[#0F0F0F] focus:border-[#D9722B] dark:border-[#D9722B]/60'
                 }`}
               />
@@ -1350,7 +1337,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                     key={subdomain}
                     className={`p-5 rounded-2xl border-2 transition-all ${
                       isDarkMode
-                        ? 'bg-[#111827] border-slate-700 shadow-[4px_4px_0px_#1F2937]'
+                        ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                         : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
                     } sketch-border-1 space-y-4`}
                   >
@@ -1362,52 +1349,52 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                         <div>
                           <div className="flex items-center gap-2 flex-wrap min-w-0">
                             <h3 className="font-heading font-black text-base">{store.brandName}</h3>
-                            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-slate-800 text-[#D9722B] dark:text-[#E88B4D] font-bold break-all min-w-0">
+                            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-[#262626] text-[#D9722B] dark:text-[#E88B4D] font-bold break-all min-w-0">
                               sketchorder.vercel.app/#/store/{subdomain}
                             </span>
                           </div>
                           <div className="text-xs opacity-60 mt-0.5">
-                            صاحب المتجر: {store.ownerName} • {store.ownerPhone}
+                            {t('admin.166', { owner: store.ownerName, phone: store.ownerPhone })}
                           </div>
                         </div>
                       </div>
 
                       <div>
                         {isActive ? (
-                          <span className="px-3 py-1 sketch-border-tag border-2 border-dashed border-[#0F0F0F] dark:border-white text-xs font-black bg-neutral-100 dark:bg-slate-800 text-[#0F0F0F] dark:text-white flex items-center gap-1.5 -rotate-1">
+                          <span className="px-3 py-1 sketch-border-tag border-2 border-dashed border-[#0F0F0F] dark:border-white text-xs font-black bg-neutral-100 dark:bg-[#262626] text-[#0F0F0F] dark:text-white flex items-center gap-1.5 -rotate-1">
                             <span className="w-2 h-2 rounded-full bg-[#D9722B] animate-ping"></span>
-                            <span>شغال لايف ومفعل ✓</span>
+                            <span>{t('admin.098')}</span>
                           </span>
                         ) : (
                           <span className="px-3 py-1 sketch-border-tag border-2 border-dashed border-red-500 text-xs font-black bg-red-500/10 text-red-500 flex items-center gap-1.5 rotate-1">
                             <Power className="w-3.5 h-3.5" />
-                            <span>معطل مؤقتاً من الإدارة</span>
+                            <span>{t('admin.099')}</span>
                           </span>
                         )}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900 border border-inherit">
-                        <span className="opacity-60 block">قالب المتجر:</span>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1C1C1C] border border-inherit">
+                        <span className="opacity-60 block">{t('admin.100')}</span>
                         <span className="font-black mt-0.5 block">{store.templateId}</span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900 border border-inherit">
-                        <span className="opacity-60 block">تاريخ الإنشاء:</span>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1C1C1C] border border-inherit">
+                        <span className="opacity-60 block">{t('admin.101')}</span>
                         <span className="font-bold mt-0.5 block font-mono">
                           {new Date(store.createdAt).toLocaleDateString('ar-EG')}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900 border border-inherit">
-                        <span className="opacity-60 block">إجمالي المبيعات:</span>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1C1C1C] border border-inherit">
+                        <span className="opacity-60 block">{t('admin.102')}</span>
                         <span className="font-mono font-black text-[#D9722B] dark:text-[#E88B4D] mt-0.5 block">
-                          {(store.salesTotal || 0).toLocaleString()} ج.م
+                          {t('common.currency', { amount: (store.salesTotal || 0).toLocaleString() })}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-slate-900 border border-inherit">
-                        <span className="opacity-60 block">عدد الأوردرات:</span>
+                      <div className="p-2.5 rounded-xl bg-neutral-50 dark:bg-[#1C1C1C] border border-inherit">
+                        <span className="opacity-60 block">{t('admin.103')}</span>
                         <span className="font-mono font-black mt-0.5 block">
-                          {store.ordersCount || 0} أوردر
+                          {t('admin.168', { count: store.ordersCount || 0 })}
                         </span>
                       </div>
                     </div>
@@ -1422,7 +1409,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           className="px-3.5 py-1.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 transition-transform active:scale-95 shadow-2xs"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>معاينة المتجر المباشر</span>
+                          <span>{t('admin.104')}</span>
                         </button>
 
                         <button
@@ -1432,12 +1419,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           }}
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 border transition-all ${
                             isDarkMode
-                              ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'
+                              ? 'bg-[#262626] hover:bg-[#2E2E2E] text-white border-[#3A3A3A]'
                               : 'bg-slate-100 hover:bg-slate-200 text-slate-900 border-slate-300'
                           }`}
                         >
                           <KeyRound className="w-3.5 h-3.5" />
-                          <span>دخول لوحة التاجر</span>
+                          <span>{t('admin.105')}</span>
                         </button>
                       </div>
 
@@ -1447,21 +1434,21 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 border transition-all ${
                             isActive
                               ? 'bg-[#D9722B]/10 hover:bg-[#C25E1D]/20 text-[#D9722B] dark:text-[#E88B4D] border-[#D9722B]/30'
-                              : 'bg-slate-800 text-white border-slate-600'
+                              : 'bg-[#262626] text-white border-[#3A3A3A]'
                           }`}
-                          title={isActive ? 'تعطيل المتجر مؤقتاً' : 'إعادة تفعيل المتجر'}
+                          title={isActive ? t('admin.039') : t('admin.040')}
                         >
                           <Power className="w-3.5 h-3.5" />
-                          <span>{isActive ? 'تعطيل المتجر مؤقتاً' : 'إعادة التفعيل لايف'}</span>
+                          <span>{isActive ? t('admin.039') : t('admin.041')}</span>
                         </button>
 
                         <button
                           onClick={() => handleDeleteTenantStore(subdomain)}
                           className="px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/30 transition-all"
-                          title="حذف المتجر والدومين نهائياً"
+                          title={t('admin.042')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span>حذف نهائي</span>
+                          <span>{t('admin.106')}</span>
                         </button>
                       </div>
                     </div>
@@ -1472,14 +1459,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             {Object.keys(tenantStores).length === 0 && (
               <div
                 className={`p-12 text-center rounded-3xl border-2 border-dashed ${
-                  isDarkMode ? 'border-slate-800 bg-slate-900/50' : 'border-slate-300 bg-white'
+                  isDarkMode ? 'border-[#262626] bg-[#1C1C1C]/50' : 'border-slate-300 bg-white'
                 } space-y-3`}
               >
                 <Globe className="w-10 h-10 mx-auto opacity-30 text-[#D9722B] dark:text-[#E88B4D]" />
-                <p className="font-heading font-black text-lg">لا توجد متاجر فرعية منشأة حالياً</p>
-                <p className="text-xs opacity-60 max-w-md mx-auto">
-                  عندما يقوم أي عميل بشراء متجر وتوافق على طلبه، سيظهر موقعه الفرعي ودومينه المستقل هنا فوراً لإدارته.
-                </p>
+                <p className="font-heading font-black text-lg">{t('admin.107')}</p>
+                <p className="text-xs opacity-60 max-w-md mx-auto">{t('admin.108')}</p>
               </div>
             )}
           </div>
@@ -1491,35 +1476,29 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       {/* ======================================================== */}
       {adminViewTab === 'vercel_hub' && (
         <section className="space-y-6 animate-fadeIn">
-          <div className="p-6 rounded-3xl border-2 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#111827] space-y-6">
+          <div className="p-6 rounded-3xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] space-y-6">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 border-slate-200 dark:border-[#262626]">
               <div>
                 <div className="flex items-center gap-2">
                   <Cloud className="w-6 h-6 text-[#D9722B]" />
-                  <h2 className="text-xl font-heading font-black">
-                    بوابة الربط المباشر مع Vercel API والدومينات الحقيقية
-                  </h2>
+                  <h2 className="text-xl font-heading font-black">{t('admin.109')}</h2>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  ربط المنصة بحسابك على Vercel لإنشاء وتفعيل الدومينات الحقيقية للعملاء تلقائياً مع شهادات SSL و DNS عالمي.
-                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('admin.110')}</p>
               </div>
               <div className="flex items-center gap-2">
                 {vercelConnStatus === 'connected' ? (
                   <span className="px-3 py-1 bg-emerald-500/15 border border-emerald-500 text-emerald-500 rounded-full text-xs font-bold flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>متصل بـ Vercel API بنجاح</span>
+                    <span>{t('admin.111')}</span>
                   </span>
                 ) : vercelConnStatus === 'error' ? (
                   <span className="px-3 py-1 bg-red-500/15 border border-red-500 text-red-500 rounded-full text-xs font-bold flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>خطأ في الاتصال</span>
+                    <span>{t('admin.112')}</span>
                   </span>
                 ) : (
-                  <span className="px-3 py-1 bg-neutral-100 dark:bg-slate-800 border text-slate-500 rounded-full text-xs font-bold">
-                    جاهز للاختبار
-                  </span>
+                  <span className="px-3 py-1 bg-neutral-100 dark:bg-[#262626] border text-slate-500 rounded-full text-xs font-bold">{t('admin.113')}</span>
                 )}
               </div>
             </div>
@@ -1530,30 +1509,30 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 <label className="block text-xs font-bold mb-1">Vercel Personal Token *</label>
                 <input
                   type="password"
-                  placeholder="احصل عليه من vercel.com/account/tokens"
+                  placeholder={t('admin.043')}
                   value={vercelToken}
                   onChange={(e) => setVercelToken(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">Vercel Project ID / Slug *</label>
                 <input
                   type="text"
-                  placeholder="مثال: sketch-order أو prj_xxxx"
+                  placeholder={t('admin.044')}
                   value={vercelProjectId}
                   onChange={(e) => setVercelProjectId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Vercel Team ID (اختياري)</label>
+                <label className="block text-xs font-bold mb-1">{t('admin.114')}</label>
                 <input
                   type="text"
-                  placeholder="team_xxxx (اتركه فارغاً للحساب الشخصي)"
+                  placeholder={t('admin.045')}
                   value={vercelTeamId}
                   onChange={(e) => setVercelTeamId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333]"
                 />
               </div>
             </div>
@@ -1564,14 +1543,14 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 className="btn-sketch btn-sketch-primary text-xs py-2.5 px-4 flex items-center gap-2"
               >
                 <Server className="w-4 h-4" />
-                <span>حفظ واختبار الاتصال المباشر بـ Vercel</span>
+                <span>{t('admin.115')}</span>
               </button>
               <button
                 onClick={handleFetchVercelDomains}
-                className="btn-sketch text-xs py-2.5 px-4 border border-slate-300 dark:border-slate-700 flex items-center gap-2 bg-neutral-100 dark:bg-slate-800"
+                className="btn-sketch text-xs py-2.5 px-4 border border-slate-300 dark:border-[#333333] flex items-center gap-2 bg-neutral-100 dark:bg-[#262626]"
               >
                 <RefreshCw className={`w-4 h-4 ${isLoadingDomains ? 'animate-spin' : ''}`} />
-                <span>جلب قائمة دومينات المشروع الحالية من Vercel</span>
+                <span>{t('admin.116')}</span>
               </button>
             </div>
 
@@ -1588,15 +1567,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             )}
 
             {/* Add New Custom Domain Directly to Vercel */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <h3 className="font-heading font-black text-sm">إضافة دومين حقيقي جديد لـ Vercel الآن:</h3>
+            <div className="pt-4 border-t border-slate-200 dark:border-[#262626] space-y-3">
+              <h3 className="font-heading font-black text-sm">{t('admin.117')}</h3>
               <div className="flex gap-2 max-w-lg">
                 <input
                   type="text"
-                  placeholder="مثال: store.mybrand.com أو mybrand.store"
+                  placeholder={t('admin.046')}
                   value={newDomainInput}
                   onChange={(e) => setNewDomainInput(e.target.value)}
-                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333]"
                   dir="ltr"
                 />
                 <button
@@ -1604,26 +1583,24 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                   disabled={isAddingDomain}
                   className="btn-sketch btn-sketch-primary text-xs py-2 px-4 whitespace-nowrap"
                 >
-                  {isAddingDomain ? 'جاري الإضافة...' : 'إضافة إلى Vercel'}
+                  {isAddingDomain ? t('admin.047') : t('admin.048')}
                 </button>
               </div>
             </div>
 
             {/* Live Google DNS Inspector */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="pt-4 border-t border-slate-200 dark:border-[#262626] space-y-3">
               <h3 className="font-heading font-black text-sm flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#D9722B]" />
-                <span>فاحص الـ DNS الحي عبر Google Public DNS:</span>
+                <span>{t('admin.118')}</span>
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                استعلام حقيقي وفوري عبر بروتوكول DNS-over-HTTPS للتأكد أن دومين العميل موجه لسيرفرات Vercel (76.76.21.21).
-              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('admin.119')}</p>
               <div className="flex gap-2 max-w-lg">
                 <input
                   type="text"
-                  placeholder="اكتب أي دومين لفحصه (مثال: kaira.store)"
+                  placeholder={t('admin.049')}
                   id="admin-dns-test-input"
-                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                  className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333]"
                   dir="ltr"
                 />
                 <button
@@ -1633,7 +1610,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                   }}
                   className="btn-sketch text-xs py-2 px-4 bg-[#D9722B] text-white"
                 >
-                  {dnsCheckingDomain ? 'جاري الفحص...' : 'فحص DNS لايف'}
+                  {dnsCheckingDomain ? t('portal.036') : t('portal.037')}
                 </button>
               </div>
               {dnsCheckResult && (
@@ -1646,26 +1623,26 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 >
                   <div className="font-bold mb-1">{dnsCheckResult.message}</div>
                   <div className="text-[11px] opacity-80">
-                    IPs المسترجعة: {dnsCheckResult.resolvedIps.join(', ') || 'لا يوجد'}
+                    {t('admin.169', { ips: dnsCheckResult.resolvedIps.join(', ') || t('admin.050') })}
                   </div>
-                  <div className="text-[10px] opacity-60">وقت الفحص: {dnsCheckResult.checkedAt}</div>
+                  <div className="text-[10px] opacity-60">{t('admin.170', { time: dnsCheckResult.checkedAt })}</div>
                 </div>
               )}
             </div>
 
             {/* Vercel Project Domains List */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <h3 className="font-heading font-black text-sm">الدومينات المضافة في مشروع Vercel ({vercelDomains.length}):</h3>
+            <div className="pt-4 border-t border-slate-200 dark:border-[#262626] space-y-3">
+              <h3 className="font-heading font-black text-sm">{t('admin.171', { count: vercelDomains.length })}</h3>
               {vercelDomains.length === 0 ? (
                 <p className="text-xs text-slate-400 italic">
-                  اضغط زر "جلب قائمة دومينات المشروع الحالية" لعرض الدومينات الحية المسجلة على فيرسل.
+                  {t('admin.172', { label: t('admin.051') })}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {vercelDomains.map((dom) => (
                     <div
                       key={dom.name}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-900/60 flex items-center justify-between"
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-[#262626] bg-neutral-50 dark:bg-[#1C1C1C]/60 flex items-center justify-between"
                     >
                       <div>
                         <div className="font-mono font-bold text-xs" dir="ltr">
@@ -1675,21 +1652,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                       </div>
                       <div className="flex items-center gap-2">
                         {dom.verified ? (
-                          <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                            ✓ موثق
-                          </span>
+                          <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">{t('admin.121')}</span>
                         ) : (
-                          <span className="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                            بانتظار الـ DNS
-                          </span>
+                          <span className="text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">{t('admin.122')}</span>
                         )}
                         <button
                           onClick={() => handleAdminDnsCheck(dom.name)}
-                          className="p-1 rounded bg-neutral-200 dark:bg-slate-800 text-[10px] font-bold hover:bg-[#D9722B] hover:text-white"
-                          title="فحص DNS"
-                        >
-                          فحص
-                        </button>
+                          className="p-1 rounded bg-neutral-200 dark:bg-[#262626] text-[10px] font-bold hover:bg-[#D9722B] hover:text-white"
+                          title={t('admin.052')}
+                        >{t('admin.123')}</button>
                       </div>
                     </div>
                   ))}
@@ -1705,46 +1676,38 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       {/* ======================================================== */}
       {adminViewTab === 'google_cloud' && (
         <section className="space-y-6 animate-fadeIn">
-          <div className="p-6 rounded-3xl border-2 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#111827] space-y-6">
-            <div className="flex items-center gap-3 border-b pb-4 border-slate-200 dark:border-slate-800">
+          <div className="p-6 rounded-3xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] space-y-6">
+            <div className="flex items-center gap-3 border-b pb-4 border-slate-200 dark:border-[#262626]">
               <KeyRound className="w-6 h-6 text-[#4285F4]" />
               <div>
-                <h2 className="text-xl font-heading font-black">
-                  إعدادات Google Cloud Console Credentials (Real OAuth)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  تفعيل تسجيل الدخول الحقيقي بحسابات جوجل لربط العملاء واستلام بياناتهم وتوثيق عقودهم.
-                </p>
+                <h2 className="text-xl font-heading font-black">{t('admin.124')}</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('admin.125')}</p>
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-xs text-blue-900 dark:text-blue-200 space-y-2">
               <div className="font-bold flex items-center gap-1.5">
-                <span>خطوات الحصول على الـ Client ID من Google Cloud Console:</span>
+                <span>{t('admin.126')}</span>
                 <a
                   href="https://console.cloud.google.com/apis/credentials"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline font-bold text-[#4285F4] hover:text-blue-600 inline-flex items-center gap-1 mr-2"
                 >
-                  <span>فتح صفحة Credentials مباشرة</span>
+                  <span>{t('admin.127')}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
               <ol className="list-decimal list-inside space-y-1 pr-2 opacity-90 leading-relaxed">
-                <li>اضغط على <strong>+ CREATE CREDENTIALS</strong> ثم اختر <strong>OAuth client ID</strong>.</li>
-                <li>في نوع التطبيق (Application type) اختر <strong>Web application</strong>.</li>
-                <li>
-                  في قسم <strong>Authorized JavaScript origins</strong> أضف:
-                  <code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
+                <li>{t('admin.128')}<strong>+ CREATE CREDENTIALS</strong>{t('admin.129')}<strong>OAuth client ID</strong>.</li>
+                <li>{t('admin.130')}<strong>Web application</strong>.</li>
+                <li>{t('admin.131')}<strong>Authorized JavaScript origins</strong>{t('admin.132')}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
                     http://localhost:5173
-                  </code>
-                  و
-                  <code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
+                  </code>{t('admin.133')}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
                     https://{window.location.host}
                   </code>
                 </li>
-                <li>اضغط <strong>CREATE</strong> وانسخ الـ <strong>Client ID</strong> والصقه في الحقل أدناه.</li>
+                <li>{t('admin.134')}<strong>CREATE</strong>{t('admin.135')}<strong>Client ID</strong>{t('admin.136')}</li>
               </ol>
             </div>
 
@@ -1754,21 +1717,19 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 <input
                   type="text"
                   dir="ltr"
-                  placeholder="مثال: 123456789-xxxxxxxx.apps.googleusercontent.com"
+                  placeholder={t('admin.053')}
                   value={googleClientId}
                   onChange={(e) => setGoogleClientId(e.target.value)}
-                  className="flex-1 px-3 py-2.5 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:border-[#4285F4]"
+                  className="flex-1 px-3 py-2.5 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-slate-300 dark:border-[#333333] focus:border-[#4285F4]"
                 />
                 <button
                   onClick={() => {
                     saveGoogleClientId(googleClientId);
-                    setGoogleSavedMsg('تم حفظ وتفعيل الـ Google Client ID بنجاح! زر جوجل الحقيقي مفعل الآن في شاشة الشراء.');
+                    setGoogleSavedMsg(t('admin.054'));
                     setTimeout(() => setGoogleSavedMsg(''), 5000);
                   }}
                   className="btn-sketch bg-[#4285F4] text-white text-xs py-2 px-5 font-black hover:bg-blue-600 shadow-md"
-                >
-                  حفظ وتفعيل فوري
-                </button>
+                >{t('order.138')}</button>
               </div>
               {googleSavedMsg && (
                 <p className="text-xs font-bold text-emerald-500 animate-fadeIn">
@@ -1777,11 +1738,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               )}
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-neutral-50 dark:bg-slate-900 flex items-center justify-between text-xs">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-[#262626] bg-neutral-50 dark:bg-[#1C1C1C] flex items-center justify-between text-xs">
               <div>
-                <span className="font-bold block">حالة Google Identity Services SDK:</span>
+                <span className="font-bold block">{t('admin.137')}</span>
                 <span className="text-[11px] text-slate-400">
-                  {isGoogleSdkReady() ? '✓ مكتبة accounts.google.com محملة وجاهزة في المتصفح' : 'جاري تحميل مكتبة جوجل...'}
+                  {isGoogleSdkReady() ? t('admin.055') : t('admin.056')}
                 </span>
               </div>
               <span
@@ -1791,7 +1752,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                     : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
                 }`}
               >
-                {getActiveGoogleClientId() ? 'المعرف مهيأ' : 'بانتظار إدخال المعرف'}
+                {getActiveGoogleClientId() ? t('admin.057') : t('admin.058')}
               </span>
             </div>
           </div>
@@ -1801,47 +1762,43 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       {/* Modal: Change Admin Master Password */}
       {isChangePwdOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-          <div className="max-w-sm w-full bg-white dark:bg-slate-900 rounded-3xl p-6 border-3 border-amber-500 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-slate-700/30">
+          <div className="max-w-sm w-full bg-white dark:bg-[#1C1C1C] rounded-3xl p-6 border-3 border-amber-500 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-[#333333]/30">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-amber-500" />
-                <h3 className="font-heading font-black text-base">تغيير كلمة المرور السرية</h3>
+                <h3 className="font-heading font-black text-base">{t('admin.138')}</h3>
               </div>
-              <button onClick={() => setIsChangePwdOpen(false)} className="text-slate-400 p-1">
-                ✕
+              <button onClick={() => setIsChangePwdOpen(false)} className="text-slate-400 p-1" aria-label={t('order.046')}>
+                <X className="w-5 h-5" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-bold mb-1">كلمة المرور الجديدة:</label>
+              <label className="block text-xs font-bold mb-1">{t('admin.139')}</label>
               <input
                 type="text"
                 value={newAdminPwd}
                 onChange={(e) => setNewAdminPwd(e.target.value)}
-                placeholder="اكتب كلمة مرور جديدة قوية..."
-                className="w-full px-3 py-2 text-sm font-mono rounded-xl border bg-neutral-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                placeholder={t('admin.059')}
+                className="w-full px-3 py-2 text-sm font-mono rounded-xl border bg-neutral-50 dark:bg-[#262626] border-slate-300 dark:border-[#333333]"
               />
-              <span className="text-[10px] text-slate-400 block mt-1">الكلمة الحالية: {getAdminMasterPassword()}</span>
+              <span className="text-[10px] text-slate-400 block mt-1">{t('admin.173', { password: getAdminMasterPassword() })}</span>
             </div>
             <div className="flex gap-2 justify-end pt-2">
               <button
                 onClick={() => setIsChangePwdOpen(false)}
                 className="px-3 py-2 rounded-xl border text-xs font-bold"
-              >
-                إلغاء
-              </button>
+              >{t('studio.160')}</button>
               <button
                 onClick={() => {
                   if (newAdminPwd.trim()) {
                     setAdminMasterPassword(newAdminPwd.trim());
-                    setActionSuccessMessage('تم تحديث كلمة مرور الإدارة السرية بنجاح!');
+                    setActionSuccessMessage(t('admin.060'));
                     setIsChangePwdOpen(false);
                     setNewAdminPwd('');
                   }
                 }}
                 className="btn-sketch bg-amber-500 text-slate-950 text-xs font-black py-2 px-4"
-              >
-                حفظ كلمة المرور
-              </button>
+              >{t('admin.140')}</button>
             </div>
           </div>
         </div>
@@ -1856,15 +1813,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className="max-w-xl w-full bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 space-y-4 shadow-2xl relative"
+ className="max-w-xl w-full bg-[#1C1C1C] border-2 border-[#333333] rounded-3xl p-5 space-y-4 shadow-2xl relative"
  >
- <div className="flex items-center justify-between border-b border-slate-800 pb-3">
- <h3 className="font-heading font-black text-base text-white">
- فحص سكرين التحويل البنكي / المحفظة
- </h3>
+ <div className="flex items-center justify-between border-b border-[#262626] pb-3">
+ <h3 className="font-heading font-black text-base text-white">{t('admin.141')}</h3>
  <button
  onClick={() => setSelectedReceiptUrl(null)}
- className="p-1 rounded-full bg-slate-800 text-slate-400 hover:text-white"
+ className="p-1 rounded-full bg-[#262626] text-slate-400 hover:text-white"
  >
  <X className="w-5 h-5" />
  </button>
@@ -1879,13 +1834,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </div>
 
  <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
- <span>تأكد من مطابقة المبلغ ورقم العملية قبل الضغط على تفعيل</span>
+ <span>{t('admin.142')}</span>
  <button
  onClick={() => setSelectedReceiptUrl(null)}
  className="px-4 py-2 rounded-xl bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white font-bold hover:bg-[#D9722B]"
- >
- إغلاق
- </button>
+ >{t('order.046')}</button>
  </div>
  </div>
  </div>

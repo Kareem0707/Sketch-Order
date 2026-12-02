@@ -15,15 +15,20 @@
 // - No merchant admin inside (it lives in its own portal), no demo
 //   analytics, no fake figures, no invented prices. All prices in EGP.
 //
-// Template data lives in ./studioData.ts — 37 templates sourced from real
-// free Figma Community designs (CC BY 4.0, credited per template).
+// Template data lives in ./studioData.ts — 67 templates: 37 sourced from real
+// free Figma Community designs (CC BY 4.0) + 10 original Easy-Orders-style
+// templates (neutral branding, no Figma credit shown).
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
+  Heart,
   Eye,
+  Feather,
   Image as ImageIcon,
   Layers,
   Minus,
@@ -35,6 +40,7 @@ import {
   Plus,
   Rocket,
   Save,
+  Share2,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -44,6 +50,8 @@ import {
   Tablet,
   Trash2,
   Upload,
+  Flame,
+  Undo2,
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct, CustomStoreConfig, TemplateId } from '../types';
@@ -53,7 +61,29 @@ import {
   buildInitialStoreConfig,
   loadStudioDraft,
 } from './studioData';
-import type { StudioTemplateMeta } from './studioData';
+import type { EasyOrdersOptions, StudioTemplateMeta } from './studioData';
+
+// Gallery crops (4 crops of the SAME photo) + payment text badges,
+// shared by the live storefront and the Studio preview.
+const EO_GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
+const getEoPaymentBadges = (t: TFunction): string[] => ['VISA', 'Mastercard', t('studio.001'), t('studio.002')];
+// Benefit-strip icons, paired with eo.benefits labels by index.
+const EO_BENEFIT_ICONS = [Eye, Feather, Sun, Sparkles] as const;
+
+// Brand icons as inline SVG (lucide-react v1.x removed brand icons).
+const FacebookIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M13.5 21.5v-7.2h2.4l.4-2.9h-2.8V9.5c0-.8.3-1.4 1.5-1.4h1.4V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8v2.9h2.5v7.2h3z" />
+  </svg>
+);
+const InstagramIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 import {
   COLOR_SCHEMES,
   getColorScheme,
@@ -62,6 +92,8 @@ import {
 import { playCashSound, playCheckmark, playClick, playPaperFlip } from '../utils/soundEffects';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
+import { useLanguage, type TFunction } from '../i18n';
+import { tplName, colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
@@ -108,32 +140,32 @@ const FONT_FAMILIES: Record<FontId, string> = {
   tajawal: "'Tajawal', 'Cairo', sans-serif",
 };
 
-const FONT_OPTIONS: { id: FontId; name: string }[] = [
-  { id: 'marhey', name: 'Marhey (سكتش)' },
-  { id: 'cairo', name: 'Cairo (عصري)' },
-  { id: 'alex', name: 'Alexandria (هندسي)' },
-  { id: 'tajawal', name: 'Tajawal (فخم)' },
+const getFontOptions = (t: TFunction): { id: FontId; name: string }[] => [
+  { id: 'marhey', name: t('studio.003') },
+  { id: 'cairo', name: t('studio.004') },
+  { id: 'alex', name: t('studio.005') },
+  { id: 'tajawal', name: t('studio.006') },
 ];
 
-const ACCENT_OPTIONS: { name: string; hex: string }[] = [
-  { name: 'وشاح الكاراكتر', hex: '#D9722B' },
-  { name: 'أزرق كهربائي', hex: '#38BDF8' },
-  { name: 'كحلي ملكي', hex: '#0F172A' },
-  { name: 'سايبر نيون', hex: '#10B981' },
-  { name: 'بنفسجي رويال', hex: '#9333EA' },
-  { name: 'أحمر ناري', hex: '#DC2626' },
+const getAccentOptions = (t: TFunction): { name: string; hex: string }[] => [
+  { name: t('studio.007'), hex: '#D9722B' },
+  { name: t('studio.008'), hex: '#38BDF8' },
+  { name: t('studio.009'), hex: '#0F172A' },
+  { name: t('studio.010'), hex: '#10B981' },
+  { name: t('studio.011'), hex: '#9333EA' },
+  { name: t('studio.012'), hex: '#DC2626' },
 ];
 
 type SectionKey = 'heroBanner' | 'categoriesBar' | 'bestSellers' | 'flashSale' | 'reviewsSection';
-const SECTION_DEFS: { key: SectionKey; label: string; hint: string }[] = [
-  { key: 'heroBanner', label: 'بانر الهيرو', hint: 'صورة واسم المتجر في الأعلى' },
-  { key: 'categoriesBar', label: 'شريط الفئات', hint: 'أزرار تصفية المنتجات' },
-  { key: 'bestSellers', label: 'شبكة المنتجات', hint: 'بطاقات المنتجات والأسعار' },
-  { key: 'flashSale', label: 'قسم العروض', hint: 'المنتجات المخفّضة فقط' },
-  { key: 'reviewsSection', label: 'قسم التقييمات', hint: 'تقييم المتجر الإجمالي' },
+const getSectionDefs = (t: TFunction): { key: SectionKey; label: string; hint: string }[] => [
+  { key: 'heroBanner', label: t('studio.013'), hint: t('studio.014') },
+  { key: 'categoriesBar', label: t('studio.015'), hint: t('studio.016') },
+  { key: 'bestSellers', label: t('studio.017'), hint: t('studio.018') },
+  { key: 'flashSale', label: t('studio.019'), hint: t('studio.020') },
+  { key: 'reviewsSection', label: t('studio.021'), hint: t('studio.022') },
 ];
 
-const fmt = (n: number) => `${n.toLocaleString('en-US')} ج.م`;
+const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: n.toLocaleString('en-US') });
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -189,16 +221,17 @@ const ImageUpload: React.FC<{
   onClear: () => void;
   onError: (msg: string) => void;
 }> = ({ label, value, onChange, onClear, onError }) => {
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      onError('اختار ملف صورة (JPG أو PNG)');
+      onError(t('studio.023'));
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      onError('حجم الصورة أكبر من 2MB — اختار صورة أصغر');
+      onError(t('studio.024'));
       return;
     }
     const reader = new FileReader();
@@ -228,17 +261,13 @@ const ImageUpload: React.FC<{
               type="button"
               onClick={() => inputRef.current?.click()}
               className="px-3 py-1.5 rounded-lg border-2 border-black/60 text-xs font-black hover:bg-zinc-100"
-            >
-              استبدال الصورة
-            </button>
+            >{t('studio.122')}</button>
             <button
               type="button"
               onClick={onClear}
               className="px-3 py-1.5 rounded-lg border-2 border-red-300 text-red-500 text-xs font-black hover:bg-red-50 flex items-center justify-center gap-1"
             >
-              <X className="w-3.5 h-3.5" />
-              حذف
-            </button>
+              <X className="w-3.5 h-3.5" />{t('studio.118')}</button>
           </div>
         </div>
       ) : (
@@ -248,7 +277,7 @@ const ImageUpload: React.FC<{
           className="w-full py-2.5 rounded-xl border-2 border-dashed border-black/40 text-xs font-black flex items-center justify-center gap-1.5 hover:border-[#D9722B] hover:text-[#D9722B]"
         >
           <Upload className="w-4 h-4" />
-          رفع {label} (حد أقصى 2MB)
+          {t('studio.169', { label })}
         </button>
       )}
     </div>
@@ -293,11 +322,54 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   onExpand,
   idPrefix,
 }) => {
+  const { t } = useLanguage();
+  const fmt = fmtWith(t);
+
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const cartTotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
-  const categories = ['الكل', ...config.categories.filter((c) => c !== 'الكل')];
+  // Easy-orders layout: everything below reads `eo` from the template
+  // meta, so a future template needs only a meta entry + products.
+  const isEasyOrders = meta.layout === 'easyOrders';
+  const eo: EasyOrdersOptions = meta.eo ?? {};
+  const eoHeroKind = eo.hero ?? 'collectionCard';
+  const eoFooterKind = eo.footer ?? 'newsletter';
+  const eoHeaderKind = eo.header ?? 'centered';
+  const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
+  const [eoQty, setEoQty] = useState(1);
+  const [eoHeroIdx, setEoHeroIdx] = useState(0);
+  const [eoDescOpen, setEoDescOpen] = useState(false);
+  const [eoThumbIdx, setEoThumbIdx] = useState(0);
+  const [eoSize, setEoSize] = useState('');
+  const [eoColor, setEoColor] = useState('');
+  const [eoDetailTab, setEoDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
+  const [eoCopied, setEoCopied] = useState(false);
+  const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
+  const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
+  const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
+  const [eoNow, setEoNow] = useState(() => Date.now());
+  const [eoWish, setEoWish] = useState<string[]>([]);
+  // Reset the detail selectors whenever a different product is expanded.
+  useEffect(() => {
+    setEoQty(1);
+    setEoSize('');
+    setEoColor('');
+    setEoThumbIdx(0);
+    setEoDetailTab('desc');
+  }, [expandedId]);
+ // Countdown ticker (only while a countdown template is previewed).
+  useEffect(() => {
+    if (!isEasyOrders || !(eo.countdown ?? false)) return;
+  const t = setInterval(() => setEoNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [isEasyOrders, eo.countdown]);
+  const eoHeroSlides = config.products.slice(0, 3);
+  const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
+  const eoAddQty = (p: CustomProduct, qty: number) => {
+    for (let i = 0; i < qty; i++) onAddToCart(p);
+  };
+  const categories = [t('studio.026'), ...config.categories.filter((c) => c !== t('studio.026'))];
   const filtered =
-    selectedCategory === 'الكل'
+    selectedCategory === t('studio.026')
       ? config.products
       : config.products.filter((p) => p.category === selectedCategory);
   const discounted = config.products.filter((p) => p.originalPrice && p.originalPrice > p.price);
@@ -307,6 +379,21 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const page: 'home' | 'offers' | 'products' | 'about' =
     screen === 'offers' || screen === 'products' || screen === 'about' ? screen : 'home';
   const gridList = page === 'offers' ? discounted : filtered;
+  const eoSortedGrid = isEasyOrders && (eo.sortable ?? false) && eoSort !== 'featured'
+    ? [...gridList].sort((a, b) => (eoSort === 'low' ? a.price - b.price : b.price - a.price))
+    : gridList;
+  // Countdown (real target from config.offerEndsAt; hidden when unset).
+  const eoOfferEnd = config.offerEndsAt ? new Date(config.offerEndsAt).getTime() : 0;
+  const eoCountdownMs = eoOfferEnd > 0 ? eoOfferEnd - eoNow : 0;
+  const eoCountdownParts = (() => {
+  const ms = Math.max(0, eoCountdownMs);
+    return {
+      days: Math.floor(ms / 86400000),
+      hours: Math.floor((ms / 3600000) % 24),
+      mins: Math.floor((ms / 60000) % 60),
+      secs: Math.floor((ms / 1000) % 60),
+    };
+  })();
   const showGrid = page !== 'about' && (page !== 'home' || config.sections.bestSellers);
   const rated = config.products.filter((p) => p.rating);
   const avgRating = rated.length
@@ -315,9 +402,11 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const totalReviews = rated.reduce((s, p) => s + (p.reviewsCount || 0), 0);
   const waDigits = config.whatsappNumber.replace(/\D/g, '').replace(/^0/, '20');
   const waText = encodeURIComponent(
-    `أهلاً ${config.storeName}! عايز أطلب:\n${cart
-      .map((i) => `- ${i.name} × ${i.quantity} = ${fmt(i.price * i.quantity)}`)
-      .join('\n')}\nالإجمالي: ${fmt(cartTotal)}`,
+    t('studio.170', {
+      store: config.storeName,
+      items: cart.map((i) => `- ${i.name} × ${i.quantity} = ${fmt(i.price * i.quantity)}`).join('\n'),
+      total: fmt(cartTotal),
+    }),
   );
 
   const scrollToProducts = () => {
@@ -328,21 +417,91 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     <div
       dir="rtl"
       style={{ fontFamily, '--acc': config.accentColor, color: meta.textColor } as React.CSSProperties}
-      className="min-h-full"
-    >
-      {/* Store header */}
-      <div
-        className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 border-b-2 border-black/10"
-        style={{ backgroundColor: meta.cardBg }}
-      >
+ className="min-h-full"
+ >
+ {isEasyOrders && (eo.announcement ?? 'none') === 'marquee' && eo.marqueeText && (
+ <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc)', color: eo.marqueeFg ?? '#FFFFFF' }}>
+ <div className="eo-marquee-track">
+ <span className="whitespace-nowrap px-2">{eo.marqueeText}</span>
+ <span className="whitespace-nowrap px-2" aria-hidden="true">{eo.marqueeText}</span>
+ </div>
+ </div>
+ )}
+ {/* Store header */}
+ {isEasyOrders && eoHeaderKind === 'pill' ? (
+ <div className="sticky top-0 z-10 px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+ <div className="flex items-center gap-2 rounded-full border-2 border-black/15 bg-white text-slate-900 shadow-sm px-3 py-1.5">
+ <p className="font-black text-sm truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
+ {config.storeName}
+ </p>
+ <span className="flex-1" />
+ <button
+ type="button"
+ onClick={() => { playClick(); onScreenChange('cart'); }}
+ className="relative p-1.5 rounded-full hover:bg-slate-100 shrink-0"
+ aria-label={t('studio.027')}
+ >
+ <ShoppingBag className="w-4 h-4" />
+ {cartCount > 0 && (
+ <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+ {cartCount}
+ </span>
+ )}
+ </button>
+ </div>
+ </div>
+ ) : isEasyOrders && eoHeaderKind === 'centered' ? (
+        <div
+          className="sticky top-0 z-10 px-3 py-2 border-b-2 border-black/10"
+          style={{ backgroundColor: meta.cardBg }}
+        >
+          <div className="flex items-center gap-2">
+            <span className="flex-1" />
+            <div className="text-center min-w-0">
+              <p className="font-black text-base leading-tight truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
+                {config.storeName}
+              </p>
+ {eo.headerTagline ? (
+ <p className="text-[9px] font-bold tracking-[0.3em] opacity-50">{eo.headerTagline}</p>
+ ) : null}
+ {(eo.headerPhone ?? false) && config.whatsappNumber ? (
+ <p className="text-[11px] font-bold opacity-70" dir="ltr">{config.whatsappNumber}</p>
+ ) : null}
+ </div>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                onScreenChange('cart');
+              }}
+              className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
+              title={t('studio.027')}
+              aria-label={t('studio.027')}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+            <span className="flex-1" />
+          </div>
+        </div>
+      ) : (
+        <div
+          className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 border-b-2 border-black/10"
+          style={{ backgroundColor: meta.cardBg }}
+        >
+
         {config.images?.logo ? (
-          <img src={config.images.logo} alt="شعار المتجر" className="w-9 h-9 rounded-full border-2 border-black/20 object-cover shrink-0" />
+          <img src={config.images.logo} alt={t('studio.028')} className="w-9 h-9 rounded-full border-2 border-black/20 object-cover shrink-0" />
         ) : (
           <span
             className="w-9 h-9 rounded-full text-white text-sm font-black flex items-center justify-center shrink-0"
             style={{ backgroundColor: 'var(--acc)' }}
           >
-            {config.storeName.trim().charAt(0) || 'م'}
+            {config.storeName.trim().charAt(0) || t('studio.029')}
           </span>
         )}
         <div className="flex-1 min-w-0">
@@ -356,8 +515,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             onScreenChange('cart');
           }}
           className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
-          title="سلة التسوق"
-          aria-label="سلة التسوق"
+          title={t('studio.027')}
+          aria-label={t('studio.027')}
         >
           <ShoppingBag className="w-4 h-4" />
           {cartCount > 0 && (
@@ -366,16 +525,17 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </span>
           )}
         </button>
-      </div>
+        </div>
+      )}
 
       {/* Store pages tabs — same 4 pages as the bought live store */}
       {screen !== 'cart' && (
         <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
           {([
-            ['home', 'الرئيسية'],
-            ['offers', 'العروض'],
-            ['products', 'المنتجات'],
-            ['about', 'عن المتجر'],
+            ['home', t('hero.003')],
+            ['offers', t('studio.030')],
+            ['products', t('studio.031')],
+            ['about', t('studio.032')],
           ] as const).map(([p, label]) => (
             <button
               key={p}
@@ -392,6 +552,27 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               {label}
             </button>
           ))}
+ </div>
+ )}
+
+ {screen !== 'cart' && isEasyOrders && (eo.navRow ?? false) && (
+ <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+ <button
+ type="button"
+ onClick={() => { playClick(); onScreenChange('home'); }}
+ className="shrink-0 px-3 py-1.5 rounded-full text-xs font-black border-2 border-black/30 hover:border-black"
+ >{t('hero.003')}</button>
+ {config.categories.filter((c) => c !== t('studio.026')).map((c) => (
+ <button
+ key={c}
+ type="button"
+ onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
+ className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'text-white' : 'border-2 border-black/30 hover:border-black'}`}
+ style={selectedCategory === c ? { backgroundColor: 'var(--acc)' } : { backgroundColor: meta.cardBg }}
+ >
+ {c}
+ </button>
+ ))}
         </div>
       )}
 
@@ -406,12 +587,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             }}
             className="text-xs font-black flex items-center gap-1 hover:text-[#D9722B]"
           >
-            <ArrowRight className="w-4 h-4" />
-            متابعة التصفح
-          </button>
-          <h3 className="font-black text-base">سلة التسوق</h3>
+            <ArrowRight className="w-4 h-4" />{t('studio.123')}</button>
+          <h3 className="font-black text-base">{t('studio.027')}</h3>
           {cart.length === 0 ? (
-            <p className="text-sm font-bold opacity-60 py-6 text-center">السلة فارغة — أضف منتجات من المتجر.</p>
+            <p className="text-sm font-bold opacity-60 py-6 text-center">{t('studio.124')}</p>
           ) : (
             <>
               <div className="space-y-2">
@@ -431,7 +610,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                         type="button"
                         onClick={() => onUpdateQty(item.id, -1)}
                         className="w-6 h-6 rounded-lg border-2 border-black/40 font-black flex items-center justify-center"
-                        aria-label="تقليل الكمية"
+                        aria-label={t('studio.033')}
                       >
                         <Minus className="w-3 h-3" />
                       </button>
@@ -440,7 +619,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                         type="button"
                         onClick={() => onUpdateQty(item.id, 1)}
                         className="w-6 h-6 rounded-lg border-2 border-black/40 font-black flex items-center justify-center"
-                        aria-label="زيادة الكمية"
+                        aria-label={t('studio.034')}
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -448,7 +627,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                         type="button"
                         onClick={() => onRemoveFromCart(item.id)}
                         className="w-6 h-6 rounded-lg border-2 border-red-300 text-red-500 flex items-center justify-center"
-                        aria-label="حذف من السلة"
+                        aria-label={t('studio.035')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -460,9 +639,24 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 className="flex items-center justify-between rounded-xl border-2 border-black px-3 py-2"
                 style={{ backgroundColor: meta.cardBg }}
               >
-                <span className="text-sm font-black">الإجمالي</span>
+                <span className="text-sm font-black">{t('studio.125')}</span>
                 <span className="text-base font-black">{fmt(cartTotal)}</span>
               </div>
+ {isEasyOrders && (eo.freeShippingThreshold ?? 0) > 0 && (
+ <div className="rounded-xl border-2 border-black/15 p-3 space-y-1.5" style={{ backgroundColor: meta.cardBg }}>
+ <p className="text-[11px] font-black">
+ {cartTotal >= (eo.freeShippingThreshold ?? 0)
+ ? t('studio.036')
+ : t('studio.171', { amount: fmt((eo.freeShippingThreshold ?? 0) - cartTotal) })}
+ </p>
+ <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+ <div
+ className="h-full rounded-full transition-all"
+ style={{ width: `${Math.min(100, (cartTotal / (eo.freeShippingThreshold ?? 1)) * 100)}%`, backgroundColor: 'var(--acc)' }}
+ />
+ </div>
+ </div>
+ )}
               {waDigits ? (
                 <a
                   href={`https://wa.me/${waDigits}?text=${waText}`}
@@ -470,20 +664,90 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   rel="noreferrer"
                   className="block text-center py-2.5 rounded-xl text-white text-sm font-black"
                   style={{ backgroundColor: 'var(--acc)' }}
-                >
-                  إتمام الطلب عبر واتساب
-                </a>
+                >{t('studio.126')}</a>
               ) : null}
-              <p className="text-[11px] font-bold opacity-60 text-center">
-                هذه معاينة — الطلب يصل واتساب المتجر مباشرة بعد النشر.
-              </p>
+              <p className="text-[11px] font-bold opacity-60 text-center">{t('studio.127')}</p>
             </>
           )}
         </div>
       ) : (
         /* ------------------------------ Home screen ------------------------------ */
         <div style={{ backgroundColor: meta.bgPage }} className="pb-4">
-          {page === 'home' && config.sections.heroBanner && (
+          {page === 'home' && isEasyOrders && eoHeroKind === 'collectionCard' && config.sections.heroBanner && (
+            <div className="px-4 pt-4 space-y-3">
+              <p className="text-center text-[11px] font-bold opacity-60 leading-relaxed">
+                {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
+              </p>
+              <div className="rounded-3xl bg-[#F5F0EB] px-4 py-6 text-center space-y-2">
+                <p className="font-black text-xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                  {config.storeName}
+                </p>
+                {eo.headerTagline ? (
+                  <p className="text-[9px] font-bold tracking-[0.3em] opacity-60">{eo.headerTagline}</p>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={scrollToProducts}
+                  className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-950 text-white font-black text-xs"
+                >
+                  <span>{eo.heroCollectionLabel ?? t('studio.037')}</span>
+                  <ArrowRight className="w-3.5 h-3.5 -scale-x-100" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {page === 'home' && isEasyOrders && eoHeroKind === 'slider' && eoHeroSlide && config.sections.heroBanner && (
+            <div className="px-3 pt-3">
+              <div className="relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
+                <img src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className="w-full aspect-[4/3] object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                <button
+                  type="button"
+                  disabled={eoHeroIdx <= 0}
+                  onClick={() => setEoHeroIdx((i) => Math.max(0, i - 1))}
+                  className="absolute top-1/2 -translate-y-1/2 right-2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
+                  aria-label={t('studio.038')}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={eoHeroIdx >= eoHeroSlides.length - 1}
+                  onClick={() => setEoHeroIdx((i) => Math.min(eoHeroSlides.length - 1, i + 1))}
+                  className="absolute top-1/2 -translate-y-1/2 left-2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
+                  aria-label={t('studio.039')}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+                  {eoHeroSlides.map((sl, i) => (
+                    <button
+                      key={sl.id}
+                      type="button"
+                      onClick={() => setEoHeroIdx(i)}
+                      aria-label={t('studio.172', { n: i + 1 })}
+                      className={`w-2 h-2 rounded-full ${i === Math.min(eoHeroIdx, eoHeroSlides.length - 1) ? 'bg-white' : 'bg-white/50'}`}
+                    />
+                  ))}
+                </div>
+                <div className="absolute bottom-0 right-0 left-0 p-3 text-white space-y-1.5">
+                  <h2 className="text-lg font-black leading-tight">{config.tagline}</h2>
+                  <p className="text-[11px] font-bold opacity-80">{eoHeroSlide.name} — {fmt(eoHeroSlide.price)}</p>
+                  <button
+                    type="button"
+                    onClick={() => onExpand(eoHeroSlide.id)}
+                    className="inline-flex px-4 py-2 rounded-full text-white text-xs font-black"
+                    style={{ backgroundColor: 'var(--acc)' }}
+                  >
+                    {eoBuyLabel}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {page === 'home' && !isEasyOrders && config.sections.heroBanner && (
             <>
               {meta.heroStyle === 'split' ? (
                 <div className="flex items-stretch" style={{ backgroundColor: meta.cardBg }}>
@@ -495,9 +759,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       onClick={scrollToProducts}
                       className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black self-start"
                       style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      تسوّق الآن
-                    </button>
+                    >{t('studio.128')}</button>
                   </div>
                   <img
                     src={config.images?.hero || meta.previewImage}
@@ -515,15 +777,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       onClick={scrollToProducts}
                       className="mt-3 px-5 py-2 rounded-full text-white text-xs font-black"
                       style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      تسوّق الآن
-                    </button>
+                    >{t('studio.128')}</button>
                   </div>
                 </div>
               ) : meta.heroStyle === 'banner' ? (
                 <div>
                   <div className="px-4 py-3 text-center text-white" style={{ backgroundColor: 'var(--acc)' }}>
-                    <p className="text-sm font-black">🔥 {config.tagline}</p>
+                    <p className="text-sm font-black"><Flame className="w-4 h-4 inline text-[#D9722B]" /> {config.tagline}</p>
                     <p className="text-xs font-bold opacity-90">{config.storeName}</p>
                   </div>
                   <img
@@ -548,9 +808,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     onClick={scrollToProducts}
                     className="mt-3 px-4 py-1.5 rounded-full text-white text-xs font-black"
                     style={{ backgroundColor: 'var(--acc)' }}
-                  >
-                    تسوّق الآن
-                  </button>
+                  >{t('studio.128')}</button>
                 </div>
               ) : meta.heroStyle === 'playful' ? (
                 <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
@@ -569,9 +827,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       onClick={scrollToProducts}
                       className="px-4 py-1.5 rounded-full text-white text-xs font-black"
                       style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      تسوّق الآن
-                    </button>
+                    >{t('studio.128')}</button>
                   </div>
                 </div>
               ) : meta.heroStyle === 'full-bleed' ? (
@@ -590,9 +846,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       onClick={scrollToProducts}
                       className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black"
                       style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      تسوّق الآن
-                    </button>
+                    >{t('studio.128')}</button>
                   </div>
                 </div>
               ) : (
@@ -611,9 +865,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       onClick={scrollToProducts}
                       className="mt-2 px-4 py-1.5 rounded-full text-white text-xs font-black"
                       style={{ backgroundColor: 'var(--acc)' }}
-                    >
-                      تسوّق الآن
-                    </button>
+                    >{t('studio.128')}</button>
                   </div>
                 </div>
               )}
@@ -649,17 +901,100 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
+ {page === 'home' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
+ <div className="px-3 pt-3">
+ <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : 'grid grid-cols-3 gap-2'}>
+ {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
+ const img = config.products.find((p) => p.category === c)?.imageUrl;
+ return eo.categoryTiles === 'circles' ? (
+ <button
+ key={c}
+ type="button"
+ onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
+ className="shrink-0 flex flex-col items-center gap-1"
+ >
+ <span className="w-16 h-16 rounded-full overflow-hidden border-2 border-black/10 bg-slate-100 block">
+ {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+ </span>
+ <span className="text-[11px] font-black">{c}</span>
+ </button>
+ ) : (
+ <button
+ key={c}
+ type="button"
+ onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
+ className="relative rounded-2xl overflow-hidden aspect-[4/3]"
+ >
+ {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+ <span className="absolute inset-0 bg-black/40 flex items-end p-2">
+ <span className="text-white font-black text-xs">{c}</span>
+ </span>
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ )}
+
+ {page === 'home' && isEasyOrders && (eo.countdown ?? false) && config.offerEndsAt && (
+ <div className="px-3 pt-3">
+ <div className="rounded-2xl p-4 text-center space-y-2 text-white" style={{ backgroundColor: 'var(--acc)' }}>
+ <p className="font-black text-sm">{eo.countdownTitle ?? t('studio.040')}</p>
+ {eoCountdownMs > 0 ? (
+ <div className="flex items-center justify-center gap-1.5" dir="ltr">
+ {[
+ [eoCountdownParts.days, t('studio.041')],
+ [eoCountdownParts.hours, t('studio.042')],
+ [eoCountdownParts.mins, t('studio.043')],
+ [eoCountdownParts.secs, t('studio.044')],
+ ].map(([v, label]) => (
+ <span key={label as string} className="min-w-12 rounded-xl bg-white/15 px-1.5 py-1.5">
+ <span className="block font-mono font-black text-base">{String(v).padStart(2, '0')}</span>
+ <span className="block text-[9px] font-bold opacity-80">{label as string}</span>
+ </span>
+ ))}
+ </div>
+ ) : (
+ <p className="font-black text-xs">{t('studio.129')}</p>
+ )}
+ <button type="button" onClick={scrollToProducts} className="px-4 py-1.5 rounded-full bg-white font-black text-xs" style={{ color: 'var(--acc)' }}>{t('studio.130')}</button>
+ </div>
+ </div>
+ )}
+
           {showGrid && (
             <div id={`${idPrefix}-products`} className="px-3 pt-1">
-              <h3 className="font-black text-sm mb-2">{page === 'offers' ? 'العروض والخصومات' : page === 'products' ? 'كل المنتجات' : 'منتجات المتجر'}</h3>
+ <div className="flex items-center justify-between gap-2 mb-2">
+ <h3 className="font-black text-sm">{page === 'offers' ? t('studio.045') : page === 'products' ? t('studio.046') : t('studio.047')}</h3>
+ {isEasyOrders && (eo.sortable ?? false) && (
+ <select
+ value={eoSort}
+ onChange={(e) => setEoSort(e.target.value as 'featured' | 'low' | 'high')}
+ className="px-2 py-1 rounded-full border border-black/20 bg-white text-slate-900 text-[11px] font-black outline-none"
+ aria-label={t('studio.048')}
+ >
+ <option value="featured">{t('studio.131')}</option>
+ <option value="low">{t('studio.132')}</option>
+ <option value="high">{t('studio.133')}</option>
+ </select>
+ )}
+ </div>
               {gridList.length === 0 ? (
                 <p className="text-sm font-bold opacity-60 py-6 text-center">
-                  {page === 'offers' ? 'لا توجد عروض حالياً — أضف سعراً قديماً لأي منتج لتظهر عروضه هنا.' : 'لا توجد منتجات في هذا القسم بعد.'}
+                  {page === 'offers' ? t('studio.049') : t('studio.050')}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  {gridList.map((p) => {
-                    const expanded = expandedId === p.id;
+ {eoSortedGrid.map((p) => {
+ const expanded = expandedId === p.id;
+ const discount = p.originalPrice && p.originalPrice > p.price
+ ? Math.round((1 - p.price / p.originalPrice) * 100)
+ : 0;
+ const eoExpandedIdx = gridList.findIndex((x) => x.id === p.id);
+ const eoExpandedPrev = eoExpandedIdx > 0 ? gridList[eoExpandedIdx - 1] : null;
+ const eoExpandedNext = eoExpandedIdx >= 0 && eoExpandedIdx < gridList.length - 1 ? gridList[eoExpandedIdx + 1] : null;
+ const eoSameCategory = config.products.filter((x) => x.id !== p.id && x.category === p.category);
+ const eoSimilarList = (eoSameCategory.length ? eoSameCategory : config.products.filter((x) => x.id !== p.id)).slice(0, 4);
                     const cardCls =
                       meta.cardStyle === 'minimal'
                         ? 'overflow-hidden'
@@ -677,7 +1012,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     return (
                       <article
                         key={p.id}
-                        className={cardCls}
+                        className={`${cardCls} relative`}
                         style={{ backgroundColor: meta.cardBg }}
                       >
                         <button
@@ -685,7 +1020,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                           onClick={() => onExpand(expanded ? null : p.id)}
                           className="block w-full text-right"
                         >
-                          <img src={p.imageUrl} alt={p.name} className={imgCls} />
+                          <img src={p.imageUrl} alt={p.name} className={imgCls} style={expanded && isEasyOrders ? { objectPosition: EO_GALLERY_POSITIONS[eoThumbIdx] } : undefined} />
                           <div className="p-2">
                             {p.badge && (
                               <span
@@ -698,8 +1033,15 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">
                               {p.name}
                             </p>
+                            {isEasyOrders && (eo.cardColorDots ?? false) && p.colors && p.colors.length > 0 && (
+                              <span className="flex gap-1 mt-1">
+                                {p.colors.slice(0, 4).map((c) => (
+                                  <span key={c.name} title={c.name} className="w-3 h-3 rounded-full border border-black/20 inline-block" style={{ backgroundColor: c.hex }} />
+                                ))}
+                              </span>
+                            )}
                             <p className="text-sm font-black mt-1">
-                              {fmt(p.price)}
+                              <span style={isEasyOrders && discount > 0 ? { color: '#DC2626' } : undefined}>{fmt(p.price)}</span>
                               {p.originalPrice && p.originalPrice > p.price && (
                                 <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">
                                   {fmt(p.originalPrice)}
@@ -715,19 +1057,284 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             ) : null}
                           </div>
                         </button>
-                        {expanded && p.description && (
-                          <p className="px-2 pb-1 text-[11px] font-bold opacity-70 leading-relaxed">{p.description}</p>
+                        {isEasyOrders && discount > 0 && (
+                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black">
+                            {t('studio.173', { pct: discount })}
+                          </span>
                         )}
-                        <div className="px-2 pb-2">
+                        {isEasyOrders && (eo.wishlist ?? false) && (
                           <button
                             type="button"
-                            onClick={() => onAddToCart(p)}
-                            className="w-full py-2 rounded-xl text-white text-xs font-black flex items-center justify-center gap-1"
-                            style={{ backgroundColor: 'var(--acc)' }}
+                            onClick={() => setEoWish((prev) => (prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]))}
+                            className="absolute top-2 left-2 p-1.5 rounded-full bg-white/90 text-slate-900 shadow"
+                            aria-label={t('studio.051')}
                           >
-                            <Plus className="w-3.5 h-3.5" />
-                            أضف للسلة
+                            <Heart className={`w-3.5 h-3.5 ${eoWish.includes(p.id) ? 'fill-red-500 text-red-500' : ''}`} />
                           </button>
+                        )}
+                        {expanded && isEasyOrders ? (
+                          <div className="px-2 pb-2 space-y-2">
+                            {eo.galleryThumbs && (
+                              <div className="flex gap-1.5 pt-1">
+                                {EO_GALLERY_POSITIONS.map((pos, i) => (
+                                  <button
+                                    key={pos}
+                                    type="button"
+                                    onClick={() => setEoThumbIdx(i)}
+                                    className={`w-10 h-10 rounded-lg overflow-hidden border-2 ${eoThumbIdx === i ? 'border-black' : 'border-black/20'}`}
+                                    aria-label={t('studio.174', { n: i + 1 })}
+                                  >
+                                    <img src={p.imageUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: pos }} />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {p.colors && p.colors.length > 0 && (
+                              <div className="flex gap-1.5 flex-wrap">
+                                {p.colors.map((c) => (
+                                  <button
+                                    key={c.name}
+                                    type="button"
+                                    onClick={() => setEoColor(c.name)}
+                                    title={c.name}
+                                    className={`w-7 h-7 border-2 ${eoColor === c.name ? 'border-black' : 'border-black/20'}`}
+                                    style={{ backgroundColor: c.hex }}
+                                    aria-label={c.name}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                            {p.sizes && p.sizes.length > 0 && (
+                              <div className="flex gap-1.5 flex-wrap">
+                                {p.sizes.map((sz) => (
+                                  <button
+                                    key={sz}
+                                    type="button"
+                                    onClick={() => setEoSize(sz)}
+                                    className={`px-2 py-1 rounded-full border text-[11px] font-black ${eoSize === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-black/30'}`}
+                                  >
+                                    {sz}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <span className="flex items-center border-2 border-black/30 rounded-full shrink-0">
+                                <button type="button" onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-7 h-7 font-black" aria-label={t('studio.033')}>−</button>
+                                <span className="w-6 text-center text-sm font-black">{eoQty}</span>
+                                <button type="button" onClick={() => setEoQty((q) => q + 1)} className="w-7 h-7 font-black" aria-label={t('studio.034')}>+</button>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => eoAddQty(p, eoQty)}
+                                className="flex-1 py-2 rounded-xl text-white text-xs font-black"
+                                style={{ backgroundColor: 'var(--acc)' }}
+                              >{t('studio.072')}</button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => { eoAddQty(p, eoQty); onScreenChange('cart'); }}
+                              className="w-full py-2.5 rounded-xl bg-slate-950 text-white text-xs font-black"
+                            >
+                              {eoBuyLabel}
+                            </button>
+                            {eo.detailSections === 'tabs' ? (
+                              <>
+                                <div className="flex gap-1 overflow-x-auto">
+                                  {([
+                                    ['desc', t('studio.052')],
+                                    ['shipping', t('studio.053')],
+                                    ['returns', t('studio.054')],
+                                    ['cod', t('studio.055')],
+                                  ] as const).map(([key, label]) => (
+                                    <button
+                                      key={key}
+                                      type="button"
+                                      onClick={() => setEoDetailTab(key)}
+                                      className={`shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-black ${eoDetailTab === key ? 'text-white' : 'border border-black/20'}`}
+                                      style={eoDetailTab === key ? { backgroundColor: 'var(--acc)' } : undefined}
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                                <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+                                  {eoDetailTab === 'desc'
+                                    ? (p.description || t('studio.056'))
+                                    : eoDetailTab === 'shipping'
+                                      ? t('studio.057')
+                                      : eoDetailTab === 'returns'
+                                        ? t('studio.058')
+                                        : t('studio.059')}
+                                </p>
+                              </>
+                            ) : eo.detailSections === 'accordions' ? (
+                              <div className="space-y-1.5">
+                                {([
+                                  [t('studio.052'), p.description || t('studio.056')],
+                                  [t('studio.053'), t('studio.057')],
+                                  [t('studio.054'), t('studio.058')],
+                                  [t('studio.055'), t('studio.059')],
+                                ] as const).map(([label, body]) => (
+                                  <div key={label} className="rounded-xl border border-black/15 overflow-hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEoFaqOpen(eoFaqOpen === `detail-${label}` ? null : `detail-${label}`)}
+                                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black"
+                                    >
+                                      <span>{label}</span>
+                                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${eoFaqOpen === `detail-${label}` ? 'rotate-180' : ''}`} />
+                                    </button>
+                                    {eoFaqOpen === `detail-${label}` && (
+                                      <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{body}</p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="rounded-xl border border-black/15 overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => setEoDescOpen((v) => !v)}
+                                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black"
+                                >
+                                  <span>{t('studio.052')}</span>
+                                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${eoDescOpen ? 'rotate-180' : ''}`} />
+                                </button>
+                                {eoDescOpen && (
+                                  <div className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed space-y-1.5">
+                                    <p>{p.description || t('studio.056')}</p>
+                                    {p.colors && p.colors.length > 0 && (
+                                      <p>{t('studio.175')} {p.colors.map((c) => c.name).join(t('studio.060'))}</p>
+                                    )}
+                                    <p className="font-black" style={{ color: 'var(--acc)' }}>{t('studio.134')}</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {eo.specRows && p.features && p.features.length > 0 && (
+                              <div className="rounded-xl border border-black/15 divide-y divide-black/5 overflow-hidden">
+                                {([
+                                  [t('studio.061'), t('studio.062')],
+                                  [t('studio.063'), t('studio.064')],
+                                  [t('studio.065'), 'UV400'],
+                                  [t('studio.066'), t('studio.067')],
+                                ] as const).map(([label, value]) => (
+                                  <div key={label} className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
+                                    <span className="font-black">{label}</span>
+                                    <span className="opacity-70 text-right">{value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {eo.sizeGuide && (
+                              <div className="rounded-xl border border-black/15 overflow-hidden">
+                                <p className="px-3 py-2 text-xs font-black border-b border-black/10">{t('studio.135')}</p>
+                                <table className="w-full text-[10px] font-bold text-center">
+                                  <thead>
+                                    <tr className="bg-black/5">
+                                      <th className="py-1.5 px-1">{t('studio.136')}</th>
+                                      {eo.sizeGuide.columns.map((c) => (
+                                        <th key={c} className="py-1.5 px-1">{c}</th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {eo.sizeGuide.rows.map((r) => (
+                                      <tr key={r.size} className="border-t border-black/5">
+                                        <td className="py-1.5 px-1">{r.size}</td>
+                                        {r.values.map((v, i) => (
+                                          <td key={i} className="py-1.5 px-1">{v}</td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                                <p className="px-3 py-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.176')} {eo.sizeGuide.fabric}</p>
+                                <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.177')} {eo.sizeGuide.fit}</p>
+                                <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.178')} {eo.sizeGuide.choose}</p>
+                              </div>
+                            )}
+                            {p.features && p.features.length > 0 && (
+                              <ul className="space-y-1">
+                                {p.features.map((f) => (
+                                  <li key={f} className="flex items-start gap-1.5 text-[11px] font-bold leading-relaxed">
+                                    <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'var(--acc)' }} />
+                                    <span>{f}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {eo.share && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (navigator.clipboard) navigator.clipboard.writeText(`https://sketchorder.vercel.app/#/store/${meta.id}`).catch(() => {});
+                                  setEoCopied(true);
+                                  setTimeout(() => setEoCopied(false), 2000);
+                                }}
+                                className="text-[11px] font-black flex items-center gap-1 opacity-70"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
+                                {eoCopied ? t('studio.068') : t('studio.069')}
+                              </button>
+                            )}
+                            <div className="flex items-center justify-between pt-1">
+                              <button
+                                type="button"
+                                disabled={!eoExpandedPrev}
+                                onClick={() => { if (eoExpandedPrev) onExpand(eoExpandedPrev.id); }}
+                                className="p-1.5 rounded-full border border-black/20 disabled:opacity-30"
+                                aria-label={t('studio.070')}
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                              <span className="text-[11px] font-black opacity-60">{t('studio.137')}</span>
+                              <button
+                                type="button"
+                                disabled={!eoExpandedNext}
+                                onClick={() => { if (eoExpandedNext) onExpand(eoExpandedNext.id); }}
+                                className="p-1.5 rounded-full border border-black/20 disabled:opacity-30"
+                                aria-label={t('studio.071')}
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                              </button>
+                            </div>
+                            {eoSimilarList.length > 0 && (
+                              <div className={eo.similarStyle === 'grid' ? 'grid grid-cols-2 gap-2' : 'flex gap-2 overflow-x-auto pb-1'}>
+                                {eoSimilarList.map((x) => (
+                                  <button key={x.id} type="button" onClick={() => onExpand(x.id)} className="shrink-0 w-20 text-right">
+                                    <img src={x.imageUrl} alt={x.name} className="w-20 h-20 rounded-xl object-cover" />
+                                    <span className="block text-[10px] font-black truncate mt-1">{x.name}</span>
+                                    <span className="block text-[10px] font-black" style={{ color: 'var(--acc)' }}>{fmt(x.price)}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : expanded && p.description ? (
+                          <p className="px-2 pb-1 text-[11px] font-bold opacity-70 leading-relaxed">{p.description}</p>
+                        ) : null}
+                        <div className="px-2 pb-2">
+                          {isEasyOrders && (eo.cardQuickAdd ?? 'bag') === 'bag' ? (
+                            <button
+                              type="button"
+                              onClick={() => onAddToCart(p)}
+                              className="ml-auto w-9 h-9 rounded-full text-white flex items-center justify-center"
+                              style={{ backgroundColor: 'var(--acc)' }}
+                              aria-label={t('studio.072')}
+                            >
+                              <ShoppingBag className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onAddToCart(p)}
+                              className="w-full py-2 rounded-xl text-white text-xs font-black flex items-center justify-center gap-1"
+                              style={{ backgroundColor: 'var(--acc)' }}
+                            >
+                              <Plus className="w-3.5 h-3.5" />{t('studio.072')}</button>
+                          )}
                         </div>
                       </article>
                     );
@@ -743,10 +1350,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               style={{ backgroundColor: meta.cardBg }}
             >
               {config.images?.banner && (
-                <img src={config.images.banner} alt="عروض المتجر" className="w-full h-20 object-cover" />
+                <img src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
               )}
               <div className="p-3">
-                <p className="font-black text-sm">🔥 عروض اليوم</p>
+                <p className="font-black text-sm"><Flame className="w-4 h-4 inline text-[#D9722B]" />{t('studio.138')}</p>
                 {discounted.length > 0 ? (
                   <div className="space-y-1.5 mt-2">
                     {discounted.map((p) => (
@@ -759,21 +1366,134 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                           className="px-1.5 py-0.5 rounded-full text-white text-[10px] font-black shrink-0"
                           style={{ backgroundColor: 'var(--acc)' }}
                         >
-                          خصم {Math.round((1 - p.price / (p.originalPrice || p.price)) * 100)}%
+                          {t('studio.173', { pct: Math.round((1 - p.price / (p.originalPrice || p.price)) * 100) })}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs font-bold opacity-60 mt-1 leading-relaxed">
-                    لا توجد عروض حالياً — أضف سعراً قديماً لأي منتج لتظهر عروضه هنا.
-                  </p>
+                  <p className="text-xs font-bold opacity-60 mt-1 leading-relaxed">{t('studio.049')}</p>
                 )}
               </div>
             </div>
           )}
 
-          {page === 'home' && config.sections.reviewsSection && (
+
+          {page === 'home' && isEasyOrders && (eo.shopTheLook ?? false) && (
+            <div className="px-3 pt-3">
+              <h3 className="font-black text-sm mb-2">{t('studio.139')}</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {config.products.slice(0, 4).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onExpand(p.id)}
+                    className="rounded-2xl overflow-hidden text-right border-2 border-black/10"
+                    style={{ backgroundColor: meta.cardBg }}
+                  >
+                    <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
+                    <span className="block px-2 py-1.5 text-[11px] font-black truncate">{p.name}</span>
+                    <span className="block px-2 pb-2 text-xs font-black" style={{ color: 'var(--acc)' }}>{fmt(p.price)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {page === 'home' && isEasyOrders && eo.benefits && eo.benefits.length > 0 && (
+            <div className="px-3 pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                {eo.benefits.map((label, i) => {
+                  const Icon = EO_BENEFIT_ICONS[i % EO_BENEFIT_ICONS.length];
+                  return (
+                    <div key={label} className="rounded-2xl border-2 border-black/10 px-2 py-3 flex flex-col items-center gap-1.5 text-center" style={{ backgroundColor: meta.cardBg }}>
+                      <Icon className="w-5 h-5" style={{ color: 'var(--acc)' }} />
+                      <span className="text-[11px] font-black">{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {page === 'home' && isEasyOrders && (eo.beforeAfter ?? false) && config.products[0] && (
+            <div className="px-3 pt-3">
+              <h3 className="font-black text-sm mb-2">{t('studio.140')}</h3>
+              <div className="relative rounded-2xl overflow-hidden aspect-[4/3] select-none">
+                <img src={config.products[0].imageUrl} alt={config.products[0].name} className="absolute inset-0 w-full h-full object-cover" />
+                <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${eoBeforeAfter}%` }}>
+                  <img src={config.products[0].imageUrl} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
+                </div>
+                <div className="absolute inset-y-0 bg-white w-1 shadow" style={{ left: `${eoBeforeAfter}%` }} />
+                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-black">{t('studio.141')}</span>
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 text-slate-900 text-[10px] font-black">{t('studio.142')}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={eoBeforeAfter}
+                  onChange={(e) => setEoBeforeAfter(Number(e.target.value))}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
+                  aria-label={t('studio.074')}
+                />
+              </div>
+            </div>
+          )}
+          {page === 'home' && isEasyOrders && (eo.reviewsSection ?? false) && rated.length > 0 && (
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 space-y-2"
+              style={{ backgroundColor: meta.cardBg }}
+            >
+              <p className="font-black text-sm flex items-center gap-1">
+                <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                {t('studio.179', { rating: avgRating.toFixed(1) })}
+              </p>
+              <p className="text-[11px] font-bold opacity-60">
+                {t('studio.180', { count: totalReviews.toLocaleString('en-US') })}
+              </p>
+              {[...rated].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 3).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onExpand(p.id)}
+                  className="w-full rounded-xl border border-black/10 px-2 py-2 flex items-center gap-2 text-right"
+                >
+                  <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover shrink-0" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xs font-black truncate">{p.name}</span>
+                    <span className="block text-[10px] font-bold opacity-60">{t('studio.182', { count: p.reviewsCount })}</span>
+                  </span>
+                  <span className="flex gap-0.5 shrink-0">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Star key={i} className={`w-3 h-3 ${i <= Math.round(p.rating || 0) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
+                    ))}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {page === 'home' && isEasyOrders && eo.faq && eo.faq.length > 0 && (
+            <div className="px-3 pt-3">
+              <h3 className="font-black text-sm mb-2">{t('studio.143')}</h3>
+              <div className="space-y-1.5">
+                {eo.faq.map((item) => (
+                  <div key={item.q} className="rounded-xl border-2 border-black/10 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
+                    <button
+                      type="button"
+                      onClick={() => setEoFaqOpen(eoFaqOpen === item.q ? null : item.q)}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black"
+                    >
+                      <span className="text-right">{item.q}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${eoFaqOpen === item.q ? 'rotate-180' : ''}`} />
+                    </button>
+                    {eoFaqOpen === item.q && (
+                      <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{item.a}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {page === 'home' && config.sections.reviewsSection && !(isEasyOrders && (eo.reviewsSection ?? false)) && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center"
               style={{ backgroundColor: meta.cardBg }}
@@ -782,14 +1502,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 <>
                   <p className="font-black text-sm flex items-center justify-center gap-1">
                     <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-                    {avgRating.toFixed(1)} — تقييم المتجر
+                    {t('studio.179', { rating: avgRating.toFixed(1) })}
                   </p>
                   <p className="text-xs font-bold opacity-60 mt-0.5">
-                    بناءً على {totalReviews.toLocaleString('en-US')} تقييم من عملاء المتجر
+                    {t('studio.181', { count: totalReviews.toLocaleString('en-US') })}
                   </p>
                 </>
               ) : (
-                <p className="text-xs font-bold opacity-60">لا توجد تقييمات بعد — ستظهر هنا تقييمات عملائك.</p>
+                <p className="text-xs font-bold opacity-60">{t('studio.144')}</p>
               )}
             </div>
           )}
@@ -799,10 +1519,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 space-y-2"
               style={{ backgroundColor: meta.cardBg }}
             >
-              <h3 className="font-black text-sm">عن {config.storeName}</h3>
+              <h3 className="font-black text-sm">{t('studio.183', { store: config.storeName })}</h3>
               <p className="text-xs font-bold opacity-80 leading-relaxed">{config.tagline}</p>
               <p className="text-xs font-bold opacity-70 leading-relaxed">
-                متجر {config.storeName} — تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.
+                {t('studio.184', { store: config.storeName })}
               </p>
               {waDigits ? (
                 <a
@@ -812,9 +1532,50 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   className="inline-block px-4 py-2 rounded-xl text-white text-xs font-black"
                   style={{ backgroundColor: 'var(--acc)' }}
                 >
-                  تواصل واتساب — {config.whatsappNumber}
+                  {t('studio.185', { number: config.whatsappNumber })}
                 </a>
               ) : null}
+            </div>
+          )}
+
+          {isEasyOrders && eoFooterKind === 'newsletter' && (
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 text-center space-y-2"
+              style={{ backgroundColor: meta.cardBg }}
+            >
+              <p className="font-black text-sm">{eo.newsletterTitle ?? t('studio.075')}</p>
+              <p className="text-[11px] font-bold opacity-70">{eo.newsletterSubtitle ?? t('studio.076')}</p>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  placeholder={t('studio.077')}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-black/20 bg-white text-slate-900 text-xs font-bold outline-none"
+                />
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded-xl text-white text-xs font-black shrink-0"
+                  style={{ backgroundColor: 'var(--acc)' }}
+                >{t('studio.145')}</button>
+              </div>
+              <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
+            </div>
+          )}
+          {isEasyOrders && eoFooterKind === 'trust' && (
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 space-y-2 text-center"
+              style={{ backgroundColor: eo.trustFooterBg ?? '#C9B8A3', color: '#1F2937' }}
+            >
+              <p className="font-black text-sm">{config.storeName}</p>
+              <p className="text-[11px] font-bold opacity-70">{t('studio.146')}</p>
+              <div className="flex items-center justify-center gap-2">
+                <span className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center">
+                  <FacebookIcon className="w-4 h-4" />
+                </span>
+                <span className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center">
+                  <InstagramIcon className="w-4 h-4" />
+                </span>
+              </div>
+              <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
             </div>
           )}
 
@@ -823,8 +1584,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center space-y-1"
             style={{ backgroundColor: meta.cardBg }}
           >
-            <p className="text-[11px] font-bold opacity-70">تواصل: {config.whatsappNumber}</p>
-            <p className="text-[11px] font-bold opacity-70">جميع الحقوق محفوظة © 2026 {config.storeName}</p>
+            <p className="text-[11px] font-bold opacity-70">{t('studio.186', { number: config.whatsappNumber })}</p>
+            <p className="text-[11px] font-bold opacity-70">{t('studio.187', { store: config.storeName })}</p>
             <p className="text-[11px] font-black opacity-80">powered by Sketch Order</p>
           </div>
         </div>
@@ -837,7 +1598,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           style={{ backgroundColor: meta.cardBg }}
         >
           <span className="flex-1 text-xs font-black">
-            {cartCount} منتج — {fmt(cartTotal)}
+            {t('studio.188', { count: cartCount, total: fmt(cartTotal) })}
           </span>
           <button
             type="button"
@@ -847,9 +1608,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             }}
             className="px-4 py-2 rounded-xl text-white text-xs font-black"
             style={{ backgroundColor: 'var(--acc)' }}
-          >
-            عرض السلة
-          </button>
+          >{t('studio.147')}</button>
         </div>
       )}
     </div>
@@ -867,6 +1626,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   initialTemplateId,
   onOpenTemplatesPage,
 }) => {
+  const { t } = useLanguage();
+  const fmt = fmtWith(t);
+
   // Draft restore: same rules as before — restore the saved draft when no
   // explicit template was requested, or when the requested template IS the
   // draft's template. A different requested template starts fresh.
@@ -934,7 +1696,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Preview interaction state
   const [cart, setCart] = useState<CartItem[]>([]);
   const [screen, setScreen] = useState<PreviewScreen>('home');
-  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
+  const [selectedCategory, setSelectedCategory] = useState<string>(t('studio.026'));
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Collapsible panel
@@ -1008,7 +1770,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     const scheme = getColorScheme(id);
     setSelectedSchemeId(scheme ? scheme.id : null);
     // The scheme id is stamped into the config itself (next to the accent)
-    // so it survives the whole path: draft → order → approval → live store.
+    // so it survives the whole path: draft -> order -> approval -> live store.
     setStoreConfig((p) => ({
       ...p,
       accentColor: scheme ? scheme.accent : meta.accentColor,
@@ -1030,7 +1792,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setStoreConfig(next);
     setFontTouched(false);
     setCart([]);
-    setSelectedCategory('الكل');
+    setSelectedCategory(t('studio.026'));
     setScreen('home');
     setExpandedId(null);
     setLivePreview(false);
@@ -1044,7 +1806,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }));
   };
 
-  const activeSectionsCount = SECTION_DEFS.filter((s) => storeConfig.sections[s.key]).length;
+  const activeSectionsCount = getSectionDefs(t).filter((s) => storeConfig.sections[s.key]).length;
 
   const setImages = (patch: Partial<NonNullable<CustomStoreConfig['images']>>) => {
     setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), ...patch } }));
@@ -1105,18 +1867,18 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     e.preventDefault();
     const price = Number(formPrice);
     if (!formName.trim()) {
-      setFormError('اكتب اسم المنتج');
+      setFormError(t('studio.078'));
       return;
     }
     if (!price || price <= 0) {
-      setFormError('اكتب سعر صحيح أكبر من صفر');
+      setFormError(t('studio.079'));
       return;
     }
     const original = Number(formOriginalPrice);
     // Old price is stored ONLY when the merchant enters one that is higher
     // than the price — never invented.
     const originalPrice = formOriginalPrice.trim() && original > price ? original : undefined;
-    const category = formCategory || storeConfig.categories[0] || 'الكل';
+    const category = formCategory || storeConfig.categories[0] || t('studio.026');
     const imageUrl = formImageUrl.trim() || meta.previewImage;
 
     if (editingId) {
@@ -1146,7 +1908,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const deleteProduct = (id: string) => {
     playClick();
-    // Tombstone the id so a Studio ⇄ portal merge never resurrects a
+    // Tombstone the id so a Studio <-> portal merge never resurrects a
     // product deleted here (see mergeStoreConfigs in storePersistence.ts).
     setStoreConfig((prev) => ({
       ...prev,
@@ -1178,11 +1940,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const dark = studioDark;
   const chromeCls = dark
-    ? 'bg-[#0F172A] text-white border-zinc-700'
+    ? 'bg-[#111111] text-white border-zinc-700'
     : 'bg-[#FAF8F5] text-[#0F0F0F]';
 
   const topBtn =
-    'shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-black/60 bg-white text-[#0F0F0F] text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap';
+    'shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-black/60 bg-white text-[#0F0F0F] text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap sketch-shadow-sm';
 
   return (
     <div
@@ -1200,7 +1962,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       {/* ------------------------------ Top bar ------------------------------ */}
       <header
         className={`sticky top-0 z-30 border-b-2 ${
-          dark ? 'bg-[#0F172A]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
+          dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
         <div className="flex items-center gap-2 px-3 py-2 overflow-x-auto">
@@ -1211,22 +1973,22 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               onBackToHome();
             }}
             className={topBtn}
-            title="الرجوع للرئيسية"
+            title={t('studio.080')}
           >
             <ArrowRight className="w-4 h-4" />
-            <span>الرئيسية</span>
+            <span>{t('hero.003')}</span>
           </button>
 
           <select
             value={selectedTemplateId}
             onChange={(e) => handleSelectTemplate(e.target.value as TemplateId)}
             className={`${topBtn} max-w-44 cursor-pointer`}
-            title="اختيار القالب"
-            aria-label="اختيار القالب"
+            title={t('studio.081')}
+            aria-label={t('studio.081')}
           >
-            {STUDIO_TEMPLATES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            {STUDIO_TEMPLATES.map((tmpl) => (
+              <option key={tmpl.id} value={tmpl.id}>
+                {tplName(tmpl, t)}
               </option>
             ))}
           </select>
@@ -1239,23 +2001,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onOpenTemplatesPage();
               }}
               className={topBtn}
-              title="تصفح كل القوالب"
+              title={t('studio.082')}
             >
               <Layers className="w-4 h-4" />
-              <span>كل القوالب</span>
+              <span>{t('studio.149')}</span>
             </button>
           )}
 
           <div
             className="flex items-center rounded-xl border-2 border-black/60 overflow-hidden shrink-0 bg-white"
             role="group"
-            aria-label="حجم المعاينة"
+            aria-label={t('studio.083')}
           >
             {(
               [
-                { id: 'mobile', label: 'موبايل', icon: <Smartphone className="w-4 h-4" /> },
-                { id: 'tablet', label: 'تابلت', icon: <Tablet className="w-4 h-4" /> },
-                { id: 'desktop', label: 'كمبيوتر', icon: <Monitor className="w-4 h-4" /> },
+                { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
+                { id: 'tablet', label: t('studio.085'), icon: <Tablet className="w-4 h-4" /> },
+                { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
               ] as const
             ).map((d) => (
               <button
@@ -1283,7 +2045,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               setStudioDark(!studioDark);
             }}
             className={topBtn}
-            title={dark ? 'التبديل للثيم الفاتح' : 'التبديل للثيم الداكن'}
+            title={dark ? t('studio.087') : t('studio.088')}
           >
             {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
           </button>
@@ -1296,12 +2058,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ? 'shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
                 : topBtn
             }
-            title="حفظ التعديلات"
+            title={t('studio.089')}
           >
             {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            <span>{saveFlash ? 'تم الحفظ ✓' : 'حفظ'}</span>
+            <span>{saveFlash ? t('studio.090') : t('studio.091')}</span>
             {lastSavedAt && !saveFlash && (
-              <span className="hidden md:inline opacity-60 text-[11px]">آخر حفظ: {lastSavedAt}</span>
+              <span className="hidden md:inline opacity-60 text-[11px]">{t('studio.189', { time: lastSavedAt })}</span>
             )}
           </button>
 
@@ -1313,10 +2075,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               setLivePreview(true);
             }}
             className={topBtn}
-            title="معاينة المتجر كعميل حقيقي"
+            title={t('studio.092')}
           >
             <Eye className="w-4 h-4" />
-            <span>معاينة المتجر لايف</span>
+            <span>{t('studio.150')}</span>
           </button>
 
           <button
@@ -1326,10 +2088,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               onBuyAndDeploy(storeConfig);
             }}
             className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black text-white bg-[#D9722B] hover:bg-[#C25E1D] border-2 border-[#D9722B] whitespace-nowrap"
-            title="نشر وحجز المتجر"
+            title={t('studio.093')}
           >
             <Rocket className="w-4 h-4" />
-            <span>امتلك موقعك</span>
+            <span>{t('studio.151')}</span>
           </button>
         </div>
       </header>
@@ -1339,9 +2101,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         {/* Preview — first on mobile */}
         <div className="order-1 lg:order-2 flex-1 min-w-0 w-full">
           <div className="flex items-center justify-between mb-1 px-1">
-            <p className="text-xs font-black">معاينة حية — {meta.name}</p>
+            <p className="text-xs font-black">{t('studio.190', { name: tplName(meta, t) })}</p>
             <p className="text-[11px] font-bold opacity-60">
-              {viewportMode === 'mobile' ? 'موبايل 390px' : viewportMode === 'tablet' ? 'تابلت 768px' : 'كمبيوتر 100%'}
+              {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
           <div
@@ -1352,35 +2114,33 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <StorefrontPreview {...previewProps} idPrefix="studio" />
             </div>
           </div>
-          <p className="text-[11px] font-bold opacity-60 text-center mt-2">
-            دي معاينة حية — أي تعديل من اللوحة بيظهر هنا فوراً.
-          </p>
+          <p className="text-[11px] font-bold opacity-60 text-center mt-2">{t('studio.152')}</p>
         </div>
 
         {/* Controls */}
         <div className="order-2 lg:order-1 w-full lg:w-[380px] shrink-0 space-y-3">
           <Panel
-            title="الهوية — اسم المتجر والشعار"
+            title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
             open={openSection === 'identity'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'identity' ? '' : 'identity')}
           >
-            <Field label="اسم المتجر">
+            <Field label={t('studio.098')}>
               <input
                 value={storeConfig.storeName}
                 onChange={(e) => setStoreConfig((p) => ({ ...p, storeName: e.target.value }))}
                 className={textInputCls}
               />
             </Field>
-            <Field label="السطر التعريفي (Tagline)">
+            <Field label={t('studio.099')}>
               <input
                 value={storeConfig.tagline}
                 onChange={(e) => setStoreConfig((p) => ({ ...p, tagline: e.target.value }))}
                 className={textInputCls}
               />
             </Field>
-            <Field label="رقم الواتساب لاستقبال الطلبات">
+            <Field label={t('studio.100')}>
               <input
                 value={storeConfig.whatsappNumber}
                 onChange={(e) => setStoreConfig((p) => ({ ...p, whatsappNumber: e.target.value }))}
@@ -1390,9 +2150,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </Field>
             <div>
-              <span className="block text-xs font-black mb-1">شعار المتجر (اللوجو)</span>
+              <span className="block text-xs font-black mb-1">{t('studio.153')}</span>
               <ImageUpload
-                label="اللوجو"
+                label={t('studio.101')}
                 value={storeConfig.images?.logo}
                 onChange={(v) => setImages({ logo: v })}
                 onClear={() => setImages({ logo: undefined })}
@@ -1403,15 +2163,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </Panel>
 
           <Panel
-            title="نظام ألوان — أنظمة جاهزة"
+            title={t('studio.102')}
             icon={<Sparkles className="w-4 h-4" />}
             open={openSection === 'schemes'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'schemes' ? '' : 'schemes')}
           >
-            <p className="text-xs font-bold opacity-70">
-              نظام واحد بيغيّر ألوان المتجر كله واللون المميز — جرّب وشوف المعاينة بتتغير فوراً.
-            </p>
+            <p className="text-xs font-bold opacity-70">{t('studio.154')}</p>
             <div className="grid grid-cols-2 gap-2">
               {COLOR_SCHEMES.map((s) => {
                 const active = selectedSchemeId === s.id;
@@ -1438,14 +2196,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         className="text-[11px] font-black truncate"
                         style={{ color: s.textColor }}
                       >
-                        {s.name}
+                        {colorSchemeName(s, t)}
                       </span>
                       {active && (
                         <Check className="w-3.5 h-3.5 shrink-0" style={{ color: s.textColor }} />
                       )}
                     </span>
                     <span className="block px-2 pb-1.5 text-[10px] font-bold opacity-60">
-                      {s.hint}
+                      {colorSchemeHint(s, t)}
                     </span>
                   </button>
                 );
@@ -1457,25 +2215,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onClick={() => applyColorScheme(null)}
                 className="w-full px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black hover:border-black"
               >
-                ↩ ألوان القالب الأصلية ({meta.name})
+                <Undo2 className="w-3.5 h-3.5 inline" /> {t('studio.191', { name: tplName(meta, t) })}
               </button>
             )}
-            <p className="text-[11px] font-bold opacity-60 leading-relaxed">
-              بعد ما تختار نظام، تقدر تغيّر اللون المميز لوحده من قسم «الألوان والخط» — النظام (فاتح/داكن) بيفضل زي ما هو.
-            </p>
+            <p className="text-[11px] font-bold opacity-60 leading-relaxed">{t('studio.155')}</p>
           </Panel>
 
           <Panel
-            title="الألوان والخط"
+            title={t('studio.103')}
             icon={<Palette className="w-4 h-4" />}
             open={openSection === 'colors'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'colors' ? '' : 'colors')}
           >
             <div>
-              <span className="block text-xs font-black mb-1">اللون المميز (Accent)</span>
+              <span className="block text-xs font-black mb-1">{t('studio.156')}</span>
               <div className="flex flex-wrap gap-2">
-                {ACCENT_OPTIONS.map((col) => (
+                {getAccentOptions(t).map((col) => (
                   <button
                     key={col.hex}
                     type="button"
@@ -1493,14 +2249,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   />
                 ))}
               </div>
-              <p className="text-xs font-bold opacity-70 mt-1.5">
-                كود اللون: <span dir="ltr">{storeConfig.accentColor}</span>
+              <p className="text-xs font-bold opacity-70 mt-1.5">{t('studio.157')}<span dir="ltr">{storeConfig.accentColor}</span>
               </p>
             </div>
             <div>
-              <span className="block text-xs font-black mb-1">خط المتجر</span>
+              <span className="block text-xs font-black mb-1">{t('studio.158')}</span>
               <div className="grid grid-cols-2 gap-2">
-                {FONT_OPTIONS.map((f) => (
+                {getFontOptions(t).map((f) => (
                   <button
                     key={f.id}
                     type="button"
@@ -1524,16 +2279,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </Panel>
 
           <Panel
-            title="الأقسام"
+            title={t('studio.104')}
             icon={<Layers className="w-4 h-4" />}
             open={openSection === 'sections'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'sections' ? '' : 'sections')}
           >
             <p className="text-xs font-bold opacity-70">
-              الأقسام النشطة: {activeSectionsCount} من 5 أقسام
+              {t('studio.192', { count: activeSectionsCount })}
             </p>
-            {SECTION_DEFS.map((s) => (
+            {getSectionDefs(t).map((s) => (
               <button
                 key={s.key}
                 type="button"
@@ -1554,14 +2309,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   <span className="block text-[11px] font-bold opacity-60">{s.hint}</span>
                 </span>
                 <span className="text-[11px] font-black opacity-70 shrink-0">
-                  {storeConfig.sections[s.key] ? 'مفعّل ✓' : 'معطّل ✕'}
+                  {storeConfig.sections[s.key] ? t('studio.105') : t('studio.106')}
                 </span>
               </button>
             ))}
           </Panel>
 
           <Panel
-            title={`المنتجات (${storeConfig.products.length})`}
+            title={t('studio.193', { count: storeConfig.products.length })}
             icon={<Package className="w-4 h-4" />}
             open={openSection === 'products'}
             dark={dark}
@@ -1571,17 +2326,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               onSubmit={submitProduct}
               className="space-y-2 rounded-xl border-2 border-dashed border-black/30 p-3"
             >
-              <p className="text-xs font-black">{editingId ? 'تعديل منتج' : 'إضافة منتج جديد'}</p>
-              <Field label="اسم المنتج">
+              <p className="text-xs font-black">{editingId ? t('studio.107') : t('studio.108')}</p>
+              <Field label={t('studio.109')}>
                 <input
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className={textInputCls}
-                  placeholder="مثال: تيشيرت أوفر سايز"
+                  placeholder={t('studio.110')}
                 />
               </Field>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="السعر (ج.م)">
+                <Field label={t('studio.111')}>
                   <input
                     value={formPrice}
                     onChange={(e) => setFormPrice(e.target.value)}
@@ -1591,7 +2346,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     placeholder="500"
                   />
                 </Field>
-                <Field label="سعر قديم (اختياري)">
+                <Field label={t('studio.112')}>
                   <input
                     value={formOriginalPrice}
                     onChange={(e) => setFormOriginalPrice(e.target.value)}
@@ -1602,14 +2357,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   />
                 </Field>
               </div>
-              <Field label="الفئة">
+              <Field label={t('studio.113')}>
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
                   className={textInputCls}
                 >
-                  <option value="">— اختار الفئة —</option>
-                  {['الكل', ...storeConfig.categories.filter((c) => c !== 'الكل')].map((c) => (
+                  <option value="">{t('studio.159')}</option>
+                  {[t('studio.026'), ...storeConfig.categories.filter((c) => c !== t('studio.026'))].map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -1617,9 +2372,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 </select>
               </Field>
               <div>
-                <span className="block text-xs font-black mb-1">صورة المنتج</span>
+                <span className="block text-xs font-black mb-1">{t('studio.114')}</span>
                 <ImageUpload
-                  label="صورة المنتج"
+                  label={t('studio.114')}
                   value={formImageUrl || undefined}
                   onChange={setFormImageUrl}
                   onClear={() => setFormImageUrl('')}
@@ -1629,7 +2384,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   value={formImageUrl}
                   onChange={(e) => setFormImageUrl(e.target.value)}
                   className={`${textInputCls} mt-2`}
-                  placeholder="أو الصق رابط صورة هنا"
+                  placeholder={t('studio.115')}
                   dir="ltr"
                 />
               </div>
@@ -1640,16 +2395,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   className="flex-1 py-2 rounded-xl bg-[#D9722B] text-white text-xs font-black flex items-center justify-center gap-1 hover:bg-[#C25E1D]"
                 >
                   {editingId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                  {editingId ? 'حفظ التعديلات' : 'إضافة المنتج'}
+                  {editingId ? t('studio.089') : t('studio.116')}
                 </button>
                 {editingId && (
                   <button
                     type="button"
                     onClick={resetProductForm}
                     className="px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black"
-                  >
-                    إلغاء
-                  </button>
+                  >{t('studio.160')}</button>
                 )}
               </div>
             </form>
@@ -1680,8 +2433,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     type="button"
                     onClick={() => startEditProduct(p)}
                     className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#D9722B] shrink-0"
-                    title="تعديل"
-                    aria-label={`تعديل ${p.name}`}
+                    title={t('studio.117')}
+                    aria-label={t('studio.194', { name: p.name })}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -1689,8 +2442,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     type="button"
                     onClick={() => deleteProduct(p.id)}
                     className="p-2 rounded-lg border-2 border-red-300 text-red-500 hover:bg-red-50 shrink-0"
-                    title="حذف"
-                    aria-label={`حذف ${p.name}`}
+                    title={t('studio.118')}
+                    aria-label={t('studio.195', { name: p.name })}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1700,16 +2453,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </Panel>
 
           <Panel
-            title="صور المتجر"
+            title={t('studio.119')}
             icon={<ImageIcon className="w-4 h-4" />}
             open={openSection === 'images'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'images' ? '' : 'images')}
           >
             <div>
-              <span className="block text-xs font-black mb-1">صورة الهيرو (بانر المتجر)</span>
+              <span className="block text-xs font-black mb-1">{t('studio.161')}</span>
               <ImageUpload
-                label="صورة الهيرو"
+                label={t('studio.120')}
                 value={storeConfig.images?.hero}
                 onChange={(v) => setImages({ hero: v })}
                 onClear={() => setImages({ hero: undefined })}
@@ -1717,9 +2470,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </div>
             <div>
-              <span className="block text-xs font-black mb-1">صورة العروض (بانر)</span>
+              <span className="block text-xs font-black mb-1">{t('studio.162')}</span>
               <ImageUpload
-                label="صورة العروض"
+                label={t('studio.121')}
                 value={storeConfig.images?.banner}
                 onChange={(v) => setImages({ banner: v })}
                 onClear={() => setImages({ banner: undefined })}
@@ -1727,17 +2480,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
-            <p className="text-[11px] font-bold opacity-60 leading-relaxed">
-              الصور بتتحفظ مع المسودة — لو الصورة أكبر من 2MB اختار صورة أصغر.
-            </p>
+            <p className="text-[11px] font-bold opacity-60 leading-relaxed">{t('studio.163')}</p>
           </Panel>
 
           {/* Buy card */}
           <div className="rounded-2xl border-2 border-black bg-[#D9722B] text-white p-4 shadow-[3px_3px_0_#000]">
-            <p className="font-black text-sm">جاهز تنشر متجرك؟</p>
-            <p className="text-xs font-bold opacity-90 mt-1 leading-relaxed">
-              احجز متجرك وفعّله — الدفع InstaPay فقط.
-            </p>
+            <p className="font-black text-sm">{t('studio.164')}</p>
+            <p className="text-xs font-bold opacity-90 mt-1 leading-relaxed">{t('studio.165')}</p>
             <button
               type="button"
               onClick={() => {
@@ -1746,9 +2495,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               }}
               className="mt-3 w-full py-2.5 rounded-xl bg-white text-[#D9722B] font-black text-sm flex items-center justify-center gap-1.5 hover:bg-zinc-100"
             >
-              <Rocket className="w-4 h-4" />
-              امتلك موقعك — نشر وحجز المتجر
-            </button>
+              <Rocket className="w-4 h-4" />{t('studio.166')}</button>
           </div>
         </div>
       </main>
@@ -1758,7 +2505,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         <div dir="rtl" className="fixed inset-0 z-50 bg-[#FAF8F5] text-[#0F0F0F] flex flex-col">
           <div className="border-b-2 border-black bg-white px-3 py-2 flex items-center gap-2 overflow-x-auto shrink-0">
             <p className="flex-1 min-w-0 text-xs sm:text-sm font-black truncate">
-              أنت تتصفح متجر &ldquo;{storeConfig.storeName}&rdquo; كعميل حقيقي
+              {t('studio.196', { store: storeConfig.storeName })}
             </p>
             <button
               type="button"
@@ -1767,9 +2514,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 setLivePreview(false);
               }}
               className="shrink-0 px-3 py-1.5 rounded-xl border-2 border-black/60 text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap"
-            >
-              الرجوع للاستوديو
-            </button>
+            >{t('studio.167')}</button>
             <button
               type="button"
               onClick={() => {
@@ -1777,9 +2522,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onBuyAndDeploy(storeConfig);
               }}
               className="shrink-0 px-3 py-1.5 rounded-xl bg-[#D9722B] text-white text-xs font-black hover:bg-[#C25E1D] whitespace-nowrap"
-            >
-              امتلك هذا المتجر
-            </button>
+            >{t('studio.168')}</button>
           </div>
           <div className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-3xl bg-white border-x-2 border-black min-h-full">

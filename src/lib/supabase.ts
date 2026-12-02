@@ -1,7 +1,7 @@
 // Supabase client — Phase 2 (Supabase) preparation.
 // Reads the project URL and anon key from Vite env vars:
 //   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
-// (set them in Vercel → Project → Settings → Environment Variables,
+// (set them in Vercel -> Project -> Settings -> Environment Variables,
 // and in .env for local development; never commit real keys.)
 //
 // Until the project is connected, `supabase` is null and
