@@ -51,7 +51,7 @@ export const FaqSection: React.FC = () => {
  };
 
  return (
- <section className="py-16 paper-pattern relative select-none dark:bg-[#0B0F17] transition-colors">
+ <section className="scroll-mt-24 py-16 paper-pattern relative select-none dark:bg-[#0B0F17] transition-colors">
  <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
  
  {/* Section Header */}

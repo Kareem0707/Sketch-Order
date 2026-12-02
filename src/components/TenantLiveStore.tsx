@@ -255,21 +255,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div className="flex items-center gap-2 shrink-0">
- <div className="hidden lg:block p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-medium">
-            تم إرسال تفاصيل الفاتورة ومتابعة الشحن تلقائياً لخدمة عملاء المتجر عبر واتساب.
-          </div>
-
-          <a
-            href={`https://wa.me/20${(storeConfig.whatsappNumber || '01012345678').replace(/^0/, '')}?text=${encodeURIComponent(
-              `أهلاً، أود متابعة شحن طلبي رقم #${orderConfirmed?.id} باسم ${orderConfirmed?.customerName}`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden md:flex py-3 px-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md items-center justify-center gap-2 transition-transform active:scale-95"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>متابعة الشحن مع خدمة العملاء عبر واتساب</span>
-          </a>
  <button
  onClick={() => {
  playClick();
@@ -390,6 +375,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {cat}
  </button>
  ))}
+ {/* Trailing spacer: in RTL the scroll-end padding collapses, so the last chip would be cut mid-way on phones */}
+ <span className="shrink-0 w-2" aria-hidden="true" />
  </div>
  </div>
  )}

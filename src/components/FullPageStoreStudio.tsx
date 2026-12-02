@@ -644,6 +644,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   {c}
                 </button>
               ))}
+              {/* Trailing spacer: in RTL the scroll-end padding collapses, so the last chip would be cut mid-way at 390px */}
+              <span className="shrink-0 w-2" aria-hidden="true" />
             </div>
           )}
 

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
-import { HomeVideoSlot } from './HomeVideoSlot';
+import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { playClick } from '../utils/soundEffects';
 import type { TemplateId } from '../types';
@@ -37,7 +37,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
 
   return (
-    <section id="story-chaos" className="relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
+    <section id="story-chaos" className="scroll-mt-24 relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
 
         {/* ======================================================== */}
@@ -104,6 +104,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         {/* 3. SHOWCASE CENTERPIECE: VIDEO (full width)             */}
         {/* ======================================================== */}
+        {HOME_VIDEO_URL ? (
         <div className="rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#0F172A] p-3 sm:p-4 sketch-shadow-lg flex flex-col justify-between space-y-3">
           {/* Video Bar Header */}
           <div className="flex items-center justify-between pb-2 border-b-2 border-zinc-100 dark:border-slate-800 px-1">
@@ -124,6 +125,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <HomeVideoSlot onOpenStudio={onOpenStudio} className="w-full h-full" />
           </div>
         </div>
+        ) : null}
 
         {/* ======================================================== */}
         {/* 3b. TEMPLATES GRID: large image cards, 2 per row        */}
@@ -131,7 +133,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* underneath (name + category). Clicking opens the Studio  */}
         {/* WITH that template loaded.                             */}
         {/* ======================================================== */}
-        <div className="rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#111827] p-4 sm:p-5 sketch-shadow">
+        <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-slate-700 bg-white dark:bg-[#111827] p-4 sm:p-5 sketch-shadow">
           <div className="flex items-center justify-between border-b-2 border-zinc-100 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
               <Grid className="w-4 h-4 text-[#D9722B]" />

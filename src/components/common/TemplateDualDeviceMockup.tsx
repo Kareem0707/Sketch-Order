@@ -1,5 +1,6 @@
 import React from 'react';
 import type { StudioTemplateMeta } from '../FullPageStoreStudio';
+import { TEMPLATE_DOMAINS_MAP } from '../studioData';
 
 interface TemplateDualDeviceMockupProps {
   template: StudioTemplateMeta;
@@ -648,9 +649,9 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             <span className="w-2 h-2 rounded-full bg-amber-400"></span>
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
           </div>
-          <div className="text-[8px] sm:text-[9px] font-mono font-bold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5" dir="ltr">
-            <span className="text-emerald-500">🔒</span>
-            <span>https://{template.id}.store</span>
+          <div className="text-[8px] sm:text-[9px] font-mono font-bold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5 min-w-0" dir="ltr">
+            <span className="text-emerald-500 shrink-0">🔒</span>
+            <span className="truncate">{TEMPLATE_DOMAINS_MAP[template.id] ?? `https://sketchorder.vercel.app/#/store/${template.id}`}</span>
           </div>
           <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
             💻 Desktop Web

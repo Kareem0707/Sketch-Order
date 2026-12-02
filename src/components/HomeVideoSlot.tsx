@@ -13,9 +13,9 @@ import { playClick } from '../utils/soundEffects';
 
 // ── فيديو الشاشة الرئيسية ──────────────────────────────────────────
 // يُضبط من الكود فقط: ضع رابط MP4 أو يوتيوب هنا عندما يرسل كريم الفيديو
-// الحقيقي. اتركه فارغاً حتى يصل الفيديو — يظهر مشغّل فاضي بسيط.
-// (لا توجد أي واجهة في الموقع لتغيير الرابط.)
-const HOME_VIDEO_URL = '';
+// الحقيقي. اتركه فارغاً حتى يصل الفيديو — القسم كله يختفي تماماً من
+// الصفحة الرئيسية حتى يُضبط رابط. (لا توجد أي واجهة في الموقع لتغيير الرابط.)
+export const HOME_VIDEO_URL = '';
 
 interface HomeVideoSlotProps {
   initialVideoUrl?: string;
@@ -117,6 +117,11 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  // No video yet → render nothing at all: no player, no title, no empty
+  // black frame, no media error. The section reappears automatically once
+  // HOME_VIDEO_URL (or initialVideoUrl) is set to a real video.
+  if (!videoUrl) return null;
+
   return (
     <div className={`space-y-3.5 select-none ${className}`}>
 
@@ -146,7 +151,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
         ) : (
           /* -------------------------------------------------- */
           /* CASE B: DIRECT HTML5 VIDEO (MP4 / WebM)            */
-          /* No URL yet → the player frame stays, empty.        */
+          /* Only reached when a real URL is set (early return above). */
           /* -------------------------------------------------- */
           <div className="w-full h-full relative z-10 flex items-center justify-center">
             <video
