@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BLOG_ARTICLES, type BlogArticle } from '../data/blogArticles';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useLanguage } from '../i18n';
 import { localizeBlogArticle } from '../i18n/templateText';
 
@@ -32,6 +33,8 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [readingArticle, setReadingArticle] = useState<BlogArticle | null>(null);
+
+  useBodyScrollLock(!!readingArticle);
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
 
   const categories = [
@@ -211,8 +214,8 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
       {/* FULL ARTICLE READER MODAL (SEO & Reading Experience)      */}
       {/* ======================================================== */}
       {readingArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
-          <div className="relative max-w-3xl w-full bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] shadow-2xl my-6 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto overscroll-contain">
+          <div className="relative max-w-3xl w-full m-auto bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             
             {/* Modal Header */}
             <div className="bg-[#FAF8F5] dark:bg-[#111111] border-b-2 border-zinc-200 dark:border-[#333333] p-4 sm:p-5 flex items-center justify-between gap-4 sticky top-0 z-20">

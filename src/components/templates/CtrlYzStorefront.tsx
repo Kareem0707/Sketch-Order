@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CustomProduct, CartItem } from '../../types';
 import { playClick, playCashSound } from '../../utils/soundEffects';
+import { useBodyScrollLock } from '../../utils/bodyScrollLock';
 
 // All 39 Products from CTRL YZ
 export const CTRL_YZ_ALL_PRODUCTS: CustomProduct[] = Array.from({ length: 39 }).map((_, idx) => {
@@ -59,6 +60,8 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
   const [selectedProduct, setSelectedProduct] = useState<CustomProduct | null>(null);
   const [selectedSize, setSelectedSize] = useState<string>('L');
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
+
+  useBodyScrollLock(!!selectedProduct || isTrackingOpen);
   const [trackingCode, setTrackingCode] = useState('');
   const [trackingResult, setTrackingResult] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -449,11 +452,11 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
       {/* ======================================================== */}
       {selectedProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
           onClick={() => setSelectedProduct(null)}
         >
           <div
-            className="relative w-full max-w-4xl bg-[#0F141F] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
+            className="relative w-full max-w-4xl m-auto bg-[#0F141F] border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
@@ -552,11 +555,11 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
       {/* ======================================================== */}
       {isTrackingOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
           onClick={() => setIsTrackingOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-[#0F141F] border border-white/15 rounded-3xl p-5 sm:p-6 text-white space-y-4 shadow-2xl"
+            className="w-full max-w-md m-auto bg-[#0F141F] border border-white/15 rounded-3xl p-5 sm:p-6 text-white space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">

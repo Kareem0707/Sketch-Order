@@ -31,6 +31,7 @@ import type {
  CartItem,
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { loadTenantStore, loadTenantOrders, submitTenantOrder } from '../lib/storePersistence';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import type { EasyOrdersOptions } from './studioData';
@@ -104,6 +105,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [eoDarkOverride, setEoDarkOverride] = useState<boolean | null>(null);
  const [compareIds, setCompareIds] = useState<string[]>([]);
  const [isCompareOpen, setIsCompareOpen] = useState(false);
+
+ // Lock body scrolling while any overlay (product / checkout / confirmation
+ // modal, cart drawer, compare sheet) is open.
+ useBodyScrollLock(!!activeProduct || isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen);
  const [eoDetailTab, setEoDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
  const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
  const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
@@ -1750,9 +1755,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {activeProduct && !isEasyOrders && (
- <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn">
+ <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
  <div
- className={`max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-[32px] p-6 space-y-5 shadow-2xl relative border ${
+ className={`max-w-lg w-full m-auto max-h-[90vh] overflow-y-auto rounded-[32px] p-6 space-y-5 shadow-2xl relative border ${
  isDarkTemplate
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
@@ -2029,9 +2034,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 6. CHECKOUT MODAL (Customer Details) */}
  {/* ======================================================== */}
  {isCheckoutOpen && (
- <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn">
+ <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
  <div
- className={`max-w-md w-full max-h-[92vh] overflow-y-auto rounded-3xl p-6 space-y-4 shadow-2xl border ${
+ className={`max-w-md w-full m-auto max-h-[92vh] overflow-y-auto rounded-3xl p-6 space-y-4 shadow-2xl border ${
  isDarkTemplate
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
@@ -2292,8 +2297,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 7. ORDER CONFIRMATION MODAL */}
  {/* ======================================================== */}
  {orderConfirmed && (
- <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex items-center justify-center animate-fadeIn">
- <div className="max-w-md w-full bg-slate-900 border-2 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
+ <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
+ <div className="max-w-md w-full m-auto max-h-[90vh] overflow-y-auto bg-slate-900 border-2 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
  <div className="w-16 h-16 rounded-full bg-[#D9722B]/20 text-zinc-400 mx-auto flex items-center justify-center">
  <CheckCircle2 className="w-10 h-10" />
  </div>
@@ -2398,7 +2403,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  )}
  {isEasyOrders && (eo.compare ?? false) && isCompareOpen && (
- <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6" onClick={() => setIsCompareOpen(false)}>
+ <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto overscroll-contain" onClick={() => setIsCompareOpen(false)}>
  <div className="bg-white text-slate-900 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
  <div className="flex items-center justify-between mb-4">
  <h3 className="font-black text-lg">مقارنة المنتجات</h3>

@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Trash2, Download, Smile } from 'lucide-react';
 import { playClick, playPencilScratch, playPaperFlip } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useLanguage } from '../i18n';
 
 interface DoodleCanvasModalProps {
@@ -18,6 +19,9 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  const [isDrawing, setIsDrawing] = useState(false);
  const [lineWidth, setLineWidth] = useState(3.5);
  const lastSoundTime = useRef<number>(0);
+
+ // Mounted = open (returns null when !isOpen), so lock unconditionally.
+ useBodyScrollLock(true);
 
  useEffect(() => {
  if (!isOpen) return;
@@ -164,8 +168,8 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  };
 
  return (
- <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs select-none">
- <div className="relative max-w-2xl w-full bg-white border-3 md:border-4 border-[#0F0F0F] sketch-border-1 p-5 sm:p-6 sketch-shadow-xl paper-pattern">
+ <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/60 backdrop-blur-2xs select-none">
+ <div className="relative max-w-2xl w-full m-auto bg-white border-3 md:border-4 border-[#0F0F0F] sketch-border-1 p-5 sm:p-6 sketch-shadow-xl paper-pattern">
  
  {/* Header */}
  <div className="flex items-center justify-between border-b-2 border-[#0F0F0F] pb-3 mb-4">

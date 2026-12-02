@@ -179,6 +179,14 @@ export interface StudioTemplateMeta {
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
 
+// Clothing templates: every template whose category is 'fashion', plus
+// apparel templates filed under another category (active-wear lives in
+// 'sports'). The templates page groups all of them under one general
+// "ملابس" (Clothing) filter chip.
+export const CLOTHING_EXTRA_TEMPLATE_IDS: TemplateId[] = ['active-wear'];
+export const isClothingTemplate = (t: StudioTemplateMeta): boolean =>
+  t.category === 'fashion' || CLOTHING_EXTRA_TEMPLATE_IDS.includes(t.id);
+
 export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   // Clothing templates first (best sellers on social media), then the rest in their original order.
   {

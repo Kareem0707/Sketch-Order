@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StudioTemplateMeta } from '../FullPageStoreStudio';
 import { TEMPLATE_DOMAINS_MAP } from '../studioData';
-import { Lock, Zap, Search, ShoppingCart, Check, Menu, Flame, Footprints, Star, Smartphone, Home, Package, ArrowUpRight } from 'lucide-react';
+import { Lock, Zap, Search, ShoppingCart, Check, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../../i18n';
 import { localizeMockupUi } from '../../i18n/templateText';
 
@@ -1117,17 +1117,17 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
   return (
     <div
       onClick={onPreviewClick}
-      className={`relative w-full aspect-[16/10] sm:aspect-[16/9.5] rounded-3xl overflow-hidden bg-gradient-to-br from-neutral-100 via-zinc-100 to-slate-200 dark:from-[#18181B] dark:via-[#1F1F24] dark:to-[#121214] p-3 sm:p-4 flex items-center justify-center select-none group cursor-pointer border-b-2 border-inherit ${className}`}
+      className={`relative w-full aspect-[4/3] rounded-3xl overflow-hidden bg-gradient-to-br from-neutral-100 via-zinc-100 to-slate-200 dark:from-[#18181B] dark:via-[#1F1F24] dark:to-[#121214] p-2.5 sm:p-3 flex items-center justify-center select-none group cursor-pointer border-b-2 border-inherit ${className}`}
     >
       {/* Background Dots Grid */}
       <div className="absolute inset-0 opacity-25 dark:opacity-15 pointer-events-none bg-[radial-gradient(#52525B_1px,transparent_1px)] [background-size:12px_12px]"></div>
 
       {/* ======================================================== */}
-      {/* 1. PC / DESKTOP WEBSITE HOMEPAGE MOCKUP (Background)     */}
-      {/* Complete web layout: Browser + Nav + Hero + Products + Bar */}
+      {/* DESKTOP WEBSITE PREVIEW (fills the whole card)           */}
+      {/* Full design: Browser + Nav + Hero + Products + Footer    */}
       {/* ======================================================== */}
-      <div className="w-[90%] h-[88%] rounded-2xl overflow-hidden border-2 border-zinc-700/80 bg-white dark:bg-zinc-950 shadow-xl transform -translate-x-2 -translate-y-1 transition-all duration-300 group-hover:scale-[1.01] relative z-10 flex flex-col justify-between">
-        
+      <div className="w-full h-full rounded-2xl overflow-hidden border-2 border-zinc-700/80 bg-white dark:bg-zinc-950 shadow-xl transition-all duration-300 group-hover:scale-[1.01] relative z-10 flex flex-col">
+
         {/* Desktop Browser Chrome Bar */}
         <div className="h-5 sm:h-6 bg-neutral-200 dark:bg-zinc-900 px-2.5 flex items-center justify-between border-b border-zinc-300 dark:border-zinc-800 shrink-0">
           <div className="flex items-center gap-1.5">
@@ -1139,36 +1139,36 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             <Lock className="w-2 h-2 text-emerald-500 shrink-0" />
             <span className="truncate">{TEMPLATE_DOMAINS_MAP[template.id] ?? `https://sketchorder.vercel.app/#/store/${template.id}`}</span>
           </div>
-          <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
+          <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
             Desktop Web
           </span>
         </div>
 
         {/* Real Desktop Website Content */}
-        <div className="flex-1 flex flex-col justify-between overflow-hidden bg-zinc-950 text-white relative">
-          
+        <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950 text-white relative min-h-0">
+
           {/* Desktop Web Navbar */}
           <div className="h-6 sm:h-7 bg-black/95 px-2.5 flex items-center justify-between border-b border-white/10 shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded bg-[#D9722B] flex items-center justify-center"><Zap className="w-2 h-2 text-white" /></span>
-              <span className="font-heading font-black text-[9px] sm:text-[10px] tracking-wide text-white">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2.5 h-2.5 rounded bg-[#D9722B] flex items-center justify-center shrink-0"><Zap className="w-2 h-2 text-white" /></span>
+              <span className="font-heading font-black text-[9px] sm:text-[10px] tracking-wide text-white truncate">
                 {ui.storeName}
               </span>
             </div>
-            <div className="hidden sm:flex items-center gap-2.5 text-[7px] font-bold text-zinc-300">
+            <div className="hidden sm:flex items-center gap-2.5 text-[7px] font-bold text-zinc-300 shrink-0">
               <span className="text-white">{t('hero.003')}</span>
               <span>{t('studio.031')}</span>
               <span>{t('studio.030')}</span>
               <span>{t('mockup.001')}</span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-[7px] bg-white/10 px-1.5 py-0.5 rounded text-zinc-300 hidden sm:inline-flex items-center gap-1"><Search className="w-2 h-2" />{t('mockup.002')}</span>
               <span className="w-4 h-4 rounded bg-[#D9722B] text-white flex items-center justify-center text-[7px] font-bold gap-0.5"><ShoppingCart className="w-2.5 h-2.5" /> 2</span>
             </div>
           </div>
 
           {/* Desktop Hero Banner */}
-          <div className="relative flex-1 p-2.5 sm:p-3 flex items-center justify-between overflow-hidden bg-gradient-to-r from-black/95 via-black/70 to-transparent">
+          <div className="relative flex-1 min-h-0 p-2.5 sm:p-3 flex items-center justify-between overflow-hidden bg-gradient-to-r from-black/95 via-black/70 to-transparent">
             {/* Background Store Image */}
             <img
               src={template.previewImage}
@@ -1178,8 +1178,8 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             />
 
             {/* Headline and CTA text on left */}
-            <div className="relative z-10 space-y-1 max-w-[55%]">
-              <span className="text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#D9722B] text-white inline-block">
+            <div className="relative z-10 space-y-1 max-w-[55%] min-w-0">
+              <span className="text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#D9722B] text-white inline-block whitespace-nowrap">
                 {ui.heroTag}
               </span>
               <div className="font-heading font-black text-[10px] sm:text-[13px] leading-tight text-white drop-shadow-sm">
@@ -1189,7 +1189,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
                 {ui.subhead}
               </p>
               <div className="pt-0.5">
-                <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs">{t('mockup.003')}</span>
+                <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs whitespace-nowrap">{t('mockup.003')}</span>
               </div>
             </div>
 
@@ -1225,121 +1225,74 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             </div>
           </div>
 
-          {/* Desktop Categories & Trust Bar */}
-          <div className="h-6 sm:h-7 bg-zinc-950/95 border-t border-white/10 px-2.5 flex items-center justify-between text-[7px] font-bold shrink-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-zinc-400">{t('mockup.004')}</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white">{ui.category1}</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white">{ui.category2}</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white hidden sm:inline">{ui.category3}</span>
+          {/* Desktop Products Row — real products, so each design reads differently */}
+          <div className="px-2.5 py-2 bg-zinc-950 border-t border-white/10 shrink-0 flex items-stretch gap-2">
+            <div className="flex-1 min-w-0 rounded-xl overflow-hidden border border-white/15 bg-zinc-900 flex flex-col">
+              <img
+                src={template.previewImage}
+                alt={ui.item1Name}
+                className="w-full h-9 sm:h-11 object-cover"
+                loading="lazy"
+              />
+              <div className="px-1.5 py-1 space-y-0.5 min-w-0">
+                <div className="text-[7px] font-bold text-white truncate">{ui.item1Name}</div>
+                <div className="text-[7px] font-mono font-black text-amber-300">{ui.item1Price}</div>
+              </div>
             </div>
-            <div className="flex items-center gap-1 text-emerald-400 font-mono text-[6px] sm:text-[7px]">
+            <div className="flex-1 min-w-0 rounded-xl overflow-hidden border border-white/15 bg-zinc-900 flex flex-col">
+              <img
+                src={template.previewImage}
+                alt={ui.item2Name}
+                className="w-full h-9 sm:h-11 object-cover filter hue-rotate-15"
+                loading="lazy"
+              />
+              <div className="px-1.5 py-1 space-y-0.5 min-w-0">
+                <div className="text-[7px] font-bold text-white truncate">{ui.item2Name}</div>
+                <div className="text-[7px] font-mono font-black text-emerald-400">{ui.item2Price}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop Categories & Trust Bar */}
+          <div className="h-6 sm:h-7 bg-zinc-950/95 border-t border-white/10 px-2.5 flex items-center justify-between gap-2 text-[7px] font-bold shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-zinc-400 shrink-0">{t('mockup.004')}</span>
+              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white truncate">{ui.category1}</span>
+              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white truncate">{ui.category2}</span>
+              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white hidden sm:inline truncate">{ui.category3}</span>
+            </div>
+            <div className="flex items-center gap-1 text-emerald-400 font-mono text-[6px] sm:text-[7px] shrink-0 whitespace-nowrap">
               <span className="inline-flex items-center gap-1"><Check className="w-2.5 h-2.5" />{t('mockup.005')}</span>
             </div>
           </div>
 
+          {/* Desktop Footer Strip */}
+          <div className="h-5 bg-black/95 border-t border-white/10 px-2.5 flex items-center justify-between gap-2 text-[6px] font-bold text-zinc-400 shrink-0">
+            <span className="truncate min-w-0">© 2026 {ui.storeName}</span>
+            <span className="inline-flex items-center gap-2 shrink-0">
+              <span>{t('hero.003')}</span>
+              <span>{t('studio.030')}</span>
+              <span className="hidden sm:inline">{t('studio.031')}</span>
+            </span>
+          </div>
+
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* 2. MOBILE / PHONE WEBSITE HOMEPAGE MOCKUP (Foreground)   */}
-      {/* Complete mobile layout: Topbar + Stories + Banner + WhatsApp */}
+      {/* CORNER BADGES                                            */}
       {/* ======================================================== */}
-      <div className="absolute left-3 sm:left-5 bottom-2 sm:bottom-3 w-[36%] sm:w-[36%] h-[90%] rounded-[20px] sm:rounded-[22px] border-[2.5px] border-zinc-950 dark:border-zinc-700 bg-zinc-950 shadow-2xl overflow-hidden z-20 transform group-hover:scale-105 transition-all duration-300 flex flex-col justify-between">
-        
-        {/* Dynamic Island / Notch */}
-        <div className="h-3.5 bg-black px-2 flex items-center justify-between text-white text-[5px] font-mono shrink-0">
-          <span>10:30</span>
-          <div className="w-7 h-1.5 rounded-full bg-zinc-900 border border-zinc-800"></div>
-          <span>5G</span>
-        </div>
-
-        {/* Real Mobile Store Homepage Screen */}
-        <div className="flex-1 flex flex-col justify-between overflow-hidden bg-zinc-900 text-white relative">
-          
-          {/* Mobile Store Header */}
-          <div className="h-5 sm:h-6 bg-black/95 px-2 flex items-center justify-between border-b border-white/15 shrink-0">
-            <Menu className="w-2.5 h-2.5" />
-            <span className="font-heading font-black text-[8px] text-white truncate max-w-[65px]">
-              {ui.storeName}
-            </span>
-            <span className="w-3.5 h-3.5 rounded-full bg-[#D9722B] text-white flex items-center justify-center">
-              <ShoppingCart className="w-2 h-2" />
-            </span>
-          </div>
-
-          {/* Mobile Stories / Quick Categories Row */}
-          <div className="px-1.5 py-0.5 flex items-center justify-between bg-zinc-950/80 border-b border-white/10 shrink-0">
-            <div className="flex items-center gap-1 overflow-hidden">
-              <span className="w-3.5 h-3.5 rounded-full border border-[#D9722B] bg-[#D9722B]/20 flex items-center justify-center"><Flame className="w-2 h-2 text-[#D9722B]" /></span>
-              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center"><Footprints className="w-2 h-2 text-white" /></span>
-              <span className="w-3.5 h-3.5 rounded-full border border-white/30 bg-white/10 flex items-center justify-center"><Star className="w-2 h-2 text-white" /></span>
-            </div>
-            <span className="text-[6px] font-mono text-[#D9722B] font-bold inline-flex items-center gap-0.5"><Smartphone className="w-2 h-2" />{t('studio.084')}</span>
-          </div>
-
-          {/* Mobile Hero Banner */}
-          <div className="relative flex-1 overflow-hidden p-1.5 flex flex-col justify-between">
-            <img
-              src={template.previewImage}
-              alt={`${template.name} Mobile Homepage`}
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/60 pointer-events-none"></div>
-
-            {/* Mobile Tag */}
-            <div className="relative z-10 flex items-center justify-between">
-              <span className="px-1.5 py-0.5 rounded bg-[#D9722B] text-[6px] font-bold">
-                {ui.heroTag}
-              </span>
-              <span className="text-[6px] font-mono text-amber-300 inline-flex items-center gap-0.5"><Star className="w-2 h-2" /> 4.9</span>
-            </div>
-
-            {/* Mobile Product Card & Quick WhatsApp Action */}
-            <div className="relative z-10 space-y-0.5">
-              <div className="text-[7px] font-black font-heading truncate text-white">
-                {ui.item1Name}
-              </div>
-              <div className="text-[7px] font-mono font-black text-amber-300">
-                {ui.item1Price}
-              </div>
-              <div className="w-full py-0.5 rounded bg-emerald-600 text-white font-black text-[6px] text-center shadow-xs flex items-center justify-center gap-0.5">
-                <span>{t('mockup.006')}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Mobile Bottom Tabbar */}
-          <div className="h-4 bg-black px-2.5 flex items-center justify-between text-[6px] text-zinc-400 border-t border-white/10 shrink-0">
-            <span className="text-white inline-flex items-center gap-0.5"><Home className="w-2 h-2" />{t('mockup.007')}</span>
-            <span className="inline-flex items-center gap-0.5"><Search className="w-2 h-2" />{t('mockup.008')}</span>
-            <span className="inline-flex items-center gap-0.5"><Package className="w-2 h-2" />{t('mockup.009')}</span>
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* ======================================================== */}
-      {/* 3. CORNER BADGES (Matches User's Reference Screenshot)    */}
-      {/* ======================================================== */}
-      {/* Top Right: Green Badge "مجاني بالباقة" */}
+      {/* Top Right: Green Badge — one short word, compact */}
       <div className="absolute top-2 right-2 z-30">
-        <span className="px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-black font-mono shadow-md flex items-center gap-1 transition-colors">
-          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-          <span>{t('mockup.010')}</span>
+        <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white text-[8px] font-black font-mono shadow-md flex items-center gap-0.5 whitespace-nowrap max-w-[60%] transition-colors">
+          <span className="w-1 h-1 rounded-full bg-white animate-pulse shrink-0"></span>
+          <span className="truncate">{t('mockup.010')}</span>
         </span>
       </div>
 
       {/* Top Left: Circular Arrow Action Button */}
       <div className="absolute top-2 left-2 z-30 w-6 h-6 rounded-full bg-white/95 dark:bg-[#1C1C1C]/95 text-slate-800 dark:text-white flex items-center justify-center shadow-md border border-slate-300 dark:border-[#333333] group-hover:bg-[#D9722B] group-hover:text-white group-hover:border-[#D9722B] transition-all duration-300 group-hover:scale-110">
         <ArrowUpRight className="w-3 h-3" />
-      </div>
-
-      {/* Bottom Corner Tag: Dual View Label */}
-      <div className="absolute bottom-1.5 right-2 z-10 text-[8px] font-mono font-bold text-zinc-600 dark:text-zinc-300 bg-white/90 dark:bg-[#1C1C1C]/90 px-1.5 py-0.5 rounded-md backdrop-blur-xs border border-zinc-200 dark:border-[#333333] shadow-2xs">
-        Phone + PC Web
       </div>
     </div>
   );

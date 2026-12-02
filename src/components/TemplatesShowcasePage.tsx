@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
+import { isClothingTemplate } from './studioData';
 import { TemplateDualDeviceMockup } from './common/TemplateDualDeviceMockup';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
@@ -52,6 +53,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // map below is only the fallback when a key is missing.
   const CATEGORY_LABELS: Record<string, string> = {
     fashion: 'ملابس وأزياء',
+    clothing: 'ملابس',
     electronics: 'إلكترونيات',
     food: 'طعام ومشروبات',
     beauty: 'تجميل وعطور',
@@ -64,12 +66,19 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     const v = t(`categories.${cat}`);
     return v === `categories.${cat}` ? CATEGORY_LABELS[cat] || cat : v;
   };
+  // One general "ملابس" (Clothing) group: every fashion template plus
+  // apparel filed under another category (active-wear). The remaining
+  // categories keep their own chips; 'fashion' has no chip of its own.
+  const clothingCount = STUDIO_TEMPLATES.filter(isClothingTemplate).length;
   const categories = [
     { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }) },
-    ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category))).map((cat) => ({
-      id: cat,
-      label: categoryLabel(cat),
-    })),
+    { id: 'clothing', label: `${categoryLabel('clothing')} (${clothingCount})` },
+    ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category)))
+      .filter((cat) => cat !== 'fashion')
+      .map((cat) => ({
+        id: cat,
+        label: categoryLabel(cat),
+      })),
   ];
 
   const handleToggleLike = (id: string, e: React.MouseEvent) => {
@@ -84,7 +93,10 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
     const matchesCategory =
-      selectedCategoryFilter === 'all' || tmpl.category === selectedCategoryFilter;
+      selectedCategoryFilter === 'all'
+        || (selectedCategoryFilter === 'clothing'
+          ? isClothingTemplate(tmpl)
+          : tmpl.category === selectedCategoryFilter);
     const matchesSearch =
       searchQuery === '' ||
       tplName(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -310,22 +322,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   }}
                 />
 
-                {/* Card Body */}
+                {/* Card Body — minimal: name only, the desktop preview does the talking */}
                 <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="space-y-2 text-center">
-                    <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug">
+                  <div className="space-y-2 text-center min-w-0">
+                    <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug truncate">
                       {tplName(tmpl, t)}
                     </h3>
-                    <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 font-bold leading-relaxed">
-                      {tplDescription(tmpl, t)}
-                    </p>
-                    
-                    {/* Category Pill Tag (As in Reference Screenshot) */}
-                    <div className="pt-1 flex items-center justify-center">
-                      <span className="px-3.5 py-1 rounded-full text-xs font-black bg-neutral-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 shadow-2xs">
-                        {tplBadge(tmpl, t)}
-                      </span>
-                    </div>
                   </div>
 
                   {/* Stats Bar */}

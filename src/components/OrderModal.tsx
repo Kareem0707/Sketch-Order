@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
  X,
  Send,
@@ -22,6 +22,7 @@ import {
 import confetti from 'canvas-confetti';
 import type { BlueprintFormData, CustomStoreConfig, ClientOrderRequest } from '../types';
 import { playStampSlam, playClick, playCashSound } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import {
   getActiveGoogleClientId,
   saveGoogleClientId,
@@ -299,6 +300,18 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  }
  }, [initialPlan]);
 
+ // The modal unmounts when closed (see `if (!isOpen) return null` below),
+ // so locking unconditionally here locks exactly while the modal — or its
+ // Google sign-in dialog on top of it — is open.
+ useBodyScrollLock(true);
+
+ // Scroll the modal panel back to the top whenever it opens or the step
+ // changes, so the header and the step indicator are always reachable.
+ const panelRef = useRef<HTMLDivElement>(null);
+ useEffect(() => {
+ panelRef.current?.scrollTo({ top: 0 });
+ }, [isOpen, currentStep, isSubmitted]);
+
  if (!isOpen) return null;
 
  const currentPlan = getPlanInfo(t)[formData.selectedPlan];
@@ -493,8 +506,8 @@ ${t('order.155')}`;
  };
 
  return (
- <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
- <div className="relative max-w-xl w-full my-6 bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern max-h-[94vh] overflow-y-auto">
+ <div className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto overscroll-contain">
+ <div ref={panelRef} className="relative max-w-xl w-full m-auto bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern max-h-[94vh] overflow-y-auto">
  
  {/* Close Button */}
  <button
@@ -721,12 +734,12 @@ ${t('order.155')}`;
  <div>
  <div className="flex items-center justify-between mb-1">
  <label className="text-xs font-black text-[#0F0F0F] dark:text-slate-200">{t('order.073')}</label>
- <span className="text-[10px] text-[#D9722B] dark:text-[#E88B4D] font-bold flex items-center gap-1">
+ <span className="text-[10px] text-[#D9722B] dark:text-[#E88B4D] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
  <Sparkles className="w-3 h-3" />{t('order.074')}</span>
  </div>
 
- <div className="flex items-center" dir="ltr">
- <span className="p-2.5 bg-neutral-100 dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+ <div className="flex items-center min-w-0" dir="ltr">
+ <span className="p-2.5 bg-neutral-100 dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
  sketchorder.vercel.app/#/store/
  </span>
  <input
@@ -740,17 +753,17 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className="w-full p-2.5 text-xs font-bold font-mono border-2 border-l-0 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
+ className="min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
  />
  </div>
 
  {/* LIVE SUBDOMAIN AVAILABILITY BADGE */}
- <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex items-center justify-between text-xs font-bold text-zinc-900 dark:text-zinc-300">
- <div className="flex items-center gap-1.5">
- <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold text-zinc-900 dark:text-zinc-300">
+ <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+ <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
  <span className="inline-flex items-center gap-1">{t('order.075')}<Check className="w-3.5 h-3.5 text-emerald-500" /></span>
  </div>
- <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
+ <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
  sketchorder.vercel.app/#/store/{cleanSubdomain}
  </span>
  </div>
@@ -1204,12 +1217,12 @@ ${t('order.155')}`;
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (
-   <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex items-center justify-center gap-1.5" dir="ltr">
-     <span>{formData.customerEmail}</span>
+   <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
+     <span className="break-all min-w-0">{formData.customerEmail}</span>
      {formData.isGoogleVerified ? (
-       <span className="text-[10px] inline-flex items-center gap-1"><Check className="w-3 h-3" />{t('order.115')}</span>
+       <span className="text-[10px] inline-flex items-center gap-1 shrink-0 whitespace-nowrap"><Check className="w-3 h-3" />{t('order.115')}</span>
      ) : (
-       <span className="text-[10px]">{t('order.116')}</span>
+       <span className="text-[10px] shrink-0">{t('order.116')}</span>
      )}
    </div>
  )}
@@ -1256,8 +1269,8 @@ ${t('order.155')}`;
  {/* GOOGLE SIGN-IN INTERACTIVE MODAL                         */}
  {/* ======================================================== */}
  {isGoogleModalOpen && (
-   <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-     <div className="relative max-w-md w-full bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 shadow-2xl space-y-4">
+   <div className="fixed inset-0 z-60 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+     <div className="relative max-w-md w-full m-auto bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 shadow-2xl space-y-4">
        {/* Modal Header */}
        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#262626] pb-3">
          <div className="flex items-center gap-2">

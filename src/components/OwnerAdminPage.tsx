@@ -47,6 +47,7 @@ import {
   setDeviceAdminAuthenticated,
 } from './SecretAdminGateModal';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -161,6 +162,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
   // Admin Master Password state & Secret link
   const [isChangePwdOpen, setIsChangePwdOpen] = useState(false);
+
+  useBodyScrollLock(isChangePwdOpen || !!selectedReceiptUrl);
   const [newAdminPwd, setNewAdminPwd] = useState('');
   const [copiedSecretUrl, setCopiedSecretUrl] = useState(false);
 
@@ -1761,8 +1764,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
       {/* Modal: Change Admin Master Password */}
       {isChangePwdOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-          <div className="max-w-sm w-full bg-white dark:bg-[#1C1C1C] rounded-3xl p-6 border-3 border-amber-500 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+          <div className="max-w-sm w-full m-auto bg-white dark:bg-[#1C1C1C] rounded-3xl p-6 border-3 border-amber-500 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-[#333333]/30">
               <div className="flex items-center gap-2">
                 <KeyRound className="w-5 h-5 text-amber-500" />
@@ -1809,11 +1812,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  {selectedReceiptUrl && (
  <div
  onClick={() => setSelectedReceiptUrl(null)}
- className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex items-center justify-center animate-fadeIn"
+ className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn"
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className="max-w-xl w-full bg-[#1C1C1C] border-2 border-[#333333] rounded-3xl p-5 space-y-4 shadow-2xl relative"
+ className="max-w-xl w-full m-auto max-h-[90vh] overflow-y-auto bg-[#1C1C1C] border-2 border-[#333333] rounded-3xl p-5 space-y-4 shadow-2xl relative"
  >
  <div className="flex items-center justify-between border-b border-[#262626] pb-3">
  <h3 className="font-heading font-black text-base text-white">{t('admin.141')}</h3>

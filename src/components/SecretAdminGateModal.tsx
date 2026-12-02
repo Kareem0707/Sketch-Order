@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X } from 'lucide-react';
 import { playCashSound, playClick } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import {
   initGoogleIdentity,
   renderGoogleOfficialButton,
@@ -88,6 +89,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeTab, setActiveTab] = useState<'google' | 'password'>('google');
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
+
+  // Mounted = open (returns null when !isOpen), so lock unconditionally.
+  useBodyScrollLock(true);
 
   // Initialize Google Identity for Admin Verification
   useEffect(() => {
@@ -177,9 +181,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
       <div
-        className={`w-full max-w-md p-6 sm:p-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
+        className={`w-full max-w-md m-auto p-6 sm:p-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
           isDarkMode
             ? 'bg-[#18181B] border-amber-500/70 text-zinc-100 shadow-[6px_6px_0px_#FAF8F5]'
             : 'bg-white border-[#0F0F0F] text-slate-900 shadow-[6px_6px_0px_#0F0F0F]'

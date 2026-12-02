@@ -347,7 +347,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
                     <div
-                      className={`absolute top-full mt-2 ltr:end-0 rtl:start-0 z-50 w-80 max-w-[90vw] max-h-96 overflow-y-auto rounded-xl border-2 p-2 space-y-1.5 shadow-xl ${
+                      className={`absolute top-full mt-2 start-0 z-50 w-72 max-w-[90vw] max-h-96 overflow-y-auto rounded-xl border-2 p-2 space-y-1.5 shadow-xl ${
                         isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
                       }`}
                     >
@@ -487,7 +487,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
                   <div
-                    className={`absolute top-full mt-2 ltr:end-0 rtl:start-0 z-50 w-48 rounded-xl border-2 p-1.5 space-y-0.5 shadow-xl ${
+                    className={`absolute top-full mt-2 start-0 z-50 w-48 rounded-xl border-2 p-1.5 space-y-0.5 shadow-xl ${
                       isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
                     }`}
                   >

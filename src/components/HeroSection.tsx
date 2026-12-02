@@ -16,7 +16,7 @@ import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { playClick } from '../utils/soundEffects';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
-import { tplName, tplBadge } from '../i18n/templateText';
+import { tplName } from '../i18n/templateText';
 
 interface HeroSectionProps {
   onOpenOrderModal: () => void;
@@ -127,9 +127,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         ) : null}
 
         {/* ======================================================== */}
-        {/* 3b. TEMPLATES GRID: large image cards, 2 per row        */}
-        {/* Each card: big image on top + ONE small caption line    */}
-        {/* underneath (name + category). Clicking opens the Studio  */}
+        {/* 3b. TEMPLATES GRID: desktop-only preview cards, 1 per row on mobile */}
+        {/* Each card: tall full-design desktop preview + ONE small caption  */}
+        {/* line underneath (template name only). Clicking opens the Studio  */}
         {/* WITH that template loaded.                             */}
         {/* ======================================================== */}
         <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 sketch-shadow">
@@ -141,7 +141,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4">
             {visibleTemplates.map((template) => (
               <button
                 key={template.id}
@@ -151,14 +151,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 className="group text-right rounded-2xl border-2 border-[#0F0F0F]/15 dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 shadow-2xs"
               >
-                {/* Website preview in phone + desktop mode (same mockup as the templates page) */}
+                {/* Website preview in desktop mode only (same mockup as the templates page) */}
                 <TemplateDualDeviceMockup template={template} />
-                <div className="px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate group-hover:text-[#D9722B] transition-colors">
+                <div className="px-2.5 sm:px-3 py-2 flex items-center min-w-0">
+                  <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate min-w-0 flex-1 text-right group-hover:text-[#D9722B] transition-colors">
                     {tplName(template, t)}
-                  </span>
-                  <span className="text-[9px] sm:text-[10px] font-mono font-bold text-zinc-500 dark:text-zinc-400 shrink-0">
-                    {tplBadge(template, t)}
                   </span>
                 </div>
               </button>

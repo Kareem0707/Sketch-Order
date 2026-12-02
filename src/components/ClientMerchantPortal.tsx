@@ -35,6 +35,7 @@ import type {
  GoogleUserProfile,
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
 import { AUTHORIZED_OWNER_EMAIL } from './SecretAdminGateModal';
 import {
@@ -225,6 +226,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [copiedLink, setCopiedLink] = useState<boolean>(false);
  const [copiedActualDomain, setCopiedActualDomain] = useState<boolean>(false);
  const [isEditDomainModalOpen, setIsEditDomainModalOpen] = useState<boolean>(false);
+
+ useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen);
  const [newCustomDomainInput, setNewCustomDomainInput] = useState<string>('');
 
  // Live DNS & Vercel state
@@ -2003,7 +2006,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Product Add / Edit Modal — every product field is editable */}
  {isProductFormOpen && (
- <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn overflow-y-auto">
+ <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center animate-fadeIn overflow-y-auto overscroll-contain">
  <div
  className={`max-w-md w-full p-6 rounded-3xl border-2 space-y-4 shadow-2xl my-auto ${
  isDarkMode ? 'bg-[#1C1C1C] border-[#333333] text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
@@ -2244,8 +2247,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Modal: Edit Custom Domain */}
  {isEditDomainModalOpen && (
-   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-     <div className="relative max-w-md w-full bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 sketch-shadow-xl space-y-4">
+   <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+     <div className="relative max-w-md w-full m-auto bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 sketch-shadow-xl space-y-4">
        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#333333] pb-3">
          <div className="flex items-center gap-2">
            <Globe className="w-5 h-5 text-[#D9722B]" />

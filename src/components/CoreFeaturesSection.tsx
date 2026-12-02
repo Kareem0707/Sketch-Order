@@ -11,6 +11,7 @@ import {
   Award,
 } from 'lucide-react';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useLanguage } from '../i18n';
 
 interface CoreFeaturesSectionProps {
@@ -32,6 +33,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
     badge: string;
     description: string;
   } | null>(null);
+
+  useBodyScrollLock(!!selectedImageModal);
 
   const features = [
     {
@@ -223,8 +226,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       {/* IMAGE ENLARGEMENT MODAL                                  */}
       {/* ======================================================== */}
       {selectedImageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="relative max-w-2xl w-full bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-5 sketch-shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+          <div className="relative max-w-2xl w-full m-auto bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-5 sketch-shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#333333] pb-3">
               <div>
                 <h3 className="font-heading font-black text-lg text-[#0F0F0F] dark:text-white">
