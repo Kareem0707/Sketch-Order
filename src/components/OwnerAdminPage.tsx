@@ -458,7 +458,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  };
 
  const templateMeta =
- STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES[0];
+ STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
  const prods =
  DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['kaira-fashion'] || [];
  const cats =

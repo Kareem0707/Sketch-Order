@@ -205,26 +205,26 @@
 
 /* Dark Mode Sketch Shadows & Buttons */
 .dark .sketch-shadow-sm {
-  box-shadow: -3px 3px 0px #000000, -3px 3px 0px rgba(255, 255, 255, 0.12);
+  box-shadow: -3px 3px 0px #FAF8F5;
 }
 
 .dark .sketch-shadow {
-  box-shadow: -5px 5px 0px #000000, -5px 5px 0px rgba(255, 255, 255, 0.12);
+  box-shadow: -5px 5px 0px #FAF8F5;
 }
 
 .dark .sketch-shadow-lg {
-  box-shadow: -8px 8px 0px #000000, -8px 8px 0px rgba(255, 255, 255, 0.15);
+  box-shadow: -8px 8px 0px #FAF8F5;
 }
 
 .dark .sketch-shadow-xl {
-  box-shadow: -12px 12px 0px #000000, -12px 12px 0px rgba(255, 255, 255, 0.18);
+  box-shadow: -12px 12px 0px #FAF8F5;
 }
 
 .dark .btn-sketch {
   border-color: #333333;
   background-color: #1A1A1A;
   color: #F8FAFC;
-  box-shadow: -4px 4px 0px #000000;
+  box-shadow: -4px 4px 0px #FAF8F5;
 }
 
 .dark .btn-sketch:hover {
@@ -238,13 +238,13 @@
   background-color: #D9722B;
   border-color: #C25E1D;
   color: #0B0F17;
-  box-shadow: -4px 4px 0px #000000;
+  box-shadow: -4px 4px 0px #FAF8F5;
 }
 
 .dark .btn-sketch-primary:hover {
   background-color: #C25E1D;
   color: #FFFFFF;
-  box-shadow: -6px 6px 0px #000000;
+  box-shadow: -6px 6px 0px #FAF8F5;
 }
 
 /* Stop-Motion Frame-by-Frame Animations */
@@ -394,23 +394,31 @@ html.dark .paper-ruled {
 
 /* Comic shadows in dark mode: Deep matte black offset with warm chalk edge */
 html.dark .sketch-shadow-sm {
-  box-shadow: -3px 3px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  box-shadow: -3px 3px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 
 html.dark .sketch-shadow {
-  box-shadow: -5px 5px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+  box-shadow: -5px 5px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
 }
 
 html.dark .sketch-shadow-lg {
-  box-shadow: -8px 8px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+  box-shadow: -8px 8px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
 }
 
 html.dark .sketch-shadow-xl {
-  box-shadow: -12px 12px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
+  box-shadow: -12px 12px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
 }
 
 html.dark .sketch-shadow-pressed {
-  box-shadow: -1px 1px 0px #000000 !important;
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
+}
+
+html.dark .sketch-shadow-hover:hover {
+  box-shadow: -7px 7px 0px #FAF8F5 !important;
+}
+
+html.dark .sketch-shadow-hover:active {
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
 }
 
 /* Hand-drawn Sketch Buttons in Dark Mode (Rich Warm Graphite & Amber) */
@@ -418,7 +426,7 @@ html.dark .btn-sketch {
   border: 2px solid #52525B !important;
   background-color: #1C1C1C !important;
   color: #F4F4F5 !important;
-  box-shadow: -4px 4px 0px #000000, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  box-shadow: -4px 4px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 
 html.dark .btn-sketch:hover {
@@ -430,7 +438,7 @@ html.dark .btn-sketch:hover {
 
 html.dark .btn-sketch:active {
   transform: translate(-2px, 2px) rotate(0deg);
-  box-shadow: -1px 1px 0px #000000 !important;
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
 }
 
 html.dark .btn-sketch-primary {
@@ -438,14 +446,14 @@ html.dark .btn-sketch-primary {
   border-color: #EA580C !important;
   color: #FFFFFF !important;
   font-weight: 900 !important;
-  box-shadow: -4px 4px 0px #000000, 0 0 0 1px rgba(217, 114, 43, 0.4) !important;
+  box-shadow: -4px 4px 0px #FAF8F5, 0 0 0 1px rgba(217, 114, 43, 0.4) !important;
 }
 
 html.dark .btn-sketch-primary:hover {
   background-color: #EA580C !important;
   border-color: #F59E0B !important;
   color: #FFFFFF !important;
-  box-shadow: -6px 6px 0px #000000 !important;
+  box-shadow: -6px 6px 0px #FAF8F5 !important;
 }
 
 html.dark .scribble-overlay {

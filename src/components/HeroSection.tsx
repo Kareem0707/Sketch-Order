@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
+import { TemplateDualDeviceMockup } from './common/TemplateDualDeviceMockup';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { playClick } from '../utils/soundEffects';
@@ -150,14 +151,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 className="group text-right rounded-2xl border-2 border-[#0F0F0F]/15 dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 shadow-2xs"
               >
-                <div className="relative aspect-[16/10] overflow-hidden bg-slate-900">
-                  <img
-                    src={template.previewImage}
-                    alt={tplName(template, t)}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    loading="lazy"
-                  />
-                </div>
+                {/* Website preview in phone + desktop mode (same mockup as the templates page) */}
+                <TemplateDualDeviceMockup template={template} />
                 <div className="px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2">
                   <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate group-hover:text-[#D9722B] transition-colors">
                     {tplName(template, t)}

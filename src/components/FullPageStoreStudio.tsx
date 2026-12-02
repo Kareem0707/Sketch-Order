@@ -1747,7 +1747,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
 
   const meta: StudioTemplateMeta =
-    STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES[0];
+    STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
 
   // The scheme overrides the template's own colours in the preview:
   // accent (also written into storeConfig) + light/dark tone

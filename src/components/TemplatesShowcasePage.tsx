@@ -297,7 +297,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 key={tmpl.id}
                 className={`rounded-3xl border-2 sm:border-3 transition-all duration-300 overflow-hidden flex flex-col justify-between group ${
                   isDarkMode
-                    ? 'bg-[#18181B] border-zinc-700 hover:border-[#D9722B] shadow-[6px_6px_0px_#000000] hover:shadow-[6px_6px_0px_#D9722B]'
+                    ? 'bg-[#18181B] border-zinc-700 hover:border-[#D9722B] shadow-[6px_6px_0px_#FAF8F5] hover:shadow-[6px_6px_0px_#D9722B]'
                     : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F] hover:shadow-[-8px_8px_0px_#D9722B]'
                 } sketch-border-1 relative`}
               >

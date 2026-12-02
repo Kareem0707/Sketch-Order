@@ -181,7 +181,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       <div
         className={`w-full max-w-md p-6 sm:p-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
           isDarkMode
-            ? 'bg-[#18181B] border-amber-500/70 text-zinc-100 shadow-[6px_6px_0px_#000000]'
+            ? 'bg-[#18181B] border-amber-500/70 text-zinc-100 shadow-[6px_6px_0px_#FAF8F5]'
             : 'bg-white border-[#0F0F0F] text-slate-900 shadow-[6px_6px_0px_#0F0F0F]'
         }`}
       >
