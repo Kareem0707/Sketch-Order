@@ -69,7 +69,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
 
               <p className="text-xs sm:text-sm md:text-base font-bold text-zinc-700 dark:text-zinc-200 max-w-2xl leading-relaxed">
-                تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل بالدومين الخاص في خلال دقائق!
+                تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في خلال دقائق!
               </p>
             </div>
 
@@ -140,7 +140,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </h3>
             </div>
             <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-              37 قالباً من Figma
+              37 قالباً جاهزاً
             </span>
           </div>
 
@@ -201,7 +201,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </button>
             <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400 pt-1">
               <Sparkles className="w-3 h-3 text-[#D9722B]" />
-              <span>دفع لمرة واحدة • 0% عمولة • دومينك الخاص</span>
+              <span>دفع لمرة واحدة • 0% عمولة • لينكك الخاص</span>
             </div>
           </div>
         </div>
@@ -211,7 +211,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">37</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">قالباً من تصاميم Figma الحقيقية</div>
+            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">قالب متجر جاهز</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">0%</div>
@@ -219,7 +219,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">100%</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">ملكية كاملة برابط ودومين خاص</div>
+            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">ملكية كاملة برابط خاص</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-slate-800 rounded-2xl bg-white dark:bg-[#151D2A] sketch-shadow-sm">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">24 ساعة</div>
@@ -232,7 +232,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       {/* ======================================================== */}
       {/* 5. FLOATING BENTO DOCK (Clean, minimal quick access)     */}
       {/* ======================================================== */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-3 py-2 rounded-2xl bg-[#0F0F0F]/90 dark:bg-[#111827]/95 backdrop-blur-md border-2 border-white/20 dark:border-slate-700 shadow-2xl flex items-center gap-1.5 sm:gap-2 text-white">
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-2xl bg-[#0F0F0F]/90 dark:bg-[#111827]/95 backdrop-blur-md border-2 border-white/20 dark:border-slate-700 shadow-2xl flex items-center gap-1.5 sm:gap-2 text-white">
         <button
           onClick={() => {
             playClick();

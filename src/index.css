@@ -21,6 +21,16 @@
     font-family: 'Marhey', 'Lalezar', cursive;
   }
 
+  /* Bought-store template font: TenantLiveStore sets --store-font from
+     the template meta; headings inside a bought store use the template
+     font instead of the site-wide Marhey. */
+  .tenant-store h1,
+  .tenant-store h2,
+  .tenant-store h3,
+  .tenant-store .font-heading {
+    font-family: var(--store-font, 'Marhey', 'Lalezar', cursive);
+  }
+
   .font-comic {
     font-family: 'Lalezar', cursive;
   }

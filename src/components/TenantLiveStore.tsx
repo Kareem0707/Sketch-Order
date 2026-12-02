@@ -10,6 +10,7 @@ import {
  Send,
  Plus,
  MessageCircle,
+ Phone,
 } from 'lucide-react';
 import type {
  TenantStoreAccount,
@@ -45,6 +46,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [selectedColor, setSelectedColor] = useState<string>('Crimson / Ember');
  const [wishlist, setWishlist] = useState<string[]>([]);
  const [orderConfirmed, setOrderConfirmed] = useState<TenantCustomerOrder | null>(null);
+
+ // Bought-store pages: the store is a complete website (home / offers /
+ // products / about), not just a product grid.
+ const [activePage, setActivePage] = useState<'home' | 'offers' | 'products' | 'about'>('home');
 
  // Checkout form states
  const [customerName, setCustomerName] = useState<string>('');
@@ -203,14 +208,34 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return matchesCategory && matchesSearch;
  });
 
+ // Offers = products with a REAL old price (a genuine discount).
+ const offerProducts = storeConfig.products.filter(
+ (p) => p.originalPrice && p.originalPrice > p.price,
+ );
+ const pageProducts = activePage === 'offers' ? offerProducts : filteredProducts;
+ const discountPct = (p: CustomProduct) =>
+ p.originalPrice && p.originalPrice > p.price
+ ? Math.round((1 - p.price / p.originalPrice) * 100)
+ : 0;
+
+ // Merchant contact for the footer / about page.
+ const contactPhone = store.ownerPhone || storeConfig.whatsappNumber || '';
+ const waDigits = contactPhone.replace(/\D/g, '').replace(/^0/, '20');
+
 
 
  return (
  <div
- className={`min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-white ${
+ className={`tenant-store min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-white ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
- style={liveScheme ? ({ '--acc': liveScheme.accent, backgroundColor: liveScheme.bgPage, color: liveScheme.textColor } as React.CSSProperties) : undefined}
+ style={{
+ ...(liveScheme ? { '--acc': liveScheme.accent, backgroundColor: liveScheme.bgPage, color: liveScheme.textColor } : {}),
+ // The template's own font (Latin display + Arabic companion from
+ // studioData) — headings pick it up via the .tenant-store rule in
+ // index.css, body text inherits it here.
+ ...(templateMeta?.fontFamily ? { fontFamily: templateMeta.fontFamily, '--store-font': templateMeta.fontFamily } : {}),
+ } as React.CSSProperties}
  >
  {/* ======================================================== */}
  {/* 0. SIMULATOR CONTROLS BAR (Top of Page) */}
@@ -317,7 +342,36 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </div>
 
- {/* Categories Bar */}
+ {/* Store pages nav — the bought store is a complete website:
+     home / offers / products / about. */}
+ <nav className="border-t border-inherit/20">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
+ {([
+ ['home', 'الرئيسية'],
+ ['offers', 'العروض'],
+ ['products', 'المنتجات'],
+ ['about', 'عن المتجر'],
+ ] as const).map(([page, label]) => (
+ <button
+ key={page}
+ onClick={() => {
+ playClick();
+ setActivePage(page);
+ }}
+ className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
+ activePage === page
+ ? 'bg-[var(--acc,#D9722B)] text-white shadow-xs'
+ : 'hover:bg-slate-500/10 opacity-70 hover:opacity-100'
+ }`}
+ >
+ {label}
+ </button>
+ ))}
+ </div>
+ </nav>
+
+ {/* Categories Bar — only on the pages that show the product grid */}
+ {(activePage === 'home' || activePage === 'products') && (
  <div className="border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2">
  {storeConfig.categories.map((cat, i) => (
@@ -338,11 +392,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  </div>
+ )}
  </header>
 
  {/* ======================================================== */}
- {/* 2. STORE HERO BANNER */}
+ {/* 2. STORE HERO BANNER (home page only) */}
  {/* ======================================================== */}
+ {activePage === 'home' && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
  <div
  className={`relative rounded-3xl p-5 sm:p-12 overflow-hidden shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 text-white ${
@@ -386,18 +442,54 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  </div>
  </section>
+ )}
 
  {/* ======================================================== */}
  {/* 3. PRODUCTS GRID */}
  {/* ======================================================== */}
  <main id="products-section" className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+ {activePage === 'about' ? (
+ <div
+ className={`rounded-3xl border p-6 sm:p-8 space-y-4 ${
+ isDarkTemplate ? 'bg-[#131A29] border-slate-800' : 'bg-white border-slate-200'
+ }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ >
+ <h2 className="text-xl sm:text-2xl font-black font-heading">عن {storeConfig.storeName}</h2>
+ <p className="text-sm font-bold leading-relaxed opacity-80 break-words">{storeConfig.tagline}</p>
+ <p className="text-xs font-bold leading-relaxed opacity-70">
+ متجر {storeConfig.storeName} — تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.
+ </p>
+ <div className="pt-2 space-y-3 text-sm font-bold">
+ <p>صاحب المتجر: {store.ownerName}</p>
+ <p>
+ للتواصل والطلبات:{' '}
+ <a href={`tel:${contactPhone}`} className="text-[var(--acc,#D9722B)] underline underline-offset-2" dir="ltr">
+ {contactPhone}
+ </a>
+ </p>
+ <a
+ href={`https://wa.me/${waDigits}`}
+ target="_blank"
+ rel="noreferrer"
+ className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--acc,#D9722B)] text-white font-black text-xs"
+ >
+ <MessageCircle className="w-4 h-4" />
+ <span>تواصل واتساب</span>
+ </a>
+ </div>
+ </div>
+ ) : (
+ <>
  <div className="flex items-center justify-between">
  <div>
  <h2 className="text-xl sm:text-2xl font-black font-heading">
- أحدث المنتجات المعروضة ({filteredProducts.length})
+ {activePage === 'offers' ? 'العروض والخصومات' : activePage === 'products' ? 'كل المنتجات' : 'أحدث المنتجات المعروضة'} ({pageProducts.length})
  </h2>
  <p className="text-xs opacity-60 font-bold mt-0.5">
- اضغط على أي منتج لمعاينة المقاسات والألوان والطلب الفوري
+ {activePage === 'offers'
+ ? 'خصومات حقيقية — السعر القديم مشطوب والخصم محسوب من السعر الأصلي'
+ : 'اضغط على أي منتج لمعاينة المقاسات والألوان والطلب الفوري'}
  </p>
  </div>
 
@@ -406,8 +498,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </span>
  </div>
 
+ {pageProducts.length === 0 ? (
+ <p className="text-center py-16 text-sm font-bold opacity-60">
+ {activePage === 'offers'
+ ? 'لا توجد عروض حالياً — تابعنا قريباً لأحدث الخصومات.'
+ : 'لا توجد منتجات مطابقة لبحثك.'}
+ </p>
+ ) : (
  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
- {filteredProducts.map((prod) => {
+ {pageProducts.map((prod) => {
  const isWish = wishlist.includes(prod.id);
  return (
  <div
@@ -502,6 +601,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  );
  })}
  </div>
+ )}
+ </>
+ )}
  </main>
 
  {/* ======================================================== */}
@@ -582,9 +684,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activeProduct.originalPrice} {storeConfig.currency}
  </span>
  )}
+ {discountPct(activeProduct) > 0 && (
  <span className="text-[10px] font-bold bg-red-500/10 text-red-500 px-2 py-0.5 rounded-md">
- خصم 19%
+ خصم {discountPct(activeProduct)}%
  </span>
+ )}
  </div>
 
  {/* Social Proof */}
@@ -900,6 +1004,32 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  isDarkTemplate ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'
  }`}
  >
+ <div className="max-w-7xl mx-auto space-y-2">
+ <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-bold">
+ <span>تواصل مع {storeConfig.storeName}:</span>
+ {contactPhone && (
+ <>
+ <a
+ href={`tel:${contactPhone}`}
+ className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[var(--acc,#D9722B)]"
+ dir="ltr"
+ >
+ <Phone className="w-3.5 h-3.5" />
+ {contactPhone}
+ </a>
+ <a
+ href={`https://wa.me/${waDigits}`}
+ target="_blank"
+ rel="noreferrer"
+ className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[var(--acc,#D9722B)]"
+ >
+ <MessageCircle className="w-3.5 h-3.5" />
+ واتساب
+ </a>
+ </>
+ )}
+ </div>
+ <p className="text-[11px] font-bold">جميع الحقوق محفوظة © 2026 {storeConfig.storeName}</p>
  <p className="text-xs font-black tracking-wide">powered by Sketch Order</p>
  <p className="text-[11px] font-bold mt-1 leading-relaxed">
  صُنع بواسطة سكتش أوردر —{' '}
@@ -912,6 +1042,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  أنشئ متجرك الخاص في دقائق
  </a>
  </p>
+ </div>
  </footer>
 
  {/* ======================================================== */}

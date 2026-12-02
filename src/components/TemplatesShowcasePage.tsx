@@ -40,41 +40,21 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
 
-  // Category filter built from the 37 Figma templates' OWN categories — every
+  // Category filter built from the 37 templates' OWN categories — every
   // filter button matches all templates of that category (no single-
   // template filters, no template is hidden from the list).
   const CATEGORY_LABELS: Record<string, string> = {
-    clothes: '👕 أزياء وملابس',
-    shoes: '👟 أحذية',
-    watches: '⌚ ساعات',
+    fashion: '👕 ملابس وأزياء',
     electronics: '⚡ إلكترونيات',
-    subscriptions: '💳 اشتراكات رقمية',
-    beauty: '✨ تجميل وعناية',
-    food: '🥩 مطاعم وأكل',
-    furniture: '🛋️ أثاث وديكور',
+    food: '🥩 طعام ومشروبات',
+    beauty: '✨ تجميل وعطور',
+    home: '🛋️ أثاث وديكور',
     kids: '🧸 أطفال وألعاب',
-    grocery: '🥬 بقالة وخضار',
-    coffee: '☕ قهوة وكافيهات',
-    pets: '🐾 حيوانات أليفة',
-    perfume: '🌹 عطور',
-    plants: '🌱 نباتات',
-    bakery: '🍰 مخبز وحلويات',
-    books: '📚 كتب',
-    skincare: '🧴 عناية بالبشرة',
-    skate: '🛹 سكيت بورد',
-    bikes: '🚲 دراجات',
-    tea: '🍵 شاي',
-    pottery: '🏺 فخار وسيراميك',
-    decor: '🖼️ ديكور منزلي',
-    fixtures: '🚰 خلاطات وصحي',
-    flowers: '💐 ورد وزهور',
-    general: '🛍️ متجر عام',
-    denim: '👖 دنيم وملابس',
-    streetwear: '🧢 ستريت وير',
-    'kids-fashion': '👧 أزياء أطفال',
+    sports: '🏃 رياضة ولياقة',
+    general: '🛍️ متاجر متنوعة',
   };
   const categories = [
-    { id: 'all', label: 'الكل (37 قالباً من Figma)' },
+    { id: 'all', label: 'الكل (37 قالباً)' },
     ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category))).map((cat) => ({
       id: cat,
       label: CATEGORY_LABELS[cat] || cat,
@@ -148,7 +128,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   سكتش أوردر
                 </span>
                 <span className="text-[10px] text-[#D9722B] font-bold font-mono block truncate">
-                  TEMPLATES SHOWCASE • 37 قالباً من Figma
+                  TEMPLATES SHOWCASE • 37 قالباً جاهزاً
                 </span>
               </div>
             </div>
@@ -340,9 +320,6 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     </h3>
                     <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 font-bold leading-relaxed">
                       {tmpl.description}
-                    </p>
-                    <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-500">
-                      تصميم Figma: {tmpl.figmaName} — {tmpl.figmaAuthor} (CC BY 4.0)
                     </p>
                     
                     {/* Category Pill Tag (As in Reference Screenshot) */}

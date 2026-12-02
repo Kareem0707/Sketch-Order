@@ -11,7 +11,6 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({
-  onOpenOrderModal,
   onOpenStudio,
 }) => {
   const scrollToTop = () => {
@@ -20,14 +19,14 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="bg-white dark:bg-[#080C14] border-t-3 border-[#0F0F0F] dark:border-slate-800 pt-12 pb-8 paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
+    <footer className="bg-white dark:bg-[#080C14] border-t-3 border-[#0F0F0F] dark:border-slate-800 pt-12 pb-28 paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start mb-12">
           
           {/* Brand Info & Mission */}
-          <div className="md:col-span-5 space-y-4">
+          <div className="md:col-span-7 space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-circle p-1 bg-white dark:bg-slate-900 flex items-center justify-center sketch-shadow-sm overflow-hidden">
                 <img src={mascotImg} alt="سكتش مان" className="w-full h-full object-contain -translate-y-0.5 scale-125" />
@@ -58,7 +57,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Quick Links */}
-          <div className="md:col-span-3 space-y-3">
+          <div className="md:col-span-5 space-y-3">
             <h4 className="text-base font-black font-heading border-b-2 border-[#0F0F0F] dark:border-slate-700 pb-1 inline-block text-[#0F0F0F] dark:text-white">
               أقسام المنصة
             </h4>
@@ -96,41 +95,6 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
             </ul>
-          </div>
-
-          {/* Ownership Guarantee & Callout */}
-          <div className="md:col-span-4 border-2 border-[#0F0F0F] dark:border-slate-700 p-5 sketch-border-2 bg-white dark:bg-[#151D2A] text-[#0F0F0F] dark:text-white sketch-shadow-sm flex flex-col justify-between space-y-3">
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] flex items-center gap-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>ضمان الملكية والاستقلالية 100%</span>
-              </div>
-              <div className="text-sm font-black text-[#0F0F0F] dark:text-white leading-snug">
-                "متجرك ملكك بالكامل بدومينك الرسمي بدون نسب مبيعات ولا أي اشتراكات دورية. التسليم في خلال دقايق."
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-2 border-t border-[#0F0F0F]/20 dark:border-slate-700">
-              <button
-                onClick={() => {
-                  playClick();
-                  onOpenStudio();
-                }}
-                className="btn-sketch btn-sketch-primary text-xs py-2 px-3 -rotate-1"
-              >
-                افتح الاستوديو وجرب
-              </button>
-
-              <button
-                onClick={() => {
-                  playClick();
-                  onOpenOrderModal();
-                }}
-                className="btn-sketch text-xs py-2 px-3 rotate-1 hover:bg-neutral-100 dark:hover:bg-slate-800"
-              >
-                امتلك موقعك الآن
-              </button>
-            </div>
           </div>
 
         </div>

@@ -192,6 +192,15 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // A routed view change (e.g. the footer privacy link #/privacy) must
+  // land at the top of the page — previously the scroll position stayed
+  // where it was (usually the bottom), so the privacy page looked
+  // broken. In-page anchors (#pricing-plans …) don't change viewMode,
+  // so they keep working.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [viewMode]);
+
   // Backup: catch the Supabase PASSWORD_RECOVERY event if the token
   // arrives without the hash check above catching it.
   useEffect(() => {
@@ -611,7 +620,7 @@ export const App: React.FC = () => {
                   ادخل الاستوديو واختار التيمبليت
                 </h3>
                 <p className="text-xs font-bold opacity-80 leading-relaxed">
-                  اختار المظهر اللي يعجبك (متجر سبورتك الرياضي، صفحة كوتشيات نايكي تفصيلية، مطاعم دارك فاخر، أو ستايل كوميكس مرسوم). عدّل الاسم والدومين والأقسام فورياً.
+                  اختار المظهر اللي يعجبك (متجر سبورتك الرياضي، صفحة كوتشيات نايكي تفصيلية، مطاعم دارك فاخر، أو ستايل كوميكس مرسوم). عدّل الاسم واللينك والأقسام فورياً.
                 </p>
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   ✓ تجربة مجانية فورية في صفحة كاملة
@@ -661,7 +670,7 @@ export const App: React.FC = () => {
                   اشتري واستلم متجرك في خلال دقايق
                 </h3>
                 <p className="text-xs font-bold opacity-80 leading-relaxed">
-                  دفع مرة واحدة بإنستاباي أو فودافون كاش أو فيزا. بنسلمك متجرك المستقل بدومينك الخاص (.store أو .com) ملكك مدى الحياة بدون أي اشتراكات أو نسب مبيعات.
+                  دفع مرة واحدة بإنستاباي أو فودافون كاش أو فيزا. بنسلمك متجرك المستقل بلينكك الخاص على sketchorder.vercel.app ملكك مدى الحياة بدون أي اشتراكات أو نسب مبيعات.
                 </p>
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   ✓ تملك كامل 100% بدون نسب مبيعات

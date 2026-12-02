@@ -39,7 +39,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       tagColor: 'bg-emerald-500 text-white dark:bg-emerald-600',
       image: '/assets/features/buy-once-own-forever.jpg',
       points: [
-        'ملكية كاملة 100% للمتجر والدومين وقاعدة البيانات.',
+        'ملكية كاملة 100% للمتجر واللينك الخاص وقاعدة البيانات.',
         'بدون أي اشتراكات أو تجديدات شهرية مستنزفة.',
         '0% عمولات على مبيعاتك - كل قرش تكسبه ملكك.',
       ],
@@ -209,10 +209,10 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             </div>
             <div>
               <h4 className="font-heading font-black text-sm text-[#0F0F0F] dark:text-white">
-                عقد موثق وضمان استرداد كامل خلال 14 يوماً
+                دعم فني مباشر بعد التسليم
               </h4>
               <p className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">
-                لو النظام مش مناسب لاحتياجاتك، بنرجعلك فلوسك كاملة بدون أي تعقيدات.
+                فريق الدعم معاك خطوة بخطوة بعد ما تستلم متجرك، وأي تعديل تحتاجه بنعمله معاك.
               </p>
             </div>
           </div>
@@ -224,7 +224,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             }}
             className="btn-sketch text-xs py-1.5 px-4 bg-white dark:bg-slate-800 text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-slate-600 flex items-center gap-1 font-heading font-black shrink-0"
           >
-            <span>طلب المتجر بالعقد والضمان</span>
+            <span>اطلب متجرك الآن</span>
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
           </button>
         </div>

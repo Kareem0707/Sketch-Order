@@ -336,7 +336,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  errors.storeName = 'يرجى كتابة اسم المتجر أو البراند';
  }
  if (!cleanSubdomain.trim()) {
- errors.subdomain = 'يرجى إدخال الساب دومين المطلوب';
+ errors.subdomain = 'يرجى إدخال اسم اللينك المطلوب';
  }
  setStepErrors(errors);
  return Object.keys(errors).length === 0;
@@ -510,7 +510,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  </div>
 
  <h2 className="text-2xl sm:text-3xl font-black font-heading text-[#0F0F0F] dark:text-white">
- امتلك موقعك بدومينك الخاص
+ امتلك موقعك بلينكك الخاص
  </h2>
 
  {/* 3 Guarantees */}
@@ -577,7 +577,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  {currentStep > 1 ? <Check className="w-4 h-4" /> : '1'}
  </div>
  <span className={`text-[11px] font-black ${currentStep === 1 ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>
- الباقة والدومين
+ الباقة واللينك
  </span>
  </button>
 
@@ -727,7 +727,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <div>
  <div className="flex items-center justify-between mb-1">
  <label className="text-xs font-black text-[#0F0F0F] dark:text-slate-200">
- الساب دومين المطلوب (رابط موقعك) *
+ اسم اللينك المطلوب (رابط موقعك) *
  </label>
  <span className="text-[10px] text-[#D9722B] dark:text-[#E88B4D] font-bold flex items-center gap-1">
  <Sparkles className="w-3 h-3" /> متاح مجاناً مع الباقة
@@ -757,7 +757,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex items-center justify-between text-xs font-bold text-zinc-900 dark:text-zinc-300">
  <div className="flex items-center gap-1.5">
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>مبروك! الدومين ده متاح حالياً ✓</span>
+ <span>مبروك! اللينك ده متاح حالياً ✓</span>
  </div>
  <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
  sketchorder.vercel.app/#/store/{cleanSubdomain}
@@ -1276,7 +1276,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  ألف مبروك يا {formData.fullName}! 
  </h3>
  <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
- تم حفظ حجز الساب دومين لمتجر "{formData.storeName}" وتسجيل إيصال التحويل في لوحة تحكم المنصة. تم ربط المتجر بحسابك <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong> وسنرسل لك تفاصيل الدخول وبيانات الاستضافة على هذا الإيميل فوراً!
+ تم حفظ حجز لينك متجر "{formData.storeName}" وتسجيل إيصال التحويل في لوحة تحكم المنصة. تم ربط المتجر بحسابك <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong> وسنرسل لك تفاصيل الدخول وبيانات الاستضافة على هذا الإيميل فوراً!
  </p>
  </div>
 

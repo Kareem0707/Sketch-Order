@@ -32,8 +32,8 @@ const AVAILABLE_FEATURES: FeatureItem[] = [
  },
  {
  id: 'f-core-domain',
- title: 'دومين خاص باسمك (.com أو .store) وشهادة SSL',
- description: 'عنوان مستقل ببراندك ملكك بالكامل مع حماية وتشفير عالي وأعلى درجات الموثوقية.',
+ title: 'لينك خاص بمتجرك وشهادة SSL',
+ description: 'لينك خاص بمتجرك على sketchorder.vercel.app ملكك بالكامل مع حماية وتشفير عالي وأعلى درجات الموثوقية.',
  category: 'core',
  basePrice: 450,
  daysNeeded: 1,
@@ -238,7 +238,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <div className="space-y-3">
  <div className="flex items-center justify-between border border-[#0F0F0F] p-2 bg-white sketch-border-pill">
  <span className="text-[11px] font-mono font-bold">
- {selectedIds.includes('f-core-domain') ? ' your-brand.com [SECURE SSL]' : ' your-brand.sketch-order.store'}
+ {selectedIds.includes('f-core-domain') ? ' sketchorder.vercel.app/#/store/your-brand [SECURE SSL]' : ' sketchorder.vercel.app/#/store/your-brand'}
  </span>
  <span className="text-[10px] font-bold">
  {selectedIds.includes('f-brand-sound') ? ' أصوات مفعلة' : ' صامت'}

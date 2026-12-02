@@ -168,13 +168,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      if (session) {
        syncSessionProfile(session);
      } else {
-       // Signed out (including a failed token refresh): drop the GIS
-       // mirror too, so the gate cannot re-open on a stale identity.
-       clearStoredGoogleProfile();
-       try {
-         localStorage.removeItem('sketch_client_email');
-       } catch {}
-       setGoogleProfile(null);
+       // No Supabase session (including the SIGNED_OUT event Supabase
+       // emits on boot when nothing is stored, and a failed token
+       // refresh): only clear the PORTAL's own session state. The
+       // Google Identity Services profile in localStorage is a SEPARATE
+       // identity (navbar avatar, order form) and must survive until
+       // the user explicitly signs out — wiping it here is what made a
+       // Google sign-in disappear after closing/reopening the site on
+       // iPhone. The portal gate itself is enforced by sbSession + RLS,
+       // never by the GIS mirror, so leaving the mirror alone changes
+       // nothing about portal security.
        setSbSession(null);
      }
    });

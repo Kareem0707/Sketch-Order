@@ -99,7 +99,7 @@ interface FullPageStoreStudioProps {
 
 type FontId = 'marhey' | 'cairo' | 'alex' | 'tajawal';
 type ViewportMode = 'mobile' | 'tablet' | 'desktop';
-type PreviewScreen = 'home' | 'cart';
+type PreviewScreen = 'home' | 'cart' | 'offers' | 'products' | 'about';
 
 const FONT_FAMILIES: Record<FontId, string> = {
   marhey: "'Marhey', 'Cairo', sans-serif",
@@ -301,6 +301,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       ? config.products
       : config.products.filter((p) => p.category === selectedCategory);
   const discounted = config.products.filter((p) => p.originalPrice && p.originalPrice > p.price);
+  // Bought-store pages: the preview mirrors the live store's 4 pages
+  // (home / offers / products / about) so the client sees the complete
+  // website while customizing. The cart screen keeps its own state.
+  const page: 'home' | 'offers' | 'products' | 'about' =
+    screen === 'offers' || screen === 'products' || screen === 'about' ? screen : 'home';
+  const gridList = page === 'offers' ? discounted : filtered;
+  const showGrid = page !== 'about' && (page !== 'home' || config.sections.bestSellers);
   const rated = config.products.filter((p) => p.rating);
   const avgRating = rated.length
     ? rated.reduce((s, p) => s + (p.rating || 0), 0) / rated.length
@@ -360,6 +367,33 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           )}
         </button>
       </div>
+
+      {/* Store pages tabs — same 4 pages as the bought live store */}
+      {screen !== 'cart' && (
+        <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+          {([
+            ['home', 'الرئيسية'],
+            ['offers', 'العروض'],
+            ['products', 'المنتجات'],
+            ['about', 'عن المتجر'],
+          ] as const).map(([p, label]) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                playClick();
+                onScreenChange(p);
+              }}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black transition-colors ${
+                screen === p ? 'text-white' : 'border-2 border-black/30 hover:border-black'
+              }`}
+              style={screen === p ? { backgroundColor: 'var(--acc)' } : { backgroundColor: meta.cardBg }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {screen === 'cart' ? (
         /* ------------------------------ Cart screen ------------------------------ */
@@ -449,7 +483,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       ) : (
         /* ------------------------------ Home screen ------------------------------ */
         <div style={{ backgroundColor: meta.bgPage }} className="pb-4">
-          {config.sections.heroBanner && (
+          {page === 'home' && config.sections.heroBanner && (
             <>
               {meta.heroStyle === 'split' ? (
                 <div className="flex items-stretch" style={{ backgroundColor: meta.cardBg }}>
@@ -586,7 +620,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </>
           )}
 
-          {config.sections.categoriesBar && (
+          {(page === 'home' || page === 'products') && config.sections.categoriesBar && (
             <div className="flex gap-2 overflow-x-auto px-3 py-2.5">
               {categories.map((c) => (
                 <button
@@ -613,16 +647,16 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {config.sections.bestSellers && (
+          {showGrid && (
             <div id={`${idPrefix}-products`} className="px-3 pt-1">
-              <h3 className="font-black text-sm mb-2">منتجات المتجر</h3>
-              {filtered.length === 0 ? (
+              <h3 className="font-black text-sm mb-2">{page === 'offers' ? 'العروض والخصومات' : page === 'products' ? 'كل المنتجات' : 'منتجات المتجر'}</h3>
+              {gridList.length === 0 ? (
                 <p className="text-sm font-bold opacity-60 py-6 text-center">
-                  لا توجد منتجات في هذا القسم بعد.
+                  {page === 'offers' ? 'لا توجد عروض حالياً — أضف سعراً قديماً لأي منتج لتظهر عروضه هنا.' : 'لا توجد منتجات في هذا القسم بعد.'}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  {filtered.map((p) => {
+                  {gridList.map((p) => {
                     const expanded = expandedId === p.id;
                     const cardCls =
                       meta.cardStyle === 'minimal'
@@ -701,7 +735,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {config.sections.flashSale && (
+          {page === 'home' && config.sections.flashSale && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black overflow-hidden"
               style={{ backgroundColor: meta.cardBg }}
@@ -737,7 +771,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {config.sections.reviewsSection && (
+          {page === 'home' && config.sections.reviewsSection && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center"
               style={{ backgroundColor: meta.cardBg }}
@@ -757,6 +791,40 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               )}
             </div>
           )}
+
+          {page === 'about' && (
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 space-y-2"
+              style={{ backgroundColor: meta.cardBg }}
+            >
+              <h3 className="font-black text-sm">عن {config.storeName}</h3>
+              <p className="text-xs font-bold opacity-80 leading-relaxed">{config.tagline}</p>
+              <p className="text-xs font-bold opacity-70 leading-relaxed">
+                متجر {config.storeName} — تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.
+              </p>
+              {waDigits ? (
+                <a
+                  href={`https://wa.me/${waDigits}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block px-4 py-2 rounded-xl text-white text-xs font-black"
+                  style={{ backgroundColor: 'var(--acc)' }}
+                >
+                  تواصل واتساب — {config.whatsappNumber}
+                </a>
+              ) : null}
+            </div>
+          )}
+
+          {/* Store footer preview — contact, copyright, powered by */}
+          <div
+            className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center space-y-1"
+            style={{ backgroundColor: meta.cardBg }}
+          >
+            <p className="text-[11px] font-bold opacity-70">تواصل: {config.whatsappNumber}</p>
+            <p className="text-[11px] font-bold opacity-70">جميع الحقوق محفوظة © 2026 {config.storeName}</p>
+            <p className="text-[11px] font-black opacity-80">powered by Sketch Order</p>
+          </div>
         </div>
       )}
 
@@ -1215,7 +1283,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             className={topBtn}
             title={dark ? 'التبديل للثيم الفاتح' : 'التبديل للثيم الداكن'}
           >
-            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
           </button>
 
           <button
@@ -1274,9 +1342,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {viewportMode === 'mobile' ? 'موبايل 390px' : viewportMode === 'tablet' ? 'تابلت 768px' : 'كمبيوتر 100%'}
             </p>
           </div>
-          <p className="text-[11px] font-bold opacity-60 px-1 mb-2">
-            تصميم Figma: {meta.figmaName} — {meta.figmaAuthor} (CC BY 4.0)
-          </p>
           <div
             className="mx-auto border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
             style={{ width: frameWidth, maxWidth: '100%' }}
@@ -1669,7 +1734,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           <div className="rounded-2xl border-2 border-black bg-[#D9722B] text-white p-4 shadow-[3px_3px_0_#000]">
             <p className="font-black text-sm">جاهز تنشر متجرك؟</p>
             <p className="text-xs font-bold opacity-90 mt-1 leading-relaxed">
-              احجز الدومين وفعّل المتجر — الدفع InstaPay فقط.
+              احجز متجرك وفعّله — الدفع InstaPay فقط.
             </p>
             <button
               type="button"

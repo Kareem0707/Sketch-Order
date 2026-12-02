@@ -15,6 +15,7 @@ import {
   ExternalLink,
   KeyRound,
   ChevronDown,
+  LayoutDashboard,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
@@ -192,6 +193,18 @@ export const Navbar: React.FC<NavbarProps> = ({
     setMySitesOpen(false);
     setMobileMenuOpen(false);
     onOpenMerchantPortal(subdomain);
+  };
+
+  // Control-panel icon (shows the moment the client signs in with
+  // Google): one store → straight to its portal; several stores (or
+  // none yet) → open the مواقعي dropdown to pick a store / order one.
+  const handleDashboardClick = () => {
+    playClick();
+    if (myStores.length === 1) {
+      handleOpenStorePortal(myStores[0].subdomain);
+    } else {
+      setMySitesOpen(true);
+    }
   };
 
   const toggleSound = () => {
@@ -410,6 +423,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
             </div>
 
+            {/* Control-panel icon — appears the moment the client signs
+                in with Google, next to the avatar / مواقعي. */}
+            {clientProfile && (
+              <button
+                onClick={handleDashboardClick}
+                className={`hidden md:flex p-1.5 sm:p-2 border-2 sketch-border-circle items-center justify-center transition-all ${
+                  isDarkMode
+                    ? 'border-zinc-700 bg-zinc-900 text-[#E88B4D] hover:bg-zinc-800'
+                    : 'border-[#0F0F0F] bg-white text-[#D9722B] hover:bg-neutral-50 sketch-shadow-sm'
+                }`}
+                title="لوحة تحكم متجرك"
+                aria-label="لوحة تحكم متجرك"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+              </button>
+            )}
+
             {/* Owner Admin: Hidden from public, ONLY visible on devices authenticated via secret link */}
             {isAdminAuthenticated && (
               <button
@@ -588,6 +618,37 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ))}
             </div>
 
+            {/* Control-panel entry — same as the top-bar icon: one store
+                → its portal; no store → order; several → the مواقعي list
+                above has a portal button per store. */}
+            {clientProfile && (
+              <button
+                onClick={() => {
+                  playClick();
+                  if (myStores.length === 1) {
+                    setMobileMenuOpen(false);
+                    handleOpenStorePortal(myStores[0].subdomain);
+                  } else if (myStores.length === 0) {
+                    setMobileMenuOpen(false);
+                    onOpenOrderModal();
+                  }
+                }}
+                className={`w-full text-right p-2.5 text-xs font-black border rounded-xl flex items-center justify-between ${
+                  isDarkMode
+                    ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
+                    : 'bg-zinc-50 text-zinc-800 border-zinc-300'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <LayoutDashboard className="w-4 h-4 text-[#D9722B]" />
+                  <span>لوحة تحكم متجري</span>
+                </span>
+                <span className="text-[10px] bg-[#D9722B]/15 text-[#D9722B] px-2 py-0.5 rounded-full font-bold">
+                  {myStores.length === 1 ? 'افتح لوحة التحكم' : myStores.length > 1 ? `${myStores.length} متاجر` : 'اطلب متجرك'}
+                </span>
+              </button>
+            )}
+
             <button
               onClick={() => {
                 playClick();
@@ -600,7 +661,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Grid className="w-4 h-4" />
                 <span>كتالوج قوالب المتاجر الحصرية</span>
               </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">37 قالباً من Figma</span>
+              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">37 قالباً جاهزاً</span>
             </button>
 
             <button
@@ -642,6 +703,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             <div className="pt-2 border-t border-zinc-700/30 space-y-1">
+              <button
+                onClick={() => {
+                  playClick();
+                  onToggleDarkMode();
+                }}
+                className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg flex items-center justify-between"
+                aria-label="تبديل الثيم"
+              >
+                <span className="flex items-center gap-2">
+                  {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+                  <span>{isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن'}</span>
+                </span>
+              </button>
               <button
                 onClick={() => handleNavClick('core-features')}
                 className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg"
