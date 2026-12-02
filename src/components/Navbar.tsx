@@ -475,6 +475,37 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>امتلك متجرك</span>
             </button>
 
+            {/* Signed-in Google avatar (mobile top bar). On md+ the
+                avatar already shows inside ClientGoogleSignIn; on phones
+                the sign-in lives inside the hamburger menu, so show the
+                picture here too. Tap opens the mobile menu (sign-out
+                and account live there). Avatar-only (28px) so the bar
+                still fits at 390px. */}
+            {clientProfile && (
+              <button
+                onClick={() => {
+                  playClick();
+                  setMobileMenuOpen((prev) => !prev);
+                }}
+                className="md:hidden shrink-0 focus:outline-hidden"
+                title={`حسابك: ${clientProfile.name} — اضغط لفتح القائمة`}
+                aria-label="حسابك"
+              >
+                {clientProfile.picture ? (
+                  <img
+                    src={clientProfile.picture}
+                    alt={clientProfile.name}
+                    className="w-7 h-7 rounded-full border-2 border-[#D9722B] object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+                    {clientProfile.name.charAt(0)}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Mobile Menu Hamburger Button */}
             <button
               onClick={() => {
@@ -569,7 +600,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Grid className="w-4 h-4" />
                 <span>كتالوج قوالب المتاجر الحصرية</span>
               </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">14 قالباً من Figma</span>
+              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">37 قالباً من Figma</span>
             </button>
 
             <button

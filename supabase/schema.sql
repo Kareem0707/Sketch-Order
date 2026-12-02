@@ -48,6 +48,13 @@ create table if not exists public.website_orders (
 create index if not exists website_orders_subdomain_idx on public.website_orders (subdomain);
 create index if not exists website_orders_status_idx on public.website_orders (status);
 
+-- The Studio draft config the client ordered with (template, products,
+-- accent, colorSchemeId) — added 2026-12-01 so approval can carry the
+-- color-scheme choice into the deployed store. Idempotent: safe to re-run
+-- the whole schema. Until this line is run on the live DB, the app inserts
+-- orders without the column instead (see storePersistence.ts).
+alter table public.website_orders add column if not exists store_config jsonb;
+
 -- ---------- tenant_stores ----------
 create table if not exists public.tenant_stores (
   tenant_id uuid primary key default gen_random_uuid(),
@@ -105,35 +112,163 @@ drop policy if exists "anon can insert website orders" on public.website_orders;
 create policy "anon can insert website orders"
   on public.website_orders for insert to anon with check (true);
 
--- The live storefront is public: anyone can read an active store by subdomain.
-drop policy if exists "anon can read active stores" on public.tenant_stores;
-create policy "anon can read active stores"
-  on public.tenant_stores for select to anon using (status = 'active');
+-- The public storefront read, the customer checkout insert, and all
+-- merchant policies live in the STRICT MERCHANT AUTH section below
+-- (they are defined once, there, so the two roles never drift apart).
 
--- Customers can place an order inside a live store.
+-- ============================================================
+-- STRICT MERCHANT AUTH (2026-12-02) — how access works now
+-- The merchant portal signs in with Google THROUGH Supabase Auth
+-- (supabase.auth.signInWithOAuth), so every request from the portal
+-- carries a real JWT whose email is (auth.jwt() ->> 'email'). RLS
+-- checks that email against the store's owner_email before any
+-- merchant read/write. Google Identity Services (client-side only) is
+-- still used for the navbar / order-form identity, but it grants
+-- NOTHING in the database anymore.
+-- The platform admin emails are karimo07zsc@gmail.com (the Supabase
+-- admin account) and kelshafie8743@gmail.com (the admin Google gate).
+--
+-- ANON (no session) can still do exactly these public things:
+--   - insert website orders + attach receipts (ordering a website)
+--   - insert tenant orders (a customer checking out in a live store)
+--   - read ACTIVE tenant_stores (the public storefront)
+--   - upload receipts to the `receipts` bucket
+--   - execute increment_store_counters (checkout counter bump)
+-- ANON can NO LONGER:
+--   - read ANY tenant_orders — the 2026-12-01 policy "anon can read
+--     orders of active stores" is REMOVED below. It let anyone with a
+--     store link (store URLs are public) read that store's customer
+--     names, phones, governorates, addresses, items and totals.
+--   - update tenant_stores or tenant_orders at all
+--   - read receipts (admin-only now)
+-- AUTHENTICATED (signed in) can additionally:
+--   - read ACTIVE stores (a signed-in user must still load a public
+--     storefront — anon-only policies do not apply to the
+--     `authenticated` role)
+--   - read / insert / update ONLY the stores they own (owner_email =
+--     JWT email), or ALL stores when the JWT email is a platform admin
+--   - read / update ONLY the orders of stores they own (or all, as admin)
+--   - insert website orders + attach receipts (ordering while signed in)
+-- DASHBOARD PREREQUISITE (not code): Auth → Providers → Google must
+-- be enabled with the "Sketch Order Web" OAuth client, and the
+-- Redirect URLs must allow https://sketchorder.vercel.app/ (the portal
+-- signs in with redirectTo https://sketchorder.vercel.app/?portal=<sub>).
+-- ============================================================
+
+-- Customers can place an order inside a live store. Both roles need
+-- it: a signed-in merchant testing their own store checks out as
+-- `authenticated`, and the anon-only policy would not apply to them.
 drop policy if exists "anon can insert tenant orders" on public.tenant_orders;
 create policy "anon can insert tenant orders"
   on public.tenant_orders for insert to anon with check (true);
+drop policy if exists "authenticated can insert tenant orders" on public.tenant_orders;
+create policy "authenticated can insert tenant orders"
+  on public.tenant_orders for insert to authenticated with check (true);
 
--- Merchant writes without a merchant-auth system (Phase 2 tradeoff):
--- the merchant portal logs in by subdomain only, so anonymous writes are
--- limited to exactly the fields a merchant needs, on active stores only.
--- Supabase grants anon broad table privileges by default, so the broad
--- UPDATE grant is revoked first and only these columns are re-granted.
--- Customer PII in website_orders stays protected: only the signed-in admin
--- can read or change website orders (see admin policies below).
-revoke update on public.tenant_stores from anon;
-grant update (store_config, sales_total, orders_count) on public.tenant_stores to anon;
-drop policy if exists "anon can update active store fields" on public.tenant_stores;
-create policy "anon can update active store fields"
-  on public.tenant_stores for update to anon
-  using (status = 'active') with check (status = 'active');
+-- Merchant reads: ONLY the store owner or a platform admin. The JWT
+-- email comes from the Supabase Google sign-in — RLS itself enforces
+-- ownership, so no client-side check is trusted for the data.
+-- The open-read policy from 2026-12-01 is REMOVED here, with its grant.
+drop policy if exists "anon can read orders of active stores" on public.tenant_orders;
+revoke select on public.tenant_orders from anon;
+drop policy if exists "owner or admin can read tenant orders" on public.tenant_orders;
+create policy "owner or admin can read tenant orders"
+  on public.tenant_orders for select to authenticated using (
+    exists (
+      select 1 from public.tenant_stores s
+      where s.subdomain = tenant_orders.tenant_subdomain
+        and (
+          s.owner_email = (auth.jwt() ->> 'email')
+          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+        )
+    )
+  );
 
+-- Merchant writes: ONLY the store owner or a platform admin may change
+-- an order's status (the old anon USING (true) policy is removed).
 revoke update on public.tenant_orders from anon;
-grant update (status) on public.tenant_orders to anon;
+grant update (status) on public.tenant_orders to authenticated;
 drop policy if exists "anon can update tenant order status" on public.tenant_orders;
-create policy "anon can update tenant order status"
-  on public.tenant_orders for update to anon
+drop policy if exists "owner or admin can update tenant order status" on public.tenant_orders;
+create policy "owner or admin can update tenant order status"
+  on public.tenant_orders for update to authenticated
+  using (
+    exists (
+      select 1 from public.tenant_stores s
+      where s.subdomain = tenant_orders.tenant_subdomain
+        and (
+          s.owner_email = (auth.jwt() ->> 'email')
+          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+        )
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.tenant_stores s
+      where s.subdomain = tenant_orders.tenant_subdomain
+        and (
+          s.owner_email = (auth.jwt() ->> 'email')
+          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+        )
+    )
+  );
+
+-- The live storefront is public: anyone can read an active store.
+-- Signed-in users need the same rule under the `authenticated` role
+-- (anon-only policies do not apply to them), otherwise a merchant
+-- signed in to the portal could not load any public storefront.
+drop policy if exists "anon can read active stores" on public.tenant_stores;
+create policy "anon can read active stores"
+  on public.tenant_stores for select to anon using (status = 'active');
+drop policy if exists "authenticated can read active stores" on public.tenant_stores;
+create policy "authenticated can read active stores"
+  on public.tenant_stores for select to authenticated using (status = 'active');
+
+-- Owner/admin reads: the owner sees their own stores in ANY status (a
+-- pending store must still appear in their portal list); the admin
+-- sees every store.
+drop policy if exists "owner or admin can read tenant stores" on public.tenant_stores;
+create policy "owner or admin can read tenant stores"
+  on public.tenant_stores for select to authenticated using (
+    owner_email = (auth.jwt() ->> 'email')
+    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+  );
+
+-- Merchant writes: ONLY owner/admin, via the authenticated role. The
+-- old anon UPDATE grant/policy is removed — anon can no longer rewrite
+-- a store's config, counters or anything else.
+revoke update on public.tenant_stores from anon;
+drop policy if exists "anon can update active store fields" on public.tenant_stores;
+drop policy if exists "owner or admin can update tenant stores" on public.tenant_stores;
+create policy "owner or admin can update tenant stores"
+  on public.tenant_stores for update to authenticated
+  using (
+    owner_email = (auth.jwt() ->> 'email')
+    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+  )
+  with check (
+    owner_email = (auth.jwt() ->> 'email')
+    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+  );
+
+-- The merchant portal upserts the whole store row (saveTenantStore),
+-- which needs INSERT privilege + an INSERT policy for the owner's own
+-- rows (the admin inserts new stores under the admin policy below).
+drop policy if exists "owner or admin can insert tenant stores" on public.tenant_stores;
+create policy "owner or admin can insert tenant stores"
+  on public.tenant_stores for insert to authenticated
+  with check (
+    owner_email = (auth.jwt() ->> 'email')
+    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+  );
+
+-- A signed-in user ordering a website checks out as `authenticated`.
+drop policy if exists "authenticated can insert website orders" on public.website_orders;
+create policy "authenticated can insert website orders"
+  on public.website_orders for insert to authenticated with check (true);
+drop policy if exists "authenticated can attach receipt to website order" on public.website_orders;
+create policy "authenticated can attach receipt to website order"
+  on public.website_orders for update to authenticated
   using (true) with check (true);
 
 -- Website-order receipt attach (bug found 2026-11-30 by live test):
@@ -149,24 +284,39 @@ create policy "anon can attach receipt to website order"
   on public.website_orders for update to anon
   using (true) with check (true);
 
--- Admin: full access for signed-in users.
--- TODO after creating the admin user in Supabase Auth:
--- replace `auth.uid() is not null` with `auth.uid() = '<ADMIN_USER_UUID>'`
--- for a single-admin setup.
+-- Admin: full access ONLY for the two platform admin emails.
+-- SECURITY FIX (2026-12-02): this used to be `auth.uid() is not null`,
+-- which matched ANY signed-in user. Once merchants sign in via Google
+-- OAuth they are `authenticated` too — under the old clause any
+-- merchant could have read every website order, store and receipt.
+-- The admin signs in to the admin panel as karimo07zsc@gmail.com
+-- (Supabase email/password, UUID 0857a431-ed4a-48f3-bcab-0ae9942aea82)
+-- and may also sign in via Google OAuth as kelshafie8743@gmail.com.
 drop policy if exists "admin full access website_orders" on public.website_orders;
 create policy "admin full access website_orders"
-  on public.website_orders for all to authenticated using (auth.uid() is not null);
+  on public.website_orders for all to authenticated
+  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
 drop policy if exists "admin full access tenant_stores" on public.tenant_stores;
 create policy "admin full access tenant_stores"
-  on public.tenant_stores for all to authenticated using (auth.uid() is not null);
+  on public.tenant_stores for all to authenticated
+  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
 drop policy if exists "admin full access tenant_orders" on public.tenant_orders;
 create policy "admin full access tenant_orders"
-  on public.tenant_orders for all to authenticated using (auth.uid() is not null);
+  on public.tenant_orders for all to authenticated
+  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
 
--- Receipts: anyone can upload a receipt while ordering; only signed-in admin can read them.
+-- Receipts: anyone can upload a receipt while ordering; only the
+-- platform admin can read them. Both roles need the upload policies:
+-- a signed-in user ordering a website uploads as `authenticated`.
 drop policy if exists "anon can upload receipts" on storage.objects;
 create policy "anon can upload receipts"
   on storage.objects for insert to anon with check (bucket_id = 'receipts');
+drop policy if exists "authenticated can upload receipts" on storage.objects;
+create policy "authenticated can upload receipts"
+  on storage.objects for insert to authenticated with check (bucket_id = 'receipts');
 -- Uploads with upsert:true run ON CONFLICT DO UPDATE, which needs an UPDATE
 -- policy too (bug found 2026-11-30: the receipt upload failed even with the
 -- INSERT policy and full storage grants). The code now uploads with
@@ -175,9 +325,56 @@ drop policy if exists "anon can update receipts" on storage.objects;
 create policy "anon can update receipts"
   on storage.objects for update to anon
   using (bucket_id = 'receipts') with check (bucket_id = 'receipts');
+drop policy if exists "authenticated can update receipts" on storage.objects;
+create policy "authenticated can update receipts"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'receipts') with check (bucket_id = 'receipts');
+-- SECURITY FIX (2026-12-02): receipt reads used to be open to ANY
+-- authenticated user. Merchants are authenticated now, so that would
+-- have let any merchant read every client's InstaPay receipt. Admin
+-- emails only — the admin panel creates the signed URLs while signed
+-- in as the admin.
 drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
-  on storage.objects for select to authenticated using (bucket_id = 'receipts');
+  on storage.objects for select to authenticated
+  using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+
+-- ---------- checkout counter bump (SECURITY DEFINER) ----------
+-- The customer checkout bumps a store's sales_total/orders_count, but
+-- anon may no longer UPDATE tenant_stores under strict merchant auth
+-- (and the checkout runs as anon). The bump lives in this SECURITY
+-- DEFINER function instead: it runs with the function owner's rights
+-- and bypasses RLS. It only bumps ACTIVE stores, and only when a
+-- matching customer order landed in the last 10 minutes — an anonymous
+-- caller cannot inflate a store's counters out of thin air. The
+-- counters are display figures only (Analytics derives from the
+-- orders table), and the function returns false when nothing bumped so
+-- the caller can report it without losing the order itself. The bump
+-- is also atomic: the old read-modify-write in the app could lose a
+-- bump when two customers checked out at the same moment.
+create or replace function public.increment_store_counters(p_subdomain text, p_amount numeric)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.tenant_stores s
+     set sales_total = coalesce(s.sales_total, 0) + p_amount,
+         orders_count = coalesce(s.orders_count, 0) + 1
+   where s.subdomain = p_subdomain
+     and s.status = 'active'
+     and exists (
+       select 1 from public.tenant_orders o
+        where o.tenant_subdomain = p_subdomain
+          and o.total_amount = p_amount
+          and o.created_at > now() - interval '10 minutes'
+     );
+  return found;
+end;
+$$;
+revoke execute on function public.increment_store_counters(text, numeric) from public;
+grant execute on function public.increment_store_counters(text, numeric) to anon, authenticated;
 
 -- ---------- table grants (bug found 2026-11-30 by live test) ----------
 -- This Supabase project grants anon/authenticated only REFERENCES, TRIGGER
@@ -186,18 +383,25 @@ create policy "admin can read receipts"
 -- (permission denied) before any policy was evaluated. Grant exactly the
 -- privileges each role needs; the RLS policies still decide WHICH rows
 -- each role can touch. Safe to re-run: grants are idempotent.
--- website_orders: anon inserts orders and attaches receipts; admin does everything.
+-- website_orders: anon inserts orders and attaches receipts; a signed-in
+-- user ordering a website does the same as `authenticated`; admin does
+-- everything (RLS: admin emails only).
 grant insert on public.website_orders to anon;
 grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to anon;
 grant select, insert, update, delete on public.website_orders to authenticated;
--- tenant_stores: anon reads active stores (public storefront) and updates the
--- merchant columns; admin does everything.
+-- tenant_stores: anon reads active stores (public storefront) ONLY —
+-- no anon UPDATE anymore (strict merchant auth). Authenticated
+-- owners/admins read/insert/update their own/all rows (RLS policies
+-- decide which); admin does everything.
 grant select on public.tenant_stores to anon;
-grant update (store_config, sales_total, orders_count) on public.tenant_stores to anon;
 grant select, insert, update, delete on public.tenant_stores to authenticated;
--- tenant_orders: anon inserts customer orders and updates status; admin does everything.
+-- tenant_orders: anon inserts customer orders ONLY — NO anon SELECT and
+-- NO anon UPDATE anymore (strict merchant auth; the old grants are
+-- revoked here). Authenticated owners/admins read/update their own/all
+-- orders; admin does everything.
 grant insert on public.tenant_orders to anon;
-grant update (status) on public.tenant_orders to anon;
+revoke select on public.tenant_orders from anon;
+revoke update on public.tenant_orders from anon;
 grant select, insert, update, delete on public.tenant_orders to authenticated;
 
 -- Storage grants (same missing-grants issue as the tables): anon and

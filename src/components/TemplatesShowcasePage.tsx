@@ -40,7 +40,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
 
-  // Category filter built from the 14 Figma templates' OWN categories — every
+  // Category filter built from the 37 Figma templates' OWN categories — every
   // filter button matches all templates of that category (no single-
   // template filters, no template is hidden from the list).
   const CATEGORY_LABELS: Record<string, string> = {
@@ -54,9 +54,27 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     furniture: '🛋️ أثاث وديكور',
     kids: '🧸 أطفال وألعاب',
     grocery: '🥬 بقالة وخضار',
+    coffee: '☕ قهوة وكافيهات',
+    pets: '🐾 حيوانات أليفة',
+    perfume: '🌹 عطور',
+    plants: '🌱 نباتات',
+    bakery: '🍰 مخبز وحلويات',
+    books: '📚 كتب',
+    skincare: '🧴 عناية بالبشرة',
+    skate: '🛹 سكيت بورد',
+    bikes: '🚲 دراجات',
+    tea: '🍵 شاي',
+    pottery: '🏺 فخار وسيراميك',
+    decor: '🖼️ ديكور منزلي',
+    fixtures: '🚰 خلاطات وصحي',
+    flowers: '💐 ورد وزهور',
+    general: '🛍️ متجر عام',
+    denim: '👖 دنيم وملابس',
+    streetwear: '🧢 ستريت وير',
+    'kids-fashion': '👧 أزياء أطفال',
   };
   const categories = [
-    { id: 'all', label: 'الكل (14 قالباً من Figma)' },
+    { id: 'all', label: 'الكل (37 قالباً من Figma)' },
     ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category))).map((cat) => ({
       id: cat,
       label: CATEGORY_LABELS[cat] || cat,
@@ -101,15 +119,15 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             : 'bg-[#FAF8F5]/95 border-[#0F0F0F]/20 shadow-xs'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
           {/* Right: Brand and Back to Home */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => {
                 playClick();
                 onBackToHome();
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border-2 ${
+              className={`shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border-2 ${
                 isDarkMode
                   ? 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
                   : 'bg-white hover:bg-slate-100 border-[#0F0F0F] text-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
@@ -119,25 +137,25 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               <span>الرئيسية</span>
             </button>
 
-            <div className="flex items-center gap-2.5 border-r-2 border-[#0F0F0F]/15 dark:border-slate-800 pr-3">
+            <div className="flex items-center gap-2.5 border-r-2 border-[#0F0F0F]/15 dark:border-slate-800 pr-3 min-w-0">
               <img
                 src={isDarkMode ? brushLogoWhite : brushLogoBlack}
                 alt="سكتش أوردر"
-                className="h-10 sm:h-12 object-contain"
+                className="h-8 sm:h-12 object-contain shrink-0"
               />
-              <div>
+              <div className="min-w-0">
                 <span className="font-heading font-black text-base sm:text-lg tracking-tight block leading-none">
                   سكتش أوردر
                 </span>
-                <span className="text-[10px] text-[#D9722B] font-bold font-mono">
-                  TEMPLATES SHOWCASE • 14 قالباً من Figma
+                <span className="text-[10px] text-[#D9722B] font-bold font-mono block truncate">
+                  TEMPLATES SHOWCASE • 37 قالباً من Figma
                 </span>
               </div>
             </div>
           </div>
 
           {/* Left: Dark Theme + Direct Buy CTA */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <button
               onClick={() => {
                 playClick();
@@ -168,7 +186,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 playClick();
                 onBuyTemplate('kaira-fashion');
               }}
-              className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-none transition-transform active:scale-95 border-2 border-[#0F0F0F] dark:border-[#D9722B]"
+              className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs sm:text-sm flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-none transition-transform active:scale-95 border-2 border-[#0F0F0F] dark:border-[#D9722B]"
             >
               <Rocket className="w-4 h-4" />
               <span>امتلك موقعك الآن</span>

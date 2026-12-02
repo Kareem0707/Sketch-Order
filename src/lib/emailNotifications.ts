@@ -10,7 +10,10 @@
 //   1. Create a free EmailJS account and an Email Service.
 //   2. Create an Email Template with To Email set to {{to_email}} and a
 //      body using {{client_name}}, {{store_name}}, {{store_link}},
-//      {{plan_name}} and {{order_id}}.
+//      {{portal_link}}, {{plan_name}} and {{order_id}}.
+//      {{portal_link}} is the merchant control panel link
+//      (https://sketchorder.vercel.app/#/portal/<subdomain>) — the
+//      template must include the "افتح لوحة تحكم متجرك" button for it.
 //   3. Paste the Service ID, Template ID and Public Key into the Vercel
 //      env vars VITE_EMAILJS_SERVICE_ID / VITE_EMAILJS_TEMPLATE_ID /
 //      VITE_EMAILJS_PUBLIC_KEY (and into .env for local dev), then redeploy.
@@ -31,10 +34,17 @@ export function isEmailConfigured(): boolean {
  * Returns true when EmailJS accepted the send, false when email is
  * unconfigured, the order has no email, or the send failed.
  * Never throws — callers fire-and-forget this and keep the approval flow.
+ *
+ * `portalLink` is the merchant control panel link for this store
+ * (https://sketchorder.vercel.app/#/portal/<subdomain>); it is sent as
+ * the {{portal_link}} template param so the email can link the portal
+ * next to the store link. The portal itself still gates entry to the
+ * store owner (or a platform admin) — the link only deep-links to it.
  */
 export async function sendStoreActivatedEmail(
   order: ClientOrderRequest,
   storeLink: string,
+  portalLink: string,
 ): Promise<boolean> {
   try {
     if (!isEmailConfigured()) return false;
@@ -47,6 +57,7 @@ export async function sendStoreActivatedEmail(
         client_name: order.clientName,
         store_name: order.brandName,
         store_link: storeLink,
+        portal_link: portalLink,
         plan_name: order.planName,
         order_id: order.id,
       },

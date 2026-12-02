@@ -20,6 +20,7 @@ import type {
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { loadTenantStore, submitTenantOrder } from '../lib/storePersistence';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
+import { getColorScheme } from './studioColorSchemes';
 
 interface TenantLiveStoreProps {
  subdomain: string;
@@ -83,7 +84,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <p className="text-5xl font-black">المتجر غير موجود</p>
  <p className="font-bold text-slate-300">اللينك {`https://sketchorder.vercel.app/#/store/${subdomain}`} لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.</p>
  <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black text-xs">الرجوع للرئيسية</button>
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[var(--acc,#D9722B)] text-white font-black text-xs">الرجوع للرئيسية</button>
  <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">تصفح القوالب</button>
  </div>
  </div>
@@ -95,7 +96,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
  <div className="text-center space-y-3">
- <div className="w-8 h-8 border-4 border-[#D9722B] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
+ <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
  <p className="font-bold">جاري تحميل المتجر المستقل...</p>
  </div>
  </div>
@@ -104,7 +105,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  const { storeConfig } = store;
  const templateMeta = STUDIO_TEMPLATES.find((t) => t.id === store.templateId);
- const isDarkTemplate = templateMeta?.dark ?? false;
+ // The Studio color-scheme choice travels with the order into
+ // store_config.colorSchemeId — apply it here so the bought site looks
+ // like the customized preview: accent via the --acc var (used by the
+ // accent classes below), page/card backgrounds, text colour, and dark
+ // handling. No scheme id → today's behavior unchanged.
+ const liveScheme = getColorScheme(storeConfig.colorSchemeId);
+ const isDarkTemplate = liveScheme ? liveScheme.dark : (templateMeta?.dark ?? false);
+ const liveCardBg = liveScheme?.cardBg;
 
  const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor) => {
  playCashSound();
@@ -199,29 +207,30 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  return (
  <div
- className={`min-h-screen font-body antialiased selection:bg-[#D9722B] selection:text-white ${
+ className={`min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-white ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
+ style={liveScheme ? ({ '--acc': liveScheme.accent, backgroundColor: liveScheme.bgPage, color: liveScheme.textColor } as React.CSSProperties) : undefined}
  >
  {/* ======================================================== */}
  {/* 0. SIMULATOR CONTROLS BAR (Top of Page) */}
  {/* ======================================================== */}
  {store?.status === 'suspended' && (
-        <div className="bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-4 py-2 text-center text-xs font-black flex items-center justify-center gap-2">
+        <div className="bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white px-4 py-2 text-center text-xs font-black flex items-center justify-center gap-2">
           <span>تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.</span>
         </div>
       )}
-      <div className="bg-slate-950 text-white border-b border-slate-800 text-xs py-2 px-4 flex items-center justify-between select-none">
- <div className="flex items-center gap-2">
- <span className="w-2 h-2 rounded-full bg-[#D9722B] animate-ping"></span>
- <span className="font-bold">أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:</span>
- <span className="font-mono text-zinc-400 font-black">
+      <div className="bg-slate-950 text-white border-b border-slate-800 text-xs py-2 px-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 select-none">
+ <div className="flex items-center gap-2 min-w-0 flex-1">
+ <span className="w-2 h-2 rounded-full bg-[var(--acc,#D9722B)] animate-ping shrink-0"></span>
+ <span className="font-bold shrink-0">أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:</span>
+ <span className="font-mono text-zinc-400 font-black truncate min-w-0" dir="ltr">
  https://sketchorder.vercel.app/#/store/{subdomain}
  </span>
  </div>
 
- <div className="flex items-center gap-2">
- <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-medium">
+ <div className="flex items-center gap-2 shrink-0">
+ <div className="hidden lg:block p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-medium">
             تم إرسال تفاصيل الفاتورة ومتابعة الشحن تلقائياً لخدمة عملاء المتجر عبر واتساب.
           </div>
 
@@ -231,7 +240,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
+            className="hidden md:flex py-3 px-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md items-center justify-center gap-2 transition-transform active:scale-95"
           >
             <MessageCircle className="w-4 h-4" />
             <span>متابعة الشحن مع خدمة العملاء عبر واتساب</span>
@@ -257,9 +266,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#090D16]/95 border-slate-800 text-white'
  : 'bg-white/95 border-slate-200 text-slate-900'
  }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  {/* Announcement Strip */}
- <div className="bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white text-[11px] font-black py-1.5 px-4 text-center">
+ <div className="bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white text-[11px] font-black py-1.5 px-4 text-center">
  شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي
  </div>
 
@@ -281,8 +291,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onChange={(e) => setSearchQuery(e.target.value)}
  className={`w-full pr-10 pl-4 py-2 rounded-full text-xs font-bold border transition-colors outline-none ${
  isDarkTemplate
- ? 'bg-slate-900 border-slate-700 text-white focus:border-[#D9722B] dark:border-[#D9722B]/60'
- : 'bg-slate-100 border-slate-300 text-slate-900 focus:border-[#D9722B] dark:border-[#D9722B]/60'
+ ? 'bg-slate-900 border-slate-700 text-white focus:border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60'
+ : 'bg-slate-100 border-slate-300 text-slate-900 focus:border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60'
  }`}
  />
  </div>
@@ -294,7 +304,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  playClick();
  setIsCartOpen(true);
  }}
- className="relative p-2.5 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-2 shadow-sm transition-transform active:scale-95"
+ className="relative p-2.5 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-2 shadow-sm transition-transform active:scale-95"
  >
  <ShoppingBag className="w-5 h-5" />
  <span className="hidden sm:inline">السلة</span>
@@ -308,7 +318,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  {/* Categories Bar */}
- <div className="border-t border-inherit/20 overflow-x-auto scrollbar-none">
+ <div className="border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2">
  {storeConfig.categories.map((cat, i) => (
  <button
@@ -317,9 +327,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  playClick();
  setSelectedCategory(cat);
  }}
- className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
+ className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap snap-start transition-all ${
  selectedCategory === cat
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white shadow-xs'
+ ? 'bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white shadow-xs'
  : 'bg-inherit hover:bg-slate-500/10 opacity-70 hover:opacity-100'
  }`}
  >
@@ -335,20 +345,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
  <div
- className={`relative rounded-3xl p-6 sm:p-12 overflow-hidden shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 text-white ${
+ className={`relative rounded-3xl p-5 sm:p-12 overflow-hidden shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 text-white ${
  isDarkTemplate
  ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800'
  : 'bg-gradient-to-r from-slate-950 via-slate-900 to-zinc-900'
  }`}
  >
- <div className="max-w-xl space-y-4 text-right">
- <span className="text-xs font-mono font-bold bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-3 py-1 rounded-full uppercase inline-block">
+ <div className="max-w-xl space-y-4 text-right min-w-0">
+ <span className="text-xs font-mono font-bold bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white px-3 py-1 rounded-full uppercase inline-block">
  LIMITED COLLECTION 2026
  </span>
- <h1 className="text-3xl sm:text-5xl font-black font-heading leading-tight">
+ <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
  {storeConfig.tagline}
  </h1>
- <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-bold">
+ <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-bold break-words">
  استكشف أحدث التشكيلات الأصلية بضمان جودة 100% مع شحن سريع ومعاينة قبل الاستلام.
  </p>
  <div className="pt-2">
@@ -357,7 +367,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const el = document.getElementById('products-section');
  if (el) el.scrollIntoView({ behavior: 'smooth' });
  }}
- className="px-6 py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
+ className="px-6 py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
  >
  <span>تسوق المجموعة الآن</span>
  <ArrowRight className="w-4 h-4 -scale-x-100" />
@@ -391,7 +401,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </p>
  </div>
 
- <span className="text-xs font-mono font-bold text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-xs font-mono font-bold text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
  {selectedCategory}
  </span>
  </div>
@@ -412,11 +422,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#131A29] border-slate-800'
  : 'bg-white border-slate-200'
  }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  {/* Image Container */}
  <div className="relative aspect-square sm:h-64 md:h-72 bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center">
  {prod.badge && (
- <span className="absolute top-3 right-3 text-[10px] font-black bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-2.5 py-0.5 rounded-full z-10 shadow-xs">
+ <span className="absolute top-3 right-3 text-[10px] font-black bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white px-2.5 py-0.5 rounded-full z-10 shadow-xs">
  {prod.badge}
  </span>
  )}
@@ -448,8 +459,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Details */}
  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
  <div>
- <div className="flex items-center gap-1 text-[11px] text-[#D9722B] dark:text-[#E88B4D] font-bold mb-1">
- <Star className="w-3.5 h-3.5 fill-[#D9722B]" />
+ <div className="flex items-center gap-1 text-[11px] text-[var(--acc,#D9722B)] dark:text-[#E88B4D] font-bold mb-1">
+ <Star className="w-3.5 h-3.5 fill-[var(--acc,#D9722B)]" />
  <span>{prod.rating || 4.8}</span>
  <span className="opacity-60 font-normal">({prod.reviewsCount || 84})</span>
  </div>
@@ -465,7 +476,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Price & Add to Cart button */}
  <div className="pt-2 border-t border-inherit/20 flex items-baseline justify-between">
  <div>
- <span className="text-base sm:text-lg font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-base sm:text-lg font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
  {prod.price} {storeConfig.currency}
  </span>
  {prod.originalPrice && (
@@ -504,6 +515,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
  }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  {/* Top Close Button */}
  <div className="flex items-center justify-between">
@@ -562,7 +574,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {/* Price Row */}
  <div className="flex items-baseline gap-2">
- <span className="text-2xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-2xl font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
  {activeProduct.price} {storeConfig.currency}
  </span>
  {activeProduct.originalPrice && (
@@ -577,7 +589,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {/* Social Proof */}
  <div className="flex items-center gap-2 text-xs opacity-75 font-medium">
- <Star className="w-4 h-4 fill-[#D9722B] text-[#D9722B] dark:text-[#E88B4D]" />
+ <Star className="w-4 h-4 fill-[var(--acc,#D9722B)] text-[var(--acc,#D9722B)] dark:text-[#E88B4D]" />
  <span className="font-bold">4.8</span>
  <span>•</span>
  <span>2,341 تقييم</span>
@@ -614,7 +626,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="space-y-1.5 pt-2">
  <div className="flex items-center justify-between text-xs font-bold">
  <span>المقاس (Size):</span>
- <span className="text-[#D9722B] dark:text-[#E88B4D] cursor-pointer underline text-[11px]">دليل المقاسات</span>
+ <span className="text-[var(--acc,#D9722B)] dark:text-[#E88B4D] cursor-pointer underline text-[11px]">دليل المقاسات</span>
  </div>
  <div className="flex flex-wrap items-center gap-2">
  {['38', '39', '40', '41', '42', '43', '44'].map((size) => (
@@ -624,7 +636,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-black border transition-all ${
  selectedSize === size
  ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 shadow-xs'
- : 'bg-inherit border-inherit/30 hover:border-[#D9722B] dark:border-[#D9722B]/60'
+ : 'bg-inherit border-inherit/30 hover:border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60'
  }`}
  >
  {size}
@@ -661,11 +673,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className={`w-full max-w-md h-full flex flex-col justify-between p-6 shadow-2xl ${
  isDarkTemplate ? 'bg-[#111827] text-white' : 'bg-white text-slate-900'
  }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  {/* Header */}
  <div className="flex items-center justify-between border-b pb-4 border-inherit/20">
  <div className="flex items-center gap-2">
- <ShoppingBag className="w-5 h-5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <ShoppingBag className="w-5 h-5 text-[var(--acc,#D9722B)] dark:text-[#E88B4D]" />
  <h3 className="font-heading font-black text-lg">سلة مشترياتك ({cart.length})</h3>
  </div>
  <button
@@ -730,11 +743,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  <div className="flex justify-between">
  <span className="opacity-70">مصاريف الشحن:</span>
- <span className="font-mono text-[#D9722B] dark:text-[#E88B4D]">50 {storeConfig.currency}</span>
+ <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">50 {storeConfig.currency}</span>
  </div>
  <div className="flex justify-between text-base font-black pt-2 border-t border-inherit/15">
  <span>الإجمالي الكلي:</span>
- <span className="font-mono text-[#D9722B] dark:text-[#E88B4D]">{grandTotal} {storeConfig.currency}</span>
+ <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">{grandTotal} {storeConfig.currency}</span>
  </div>
  </div>
 
@@ -743,7 +756,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setIsCartOpen(false);
  setIsCheckoutOpen(true);
  }}
- className="w-full py-4 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95"
+ className="w-full py-4 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95"
  >
  متابعة إلى إتمام الشراء 
  </button>
@@ -764,6 +777,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
  }`}
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
  <h3 className="font-heading font-black text-base">إتمام طلبك من {storeConfig.storeName}</h3>
@@ -861,14 +875,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#D9722B]/30 font-bold flex justify-between items-center text-xs">
  <span>المبلغ المطلوب تسليمه:</span>
- <span className="text-base font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-base font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
  {grandTotal} {storeConfig.currency}
  </span>
  </div>
 
  <button
  type="submit"
- className="w-full py-3.5 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
+ className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
  >
  <Send className="w-4 h-4" />
  <span>تأكيد وإرسال الطلب الآن </span>
@@ -879,11 +893,33 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {/* ======================================================== */}
+ {/* 8. POWERED BY SKETCH ORDER FOOTER (on every live store) */}
+ {/* ======================================================== */}
+ <footer
+ className={`border-t py-6 px-4 text-center ${
+ isDarkTemplate ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'
+ }`}
+ >
+ <p className="text-xs font-black tracking-wide">powered by Sketch Order</p>
+ <p className="text-[11px] font-bold mt-1 leading-relaxed">
+ صُنع بواسطة سكتش أوردر —{' '}
+ <a
+ href="https://sketchorder.vercel.app"
+ target="_blank"
+ rel="noreferrer"
+ className="underline underline-offset-2 hover:text-[var(--acc,#D9722B)]"
+ >
+ أنشئ متجرك الخاص في دقائق
+ </a>
+ </p>
+ </footer>
+
+ {/* ======================================================== */}
  {/* 7. ORDER CONFIRMATION MODAL */}
  {/* ======================================================== */}
  {orderConfirmed && (
  <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex items-center justify-center animate-fadeIn">
- <div className="max-w-md w-full bg-slate-900 border-2 border-[#D9722B] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
+ <div className="max-w-md w-full bg-slate-900 border-2 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
  <div className="w-16 h-16 rounded-full bg-[#D9722B]/20 text-zinc-400 mx-auto flex items-center justify-center">
  <CheckCircle2 className="w-10 h-10" />
  </div>
@@ -909,7 +945,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
+            className="w-full py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
           >
             <MessageCircle className="w-4 h-4" />
             <span>متابعة الشحن مع خدمة العملاء عبر واتساب</span>

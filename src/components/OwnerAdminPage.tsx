@@ -482,6 +482,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // The bought plan travels inside store_config too (no schema migration)
  // so the merchant portal can gate its tabs from it.
  planTier: order.selectedPlan,
+ // The Studio color-scheme choice the client picked travels with the
+ // order (website_orders.store_config) — stamp it into the deployed
+ // store so the live storefront renders with the same tone.
+ colorSchemeId: order.customStoreConfig?.colorSchemeId,
  accentColor: templateMeta.accentColor,
  customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
  currency: 'ج.م',
@@ -528,11 +532,17 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }
 
  const storeLink = `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
+ // Merchant control panel link for this store. The #/portal/<sub> hash
+ // route already exists in App.tsx and opens the portal behind the
+ // owner/admin gate — the link only deep-links to it; a non-owner
+ // opening it still gets the gate/denied screen. Sent in the approval
+ // email as {{portal_link}} so the client gets his panel link too.
+ const portalLink = `https://sketchorder.vercel.app/#/portal/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
  // Confirmation email (EmailJS, free tier): fire-and-forget — it never
  // blocks or fails the approval. The banner first shows the link, then
  // updates with the email result once the send resolves.
  showSuccess(`تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — انسخه وأرسله للعميل.`);
- sendStoreActivatedEmail(order, storeLink).then((sent) => {
+ sendStoreActivatedEmail(order, storeLink, portalLink).then((sent) => {
    showSuccess(
      sent
        ? `تمت الموافقة وتفعيل متجر "${order.brandName}" بنجاح! اللينك: ${storeLink} — وتم إرسال إيميل التأكيد للعميل.`
@@ -1109,14 +1119,14 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  >
  {/* Header Row: ID, Status, Date */}
  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-inherit/20">
- <div className="flex items-center gap-3">
+ <div className="flex items-center gap-3 flex-wrap min-w-0">
  <span className="font-mono font-black text-sm px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] border border-[#D9722B]/30">
  #{order.id}
  </span>
  <h3 className="font-heading font-black text-base sm:text-lg">
  {order.brandName}
  </h3>
- <span className="text-xs font-mono font-bold text-slate-400">
+ <span className="text-xs font-mono font-bold text-slate-400 break-all min-w-0">
  (https://sketchorder.vercel.app/#/store/{order.subdomain})
  </span>
  </div>
@@ -1221,7 +1231,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </div>
 
  {order.notes && (
- <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-slate-700 text-xs text-slate-300">
+ <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-slate-700 text-xs text-zinc-700 dark:text-slate-300 break-words">
  <span className="font-bold">ملاحظات العميل: </span>
  {order.notes}
  </div>
@@ -1250,7 +1260,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <ExternalLink className="w-3.5 h-3.5" />
- <span>زيارة المتجر المباشر (sketchorder.vercel.app/#/store/{order.subdomain})</span>
+ <span>زيارة المتجر المباشر</span>
  </button>
 
  {/* Open Merchant Portal button */}
@@ -1350,9 +1360,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                           <Store className="w-5 h-5" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
                             <h3 className="font-heading font-black text-base">{store.brandName}</h3>
-                            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-slate-800 text-[#D9722B] dark:text-[#E88B4D] font-bold">
+                            <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-slate-800 text-[#D9722B] dark:text-[#E88B4D] font-bold break-all min-w-0">
                               sketchorder.vercel.app/#/store/{subdomain}
                             </span>
                           </div>

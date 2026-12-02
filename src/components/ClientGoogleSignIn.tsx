@@ -9,6 +9,7 @@ import {
   clearStoredGoogleProfile,
   isGoogleSdkReady,
 } from '../services/googleAuthService';
+import { supabase } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
 
 /**
@@ -52,6 +53,16 @@ export const ClientGoogleSignIn: React.FC<{
 
   const handleSignOut = () => {
     playClick();
+    // Single identity: signing out of Google also ends the Supabase
+    // session (the merchant portal signs in through Supabase Auth).
+    // Without this, the portal would silently re-authenticate from the
+    // still-live session on its next mount and the sign-out would look
+    // broken. Note: this also ends the admin panel's Supabase session
+    // if the admin signs out of Google in the same browser — the admin
+    // just signs in to the admin panel again afterwards.
+    if (supabase) {
+      void supabase.auth.signOut().catch(() => {});
+    }
     clearStoredGoogleProfile();
     try {
       localStorage.removeItem('sketch_client_email');

@@ -15,7 +15,7 @@
 // - No merchant admin inside (it lives in its own portal), no demo
 //   analytics, no fake figures, no invented prices. All prices in EGP.
 //
-// Template data lives in ./studioData.ts — 14 templates sourced from real
+// Template data lives in ./studioData.ts — 37 templates sourced from real
 // free Figma Community designs (CC BY 4.0, credited per template).
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -37,6 +37,7 @@ import {
   Save,
   ShoppingBag,
   Smartphone,
+  Sparkles,
   Star,
   Store,
   Sun,
@@ -53,6 +54,11 @@ import {
   loadStudioDraft,
 } from './studioData';
 import type { StudioTemplateMeta } from './studioData';
+import {
+  COLOR_SCHEMES,
+  getColorScheme,
+  readSchemeIdFromDraft,
+} from './studioColorSchemes';
 import { playCashSound, playCheckmark, playClick, playPaperFlip } from '../utils/soundEffects';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
@@ -376,7 +382,11 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             <>
               <div className="space-y-2">
                 {cart.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 rounded-xl border-2 border-black/15 bg-white p-2">
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2 rounded-xl border-2 border-black/15 p-2"
+                    style={{ backgroundColor: meta.cardBg }}
+                  >
                     <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-black truncate" dir="auto">{item.name}</p>
@@ -412,7 +422,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   </div>
                 ))}
               </div>
-              <div className="flex items-center justify-between rounded-xl border-2 border-black bg-[#FAF8F5] px-3 py-2">
+              <div
+                className="flex items-center justify-between rounded-xl border-2 border-black px-3 py-2"
+                style={{ backgroundColor: meta.cardBg }}
+              >
                 <span className="text-sm font-black">الإجمالي</span>
                 <span className="text-base font-black">{fmt(cartTotal)}</span>
               </div>
@@ -586,9 +599,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   className={`shrink-0 px-3 py-1.5 rounded-full border-2 text-xs font-black transition-colors ${
                     selectedCategory === c
                       ? 'text-white border-transparent'
-                      : 'bg-white border-black/30 hover:border-black'
+                      : 'border-black/30 hover:border-black'
                   }`}
-                  style={selectedCategory === c ? { backgroundColor: 'var(--acc)' } : undefined}
+                  style={
+                    selectedCategory === c
+                      ? { backgroundColor: 'var(--acc)' }
+                      : { backgroundColor: meta.cardBg }
+                  }
                 >
                   {c}
                 </button>
@@ -685,7 +702,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           )}
 
           {config.sections.flashSale && (
-            <div className="mx-3 mt-3 rounded-2xl border-2 border-black overflow-hidden bg-white">
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black overflow-hidden"
+              style={{ backgroundColor: meta.cardBg }}
+            >
               {config.images?.banner && (
                 <img src={config.images.banner} alt="عروض المتجر" className="w-full h-20 object-cover" />
               )}
@@ -718,7 +738,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           )}
 
           {config.sections.reviewsSection && (
-            <div className="mx-3 mt-3 rounded-2xl border-2 border-black/15 bg-white p-3 text-center">
+            <div
+              className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center"
+              style={{ backgroundColor: meta.cardBg }}
+            >
               {rated.length > 0 ? (
                 <>
                   <p className="font-black text-sm flex items-center justify-center gap-1">
@@ -739,7 +762,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
 
       {/* Sticky cart bar */}
       {screen === 'home' && cartCount > 0 && (
-        <div className="sticky bottom-0 z-10 flex items-center gap-2 px-3 py-2.5 bg-white border-t-2 border-black/15">
+        <div
+          className="sticky bottom-0 z-10 flex items-center gap-2 px-3 py-2.5 border-t-2 border-black/15"
+          style={{ backgroundColor: meta.cardBg }}
+        >
           <span className="flex-1 text-xs font-black">
             {cartCount} منتج — {fmt(cartTotal)}
           </span>
@@ -789,11 +815,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateId>(
     draftMatchesRequest ? initialDraft!.templateId : initialId,
   );
-  const [storeConfig, setStoreConfig] = useState<CustomStoreConfig>(() =>
-    draftMatchesRequest
+  const [storeConfig, setStoreConfig] = useState<CustomStoreConfig>(() => {
+    const base = draftMatchesRequest
       ? initialDraft!.storeConfig
-      : buildInitialStoreConfig(initialId, initialConfig),
-  );
+      : buildInitialStoreConfig(initialId, initialConfig);
+    // Old drafts saved the scheme id only at the draft top level — stamp
+    // it into the config itself so it travels with the order.
+    const draftSchemeId = draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null;
+    return draftSchemeId && !base.colorSchemeId ? { ...base, colorSchemeId: draftSchemeId } : base;
+  });
   const [selectedFont, setSelectedFont] = useState<FontId>(
     draftMatchesRequest && initialDraft?.selectedFont
       ? (initialDraft.selectedFont as FontId)
@@ -803,6 +833,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // manually; switching templates resets to the new template's font.
   const [fontTouched, setFontTouched] = useState<boolean>(
     !!(draftMatchesRequest && initialDraft?.selectedFont),
+  );
+
+  // Modern color-scheme preset: one-click restyle for any template
+  // (accent + light/dark tone). Restored from the draft; old drafts
+  // without the field fall back to the template's own colours.
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(() =>
+    draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null,
   );
 
   // The initializers above already apply the draft / requested template on
@@ -846,6 +883,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           templateId: selectedTemplateId,
           storeConfig,
           selectedFont: fontTouched ? selectedFont : undefined,
+          colorSchemeId: selectedSchemeId ?? undefined,
           savedAt: new Date().toISOString(),
         }),
       );
@@ -874,15 +912,52 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeConfig, selectedTemplateId, selectedFont, fontTouched]);
+  }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
 
   const meta: StudioTemplateMeta =
     STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES[0];
 
+  // The scheme overrides the template's own colours in the preview:
+  // accent (also written into storeConfig) + light/dark tone
+  // (bgPage / cardBg / textColor). The template's hero/card layout and
+  // font stay untouched.
+  const activeScheme = getColorScheme(selectedSchemeId);
+  const previewMeta: StudioTemplateMeta = activeScheme
+    ? {
+        ...meta,
+        accentColor: activeScheme.accent,
+        bgPage: activeScheme.bgPage,
+        cardBg: activeScheme.cardBg,
+        textColor: activeScheme.textColor,
+        dark: activeScheme.dark,
+      }
+    : meta;
+
+  const applyColorScheme = (id: string | null) => {
+    playClick();
+    const scheme = getColorScheme(id);
+    setSelectedSchemeId(scheme ? scheme.id : null);
+    // The scheme id is stamped into the config itself (next to the accent)
+    // so it survives the whole path: draft → order → approval → live store.
+    setStoreConfig((p) => ({
+      ...p,
+      accentColor: scheme ? scheme.accent : meta.accentColor,
+      colorSchemeId: scheme ? scheme.id : undefined,
+    }));
+  };
+
   const handleSelectTemplate = (tmplId: TemplateId) => {
     playPaperFlip();
     setSelectedTemplateId(tmplId);
-    setStoreConfig(buildInitialStoreConfig(tmplId));
+    const next = buildInitialStoreConfig(tmplId);
+    // A picked scheme survives a template switch: it restyles the new
+    // template too (its accent overrides the new template's own accent).
+    const scheme = getColorScheme(selectedSchemeId);
+    if (scheme) {
+      next.accentColor = scheme.accent;
+      next.colorSchemeId = scheme.id;
+    }
+    setStoreConfig(next);
     setFontTouched(false);
     setCart([]);
     setSelectedCategory('الكل');
@@ -1001,7 +1076,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const deleteProduct = (id: string) => {
     playClick();
-    setStoreConfig((prev) => ({ ...prev, products: prev.products.filter((p) => p.id !== id) }));
+    // Tombstone the id so a Studio ⇄ portal merge never resurrects a
+    // product deleted here (see mergeStoreConfigs in storePersistence.ts).
+    setStoreConfig((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== id),
+      deletedProductIds: [...(prev.deletedProductIds ?? []), id],
+    }));
     setCart((prev) => prev.filter((i) => i.id !== id));
     if (editingId === id) resetProductForm();
   };
@@ -1011,7 +1092,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const previewProps = {
     config: storeConfig,
-    meta,
+    meta: previewMeta,
     fontFamily: fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily,
     cart,
     onAddToCart: addToCart,
@@ -1252,6 +1333,69 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
+          </Panel>
+
+          <Panel
+            title="نظام ألوان — أنظمة جاهزة"
+            icon={<Sparkles className="w-4 h-4" />}
+            open={openSection === 'schemes'}
+            dark={dark}
+            onToggle={() => setOpenSection(openSection === 'schemes' ? '' : 'schemes')}
+          >
+            <p className="text-xs font-bold opacity-70">
+              نظام واحد بيغيّر ألوان المتجر كله واللون المميز — جرّب وشوف المعاينة بتتغير فوراً.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {COLOR_SCHEMES.map((s) => {
+                const active = selectedSchemeId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => applyColorScheme(s.id)}
+                    className={`rounded-xl border-2 overflow-hidden text-right transition-all ${
+                      active
+                        ? 'border-[#D9722B] ring-2 ring-[#D9722B]'
+                        : 'border-black/40 hover:border-black'
+                    }`}
+                  >
+                    <span
+                      className="flex items-center gap-1.5 px-2 py-2"
+                      style={{ backgroundColor: s.bgPage }}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20"
+                        style={{ backgroundColor: s.accent }}
+                      />
+                      <span
+                        className="text-[11px] font-black truncate"
+                        style={{ color: s.textColor }}
+                      >
+                        {s.name}
+                      </span>
+                      {active && (
+                        <Check className="w-3.5 h-3.5 shrink-0" style={{ color: s.textColor }} />
+                      )}
+                    </span>
+                    <span className="block px-2 pb-1.5 text-[10px] font-bold opacity-60">
+                      {s.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {selectedSchemeId && (
+              <button
+                type="button"
+                onClick={() => applyColorScheme(null)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black hover:border-black"
+              >
+                ↩ ألوان القالب الأصلية ({meta.name})
+              </button>
+            )}
+            <p className="text-[11px] font-bold opacity-60 leading-relaxed">
+              بعد ما تختار نظام، تقدر تغيّر اللون المميز لوحده من قسم «الألوان والخط» — النظام (فاتح/داكن) بيفضل زي ما هو.
+            </p>
           </Panel>
 
           <Panel

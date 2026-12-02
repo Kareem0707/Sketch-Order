@@ -12,7 +12,30 @@ export type TemplateId =
   | 'baby-toys'            // Baby Toys (Figma: Nguyen Nam)
   | 'protein-mart'         // Protein Mart — Fitness Supplements (Figma: Zahid)
   | 'chilso-jewelers'      // Chilso Jewelers — Dark Luxury (Figma: Muhammad Danish)
-  | 'shopery-grocery';     // Shopery — Organic eCommerce (Figma: Templatecookie)
+  | 'shopery-grocery'      // Shopery — Organic eCommerce (Figma: Templatecookie)
+  | 'beanie-coffee'        // Beanie — Coffee Shop (Figma: TemplatesJungle)
+  | 'monito-pets'          // Monito Pets — Pet Store (Figma Community; brand renamed, EGP prices)
+  | 'coldrose-perfume'     // ColdRose — Perfume (Figma: TemplatesJungle)
+  | 'plantly-plants'       // Plantly — Plant Shop (Figma: TemplatesJungle)
+  | 'delicious-bakery'     // Delicious — Bakery & Cake Shop (Figma: TemplatesJungle)
+  | 'booksaw-books'        // Booksaw — Book Store (Figma: TemplatesJungle)
+  | 'glowy-skincare'       // Glowy — Skincare Store (Figma: TemplatesJungle)
+  | 'skate-store'          // Skate — Skateboard Store (Figma: TemplatesJungle)
+  | 'pedalhub-bikes'       // PedalHub — Bicycle Store (Figma: TemplatesJungle)
+  | 'wingtea-tea'          // WingTea — Tea eCommerce (Figma: TemplatesJungle; free = homepage only)
+  | 'ceramic-pottery'      // Ceramic — Handmade Pottery Shop (Figma: TemplatesJungle)
+  | 'vaso-decor'           // Vaso — Interior Decor (Figma: TemplatesJungle; free = homepage only)
+  | 'faucet-fixtures'      // Faucet — Bathroom & Kitchen (Figma: TemplatesJungle)
+  | 'flower-delivery'      // Flower Delivery — Luxury Bouquets (Figma: Dmytro Tomashchuk)
+  | 'shoplite-store'       // ShopLite — Simple eCommerce (Figma: TemplatesJungle)
+  | 'gloria-fashion'       // Gloria — Modern Classic Fashion (Figma: TemplatesJungle; free = homepage only)
+  | 'swanky-fashion'       // Swanky — Clean Modern Fashion (Figma: TemplatesJungle; free = homepage only)
+  | 'denim-store'          // Denim — Modern Minimal Clothing (Figma: TemplatesJungle; free = homepage only)
+  | 'stylish-shoes'        // Stylish — Shoe Store / Sneakers (Figma: TemplatesJungle)
+  | 'modimal-fashion'      // modimal — Women's Clothing, 70+ screens (Figma Community; author not surfaced)
+  | 'ourfit-streetwear'    // Ourfit — Streetwear / Urban Clothing (Figma: TemplatesJungle; free = homepage only)
+  | 'kiddo-fashion'        // Kiddo — Kids Fashion (Figma: TemplatesJungle)
+  | 'ultras-fashion';      // Ultras — Casual Wear (Figma: TemplatesJungle)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -81,10 +104,21 @@ export interface StoreSectionToggle {
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
-  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes';
+  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes' | 'perfume' | 'plants' | 'bakery' | 'skincare' | 'skate' | 'bikes' | 'tea' | 'fixtures' | 'denim';
   templateId: TemplateId;
   themeId?: StoreThemeId;
   accentColor: string;
+  // The Studio color-scheme preset the merchant picked (studioColorSchemes.ts).
+  // It travels with the order into tenant_stores.store_config so the bought
+  // live store renders with the same tone (TenantLiveStore resolves it).
+  // Absent → the template's own colours (today's behavior).
+  colorSchemeId?: string;
+  // Sync metadata for Studio ⇄ portal merges (see mergeStoreConfigs in
+  // storePersistence.ts): ISO timestamp of the last config save, and the
+  // ids of products deleted in either editor so a merge never resurrects
+  // them. Absent on old configs → treated as "very old".
+  configUpdatedAt?: string;
+  deletedProductIds?: string[];
   customDomain: string;
   currency: string;
   whatsappNumber: string;
@@ -186,6 +220,10 @@ export interface ClientOrderRequest {
   notes?: string;
   status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
   approvedAt?: string;
+  // The Studio draft config the client ordered with (template, products,
+  // accent, colorSchemeId). Persisted to website_orders.store_config so
+  // approval can carry the color-scheme choice into the deployed store.
+  customStoreConfig?: CustomStoreConfig;
 }
 
 

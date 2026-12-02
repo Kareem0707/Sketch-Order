@@ -113,6 +113,34 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
  })();
 
+ // Business field: one short word per option (the user asked for no long
+ // phrases). The niche of a Studio draft maps onto the same words; anything
+ // without a matching word falls back to 'أخرى' so the client types it.
+ const NICHE_TO_FIELD: Record<string, string> = {
+ sneakers: 'رياضة',
+ streetwear: 'أزياء',
+ fashion: 'أزياء',
+ modest: 'أزياء',
+ shoes: 'أزياء',
+ coffee: 'مطاعم',
+ food: 'مطاعم',
+ tech: 'إلكترونيات',
+ electronics: 'إلكترونيات',
+ furniture: 'أثاث',
+ decor: 'أثاث',
+ beauty: 'تجميل',
+ watches: 'عطور',
+ kids: 'أطفال',
+ perfume: 'عطور',
+ bakery: 'مطاعم',
+ skincare: 'تجميل',
+ skate: 'رياضة',
+ bikes: 'رياضة',
+ tea: 'مطاعم',
+ denim: 'أزياء',
+ };
+ const [customStoreType, setCustomStoreType] = useState('');
+
  const [formData, setFormData] = useState<BlueprintFormData>({
  fullName: storedGoogle?.name || '',
  customerEmail: storedGoogle?.email || '',
@@ -120,12 +148,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  googleProfile: storedGoogle || undefined,
  storeName: initialStoreConfig ? initialStoreConfig.storeName : '',
  storeType: initialStoreConfig
- ? initialStoreConfig.niche === 'sneakers'
- ? 'كوتشيات وسنيكرز رياضية'
- : initialStoreConfig.niche === 'coffee'
- ? 'قهوة ومحمصة'
- : 'مطاعم وأكل'
- : 'كوتشيات وموضة كاجوال',
+ ? NICHE_TO_FIELD[initialStoreConfig.niche] || 'أخرى'
+ : 'أزياء',
  whatsapp: initialStoreConfig ? initialStoreConfig.whatsappNumber : '',
  governorate: initialStoreConfig ? initialStoreConfig.governorate : 'القاهرة',
  paymentMethod: 'إنستاباي (InstaPay)',
@@ -136,6 +160,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  selectedFeatures: preselectedFeatures,
  customStoreConfig: initialStoreConfig || undefined,
  });
+
+ // Effective field value: the one word, or the typed text when 'أخرى' is
+ // picked. This is what flows into the order (WhatsApp message) exactly
+ // as the old long value did.
+ const effectiveStoreType =
+ formData.storeType === 'أخرى' ? customStoreType.trim() || 'أخرى' : formData.storeType;
 
  // Google Sign-In state & Modal
  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState<boolean>(false);
@@ -387,6 +417,10 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     receiptUploadedAt: new Date().toISOString(),
  notes: formData.notes,
  status: 'pending_review',
+ // The Studio draft config (template, products, accent, colorSchemeId):
+ // persisted to website_orders.store_config so approval can carry the
+ // color-scheme choice into the deployed store.
+ customStoreConfig: formData.customStoreConfig,
  };
 
  const result = await submitWebsiteOrder(newOrder, receiptFile);
@@ -439,7 +473,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 - الباقة المختارة: ${currentPlan.name} (${currentPlan.priceDisplay})
 - اسم المالك: ${formData.fullName}${emailPart}
 - اسم المتجر: ${formData.storeName}
-- النشاط: ${formData.storeType}
+- النشاط: ${effectiveStoreType}
 - المحافظة: ${formData.governorate}${domainPart}${templatePart}
 - طريقة الدفع: ${formData.paymentMethod}${receiptPart}
 - رقم الواتساب: ${formData.whatsapp}
@@ -929,13 +963,25 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  onChange={(e) => setFormData({ ...formData, storeType: e.target.value })}
  className="w-full p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-2 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white focus:outline-hidden"
  >
- <option value="كوتشيات وسنيكرز ومستلزمات رياضية"> كوتشيات وسنيكرز رياضية</option>
- <option value="ملابس وستريت وير وأوفر سايز"> أزياء وستريت وير</option>
- <option value="مطاعم ومأكولات سريعة وحجز طاولات"> مطاعم ومأكولات سريعة</option>
- <option value="عطور ومجوهرات ومستحضرات تجميل"> عطور ومجوهرات فاخرة</option>
- <option value="أثاث وديكور منزلي"> أثاث وديكور منزلي</option>
- <option value="أخرى"> نشاط تجاري آخر</option>
+ <option value="أزياء">أزياء</option>
+ <option value="إلكترونيات">إلكترونيات</option>
+ <option value="مطاعم">مطاعم</option>
+ <option value="عطور">عطور</option>
+ <option value="تجميل">تجميل</option>
+ <option value="أثاث">أثاث</option>
+ <option value="رياضة">رياضة</option>
+ <option value="أطفال">أطفال</option>
+ <option value="أخرى">أخرى</option>
  </select>
+ {formData.storeType === 'أخرى' && (
+ <input
+ type="text"
+ value={customStoreType}
+ onChange={(e) => setCustomStoreType(e.target.value)}
+ placeholder="اكتب مجال متجرك…"
+ className="w-full mt-2 p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-slate-700 sketch-border-2 bg-white dark:bg-slate-900 text-[#0F0F0F] dark:text-white focus:outline-hidden"
+ />
+ )}
  </div>
 
  <div>
@@ -1024,11 +1070,11 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
            </div>
          </div>
 
-         <div className="flex items-center justify-between text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
+         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
            <span className="font-bold">
              اسم المتجر: <strong>{formData.storeName || "متجري الجديد"}</strong>
            </span>
-           <span className="font-mono text-[11px] text-[#D9722B] font-bold" dir="ltr">
+           <span className="font-mono text-[11px] text-[#D9722B] font-bold break-all min-w-0" dir="ltr">
              https://sketchorder.vercel.app/#/store/{cleanSubdomain}
            </span>
          </div>
@@ -1204,7 +1250,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-slate-300">
  التاريخ: {stampDate} • {currentPlan.name} • {currentPlan.priceDisplay}
  </div>
- <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B]" dir="ltr">
+ <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B] break-all" dir="ltr">
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (

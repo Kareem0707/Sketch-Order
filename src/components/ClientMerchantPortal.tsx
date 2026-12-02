@@ -6,6 +6,7 @@ import {
  Package,
  DollarSign,
  Plus,
+ Pencil,
  Trash2,
  ExternalLink,
  Copy,
@@ -34,7 +35,14 @@ import type {
 } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
-import { getStoredGoogleProfile } from '../services/googleAuthService';
+import { AUTHORIZED_OWNER_EMAIL } from './SecretAdminGateModal';
+import {
+  getStoredGoogleProfile,
+  storeGoogleProfile,
+  clearStoredGoogleProfile,
+  supabaseUserToGoogleProfile,
+} from '../services/googleAuthService';
+import type { Session } from '@supabase/supabase-js';
 import {
  checkDomainLiveDns,
  addDomainToVercel,
@@ -42,8 +50,9 @@ import {
  getVercelCliAddCommand,
 } from '../services/vercelDomainService';
 import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
+  loadTenantStore as loadTenantStoreFromDb,
   loadTenantStores as loadTenantStoresFromDb,
   loadTenantStoresByOwnerEmail,
   loadTenantOrders as loadTenantOrdersFromDb,
@@ -74,13 +83,107 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  
  // Owner-only access gate: only the store owner (Google email == owner_email)
  // may enter the portal. The old subdomain-typing login is gone.
+ // PLATFORM ADMIN OVERRIDE: the platform admin (Kareem) may enter ANY
+ // store's portal to support clients. Admin emails are his Supabase admin
+ // account and the admin Google gate's AUTHORIZED_OWNER_EMAIL. An admin
+ // entry shows a "دخول أدمن" badge in the portal header.
+ const PLATFORM_ADMIN_EMAILS = ['karimo07zsc@gmail.com', AUTHORIZED_OWNER_EMAIL];
+ const isPlatformAdminEmail = (email: string) =>
+ PLATFORM_ADMIN_EMAILS.includes((email || '').trim().toLowerCase());
  const [googleProfile, setGoogleProfile] = useState<GoogleUserProfile | null>(() =>
  getStoredGoogleProfile(),
  );
  const [gate, setGate] = useState<'checking' | 'signin' | 'denied' | 'choose' | 'open'>('checking');
  const [gateNote, setGateNote] = useState<string | null>(null);
+ const [isAdminEntry, setIsAdminEntry] = useState(false);
  const [myStores, setMyStores] = useState<TenantStoreAccount[]>([]);
  const [storesReady, setStoresReady] = useState(false);
+
+ // STRICT MERCHANT AUTH (2026-12-02): the portal signs in with Google
+ // THROUGH Supabase Auth — the Supabase session is the authoritative
+ // identity (RLS checks its JWT email against the store owner). The
+ // GIS profile in localStorage is only the local mirror of that same
+ // identity, so the navbar / "مواقعي" / order form keep working.
+ const [sbSession, setSbSession] = useState<Session | null>(null);
+ const [sbAuthReady, setSbAuthReady] = useState(() => !isSupabaseConfigured);
+ const [sbAuthBusy, setSbAuthBusy] = useState(false);
+ const [sbAuthError, setSbAuthError] = useState<string | null>(null);
+ // An authenticated orders read that fails must NOT look like "no
+ // orders" — the error is surfaced in the Orders tab instead.
+ const [ordersError, setOrdersError] = useState<string | null>(null);
+
+ // The email the gate checks: the Supabase session email when online
+ // (RLS enforces this exact JWT email), the GIS profile email only in
+ // local mode (Supabase not configured — no session can exist).
+ const gateEmail = (isSupabaseConfigured
+   ? (sbSession?.user?.email || '')
+   : (googleProfile?.email || '')
+ ).trim().toLowerCase();
+
+ // Mirror a Supabase session onto the single shared Google identity:
+ // store the profile (navbar avatar, "مواقعي", order form prefill all
+ // read it), set sketch_client_email, and notify every listener.
+ const syncSessionProfile = (session: Session) => {
+   const profile = supabaseUserToGoogleProfile(session.user);
+   storeGoogleProfile(profile);
+   try {
+     localStorage.setItem('sketch_client_email', profile.email);
+   } catch {}
+   setGoogleProfile((prev) => (prev?.email === profile.email ? prev : profile));
+   setSbSession(session);
+   window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: profile }));
+ };
+
+ // Supabase OAuth return + session bootstrap (runs once on mount).
+ // Supabase puts the session in the URL hash (#access_token=...) after
+ // a Google sign-in; getSession() exchanges it — the same path the
+ // password-recovery flow in App.tsx uses, and the client also
+ // auto-detects it on init (detectSessionInUrl). The token is then
+ // cleared out of the address bar (keeping ?portal=<sub>).
+ useEffect(() => {
+   if (!isSupabaseConfigured || !supabase) return;
+   let cancelled = false;
+   void (async () => {
+     try {
+       const { data } = await supabase.auth.getSession();
+       if (cancelled) return;
+       if (data.session) {
+         syncSessionProfile(data.session);
+         if (window.location.hash.includes('access_token')) {
+           try {
+             window.history.replaceState(null, '', window.location.pathname + window.location.search);
+           } catch {}
+         }
+       } else {
+         setSbSession(null);
+       }
+     } catch {
+       // No usable session — the gate shows the sign-in screen.
+     } finally {
+       if (!cancelled) setSbAuthReady(true);
+     }
+   })();
+   const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+     if (cancelled) return;
+     if (session) {
+       syncSessionProfile(session);
+     } else {
+       // Signed out (including a failed token refresh): drop the GIS
+       // mirror too, so the gate cannot re-open on a stale identity.
+       clearStoredGoogleProfile();
+       try {
+         localStorage.removeItem('sketch_client_email');
+       } catch {}
+       setGoogleProfile(null);
+       setSbSession(null);
+     }
+   });
+   return () => {
+     cancelled = true;
+     listener.subscription.unsubscribe();
+   };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, []);
 
  // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'analytics' | 'settings'>('orders');
@@ -88,12 +191,30 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // Tenant customer orders
  const [orders, setOrders] = useState<TenantCustomerOrder[]>([]);
 
- // Product management modal
- const [isAddProductOpen, setIsAddProductOpen] = useState<boolean>(false);
- const [newProductName, setNewProductName] = useState<string>('');
- const [newProductPrice, setNewProductPrice] = useState<number>(350);
- const [newProductCategory, setNewProductCategory] = useState<string>('عام');
- const [newProductImage, setNewProductImage] = useState<string>('https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80');
+ // Product add / edit form — one modal for both. Every CustomProduct
+ // field is editable here (name, price, original price, discount %,
+ // category, image, description, badge, tag, cost price, sizes, colors,
+ // rating, reviews count, sold count). The discount % and the original
+ // price are two views of the same thing and stay in sync.
+ const [isProductFormOpen, setIsProductFormOpen] = useState<boolean>(false);
+ const [editingProductId, setEditingProductId] = useState<string | null>(null);
+ const [formName, setFormName] = useState<string>('');
+ const [formPrice, setFormPrice] = useState<string>('');
+ const [formOriginalPrice, setFormOriginalPrice] = useState<string>('');
+ const [formDiscount, setFormDiscount] = useState<string>('');
+ const [formCategory, setFormCategory] = useState<string>('عام');
+ const [formCustomCategory, setFormCustomCategory] = useState<string>('');
+ const [formImageUrl, setFormImageUrl] = useState<string>('');
+ const [formDescription, setFormDescription] = useState<string>('');
+ const [formBadge, setFormBadge] = useState<string>('');
+ const [formTag, setFormTag] = useState<string>('');
+ const [formCostPrice, setFormCostPrice] = useState<string>('');
+ const [formSizes, setFormSizes] = useState<string>('');
+ const [formColors, setFormColors] = useState<string>('');
+ const [formRating, setFormRating] = useState<string>('');
+ const [formReviewsCount, setFormReviewsCount] = useState<string>('');
+ const [formSoldCount, setFormSoldCount] = useState<string>('');
+ const [formError, setFormError] = useState<string>('');
  const [copiedLink, setCopiedLink] = useState<boolean>(false);
  const [copiedActualDomain, setCopiedActualDomain] = useState<boolean>(false);
  const [isEditDomainModalOpen, setIsEditDomainModalOpen] = useState<boolean>(false);
@@ -174,7 +295,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // only, no demo seed), localStorage otherwise.
  const loadOrders = async (subdomain: string) => {
  if (isSupabaseConfigured) {
+ try {
  setOrders(await loadTenantOrdersFromDb(subdomain));
+ setOrdersError(null);
+ } catch {
+ // An authenticated read that fails (expired session / RLS deny)
+ // must NOT look like "no orders" — surface it and ask to sign
+ // in again instead of silently showing an empty list.
+ setOrders([]);
+ setOrdersError('تعذّر تحميل طلبات متجرك — انتهت الجلسة أو رُفض الوصول. سجّل خروجك ثم سجّل دخولك بجوجل مرة أخرى.');
+ }
  return;
  }
  try {
@@ -197,9 +327,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // must match the store's owner_email (case-insensitive). Nobody else —
  // not even with the subdomain — gets in, and no store data is loaded
  // before the check passes.
- const openStore = (store: TenantStoreAccount) => {
+ const openStore = (store: TenantStoreAccount, asAdmin = false) => {
  setActiveSubdomain(store.subdomain);
  setCurrentStore(store);
+ setIsAdminEntry(asAdmin);
  try {
  localStorage.setItem('sketch_logged_merchant', store.subdomain);
  } catch {}
@@ -210,6 +341,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const closePortalSession = () => {
  setActiveSubdomain(null);
  setCurrentStore(null);
+ setIsAdminEntry(false);
  setOrders([]);
  };
 
@@ -218,7 +350,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // Keep the profile object identity stable when the email is unchanged,
  // otherwise the gate effect below would loop on every re-evaluation.
  setGoogleProfile((prev) => (prev?.email === profile?.email ? prev : profile));
- const googleEmail = (profile?.email || '').trim().toLowerCase();
+ // The identity that matters is the Supabase session email (gateEmail)
+ // — RLS enforces that exact JWT email, so a GIS-only profile must
+ // never open the gate when Supabase is configured.
+ const googleEmail = gateEmail;
  const candidateSub = (initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
  .trim()
  .toLowerCase();
@@ -226,9 +361,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  if (candidate) {
  const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
+ const isAdmin = isPlatformAdminEmail(googleEmail);
  if (ownerEmail) {
  if (googleEmail && googleEmail === ownerEmail) {
  openStore(candidate);
+ return;
+ }
+ // Platform admin override: the admin may enter any store's portal
+ // to support the client (shown with a "دخول أدمن" badge).
+ if (isAdmin) {
+ openStore(candidate, true);
  return;
  }
  closePortalSession();
@@ -239,6 +381,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setGate('signin');
  setGateNote('لوحة التحكم دي لصاحب المتجر بس — سجّل دخول بجوجل للمتابعة.');
  }
+ return;
+ }
+ // The store has no owner email recorded: the platform admin may still
+ // enter it to support the client.
+ if (isAdmin) {
+ openStore(candidate, true);
  return;
  }
  // The store has no owner email recorded: it cannot be verified by
@@ -269,6 +417,24 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setGateNote('لوحة التحكم دي لصاحب المتجر بس — سجّل دخول بجوجل للمتابعة.');
  return;
  }
+ // Platform admin with no target store: offer EVERY store to choose from,
+ // so the admin can enter any client's portal for support.
+ if (isPlatformAdminEmail(googleEmail)) {
+ const all = Object.values(allStores);
+ if (all.length === 1) {
+ openStore(all[0], true);
+ return;
+ }
+ closePortalSession();
+ setMyStores(all);
+ setGate('choose');
+ setGateNote(
+ all.length > 0
+ ? 'دخول أدمن — اختر أي متجر للدخول إلى لوحة تحكمه لدعم العميل.'
+ : 'لا توجد متاجر مفعّلة بعد.',
+ );
+ return;
+ }
  const mine = await loadTenantStoresByOwnerEmail(googleEmail);
  const list = Object.values(mine);
  if (list.length === 1) {
@@ -285,9 +451,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const store = myStores.find((s) => s.subdomain === subdomain) ?? allStores[subdomain];
  if (!store) return;
  const ownerEmail = (store.ownerEmail || '').trim().toLowerCase();
- const googleEmail = (googleProfile?.email || '').trim().toLowerCase();
+ const googleEmail = gateEmail;
  if (ownerEmail && googleEmail && ownerEmail === googleEmail) {
  openStore(store);
+ return;
+ }
+ // Platform admin override (admin but not the owner).
+ if (isPlatformAdminEmail(googleEmail)) {
+ openStore(store, true);
  return;
  }
  closePortalSession();
@@ -308,13 +479,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, []);
 
- // Re-run the owner check whenever the stores finish loading or the
- // signed-in Google account changes (sign-in / sign-out, incl. other tabs).
+ // Re-run the owner check whenever the stores finish loading, the
+ // signed-in Google account changes (sign-in / sign-out, incl. other
+ // tabs), or the Supabase session arrives / becomes ready.
  useEffect(() => {
- if (!storesReady) return;
+ if (!storesReady || !sbAuthReady) return;
  void runGate();
  // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [storesReady, googleProfile]);
+ }, [storesReady, googleProfile, sbSession, sbAuthReady]);
 
  // Keep the Google profile in sync when sign-in/out happens elsewhere.
  useEffect(() => {
@@ -346,21 +518,132 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  const handleLogout = () => {
  playClick();
+ // Single identity: sign out of BOTH Supabase Auth and the GIS profile
+ // store. Leaving the Supabase session alive would let the portal
+ // silently re-authenticate on its next mount and the logout would
+ // look broken.
+ if (supabase) {
+ void supabase.auth.signOut().catch(() => {});
+ }
+ clearStoredGoogleProfile();
+ try {
+ localStorage.removeItem('sketch_client_email');
+ } catch {}
+ setGoogleProfile(null);
+ setSbSession(null);
+ window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
  setActiveSubdomain(null);
  setCurrentStore(null);
+ setIsAdminEntry(false);
  setOrders([]);
  localStorage.removeItem('sketch_logged_merchant');
  setGate('signin');
  setGateNote('سجّلت خروجك من لوحة التحكم.');
  };
 
+ // Sign in with Google THROUGH Supabase Auth (strict merchant auth):
+ // the merchant comes back with a real Supabase session whose JWT
+ // carries their email, and RLS checks that email owns the store.
+ // Supabase appends #access_token=... to redirectTo, so a hash in
+ // redirectTo would corrupt the portal route — the target travels as
+ // ?portal=<sub> instead (App.tsx routes ?portal= to the portal view).
+ const handleSupabaseGoogleSignIn = async () => {
+ if (!supabase || !isSupabaseConfigured) return;
+ playClick();
+ setSbAuthBusy(true);
+ setSbAuthError(null);
+ const targetSub = (initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
+ .trim()
+ .toLowerCase();
+ const origin = window.location.origin;
+ const path = window.location.pathname || '/';
+ const withTarget = targetSub
+ ? `${origin}${path}?portal=${encodeURIComponent(targetSub)}`
+ : `${origin}${path}`;
+ let { error } = await supabase.auth.signInWithOAuth({
+ provider: 'google',
+ options: { redirectTo: withTarget },
+ });
+ // If the dashboard does not allow the ?portal= redirect URL, fall
+ // back to the bare Site URL (always allowed) — the session is still
+ // established and the merchant can reopen the portal afterwards.
+ if (error && /redirect/i.test(error.message || '')) {
+ ({ error } = await supabase.auth.signInWithOAuth({
+ provider: 'google',
+ options: { redirectTo: `${origin}${path}` },
+ }));
+ }
+ setSbAuthBusy(false);
+ if (error) {
+ setSbAuthError(`تعذّر بدء تسجيل الدخول بجوجل — ${error.message}`);
+ }
+ };
+
+ // The portal gate's Google button: Supabase OAuth when online, the
+ // GIS button only in local mode (Supabase not configured — no
+ // Supabase session can exist there).
+ const renderGateSignIn = () => {
+ if (!isSupabaseConfigured) {
+ return <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />;
+ }
+ return (
+ <div className="flex flex-col items-center gap-2">
+ <button
+ type="button"
+ onClick={() => void handleSupabaseGoogleSignIn()}
+ disabled={sbAuthBusy}
+ className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white dark:bg-white text-[#1f1f1f] border-2 border-[#0F0F0F] dark:border-[#0F0F0F] font-black text-sm shadow-md transition-transform active:scale-95 disabled:opacity-60"
+ >
+ <span className="w-6 h-6 rounded-full bg-[#4285F4] text-white text-sm font-black flex items-center justify-center shrink-0">
+ G
+ </span>
+ {sbAuthBusy ? 'جاري التحويل لجوجل…' : 'سجّل دخول بجوجل'}
+ </button>
+ {sbAuthError && (
+ <p className="text-[11px] font-bold text-red-500 leading-relaxed max-w-xs">{sbAuthError}</p>
+ )}
+ </div>
+ );
+ };
+
+ // Shared orders-load error banner (Orders tab + Analytics tab): an
+ // auth failure must never look like "no orders yet".
+ const ordersErrorBanner = ordersError ? (
+ <div className="p-4 rounded-2xl border-2 border-red-400 bg-red-500/10 text-red-600 dark:text-red-400 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+ <div className="flex items-start gap-2 flex-1">
+ <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+ <p className="text-xs font-bold leading-relaxed">{ordersError}</p>
+ </div>
+ <button
+ type="button"
+ onClick={handleLogout}
+ className="px-3 py-2 rounded-xl bg-red-500 text-white font-black text-xs shrink-0"
+ >
+ تسجيل الخروج وإعادة الدخول
+ </button>
+ </div>
+ ) : null;
+
  // Persist the stores record: Supabase upsert of the active store when
  // configured, exact previous localStorage behavior otherwise.
+ // saveTenantStore merges with the live row (see storePersistence.ts),
+ // so after a successful save the portal re-reads the store to show
+ // what is really stored (e.g. products added in the Studio elsewhere).
  const persistStores = async (updatedStores: Record<string, TenantStoreAccount>) => {
  setAllStores(updatedStores);
  if (isSupabaseConfigured && activeSubdomain) {
  const saved = await saveTenantStore(updatedStores[activeSubdomain]);
- if (!saved) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ if (!saved) {
+ localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
+ } else {
+ try {
+ const fresh = await loadTenantStoreFromDb(activeSubdomain);
+ if (fresh) {
+ setCurrentStore(fresh);
+ setAllStores((prev) => ({ ...prev, [activeSubdomain]: fresh }));
+ }
+ } catch {}
+ }
  } else {
  localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
  }
@@ -373,10 +656,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) => {
  playClick();
  if (!activeSubdomain) return;
+ const previous = orders;
  const updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
  setOrders(updated);
  if (isSupabaseConfigured) {
- await updateTenantOrderStatus(activeSubdomain, orderId, newStatus);
+ // The update goes to Supabase (anon may update status only — see
+ // schema.sql). If it fails, revert the optimistic change so the
+ // portal never shows a status the database does not have.
+ const ok = await updateTenantOrderStatus(activeSubdomain, orderId, newStatus);
+ if (!ok) {
+ setOrders(previous);
+ alert('تعذّر حفظ حالة الطلب في قاعدة البيانات — تحقق من الاتصال وحاول مجدداً.');
+ }
  } else {
  try {
  localStorage.setItem(`sketch_tenant_orders_${activeSubdomain}`, JSON.stringify(updated));
@@ -386,27 +677,183 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  };
 
- // Add Product to Store
- const handleCreateProduct = (e: React.FormEvent) => {
- e.preventDefault();
- if (!currentStore || !activeSubdomain) return;
- playCashSound();
+ // ---- Product add / edit (one form for both) ----
+ const discountFromPrices = (price: number, original?: number): number =>
+ original && original > price ? Math.round((1 - price / original) * 100) : 0;
 
- const newProd: CustomProduct = {
- id: `p-${Date.now()}`,
- name: newProductName,
- price: Number(newProductPrice),
- originalPrice: Math.round(Number(newProductPrice) * 1.25),
- category: newProductCategory,
- imageUrl: newProductImage,
- badge: 'جديد ',
- rating: 5.0,
- reviewsCount: 1,
- sizes: ['38', '39', '40', '41', '42', '43', '44'],
- colors: [{ name: 'Black', hex: '#000000' }],
+ const resetProductForm = () => {
+ setEditingProductId(null);
+ setFormName('');
+ setFormPrice('');
+ setFormOriginalPrice('');
+ setFormDiscount('');
+ setFormCategory(currentStore?.storeConfig.categories[0] ?? 'عام');
+ setFormCustomCategory('');
+ setFormImageUrl('');
+ setFormDescription('');
+ setFormBadge('');
+ setFormTag('');
+ setFormCostPrice('');
+ setFormSizes('');
+ setFormColors('');
+ setFormRating('');
+ setFormReviewsCount('');
+ setFormSoldCount('');
+ setFormError('');
  };
 
- const updatedProducts = [newProd, ...currentStore.storeConfig.products];
+ const openAddProduct = () => {
+ playClick();
+ resetProductForm();
+ setIsProductFormOpen(true);
+ };
+
+ const openEditProduct = (p: CustomProduct) => {
+ playClick();
+ setEditingProductId(p.id);
+ setFormName(p.name);
+ setFormPrice(String(p.price));
+ setFormOriginalPrice(p.originalPrice ? String(p.originalPrice) : '');
+ setFormDiscount(String(discountFromPrices(p.price, p.originalPrice)));
+ const cats = currentStore?.storeConfig.categories ?? [];
+ if (cats.includes(p.category)) {
+ setFormCategory(p.category);
+ setFormCustomCategory('');
+ } else {
+ setFormCategory('__other');
+ setFormCustomCategory(p.category);
+ }
+ setFormImageUrl(p.imageUrl);
+ setFormDescription(p.description ?? '');
+ setFormBadge(p.badge ?? '');
+ setFormTag(p.tag ?? '');
+ setFormCostPrice(p.costPrice ? String(p.costPrice) : '');
+ setFormSizes((p.sizes ?? []).join('، '));
+ setFormColors((p.colors ?? []).map((c) => c.hex).join('، '));
+ setFormRating(p.rating ? String(p.rating) : '');
+ setFormReviewsCount(p.reviewsCount ? String(p.reviewsCount) : '');
+ setFormSoldCount(p.soldCount ?? '');
+ setFormError('');
+ setIsProductFormOpen(true);
+ };
+
+ // Discount % and original price are two views of the same thing:
+ // typing a discount derives the original price from the price, and
+ // typing an original price derives the discount shown.
+ const handlePriceChange = (v: string) => {
+ setFormPrice(v);
+ const price = Number(v);
+ const orig = Number(formOriginalPrice);
+ setFormDiscount(
+ formOriginalPrice.trim() === '' || !Number.isFinite(price)
+ ? ''
+ : String(discountFromPrices(price, orig)),
+ );
+ };
+
+ const handleOriginalPriceChange = (v: string) => {
+ setFormOriginalPrice(v);
+ const price = Number(formPrice);
+ const orig = Number(v);
+ setFormDiscount(
+ v.trim() === '' || !Number.isFinite(orig)
+ ? ''
+ : String(discountFromPrices(price, orig)),
+ );
+ };
+
+ const handleDiscountChange = (v: string) => {
+ setFormDiscount(v);
+ const d = Number(v);
+ const price = Number(formPrice);
+ if (v.trim() !== '' && Number.isFinite(d) && d > 0 && d < 100 && price > 0) {
+ setFormOriginalPrice(String(Math.round(price / (1 - d / 100))));
+ } else if (Number(v) === 0) {
+ setFormOriginalPrice('');
+ }
+ };
+
+ const handleSubmitProduct = (e: React.FormEvent) => {
+ e.preventDefault();
+ if (!currentStore || !activeSubdomain) return;
+ const price = Number(formPrice);
+ if (!formName.trim()) {
+ setFormError('اكتب اسم المنتج');
+ return;
+ }
+ if (!price || price <= 0) {
+ setFormError('اكتب سعر صحيح أكبر من صفر');
+ return;
+ }
+ // Original price is stored ONLY when the merchant enters one higher
+ // than the price — never invented (the old code invented price × 1.25).
+ const original = Number(formOriginalPrice);
+ const originalPrice =
+ formOriginalPrice.trim() !== '' && Number.isFinite(original) && original > price
+ ? original
+ : undefined;
+ const category =
+ formCategory === '__other'
+ ? formCustomCategory.trim() || 'عام'
+ : formCategory || 'عام';
+ const sizes = formSizes
+ .split(/[,،]/)
+ .map((s) => s.trim())
+ .filter(Boolean);
+ const colors = formColors
+ .split(/[,،]/)
+ .map((s) => s.trim())
+ .filter(Boolean)
+ .map((hex) => ({ name: hex, hex }));
+ const cost = Number(formCostPrice);
+ const rating = Number(formRating);
+ const reviews = Number(formReviewsCount);
+ const imageUrl =
+ formImageUrl.trim() ||
+ 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80';
+ // Shared field values for add and edit. No invented rating, reviews,
+ // badge, sizes or colors: a new product starts with none unless the
+ // merchant enters them.
+ const fieldValues = {
+ name: formName.trim(),
+ price,
+ originalPrice,
+ category,
+ imageUrl,
+ description: formDescription.trim() || undefined,
+ badge: formBadge.trim() || undefined,
+ tag: formTag.trim() || undefined,
+ costPrice:
+ formCostPrice.trim() !== '' && Number.isFinite(cost) && cost > 0 ? cost : undefined,
+ sizes: sizes.length > 0 ? sizes : undefined,
+ colors: colors.length > 0 ? colors : undefined,
+ rating:
+ formRating.trim() !== '' && Number.isFinite(rating) && rating >= 0 && rating <= 5
+ ? rating
+ : undefined,
+ reviewsCount:
+ formReviewsCount.trim() !== '' && Number.isFinite(reviews) && reviews >= 0
+ ? Math.round(reviews)
+ : undefined,
+ soldCount: formSoldCount.trim() || undefined,
+ };
+
+ let updatedProducts: CustomProduct[];
+ if (editingProductId) {
+ const prev = currentStore.storeConfig.products.find((p) => p.id === editingProductId);
+ if (!prev) return;
+ // Spread the previous product so fields the form does not own
+ // (id, sketchSvg, ...) survive the edit unchanged.
+ const updated: CustomProduct = { ...prev, ...fieldValues };
+ updatedProducts = currentStore.storeConfig.products.map((p) =>
+ p.id === editingProductId ? updated : p,
+ );
+ } else {
+ playCashSound();
+ const newProd: CustomProduct = { id: `p-${Date.now()}`, ...fieldValues };
+ updatedProducts = [newProd, ...currentStore.storeConfig.products];
+ }
+
  const updatedStore: TenantStoreAccount = {
  ...currentStore,
  storeConfig: {
@@ -419,8 +866,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
  void persistStores(updatedStores);
 
- setIsAddProductOpen(false);
- setNewProductName('');
+ setIsProductFormOpen(false);
+ resetProductForm();
  };
 
  // Delete Product
@@ -434,6 +881,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  storeConfig: {
  ...currentStore.storeConfig,
  products: updatedProducts,
+ // Tombstone the id so a Studio ⇄ portal merge never resurrects
+ // a product deleted here (see mergeStoreConfigs).
+ deletedProductIds: [...(currentStore.storeConfig.deletedProductIds ?? []), prodId],
  },
  };
  setCurrentStore(updatedStore);
@@ -626,7 +1076,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </p>
  </div>
  <div className="flex justify-center">
- <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
+ {renderGateSignIn()}
  </div>
  <button
  onClick={() => {
@@ -652,6 +1102,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div>
  <h2 className="font-heading font-black text-2xl">متاجرك</h2>
  <p className="text-xs font-bold opacity-70 mt-1">اختر المتجر اللي عايز تديره:</p>
+ {gateNote && (
+ <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
+ )}
  </div>
  {myStores.length === 0 ? (
  <p className="text-xs font-bold opacity-70 leading-relaxed">
@@ -682,8 +1135,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  )}
  <div className="flex justify-center">
- <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
+ {renderGateSignIn()}
  </div>
+ <button
+ type="button"
+ onClick={handleLogout}
+ className="w-full py-2.5 rounded-2xl border-2 border-inherit/30 font-black text-xs opacity-70 hover:opacity-100"
+ >
+ تسجيل الخروج وتبديل الحساب
+ </button>
  </div>
  ) : (
  <div
@@ -706,7 +1166,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
  <div className="flex justify-center">
- <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />
+ {renderGateSignIn()}
  </div>
  <p className="text-[11px] font-bold opacity-60 leading-relaxed">
  بعد تسجيل الدخول هنتحقق إن الإيميل ده هو إيميل صاحب المتجر قبل ما نفتح لوحة التحكم.
@@ -838,6 +1298,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
                 <span className="text-[10px] font-mono font-black bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-2 py-0.5 rounded-full">
                   متجر مباشر 
                 </span>
+                {isAdminEntry && (
+                  <span className="text-[10px] font-black bg-amber-500 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
+                    دخول أدمن
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2 mt-1">
                 <span className="font-mono text-xs text-[#D9722B] dark:text-[#E88B4D] font-bold truncate max-w-[280px] sm:max-w-md" dir="ltr">
@@ -1168,7 +1633,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {activeTab === 'products' && (
  <button
- onClick={() => setIsAddProductOpen(true)}
+ onClick={openAddProduct}
  className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <Plus className="w-4 h-4" />
@@ -1182,6 +1647,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* ======================================================== */}
  {activeTab === 'orders' && (
  <div className="space-y-4 animate-fadeIn">
+ {ordersErrorBanner}
  {orders.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
@@ -1355,6 +1821,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {prod.price} {currentStore.storeConfig.currency}
  </div>
 
+ <div className="flex items-center gap-1">
+ <button
+ onClick={() => openEditProduct(prod)}
+ className="p-1.5 rounded-lg text-[#D9722B] hover:bg-[#D9722B]/10 transition-colors"
+ title="تعديل المنتج"
+ >
+ <Pencil className="w-4 h-4" />
+ </button>
  <button
  onClick={() => handleDeleteProduct(prod.id)}
  className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors"
@@ -1362,6 +1836,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <Trash2 className="w-4 h-4" />
  </button>
+ </div>
  </div>
  </div>
  </div>
@@ -1374,6 +1849,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* ======================================================== */}
  {activeTab === 'analytics' && (
  <div className="space-y-4 animate-fadeIn">
+ {ordersErrorBanner}
  {!hasAnalytics ? (
  <div className="p-8 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-4">
  <Lock className="w-10 h-10 mx-auto opacity-40" />
@@ -1423,13 +1899,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">عدد الطلبات المستلمة</span>
+ <span className="text-xs font-mono font-black opacity-75">عدد الطلبات (بدون الملغي)</span>
  <ShoppingBag className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
  <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
- {orders.length} <span className="text-sm font-heading">طلب</span>
+ {analyticsBillableOrders.length} <span className="text-sm font-heading">طلب</span>
  </div>
- <p className="text-[11px] font-bold opacity-60 mt-1">منهم {deliveredCount} تم تسليمهم</p>
+ <p className="text-[11px] font-bold opacity-60 mt-1">منهم {deliveredCount} تم تسليمهم • الملغي لا يُحسب هنا مثل الإيرادات</p>
  </div>
 
  <div
@@ -1548,90 +2024,243 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </section>
  </main>
 
- {/* Add Product Modal */}
- {isAddProductOpen && (
- <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn">
+ {/* Product Add / Edit Modal — every product field is editable */}
+ {isProductFormOpen && (
+ <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn overflow-y-auto">
  <div
- className={`max-w-md w-full p-6 rounded-3xl border-2 space-y-4 shadow-2xl ${
+ className={`max-w-md w-full p-6 rounded-3xl border-2 space-y-4 shadow-2xl my-auto ${
  isDarkMode ? 'bg-[#111827] border-slate-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
  } sketch-border-1`}
  >
  <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
- <h3 className="font-heading font-black text-base">إضافة منتج جديد لمتجرك</h3>
+ <h3 className="font-heading font-black text-base">{editingProductId ? 'تعديل المنتج' : 'إضافة منتج جديد لمتجرك'}</h3>
  <button
- onClick={() => setIsAddProductOpen(false)}
+ onClick={() => setIsProductFormOpen(false)}
  className="p-1 rounded-full opacity-60 hover:opacity-100"
  >
  <X className="w-5 h-5" />
  </button>
  </div>
 
- <form onSubmit={handleCreateProduct} className="space-y-3 text-xs">
+ <form onSubmit={handleSubmitProduct} className="space-y-3 text-xs">
  <div>
  <label className="block font-bold mb-1">اسم المنتج:</label>
  <input
  type="text"
  required
  placeholder="مثال: سنيكرز أبيض رياضي مريح"
- value={newProductName}
- onChange={(e) => setNewProductName(e.target.value)}
+ value={formName}
+ onChange={(e) => setFormName(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
- <div className="grid grid-cols-2 gap-3">
+ <div className="grid grid-cols-3 gap-3">
  <div>
  <label className="block font-bold mb-1">السعر (ج.م):</label>
  <input
  type="number"
  required
- value={newProductPrice}
- onChange={(e) => setNewProductPrice(Number(e.target.value))}
+ min="0"
+ value={formPrice}
+ onChange={(e) => handlePriceChange(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
  />
  </div>
 
  <div>
- <label className="block font-bold mb-1">القسم:</label>
+ <label className="block font-bold mb-1">السعر قبل الخصم (ج.م):</label>
  <input
- type="text"
- required
- value={newProductCategory}
- onChange={(e) => setNewProductCategory(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ type="number"
+ min="0"
+ placeholder="بدون خصم"
+ value={formOriginalPrice}
+ onChange={(e) => handleOriginalPriceChange(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ />
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">نسبة الخصم ٪:</label>
+ <input
+ type="number"
+ min="0"
+ max="99"
+ placeholder="0"
+ value={formDiscount}
+ onChange={(e) => handleDiscountChange(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
  />
  </div>
  </div>
 
  <div>
+ <label className="block font-bold mb-1">القسم:</label>
+ <select
+ value={formCategory}
+ onChange={(e) => setFormCategory(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ >
+ {currentStore?.storeConfig.categories.map((cat) => (
+ <option key={cat} value={cat}>{cat}</option>
+ ))}
+ <option value="__other">قسم آخر…</option>
+ </select>
+ {formCategory === '__other' && (
+ <input
+ type="text"
+ placeholder="اكتب اسم القسم الجديد"
+ value={formCustomCategory}
+ onChange={(e) => setFormCustomCategory(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold mt-2"
+ />
+ )}
+ </div>
+
+ <div>
  <label className="block font-bold mb-1">صورة المنتج — ارفع صورة أو الصق رابطاً:</label>
- {newProductImage ? (<img src={newProductImage} alt="معاينة المنتج" className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
+ {formImageUrl ? (<img src={formImageUrl} alt="معاينة المنتج" className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
  <label className="w-full p-2.5 rounded-xl border border-dashed border-inherit/40 bg-inherit font-bold text-center block cursor-pointer mb-2">
  رفع صورة المنتج (حد أقصى 2MB)
  <input type="file" accept="image/*" className="hidden" onChange={(e) => {
  const file = e.target.files?.[0]; if (!file) return;
  if (file.size > 2 * 1024 * 1024) { alert('حجم الصورة أكبر من 2MB'); return; }
  const reader = new FileReader();
- reader.onloadend = () => setNewProductImage(reader.result as string);
+ reader.onloadend = () => setFormImageUrl(reader.result as string);
  reader.readAsDataURL(file);
  }} />
  </label>
  <input
  type="url"
- value={newProductImage}
- onChange={(e) => setNewProductImage(e.target.value)}
+ value={formImageUrl}
+ onChange={(e) => setFormImageUrl(e.target.value)}
  placeholder="أو الصق رابط صورة https://..."
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
  dir="ltr"
  />
- <p className="text-[10px] opacity-60 mt-1 font-bold">ملاحظة: الصورة تُحفظ كمرجع في إعدادات المتجر الآن؛ الحفظ الدائم في قاعدة البيانات + Supabase Storage في المرحلة 2، مش localStorage.</p>
+ <p className="text-[10px] opacity-60 mt-1 font-bold">الصورة تُحفظ مع إعدادات المتجر في قاعدة البيانات وتظهر في المتجر المباشر فور حفظها.</p>
  </div>
+
+ <div>
+ <label className="block font-bold mb-1">وصف المنتج:</label>
+ <textarea
+ rows={2}
+ placeholder="وصف قصير يظهر للزبون تحت اسم المنتج"
+ value={formDescription}
+ onChange={(e) => setFormDescription(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ />
+ </div>
+
+ <div className="grid grid-cols-2 gap-3">
+ <div>
+ <label className="block font-bold mb-1">شارة مميزة (اختياري):</label>
+ <input
+ type="text"
+ placeholder="مثال: الأكثر مبيعاً"
+ value={formBadge}
+ onChange={(e) => setFormBadge(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ />
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">وسم (اختياري):</label>
+ <input
+ type="text"
+ placeholder="مثال: جديد"
+ value={formTag}
+ onChange={(e) => setFormTag(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ />
+ </div>
+ </div>
+
+ <div className="grid grid-cols-2 gap-3">
+ <div>
+ <label className="block font-bold mb-1">سعر التكلفة (ج.م) — للتاجر فقط:</label>
+ <input
+ type="number"
+ min="0"
+ placeholder="لا يظهر للزبون"
+ value={formCostPrice}
+ onChange={(e) => setFormCostPrice(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ />
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">المقاسات (افصل بفاصلة):</label>
+ <input
+ type="text"
+ placeholder="مثال: 38، 39، 40"
+ value={formSizes}
+ onChange={(e) => setFormSizes(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+ />
+ </div>
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">الألوان — أكواد hex مفصولة بفاصلة (اختياري):</label>
+ <input
+ type="text"
+ placeholder="مثال: #000000، #FFFFFF"
+ value={formColors}
+ onChange={(e) => setFormColors(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
+ dir="ltr"
+ />
+ </div>
+
+ <div className="grid grid-cols-3 gap-3">
+ <div>
+ <label className="block font-bold mb-1">التقييم (0–5):</label>
+ <input
+ type="number"
+ min="0"
+ max="5"
+ step="0.1"
+ placeholder="بدون تقييم"
+ value={formRating}
+ onChange={(e) => setFormRating(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ />
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">عدد التقييمات:</label>
+ <input
+ type="number"
+ min="0"
+ placeholder="0"
+ value={formReviewsCount}
+ onChange={(e) => setFormReviewsCount(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ />
+ </div>
+
+ <div>
+ <label className="block font-bold mb-1">عدد المبيعات:</label>
+ <input
+ type="text"
+ placeholder="مثال: 120"
+ value={formSoldCount}
+ onChange={(e) => setFormSoldCount(e.target.value)}
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ />
+ </div>
+ </div>
+
+ {formError && (
+ <p className="text-red-500 font-black text-xs">{formError}</p>
+ )}
 
  <button
  type="submit"
  className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md mt-2"
  >
- حفظ وإضافة المنتج للمتجر فوراً
+ {editingProductId ? 'حفظ تعديلات المنتج' : 'حفظ وإضافة المنتج للمتجر فوراً'}
  </button>
  </form>
  </div>

@@ -17,6 +17,7 @@ import type {
   TenantCustomerOrder,
   TemplateId,
   CustomStoreConfig,
+  CustomProduct,
   CartItem,
 } from '../types';
 
@@ -50,6 +51,11 @@ export interface WebsiteOrderRow {
   notes: string | null;
   status: string;
   approved_at: string | null;
+  // The Studio draft config the client ordered with (template, products,
+  // accent, colorSchemeId). Added 2026-12-01 — see the ALTER TABLE in
+  // supabase/schema.sql; the live DB needs that one line run before the
+  // column exists (the insert below retries without it until then).
+  store_config?: CustomStoreConfig | null;
 }
 
 export interface TenantStoreRow {
@@ -125,6 +131,7 @@ export function websiteOrderRowToClientOrder(
     notes: row.notes ?? undefined,
     status: row.status as ClientOrderRequest['status'],
     approvedAt: row.approved_at ? toLocaleString(row.approved_at) : undefined,
+    customStoreConfig: row.store_config ?? undefined,
   };
 }
 
@@ -155,6 +162,9 @@ function clientOrderToWebsiteOrderRow(
     receipt_uploaded_at: order.receiptUploadedAt ?? null,
     notes: order.notes ?? null,
     status: order.status,
+    // The ordered Studio config — approval reads colorSchemeId out of it
+    // and stamps it into the deployed store's store_config.
+    store_config: order.customStoreConfig ?? null,
   };
 }
 
@@ -340,9 +350,17 @@ export async function submitWebsiteOrder(
       if (uploadError) throw uploadError;
     }
 
-    const { error } = await supabase
-      .from('website_orders')
-      .insert({ id: newRowId, ...clientOrderToWebsiteOrderRow(order, receiptPath) });
+    // The ordered Studio config travels in store_config (added 2026-12-01).
+    // If the live DB predates that column the insert fails with Postgres
+    // 42703 (undefined column) — retry WITHOUT it so the order still saves
+    // online (the scheme id is simply not recorded for that order) instead
+    // of dropping the whole order to the local fallback.
+    const orderRow = { id: newRowId, ...clientOrderToWebsiteOrderRow(order, receiptPath) };
+    let { error } = await supabase.from('website_orders').insert(orderRow);
+    if (error && (error as { code?: string }).code === '42703' && 'store_config' in orderRow) {
+      const { store_config: _droppedStoreConfig, ...rowWithoutConfig } = orderRow;
+      ({ error } = await supabase.from('website_orders').insert(rowWithoutConfig));
+    }
     if (error) throw error;
     insertedRowId = newRowId;
 
@@ -518,26 +536,110 @@ export async function loadTenantStore(
 }
 
 /**
+ * Merge two versions of a store config. The Studio draft push and the
+ * merchant portal both save the WHOLE store_config, so a blind upsert
+ * would silently clobber the other editor's product work. The writer's
+ * non-product fields win (store name, tagline, accent, colour scheme,
+ * sections, images, custom domain...), but products merge by id:
+ *  - a product present in both → the incoming version wins (latest edit);
+ *  - a product only in the base → kept, unless the incoming writer
+ *    deleted it (its id is in incoming.deletedProductIds);
+ *  - a product only in the incoming → kept, unless the base writer
+ *    deleted it (its id is in base.deletedProductIds — a stale draft
+ *    still holding a portal-deleted product must not resurrect it);
+ *  - categories union (neither editor may drop the other's category);
+ *  - tombstones are the union of both sides', minus ids that are back
+ *    in the merged product list.
+ * configUpdatedAt is informational (max of both); merge decisions never
+ * depend on it — they depend on product ids + tombstones.
+ */
+export function mergeStoreConfigs(
+  base: CustomStoreConfig,
+  incoming: CustomStoreConfig,
+): CustomStoreConfig {
+  const incomingById = new Map(incoming.products.map((p) => [p.id, p]));
+  const mergedProducts: CustomProduct[] = [];
+  for (const p of base.products) {
+    if (incoming.deletedProductIds?.includes(p.id)) continue;
+    const updated = incomingById.get(p.id);
+    if (updated) {
+      mergedProducts.push(updated);
+      incomingById.delete(p.id);
+    } else if (base.deletedProductIds?.includes(p.id)) {
+      continue;
+    } else {
+      mergedProducts.push(p);
+    }
+  }
+  for (const p of incomingById.values()) {
+    if (base.deletedProductIds?.includes(p.id)) continue;
+    mergedProducts.push(p);
+  }
+  const tombstones = new Set([
+    ...(base.deletedProductIds ?? []),
+    ...(incoming.deletedProductIds ?? []),
+  ]);
+  for (const p of mergedProducts) tombstones.delete(p.id);
+  const categories = [
+    ...base.categories,
+    ...incoming.categories.filter((c) => !base.categories.includes(c)),
+  ];
+  return {
+    ...base,
+    ...incoming,
+    products: mergedProducts,
+    categories,
+    deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
+    configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
+      .filter(Boolean)
+      .sort()
+      .pop(),
+  };
+}
+
+/**
  * Upsert a tenant store by subdomain. Returns true when saved to Supabase;
  * on error it saves to localStorage instead and returns false.
  */
 export async function saveTenantStore(store: TenantStoreAccount): Promise<boolean> {
+  const stamped: TenantStoreAccount = {
+    ...store,
+    storeConfig: {
+      ...store.storeConfig,
+      configUpdatedAt: new Date().toISOString(),
+    },
+  };
   if (!isSupabaseConfigured || !supabase) {
     const stores = readLocalStores();
-    stores[store.subdomain] = store;
+    stores[store.subdomain] = stamped;
     writeLocalStores(stores);
     return true;
   }
   try {
+    // Merge with the live row first: the Studio draft push and the portal
+    // both save the whole store_config, so a blind upsert would silently
+    // clobber the other editor's product work — and a stale writer could
+    // roll back the sales counters a customer order just bumped (hence
+    // the max() on the counters). No live row (new store / not readable
+    // for anon) → plain upsert, as before.
+    const live = await loadTenantStore(store.subdomain);
+    const toSave = live
+      ? {
+          ...stamped,
+          salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
+          ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
+          storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig),
+        }
+      : stamped;
     const { error } = await supabase
       .from('tenant_stores')
-      .upsert(tenantStoreAccountToRow(store), { onConflict: 'subdomain' });
+      .upsert(tenantStoreAccountToRow(toSave), { onConflict: 'subdomain' });
     if (error) throw error;
     return true;
   } catch (err) {
     console.error('Supabase store save failed, falling back to localStorage:', err);
     const stores = readLocalStores();
-    stores[store.subdomain] = store;
+    stores[store.subdomain] = stamped;
     writeLocalStores(stores);
     return false;
   }
@@ -577,7 +679,19 @@ export async function loadTenantOrders(
     const rows = (data ?? []) as unknown as TenantOrderRow[];
     return rows.map((row) => tenantOrderRowToCustomerOrder(row));
   } catch (err) {
-    console.error('Supabase tenant orders load failed, falling back to localStorage:', err);
+    console.error('Supabase tenant orders load failed:', err);
+    // STRICT MERCHANT AUTH: an authenticated read that fails (expired
+    // session / RLS deny) must NOT silently fall back to an empty
+    // local list — the caller would show "no orders" for a store that
+    // has orders. Throw so the portal can ask the merchant to sign in
+    // again. With no session at all (anonymous read), keep the local
+    // fallback — the gate never opens for anon, so this is legacy only.
+    let hasSession = false;
+    try {
+      const { data } = await supabase.auth.getSession();
+      hasSession = !!data.session;
+    } catch {}
+    if (hasSession) throw err;
     return readLocalTenantOrders(subdomain);
   }
 }
@@ -611,27 +725,42 @@ export async function submitTenantOrder(
     return { savedTo: 'local' };
   }
 
+  // If the order row itself landed in Supabase but the counter bump
+  // failed (e.g. the store is suspended, so the anon UPDATE policy on
+  // tenant_stores does not apply), the order must NOT also be written to
+  // localStorage — it would exist twice. Only fall back locally when the
+  // INSERT itself failed.
+  let orderInserted = false;
   try {
     const { error } = await supabase
       .from('tenant_orders')
       .insert(tenantCustomerOrderToRow(order));
     if (error) throw error;
+    orderInserted = true;
     if (store) {
-      const { error: counterError } = await supabase
-        .from('tenant_stores')
-        .update({
-          sales_total: (store.salesTotal || 0) + order.totalAmount,
-          orders_count: (store.ordersCount || 0) + 1,
-        })
-        .eq('subdomain', order.tenantSubdomain);
-      if (counterError) throw counterError;
+      // The sales counters bump through the SECURITY DEFINER function
+      // `increment_store_counters` (see supabase/schema.sql): anon may
+      // no longer UPDATE tenant_stores under strict merchant auth, and
+      // the function bumps atomically — the old read-modify-write
+      // could lose a bump when two customers checked out at once.
+      // A failed bump never loses the order itself: it is reported
+      // like the old counter failure (savedTo 'supabase' + error).
+      const { data: bumped, error: counterError } = await supabase.rpc(
+        'increment_store_counters',
+        { p_subdomain: order.tenantSubdomain, p_amount: order.totalAmount },
+      );
+      if (counterError || bumped === false) {
+        throw counterError ?? new Error('sales counters could not be updated');
+      }
     }
     return { savedTo: 'supabase' };
   } catch (err) {
     console.error('Supabase tenant order failed, falling back to localStorage:', err);
-    saveLocal();
+    if (!orderInserted) saveLocal();
     return {
-      savedTo: 'local',
+      // The order row is safe in Supabase even when only the counter
+      // bump failed — report that, so no caller duplicates it locally.
+      savedTo: orderInserted ? 'supabase' : 'local',
       error: err instanceof Error ? err.message : 'Supabase save failed',
     };
   }

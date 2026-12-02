@@ -1,4 +1,5 @@
 import type { GoogleUserProfile } from '../types';
+import type { User } from '@supabase/supabase-js';
 
 declare global {
   interface Window {
@@ -97,6 +98,31 @@ export const decodeGoogleCredentialJwt = (credential: string): GoogleUserProfile
     name: payload.name || payload.given_name || 'عميل جوجل',
     picture: payload.picture,
     email_verified: !!payload.email_verified,
+  };
+};
+
+/**
+ * Map a Supabase Auth user (signed in via Google OAuth in the merchant
+ * portal) onto the GoogleUserProfile shape the rest of the app reads
+ * from 'sketch_customer_google_account'. This keeps ONE identity: the
+ * portal signs in through Supabase, and the navbar / "مواقعي" list /
+ * order form keep reading the same stored profile — no second login.
+ * Google's user_metadata from Supabase carries full_name + avatar_url.
+ */
+export const supabaseUserToGoogleProfile = (user: User): GoogleUserProfile => {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const name =
+    (meta.full_name as string) ||
+    (meta.name as string) ||
+    user.email?.split('@')[0] ||
+    'عميل جوجل';
+  const picture = (meta.avatar_url as string) || (meta.picture as string) || undefined;
+  return {
+    sub: user.id,
+    email: (user.email || '').toLowerCase().trim(),
+    name,
+    picture,
+    email_verified: Boolean(user.email_confirmed_at) || Boolean(meta.email_verified),
   };
 };
 

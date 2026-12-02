@@ -1,0 +1,128 @@
+// Modern color-scheme presets for the Studio (2026-12-01).
+//
+// A scheme is a one-click restyle for ANY template: it sets the preview's
+// accent colour (storeConfig.accentColor, the --acc var) AND the preview's
+// light/dark tone (bgPage / cardBg / textColor, taken from the template meta
+// fields the StorefrontPreview already renders with). The merchant can
+// still pick any custom accent afterwards — the tone stays, only the accent
+// changes.
+//
+// The chosen scheme is stored in the Studio draft
+// (sketch_studio_draft_v1, field `colorSchemeId`); old drafts without the
+// field fall back to the template's own colours. The tone override applies
+// to the Studio preview (inline + fullscreen live preview) AND — since
+// 2026-12-01 — to the bought live store: the Studio stamps the scheme id
+// into storeConfig.colorSchemeId, the order carries it in
+// website_orders.store_config, approval copies it into
+// tenant_stores.store_config, and TenantLiveStore resolves it here and
+// applies accent + page/card backgrounds + text colour + dark handling.
+// The accent itself lives in storeConfig, so it also travels with the
+// order to the deployed store.
+
+export type ColorSchemeId =
+  | 'dark-modern'
+  | 'clean-white'
+  | 'neon-tech'
+  | 'pastel-soft'
+  | 'bold'
+  | 'luxury';
+
+export interface StudioColorScheme {
+  id: ColorSchemeId;
+  /** Arabic display name shown in the picker. */
+  name: string;
+  /** One-line description of the look. */
+  hint: string;
+  /** Is the preview tone dark? (kept on the overridden meta for consistency) */
+  dark: boolean;
+  /** Accent colour — becomes storeConfig.accentColor / --acc. Must stay
+      readable with white button text (no very light pastels here). */
+  accent: string;
+  /** Preview page background (overrides meta.bgPage). */
+  bgPage: string;
+  /** Preview card / header surface (overrides meta.cardBg). */
+  cardBg: string;
+  /** Preview text colour (overrides meta.textColor). */
+  textColor: string;
+}
+
+export const COLOR_SCHEMES: StudioColorScheme[] = [
+  {
+    id: 'dark-modern',
+    name: 'داكن عصري',
+    hint: 'كروم داكن بلمسة نيون سماوية',
+    dark: true,
+    accent: '#0891B2',
+    bgPage: '#0F172A',
+    cardBg: '#1E293B',
+    textColor: '#F8FAFC',
+  },
+  {
+    id: 'clean-white',
+    name: 'أبيض نضيف',
+    hint: 'أبيض وأسود بسيط ونضيف',
+    dark: false,
+    accent: '#111111',
+    bgPage: '#FFFFFF',
+    cardBg: '#FFFFFF',
+    textColor: '#111111',
+  },
+  {
+    id: 'neon-tech',
+    name: 'نيون تقني',
+    hint: 'أسود كهربائي مع لايم مضيء',
+    dark: true,
+    accent: '#65A30D',
+    bgPage: '#050505',
+    cardBg: '#171717',
+    textColor: '#F5F5F5',
+  },
+  {
+    id: 'pastel-soft',
+    name: 'باستيل ناعم',
+    hint: 'ألوان هادية وردية وكريمية',
+    dark: false,
+    accent: '#EC4899',
+    bgPage: '#FFF8F3',
+    cardBg: '#FFFFFF',
+    textColor: '#44403C',
+  },
+  {
+    id: 'bold',
+    name: 'جريء',
+    hint: 'برتقالي ناري يخطف العين',
+    dark: false,
+    accent: '#EA580C',
+    bgPage: '#FFF7ED',
+    cardBg: '#FFFFFF',
+    textColor: '#1C1917',
+  },
+  {
+    id: 'luxury',
+    name: 'فاخر',
+    hint: 'أسود فاخر مع ذهبي ملكي',
+    dark: true,
+    accent: '#B45309',
+    bgPage: '#12100C',
+    cardBg: '#1C1917',
+    textColor: '#F5F0E6',
+  },
+];
+
+/** Look a scheme up by id; unknown / empty ids return null (template default). */
+export const getColorScheme = (id: string | null | undefined): StudioColorScheme | null => {
+  if (!id) return null;
+  return COLOR_SCHEMES.find((s) => s.id === id) ?? null;
+};
+
+/** Validate a raw value (e.g. from an old draft) into a known scheme id. */
+export const resolveColorSchemeId = (value: unknown): ColorSchemeId | null => {
+  if (typeof value !== 'string') return null;
+  return COLOR_SCHEMES.some((s) => s.id === value) ? (value as ColorSchemeId) : null;
+};
+
+/** Read the saved scheme id out of a draft object (any shape, old or new). */
+export const readSchemeIdFromDraft = (draft: unknown): ColorSchemeId | null => {
+  if (!draft || typeof draft !== 'object') return null;
+  return resolveColorSchemeId((draft as { colorSchemeId?: unknown }).colorSchemeId);
+};
