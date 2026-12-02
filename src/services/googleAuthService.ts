@@ -217,6 +217,7 @@ export const renderGoogleOfficialButton = (
     size?: 'large' | 'medium' | 'small';
     text?: 'signin_with' | 'signup_with' | 'continue_with';
     width?: number;
+    locale?: string;
   }
 ): boolean => {
   if (!isGoogleSdkReady()) return false;
@@ -229,7 +230,7 @@ export const renderGoogleOfficialButton = (
       text: options?.text || 'signin_with',
       logo_alignment: 'left',
       width: options?.width || 280,
-      locale: 'ar',
+      locale: options?.locale || 'ar',
     });
     return true;
   } catch (err) {

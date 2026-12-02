@@ -178,7 +178,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <div className="text-center max-w-3xl mx-auto mb-12">
  <div className="inline-block border-2 border-[#0F0F0F] bg-white px-3 py-1 sketch-border-tag text-xs font-black rotate-1 mb-3 sketch-shadow-sm">{t('checklist.010')}</div>
 
- <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F]">{t('checklist.011')}<span className="font-curly">{t('checklist.012')}</span>{t('checklist.013')}</h2>
+ <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F]">{t('checklist.011')}{' '}<span className="font-curly">{t('checklist.012')}</span>{' '}{t('checklist.013')}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80">{t('checklist.014')}</p>
 
@@ -307,7 +307,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <span className="font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('checklist.024')}</span>
  </div>
 
- <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">{t('checklist.025')}<span className="font-mono font-black text-sm">{t('common.currency', { amount: discount })}</span>
+ <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">{t('checklist.025')}{' '}<span className="font-mono font-black text-sm">{t('common.currency', { amount: discount })}</span>
  </div>
 
  <button

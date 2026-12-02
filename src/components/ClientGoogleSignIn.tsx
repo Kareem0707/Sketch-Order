@@ -38,7 +38,7 @@ export const ClientGoogleSignIn: React.FC<{
   width?: number;
   onAuthChange?: (profile: GoogleUserProfile | null) => void;
 }> = ({ compact = false, width = 200, onAuthChange }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [profile, setProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
   const [ready, setReady] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
@@ -90,13 +90,25 @@ export const ClientGoogleSignIn: React.FC<{
       window.clearInterval(timer);
       const ok = initGoogleIdentity(handleSignedIn);
       if (ok && buttonRef.current) {
-        renderGoogleOfficialButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', width });
+        renderGoogleOfficialButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', width, locale: lang });
         setReady(true);
       }
     }, 500);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
+
+  // Re-render the official Google button in the current site language
+  // when the language changes: the GIS renderButton locale is a
+  // render-time option only — the button does not follow the page
+  // language by itself (it stayed Arabic because renderButton was
+  // hardcoded to locale 'ar').
+  useEffect(() => {
+    if (profile || !ready || !buttonRef.current || !isGoogleSdkReady()) return;
+    buttonRef.current.innerHTML = '';
+    renderGoogleOfficialButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', width, locale: lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   // Keep in sync when sign-in/out happens elsewhere (e.g. another tab).
   useEffect(() => {

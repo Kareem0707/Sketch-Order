@@ -1699,15 +1699,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 </a>
               </div>
               <ol className="list-decimal list-inside space-y-1 pr-2 opacity-90 leading-relaxed">
-                <li>{t('admin.128')}<strong>+ CREATE CREDENTIALS</strong>{t('admin.129')}<strong>OAuth client ID</strong>.</li>
-                <li>{t('admin.130')}<strong>Web application</strong>.</li>
-                <li>{t('admin.131')}<strong>Authorized JavaScript origins</strong>{t('admin.132')}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
+                <li>{t('admin.128')}{' '}<strong>+ CREATE CREDENTIALS</strong>{' '}{t('admin.129')}{' '}<strong>OAuth client ID</strong>.</li>
+                <li>{t('admin.130')}{' '}<strong>Web application</strong>.</li>
+                <li>{t('admin.131')}{' '}<strong>Authorized JavaScript origins</strong>{' '}{t('admin.132')}{' '}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
                     http://localhost:5173
-                  </code>{t('admin.133')}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
+                  </code>{' '}{t('admin.133')}{' '}<code className="mx-1 px-1.5 py-0.5 rounded bg-black/10 dark:bg-black/30 font-mono text-[11px]" dir="ltr">
                     https://{window.location.host}
                   </code>
                 </li>
-                <li>{t('admin.134')}<strong>CREATE</strong>{t('admin.135')}<strong>Client ID</strong>{t('admin.136')}</li>
+                <li>{t('admin.134')}{' '}<strong>CREATE</strong>{' '}{t('admin.135')}{' '}<strong>Client ID</strong>{' '}{t('admin.136')}</li>
               </ol>
             </div>
 

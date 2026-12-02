@@ -101,7 +101,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  initialStoreConfig = null,
  initialPlan = 'pro',
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
  // Wizard Step state: 1, 2, or 3
  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -241,12 +241,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          size: 'large',
          text: 'signin_with',
          width: 280,
+         locale: lang,
        });
      }
    }, 350);
 
    return () => clearTimeout(timer);
- }, [isGoogleModalOpen, currentStep, googleConfigSaved]);
+ }, [isGoogleModalOpen, currentStep, googleConfigSaved, lang]);
 
  const handleGoogleSignOut = () => {
    playClick();
@@ -1036,7 +1037,7 @@ ${t('order.155')}`;
          </div>
 
          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
-           <span className="font-bold">{t('order.095')}<strong>{formData.storeName || t('order.056')}</strong>
+           <span className="font-bold">{t('order.095')}{' '}<strong>{formData.storeName || t('order.056')}</strong>
            </span>
            <span className="font-mono text-[11px] text-[#D9722B] font-bold break-all min-w-0" dir="ltr">
              https://sketchorder.vercel.app/#/store/{cleanSubdomain}
@@ -1225,7 +1226,7 @@ ${t('order.155')}`;
  {t('order.159', { name: formData.fullName })} 
  </h3>
  <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
- {t('order.160', { store: formData.storeName })} <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{t('order.117')}</p>
+ {t('order.160', { store: formData.storeName })} <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -1310,7 +1311,7 @@ ${t('order.155')}`;
                      <GoogleGIcon />
                      <span>{t('order.122')}</span>
                    </div>
-                   <p className="text-[11px] leading-relaxed opacity-90">{t('order.123')}<strong>{t('order.124')}</strong>{t('order.125')}</p>
+                   <p className="text-[11px] leading-relaxed opacity-90">{t('order.123')}{' '}<strong>{t('order.124')}</strong>{t('order.125')}</p>
                  </div>
                )}
              </div>
@@ -1419,7 +1420,7 @@ ${t('order.155')}`;
                  <ExternalLink className="w-3 h-3" />
                </a>
              </div>
-             <p className="text-[11px] leading-relaxed">{t('order.134')}<br />{t('order.135')}<strong>Web application</strong>.<br />{t('order.136')}<code className="font-mono text-[10px]" dir="ltr">http://localhost:5173</code> {t('order.162')}<br />
+             <p className="text-[11px] leading-relaxed">{t('order.134')}<br />{t('order.135')}{' '}<strong>Web application</strong>.<br />{t('order.136')}{' '}<code className="font-mono text-[10px]" dir="ltr">http://localhost:5173</code> {t('order.162')}<br />
                {t('order.161')}
              </p>
            </div>

@@ -1626,7 +1626,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   initialTemplateId,
   onOpenTemplatesPage,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const fmt = fmtWith(t);
 
   // Draft restore: same rules as before — restore the saved draft when no
@@ -1948,7 +1948,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`min-h-screen ${chromeCls}`}
       style={
         dark
@@ -2249,7 +2249,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   />
                 ))}
               </div>
-              <p className="text-xs font-bold opacity-70 mt-1.5">{t('studio.157')}<span dir="ltr">{storeConfig.accentColor}</span>
+              <p className="text-xs font-bold opacity-70 mt-1.5">{t('studio.157')}{' '}<span dir="ltr">{storeConfig.accentColor}</span>
               </p>
             </div>
             <div>

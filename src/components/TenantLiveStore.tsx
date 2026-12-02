@@ -399,6 +399,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  return (
  <div
+ // Bought-store content is Arabic regardless of the platform language:
+ // pin the storefront to RTL so switching the site to en/fr/de/es does
+ // not flip a client's Arabic store to LTR.
+ dir="rtl"
  className={`tenant-store min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-white ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}

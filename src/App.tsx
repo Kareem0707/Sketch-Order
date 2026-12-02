@@ -45,7 +45,7 @@ type ViewMode =
   | 'tenant_live_store';
 
 export const App: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // Global View Routing
   const [viewMode, setViewMode] = useState<ViewMode>('home');
@@ -428,7 +428,7 @@ export const App: React.FC = () => {
   // ==========================================================
   if (isPasswordRecovery) {
     return (
-      <div dir="rtl" className="min-h-screen flex items-center justify-center bg-white dark:bg-[#111111] p-4 font-body">
+      <div dir={lang === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen flex items-center justify-center bg-white dark:bg-[#111111] p-4 font-body">
         <div className="w-full max-w-md bg-white dark:bg-[#111111] border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl p-6 sm:p-8 shadow-xl">
           <h1 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white text-center mb-2">{t('app.009')}</h1>
           <p className="text-sm font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center mb-6">{t('app.010')}</p>
@@ -532,6 +532,7 @@ export const App: React.FC = () => {
   // ==========================================================
   return (
     <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className={`min-h-screen transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#111111] text-[#F8FAFC]'

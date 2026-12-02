@@ -43,7 +43,7 @@ export const SplitSimulator: React.FC = () => {
  <div className="text-center max-w-3xl mx-auto mb-10">
  <div className="inline-block border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 px-3 py-1 sketch-border-tag text-xs font-black -rotate-2 mb-3 sketch-shadow-sm">{t('simulator.003')}</div>
 
- <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}<span className="font-curly">{t('simulator.005')}</span>{t('simulator.006')}</h2>
+ <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}{' '}<span className="font-curly">{t('simulator.005')}</span>{' '}{t('simulator.006')}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('simulator.007')}</p>
 
@@ -103,9 +103,9 @@ export const SplitSimulator: React.FC = () => {
  <div className="border-2 border-[#0F0F0F] dark:border-[#333333] p-4 sketch-border-2 bg-white dark:bg-[#262626] rotate-1 sketch-shadow-sm space-y-2">
  <div className="text-xs font-mono font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.012')}</div>
  <div className="text-sm font-bold space-y-1">
- <div>{t('simulator.040')} <span className="line-through text-red-500">2200</span>{t('simulator.014')}</div>
- <div>{t('simulator.041')} <span className="line-through text-red-500">40</span>{t('simulator.016')}</div>
- <div className="text-xs border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 font-mono text-red-500">{t('simulator.017')}<span className="line-through font-bold">2510</span>{t('simulator.018')}</div>
+ <div>{t('simulator.040')} <span className="line-through text-red-500">2200</span>{' '}{t('simulator.014')}</div>
+ <div>{t('simulator.041')} <span className="line-through text-red-500">40</span>{' '}{t('simulator.016')}</div>
+ <div className="text-xs border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 font-mono text-red-500">{t('simulator.017')}{' '}<span className="line-through font-bold">2510</span>{' '}{t('simulator.018')}</div>
  </div>
  </div>
 
@@ -114,10 +114,10 @@ export const SplitSimulator: React.FC = () => {
  <div className="text-xs font-mono font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.019')}</div>
  <div className="text-xs space-y-1.5 font-bold">
  <div className="p-1 border border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-slate-50 dark:bg-[#1C1C1C]/60">
- t('simulator.001')
+ {t('simulator.001')}
  </div>
  <div className="p-1 border border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-100 dark:bg-[#1C1C1C]/60">
- t('simulator.002')
+ {t('simulator.002')}
  </div>
  </div>
  </div>

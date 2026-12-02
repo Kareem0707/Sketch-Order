@@ -77,7 +77,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   onSuccess,
   isDarkMode = false,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -121,11 +121,15 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     const tryInitGoogle = () => {
       const ok = initGoogleIdentity(handleGoogleSuccess, clientId);
       if (ok && googleBtnContainerRef.current) {
+        // Clear before re-render: the effect re-runs on language/theme
+        // change, and renderButton appends a new button each call.
+        googleBtnContainerRef.current.innerHTML = '';
         renderGoogleOfficialButton(googleBtnContainerRef.current, {
           theme: isDarkMode ? 'filled_black' : 'outline',
           size: 'large',
           text: 'signin_with',
           width: 320,
+          locale: lang,
         });
       }
     };
@@ -136,7 +140,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       mounted = false;
       clearTimeout(timer);
     };
-  }, [isOpen, isDarkMode, onSuccess]);
+  }, [isOpen, isDarkMode, onSuccess, lang]);
 
   if (!isOpen) return null;
 
@@ -212,7 +216,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-black text-emerald-500">{t('gate.007')}</h3>
-            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}<span className="text-amber-400 font-mono">{successUser}</span>
+            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}{' '}<span className="text-amber-400 font-mono">{successUser}</span>
             </p>
             <p className="text-[11px] text-zinc-500">{t('gate.009')}</p>
           </div>
@@ -281,7 +285,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                   <div ref={googleBtnContainerRef} className="mx-auto flex justify-center"></div>
                 </div>
 
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('gate.014')}<strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('gate.014')}{' '}<strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
                 </p>
               </div>
             )}

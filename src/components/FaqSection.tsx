@@ -61,7 +61,7 @@ export const FaqSection: React.FC = () => {
  <div className="text-center mb-10">
  <div className="inline-block border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 px-3 py-1 sketch-border-tag text-xs font-black -rotate-1 mb-3 sketch-shadow-sm">{t('faq.001')}</div>
 
- <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('faq.002')}<span className="font-curly">{t('faq.003')}</span>{t('faq.004')}</h2>
+ <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('faq.002')}{' '}<span className="font-curly">{t('faq.003')}</span>{' '}{t('faq.004')}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('faq.005')}</p>
  </div>

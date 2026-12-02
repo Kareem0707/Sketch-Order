@@ -98,7 +98,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  <h2 className="text-3xl sm:text-5xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight mb-4">
- 3 <span className="font-curly">{t('pricing.005')}</span>{t('pricing.006')}</h2>
+ 3 <span className="font-curly">{t('pricing.005')}</span>{' '}{t('pricing.006')}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
  </div>
@@ -144,7 +144,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  <span className={`text-4xl font-black font-mono tracking-tight ${isPro ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-[#0F0F0F] dark:text-white'}`}>
  {plan.price.toLocaleString()}
  </span>
- <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
+ <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
  </span>
  </>
  ) : (

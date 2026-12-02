@@ -16,7 +16,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({
   onBackToHome,
   isDarkMode,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const sectionTitle = 'text-lg font-black mb-2';
   const sectionText = 'text-sm font-bold leading-relaxed opacity-80';
@@ -25,7 +25,7 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({
       className={`min-h-screen font-sans antialiased ${
         isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F]'
       }`}
-      dir="rtl"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
     >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <button

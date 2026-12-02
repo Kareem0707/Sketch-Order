@@ -13,8 +13,20 @@
     font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: var(--paper);
     color: var(--ink);
+  }
+
+  /* Page direction follows <html dir>, set by the i18n provider (rtl for
+     Arabic, ltr for en/fr/de/es). A hardcoded direction here would
+     override the dir attribute and force RTL even in Latin languages —
+     e.g. a trailing "!" wrapping to the start of the line in English. */
+  html[dir="rtl"] body {
     direction: rtl;
     text-align: right;
+  }
+
+  html[dir="ltr"] body {
+    direction: ltr;
+    text-align: left;
   }
 
   h1, h2, h3, .font-heading {
