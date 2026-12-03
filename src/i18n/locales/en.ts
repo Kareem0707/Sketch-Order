@@ -221,7 +221,7 @@ export const en: LocaleDict = {
   "studio.093": "Publish & reserve the store",
   "studio.094": "Mobile 390px",
   "studio.095": "Tablet 768px",
-  "studio.096": "Desktop 100%",
+  "studio.096": "Desktop 1280px",
   "studio.097": "Identity — store name and logo",
   "studio.098": "Store name",
   "studio.099": "Tagline",

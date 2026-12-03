@@ -1585,7 +1585,7 @@ export const fr: LocaleDict = {
   "studio.093": "Publier & réserver la boutique",
   "studio.094": "Mobile 390px",
   "studio.095": "Tablette 768px",
-  "studio.096": "Ordinateur 100 %",
+  "studio.096": "Ordinateur 1280 px",
   "studio.097": "Identité — nom et logo de la boutique",
   "studio.098": "Nom de la boutique",
   "studio.099": "Slogan (Tagline)",

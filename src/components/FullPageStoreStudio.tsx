@@ -1694,6 +1694,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [viewportMode, setViewportMode] = useState<ViewportMode>('mobile');
   const [livePreview, setLivePreview] = useState<boolean>(false);
 
+  // Preview column width (measured): the frame is rendered at the true
+  // device width and scaled down to fit. On a phone the column is only
+  // ~390px wide, so a plain max-width:100% cap used to collapse tablet
+  // (768px) and desktop (100%) to the same width as mobile — the toggle
+  // looked dead even though the state changed.
+  const previewColRef = useRef<HTMLDivElement | null>(null);
+  const [previewColWidth, setPreviewColWidth] = useState(0);
+  useEffect(() => {
+    const el = previewColRef.current;
+    if (!el) return;
+    const update = () => setPreviewColWidth(el.clientWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   // Preview interaction state
   const [cart, setCart] = useState<CartItem[]>([]);
   const [screen, setScreen] = useState<PreviewScreen>('home');
@@ -1920,8 +1937,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     if (editingId === id) resetProductForm();
   };
 
-  const frameWidth =
-    viewportMode === 'mobile' ? '390px' : viewportMode === 'tablet' ? '768px' : '100%';
+  // True device widths for the preview frame (px). The frame keeps its
+  // real width and is scaled to fit the column, so switching modes always
+  // changes what you see — even on a phone.
+  const deviceWidth = viewportMode === 'mobile' ? 390 : viewportMode === 'tablet' ? 768 : 1280;
+  const previewScale = previewColWidth > 0 ? Math.min(1, previewColWidth / deviceWidth) : 1;
 
   const previewProps = {
     config: storeConfig,
@@ -2100,19 +2120,21 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       {/* ------------------------------ Main ------------------------------ */}
       <main className="mx-auto max-w-7xl px-3 sm:px-4 py-4 flex flex-col lg:flex-row gap-4 items-start">
         {/* Preview — first on mobile */}
-        <div className="order-1 lg:order-2 flex-1 min-w-0 w-full">
+        <div ref={previewColRef} className="order-1 lg:order-2 flex-1 min-w-0 w-full">
           <div className="flex items-center justify-between mb-1 px-1">
             <p className="text-xs font-black">{t('studio.190', { name: tplName(meta, t) })}</p>
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
-          <div
-            className="mx-auto border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
-            style={{ width: frameWidth, maxWidth: '100%' }}
-          >
-            <div className="h-[620px] overflow-y-auto">
-              <StorefrontPreview {...previewProps} idPrefix="studio" />
+          <div className="w-full overflow-hidden" style={{ height: 620 * previewScale }}>
+            <div
+              className="mx-auto border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
+              style={{ width: deviceWidth, transform: `scale(${previewScale})`, transformOrigin: 'top center' }}
+            >
+              <div className="h-[620px] overflow-y-auto">
+                <StorefrontPreview {...previewProps} idPrefix="studio" />
+              </div>
             </div>
           </div>
           <p className="text-[11px] font-bold opacity-60 text-center mt-2">{t('studio.152')}</p>
