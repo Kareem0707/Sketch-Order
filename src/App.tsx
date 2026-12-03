@@ -365,25 +365,37 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'templates') {
     return (
-      <TemplatesShowcasePage
-        onBackToHome={handleBackToHome}
-        onSelectTemplateToStudio={(tId) => {
-          playPaperFlip();
-          setActiveStudioTemplateId(tId);
-          setActiveCustomStore(null);
-          setViewMode('studio');
-          window.location.hash = '#/studio';
-        }}
-        onOpenLiveStore={(tId) => {
-          openTenantLiveStore(tId);
-        }}
-        onBuyTemplate={(_tId) => {
-          setSelectedPlan('pro');
-          setOrderModalOpen(true);
-        }}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={toggleDarkMode}
-      />
+      <>
+        <TemplatesShowcasePage
+          onBackToHome={handleBackToHome}
+          onSelectTemplateToStudio={(tId) => {
+            playPaperFlip();
+            setActiveStudioTemplateId(tId);
+            setActiveCustomStore(null);
+            setViewMode('studio');
+            window.location.hash = '#/studio';
+          }}
+          onOpenLiveStore={(tId) => {
+            openTenantLiveStore(tId);
+          }}
+          onBuyTemplate={(_tId) => {
+            setSelectedPlan('pro');
+            setOrderModalOpen(true);
+          }}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={toggleDarkMode}
+        />
+
+        {/* Order modal must be mounted in this branch too: without it the
+        "Order this template now" buttons only set state and nothing opens. */}
+        <OrderModal
+          isOpen={orderModalOpen}
+          onClose={() => setOrderModalOpen(false)}
+          preselectedFeatures={preselectedFeatures}
+          initialStoreConfig={activeCustomStore}
+          initialPlan={selectedPlan}
+        />
+      </>
     );
   }
 

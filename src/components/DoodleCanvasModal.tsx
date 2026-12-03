@@ -20,8 +20,10 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  const [lineWidth, setLineWidth] = useState(3.5);
  const lastSoundTime = useRef<number>(0);
 
- // Mounted = open (returns null when !isOpen), so lock unconditionally.
- useBodyScrollLock(true);
+ // Lock scrolling only while the modal is actually open. The component
+ // stays mounted (it returns null when closed), so locking
+ // unconditionally would lock the whole page from the moment it loads.
+ useBodyScrollLock(isOpen);
 
  useEffect(() => {
  if (!isOpen) return;

@@ -300,10 +300,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  }
  }, [initialPlan]);
 
- // The modal unmounts when closed (see `if (!isOpen) return null` below),
- // so locking unconditionally here locks exactly while the modal — or its
- // Google sign-in dialog on top of it — is open.
- useBodyScrollLock(true);
+ // Lock scrolling only while the modal is actually open. The component
+ // stays mounted (it returns null when closed), so locking
+ // unconditionally would lock the whole page from the moment it loads.
+ useBodyScrollLock(isOpen);
 
  // Scroll the modal overlay back to the top whenever it opens or the step
  // changes, so the header and the step indicator are always reachable.

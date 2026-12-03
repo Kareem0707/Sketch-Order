@@ -90,8 +90,10 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const [activeTab, setActiveTab] = useState<'google' | 'password'>('google');
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
 
-  // Mounted = open (returns null when !isOpen), so lock unconditionally.
-  useBodyScrollLock(true);
+  // Lock scrolling only while the modal is actually open. The component
+  // stays mounted (it returns null when closed), so locking
+  // unconditionally would lock the whole page from the moment it loads.
+  useBodyScrollLock(isOpen);
 
   // Initialize Google Identity for Admin Verification
   useEffect(() => {
