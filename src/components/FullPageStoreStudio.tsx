@@ -15,9 +15,10 @@
 // - No merchant admin inside (it lives in its own portal), no demo
 //   analytics, no fake figures, no invented prices. All prices in EGP.
 //
-// Template data lives in ./studioData.ts — 67 templates: 37 sourced from real
+// Template data lives in ./studioData.ts — 182 templates: 37 sourced from real
 // free Figma Community designs (CC BY 4.0) + 10 original Easy-Orders-style
-// templates (neutral branding, no Figma credit shown).
+// templates (neutral branding, no Figma credit shown) + 20 youth/restaurant
+// originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,

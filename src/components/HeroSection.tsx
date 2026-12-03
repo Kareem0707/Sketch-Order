@@ -37,7 +37,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Templates grid: show the first 6, "show more" reveals all 67 templates.
+  // Templates grid: show the first 6, "show more" reveals all 182 templates.
   const [showAllTemplates, setShowAllTemplates] = React.useState(false);
   const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
 
@@ -195,7 +195,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">67</div>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">182</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
