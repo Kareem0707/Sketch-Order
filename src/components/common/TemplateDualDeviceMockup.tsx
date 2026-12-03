@@ -1129,7 +1129,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
       <div className="w-full h-full rounded-2xl overflow-hidden border-2 border-zinc-700/80 bg-white dark:bg-zinc-950 shadow-xl transition-all duration-300 group-hover:scale-[1.01] relative z-10 flex flex-col">
 
         {/* Desktop Browser Chrome Bar */}
-        <div className="h-5 sm:h-6 bg-neutral-200 dark:bg-zinc-900 px-2.5 flex items-center justify-between border-b border-zinc-300 dark:border-zinc-800 shrink-0">
+        <div className="h-5 sm:h-6 bg-neutral-200 dark:bg-zinc-900 pl-9 pr-2.5 flex items-center justify-between border-b border-zinc-300 dark:border-zinc-800 shrink-0">
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-red-400"></span>
             <span className="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -1139,8 +1139,14 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             <Lock className="w-2 h-2 text-emerald-500 shrink-0" />
             <span className="truncate">{TEMPLATE_DOMAINS_MAP[template.id] ?? `https://sketchorder.vercel.app/#/store/${template.id}`}</span>
           </div>
-          <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
-            Desktop Web
+          <span className="flex items-center gap-1 shrink-0">
+            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white text-[8px] font-black font-mono shadow-md flex items-center gap-0.5 whitespace-nowrap transition-colors">
+              <span className="w-1 h-1 rounded-full bg-white animate-pulse shrink-0"></span>
+              <span>{t('mockup.010')}</span>
+            </span>
+            <span className="text-[7px] sm:text-[8px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
+              Desktop Web
+            </span>
           </span>
         </div>
 
@@ -1282,13 +1288,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
       {/* ======================================================== */}
       {/* CORNER BADGES                                            */}
       {/* ======================================================== */}
-      {/* Top Right: Green Badge — one short word, compact */}
-      <div className="absolute top-2 right-2 z-30">
-        <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white text-[8px] font-black font-mono shadow-md flex items-center gap-0.5 whitespace-nowrap max-w-[60%] transition-colors">
-          <span className="w-1 h-1 rounded-full bg-white animate-pulse shrink-0"></span>
-          <span className="truncate">{t('mockup.010')}</span>
-        </span>
-      </div>
+      {/* Green badge now lives inside the browser chrome bar (next to "Desktop Web") so it can never be clipped or overlap the label. */}
 
       {/* Top Left: Circular Arrow Action Button */}
       <div className="absolute top-2 left-2 z-30 w-6 h-6 rounded-full bg-white/95 dark:bg-[#1C1C1C]/95 text-slate-800 dark:text-white flex items-center justify-center shadow-md border border-slate-300 dark:border-[#333333] group-hover:bg-[#D9722B] group-hover:text-white group-hover:border-[#D9722B] transition-all duration-300 group-hover:scale-110">
