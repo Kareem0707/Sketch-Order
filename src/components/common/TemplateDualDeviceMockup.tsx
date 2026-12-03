@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StudioTemplateMeta } from '../FullPageStoreStudio';
 import { Zap, Search, ShoppingCart, Check, ArrowUpRight } from 'lucide-react';
-import { useLanguage } from '../../i18n';
+import { useLanguage, type TFunction } from '../../i18n';
 import { localizeMockupUi } from '../../i18n/templateText';
 
 interface TemplateDualDeviceMockupProps {
@@ -1104,6 +1104,238 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
 
 };
 
+// ============================================================================
+// LAYOUT VARIETY — 5 different storefront layouts, picked deterministically
+// per template so neighbouring cards differ in shape, not just in color.
+// Every variant uses only the template's own data: storeName, headline,
+// subhead, categories, the two products, heroTag, previewImage and its
+// nav/accent colors.
+// ============================================================================
+
+/** Stable 0..4 variant for a template id (same id → same layout). */
+function layoutVariantFor(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 37 + id.charCodeAt(i)) >>> 0;
+  return h % 5;
+}
+
+interface MockProps {
+  template: StudioTemplateMeta;
+  ui: TemplateUiData;
+  t: TFunction;
+  isDarkNav: boolean;
+}
+
+function MockNav({ ui, t, isDarkNav }: MockProps) {
+  return (
+    <div className={`h-6 sm:h-7 ${ui.navBg} px-2.5 flex items-center justify-between border-b ${isDarkNav ? 'border-white/10' : 'border-black/10'} shrink-0`}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className={`w-2.5 h-2.5 rounded ${ui.accentBg} flex items-center justify-center shrink-0`}><Zap className="w-2 h-2 text-white" /></span>
+        <span className={`font-heading font-black text-[9px] sm:text-[10px] tracking-wide ${ui.navText} truncate`}>
+          {ui.storeName}
+        </span>
+      </div>
+      <div className={`hidden sm:flex items-center gap-2.5 text-[7px] font-bold ${ui.navText} shrink-0`}>
+        <span>{t('hero.003')}</span>
+        <span className="opacity-60">{t('studio.031')}</span>
+        <span className="opacity-60">{t('studio.030')}</span>
+        <span className="opacity-60">{t('mockup.001')}</span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <span className={`text-[7px] ${isDarkNav ? 'bg-white/10' : 'bg-black/10'} px-1.5 py-0.5 rounded ${ui.navText} hidden sm:inline-flex items-center gap-1`}><Search className="w-2 h-2" />{t('mockup.002')}</span>
+        <span className={`w-4 h-4 rounded ${ui.accentBg} text-white flex items-center justify-center text-[7px] font-bold gap-0.5`}><ShoppingCart className="w-2.5 h-2.5" /> 2</span>
+      </div>
+    </div>
+  );
+}
+
+function MockFooter({ ui, t }: MockProps) {
+  return (
+    <div className="h-5 bg-black/95 border-t border-white/10 px-2.5 flex items-center justify-between gap-2 text-[6px] font-bold text-zinc-400 shrink-0">
+      <span className="truncate min-w-0">© 2026 {ui.storeName}</span>
+      <span className="inline-flex items-center gap-2 shrink-0">
+        <span>{t('hero.003')}</span>
+        <span>{t('studio.030')}</span>
+        <span className="hidden sm:inline">{t('studio.031')}</span>
+      </span>
+    </div>
+  );
+}
+
+function MockProductTile({ img, name, price, priceClass, imgClassName = 'h-9 sm:h-11' }: { img: string; name: string; price: string; priceClass: string; imgClassName?: string }) {
+  return (
+    <div className="flex-1 min-w-0 rounded-xl overflow-hidden border border-white/15 bg-zinc-900 flex flex-col">
+      <img src={img} alt={name} className={`w-full ${imgClassName} object-cover`} loading="lazy" />
+      <div className="px-1.5 py-1 space-y-0.5 min-w-0">
+        <div className="text-[7px] font-bold text-white truncate">{name}</div>
+        <div className={`text-[7px] font-mono font-black ${priceClass}`}>{price}</div>
+      </div>
+    </div>
+  );
+}
+
+function MockCategoryTile({ img, label }: { img: string; label: string }) {
+  return (
+    <div className="relative flex-1 min-w-0 rounded-xl overflow-hidden border border-white/15 bg-zinc-900">
+      <img src={img} alt={label} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+      <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1.5 py-1 text-[7px] font-bold text-white truncate text-center">{label}</div>
+    </div>
+  );
+}
+
+/** V2 — Centered: hero text centered, 3-tile row (2 products + 1 category). */
+function MockLayoutCentered({ template, ui, t, isDarkNav }: MockProps) {
+  return (
+    <>
+      <MockNav template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+      <div className="relative flex-1 min-h-0 p-2.5 sm:p-3 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-black/90 via-black/60 to-transparent">
+        <img
+          src={template.previewImage}
+          alt={`${template.name} Desktop Homepage`}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-45 group-hover:scale-105 transition-transform duration-700"
+          loading="lazy"
+        />
+        <div className="relative z-10 space-y-1 min-w-0 max-w-full flex flex-col items-center text-center">
+          <span className={`text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded ${ui.accentBg} text-white inline-block whitespace-nowrap`}>
+            {ui.heroTag}
+          </span>
+          <div className="font-heading font-black text-[10px] sm:text-[13px] leading-tight text-white drop-shadow-sm">
+            {ui.headline}
+          </div>
+          <p className="text-[7px] sm:text-[8px] text-zinc-300 font-bold truncate max-w-full">
+            {ui.subhead}
+          </p>
+          <div className="pt-0.5">
+            <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs whitespace-nowrap">{t('mockup.003')}</span>
+          </div>
+        </div>
+      </div>
+      <div className="px-2.5 py-2 bg-zinc-950 border-t border-white/10 shrink-0 flex items-stretch gap-2">
+        <MockProductTile img={template.previewImage} name={ui.item1Name} price={ui.item1Price} priceClass="text-amber-300" />
+        <MockProductTile img={template.previewImage} name={ui.item2Name} price={ui.item2Price} priceClass="text-emerald-400" imgClassName="h-9 sm:h-11 filter hue-rotate-15" />
+        <MockCategoryTile img={template.previewImage} label={ui.category1} />
+      </div>
+      <MockFooter template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+    </>
+  );
+}
+
+/** V3 — Split: light text panel left, image right, category pills row. */
+function MockLayoutSplit({ template, ui, t, isDarkNav }: MockProps) {
+  return (
+    <>
+      <MockNav template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+      <div className="flex-1 min-h-0 flex items-stretch overflow-hidden">
+        <div className="w-[55%] bg-white text-zinc-900 p-2.5 sm:p-3 flex flex-col justify-center gap-1 min-w-0 shrink-0">
+          <span className={`self-start text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded ${ui.accentBg} text-white inline-block whitespace-nowrap`}>
+            {ui.heroTag}
+          </span>
+          <div className="font-heading font-black text-[10px] sm:text-[13px] leading-tight">
+            {ui.headline}
+          </div>
+          <p className="text-[7px] sm:text-[8px] text-zinc-500 font-bold truncate">
+            {ui.subhead}
+          </p>
+          <div className="pt-0.5">
+            <span className={`px-2.5 py-1 rounded ${ui.accentBg} text-white font-black text-[7px] inline-flex items-center gap-1 shadow-xs whitespace-nowrap`}>{t('mockup.003')}</span>
+          </div>
+        </div>
+        <div className="flex-1 relative overflow-hidden min-w-0">
+          <img
+            src={template.previewImage}
+            alt={`${template.name} Desktop Homepage`}
+            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+            loading="lazy"
+          />
+        </div>
+      </div>
+      <div className="px-2.5 py-2 bg-zinc-950 border-t border-white/10 shrink-0 flex items-stretch gap-2">
+        <MockProductTile img={template.previewImage} name={ui.item1Name} price={ui.item1Price} priceClass="text-amber-300" />
+        <MockProductTile img={template.previewImage} name={ui.item2Name} price={ui.item2Price} priceClass="text-emerald-400" imgClassName="h-9 sm:h-11 filter hue-rotate-15" />
+      </div>
+      <div className="bg-zinc-950 border-t border-white/10 px-2.5 py-1.5 flex items-center justify-center gap-1.5 shrink-0">
+        <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-white text-[7px] font-bold truncate">{ui.category1}</span>
+        <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-white text-[7px] font-bold truncate">{ui.category2}</span>
+        <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-white text-[7px] font-bold hidden sm:inline truncate">{ui.category3}</span>
+      </div>
+      <MockFooter template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+    </>
+  );
+}
+
+/** V4 — Grid: short banner + 2×2 product/category grid. */
+function MockLayoutGrid({ template, ui, t, isDarkNav }: MockProps) {
+  return (
+    <>
+      <MockNav template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+      <div className="relative h-16 sm:h-20 shrink-0 overflow-hidden">
+        <img
+          src={template.previewImage}
+          alt={`${template.name} Desktop Homepage`}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-50"
+          loading="lazy"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-transparent" />
+        <div className="relative z-10 h-full px-2.5 flex flex-col justify-center gap-0.5 min-w-0">
+          <span className={`self-start text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded ${ui.accentBg} text-white inline-block whitespace-nowrap`}>
+            {ui.heroTag}
+          </span>
+          <div className="font-heading font-black text-[11px] sm:text-[13px] leading-tight text-white truncate">
+            {ui.headline}
+          </div>
+        </div>
+      </div>
+      <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2 p-2 bg-zinc-950">
+        <MockProductTile img={template.previewImage} name={ui.item1Name} price={ui.item1Price} priceClass="text-amber-300" imgClassName="flex-1 min-h-0" />
+        <MockProductTile img={template.previewImage} name={ui.item2Name} price={ui.item2Price} priceClass="text-emerald-400" imgClassName="flex-1 min-h-0 filter hue-rotate-15" />
+        <MockCategoryTile img={template.previewImage} label={ui.category1} />
+        <MockCategoryTile img={template.previewImage} label={ui.category2} />
+      </div>
+      <MockFooter template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+    </>
+  );
+}
+
+/** V5 — Minimal: tall full-bleed hero with text pinned to the bottom + one featured product. */
+function MockLayoutMinimal({ template, ui, t, isDarkNav }: MockProps) {
+  return (
+    <>
+      <MockNav template={template} ui={ui} t={t} isDarkNav={isDarkNav} />
+      <div className="relative flex-1 min-h-0 overflow-hidden">
+        <img
+          src={template.previewImage}
+          alt={`${template.name} Desktop Homepage`}
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-70 group-hover:scale-105 transition-transform duration-700"
+          loading="lazy"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-10 p-2.5 sm:p-3 space-y-1 min-w-0">
+          <span className={`text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded ${ui.accentBg} text-white inline-block whitespace-nowrap`}>
+            {ui.heroTag}
+          </span>
+          <div className="font-heading font-black text-[11px] sm:text-[14px] leading-tight text-white drop-shadow-sm">
+            {ui.headline}
+          </div>
+          <div className="pt-0.5">
+            <span className="px-2.5 py-1 rounded bg-white text-zinc-950 font-black text-[7px] inline-flex items-center gap-1 shadow-xs whitespace-nowrap">{t('mockup.003')}</span>
+          </div>
+        </div>
+      </div>
+      <div className="px-2.5 py-2 bg-zinc-950 border-t border-white/10 shrink-0 flex items-center gap-2">
+        <img src={template.previewImage} alt={ui.item1Name} className="w-14 h-10 object-cover rounded-lg shrink-0" loading="lazy" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[7px] font-bold text-white truncate">{ui.item1Name}</div>
+          <div className="text-[7px] font-mono font-black text-amber-300">{ui.item1Price}</div>
+        </div>
+        <span className="inline-flex items-center gap-1 text-emerald-400 font-mono text-[6px] sm:text-[7px] shrink-0 whitespace-nowrap min-w-0 max-w-[45%]"><Check className="w-2.5 h-2.5 shrink-0" /><span className="truncate">{t('mockup.005')}</span></span>
+      </div>
+      <div className="h-5 bg-black/95 border-t border-white/10 px-2.5 flex items-center justify-center gap-2 text-[6px] font-bold text-zinc-400 shrink-0">
+        <span className="truncate">© 2026 {ui.storeName}</span>
+      </div>
+    </>
+  );
+}
+
 export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> = ({
   template,
   className = '',
@@ -1112,6 +1344,15 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
   const { t } = useLanguage();
 
   const ui = localizeMockupUi(template.id, TEMPLATE_UI_CONFIGS[template.id] || TEMPLATE_UI_CONFIGS['kaira-fashion'], t);
+
+  // Each template defines its own nav + accent colors — use them, so the
+  // cards stop looking identical (the shell was hardcoded dark + orange).
+  // navText only ever holds 'text-zinc-900' (light nav) or a light color
+  // ('text-white' / 'text-amber-200') on a dark nav.
+  const isDarkNav = ui.navText !== 'text-zinc-900';
+
+  // Layout variety: 5 different storefront layouts, picked per template.
+  const variant = layoutVariantFor(template.id);
 
   return (
     <div
@@ -1136,26 +1377,28 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
           </div>
         </div>
 
-        {/* Real Desktop Website Content */}
+        {/* Real Desktop Website Content — 5 layout variants, picked per template */}
         <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950 text-white relative min-h-0">
+          {variant === 0 && (
+          <>
 
-          {/* Desktop Web Navbar */}
-          <div className="h-6 sm:h-7 bg-black/95 px-2.5 flex items-center justify-between border-b border-white/10 shrink-0">
+          {/* Desktop Web Navbar — the template's own nav + accent colors */}
+          <div className={`h-6 sm:h-7 ${ui.navBg} px-2.5 flex items-center justify-between border-b ${isDarkNav ? 'border-white/10' : 'border-black/10'} shrink-0`}>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2.5 h-2.5 rounded bg-[#D9722B] flex items-center justify-center shrink-0"><Zap className="w-2 h-2 text-white" /></span>
-              <span className="font-heading font-black text-[9px] sm:text-[10px] tracking-wide text-white truncate">
+              <span className={`w-2.5 h-2.5 rounded ${ui.accentBg} flex items-center justify-center shrink-0`}><Zap className="w-2 h-2 text-white" /></span>
+              <span className={`font-heading font-black text-[9px] sm:text-[10px] tracking-wide ${ui.navText} truncate`}>
                 {ui.storeName}
               </span>
             </div>
-            <div className="hidden sm:flex items-center gap-2.5 text-[7px] font-bold text-zinc-300 shrink-0">
-              <span className="text-white">{t('hero.003')}</span>
-              <span>{t('studio.031')}</span>
-              <span>{t('studio.030')}</span>
-              <span>{t('mockup.001')}</span>
+            <div className={`hidden sm:flex items-center gap-2.5 text-[7px] font-bold ${ui.navText} shrink-0`}>
+              <span>{t('hero.003')}</span>
+              <span className="opacity-60">{t('studio.031')}</span>
+              <span className="opacity-60">{t('studio.030')}</span>
+              <span className="opacity-60">{t('mockup.001')}</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-[7px] bg-white/10 px-1.5 py-0.5 rounded text-zinc-300 hidden sm:inline-flex items-center gap-1"><Search className="w-2 h-2" />{t('mockup.002')}</span>
-              <span className="w-4 h-4 rounded bg-[#D9722B] text-white flex items-center justify-center text-[7px] font-bold gap-0.5"><ShoppingCart className="w-2.5 h-2.5" /> 2</span>
+              <span className={`text-[7px] ${isDarkNav ? 'bg-white/10' : 'bg-black/10'} px-1.5 py-0.5 rounded ${ui.navText} hidden sm:inline-flex items-center gap-1`}><Search className="w-2 h-2" />{t('mockup.002')}</span>
+              <span className={`w-4 h-4 rounded ${ui.accentBg} text-white flex items-center justify-center text-[7px] font-bold gap-0.5`}><ShoppingCart className="w-2.5 h-2.5" /> 2</span>
             </div>
           </div>
 
@@ -1171,7 +1414,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
 
             {/* Headline and CTA text on left */}
             <div className="relative z-10 space-y-1 max-w-[55%] min-w-0">
-              <span className="text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#D9722B] text-white inline-block whitespace-nowrap">
+              <span className={`text-[7px] sm:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded ${ui.accentBg} text-white inline-block whitespace-nowrap`}>
                 {ui.heroTag}
               </span>
               <div className="font-heading font-black text-[10px] sm:text-[13px] leading-tight text-white drop-shadow-sm">
@@ -1268,6 +1511,12 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             </span>
           </div>
 
+          </>
+          )}
+          {variant === 1 && <MockLayoutCentered template={template} ui={ui} t={t} isDarkNav={isDarkNav} />}
+          {variant === 2 && <MockLayoutSplit template={template} ui={ui} t={t} isDarkNav={isDarkNav} />}
+          {variant === 3 && <MockLayoutGrid template={template} ui={ui} t={t} isDarkNav={isDarkNav} />}
+          {variant === 4 && <MockLayoutMinimal template={template} ui={ui} t={t} isDarkNav={isDarkNav} />}
         </div>
       </div>
 
