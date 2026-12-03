@@ -1757,7 +1757,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activeProduct && !isEasyOrders && (
  <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
  <div
- className={`max-w-lg w-full m-auto max-h-[90vh] overflow-y-auto rounded-[32px] p-6 space-y-5 shadow-2xl relative border ${
+ className={`max-w-lg w-full m-auto rounded-[32px] p-6 space-y-5 shadow-2xl relative border ${
  isDarkTemplate
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
@@ -2036,7 +2036,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {isCheckoutOpen && (
  <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
  <div
- className={`max-w-md w-full m-auto max-h-[92vh] overflow-y-auto rounded-3xl p-6 space-y-4 shadow-2xl border ${
+ className={`max-w-md w-full m-auto rounded-3xl p-6 space-y-4 shadow-2xl border ${
  isDarkTemplate
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
@@ -2298,7 +2298,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  {orderConfirmed && (
  <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
- <div className="max-w-md w-full m-auto max-h-[90vh] overflow-y-auto bg-slate-900 border-2 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
+ <div className="max-w-md w-full m-auto bg-slate-900 border-2 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 rounded-3xl p-6 text-white text-center space-y-4 shadow-2xl">
  <div className="w-16 h-16 rounded-full bg-[#D9722B]/20 text-zinc-400 mx-auto flex items-center justify-center">
  <CheckCircle2 className="w-10 h-10" />
  </div>

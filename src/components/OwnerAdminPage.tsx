@@ -1816,7 +1816,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className="max-w-xl w-full m-auto max-h-[90vh] overflow-y-auto bg-[#1C1C1C] border-2 border-[#333333] rounded-3xl p-5 space-y-4 shadow-2xl relative"
+ className="max-w-xl w-full m-auto bg-[#1C1C1C] border-2 border-[#333333] rounded-3xl p-5 space-y-4 shadow-2xl relative"
  >
  <div className="flex items-center justify-between border-b border-[#262626] pb-3">
  <h3 className="font-heading font-black text-base text-white">{t('admin.141')}</h3>

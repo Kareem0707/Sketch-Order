@@ -305,11 +305,14 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // Google sign-in dialog on top of it — is open.
  useBodyScrollLock(true);
 
- // Scroll the modal panel back to the top whenever it opens or the step
+ // Scroll the modal overlay back to the top whenever it opens or the step
  // changes, so the header and the step indicator are always reachable.
- const panelRef = useRef<HTMLDivElement>(null);
+ // The overlay is the only scroller (the panel has no max-height of its
+ // own): on iOS Safari a second inner scroller inside a fixed overlay
+ // swallows the touch and the modal cannot be scrolled down at all.
+ const overlayRef = useRef<HTMLDivElement>(null);
  useEffect(() => {
- panelRef.current?.scrollTo({ top: 0 });
+ overlayRef.current?.scrollTo({ top: 0 });
  }, [isOpen, currentStep, isSubmitted]);
 
  if (!isOpen) return null;
@@ -506,8 +509,8 @@ ${t('order.155')}`;
  };
 
  return (
- <div className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto overscroll-contain">
- <div ref={panelRef} className="relative max-w-xl w-full m-auto bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern max-h-[94vh] overflow-y-auto">
+ <div ref={overlayRef} className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto overscroll-contain">
+ <div className="relative max-w-xl w-full m-auto bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern">
  
  {/* Close Button */}
  <button
