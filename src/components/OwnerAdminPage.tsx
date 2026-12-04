@@ -492,6 +492,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // order (website_orders.store_config) — stamp it into the deployed
  // store so the live storefront renders with the same tone.
  colorSchemeId: order.customStoreConfig?.colorSchemeId,
+ // The Studio layout choice the client picked (preset + any custom
+ // axis overrides) travels with the order — stamp it into the
+ // deployed store so the live storefront renders the chosen layout.
+ // Absent values fall back to the template default inside
+ // resolveStoreLayout.
+ layoutPreset: order.customStoreConfig?.layoutPreset,
+ layoutOverrides: order.customStoreConfig?.layoutOverrides,
  accentColor: templateMeta.accentColor,
  customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
  currency: t('pricing.008'),

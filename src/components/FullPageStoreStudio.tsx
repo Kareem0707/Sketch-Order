@@ -32,6 +32,7 @@ import {
   Feather,
   Image as ImageIcon,
   Layers,
+  Menu,
   Minus,
   Monitor,
   Moon,
@@ -55,14 +56,20 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import type { CartItem, CustomProduct, CustomStoreConfig, TemplateId } from '../types';
+import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, TemplateId } from '../types';
 import {
+  LAYOUT_PRESETS,
   STUDIO_DRAFT_KEY,
   STUDIO_TEMPLATES,
   buildInitialStoreConfig,
+  isCustomLayout,
+  layoutFamilyForPreset,
+  layoutPresetById,
   loadStudioDraft,
+  resolveStoreLayout,
+  storeLayoutFor,
 } from './studioData';
-import type { EasyOrdersOptions, StudioTemplateMeta } from './studioData';
+import type { EasyOrdersOptions, LayoutPreset, StoreLayout, StudioTemplateMeta } from './studioData';
 
 // Gallery crops (4 crops of the SAME photo) + payment text badges,
 // shared by the live storefront and the Studio preview.
@@ -113,8 +120,9 @@ export {
   buildFallbackProducts,
   buildInitialStoreConfig,
   loadStudioDraft,
+  storeLayoutFor,
 } from './studioData';
-export type { StudioTemplateMeta } from './studioData';
+export type { StoreLayout, StudioTemplateMeta } from './studioData';
 
 interface FullPageStoreStudioProps {
   onBackToHome: () => void;
@@ -167,6 +175,27 @@ const getSectionDefs = (t: TFunction): { key: SectionKey; label: string; hint: s
 ];
 
 const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: n.toLocaleString('en-US') });
+
+// Layout chooser data (Studio controls panel): the 6 preset families in
+// display order, and the 6 axes with every value a dropdown may offer.
+// Preset names/descs come from LAYOUT_PRESETS itself, never locale keys.
+const LAYOUT_FAMILIES: { id: StoreLayout; labelKey: string }[] = [
+  { id: 'classic', labelKey: 'layoutChooser.family.classic' },
+  { id: 'editorial', labelKey: 'layoutChooser.family.editorial' },
+  { id: 'gallery', labelKey: 'layoutChooser.family.gallery' },
+  { id: 'market', labelKey: 'layoutChooser.family.market' },
+  { id: 'menu', labelKey: 'layoutChooser.family.menu' },
+  { id: 'lookbook', labelKey: 'layoutChooser.family.lookbook' },
+];
+
+const LAYOUT_AXIS_OPTIONS: { key: keyof LayoutAxes; labelKey: string; values: string[] }[] = [
+  { key: 'header', labelKey: 'layoutAxis.header', values: ['standard', 'minimal', 'transparent', 'logo-only', 'hamburger'] },
+  { key: 'hero', labelKey: 'layoutAxis.hero', values: ['slider', 'banner', 'full-bleed', 'split', 'dark', 'none'] },
+  { key: 'categories', labelKey: 'layoutAxis.categories', values: ['pills', 'text-links', 'tiles', 'tabs', 'select', 'list'] },
+  { key: 'products', labelKey: 'layoutAxis.products', values: ['grid-2', 'grid-3', 'large-cards', 'rows', 'menu-list', 'gallery'] },
+  { key: 'cart', labelKey: 'layoutAxis.cart', values: ['sticky-bar', 'floating', 'bottom-nav', 'header-only'] },
+  { key: 'footer', labelKey: 'layoutAxis.footer', values: ['newsletter', 'trust', 'minimal', 'wordmark'] },
+];
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -333,9 +362,32 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const isEasyOrders = meta.layout === 'easyOrders';
   const eo: EasyOrdersOptions = meta.eo ?? {};
   const eoHeroKind = eo.hero ?? 'collectionCard';
-  const eoFooterKind = eo.footer ?? 'newsletter';
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
+  // Storefront layout AXES (studioData.resolveStoreLayout): the preset
+  // named by config.layoutPreset (or the template's default preset) plus
+  // any per-axis overrides in config.layoutOverrides. Every structural
+  // branch below keys off `axes`, never off the family; `layoutFamily`
+  // is only presentational flavour (look-card overlay, copyright line)
+  // where the old code already keyed off it.
+  const axes = resolveStoreLayout(config, meta.id);
+  const presetId =
+    config.layoutPreset && layoutPresetById(config.layoutPreset)
+      ? config.layoutPreset
+      : storeLayoutFor(meta.id);
+  const layoutFamily = layoutFamilyForPreset(presetId);
+  // Non-easyOrders hero style: the hero axis wins when it names a
+  // concrete shape; 'slider' keeps the template's own heroStyle
+  // (split / centered / banner / giant / playful / full-bleed / default).
+  const nonEoHeroStyle =
+    axes.hero === 'split'
+      ? 'split'
+      : axes.hero === 'banner'
+        ? 'banner'
+        : axes.hero === 'full-bleed'
+          ? 'full-bleed'
+          : meta.heroStyle;
+  const allLabel = t('studio.026');
   const [eoQty, setEoQty] = useState(1);
   const [eoHeroIdx, setEoHeroIdx] = useState(0);
   const [eoDescOpen, setEoDescOpen] = useState(false);
@@ -349,6 +401,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
   const [eoNow, setEoNow] = useState(() => Date.now());
   const [eoWish, setEoWish] = useState<string[]>([]);
+  // Hamburger-menu open state (header axis 'hamburger').
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
   // Reset the detail selectors whenever a different product is expanded.
   useEffect(() => {
     setEoQty(1);
@@ -383,6 +437,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const eoSortedGrid = isEasyOrders && (eo.sortable ?? false) && eoSort !== 'featured'
     ? [...gridList].sort((a, b) => (eoSort === 'low' ? a.price - b.price : b.price - a.price))
     : gridList;
+  // Market rows: one row per category when "All" is selected (or a single
+  // discounted row on the offers page); a single row when one category is.
+  const marketCats: (string | null)[] =
+    page === 'offers'
+      ? [null]
+      : selectedCategory === allLabel
+        ? [...new Set(eoSortedGrid.map((p) => p.category))]
+        : [selectedCategory];
   // Countdown (real target from config.offerEndsAt; hidden when unset).
   const eoOfferEnd = config.offerEndsAt ? new Date(config.offerEndsAt).getTime() : 0;
   const eoCountdownMs = eoOfferEnd > 0 ? eoOfferEnd - eoNow : 0;
@@ -414,11 +476,74 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     document.getElementById(`${idPrefix}-products`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // Compact expanded-product detail for the compact product layouts
+  // (rows / menu-list / lookbook large-cards), whose cards are too small
+  // for the full inline detail used by the grid: description,
+  // colours/sizes when the product has
+  // them, quantity + add to cart, and buy-now. Colours/sizes reuse the
+  // same eo state as the classic card, so a selection carries over.
+  const renderMiniDetail = (p: CustomProduct) => (
+    <div className="space-y-2">
+      {p.description ? (
+        <p className="text-[11px] font-bold opacity-70 leading-relaxed">{p.description}</p>
+      ) : null}
+      {p.colors && p.colors.length > 0 && (
+        <div className="flex gap-1.5 flex-wrap">
+          {p.colors.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              onClick={() => setEoColor(c.name)}
+              title={c.name}
+              className={`w-7 h-7 rounded-full border-2 ${eoColor === c.name ? 'border-black' : 'border-black/20'}`}
+              style={{ backgroundColor: c.hex }}
+              aria-label={c.name}
+            />
+          ))}
+        </div>
+      )}
+      {p.sizes && p.sizes.length > 0 && (
+        <div className="flex gap-1.5 flex-wrap">
+          {p.sizes.map((sz) => (
+            <button
+              key={sz}
+              type="button"
+              onClick={() => setEoSize(sz)}
+              className={`px-2 py-1 rounded-full border text-[11px] font-black ${eoSize === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-black/30'}`}
+            >
+              {sz}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <span className="flex items-center border-2 border-black/30 rounded-full shrink-0">
+          <button type="button" onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-7 h-7 font-black" aria-label={t('studio.033')}>−</button>
+          <span className="w-6 text-center text-sm font-black">{eoQty}</span>
+          <button type="button" onClick={() => setEoQty((q) => q + 1)} className="w-7 h-7 font-black" aria-label={t('studio.034')}>+</button>
+        </span>
+        <button
+          type="button"
+          onClick={() => eoAddQty(p, eoQty)}
+          className="flex-1 py-2 rounded-xl text-white text-xs font-black"
+          style={{ backgroundColor: 'var(--acc)' }}
+        >{t('studio.072')}</button>
+      </div>
+      <button
+        type="button"
+        onClick={() => { eoAddQty(p, eoQty); onScreenChange('cart'); }}
+        className="w-full py-2.5 rounded-xl bg-slate-950 text-white text-xs font-black"
+      >
+        {eoBuyLabel}
+      </button>
+    </div>
+  );
+
   return (
     <div
       dir="rtl"
       style={{ fontFamily, '--acc': config.accentColor, color: meta.textColor } as React.CSSProperties}
- className="min-h-full"
+ className={`min-h-full ${axes.header === 'transparent' ? 'relative' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
  >
  {isEasyOrders && (eo.announcement ?? 'none') === 'marquee' && eo.marqueeText && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc)', color: eo.marqueeFg ?? '#FFFFFF' }}>
@@ -428,9 +553,87 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  </div>
  )}
- {/* Store header */}
- {isEasyOrders && eoHeaderKind === 'pill' ? (
- <div className="sticky top-0 z-10 px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+ {/* Store header — the header AXIS decides its shape. Minimal and
+ hamburger share a centred top bar (no nav links, no pills); logo-only
+ shows just the logo + name (the bottom nav is the navigation when the
+ cart axis is bottom-nav); transparent sits over the hero on the home
+ page only (other pages fall back to the normal header, since there is
+ no hero there for it to sit over); standard keeps the existing
+ eo/standard headers. */}
+ {(axes.header === 'minimal' || axes.header === 'hamburger') ? (
+ <div className="px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+ <div className="flex items-center gap-2">
+ {axes.header === 'hamburger' ? (
+ <button
+ type="button"
+ onClick={() => { playClick(); setLayoutMenuOpen((v) => !v); }}
+ className="p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
+ aria-label={t('storeLayout.menu')}
+ aria-expanded={layoutMenuOpen}
+ >
+ <Menu className="w-4 h-4" />
+ </button>
+ ) : (
+ <span className="w-9 shrink-0" aria-hidden="true" />
+ )}
+ <span className="flex-1" />
+ <p className="font-black text-base leading-tight truncate text-center">{config.storeName}</p>
+ <span className="flex-1" />
+ <button
+ type="button"
+ onClick={() => { playClick(); onScreenChange('cart'); }}
+ className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
+ title={t('studio.027')}
+ aria-label={t('studio.027')}
+ >
+ <ShoppingBag className="w-4 h-4" />
+ {cartCount > 0 && (
+ <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+ {cartCount}
+ </span>
+ )}
+ </button>
+ </div>
+ </div>
+ ) : axes.header === 'logo-only' ? (
+ <div className="px-3 py-2.5 border-b-2 border-black/10 flex items-center gap-2" style={{ backgroundColor: meta.cardBg }}>
+ {config.images?.logo ? (
+ <img src={config.images.logo} alt={t('studio.028')} className="w-9 h-9 rounded-full border-2 border-black/20 object-cover shrink-0" />
+ ) : (
+ <span
+ className="w-9 h-9 rounded-full text-white text-sm font-black flex items-center justify-center shrink-0"
+ style={{ backgroundColor: 'var(--acc)' }}
+ >
+ {config.storeName.trim().charAt(0) || t('studio.029')}
+ </span>
+ )}
+ <p className="font-black text-base truncate leading-tight">{config.storeName}</p>
+ </div>
+ ) : axes.header === 'transparent' && screen === 'home' ? (
+ <div className="absolute top-0 inset-x-0 z-20 px-3 py-2">
+ <div className="flex items-center gap-2 text-white">
+ <span className="w-9 shrink-0" aria-hidden="true" />
+ <span className="flex-1" />
+ <p className="font-black text-base leading-tight truncate text-center" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.6)' }}>{config.storeName}</p>
+ <span className="flex-1" />
+ <button
+ type="button"
+ onClick={() => { playClick(); onScreenChange('cart'); }}
+ className="relative p-2 rounded-full border-2 border-white/70 hover:border-white shrink-0"
+ title={t('studio.027')}
+ aria-label={t('studio.027')}
+ >
+ <ShoppingBag className="w-4 h-4" />
+ {cartCount > 0 && (
+ <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+ {cartCount}
+ </span>
+ )}
+ </button>
+ </div>
+ </div>
+ ) : isEasyOrders && eoHeaderKind === 'pill' ? (
+ <div className={`${axes.categories === 'tabs' ? '' : 'sticky top-0 z-10 '}px-3 py-2 border-b-2 border-black/10`} style={{ backgroundColor: meta.cardBg }}>
  <div className="flex items-center gap-2 rounded-full border-2 border-black/15 bg-white text-slate-900 shadow-sm px-3 py-1.5">
  <p className="font-black text-sm truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
  {config.storeName}
@@ -453,7 +656,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  ) : isEasyOrders && eoHeaderKind === 'centered' ? (
         <div
-          className="sticky top-0 z-10 px-3 py-2 border-b-2 border-black/10"
+          className={`${axes.categories === 'tabs' ? '' : 'sticky top-0 z-10 '}px-3 py-2 border-b-2 border-black/10`}
           style={{ backgroundColor: meta.cardBg }}
         >
           <div className="flex items-center gap-2">
@@ -491,7 +694,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
         </div>
       ) : (
         <div
-          className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 border-b-2 border-black/10"
+          className={`${axes.categories === 'tabs' ? '' : 'sticky top-0 z-10 '}flex items-center gap-2 px-3 py-2 border-b-2 border-black/10`}
           style={{ backgroundColor: meta.cardBg }}
         >
 
@@ -529,8 +732,48 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
         </div>
       )}
 
-      {/* Store pages tabs — same 4 pages as the bought live store */}
-      {screen !== 'cart' && (
+      {/* Hamburger menu (header axis 'hamburger'): the 4 pages + WhatsApp,
+      as a dropdown under the centred top bar. Other headers reach the
+      pages elsewhere (pill tabs, underlined links, or the bottom nav). */}
+      {axes.header === 'hamburger' && layoutMenuOpen && screen !== 'cart' && (
+        <div className="border-b-2 border-black/10 px-3 py-2 space-y-0.5" style={{ backgroundColor: meta.cardBg }}>
+          {([
+            ['home', t('hero.003')],
+            ['offers', t('studio.030')],
+            ['products', t('studio.031')],
+            ['about', t('studio.032')],
+          ] as const).map(([p, label]) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => { playClick(); setLayoutMenuOpen(false); onScreenChange(p); }}
+              className="block w-full text-right px-2 py-1.5 rounded-lg text-sm font-black"
+              style={screen === p ? { color: 'var(--acc)' } : { opacity: 0.75 }}
+            >
+              {label}
+            </button>
+          ))}
+          {waDigits ? (
+            <a
+              href={`https://wa.me/${waDigits}`}
+              target="_blank"
+              rel="noreferrer"
+              className="block px-2 py-1.5 text-sm font-black"
+              style={{ color: 'var(--acc)' }}
+            >
+              {t('studio.185', { number: config.whatsappNumber })}
+            </a>
+          ) : null}
+        </div>
+      )}
+
+      {/* Store pages tabs — same 4 pages as the bought live store.
+      The standard header keeps the pill tabs (and so does a logo-only
+      header when the cart is NOT the bottom nav, since then there is no
+      bottom nav to reach the pages); minimal/transparent use the
+      underlined links row below the hero; hamburger uses its dropdown;
+      a logo-only header with a bottom-nav cart uses the bottom nav. */}
+      {screen !== 'cart' && (axes.header === 'standard' || (axes.header === 'logo-only' && axes.cart !== 'bottom-nav')) && (
         <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
           {([
             ['home', t('hero.003')],
@@ -556,7 +799,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  )}
 
- {screen !== 'cart' && isEasyOrders && (eo.navRow ?? false) && (
+ {screen !== 'cart' && axes.header === 'standard' && isEasyOrders && (eo.navRow ?? false) && (
  <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
  <button
  type="button"
@@ -674,7 +917,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       ) : (
         /* ------------------------------ Home screen ------------------------------ */
         <div style={{ backgroundColor: meta.bgPage }} className="pb-4">
-          {page === 'home' && isEasyOrders && eoHeroKind === 'collectionCard' && config.sections.heroBanner && (
+          {/* Standard heroes (hero axis 'slider' / 'split' / 'full-bleed'
+          for easyOrders; any non-'none'/non-'dark' axis for the other
+          templates, where the template's own heroStyle fills in the
+          shape). 'full-bleed' renders them taller via the [&img]:h-80
+          wrapper; 'banner' and 'dark' render their own dedicated hero
+          just below. */}
+          <div className={axes.hero === 'full-bleed' ? '[&img]:h-80' : undefined}>
+          {page === 'home' && isEasyOrders && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
             <div className="px-4 pt-4 space-y-3">
               <p className="text-center text-[11px] font-bold opacity-60 leading-relaxed">
                 {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
@@ -698,7 +948,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {page === 'home' && isEasyOrders && eoHeroKind === 'slider' && eoHeroSlide && config.sections.heroBanner && (
+          {page === 'home' && isEasyOrders && eoHeroSlide && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || axes.hero === 'full-bleed') && (
             <div className="px-3 pt-3">
               <div className="relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
                 <img src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className="w-full aspect-[4/3] object-cover" />
@@ -748,9 +998,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {page === 'home' && !isEasyOrders && config.sections.heroBanner && (
+          {page === 'home' && !isEasyOrders && config.sections.heroBanner && axes.hero !== 'none' && axes.hero !== 'dark' && (
             <>
-              {meta.heroStyle === 'split' ? (
+              {nonEoHeroStyle === 'split' ? (
                 <div className="flex items-stretch" style={{ backgroundColor: meta.cardBg }}>
                   <div className="flex-1 p-4 flex flex-col justify-center">
                     <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
@@ -768,7 +1018,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     className="w-2/5 object-cover"
                   />
                 </div>
-              ) : meta.heroStyle === 'centered' ? (
+              ) : nonEoHeroStyle === 'centered' ? (
                 <div className="px-4 py-6 text-center" style={{ backgroundColor: meta.bgPage }}>
                   <h2 className="text-2xl font-black leading-tight">{config.storeName}</h2>
                   <p className="text-xs font-bold opacity-80 leading-relaxed mt-1 max-w-xs mx-auto">{config.tagline}</p>
@@ -781,7 +1031,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     >{t('studio.128')}</button>
                   </div>
                 </div>
-              ) : meta.heroStyle === 'banner' ? (
+              ) : nonEoHeroStyle === 'banner' ? (
                 <div>
                   <div className="px-4 py-3 text-center text-white" style={{ backgroundColor: 'var(--acc)' }}>
                     <p className="text-sm font-black"><Flame className="w-4 h-4 inline text-[#D9722B]" /> {config.tagline}</p>
@@ -793,7 +1043,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     className="w-full h-28 object-cover"
                   />
                 </div>
-              ) : meta.heroStyle === 'giant' ? (
+              ) : nonEoHeroStyle === 'giant' ? (
                 <div className="px-4 pt-5 pb-3" style={{ backgroundColor: meta.bgPage }}>
                   <h2 className="font-black leading-none tracking-tight" style={{ fontSize: '2.4rem' }}>
                     {config.storeName}
@@ -811,7 +1061,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     style={{ backgroundColor: 'var(--acc)' }}
                   >{t('studio.128')}</button>
                 </div>
-              ) : meta.heroStyle === 'playful' ? (
+              ) : nonEoHeroStyle === 'playful' ? (
                 <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
                   <div className="rounded-3xl p-4 text-center" style={{ backgroundColor: 'var(--acc)' }}>
                     <h2 className="text-white text-2xl font-black leading-tight">{config.storeName}</h2>
@@ -831,7 +1081,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     >{t('studio.128')}</button>
                   </div>
                 </div>
-              ) : meta.heroStyle === 'full-bleed' ? (
+              ) : nonEoHeroStyle === 'full-bleed' ? (
                 <div className="relative">
                   <img
                     src={config.images?.hero || meta.previewImage}
@@ -872,8 +1122,176 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               )}
             </>
           )}
+          </div>
 
-          {(page === 'home' || page === 'products') && config.sections.categoriesBar && (
+          {/* Compact hero banner (hero axis 'banner', easyOrders only —
+          other templates render their 'banner' heroStyle in the standard
+          hero block above): a small image banner with the store name +
+          tagline, not the full slider/collection card. */}
+          {page === 'home' && axes.hero === 'banner' && isEasyOrders && config.sections.heroBanner && (
+            <div className="relative h-28 overflow-hidden">
+              <img
+                src={config.images?.hero || meta.previewImage}
+                alt={config.storeName}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-black/55" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
+                <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
+                <p className="text-xs font-bold opacity-90 mt-0.5">{config.tagline}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Dark hero (hero axis 'dark'): tall image with a dark gradient,
+          big store name + tagline + CTA to the products. A transparent
+          top bar sits over the top of this hero (see header). */}
+          {page === 'home' && axes.hero === 'dark' && config.sections.heroBanner && (
+            <div className="relative h-[420px] overflow-hidden">
+              <img
+                src={config.images?.hero || meta.previewImage}
+                alt={config.storeName}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
+              <div className="absolute bottom-0 right-0 left-0 p-5 text-white">
+                <p className="text-[10px] font-black uppercase tracking-widest opacity-80">{config.tagline}</p>
+                <h2 className="text-3xl font-black leading-tight mt-1">{config.storeName}</h2>
+                <button
+                  type="button"
+                  onClick={scrollToProducts}
+                  className="mt-3 px-5 py-2 rounded-full text-white text-xs font-black"
+                  style={{ backgroundColor: 'var(--acc)' }}
+                >{t('studio.128')}</button>
+              </div>
+            </div>
+          )}
+
+          {/* Minimal / transparent page links: small underlined text links
+          BELOW the hero — the hero comes first with these headers. */}
+          {(axes.header === 'minimal' || axes.header === 'transparent') && (
+            <div className="flex items-center justify-center gap-5 px-3 py-2.5 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+              {([
+                ['home', t('hero.003')],
+                ['offers', t('studio.030')],
+                ['products', t('studio.031')],
+                ['about', t('studio.032')],
+              ] as const).map(([p, label]) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => { playClick(); onScreenChange(p); }}
+                  className={`text-xs font-black underline underline-offset-4 ${screen === p ? '' : 'opacity-60'}`}
+                  style={screen === p ? { color: 'var(--acc)' } : undefined}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Sticky category tabs (categories axis 'tabs'): underlined text,
+          horizontally scrollable, stuck to the top of the scroll area.
+          The header is non-sticky with this axis, so the tabs sit at the
+          very top. */}
+          {axes.categories === 'tabs' && (page === 'home' || page === 'products') && config.sections.categoriesBar && (
+            <div className="sticky top-0 z-10 flex gap-4 overflow-x-auto px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => { playClick(); onSelectCategory(c); }}
+                  className={`shrink-0 pb-1 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
+                  style={selectedCategory === c ? { borderColor: 'var(--acc)', color: 'var(--acc)' } : undefined}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Category tiles FIRST (categories axis 'tiles'): big 2-col image
+          tiles, one per category, at the very top of the store. */}
+          {page === 'home' && axes.categories === 'tiles' && (
+            <div className="px-3 pt-3">
+              <div className="grid grid-cols-2 gap-3">
+                {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
+                  const img = config.products.find((p) => p.category === c)?.imageUrl;
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
+                      className="relative rounded-2xl overflow-hidden aspect-[4/3] text-right"
+                    >
+                      {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+                      <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex items-end p-3">
+                        <span className="text-white font-black text-sm">{c}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Categories: the categories AXIS decides the control. Pills are
+          the chip row; text-links are underlined links; select is a plain
+          <select>; list is a vertical list of rows; tiles and tabs have
+          their own blocks above, so this row hides for them. */}
+          {(page === 'home' || page === 'products') && config.sections.categoriesBar && axes.categories !== 'tiles' && axes.categories !== 'tabs' && (
+            axes.categories === 'text-links' ? (
+              <div className="flex gap-4 overflow-x-auto px-3 py-2.5">
+                {categories.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => { playClick(); onSelectCategory(c); }}
+                    className={`shrink-0 pb-0.5 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
+                    style={selectedCategory === c ? { borderColor: 'var(--acc)', color: 'var(--acc)' } : undefined}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            ) : axes.categories === 'select' ? (
+              <div className="px-3 py-2.5">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => onSelectCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border-2 border-black/20 bg-white text-slate-900 text-sm font-black outline-none"
+                  aria-label={t('studio.048')}
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            ) : axes.categories === 'list' ? (
+              <div className="px-3 py-2.5 space-y-1.5">
+                {categories.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      onSelectCategory(c);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border-2 text-sm font-black ${
+                      selectedCategory === c ? 'border-transparent text-white' : 'border-black/20 hover:border-black'
+                    }`}
+                    style={selectedCategory === c ? { backgroundColor: 'var(--acc)' } : { backgroundColor: meta.cardBg }}
+                  >
+                    <span>{c}</span>
+                    <span className="text-[11px] font-bold opacity-60">
+                      {c === allLabel
+                        ? config.products.length
+                        : config.products.filter((p) => p.category === c).length}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
             <div className="flex gap-2 overflow-x-auto px-3 py-2.5">
               {categories.map((c) => (
                 <button
@@ -900,9 +1318,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               {/* Trailing spacer: in RTL the scroll-end padding collapses, so the last chip would be cut mid-way at 390px */}
               <span className="shrink-0 w-2" aria-hidden="true" />
             </div>
+            )
           )}
 
- {page === 'home' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
+ {page === 'home' && (axes.categories === 'pills' || axes.categories === 'text-links') && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
  <div className="px-3 pt-3">
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : 'grid grid-cols-3 gap-2'}>
  {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
@@ -984,9 +1403,161 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 <p className="text-sm font-bold opacity-60 py-6 text-center">
                   {page === 'offers' ? t('studio.049') : t('studio.050')}
                 </p>
+              ) : axes.products === 'rows' ? (
+                /* Product rows (products axis 'rows'): one horizontally
+                scrolling row per category (a single discounted row on the
+                offers page). Tapping a compact card expands its detail
+                below the rows. */
+                <div className="space-y-4">
+                  {marketCats.map((cat) => {
+                    const rowProducts = cat === null ? eoSortedGrid : eoSortedGrid.filter((p) => p.category === cat);
+                    if (rowProducts.length === 0) return null;
+                    return (
+                      <div key={cat ?? 'offers'}>
+                        <h4 className="font-black text-sm mb-1.5">{cat ?? t('studio.045')}</h4>
+                        <div className="flex gap-3 overflow-x-auto pb-1">
+                          {rowProducts.map((p) => (
+                            <article key={p.id} className="w-40 shrink-0 rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
+                              <button type="button" onClick={() => onExpand(expandedId === p.id ? null : p.id)} className="block w-full text-right">
+                                <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
+                                <div className="p-2">
+                                  <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">{p.name}</p>
+                                  <p className="text-sm font-black mt-1">
+                                    <span style={p.originalPrice && p.originalPrice > p.price ? { color: '#DC2626' } : undefined}>{fmt(p.price)}</span>
+                                    {p.originalPrice && p.originalPrice > p.price && (
+                                      <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                    )}
+                                  </p>
+                                </div>
+                              </button>
+                              <div className="px-2 pb-2">
+                                <button
+                                  type="button"
+                                  onClick={() => onAddToCart(p)}
+                                  className="w-full py-2 rounded-xl text-white text-xs font-black flex items-center justify-center gap-1"
+                                  style={{ backgroundColor: 'var(--acc)' }}
+                                >
+                                  <Plus className="w-3.5 h-3.5" />{t('studio.072')}
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {(() => {
+                    const ep = expandedId ? eoSortedGrid.find((p) => p.id === expandedId) : undefined;
+                    return ep ? (
+                      <div className="rounded-2xl border-2 border-black/15 p-3" style={{ backgroundColor: meta.cardBg }}>
+                        <div className="flex items-center gap-3 mb-2">
+                          <img src={ep.imageUrl} alt={ep.name} className="w-16 h-16 rounded-xl object-cover shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-black leading-snug" dir="auto">{ep.name}</p>
+                            <p className="text-sm font-black mt-0.5" style={{ color: 'var(--acc)' }}>{fmt(ep.price)}</p>
+                          </div>
+                        </div>
+                        {renderMiniDetail(ep)}
+                      </div>
+                    ) : null;
+                  })()}
+                </div>
+              ) : axes.products === 'menu-list' ? (
+                /* Menu list (products axis 'menu-list'): single-column rows
+                — small thumb, name + short description, price, round +
+                button. The detail opens inline under its row. */
+                <div className="space-y-2">
+                  {eoSortedGrid.map((p) => {
+                    const expanded = expandedId === p.id;
+                    return (
+                      <div key={p.id} className="rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
+                        <div className="flex items-center gap-3 p-2">
+                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="shrink-0">
+                            <img src={p.imageUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
+                          </button>
+                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="flex-1 min-w-0 text-right">
+                            <p className="text-sm font-black leading-snug" dir="auto">{p.name}</p>
+                            {p.description ? (
+                              <p className="text-[11px] font-bold opacity-60 leading-relaxed line-clamp-2 mt-0.5">{p.description}</p>
+                            ) : null}
+                            <p className="text-sm font-black mt-1">
+                              <span style={{ color: 'var(--acc)' }}>{fmt(p.price)}</span>
+                              {p.originalPrice && p.originalPrice > p.price && (
+                                <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                              )}
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(p)}
+                            className="w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: 'var(--acc)' }}
+                            aria-label={t('studio.072')}
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                        {expanded && (
+                          <div className="px-3 pb-3 pt-1 border-t border-black/10">{renderMiniDetail(p)}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : axes.products === 'large-cards' && layoutFamily === 'lookbook' ? (
+                /* Look cards (products axis 'large-cards' on a lookbook-
+                family preset): full-width tall-image cards with the name +
+                price overlaid at the bottom and a round + button overlaid
+                at the bottom-right. Detail opens below the card. Other
+                large-cards presets use the single-column generic grid
+                below. */
+                <div className="space-y-4">
+                  {eoSortedGrid.map((p) => {
+                    const expanded = expandedId === p.id;
+                    const discount = p.originalPrice && p.originalPrice > p.price
+                      ? Math.round((1 - p.price / p.originalPrice) * 100)
+                      : 0;
+                    return (
+                      <div key={p.id} className="rounded-3xl overflow-hidden border-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+                        <div className="relative">
+                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="block w-full text-right relative">
+                            <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/3] object-cover" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                            {discount > 0 && (
+                              <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black">
+                                {t('studio.173', { pct: discount })}
+                              </span>
+                            )}
+                            <div className="absolute bottom-0 left-0 right-14 p-3 text-white">
+                              <p className="font-black text-base leading-snug" dir="auto">{p.name}</p>
+                              <p className="text-sm font-black mt-0.5">
+                                {fmt(p.price)}
+                                {p.originalPrice && p.originalPrice > p.price && (
+                                  <span className="text-[11px] font-bold opacity-70 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                )}
+                              </p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(p)}
+                            className="absolute bottom-3 right-3 w-10 h-10 rounded-full text-white flex items-center justify-center shadow-lg"
+                            style={{ backgroundColor: 'var(--acc)' }}
+                            aria-label={t('studio.072')}
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                        {expanded && (
+                          <div className="px-3 pb-3 pt-2">{renderMiniDetail(p)}</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3">
- {eoSortedGrid.map((p) => {
+                <div className={axes.products === 'large-cards' ? 'grid grid-cols-1 gap-4' : axes.products === 'gallery' ? 'grid grid-cols-2 gap-4' : axes.products === 'grid-3' ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-3'}>
+ {eoSortedGrid.map((p, pIdx) => {
  const expanded = expandedId === p.id;
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
@@ -1004,12 +1575,20 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                           : meta.cardStyle === 'rounded'
                             ? 'rounded-3xl border-2 border-black/10 overflow-hidden shadow-sm'
                             : 'rounded-2xl border-2 border-black/15 overflow-hidden';
+                    // Gallery alternates aspect ratios by index for
+                    // asymmetry; large-cards uses one large 4/3 image per row.
                     const imgCls =
-                      meta.cardStyle === 'editorial'
-                        ? 'w-full aspect-[4/5] object-cover'
-                        : meta.cardStyle === 'minimal'
-                          ? 'w-full aspect-square object-cover rounded-xl'
-                          : 'w-full aspect-square object-cover';
+                      axes.products === 'gallery'
+                        ? pIdx % 2 === 0
+                          ? 'w-full aspect-square object-cover'
+                          : 'w-full aspect-[4/5] object-cover'
+                        : axes.products === 'large-cards'
+                          ? 'w-full aspect-[4/3] object-cover'
+                          : meta.cardStyle === 'editorial'
+                            ? 'w-full aspect-[4/5] object-cover'
+                            : meta.cardStyle === 'minimal'
+                              ? 'w-full aspect-square object-cover rounded-xl'
+                              : 'w-full aspect-square object-cover';
                     return (
                       <article
                         key={p.id}
@@ -1539,7 +2118,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {isEasyOrders && eoFooterKind === 'newsletter' && (
+          {/* Newsletter / trust footers follow the footer AXIS now (any
+          preset can have one); minimal / wordmark presets skip these
+          blocks and use the plain footer line below. */}
+          {axes.footer === 'newsletter' && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 text-center space-y-2"
               style={{ backgroundColor: meta.cardBg }}
@@ -1561,7 +2143,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
             </div>
           )}
-          {isEasyOrders && eoFooterKind === 'trust' && (
+          {axes.footer === 'trust' && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 space-y-2 text-center"
               style={{ backgroundColor: eo.trustFooterBg ?? '#C9B8A3', color: '#1F2937' }}
@@ -1580,20 +2162,27 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {/* Store footer preview — contact, copyright, powered by */}
-          <div
-            className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-3 text-center space-y-1"
-            style={{ backgroundColor: meta.cardBg }}
-          >
+          {/* Store footer preview — contact, copyright, powered by (plain line, no box).
+          A 'wordmark' footer adds a big brand wordmark above it; a menu-
+          family preset shows contact + powered-by only (no copyright line). */}
+          <div className="mt-3 pt-3 border-t-2 border-black/15 px-3 text-center space-y-1">
+            {axes.footer === 'wordmark' && (
+              <p className="font-black leading-none py-1" style={{ fontSize: '1.9rem' }}>{config.storeName}</p>
+            )}
             <p className="text-[11px] font-bold opacity-70">{t('studio.186', { number: config.whatsappNumber })}</p>
-            <p className="text-[11px] font-bold opacity-70">{t('studio.187', { store: config.storeName })}</p>
+            {layoutFamily !== 'menu' && (
+              <p className="text-[11px] font-bold opacity-70">{t('studio.187', { store: config.storeName })}</p>
+            )}
             <p className="text-[11px] font-black opacity-80">powered by Sketch Order</p>
           </div>
         </div>
       )}
 
-      {/* Sticky cart bar */}
-      {screen === 'home' && cartCount > 0 && (
+      {/* Sticky cart bar — cart axis 'sticky-bar' only. The floating and
+      bottom-nav cart entries are rendered by the parent as an absolute
+      sibling of the frame; 'header-only' has no bar at all (the header
+      cart button is the entry). */}
+      {axes.cart === 'sticky-bar' && screen === 'home' && cartCount > 0 && (
         <div
           className="sticky bottom-0 z-10 flex items-center gap-2 px-3 py-2.5 border-t-2 border-black/15"
           style={{ backgroundColor: meta.cardBg }}
@@ -1614,6 +2203,93 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       )}
     </div>
   );
+};
+
+// ---------------------------------------------------------------------------
+// PreviewChrome — floating cart button / bottom nav for the cart axes
+// that live outside the preview scroll content ('floating' /
+// 'bottom-nav'). 'sticky-bar' renders inside StorefrontPreview and
+// 'header-only' renders nothing here. Rendered by the PARENT as an
+// absolutely-positioned
+// sibling of the scaled device frame (and of the live-preview modal
+// content) — never `fixed` or `sticky` inside the preview scroll content,
+// where `fixed` would escape the frame and `sticky` would not persist.
+// The call sites wrap it in a frame-width (or max-w-3xl) container that
+// positions it at the bottom of the visible preview.
+// ---------------------------------------------------------------------------
+const PreviewChrome: React.FC<{
+  cart: CartAxis;
+  cartCount: number;
+  cartTotal: number;
+  screen: PreviewScreen;
+  onNavigate: (s: PreviewScreen) => void;
+  accent: string;
+  cardBg: string;
+}> = ({ cart, cartCount, screen, onNavigate, accent, cardBg }) => {
+  const { t } = useLanguage();
+  // NOTE: the `cartTotal` prop is still accepted (the parent passes it) but
+  // no cart-axis branch renders a total anymore — the old menu bottom bar
+  // that showed it was subsumed by the in-preview 'sticky-bar'.
+  if (cart === 'bottom-nav') {
+    // Sticky bottom nav (cart axis 'bottom-nav'): the navigation itself —
+    // visible on every screen, including the cart.
+    const tabs = [
+      ['home', t('hero.003')],
+      ['offers', t('studio.030')],
+      ['products', t('studio.031')],
+    ] as const;
+    return (
+      <div className="flex border-t-2 border-black/15" style={{ backgroundColor: cardBg }}>
+        {tabs.map(([p, label]) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => { playClick(); onNavigate(p); }}
+            className="flex-1 py-2.5 text-xs font-black"
+            style={screen === p ? { color: accent } : { opacity: 0.6 }}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => { playClick(); onNavigate('cart'); }}
+          className="relative flex-1 py-2.5 text-xs font-black flex items-center justify-center gap-1"
+          style={screen === 'cart' ? { color: accent } : { opacity: 0.6 }}
+        >
+          <ShoppingBag className="w-4 h-4" />
+          {t('studio.027')}
+          {cartCount > 0 && (
+            <span className="min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+              {cartCount}
+            </span>
+          )}
+        </button>
+      </div>
+    );
+  }
+  if (cart === 'floating') {
+    // Floating circular cart button (cart axis 'floating') with a count badge.
+    // Hidden on the cart screen itself.
+    if (screen === 'cart') return null;
+    return (
+      <button
+        type="button"
+        onClick={() => { playClick(); onNavigate('cart'); }}
+        className="relative w-12 h-12 rounded-full text-white shadow-lg flex items-center justify-center"
+        style={{ backgroundColor: accent }}
+        aria-label={t('studio.027')}
+      >
+        <ShoppingBag className="w-5 h-5" />
+        {cartCount > 0 && (
+          <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
+            {cartCount}
+          </span>
+        )}
+      </button>
+    );
+  }
+  return null;
 };
 
 // ---------------------------------------------------------------------------
@@ -1959,6 +2635,53 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     onExpand: setExpandedId,
   };
 
+  // Resolved layout axes of the store being previewed, for the
+  // parent-owned PreviewChrome (floating cart button / bottom nav) and
+  // the layout chooser below. resolveStoreLayout applies the chosen
+  // preset + overrides, so the preview updates live as they change.
+  const previewAxes = resolveStoreLayout(storeConfig, previewMeta.id);
+  const activePresetId =
+    storeConfig.layoutPreset && layoutPresetById(storeConfig.layoutPreset)
+      ? storeConfig.layoutPreset
+      : storeLayoutFor(selectedTemplateId);
+  const activePreset = layoutPresetById(activePresetId);
+  const customLayout = isCustomLayout(storeConfig);
+  const presetNameFor = (p: LayoutPreset) => (lang === 'ar' ? p.name : p.nameEn);
+  const previewCartCount = cart.reduce((s, i) => s + i.quantity, 0);
+  const previewCartTotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  const previewChromeProps = {
+    cart: previewAxes.cart,
+    cartCount: previewCartCount,
+    cartTotal: previewCartTotal,
+    screen,
+    onNavigate: setScreen,
+    accent: storeConfig.accentColor,
+    cardBg: previewMeta.cardBg,
+  };
+
+  // ---- Layout chooser + customizer (writes layoutPreset /
+  // layoutOverrides into storeConfig; the draft autosave persists them
+  // wholesale and resolveStoreLayout applies them to the preview). ----
+  const selectLayoutPreset = (id: string) => {
+    playClick();
+    setStoreConfig((p) => ({ ...p, layoutPreset: id, layoutOverrides: undefined }));
+  };
+  const setLayoutAxis = <K extends keyof LayoutAxes>(axis: K, value: LayoutAxes[K]) => {
+    playClick();
+    setStoreConfig((p) => {
+      const base =
+        layoutPresetById(p.layoutPreset ?? '')?.axes ?? resolveStoreLayout(p, selectedTemplateId);
+      const next: Partial<LayoutAxes> = { ...(p.layoutOverrides ?? {}) };
+      if (base[axis] === value) delete next[axis];
+      else next[axis] = value;
+      return { ...p, layoutOverrides: Object.keys(next).length > 0 ? next : undefined };
+    });
+  };
+  const resetLayoutOverrides = () => {
+    playClick();
+    setStoreConfig((p) => ({ ...p, layoutOverrides: undefined }));
+  };
+
   const dark = studioDark;
   const chromeCls = dark
     ? 'bg-[#111111] text-white border-zinc-700'
@@ -2127,15 +2850,32 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
-          <div className="w-full overflow-hidden" style={{ height: 620 * previewScale }}>
+          <div className="w-full overflow-hidden flex justify-center items-start relative" style={{ height: 624 * previewScale }}>
             <div
-              className="mx-auto border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
+              className="shrink-0 border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
               style={{ width: deviceWidth, transform: `scale(${previewScale})`, transformOrigin: 'top center' }}
             >
               <div className="h-[620px] overflow-y-auto">
                 <StorefrontPreview {...previewProps} idPrefix="studio" />
               </div>
             </div>
+            {/* Layout chrome (floating cart button / bottom nav, per the
+            cart axis): absolutely positioned over the visible frame — a
+            container exactly the frame's visible width, centred the same
+            way. Sizing/scaling of the frame itself is untouched. */}
+            {previewAxes.cart === 'bottom-nav' ? (
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 z-10" style={{ width: deviceWidth * previewScale }}>
+                <PreviewChrome {...previewChromeProps} />
+              </div>
+            ) : previewAxes.cart === 'floating' ? (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none" style={{ width: deviceWidth * previewScale }}>
+                <div className="flex justify-end pr-4">
+                  <div className="pointer-events-auto">
+                    <PreviewChrome {...previewChromeProps} />
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
           <p className="text-[11px] font-bold opacity-60 text-center mt-2">{t('studio.152')}</p>
         </div>
@@ -2336,6 +3076,78 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 </span>
               </button>
             ))}
+          </Panel>
+
+          <Panel
+            title={t('layoutChooser.title')}
+            icon={<Layers className="w-4 h-4" />}
+            open={openSection === 'layout'}
+            dark={dark}
+            onToggle={() => setOpenSection(openSection === 'layout' ? '' : 'layout')}
+          >
+            <p className="text-xs font-bold opacity-70">{t('layoutChooser.hint')}</p>
+            {customLayout && activePreset && (
+              <p className="text-xs font-black px-3 py-2 rounded-xl bg-[#D9722B]/10 border-2 border-[#D9722B]/40">
+                {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
+              </p>
+            )}
+            {LAYOUT_FAMILIES.map((fam) => (
+              <div key={fam.id}>
+                <p className="text-xs font-black opacity-70 mb-1.5">{t(fam.labelKey)}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {LAYOUT_PRESETS.filter((p) => p.family === fam.id).map((p) => {
+                    const active = p.id === activePresetId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => selectLayoutPreset(p.id)}
+                        className={`rounded-xl border-2 px-2.5 py-2 text-right transition-all ${
+                          active
+                            ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
+                            : 'border-black/40 hover:border-black'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-xs font-black">
+                          {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+                          <span className="truncate">{presetNameFor(p)}</span>
+                        </span>
+                        <span className="block text-[10px] font-bold opacity-60 leading-relaxed mt-0.5">{p.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="pt-1 border-t-2 border-dashed border-black/15">
+              <p className="text-xs font-black mb-2">{t('layoutChooser.customize')}</p>
+              <div className="space-y-2">
+                {LAYOUT_AXIS_OPTIONS.map((def) => (
+                  <Field key={def.key} label={t(def.labelKey)}>
+                    <select
+                      value={previewAxes[def.key]}
+                      onChange={(e) => setLayoutAxis(def.key, e.target.value as LayoutAxes[typeof def.key])}
+                      className={textInputCls}
+                    >
+                      {def.values.map((v) => (
+                        <option key={v} value={v}>
+                          {t(`layoutAxisValue.${v}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ))}
+              </div>
+              {customLayout && (
+                <button
+                  type="button"
+                  onClick={resetLayoutOverrides}
+                  className="mt-2 w-full px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black hover:border-black"
+                >
+                  <Undo2 className="w-3.5 h-3.5 inline" /> {t('layoutChooser.reset')}
+                </button>
+              )}
+            </div>
           </Panel>
 
           <Panel
@@ -2552,6 +3364,24 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <StorefrontPreview {...previewProps} idPrefix="live" />
             </div>
           </div>
+          {/* Same layout chrome as the device frame, aligned to the
+          centred max-w-3xl store column. The modal root is `fixed`, so
+          it is already the positioning context — no `relative` added. */}
+          {previewAxes.cart === 'bottom-nav' ? (
+            <div className="absolute bottom-0 inset-x-0 z-10">
+              <div className="mx-auto max-w-3xl">
+                <PreviewChrome {...previewChromeProps} />
+              </div>
+            </div>
+          ) : previewAxes.cart === 'floating' ? (
+            <div className="absolute bottom-4 inset-x-0 z-10 pointer-events-none">
+              <div className="mx-auto max-w-3xl flex justify-end px-4">
+                <div className="pointer-events-auto">
+                  <PreviewChrome {...previewChromeProps} />
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

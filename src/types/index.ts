@@ -248,6 +248,38 @@ export interface StoreSectionToggle {
   enabled: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// STOREFRONT LAYOUT AXES — single source of truth for the structural axes
+// of a storefront layout (header, hero, categories, product listing, cart,
+// footer). Defined here (not in studioData.ts) because studioData.ts already
+// imports its types from this file; defining them here avoids a circular
+// import. studioData.ts re-exports them, so renderers may import from
+// either './studioData' or '../types'.
+// ---------------------------------------------------------------------------
+
+/** Header structure. */
+export type HeaderAxis = 'standard' | 'minimal' | 'transparent' | 'logo-only' | 'hamburger';
+/** Hero structure. 'none' = no hero, products first. */
+export type HeroAxis = 'slider' | 'banner' | 'full-bleed' | 'split' | 'dark' | 'none';
+/** Category navigation structure. */
+export type CategoriesAxis = 'pills' | 'text-links' | 'tiles' | 'tabs' | 'select' | 'list';
+/** Product listing structure. */
+export type ProductsAxis = 'grid-2' | 'grid-3' | 'large-cards' | 'rows' | 'menu-list' | 'gallery';
+/** Cart placement. */
+export type CartAxis = 'sticky-bar' | 'floating' | 'bottom-nav' | 'header-only';
+/** Footer structure. */
+export type FooterAxis = 'newsletter' | 'trust' | 'minimal' | 'wordmark';
+
+/** The six structural axes that fully describe a storefront layout. */
+export interface LayoutAxes {
+  header: HeaderAxis;
+  hero: HeroAxis;
+  categories: CategoriesAxis;
+  products: ProductsAxis;
+  cart: CartAxis;
+  footer: FooterAxis;
+}
+
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
@@ -290,6 +322,14 @@ export interface CustomStoreConfig {
   // The plan the client bought (standard/pro/custom) — stored here too so it
   // travels inside store_config (no schema migration) and gates portal tabs.
   planTier?: 'standard' | 'pro' | 'custom';
+  // Storefront layout preset chosen for this store (a LAYOUT_PRESETS id in
+  // studioData.ts). Absent -> the preset derived from the template id via
+  // storeLayoutFor(templateId). Set by buildInitialStoreConfig.
+  layoutPreset?: string;
+  // Per-axis overrides on top of the preset (the Studio layout chooser /
+  // customizer writes these). resolveStoreLayout() applies them over the
+  // preset axes; isCustomLayout() reports whether any are set.
+  layoutOverrides?: Partial<LayoutAxes>;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

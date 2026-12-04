@@ -46,7 +46,7 @@
 // (verified descriptions, covers and published details) — see
 // figma-templates.md for the source list. If a file is ever duplicated
 // into the owner's Figma account, its exact tokens can be re-checked.
-import type { TemplateId, CustomProduct, CustomStoreConfig } from '../types';
+import type { TemplateId, CustomProduct, CustomStoreConfig, LayoutAxes } from '../types';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
 export type CardStyle = 'standard' | 'minimal' | 'editorial' | 'rounded';
@@ -192,8 +192,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   // Clothing templates first (best sellers on social media), then the rest in their original order.
   {
     id: 'oversized-tees',
-    name: 'تيشيرتات أوفرسايز (Oversized Tees)',
-    nameEn: 'Oversized Tees — Street Basics',
+    name: 'أوفردوز (Overdose)',
+    nameEn: 'Overdose — Street Basics',
     category: 'fashion',
     categoryBadge: 'أوفرسايز',
     accentColor: '#111111',
@@ -231,8 +231,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'hoodie-store',
-    name: 'هوديز (Hoodie Store)',
-    nameEn: 'Hoodie Store — Cozy Streetwear',
+    name: 'كومفي (Comfy)',
+    nameEn: 'Comfy — Cozy Streetwear',
     category: 'fashion',
     categoryBadge: 'هوديز',
     accentColor: '#374151',
@@ -295,8 +295,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'joggers-pants',
-    name: 'شروال وسويت (Joggers & Sweatpants)',
-    nameEn: 'Joggers & Sweatpants — Wide-Leg Comfort',
+    name: 'إيزي موود (Easy Mood)',
+    nameEn: 'Easy Mood — Joggers & Sweats',
     category: 'fashion',
     categoryBadge: 'شروال',
     accentColor: '#7B4B2A',
@@ -359,8 +359,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'cargo-pants',
-    name: 'كارجو (Cargo Pants)',
-    nameEn: 'Cargo Pants — Military Street',
+    name: 'أوتلاين (Outline)',
+    nameEn: 'Outline — Cargo & Utility',
     category: 'fashion',
     categoryBadge: 'كارجو',
     accentColor: '#556B2F',
@@ -397,8 +397,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'basic-tees',
-    name: 'بيزك (Basic Tees)',
-    nameEn: 'Basic Tees — Clean Minimal',
+    name: 'إسينشالز (Essentials)',
+    nameEn: 'Essentials — Everyday Basics',
     category: 'fashion',
     categoryBadge: 'بيزك',
     accentColor: '#111111',
@@ -435,8 +435,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'youth-shirts',
-    name: 'قمصان شبابي (Youth Shirts)',
-    nameEn: 'Youth Shirts — Casual Shirts',
+    name: 'ميدتاون (Midtown)',
+    nameEn: 'Midtown — Casual Shirts',
     category: 'fashion',
     categoryBadge: 'قمصان',
     accentColor: '#1E3A5F',
@@ -486,8 +486,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'summer-shorts',
-    name: 'شورتات صيفية (Summer Shorts)',
-    nameEn: 'Summer Shorts — Summer Vibes',
+    name: 'كوست (Coast)',
+    nameEn: 'Coast — Summer Shorts',
     category: 'fashion',
     categoryBadge: 'شورتات',
     accentColor: '#F97316',
@@ -528,8 +528,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'bomber-jackets',
-    name: 'بومبر (Bomber Jackets)',
-    nameEn: 'Bomber Jackets — Street Outerwear',
+    name: 'أفياتور (Aviator)',
+    nameEn: 'Aviator — Jackets & Outerwear',
     category: 'fashion',
     categoryBadge: 'بومبر',
     accentColor: '#111111',
@@ -566,8 +566,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'tracksuits',
-    name: 'ترنجات (Tracksuits)',
-    nameEn: 'Tracksuits — Sport Sets',
+    name: 'سبورت كلوب (Sport Club)',
+    nameEn: 'Sport Club — Tracksuits & Athleisure',
     category: 'fashion',
     categoryBadge: 'ترنجات',
     accentColor: '#0F766E',
@@ -629,8 +629,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
   {
     id: 'graphic-tees',
-    name: 'مطبوعات (Graphic Tees)',
-    nameEn: 'Graphic Tees — Prints',
+    name: 'جرافيتي (Graffiti)',
+    nameEn: 'Graffiti — Graphic Tees',
     category: 'fashion',
     categoryBadge: 'مطبوعات',
     accentColor: '#DC2626',
@@ -762,8 +762,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   {
     id: 'active-wear',
     category: 'sports',
-    name: 'أكتيف وير (Active Wear)',
-    nameEn: 'Active Wear — Sports Fashion',
+    name: 'فليكس (Flex)',
+    nameEn: 'Flex — Active Wear',
     categoryBadge: 'ملابس رياضية',
     accentColor: '#111111',
     bgPage: '#F5F0E8',
@@ -3624,8 +3624,8 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   // PAID style ref — original build, NOT a copy
   {
     id: 't-shirts',
-    name: 'تيشيرتات ستريت (T-Shirts)',
-    nameEn: 'T-Shirts — Streetwear Tees Store',
+    name: 'سترايك (Strike)',
+    nameEn: 'Strike — Street Tees',
     category: 'fashion',
     categoryBadge: 'تيشيرتات',
     accentColor: '#111111',
@@ -7015,6 +7015,162 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   },
 
 ];
+
+// -------------------------------------------------------------
+// STOREFRONT LAYOUT FAMILIES — the structural skeleton of the store
+// itself (header/nav, hero, categories, product listing, cart place-
+// ment). The template CARDS already vary (TemplateDualDeviceMockup);
+// these families vary the STORES, so two bought stores look genuinely
+// different, not just different colours.
+// -------------------------------------------------------------
+export type StoreLayout = 'classic' | 'editorial' | 'gallery' | 'market' | 'menu' | 'lookbook';
+
+// Layout axes live in src/types/index.ts (single source of truth — see the
+// note there); re-exported here so renderers can import everything layout
+// related from './studioData'.
+export type { HeaderAxis, HeroAxis, CategoriesAxis, ProductsAxis, CartAxis, FooterAxis, LayoutAxes } from '../types';
+
+/** Stable hash (same style as the card layoutVariantFor): same id → same value. */
+function storeLayoutHash(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 37 + id.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/** One storefront layout preset: a named, curated combination of axes. */
+export interface LayoutPreset {
+  id: string;
+  name: string;
+  nameEn: string;
+  desc: string;
+  family: StoreLayout;
+  axes: LayoutAxes;
+}
+
+/**
+ * LAYOUT_PRESETS — exactly 42 curated presets in 6 family groups of 7
+ * (Classic / Editorial / Gallery / Market / Menu-food / Lookbook). The
+ * FIRST preset of each group is the existing family exactly as implemented
+ * before (classic-1 / editorial-1 / gallery-1 / market-1 / menu-1 /
+ * lookbook-1); the other 36 are new coherent combinations.
+ *
+ * Coherence rules enforced (see the verification script in the task
+ * report — all checked programmatically):
+ * - no two presets share the same full axis combination;
+ * - within a family, any two presets differ in at least 2 axes;
+ * - menu-family presets use products 'menu-list' (or 'rows' for
+ *   grocery-style); non-food presets never use 'menu-list';
+ * - 'transparent' header only with a hero present (hero !== 'none');
+ * - 'bottom-nav' cart only when the header has no nav links (header
+ *   'logo-only' or 'hamburger', never 'standard');
+ * - 'tiles' categories only with products 'rows' or 'grid-2'/'grid-3',
+ *   never with 'menu-list'.
+ */
+export const LAYOUT_PRESETS: LayoutPreset[] = [
+  // ---- Classic (7) ----
+  { id: 'classic-1', name: 'كلاسيك هادئ', nameEn: 'Calm Classic', desc: 'المتجر التقليدي الهادئ بسلايدر وبطاقات واضحة', family: 'classic', axes: { header: 'standard', hero: 'slider', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
+  { id: 'classic-2', name: 'كلاسيك أنيق', nameEn: 'Elegant Classic', desc: 'هيدر تقليدي وبنر مدمج وشبكة ثلاثية', family: 'classic', axes: { header: 'standard', hero: 'banner', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'trust' } },
+  { id: 'classic-3', name: 'كلاسيك عصري', nameEn: 'Modern Classic', desc: 'هيدر بسيط وهيرو مقسوم وروابط نصية', family: 'classic', axes: { header: 'minimal', hero: 'split', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
+  { id: 'classic-4', name: 'كلاسيك السوق', nameEn: 'Classic Market', desc: 'بلاطات تصنيفات كبيرة وصفوف منتجات متحركة', family: 'classic', axes: { header: 'standard', hero: 'slider', categories: 'tiles', products: 'rows', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'classic-5', name: 'كلاسيك خفيف', nameEn: 'Light Classic', desc: 'شعار فقط وبنر قصير وتنقّل سفلي', family: 'classic', axes: { header: 'logo-only', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'classic-6', name: 'كلاسيك القائمة', nameEn: 'Classic Menu', desc: 'قائمة همبرغر وهيرو مقسوم وشبكة ثلاثية', family: 'classic', axes: { header: 'hamburger', hero: 'split', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'classic-7', name: 'كلاسيك فاخر', nameEn: 'Luxe Classic', desc: 'هيدر شفاف فوق هيرو عريض وكلمة علامة كبيرة', family: 'classic', axes: { header: 'transparent', hero: 'full-bleed', categories: 'pills', products: 'grid-2', cart: 'floating', footer: 'wordmark' } },
+  // ---- Editorial (7) ----
+  { id: 'editorial-1', name: 'مجلة هادئة', nameEn: 'Quiet Magazine', desc: 'هيرو عريض وبطاقات كبيرة وروابط نصية', family: 'editorial', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'minimal' } },
+  { id: 'editorial-2', name: 'مجلة جريئة', nameEn: 'Bold Magazine', desc: 'هيرو مقسوم وبطاقات كبيرة وكلمة علامة', family: 'editorial', axes: { header: 'standard', hero: 'split', categories: 'text-links', products: 'large-cards', cart: 'header-only', footer: 'wordmark' } },
+  { id: 'editorial-3', name: 'مجلة داكنة', nameEn: 'Dark Magazine', desc: 'هيرو داكن وشبكة ثلاثية ونشرة بريدية', family: 'editorial', axes: { header: 'minimal', hero: 'dark', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
+  { id: 'editorial-4', name: 'مجلة شفافة', nameEn: 'Sheer Magazine', desc: 'هيدر شفاف فوق هيرو عريض وقائمة منسدلة', family: 'editorial', axes: { header: 'transparent', hero: 'full-bleed', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
+  { id: 'editorial-5', name: 'مجلة خفيفة', nameEn: 'Light Magazine', desc: 'شعار فقط وهيرو مقسوم وشبكة ثنائية', family: 'editorial', axes: { header: 'logo-only', hero: 'split', categories: 'pills', products: 'grid-2', cart: 'header-only', footer: 'minimal' } },
+  { id: 'editorial-6', name: 'مجلة المعرض', nameEn: 'Gallery Magazine', desc: 'قائمة همبرغر وبنر ومعرض صور', family: 'editorial', axes: { header: 'hamburger', hero: 'banner', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'editorial-7', name: 'مجلة يومية', nameEn: 'Daily Magazine', desc: 'سلايدر وروابط نصية وشريط سلة ثابت', family: 'editorial', axes: { header: 'minimal', hero: 'slider', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
+  // ---- Gallery (7) ----
+  { id: 'gallery-1', name: 'معرض بسيط', nameEn: 'Simple Gallery', desc: 'بلا هيرو، المنتجات أولاً بمعرض غير متماثل', family: 'gallery', axes: { header: 'hamburger', hero: 'none', categories: 'list', products: 'gallery', cart: 'floating', footer: 'minimal' } },
+  { id: 'gallery-2', name: 'معرض أنيق', nameEn: 'Elegant Gallery', desc: 'قائمة منسدلة ومعرض صور وكلمة علامة', family: 'gallery', axes: { header: 'minimal', hero: 'none', categories: 'select', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
+  { id: 'gallery-3', name: 'معرض السوق', nameEn: 'Market Gallery', desc: 'شعار فقط وشبكة ثلاثية وتنقّل سفلي', family: 'gallery', axes: { header: 'logo-only', hero: 'none', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'gallery-4', name: 'معرض كلاسيكي', nameEn: 'Classic Gallery', desc: 'هيرو مقسوم ومعرض صور وشريط ثقة', family: 'gallery', axes: { header: 'standard', hero: 'split', categories: 'pills', products: 'gallery', cart: 'header-only', footer: 'trust' } },
+  { id: 'gallery-5', name: 'معرض داكن', nameEn: 'Dark Gallery', desc: 'هيرو داكن بملء الشاشة ومعرض صور', family: 'gallery', axes: { header: 'transparent', hero: 'full-bleed', categories: 'text-links', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
+  { id: 'gallery-6', name: 'معرض ملوّن', nameEn: 'Vivid Gallery', desc: 'بنر وبلاطات تصنيفات وشبكة ثنائية', family: 'gallery', axes: { header: 'hamburger', hero: 'banner', categories: 'tiles', products: 'grid-2', cart: 'bottom-nav', footer: 'newsletter' } },
+  { id: 'gallery-7', name: 'معرض ليلي', nameEn: 'Night Gallery', desc: 'هيرو داكن وبطاقات كبيرة وهيدر بسيط', family: 'gallery', axes: { header: 'minimal', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'header-only', footer: 'minimal' } },
+  // ---- Market (7) ----
+  { id: 'market-1', name: 'سوق مفتوح', nameEn: 'Open Market', desc: 'بلاطات تصنيفات وصفوف منتجات وتنقّل سفلي', family: 'market', axes: { header: 'logo-only', hero: 'none', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'market-2', name: 'سوق الحي', nameEn: 'Neighbourhood Market', desc: 'قائمة همبرغر وبلاطات وشبكة ثلاثية', family: 'market', axes: { header: 'hamburger', hero: 'none', categories: 'tiles', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'market-3', name: 'سوق تقليدي', nameEn: 'Traditional Market', desc: 'هيدر تقليدي وبنر وشبكة ثنائية', family: 'market', axes: { header: 'standard', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
+  { id: 'market-4', name: 'سوق سريع', nameEn: 'Quick Market', desc: 'سلايدر وقائمة منسدلة وصفوف منتجات', family: 'market', axes: { header: 'minimal', hero: 'slider', categories: 'select', products: 'rows', cart: 'floating', footer: 'trust' } },
+  { id: 'market-5', name: 'سوق هادئ', nameEn: 'Calm Market', desc: 'شعار فقط وهيرو مقسوم وشبكة ثلاثية', family: 'market', axes: { header: 'logo-only', hero: 'split', categories: 'list', products: 'grid-3', cart: 'header-only', footer: 'minimal' } },
+  { id: 'market-6', name: 'سوق ليلي', nameEn: 'Night Market', desc: 'هيرو عريض وبلاطات وكلمة علامة', family: 'market', axes: { header: 'hamburger', hero: 'full-bleed', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'wordmark' } },
+  { id: 'market-7', name: 'سوق داكن', nameEn: 'Dark Market', desc: 'هيرو داكن وروابط نصية وشبكة ثنائية', family: 'market', axes: { header: 'standard', hero: 'dark', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
+  // ---- Menu / food (7) ----
+  { id: 'menu-1', name: 'قائمة المطعم', nameEn: 'Restaurant Menu', desc: 'بنر مدمج وتبويبات ثابتة وقائمة طعام', family: 'menu', axes: { header: 'standard', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'sticky-bar', footer: 'minimal' } },
+  { id: 'menu-2', name: 'قائمة هادئة', nameEn: 'Calm Menu', desc: 'هيدر بسيط وتبويبات وقائمة طعام', family: 'menu', axes: { header: 'minimal', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'trust' } },
+  { id: 'menu-3', name: 'قائمة سريعة', nameEn: 'Quick Menu', desc: 'بلا هيرو، قائمة طعام مباشرة وتنقّل سفلي', family: 'menu', axes: { header: 'logo-only', hero: 'none', categories: 'list', products: 'menu-list', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'menu-4', name: 'قائمة أنيقة', nameEn: 'Elegant Menu', desc: 'هيرو مقسوم وقائمة منسدلة ونشرة بريدية', family: 'menu', axes: { header: 'standard', hero: 'split', categories: 'select', products: 'menu-list', cart: 'header-only', footer: 'newsletter' } },
+  { id: 'menu-5', name: 'قائمة البقالة', nameEn: 'Grocery Menu', desc: 'بلاطات وصفوف منتجات للبقالة والماركت', family: 'menu', axes: { header: 'hamburger', hero: 'banner', categories: 'pills', products: 'rows', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'menu-6', name: 'قائمة ليلية', nameEn: 'Night Menu', desc: 'هيرو داكن شفاف وتبويبات وكلمة علامة', family: 'menu', axes: { header: 'transparent', hero: 'dark', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'wordmark' } },
+  { id: 'menu-7', name: 'قائمة مفتوحة', nameEn: 'Open Menu', desc: 'هيرو عريض وروابط نصية وصفوف منتجات', family: 'menu', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'rows', cart: 'sticky-bar', footer: 'minimal' } },
+  // ---- Lookbook (7) ----
+  { id: 'lookbook-1', name: 'لوك بوك داكن', nameEn: 'Dark Lookbook', desc: 'هيرو داكن بملء الشاشة وكلمة علامة كبيرة', family: 'lookbook', axes: { header: 'transparent', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
+  { id: 'lookbook-2', name: 'لوك بوك هادئ', nameEn: 'Calm Lookbook', desc: 'هيرو عريض وبطاقات كبيرة وشريط سلة ثابت', family: 'lookbook', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'lookbook-3', name: 'لوك بوك المعرض', nameEn: 'Gallery Lookbook', desc: 'قائمة همبرغر وهيرو داكن ومعرض صور', family: 'lookbook', axes: { header: 'hamburger', hero: 'dark', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'lookbook-4', name: 'لوك بوك كلاسيكي', nameEn: 'Classic Lookbook', desc: 'هيرو مقسوم وشبكة ثلاثية ونشرة بريدية', family: 'lookbook', axes: { header: 'standard', hero: 'split', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'newsletter' } },
+  { id: 'lookbook-5', name: 'لوك بوك فاخر', nameEn: 'Luxe Lookbook', desc: 'هيرو عريض وشعار فقط وكلمة علامة', family: 'lookbook', axes: { header: 'logo-only', hero: 'full-bleed', categories: 'select', products: 'grid-2', cart: 'sticky-bar', footer: 'wordmark' } },
+  { id: 'lookbook-6', name: 'لوك بوك شفاف', nameEn: 'Sheer Lookbook', desc: 'هيدر شفاف وسلايدر وبطاقات كبيرة', family: 'lookbook', axes: { header: 'transparent', hero: 'slider', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'trust' } },
+  { id: 'lookbook-7', name: 'لوك بوك يومي', nameEn: 'Daily Lookbook', desc: 'بنر وبلاطات وصفوف منتجات', family: 'lookbook', axes: { header: 'minimal', hero: 'banner', categories: 'pills', products: 'rows', cart: 'header-only', footer: 'minimal' } },
+];
+
+const LAYOUT_PRESETS_BY_ID: Record<string, LayoutPreset> = Object.fromEntries(
+  LAYOUT_PRESETS.map((p) => [p.id, p]),
+);
+
+const MENU_PRESETS = LAYOUT_PRESETS.filter((p) => p.family === 'menu');
+const NON_FOOD_PRESETS = LAYOUT_PRESETS.filter((p) => p.family !== 'menu');
+
+/** Preset for a preset id, or undefined when unknown. */
+export function layoutPresetById(id: string): LayoutPreset | undefined {
+  return LAYOUT_PRESETS_BY_ID[id];
+}
+
+/** Family of a preset id; 'classic' for unknown ids. */
+export function layoutFamilyForPreset(presetId: string): StoreLayout {
+  return LAYOUT_PRESETS_BY_ID[presetId]?.family ?? 'classic';
+}
+
+/**
+ * Storefront layout PRESET id for a template id. Pure and stable: the same
+ * id always returns the same preset, in both the Studio preview
+ * (StorefrontPreview) and the real bought store (TenantLiveStore), so what
+ * Kareem sees in the Studio is exactly what the client gets.
+ * Food templates (meta.category === 'food') get one of the 7 menu-family
+ * presets; everything else spreads across the other 35 presets. The plain
+ * hash modulo covers all 42 presets across the 182 templates (verified:
+ * min 1, max 9 templates per preset, no preset uncovered).
+ */
+export function storeLayoutFor(templateId: string): string {
+  const meta = STUDIO_TEMPLATES.find((t) => t.id === templateId);
+  const h = storeLayoutHash(templateId);
+  if (meta?.category === 'food') {
+    return MENU_PRESETS[h % MENU_PRESETS.length].id;
+  }
+  return NON_FOOD_PRESETS[h % NON_FOOD_PRESETS.length].id;
+}
+
+/**
+ * Resolve the effective layout axes for a store: the preset named by
+ * config.layoutPreset when it is a known preset, otherwise the preset
+ * derived from the template id via storeLayoutFor(templateId); then the
+ * per-axis overrides in config.layoutOverrides are applied on top.
+ * This is what both renderers call (Studio preview + live store).
+ */
+export function resolveStoreLayout(config: CustomStoreConfig | null | undefined, templateId: string): LayoutAxes {
+  const preset = (config?.layoutPreset ? layoutPresetById(config.layoutPreset) : undefined)
+    ?? layoutPresetById(storeLayoutFor(templateId));
+  const base: LayoutAxes = preset?.axes ?? LAYOUT_PRESETS_BY_ID['classic-1'].axes;
+  return { ...base, ...(config?.layoutOverrides ?? {}) };
+}
+
+/** True when the config carries at least one per-axis layout override. */
+export function isCustomLayout(config: CustomStoreConfig | null | undefined): boolean {
+  return !!config?.layoutOverrides && Object.keys(config.layoutOverrides).length > 0;
+}
 
 // -------------------------------------------------------------
 // -------------------------------------------------------------
@@ -10741,7 +10897,7 @@ export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string>> = {
   'ultras-fashion': 'ألتراس (Ultras)',
   'clean-boutique': 'بوتيك أنيق (Clean Boutique)',
   'warm-basics': 'أساسيات دافئة (Warm Basics)',
-  'active-wear': 'أكتيف وير (Active Wear)',
+  'active-wear': 'فليكس (Flex)',
   'handmade-craft': 'صنعة يدوية (Handmade Craft)',
   'pet-world': 'عالم الحيوانات (Pet World)',
   'rose-beauty': 'روز بيوتي (Rose Beauty)',
@@ -10749,16 +10905,16 @@ export const TEMPLATE_NAMES_MAP: Partial<Record<TemplateId, string>> = {
   'optic-store': 'نظاراتي (Optic Store)',
   'tech-hub': 'تك هب (Tech Hub)',
   'home-atelier': 'هوم ستايل (Home Atelier)',
-  'oversized-tees': 'تيشيرتات أوفرسايز (Oversized Tees)',
-  'hoodie-store': 'هوديز (Hoodie Store)',
-  'joggers-pants': 'شروال وسويت (Joggers & Sweatpants)',
-  'cargo-pants': 'كارجو (Cargo Pants)',
-  'basic-tees': 'بيزك (Basic Tees)',
-  'youth-shirts': 'قمصان شبابي (Youth Shirts)',
-  'summer-shorts': 'شورتات صيفية (Summer Shorts)',
-  'bomber-jackets': 'بومبر (Bomber Jackets)',
-  'tracksuits': 'ترنجات (Tracksuits)',
-  'graphic-tees': 'مطبوعات (Graphic Tees)',
+  'oversized-tees': 'أوفردوز (Overdose)',
+  'hoodie-store': 'كومفي (Comfy)',
+  'joggers-pants': 'إيزي موود (Easy Mood)',
+  'cargo-pants': 'أوتلاين (Outline)',
+  'basic-tees': 'إسينشالز (Essentials)',
+  'youth-shirts': 'ميدتاون (Midtown)',
+  'summer-shorts': 'كوست (Coast)',
+  'bomber-jackets': 'أفياتور (Aviator)',
+  'tracksuits': 'سبورت كلوب (Sport Club)',
+  'graphic-tees': 'جرافيتي (Graffiti)',
   'pizza-house': 'بيتزا هاوس (Pizza House)',
   'shawarma-spot': 'شاورما سبوت (Shawarma Spot)',
   'koshari-egyptian': 'كشري مصري (Koshari)',
@@ -11226,6 +11382,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     tagline: TEMPLATE_TAGLINES_MAP[tmplId] || meta.description,
     niche: TEMPLATE_NICHES_MAP[tmplId] || 'fashion',
     templateId: meta.id,
+    layoutPreset: storeLayoutFor(tmplId),
     accentColor: meta.accentColor,
     customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `https://sketchorder.vercel.app/#/store/${tmplId}`,
     currency: 'ج.م',
