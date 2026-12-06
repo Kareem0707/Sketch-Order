@@ -366,6 +366,31 @@ html.dark p {
   color: #D4D4D8;
 }
 
+/* Bought-store surfaces carry their own colors (template scheme /
+   meta.textColor on the root). The platform dark-theme heading rules
+   above would otherwise force light text onto light store cards
+   (e.g. product names/prices on white cards). Inside a store, let
+   headings and paragraphs inherit the color their container sets —
+   the containers already carry the right color (card text, dark hero
+   white, accent panels). Headings that set their own white inline
+   (playful hero) keep it: inline styles beat this rule. */
+html.dark .tenant-store h1,
+html.dark .tenant-store h2,
+html.dark .tenant-store h3,
+html.dark .tenant-store h4,
+html.dark .tenant-store h5,
+html.dark .tenant-store h6,
+html.dark .tenant-store p,
+html.dark .store-preview h1,
+html.dark .store-preview h2,
+html.dark .store-preview h3,
+html.dark .store-preview h4,
+html.dark .store-preview h5,
+html.dark .store-preview h6,
+html.dark .store-preview p {
+  color: inherit;
+}
+
 /* Warm hand-drawn chalk graphite borders */
 html.dark .border-\[\#0F0F0F\] {
   border-color: #3F3F46 !important;

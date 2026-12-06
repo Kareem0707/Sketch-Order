@@ -447,14 +447,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   ['about', 'عن المتجر'],
  ] as const;
  // L4 market: compact card for horizontally scrolling category rows.
- const renderMarketCard = (prod: CustomProduct) => {
+ // `grow` stretches a card when its row holds only 1–2 cards, so a small
+ // catalog does not leave a single 176px card in a wide column.
+ const renderMarketCard = (prod: CustomProduct, grow = false) => {
   const discount = discountPct(prod);
   return (
    <div
     key={prod.id}
     onClick={() => openProduct(prod)}
-    className="w-44 shrink-0 bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"
-    style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+    className={grow
+     ? "flex-1 min-w-0 max-w-sm bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"
+     : "w-44 shrink-0 bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"}
+    style={liveCardBg ? { backgroundColor: liveCardBg, color: liveScheme?.textColor } : undefined}
    >
     <div className="relative aspect-square bg-slate-100 overflow-hidden">
      <img src={prod.imageUrl} alt={prod.name} className="w-full h-full object-cover" />
@@ -483,6 +487,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
       أضف إلى السلة
      </button>
     </div>
+   </div>
+  );
+ };
+ // Rows fix: a row with 1–2 cards stretches to fill the width instead of
+ // leaving a single 176px card in a wide column; rows with 3+ cards keep
+ // the horizontally scrolling identity unchanged.
+ const renderMarketRow = (prods: CustomProduct[]) => {
+  const sparse = prods.length <= 2;
+  return (
+   <div className={sparse ? "flex gap-3 pb-2" : "flex gap-3 overflow-x-auto pb-2"}>
+    {prods.map((p) => renderMarketCard(p, sparse))}
    </div>
   );
  };
@@ -765,18 +780,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <p className="font-black text-base truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
  {storeConfig.storeName}
  </p>
- <div className="hidden md:flex items-center gap-1 flex-1 justify-center">
- {storeConfig.categories.filter((c) => c !== 'الكل').slice(0, 3).map((c) => (
- <button
- key={c}
- onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className={`px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'bg-slate-950 text-white' : 'hover:bg-slate-100'}`}
- >
- {c}
- </button>
- ))}
- </div>
- <span className="flex-1 md:hidden" />
+ {/* No category chips here: the categories axis already renders the
+     single filterable category nav below the hero (tabs / pills /
+     tiles / text-links / select / list, or the EO navRow for pills).
+     The old first-3-categories chips duplicated that nav on desktop
+     (hidden md:flex) for every pill-header template, regardless of
+     the axis — and showed only 3 of the categories. Filtering stays
+     fully reachable through the axis nav. */}
+ <span className="flex-1" />
  <button
  onClick={() => { playClick(); setEoShowSearch((v) => !v); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
@@ -875,7 +886,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  )}
 
- {isHeaderStandard && isEasyOrders && (eo.navRow ?? false) && (
+ {isHeaderStandard && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
  <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-2 flex gap-2 overflow-x-auto">
  <button
  onClick={() => { playClick(); setActivePage('home'); }}
@@ -1033,36 +1044,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </nav>
  )}
 
- {/* Categories Bar — only on the pages that show the product grid */}
- {isHeaderStandard && (activePage === 'home' || activePage === 'products') && axes.categories === 'pills' && renderCategoryPills()}
  </header>
  )}
 
- {/* Pills categories nav for non-standard headers (the standard header
-     carries it inside, above). */}
- {!isHeaderStandard && (activePage === 'home' || activePage === 'products') && axes.categories === 'pills' && renderCategoryPills()}
-
- {axes.categories === 'tiles' && activePage === 'home' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
- <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
- <div className="grid grid-cols-2 gap-3 sm:gap-4">
- {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
- const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
- return (
- <button
- key={c}
- onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className="relative rounded-2xl overflow-hidden aspect-[4/3] group text-right"
- >
- {img ? <img src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : null}
- <span className="absolute inset-0 bg-black/40 flex items-end p-3">
- <span className="text-white font-black text-base">{c}</span>
- </span>
- </button>
- );
- })}
- </div>
- </section>
- )}
 
  {axes.hero === 'banner' && activePage === 'home' && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
@@ -1077,25 +1061,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </section>
  )}
- {axes.categories === 'tabs' && (activePage === 'home' || activePage === 'products') && (
- <div
- className="sticky top-0 z-20 border-b"
- style={liveCardBg ? { backgroundColor: liveCardBg } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }}
- >
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
- {storeConfig.categories.map((cat) => (
- <button
- key={cat}
- onClick={() => { playClick(); setSelectedCategory(cat); }}
- className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${selectedCategory === cat ? 'border-[var(--acc,#D9722B)] text-[var(--acc,#D9722B)]' : 'border-transparent opacity-60 hover:opacity-100'}`}
- >
- {cat}
- </button>
- ))}
- </div>
- </div>
- )}
-
  {/* Hero axis 'dark' (lookbook): full-screen dark hero on home. The
      transparent header overlays it when showOverlayHeader; the plain
      header + underline pages nav for other pages live in the header
@@ -1260,6 +1225,71 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
+ {/* Underline pages nav for header variants without their own nav
+     row (minimal / transparent / logo-only without a bottom nav).
+     The standard header carries its pill nav; hamburger uses its
+     dropdown; logo-only + bottom-nav uses the bottom tabs. */}
+ {(isHeaderMinimal || isHeaderTransparent || (isHeaderLogoOnly && axes.cart !== 'bottom-nav')) && (
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex items-center justify-center gap-6">
+ {STORE_PAGES.map(([page, label]) => (
+ <button
+ key={page}
+ onClick={() => { playClick(); setActivePage(page); }}
+ className={`text-sm font-black underline underline-offset-4 ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-70 hover:opacity-100'}`}
+ >
+ {label}
+ </button>
+ ))}
+ </div>
+ )}
+
+ {axes.categories === 'tabs' && (activePage === 'home' || activePage === 'products') && (
+ <div
+ className="sticky top-0 z-20 border-b"
+ style={liveCardBg ? { backgroundColor: liveCardBg } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }}
+ >
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
+ {storeConfig.categories.map((cat) => (
+ <button
+ key={cat}
+ onClick={() => { playClick(); setSelectedCategory(cat); }}
+ className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${selectedCategory === cat ? 'border-[var(--acc,#D9722B)] text-[var(--acc,#D9722B)]' : 'border-transparent opacity-60 hover:opacity-100'}`}
+ >
+ {cat}
+ </button>
+ ))}
+ </div>
+ </div>
+ )}
+
+ {axes.categories === 'tiles' && activePage === 'home' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+ <div className="grid grid-cols-2 gap-3 sm:gap-4">
+ {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
+ const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
+ return (
+ <button
+ key={c}
+ onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ className="relative rounded-2xl overflow-hidden aspect-[4/3] group text-right"
+ >
+ {img ? <img src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : null}
+ <span className="absolute inset-0 bg-black/40 flex items-end p-3">
+ <span className="text-white font-black text-base">{c}</span>
+ </span>
+ </button>
+ );
+ })}
+ </div>
+ </section>
+ )}
+
+ {/* Pills categories nav — one line for every header variant
+     (the old standard/non-standard pair was complementary), placed
+     after the hero like the Studio preview. Suppressed when the EO
+     navRow pills already render it (standard header + navRow template). */}
+ {(activePage === 'home' || activePage === 'products') && axes.categories === 'pills' && !(isHeaderStandard && isEasyOrders && (eo.navRow ?? false)) && renderCategoryPills()}
+
  {/* Easy-orders home sections: category tiles + countdown */}
  {activePage === 'home' && axes.categories === 'tiles' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
@@ -1329,23 +1359,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  {/* 3. PRODUCTS GRID */}
  {/* ======================================================== */}
- {/* Underline pages nav for header variants without their own nav
-     row (minimal / transparent / logo-only without a bottom nav).
-     The standard header carries its pill nav; hamburger uses its
-     dropdown; logo-only + bottom-nav uses the bottom tabs. */}
- {(isHeaderMinimal || isHeaderTransparent || (isHeaderLogoOnly && axes.cart !== 'bottom-nav')) && (
- <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex items-center justify-center gap-6">
- {STORE_PAGES.map(([page, label]) => (
- <button
- key={page}
- onClick={() => { playClick(); setActivePage(page); }}
- className={`text-sm font-black underline underline-offset-4 ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-70 hover:opacity-100'}`}
- >
- {label}
- </button>
- ))}
- </div>
- )}
  <main id="products-section" className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
  {activePage === 'about' ? (
  <div
@@ -1459,21 +1472,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'offers' ? (
  <div>
  <h3 className="font-black text-base mb-3">العروض والخصومات</h3>
- <div className="flex gap-3 overflow-x-auto pb-2">{eoVisibleProducts.map(renderMarketCard)}</div>
+ {renderMarketRow(eoVisibleProducts)}
  </div>
  ) : selectedCategory !== 'الكل' ? (
  <div>
  <h3 className="font-black text-base mb-3">{selectedCategory}</h3>
- <div className="flex gap-3 overflow-x-auto pb-2">{eoVisibleProducts.map(renderMarketCard)}</div>
+ {renderMarketRow(eoVisibleProducts)}
  </div>
  ) : (
  storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
- const rowProds = filteredProducts.filter((p) => p.category === c);
+ const rowProds = eoVisibleProducts.filter((p) => p.category === c);
  if (rowProds.length === 0) return null;
  return (
  <div key={c}>
  <h3 className="font-black text-base mb-3">{c}</h3>
- <div className="flex gap-3 overflow-x-auto pb-2">{rowProds.map(renderMarketCard)}</div>
+ {renderMarketRow(rowProds)}
  </div>
  );
  })

@@ -180,7 +180,27 @@ export type TemplateId =
   | 'cocote-ui8'
   | 'zupply-ui8'
   | 'synctra-ui8'
-  | 'ataman-ui8';
+  | 'ataman-ui8'
+  | 'codebase-dev'         // Codebase — Dev Gear (original, GitHub-style design language)
+  | 'quantum-trade'        // Quant — Trading Desk Gear (original, Binance-style)
+  | 'payflow-tech'         // PayFlow — Smart Business Tech (original, Stripe-style)
+  | 'aura-store'           // Aura — Premium Tech Accessories (original, Apple-style)
+  | 'cinehome'             // CineHome — Home Cinema Gear (original, Netflix-style)
+  | 'vinyl-store'          // Vinyl — Music & Audio (original, Spotify-style)
+  | 'all-store'            // AllStore — Everything Marketplace (original, Amazon-style)
+  | 'volt-sport'           // Volt — Sneakers & Streetwear (original, Nike-style)
+  | 'bayti-living'         // Bayti — Affordable Home Living (original, IKEA-style)
+  | 'electra-ev'           // Electra — EV & Future Tech (original, Tesla-style)
+  | 'atelier-store'        // Atelier — Editorial Fashion (original, Zara-style)
+  | 'sanaa-handmade'       // Sanaa — Handmade Crafts (original, Etsy-style)
+  | 'palette-studio'       // Palette — Creative Studio Supplies (original, Figma-style)
+  | 'daftar-paper'         // Daftar — Minimal Stationery (original, Notion-style)
+  | 'flow-dev'             // Flow — Dev Desk Gear (original, Linear-style)
+  | 'playzone-gaming'      // PlayZone — Gaming Gear (original, Discord-style)
+  | 'brick-play'           // Brick — Toys & Creative Play (original, LEGO-style)
+  | 'fastbite-food'        // FastBite — Fast Food (original, McDonald's-style)
+  | 'roast-coffee'         // Roast — Coffee & Café Goods (original, Starbucks-style)
+  | 'decora-home';         // Decora — Home Décor & Styling (original, Pinterest-style)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

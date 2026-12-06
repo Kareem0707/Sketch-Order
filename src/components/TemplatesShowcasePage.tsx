@@ -15,7 +15,7 @@ import {
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { isClothingTemplate } from './studioData';
-import { TemplateDualDeviceMockup } from './common/TemplateDualDeviceMockup';
+import { TemplateCardComposition, templateCardTheme, withAlpha } from './templateCardComposition';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
@@ -46,7 +46,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
 
-  // Category filter built from the 182 templates' OWN categories — every
+  // Category filter built from the 202 templates' OWN categories — every
   // filter button matches all templates of that category (no single-
   // template filters, no template is hidden from the list).
   // Category labels live in the locale files (categories.<id>); the Arabic
@@ -304,17 +304,26 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
           {filteredTemplates.map((tmpl) => {
             const isLiked = likedTemplateIds.includes(tmpl.id);
+            // Task 1 — the card frame wears the template's OWN accent, so the
+            // grid reads multicoloured at a glance instead of monochrome.
+            const theme = templateCardTheme(tmpl);
             return (
               <div
                 key={tmpl.id}
                 className={`rounded-3xl border-2 sm:border-3 transition-all duration-300 overflow-hidden flex flex-col justify-between group ${
-                  isDarkMode
-                    ? 'bg-[#18181B] border-zinc-700 hover:border-[#D9722B] shadow-[6px_6px_0px_#FAF8F5] hover:shadow-[6px_6px_0px_#D9722B]'
-                    : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F] hover:shadow-[-8px_8px_0px_#D9722B]'
-                } sketch-border-1 relative`}
+                  isDarkMode ? 'bg-[#18181B]' : 'bg-white'
+                } sketch-border-1 relative hover:-translate-y-1 motion-reduce:transform-none`}
+                style={{
+                  borderColor: theme.accent,
+                  boxShadow: isDarkMode
+                    ? `6px 6px 0 ${withAlpha(theme.accent, 0.35)}`
+                    : `-6px 6px 0 ${theme.accent}`,
+                }}
               >
-                {/* Dual Device Mockup: PC + Phone View (Full Realistic Website UI) */}
-                <TemplateDualDeviceMockup
+                {/* Task 2 — per-family static composition (classic / editorial /
+                    gallery / market / menu / lookbook), resolved from the
+                    template's real layout preset; desktop preview, 4:3. */}
+                <TemplateCardComposition
                   template={tmpl}
                   onPreviewClick={() => {
                     playClick();
@@ -322,12 +331,26 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   }}
                 />
 
-                {/* Card Body — minimal: name only, the desktop preview does the talking */}
+                {/* Card Body — name plate in the template's accent, with the
+                    layout-family chip so the structure is named, not just shown */}
                 <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
-                  <div className="space-y-2 text-center min-w-0">
-                    <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug truncate">
+                  <div
+                    className="flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5"
+                    style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+                  >
+                    <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug truncate min-w-0 text-center">
                       {tplName(tmpl, t)}
                     </h3>
+                    <span
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"
+                      style={{
+                        backgroundColor:
+                          theme.onAccent === '#FFFFFF' ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.14)',
+                        color: theme.onAccent,
+                      }}
+                    >
+                      {t(`layoutChooser.family.${theme.family}`)}
+                    </span>
                   </div>
 
                   {/* Stats Bar */}

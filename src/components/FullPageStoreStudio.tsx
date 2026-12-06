@@ -543,7 +543,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     <div
       dir="rtl"
       style={{ fontFamily, '--acc': config.accentColor, color: meta.textColor } as React.CSSProperties}
- className={`min-h-full ${axes.header === 'transparent' ? 'relative' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
+ className={`store-preview min-h-full ${axes.header === 'transparent' ? 'relative' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
  >
  {isEasyOrders && (eo.announcement ?? 'none') === 'marquee' && eo.marqueeText && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc)', color: eo.marqueeFg ?? '#FFFFFF' }}>
@@ -799,7 +799,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  )}
 
- {screen !== 'cart' && axes.header === 'standard' && isEasyOrders && (eo.navRow ?? false) && (
+ {screen !== 'cart' && axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
  <div className="flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
  <button
  type="button"
@@ -924,7 +924,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           wrapper; 'banner' and 'dark' render their own dedicated hero
           just below. */}
           <div className={axes.hero === 'full-bleed' ? '[&img]:h-80' : undefined}>
-          {page === 'home' && isEasyOrders && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
+          {page === 'home' && isEasyOrders && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
             <div className="px-4 pt-4 space-y-3">
               <p className="text-center text-[11px] font-bold opacity-60 leading-relaxed">
                 {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
@@ -948,7 +948,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
 
-          {page === 'home' && isEasyOrders && eoHeroSlide && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || axes.hero === 'full-bleed') && (
+          {page === 'home' && isEasyOrders && eoHeroSlide && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind !== 'collectionCard')) && (
             <div className="px-3 pt-3">
               <div className="relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
                 <img src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className="w-full aspect-[4/3] object-cover" />
@@ -1064,8 +1064,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               ) : nonEoHeroStyle === 'playful' ? (
                 <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
                   <div className="rounded-3xl p-4 text-center" style={{ backgroundColor: 'var(--acc)' }}>
-                    <h2 className="text-white text-2xl font-black leading-tight">{config.storeName}</h2>
-                    <p className="text-white/90 text-xs font-bold mt-1">{config.tagline}</p>
+                    <h2 className="text-2xl font-black leading-tight" style={{ color: '#FFFFFF' }}>{config.storeName}</h2>
+                    <p className="text-xs font-bold mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>{config.tagline}</p>
                   </div>
                   <img
                     src={config.images?.hero || meta.previewImage}
@@ -1212,7 +1212,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
 
           {/* Category tiles FIRST (categories axis 'tiles'): big 2-col image
           tiles, one per category, at the very top of the store. */}
-          {page === 'home' && axes.categories === 'tiles' && (
+          {page === 'home' && axes.categories === 'tiles' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
             <div className="px-3 pt-3">
               <div className="grid grid-cols-2 gap-3">
                 {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
@@ -1239,7 +1239,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           the chip row; text-links are underlined links; select is a plain
           <select>; list is a vertical list of rows; tiles and tabs have
           their own blocks above, so this row hides for them. */}
-          {(page === 'home' || page === 'products') && config.sections.categoriesBar && axes.categories !== 'tiles' && axes.categories !== 'tabs' && (
+          {(page === 'home' || page === 'products') && config.sections.categoriesBar && axes.categories !== 'tiles' && axes.categories !== 'tabs' && !(axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false)) && (
             axes.categories === 'text-links' ? (
               <div className="flex gap-4 overflow-x-auto px-3 py-2.5">
                 {categories.map((c) => (
@@ -1321,7 +1321,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             )
           )}
 
- {page === 'home' && (axes.categories === 'pills' || axes.categories === 'text-links') && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
+ {page === 'home' && axes.categories === 'tiles' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
  <div className="px-3 pt-3">
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : 'grid grid-cols-3 gap-2'}>
  {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
@@ -1415,9 +1415,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     return (
                       <div key={cat ?? 'offers'}>
                         <h4 className="font-black text-sm mb-1.5">{cat ?? t('studio.045')}</h4>
-                        <div className="flex gap-3 overflow-x-auto pb-1">
+                        <div className={rowProducts.length <= 2 ? "flex gap-3 pb-1" : "flex gap-3 overflow-x-auto pb-1"}>
                           {rowProducts.map((p) => (
-                            <article key={p.id} className="w-40 shrink-0 rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
+                            <article key={p.id} className={rowProducts.length <= 2 ? "flex-1 min-w-0 max-w-sm rounded-2xl border-2 border-black/15 overflow-hidden" : "w-40 shrink-0 rounded-2xl border-2 border-black/15 overflow-hidden"} style={{ backgroundColor: meta.cardBg }}>
                               <button type="button" onClick={() => onExpand(expandedId === p.id ? null : p.id)} className="block w-full text-right">
                                 <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
                                 <div className="p-2">
