@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
-import { TemplateDualDeviceMockup } from './common/TemplateDualDeviceMockup';
+import { TemplateCardComposition } from './templateCardComposition';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { playClick } from '../utils/soundEffects';
@@ -127,10 +127,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         ) : null}
 
         {/* ======================================================== */}
-        {/* 3b. TEMPLATES GRID: desktop-only preview cards, 1 per row on mobile */}
-        {/* Each card: tall full-design desktop preview + ONE small caption  */}
-        {/* line underneath (template name only). Clicking opens the Studio  */}
-        {/* WITH that template loaded.                             */}
+        {/* 3b. TEMPLATES GRID: angled collage cards (tilted desktop +
+            overlapping phone mockup), 1 per row on mobile */}
+        {/* Each card: the same dual-device collage as the templates page
+            + ONE small caption line underneath (template name only).
+            Clicking opens the Studio WITH that template loaded. */}
         {/* ======================================================== */}
         <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 sketch-shadow">
           <div className="flex items-center justify-between border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
@@ -151,8 +152,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 className="group text-right rounded-2xl border-2 border-[#0F0F0F]/15 dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 shadow-2xs"
               >
-                {/* Website preview in desktop mode only (same mockup as the templates page) */}
-                <TemplateDualDeviceMockup template={template} />
+                {/* Angled collage (desktop + phone mockup), same as the templates page.
+                    No onPreviewClick here: the wrapping button already opens the
+                    Studio, so the collage click bubbles to it exactly once. */}
+                <TemplateCardComposition template={template} />
                 <div className="px-2.5 sm:px-3 py-2 flex items-center min-w-0">
                   <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate min-w-0 flex-1 text-right group-hover:text-[#D9722B] transition-colors">
                     {tplName(template, t)}

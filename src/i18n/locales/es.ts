@@ -1390,7 +1390,7 @@ export const es: LocaleDict = {
   "showcase.006": "Me gusta",
   "showcase.007": "TEMPLATES SHOWCASE • 185 plantillas listas",
   "showcase.008": "Ten tu sitio ahora",
-  "showcase.009": "Galería de plantillas listas, 100 % completas en front-end y back-end",
+  "showcase.009": "100 % listas • front-end + back-end",
   "showcase.010": "Catálogo de plantillas de tiendas en línea",
   "showcase.011": "Exclusivas y diseñadas para la venta inmediata",
   "showcase.012": "Cada plantilla aquí no es solo una captura de pantalla o un diseño inicial; es un sistema web real y completo, listo con sus productos reales, carrito de compras, integración con WhatsApp y un panel de control de comerciante independiente que le entregas a tu cliente para que empiece a vender en menos de 15 minutos.",

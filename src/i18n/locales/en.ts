@@ -117,7 +117,7 @@ export const en: LocaleDict = {
   "showcase.006": "Like",
   "showcase.007": "TEMPLATES SHOWCASE • 185 ready templates",
   "showcase.008": "Own your site now",
-  "showcase.009": "Showcase of ready templates, 100% complete front-end and back-end",
+  "showcase.009": "100% ready • front-end + back-end",
   "showcase.010": "E-commerce store templates catalog",
   "showcase.011": "Exclusive and designed for instant selling",
   "showcase.012": "Every template here is not just a screenshot or a draft design; it's a complete, real web system ready with its real products, shopping cart, WhatsApp integration, and an independent merchant control panel you hand to your customer so they start selling in under 15 minutes!",

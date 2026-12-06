@@ -198,14 +198,16 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
           } sketch-border-2 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6`}
         >
-          {/* Tape decoration */}
-          <div className="absolute -top-3 left-10 w-28 h-7 bg-amber-100 dark:bg-[#262626] border border-[#0F0F0F]/30 -rotate-3 text-[9px] font-mono font-bold flex items-center justify-center opacity-85 shadow-xs">
+          {/* Tape decoration — sits only 6px proud of the card top
+              (-top-1.5): at -top-3 the card's overflow-hidden clipped the
+              top of the 9px glyphs, so the tape text read cut off. */}
+          <div className="absolute -top-1.5 left-10 w-28 h-7 bg-amber-100 dark:bg-[#262626] border border-[#0F0F0F]/30 -rotate-3 text-[9px] font-mono font-bold flex items-center justify-center opacity-85 shadow-xs">
             SKETCH ORDER • 2026
           </div>
 
           {/* Right Text Content */}
           <div className="space-y-3 z-10 max-w-2xl text-right">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#D9722B]/10 text-[#D9722B] border border-[#D9722B]/30">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#D9722B]/10 text-[#D9722B] border border-[#D9722B]/30 whitespace-nowrap">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{t('showcase.009')}</span>
             </div>

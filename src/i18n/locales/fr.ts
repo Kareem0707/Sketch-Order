@@ -1390,7 +1390,7 @@ export const fr: LocaleDict = {
   "showcase.006": "J’aime",
   "showcase.007": "TEMPLATES SHOWCASE • 185 modèles prêts",
   "showcase.008": "Possédez votre site maintenant",
-  "showcase.009": "Galerie de modèles prêts, 100 % complets front-end et back-end",
+  "showcase.009": "100 % prêts • front-end + back-end",
   "showcase.010": "Catalogue de modèles de boutiques en ligne",
   "showcase.011": "Exclusifs et conçus pour la vente immédiate",
   "showcase.012": "Chaque modèle ici n’est pas une simple capture d’écran ou une ébauche ; c’est un vrai système web complet, prêt avec ses vrais produits, un panier, une intégration WhatsApp et un panneau de contrôle marchand indépendant que vous remettez à votre client pour qu’il commence à vendre en moins de 15 minutes !",

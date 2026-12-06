@@ -1390,7 +1390,7 @@ export const de: LocaleDict = {
   "showcase.006": "Like",
   "showcase.007": "TEMPLATES SHOWCASE • 185 fertige Vorlagen",
   "showcase.008": "Besitzen Sie jetzt Ihre Website",
-  "showcase.009": "Galerie fertiger Vorlagen, 100 % komplett im Front-End und Back-End",
+  "showcase.009": "100 % fertig • Front- + Back-End",
   "showcase.010": "Katalog von E-Commerce-Shop-Vorlagen",
   "showcase.011": "Exklusiv und für den sofortigen Verkauf gestaltet",
   "showcase.012": "Jede Vorlage hier ist nicht nur ein Screenshot oder ein Entwurf; es ist ein komplettes, echtes Websystem, fertig mit seinen echten Produkten, Warenkorb, WhatsApp-Anbindung und einem unabhängigen Händler-Dashboard, das Sie Ihrem Kunden übergeben, damit er in unter 15 Minuten zu verkaufen beginnt!",

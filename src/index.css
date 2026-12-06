@@ -15,6 +15,17 @@
     color: var(--ink);
   }
 
+  /* Phone stability (2026-12-06): the page must never shift or scroll
+     sideways at phone widths. `overflow-x: clip` on html + body stops any
+     page-level horizontal movement; unlike `hidden` it does not break
+     sticky positioning (the Studio's sticky top bar and sticky preview
+     column keep working). Real overflow sources are fixed at their own
+     elements too — this is the backstop, not the fix. Desktop behaviour
+     is unchanged (nothing overflows horizontally there). */
+  html, body {
+    overflow-x: clip;
+  }
+
   /* Page direction follows <html dir>, set by the i18n provider (rtl for
      Arabic, ltr for en/fr/de/es). A hardcoded direction here would
      override the dir attribute and force RTL even in Latin languages —
@@ -770,6 +781,15 @@ html body {
 .reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.5s ease, transform 0.5s ease; }
 .reveal.is-visible { opacity: 1; transform: none; }
 
+/* Studio editing preview: NEVER hide content behind the reveal (2026-12-06).
+   The merchant must see every edit immediately — a .reveal node that never
+   gets observed (e.g. after a layout/color/font change) used to sit at
+   opacity 0 until a full refresh, i.e. a blank preview. This override
+   (higher specificity than .reveal, and it must stay after it) keeps the
+   editing preview always visible; the fullscreen live preview
+   (idPrefix="live") and the customer storefront keep the fade-in. */
+.studio-no-reveal .reveal { opacity: 1; transform: none; }
+
 /* Ken Burns hero: slow zoom on hero images in both renderers. */
 .store-hero img { animation: kenburns 16s ease-in-out infinite alternate; }
 @keyframes kenburns {
@@ -834,17 +854,6 @@ html body {
    ========================================================================== */
 .template-collage-desktop { transform: rotate(-2.5deg); transition: transform 0.4s ease; }
 .template-collage-phone { transform: rotate(2deg); transition: transform 0.4s ease; }
-/* Phone-frame inner scaler (Task 2 fix, 2026-12-06): the 390px phone
-   composition is shrunk with the `transform` property — NOT Tailwind's
-   standalone `scale` property, which the old `scale-[0.338]` used — so the
-   scaled box paints the same in every browser. 132px -> 0.338, 150px at
-   sm (40rem, Tailwind default) -> 0.385. The 390x823 inner box matches
-   the 9/19 frame at both scales (823 x 0.338 = 278.2 vs 278.7 frame;
-   823 x 0.385 = 316.9 vs 316.7 frame). */
-.template-collage-phone-inner { transform: scale(0.338); transform-origin: top left; }
-@media (min-width: 40rem) {
-  .template-collage-phone-inner { transform: scale(0.385); }
-}
 .template-collage:hover .template-collage-desktop { transform: rotate(0deg) translateY(-2px); }
 .template-collage:hover .template-collage-phone { transform: rotate(0deg) translateY(-2px); }
 

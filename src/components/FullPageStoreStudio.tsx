@@ -533,9 +533,12 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const variantCls = sectionVariantClasses(rawAxes);
   // Scroll-reveal inside the preview frame (Task 7b): .reveal descendants
   // fade/slide in as they enter view; re-observed when the screen,
-  // category or catalog changes.
+  // category, catalog or layout variant changes. The variant signature
+  // (variantTick) MUST be a dep: a layout/color/font change swaps in new
+  // .reveal nodes, and without it they are never observed and stay at
+  // opacity 0 until a full refresh (blank preview after any edit).
   const previewRootRef = useRef<HTMLDivElement>(null);
-  useRevealOnScroll(previewRootRef, [screen, selectedCategory, config.products?.length]);
+  useRevealOnScroll(previewRootRef, [screen, selectedCategory, config.products?.length, variantTick]);
   const presetId =
     config.layoutPreset && layoutPresetById(config.layoutPreset)
       ? config.layoutPreset
@@ -648,13 +651,23 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     document.getElementById(`${idPrefix}-products`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // No key={variantTick} remount here on purpose (2026-12-06): layout /
+  // color / font edits must update the preview IN PLACE. The old remount
+  // tore the whole preview down on every variant change (0.35s crossfade
+  // + fresh .reveal nodes that were never observed = blank flash and a
+  // preview that only came back after a refresh). Interactive state
+  // (cart, screen, category, expanded product) lives in the parent and
+  // is passed as props, so nothing is lost by keeping the root mounted.
+  // In the editing preview (idPrefix="studio") .reveal content is never
+  // hidden at all (studio-no-reveal in index.css) — the merchant must see
+  // every edit immediately; the fade-in stays for the fullscreen live
+  // preview (idPrefix="live") and the customer storefront.
   return (
     <div
-      key={variantTick}
       ref={previewRootRef}
       dir="rtl"
       style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), color: meta.textColor } as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
  >
  {isEasyOrders && (eo.announcement ?? 'none') === 'marquee' && eo.marqueeText && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
@@ -1055,8 +1068,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           wrapper; 'banner' and 'dark' render their own dedicated hero
           just below. */}
           <div className={axes.hero === 'full-bleed' ? '[&img]:h-80' : undefined}>
+          {/* Transparent header sits ABSOLUTE over the hero on the home page,
+              so the hero's first line (eo.heroLine) needs to start below it —
+              otherwise the white store name prints over the tagline (Sitra:
+              "Sitra" over "Modest, beautiful, yours."). Other headers are
+              in-flow bars, so only the transparent one gets the extra pad. */}
           {page === 'home' && isEasyOrders && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
-            <div className="px-4 pt-4 space-y-3">
+            <div className={`px-4 space-y-3 ${axes.header === 'transparent' ? 'pt-16' : 'pt-4'}`}>
               <p dir="ltr" className="text-center text-[11px] font-bold opacity-85 leading-relaxed">
                 {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
               </p>
@@ -3114,8 +3132,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       width and the controls panel drops below it. Other modes keep the
       side-by-side layout (preview + 380px sticky panel). */}
       <main className={`mx-auto max-w-7xl px-3 sm:px-4 py-4 flex flex-col gap-4 items-start ${viewportMode === 'desktop' ? 'lg:flex-col' : 'lg:flex-row'}`}>
-        {/* Preview — first on mobile */}
-        <div ref={previewColRef} className="order-1 lg:order-2 flex-1 min-w-0 w-full">
+        {/* Preview — first on mobile. Below lg it sticks to the top of the
+            viewport (under the Studio top bar) so the merchant always sees
+            the result while scrolling the controls; the frame is capped at
+            ~50vh on small screens so preview + controls share the screen,
+            and the storefront still scrolls inside its own frame. Desktop
+            (lg+) is unchanged: side-by-side with the sticky panel. */}
+        <div ref={previewColRef} className="order-1 lg:order-2 flex-1 min-w-0 w-full max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:bg-[#FAF8F5] max-lg:dark:bg-[#111111] max-lg:pb-2 max-lg:border-b-2 max-lg:border-black/10">
           <div className="flex items-center justify-between mb-1 px-1">
             <p className="text-xs font-black">{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
@@ -3125,8 +3148,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           {/* The frame is sized to its SCALED width (deviceWidth × scale)
           inside a centred wrapper, so it never clips on one side: the
           layout width matches the visual width, and a 390px phone frame
-          scrolls sideways instead of shrinking on a narrower column. */}
-          <div className="w-full overflow-x-auto relative" style={{ height: previewFrameHeight * previewScale }}>
+          scrolls sideways instead of shrinking on a narrower column.
+          Below lg the wrapper is capped at ~50vh (see the sticky preview
+          column above) — the storefront keeps scrolling inside the frame,
+          so nothing is cut off, it just shares the screen with the
+          controls. */}
+          <div className="w-full overflow-x-auto max-lg:overflow-y-hidden max-lg:max-h-[50vh] relative" style={{ height: previewFrameHeight * previewScale }}>
             <div className="mx-auto" style={{ width: deviceWidth * previewScale, height: previewFrameHeight * previewScale }}>
               <div
                 className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"

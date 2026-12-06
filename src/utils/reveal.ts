@@ -3,6 +3,15 @@
 // on opacity/transform, staggered via inline transition-delay). Falls back
 // to showing everything when IntersectionObserver is unavailable, so
 // content is never stuck hidden.
+//
+// Safety net (2026-12-06): after ~1.2s every `.reveal` descendant is
+// revealed even if the observer never fired for it. This matters because
+// the observer only watches the nodes present when the effect runs —
+// after an edit that swaps in new nodes without the effect re-running
+// (e.g. a variant/layout change), those nodes would otherwise sit at
+// opacity 0 forever and the preview would look blank until a full page
+// refresh. The observer still drives the normal fade-in for nodes that
+// enter the viewport before the timer fires.
 import { useEffect, type RefObject } from 'react';
 
 export function useRevealOnScroll(
@@ -31,7 +40,11 @@ export function useRevealOnScroll(
       { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
     );
     root.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    const safetyTimer = window.setTimeout(revealAll, 1200);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(safetyTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }
