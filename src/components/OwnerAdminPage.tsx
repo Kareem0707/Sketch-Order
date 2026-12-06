@@ -483,7 +483,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  storeConfig: {
  storeName: order.brandName,
  tagline: templateMeta.description || t('admin.015'),
- niche: 'fashion',
+ // The Studio draft's niche travels too — the old hardcoded
+ // 'fashion' broke clothing detection (size guide, etc.) for every
+ // non-fashion store.
+ niche: order.customStoreConfig?.niche ?? 'fashion',
  templateId: order.templateId,
  // The bought plan travels inside store_config too (no schema migration)
  // so the merchant portal can gate its tabs from it.
@@ -499,7 +502,23 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // resolveStoreLayout.
  layoutPreset: order.customStoreConfig?.layoutPreset,
  layoutOverrides: order.customStoreConfig?.layoutOverrides,
- accentColor: templateMeta.accentColor,
+ // The Studio font the client picked travels the same way — stamp
+ // it in so the live store uses it instead of the template font.
+ fontFamily: order.customStoreConfig?.fontFamily,
+ // The owner's size-guide table (B11) travels the same way — stamp
+ // it in so the live store shows the merchant's table, not the
+ // template default. Absent -> the live store falls back to the
+ // template guide / shared default (see effectiveSizeGuide).
+ sizeGuide: order.customStoreConfig?.sizeGuide,
+ // The limited-offer countdown target travels the same way; absent
+ // -> no countdown on the live store.
+ offerEndsAt: order.customStoreConfig?.offerEndsAt,
+ // The button-sounds toggle (Task 7) travels the same way — stamp it
+ // in so the live store respects the merchant's choice (default on).
+ soundsEnabled: order.customStoreConfig?.soundsEnabled,
+ // The Studio accent (custom colour pick) travels; absent -> the
+ // template's own accent.
+ accentColor: order.customStoreConfig?.accentColor ?? templateMeta.accentColor,
  customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
  currency: t('pricing.008'),
  whatsappNumber: order.whatsappNumber,
@@ -514,8 +533,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  instantWhatsappCart: true,
  analyticsDashboard: true,
  },
- categories: cats,
- products: prods,
+ categories: order.customStoreConfig?.categories?.length
+ ? order.customStoreConfig.categories
+ : cats,
+ // The Studio draft's products travel (B6): they carry the colours /
+ // sizes the merchant set in the Studio. The old code rebuilt from
+ // template defaults here and silently dropped every Studio product
+ // edit. Empty draft -> template defaults, never an empty store.
+ products: order.customStoreConfig?.products?.length
+ ? order.customStoreConfig.products
+ : prods,
  },
  };
 

@@ -11,6 +11,7 @@
 // website orders, ORD-XXXX for tenant orders) are NOT uuids, so they are
 // stored in the `display_id` column while `id` stays the uuid primary key.
 import { supabase, isSupabaseConfigured } from './supabase';
+import { sendNewOrderEmailToOwner } from './emailNotifications';
 import type {
   ClientOrderRequest,
   TenantStoreAccount,
@@ -706,6 +707,15 @@ export async function submitTenantOrder(
   order: TenantCustomerOrder,
   store: TenantStoreAccount | null,
 ): Promise<SaveResult> {
+  // B7 — notify the store owner by email AFTER the order is saved.
+  // Fire-and-forget: sendNewOrderEmailToOwner never throws, and a failed
+  // email must never break the order. Only fires when the store (and its
+  // owner_email) is known — with store null there is nobody to email.
+  const notifyOwner = () => {
+    if (!store?.ownerEmail) return;
+    void sendNewOrderEmailToOwner(order, store);
+  };
+
   const saveLocal = () => {
     const current = readLocalTenantOrders(order.tenantSubdomain);
     writeLocalTenantOrders(order.tenantSubdomain, [order, ...current]);
@@ -722,6 +732,7 @@ export async function submitTenantOrder(
 
   if (!isSupabaseConfigured || !supabase) {
     saveLocal();
+    notifyOwner();
     return { savedTo: 'local' };
   }
 
@@ -737,6 +748,9 @@ export async function submitTenantOrder(
       .insert(tenantCustomerOrderToRow(order));
     if (error) throw error;
     orderInserted = true;
+    // The order row is saved — notify the owner now, even if the
+    // counter bump below fails (the order itself is safe).
+    notifyOwner();
     if (store) {
       // The sales counters bump through the SECURITY DEFINER function
       // `increment_store_counters` (see supabase/schema.sql): anon may
@@ -756,7 +770,11 @@ export async function submitTenantOrder(
     return { savedTo: 'supabase' };
   } catch (err) {
     console.error('Supabase tenant order failed, falling back to localStorage:', err);
-    if (!orderInserted) saveLocal();
+    if (!orderInserted) {
+      saveLocal();
+      // The order was saved locally — the owner still gets notified.
+      notifyOwner();
+    }
     return {
       // The order row is safe in Supabase even when only the counter
       // bump failed — report that, so no caller duplicates it locally.

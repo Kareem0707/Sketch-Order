@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { isClothingTemplate } from './studioData';
+import { TEMPLATE_NICHES_MAP } from './studioData';
+import { STORE_CATEGORIES, storeNicheForTemplate, StoreCategoryIcon } from './storeCategories';
 import { TemplateCardComposition, templateCardTheme, withAlpha } from './templateCardComposition';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
@@ -46,39 +47,42 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
 
-  // Category filter built from the 202 templates' OWN categories — every
-  // filter button matches all templates of that category (no single-
-  // template filters, no template is hidden from the list).
-  // Category labels live in the locale files (categories.<id>); the Arabic
-  // map below is only the fallback when a key is missing.
-  const CATEGORY_LABELS: Record<string, string> = {
-    fashion: 'ملابس وأزياء',
-    clothing: 'ملابس',
-    electronics: 'إلكترونيات',
-    food: 'طعام ومشروبات',
-    beauty: 'تجميل وعطور',
-    home: 'أثاث وديكور',
-    kids: 'أطفال وألعاب',
-    sports: 'رياضة ولياقة',
-    general: 'متاجر متنوعة',
+  // Category filter built from the 20 store niches (Task 5): every template
+  // resolves to exactly one niche via storeNicheForTemplate() (legacy niche
+  // map -> curated overrides -> meta category -> id heuristics). Only
+  // non-empty niches get a chip; each chip shows the category's hand-drawn
+  // icon next to its name, plus its template count. Labels live in the
+  // locale files (categories.<niche>); the Arabic names in storeCategories
+  // are the fallback.
+  const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): string =>
+    storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id);
+
+  // B3 — showcase display names are ENGLISH ONLY, preferably ONE WORD.
+  // nameEn looks like "Maskan — Modern Furniture" or "Kids Toys & Games
+  // Store": take the distinctive head (before the em dash) and join its
+  // words, so "Zeal Taste" becomes "ZealTaste" and "Wix Events Live"
+  // becomes "WixEventsLive". The Arabic meta names stay in the data (and
+  // in search matching below) — only the displayed card name changes.
+  const showcaseDisplayName = (tmpl: (typeof STUDIO_TEMPLATES)[number]): string => {
+    const head = (tmpl.nameEn || '').split('—')[0].trim();
+    const joined = head
+      .split(/[\s&]+/)
+      .filter(Boolean)
+      .join('');
+    return joined || tmpl.id;
   };
-  const categoryLabel = (cat: string): string => {
-    const v = t(`categories.${cat}`);
-    return v === `categories.${cat}` ? CATEGORY_LABELS[cat] || cat : v;
-  };
-  // One general "ملابس" (Clothing) group: every fashion template plus
-  // apparel filed under another category (active-wear). The remaining
-  // categories keep their own chips; 'fashion' has no chip of its own.
-  const clothingCount = STUDIO_TEMPLATES.filter(isClothingTemplate).length;
+  const nicheCounts = new Map<string, number>();
+  for (const tmpl of STUDIO_TEMPLATES) {
+    const n = nicheOf(tmpl);
+    nicheCounts.set(n, (nicheCounts.get(n) ?? 0) + 1);
+  }
   const categories = [
-    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }) },
-    { id: 'clothing', label: `${categoryLabel('clothing')} (${clothingCount})` },
-    ...Array.from(new Set(STUDIO_TEMPLATES.map((t) => t.category)))
-      .filter((cat) => cat !== 'fashion')
-      .map((cat) => ({
-        id: cat,
-        label: categoryLabel(cat),
-      })),
+    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }), niche: null as string | null },
+    ...STORE_CATEGORIES.filter((c) => (nicheCounts.get(c.id) ?? 0) > 0).map((c) => ({
+      id: c.id,
+      label: `${t(`categories.${c.id}`)} (${nicheCounts.get(c.id) ?? 0})`,
+      niche: c.id as string | null,
+    })),
   ];
 
   const handleToggleLike = (id: string, e: React.MouseEvent) => {
@@ -93,10 +97,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
     const matchesCategory =
-      selectedCategoryFilter === 'all'
-        || (selectedCategoryFilter === 'clothing'
-          ? isClothingTemplate(tmpl)
-          : tmpl.category === selectedCategoryFilter);
+      selectedCategoryFilter === 'all' || nicheOf(tmpl) === selectedCategoryFilter;
     const matchesSearch =
       searchQuery === '' ||
       tplName(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -197,7 +198,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       {/* ======================================================== */}
       {/* 2. SKETCH HERO BANNER (Unified with Mascot & Campaign) */}
       {/* ======================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-4">
+      <section className="site-reveal max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-4">
         <div
           className={`relative p-6 sm:p-8 rounded-3xl border-2 sm:border-3 ${
             isDarkMode
@@ -280,7 +281,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     playPaperFlip();
                     setSelectedCategoryFilter(cat.id);
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 flex items-center gap-1.5 ${
                     isSelected
                       ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-white dark:text-slate-950 dark:border-white shadow-[-3px_3px_0px_#D9722B]'
                       : isDarkMode
@@ -289,6 +290,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   } sketch-border-tag active:scale-95`}
                   style={{ transform: `rotate(${(idx % 3) - 1}deg)` }}
                 >
+                  {cat.niche && <StoreCategoryIcon niche={cat.niche as never} className="w-4 h-4 shrink-0" />}
                   {cat.label}
                 </button>
               );
@@ -302,7 +304,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       {/* ======================================================== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
-          {filteredTemplates.map((tmpl) => {
+          {filteredTemplates.map((tmpl, idx) => {
             const isLiked = likedTemplateIds.includes(tmpl.id);
             // Task 1 — the card frame wears the template's OWN accent, so the
             // grid reads multicoloured at a glance instead of monochrome.
@@ -310,10 +312,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             return (
               <div
                 key={tmpl.id}
-                className={`rounded-3xl border-2 sm:border-3 transition-all duration-300 overflow-hidden flex flex-col justify-between group ${
+                className={`site-reveal rounded-3xl border-2 sm:border-3 transition-all duration-300 overflow-hidden flex flex-col justify-between group ${
                   isDarkMode ? 'bg-[#18181B]' : 'bg-white'
                 } sketch-border-1 relative hover:-translate-y-1 motion-reduce:transform-none`}
                 style={{
+                  animationDelay: `${Math.min(idx, 12) * 60}ms`,
                   borderColor: theme.accent,
                   boxShadow: isDarkMode
                     ? `6px 6px 0 ${withAlpha(theme.accent, 0.35)}`
@@ -338,8 +341,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     className="flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5"
                     style={{ backgroundColor: theme.accent, color: theme.onAccent }}
                   >
-                    <h3 className="text-lg sm:text-2xl font-black font-heading leading-snug truncate min-w-0 text-center">
-                      {tplName(tmpl, t)}
+                    <h3 dir="ltr" className="text-lg sm:text-2xl font-black font-heading leading-snug truncate min-w-0 text-center">
+                      {showcaseDisplayName(tmpl)}
                     </h3>
                     <span
                       className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"
@@ -377,7 +380,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                         playClick();
                         onSelectTemplateToStudio(tmpl.id);
                       }}
-                      className="w-full py-3 px-4 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
+                      className="w-full py-3 px-4 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
                     >
                       <Rocket className="w-4 h-4" />
                       <span>{t('showcase.018')}</span>

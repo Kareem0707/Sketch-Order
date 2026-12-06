@@ -25,7 +25,16 @@ export type ColorSchemeId =
   | 'neon-tech'
   | 'pastel-soft'
   | 'bold'
-  | 'luxury';
+  | 'luxury'
+  | 'forest'
+  | 'sunset'
+  | 'ocean'
+  | 'royal-purple'
+  | 'rose-gold'
+  | 'ink-paper'
+  | 'mint'
+  | 'teal-tech'
+  | 'crimson';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -106,6 +115,96 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#12100C',
     cardBg: '#1C1917',
     textColor: '#F5F0E6',
+  },
+  {
+    id: 'forest',
+    name: 'غابة',
+    hint: 'أخضر غامق هادئ بلمسة طبيعية',
+    dark: true,
+    accent: '#15803D',
+    bgPage: '#052E16',
+    cardBg: '#14532D',
+    textColor: '#F0FDF4',
+  },
+  {
+    id: 'sunset',
+    name: 'غروب',
+    hint: 'وردي دافئ بلون الغروب',
+    dark: false,
+    accent: '#BE185D',
+    bgPage: '#FFF1F2',
+    cardBg: '#FFFFFF',
+    textColor: '#4C0519',
+  },
+  {
+    id: 'ocean',
+    name: 'محيط',
+    hint: 'أزرق عميق بلمسة بحرية',
+    dark: true,
+    accent: '#0369A1',
+    bgPage: '#082F49',
+    cardBg: '#0C4A6E',
+    textColor: '#F0F9FF',
+  },
+  {
+    id: 'royal-purple',
+    name: 'ملكي بنفسجي',
+    hint: 'بنفسجي ملكي فاخر',
+    dark: true,
+    accent: '#7C3AED',
+    bgPage: '#1E1B4B',
+    cardBg: '#2E1065',
+    textColor: '#F5F3FF',
+  },
+  {
+    id: 'rose-gold',
+    name: 'ذهبي وردي',
+    hint: 'وردي ذهبي ناعم وراقٍ',
+    dark: false,
+    accent: '#9C4A5A',
+    bgPage: '#FDF2F4',
+    cardBg: '#FFFFFF',
+    textColor: '#3F1D24',
+  },
+  {
+    id: 'ink-paper',
+    name: 'حبر وورق',
+    hint: 'ورق دافئ بحبر أسود كلاسيكي',
+    dark: false,
+    accent: '#1A1A1A',
+    bgPage: '#F5F1E8',
+    cardBg: '#FFFFFF',
+    textColor: '#1A1A1A',
+  },
+  {
+    id: 'mint',
+    name: 'نعناعي',
+    hint: 'أخضر نعناعي منعش وخفيف',
+    dark: false,
+    accent: '#059669',
+    bgPage: '#ECFDF5',
+    cardBg: '#FFFFFF',
+    textColor: '#022C22',
+  },
+  {
+    id: 'teal-tech',
+    name: 'تيل تقني',
+    hint: 'إلكترونيات بلون تركوازي عميق',
+    dark: true,
+    accent: '#0D9488',
+    bgPage: '#042F2E',
+    cardBg: '#134E4A',
+    textColor: '#F0FDFA',
+  },
+  {
+    id: 'crimson',
+    name: 'قرمزي',
+    hint: 'أحمر قرمزي عميق وجريء',
+    dark: true,
+    accent: '#B91C1C',
+    bgPage: '#1C0A0A',
+    cardBg: '#450A0A',
+    textColor: '#FEF2F2',
   },
 ];
 

@@ -690,3 +690,157 @@ html body {
   from { transform: translateX(0); }
   to { transform: translateX(50%); }
 }
+
+/* ==========================================================================
+   SECTION VARIANTS (Task 2, 2026-12-06)
+   The Studio offers 10 choices per section. The 42 presets use only the
+   ORIGINAL axis values; the extra values arrive as root classes
+   `sv-<axis>-<value>` (see sectionVariants.ts) on the preview root /
+   live-store root. The sections carry `.store-header` / `.store-hero` /
+   `.store-categories` / `.store-products` / `.store-cart` / `.store-footer`
+   hooks (added in both renderers). All rules here are visual only
+   (color, radius, spacing, transform, opacity) — no layout thrash, and
+   every feature stays reachable in every variant.
+   ========================================================================== */
+
+/* --- Header variants --- */
+.sv-header-centered .store-header { justify-content: center; text-align: center; }
+.sv-header-split-nav .store-header { border-bottom: 3px solid var(--acc, #D9722B); }
+.sv-header-dark-bar .store-header { background-color: #111827 !important; color: #F9FAFB !important; }
+.sv-header-compact .store-header { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+.sv-header-announcement .store-header { border-bottom: 3px solid var(--acc, #D9722B); }
+
+/* --- Hero variants --- */
+.sv-hero-minimal-text .store-hero { padding-top: 1rem; padding-bottom: 1rem; }
+.sv-hero-countdown .store-hero { outline: 2px dashed var(--acc, #D9722B); outline-offset: -6px; }
+.sv-hero-split-reverse .store-hero { flex-direction: row-reverse; }
+.sv-hero-gradient .store-hero { background-image: linear-gradient(135deg, var(--acc, #D9722B), transparent 75%); }
+
+/* --- Categories variants --- */
+.sv-categories-circles .store-categories { justify-content: center; }
+.sv-categories-circles .store-categories button { border-radius: 9999px; border-width: 2px; padding-left: 1rem; padding-right: 1rem; }
+.sv-categories-chips-outline .store-categories button { border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.sv-categories-scroll-cards .store-categories > div { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+.sv-categories-scroll-cards .store-categories > div > * { flex-shrink: 0; scroll-snap-align: start; }
+.sv-categories-vertical .store-categories { border-inline-start: 3px solid var(--acc, #D9722B); padding-inline-start: 0.75rem; }
+
+/* --- Products variants --- */
+@media (min-width: 768px) {
+  .sv-products-grid-4 .store-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sv-products-masonry .store-products { columns: 3; }
+}
+.sv-products-masonry .store-products { columns: 2; column-gap: 0.75rem; }
+.sv-products-masonry .store-products > * { break-inside: avoid; margin-bottom: 0.75rem; }
+.sv-products-carousel .store-products { display: flex; overflow-x: auto; gap: 1rem; scroll-snap-type: x mandatory; }
+.sv-products-carousel .store-products > * { flex: 0 0 85%; scroll-snap-align: start; }
+.sv-products-compact-rows .store-products > * + * { margin-top: 0.35rem !important; }
+
+/* --- Cart variants --- */
+.sv-cart-floating-pill .store-cart-fab { width: auto; height: auto; border-radius: 9999px; padding: 0.6rem 1.1rem; }
+.sv-cart-mini-bar .store-cart { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+.sv-cart-checkout-bar .store-cart { border-top: 3px solid var(--acc, #D9722B); }
+.sv-cart-center-fab .store-cart-fab { left: 50%; right: auto; margin-left: -1.75rem; }
+
+/* --- Footer variants --- */
+.sv-footer-links-columns .store-footer { border-top: 3px solid var(--acc, #D9722B); }
+.sv-footer-dark .store-footer { background-color: #111827 !important; color: #F9FAFB !important; }
+
+/* ==========================================================================
+   STICKY STUDIO PANEL (Task 3, 2026-12-06)
+   The panel gets lg:sticky + its own internal scroll from the JSX. The
+   global stylesheet hides every scrollbar, so this override re-shows a
+   thin visible one on the panel only, so the merchant can see it scrolls
+   and reach the orange "جاهز تنشر متجرك؟" button.
+   ========================================================================== */
+.studio-panel-scroll { scrollbar-width: thin !important; scrollbar-color: rgba(0, 0, 0, 0.35) transparent !important; }
+.studio-panel-scroll::-webkit-scrollbar { display: block !important; width: 8px; }
+.studio-panel-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.3); border-radius: 8px; }
+.studio-panel-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   ANIMATIONS + MOTION (Task 7, 2026-12-06)
+   Transform/opacity only. Everything below is disabled under
+   prefers-reduced-motion.
+   ========================================================================== */
+
+/* Scroll-reveal (storefront products / hero / sections + main site).
+   Elements start hidden and get `.is-visible` from the IntersectionObserver
+   hook (useScrollReveal in utils/reveal.ts). */
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.reveal.is-visible { opacity: 1; transform: none; }
+
+/* Ken Burns hero: slow zoom on hero images in both renderers. */
+.store-hero img { animation: kenburns 16s ease-in-out infinite alternate; }
+@keyframes kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+/* 3D tilt on product cards (desktop hover only). */
+.effect-tilt { transition: transform 0.3s ease; }
+@media (hover: hover) {
+  .effect-tilt:hover { transform: perspective(700px) rotateX(3deg) rotateY(-3deg) translateY(-2px); }
+}
+
+/* Pulsing discount badge — only while a countdown/offer is live
+   (the class is added conditionally in both renderers). */
+.discount-pulse { animation: badge-pulse 1.4s ease-in-out infinite; }
+@keyframes badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+/* Sticky buy bar slide-in (replayed on each add-to-cart via key change)
+   and a one-shot shake. */
+.slide-up-in { animation: slide-up-cart 0.35s ease both; }
+@keyframes slide-up-cart {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.shake-once { animation: shake-x 0.4s ease; }
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Button press feedback in the storefront (scale + slight dim). */
+.store-preview button:active, .tenant-store button:active { transform: scale(0.96); }
+.store-preview button, .tenant-store button { transition: transform 0.12s ease, scale 0.12s ease; }
+
+/* Variant switch crossfade: the preview root remounts on a variant change
+   (keyed by the variant signature in the Studio) and fades in. */
+.store-preview-swap { animation: variant-swap 0.35s ease; }
+@keyframes variant-swap {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* Main-site entrance: hero + sections + template cards (staggered via
+   inline animation-delay on the cards). Fill mode is `backwards` (not
+   `both`) so the finished animation does not override hover transforms
+   on the cards. */
+.site-reveal { animation: site-fade-up 0.6s ease backwards; }
+@keyframes site-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   TEMPLATE CARD ANGLED COLLAGE (Task 6 clarification, 2026-12-06)
+   Tilted desktop frame + overlapping phone frame on an accent-tinted
+   background. Hover straightens the desktop slightly (transform only).
+   ========================================================================== */
+.template-collage-desktop { transform: rotate(-2.5deg); transition: transform 0.4s ease; }
+.template-collage-phone { transform: rotate(2deg); transition: transform 0.4s ease; }
+.template-collage:hover .template-collage-desktop { transform: rotate(0deg) translateY(-2px); }
+.template-collage:hover .template-collage-phone { transform: rotate(0deg) translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .store-hero img, .discount-pulse, .slide-up-in, .shake-once,
+  .store-preview-swap, .site-reveal { animation: none; }
+  .effect-tilt, .template-collage-desktop, .template-collage-phone,
+  .store-preview button, .tenant-store button { transition: none; }
+  .template-collage-desktop, .template-collage-phone { transform: none; }
+}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Minus } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
+import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { playPencilScratch } from '../utils/soundEffects';
 import { useLanguage, type TFunction } from '../i18n';
 
@@ -8,6 +9,9 @@ interface FaqItem {
  question: string;
  answer: string;
  doodleTip: string;
+ // B10 — the payment-methods answer renders the two payment logos
+ // (InstaPay + Vodafone Cash) under its text.
+ isPayment?: boolean;
 }
 
 const getFaqs = (t: TFunction): FaqItem[] => [
@@ -20,6 +24,7 @@ const getFaqs = (t: TFunction): FaqItem[] => [
  question: t('faq.q2'),
  answer: t('faq.a2'),
  doodleTip: t('faq.tip2'),
+ isPayment: true,
  },
  {
  question: t('faq.q3'),
@@ -98,6 +103,19 @@ export const FaqSection: React.FC = () => {
  <p className="text-sm sm:text-base font-bold text-[#0F0F0F]/85 dark:text-slate-300 leading-relaxed">
  {faq.answer}
  </p>
+
+ {faq.isPayment && (
+ <div className="flex flex-wrap items-center gap-2 pt-1">
+ <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-xs font-black text-[#0F0F0F] dark:text-white">
+ <InstaPayLogo className="w-5 h-5 shrink-0" />
+ <span dir="ltr">InstaPay</span>
+ </span>
+ <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-xs font-black text-[#0F0F0F] dark:text-white">
+ <VodafoneCashLogo className="w-5 h-5 shrink-0" />
+ <span dir="ltr">Vodafone Cash</span>
+ </span>
+ </div>
+ )}
 
  <div className="p-2 border border-dashed border-[#0F0F0F] dark:border-zinc-400/40 dark:border-[#D9722B]/40 bg-[#FAF9F6] dark:bg-[#D9722B]/10 sketch-border-tag text-xs font-bold text-[#0F0F0F] dark:text-zinc-300">
  {faq.doodleTip}

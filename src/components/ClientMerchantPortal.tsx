@@ -33,7 +33,9 @@ import type {
  CustomProduct,
  LiveDnsCheckResult,
  GoogleUserProfile,
+ SizeGuide,
 } from '../types';
+import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
@@ -51,7 +53,7 @@ import {
  isVercelConfigured,
  getVercelCliAddCommand,
 } from '../services/vercelDomainService';
-import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
+import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP, STUDIO_TEMPLATES, SizeGuideEditor } from './FullPageStoreStudio';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   loadTenantStore as loadTenantStoreFromDb,
@@ -224,6 +226,34 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [formSoldCount, setFormSoldCount] = useState<string>('');
  const [formError, setFormError] = useState<string>('');
  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+
+ // Size guide (B11) — clothing stores only. Draft edits stay local
+ // until the merchant saves, so there is no Supabase write per keystroke.
+ const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
+ const [sgDraft, setSgDraft] = useState<SizeGuide | null>(null);
+ const openSizeGuideEditor = () => {
+ if (!currentStore) return;
+ playClick();
+ const templateGuide = STUDIO_TEMPLATES.find((t) => t.id === currentStore.templateId)?.eo?.sizeGuide;
+ setSgDraft(
+ effectiveSizeGuide(currentStore.storeConfig.sizeGuide, templateGuide, currentStore.storeConfig.niche)
+ ?? DEFAULT_SIZE_GUIDE,
+ );
+ setIsSizeGuideOpen(true);
+ };
+ const handleSaveSizeGuide = () => {
+ if (!currentStore || !activeSubdomain || !sgDraft) return;
+ playClick();
+ const updatedStore: TenantStoreAccount = {
+ ...currentStore,
+ storeConfig: { ...currentStore.storeConfig, sizeGuide: sgDraft },
+ };
+ setCurrentStore(updatedStore);
+ const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
+ void persistStores(updatedStores);
+ setIsSizeGuideOpen(false);
+ setSgDraft(null);
+ };
  const [copiedActualDomain, setCopiedActualDomain] = useState<boolean>(false);
  const [isEditDomainModalOpen, setIsEditDomainModalOpen] = useState<boolean>(false);
 
@@ -1773,6 +1803,65 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* ======================================================== */}
  {activeTab === 'products' && (
  <div className="space-y-4 animate-fadeIn">
+ {/* Size guide (B11) — clothing stores only. The merchant edits
+ every cell; saving writes storeConfig.sizeGuide, which the live
+ storefront shows in the product detail. */}
+ {currentStore && isClothingNiche(currentStore.storeConfig.niche) && (
+ <div
+ className={`p-5 rounded-2xl border-2 ${
+ isDarkMode
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[3px_3px_0px_#262626]'
+ : 'bg-white border-[#0F0F0F] shadow-[3px_3px_0px_#0F0F0F]'
+ } sketch-border-1 space-y-3`}
+ >
+ <div className="flex flex-wrap items-center justify-between gap-3">
+ <div>
+ <h3 className="font-heading font-black text-base">دليل المقاسات</h3>
+ <p className="text-xs opacity-70 mt-0.5">
+ جدول المقاسات اللي بيشوفه العميل في صفحة المنتج — عدّل أي خلية واحفظ.
+ {currentStore.storeConfig.sizeGuide
+ ? ` (محفوظ: ${currentStore.storeConfig.sizeGuide.rows.length} مقاسات)`
+ : ' (معروض حالياً الجدول الافتراضي)'}
+ </p>
+ </div>
+ <button
+ onClick={() => {
+ if (isSizeGuideOpen) {
+ setIsSizeGuideOpen(false);
+ setSgDraft(null);
+ } else {
+ openSizeGuideEditor();
+ }
+ }}
+ className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
+ >
+ {isSizeGuideOpen ? 'إغلاق' : 'تعديل الجدول'}
+ </button>
+ </div>
+ {isSizeGuideOpen && sgDraft && (
+ <div className="space-y-3">
+ <SizeGuideEditor guide={sgDraft} onChange={setSgDraft} />
+ <div className="flex gap-2">
+ <button
+ onClick={handleSaveSizeGuide}
+ className="flex-1 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
+ >
+ حفظ دليل المقاسات
+ </button>
+ <button
+ onClick={() => {
+ setIsSizeGuideOpen(false);
+ setSgDraft(null);
+ }}
+ className="px-4 py-2.5 rounded-xl border-2 border-inherit/30 font-black text-xs"
+ >
+ إلغاء
+ </button>
+ </div>
+ </div>
+ )}
+ </div>
+ )}
  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
  {currentStore.storeConfig.products.map((prod) => (
  <div

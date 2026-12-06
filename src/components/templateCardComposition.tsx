@@ -189,7 +189,8 @@ const ProductMiniCard: React.FC<{
 );
 
 // ---------------------------------------------------------------------------
-// The 6 family compositions (static markup, aspect-[4/3] desktop preview)
+// The 6 family compositions (static markup; rendered inside the angled
+// desktop frame at 16/10 and again scaled inside the phone frame)
 // ---------------------------------------------------------------------------
 
 /** classic — dots chrome + hero banner on top + 2-col product grid below. */
@@ -528,7 +529,19 @@ const LookbookBody: React.FC<BodyProps> = ({ theme }) => {
 };
 
 // ---------------------------------------------------------------------------
-// Public component: the desktop preview area of a showcase card
+// Public component: the angled dual-device collage of a showcase card
+// (Task 6 clarification, 2026-12-06).
+//
+// Like the Easy Orders cards: a desktop preview tilted at a slight angle
+// with a phone mockup overlapping it, on the template's own accent-tinted
+// background (not EO's pale green). The desktop frame shows the family's
+// real composition at 16/10; the phone frame shows the SAME composition
+// scaled down (390px inner width, scale ~0.34) so both formats are legible
+// and recognisably the same store. The phone render is the same static
+// composition scaled — not a separate responsive render (a true 390px
+// StorefrontPreview per card would be far too heavy for 214 cards).
+// All 6 families render in both frames; menu/lookbook need no special
+// case (their list / full-bleed bodies scale down cleanly).
 // ---------------------------------------------------------------------------
 
 interface TemplateCardCompositionProps {
@@ -542,20 +555,47 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template);
+  const body = (
+    <>
+      {theme.family === 'classic' && <ClassicBody theme={theme} t={t} />}
+      {theme.family === 'editorial' && <EditorialBody theme={theme} t={t} />}
+      {theme.family === 'gallery' && <GalleryBody theme={theme} t={t} />}
+      {theme.family === 'market' && <MarketBody theme={theme} t={t} />}
+      {theme.family === 'menu' && <MenuBody theme={theme} t={t} />}
+      {theme.family === 'lookbook' && <LookbookBody theme={theme} t={t} />}
+    </>
+  );
   return (
     <div
       onClick={onPreviewClick}
-      className="relative aspect-[4/3] w-full cursor-pointer overflow-hidden select-none"
-      style={{ backgroundColor: theme.bgPage, color: theme.textColor }}
+      className="template-collage relative w-full cursor-pointer select-none overflow-hidden px-4 pt-5 pb-16 sm:pb-20"
+      style={{ backgroundColor: withAlpha(theme.accent, 0.1), color: theme.textColor }}
     >
-      {/* Subtle hover lift only; transform/opacity only, disabled for reduced motion. */}
-      <div className="absolute inset-0 flex flex-col transition-transform duration-300 group-hover:scale-[1.015] motion-reduce:transform-none motion-reduce:transition-none">
-        {theme.family === 'classic' && <ClassicBody theme={theme} t={t} />}
-        {theme.family === 'editorial' && <EditorialBody theme={theme} t={t} />}
-        {theme.family === 'gallery' && <GalleryBody theme={theme} t={t} />}
-        {theme.family === 'market' && <MarketBody theme={theme} t={t} />}
-        {theme.family === 'menu' && <MenuBody theme={theme} t={t} />}
-        {theme.family === 'lookbook' && <LookbookBody theme={theme} t={t} />}
+      {/* Free badge on the preview (the template ships free with the package). */}
+      <span
+        className="absolute top-2 right-3 z-20 rounded-full px-2.5 py-1 text-[10px] font-black shadow"
+        style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+      >
+        {t('showcase.023')}
+      </span>
+      {/* Desktop frame, tilted at a slight angle. */}
+      <div className="template-collage-desktop relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-xl">
+        <div className="absolute inset-0 flex flex-col">{body}</div>
+      </div>
+      {/* Phone frame overlapping the desktop's bottom-left corner. The inner
+          composition is 390px wide and scaled to the frame width
+          (132px -> 0.338, 150px at sm -> 0.385); the frame's 9/19 aspect
+          matches the 390x823 inner box at both scales. */}
+      <div
+        className="template-collage-phone absolute bottom-3 left-4 z-10 w-[132px] overflow-hidden rounded-[1.4rem] border-[3px] border-black/80 bg-white shadow-2xl sm:w-[150px]"
+        style={{ aspectRatio: '9 / 19' }}
+      >
+        <div
+          className="flex origin-top-left scale-[0.338] flex-col sm:scale-[0.385]"
+          style={{ width: 390, height: 823 }}
+        >
+          {body}
+        </div>
       </div>
     </div>
   );

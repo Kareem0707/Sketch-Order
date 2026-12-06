@@ -33,6 +33,7 @@ import {
 import { isVercelConfigured, addDomainToVercel } from '../services/vercelDomainService';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { submitWebsiteOrder } from '../lib/storePersistence';
+import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 import { useLanguage, type TFunction } from '../i18n';
@@ -90,8 +91,13 @@ const getPlanInfo = (t: TFunction) => ({
  },
 });
 
-// InstaPay only — Kareem's business number, given explicitly on 2026-11-29.
+// Payment numbers — given explicitly by Kareem (InstaPay 2026-11-29,
+// Vodafone Cash 2026-12-06; the Vodafone Cash number is the same as his
+// WhatsApp number). These are the ONLY payment methods: InstaPay +
+// Vodafone Cash (this supersedes the old "InstaPay only" rule).
+const INSTAPAY_NUMBER = '01116610361';
 const INSTAPAY_LINK = 'https://www.instapay.eg/';
+const VODAFONE_CASH_NUMBER = '01090678070';
 // Receipt preview only in browser, max 2MB. Do NOT persist large base64 in localStorage; upload to storage in Phase 2.
 const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -272,7 +278,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [submitWarning, setSubmitWarning] = useState<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  const [generatedOrderId, setGeneratedOrderId] = useState<string>('');
- const [copiedField, setCopiedField] = useState<'instapay' | null>(null);
+ const [copiedField, setCopiedField] = useState<'instapay' | 'vodafone_cash' | null>(null);
+ const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'instapay' | 'vodafone_cash'>('instapay');
  const [stepErrors, setStepErrors] = useState<{ [key: string]: string }>({});
 
  useEffect(() => {
@@ -325,7 +332,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  : formData.storeName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'mybrand';
 
  // Copy helper with feedback
- const handleCopyText = (text: string, type: 'instapay') => {
+ const handleCopyText = (text: string, type: 'instapay' | 'vodafone_cash') => {
+ setSelectedPaymentMethod(type); // Copying a number picks that payment method.
  navigator.clipboard.writeText(text);
  playCashSound();
  setCopiedField(type);
@@ -433,7 +441,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  amount: currentPlan.price,
  templateId: initialStoreConfig ? initialStoreConfig.templateId : 'kaira-fashion',
  templateName: initialStoreConfig ? initialStoreConfig.storeName : t('order.044'),
- paymentMethod: 'instapay', // InstaPay only
+ paymentMethod: selectedPaymentMethod, // The method the client actually picked (row tap or number copy).
  receiptImageUrl: receiptBase64 || undefined, // Preview + local-fallback copy. In Supabase mode the file is uploaded to Storage and only its path is stored.
     receiptImageName: receiptFileName || undefined,
     receiptUploadedAt: new Date().toISOString(),
@@ -1062,12 +1070,18 @@ ${t('order.155')}`;
        </div>
 
  
- {/* Payment Methods */}
+ {/* Payment Methods — InstaPay + Vodafone Cash, each with its logo */}
  <div>
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">{t('order.096')}</label>
- <div className="w-full p-3 text-sm font-black border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-emerald-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between">
- <span>{t('order.097')}</span>
- <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{t('order.098')}</span>
+ <div className="space-y-2">
+ <button type="button" onClick={() => setSelectedPaymentMethod('instapay')} aria-pressed={selectedPaymentMethod === 'instapay'} className={`w-full p-3 text-sm font-black border-2 sketch-border-2 bg-emerald-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between gap-2 cursor-pointer ${selectedPaymentMethod === 'instapay' ? 'border-emerald-600 ring-2 ring-emerald-600 dark:border-emerald-500 dark:ring-emerald-500' : 'border-[#0F0F0F] dark:border-[#333333]'}`}>
+ <span className="flex items-center gap-2 min-w-0"><InstaPayLogo className="w-6 h-6 shrink-0" /><span className="truncate">{t('order.097')}</span></span>
+ <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">{t('order.098')}</span>
+ </button>
+ <button type="button" onClick={() => setSelectedPaymentMethod('vodafone_cash')} aria-pressed={selectedPaymentMethod === 'vodafone_cash'} className={`w-full p-3 text-sm font-black border-2 sketch-border-2 bg-red-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between gap-2 cursor-pointer ${selectedPaymentMethod === 'vodafone_cash' ? 'border-red-600 ring-2 ring-red-600 dark:border-red-500 dark:ring-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'}`}>
+ <span className="flex items-center gap-2 min-w-0"><VodafoneCashLogo className="w-6 h-6 shrink-0" /><span className="truncate">{t('order.163')}</span></span>
+ <span className="text-[11px] font-bold text-red-600 dark:text-red-400 shrink-0">{t('order.164')}</span>
+ </button>
  </div>
  </div>
 
@@ -1077,16 +1091,19 @@ ${t('order.155')}`;
 
  {/* InstaPay Copy Row */}
  <div className="flex items-center justify-between p-2.5 bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F]/30 dark:border-[#333333] rounded-xl">
- <div className="text-right">
+ <div className="text-right flex items-center gap-2 min-w-0">
+ <InstaPayLogo className="w-6 h-6 shrink-0" />
+ <div className="min-w-0">
  <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{t('order.100')}</div>
- <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]">
- 01116610361
+ <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
+ {INSTAPAY_NUMBER}
+ </div>
  </div>
  </div>
 
  <button
  type="button"
- onClick={() => handleCopyText('01116610361', 'instapay')}
+ onClick={() => handleCopyText(INSTAPAY_NUMBER, 'instapay')}
  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
  copiedField === 'instapay'
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white'
@@ -1094,6 +1111,41 @@ ${t('order.155')}`;
  }`}
  >
  {copiedField === 'instapay' ? (
+ <>
+ <Check className="w-3.5 h-3.5" />
+ <span>{t('order.101')}</span>
+ </>
+ ) : (
+ <>
+ <Copy className="w-3.5 h-3.5" />
+ <span>{t('order.102')}</span>
+ </>
+ )}
+ </button>
+ </div>
+
+ {/* Vodafone Cash Copy Row */}
+ <div className="flex items-center justify-between p-2.5 bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F]/30 dark:border-[#333333] rounded-xl">
+ <div className="text-right flex items-center gap-2 min-w-0">
+ <VodafoneCashLogo className="w-6 h-6 shrink-0" />
+ <div className="min-w-0">
+ <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{t('order.165')}</div>
+ <div className="font-mono font-black text-sm text-[#E60000] dark:text-[#FF5C5C]" dir="ltr">
+ {VODAFONE_CASH_NUMBER}
+ </div>
+ </div>
+ </div>
+
+ <button
+ type="button"
+ onClick={() => handleCopyText(VODAFONE_CASH_NUMBER, 'vodafone_cash')}
+ className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all shrink-0 ${
+ copiedField === 'vodafone_cash'
+ ? 'bg-[#E60000] text-white'
+ : 'bg-zinc-100 dark:bg-zinc-800/60 text-[#E60000] dark:text-[#FF5C5C] border border-zinc-200 dark:border-[#E60000] hover:bg-zinc-200 dark:hover:bg-zinc-700'
+ }`}
+ >
+ {copiedField === 'vodafone_cash' ? (
  <>
  <Check className="w-3.5 h-3.5" />
  <span>{t('order.101')}</span>

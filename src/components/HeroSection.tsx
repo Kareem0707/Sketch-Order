@@ -37,7 +37,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Templates grid: show the first 6, "show more" reveals all 182 templates.
+  // Templates grid: show the first 6, "show more" reveals all 202 templates.
   const [showAllTemplates, setShowAllTemplates] = React.useState(false);
   const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
 
@@ -48,7 +48,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         {/* 1. HERO BANNER: HEADLINE & ACTION BUTTONS               */}
         {/* ======================================================== */}
-        <div className="relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] sketch-stripes p-5 sm:p-7 overflow-hidden sketch-shadow">
+        <div className="site-reveal relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] sketch-stripes p-5 sm:p-7 overflow-hidden sketch-shadow">
           <div className="absolute inset-0 bg-white/85 dark:bg-[#111111]/90 pointer-events-none"></div>
 
           <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
@@ -195,7 +195,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">182</div>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{STUDIO_TEMPLATES.length}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">

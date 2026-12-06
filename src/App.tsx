@@ -122,7 +122,13 @@ export const App: React.FC = () => {
       }
 
       // 2. Merchant Portal Route: #/portal or #/portal/:subdomain or ?portal=:subdomain
-      if (cleanHash.startsWith('#/portal') || params.has('portal')) {
+      // A bare ?portal= param routes to the portal ONLY when no explicit hash
+      // view is present. A stuck ?portal=kaira in the URL used to hijack
+      // every hash navigation (#/studio, #/templates, #secret-admin, #/ …)
+      // because this check ran before checks 3–5. Approval-email links
+      // (?portal=<sub> with an empty hash) still reach the portal.
+      const hasExplicitHashView = cleanHash !== '' && cleanHash !== '#';
+      if (cleanHash.startsWith('#/portal') || (params.has('portal') && !hasExplicitHashView)) {
         let portalSub: string | null = null;
         if (cleanHash.startsWith('#/portal/')) {
           portalSub = rawHash.slice(9).split('/')[0].split('?')[0].trim();
@@ -175,7 +181,9 @@ export const App: React.FC = () => {
       }
 
       // If empty hash or #home on root, stay or return to home if not in modal
-      if (cleanHash === '' || cleanHash === '#' || cleanHash === '#home') {
+      // (#/ counts as the home hash too, so a stuck ?portal= can't strand
+      // the user on the portal when they navigate to #/.)
+      if (cleanHash === '' || cleanHash === '#' || cleanHash === '#/' || cleanHash === '#home') {
         // Only reset if currently showing a routed full-page view
         setViewMode((current) => {
           if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'owner_admin') {

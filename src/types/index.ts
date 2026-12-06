@@ -53,10 +53,11 @@ export type TemplateId =
   | 'basic-tees'
   | 'youth-shirts'
   | 'summer-shorts'
+  | 'swim-store'         // Mawj — Swimwear (Sketch Order original)
+  | 'beachwear-store'    // Shati — Beachwear (Sketch Order original)
   | 'bomber-jackets'
   | 'tracksuits'
   | 'graphic-tees'
-  | 'pizza-house'
   | 'shawarma-spot'
   | 'koshari-egyptian'
   | 'sushi-asian'
@@ -200,7 +201,19 @@ export type TemplateId =
   | 'brick-play'           // Brick — Toys & Creative Play (original, LEGO-style)
   | 'fastbite-food'        // FastBite — Fast Food (original, McDonald's-style)
   | 'roast-coffee'         // Roast — Coffee & Café Goods (original, Starbucks-style)
-  | 'decora-home';         // Decora — Home Décor & Styling (original, Pinterest-style)
+  | 'decora-home'          // Decora — Home Décor & Styling (original, Pinterest-style)
+  | 'maskan-furniture'     // Maskan — Modern Furniture (original, PUZZLE MEBEL-style design language)
+  | 'darb-bikes'           // Darb — Mountain Bikes & Trail Gear (original, ROCKSHIFT-style design language)
+  | 'sitra-modest'         // Sitra — Modest Fashion (original)
+  | 'zaman-watches'        // Zaman — Luxury Watches (original)
+  | 'sukkar-desserts'      // Sukkar — Dessert Bar (original)
+  | 'nabta-plants'         // Nabta — Plant Shop (original)
+  | 'naseem-perfume'       // Naseem — Fragrance House (original)
+  | 'leabti-kids'          // Leabti — Kids Toys & Play (original)
+  | 'naqa-skincare'        // Naqa — Clean Skincare (original)
+  | 'mazag-tea'            // Mazag — Tea House (original)
+  | 'nabd-streetwear'      // Nabd — Streetwear (original)
+  | 'ward-blooms';         // Ward — Flower Studio (original)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -240,6 +253,70 @@ export interface StoreTemplate {
   heroStyle?: string;
 }
 
+// ---------------------------------------------------------------------------
+// SIZE GUIDE — the store owner's editable size table (B11). One guide per
+// store (storeConfig.sizeGuide); it overrides the template's own guide
+// (eo.sizeGuide in studioData.ts) when set. Shape mirrors
+// EasyOrdersSizeGuide (columns + rows) so a template guide can be used
+// as-is wherever a SizeGuide is expected; `note` is the owner-editable
+// footnote line. Defined here (not imported from studioData.ts) because
+// studioData.ts imports its types from this file.
+// ---------------------------------------------------------------------------
+
+export interface SizeGuide {
+  columns: string[];
+  rows: { size: string; values: string[] }[];
+  note?: string;
+}
+
+/** Sensible default table, pre-filled for clothing stores so the guide is
+ *  never empty. Measurements in cm (chest / waist / length / shoulder). */
+export const DEFAULT_SIZE_GUIDE: SizeGuide = {
+  columns: ['المقاس', 'صدر', 'خصر', 'طول', 'كتف'],
+  rows: [
+    { size: 'S', values: ['48', '40', '66', '42'] },
+    { size: 'M', values: ['51', '43', '68', '44'] },
+    { size: 'L', values: ['54', '46', '70', '46'] },
+    { size: 'XL', values: ['57', '49', '72', '48'] },
+    { size: '2XL', values: ['60', '52', '74', '50'] },
+  ],
+  note: 'كل المقاسات بالسنتيمتر.',
+};
+
+/** Niches whose stores sell wearable garments (editor is offered). */
+export const CLOTHING_NICHES: ReadonlyArray<CustomStoreConfig['niche']> = [
+  'fashion',
+  'sneakers',
+  'streetwear',
+  'shoes',
+  'denim',
+  'modest',
+  'kids',
+];
+
+/** True for garment-selling niches (the size-guide editor is offered). */
+export const isClothingNiche = (niche: CustomStoreConfig['niche']): boolean =>
+  (CLOTHING_NICHES as ReadonlyArray<string>).includes(niche);
+
+/**
+ * The guide a storefront shows: the owner's stored guide wins, then the
+ * template's own guide, then the shared default — but only for the
+ * pure-clothing niches. 'kids' is deliberately NOT auto-defaulted: the
+ * niche also covers toy stores (toystore, leabti-kids), so a kids store
+ * shows a guide only when its template carries one or the merchant
+ * fills one in.
+ */
+export const effectiveSizeGuide = (
+  storeGuide: SizeGuide | undefined,
+  templateGuide: SizeGuide | undefined,
+  niche: CustomStoreConfig['niche'],
+): SizeGuide | undefined =>
+  storeGuide ??
+  templateGuide ??
+  (niche === 'fashion' || niche === 'sneakers' || niche === 'streetwear' || niche === 'shoes' || niche === 'denim' || niche === 'modest'
+    ? DEFAULT_SIZE_GUIDE
+    : undefined);
+
 export interface CustomProduct {
   id: string;
   name: string;
@@ -278,17 +355,17 @@ export interface StoreSectionToggle {
 // ---------------------------------------------------------------------------
 
 /** Header structure. */
-export type HeaderAxis = 'standard' | 'minimal' | 'transparent' | 'logo-only' | 'hamburger';
+export type HeaderAxis = 'standard' | 'minimal' | 'transparent' | 'logo-only' | 'hamburger' | 'centered' | 'split-nav' | 'dark-bar' | 'compact' | 'announcement';
 /** Hero structure. 'none' = no hero, products first. */
-export type HeroAxis = 'slider' | 'banner' | 'full-bleed' | 'split' | 'dark' | 'none';
+export type HeroAxis = 'slider' | 'banner' | 'full-bleed' | 'split' | 'dark' | 'none' | 'minimal-text' | 'countdown' | 'split-reverse' | 'gradient';
 /** Category navigation structure. */
-export type CategoriesAxis = 'pills' | 'text-links' | 'tiles' | 'tabs' | 'select' | 'list';
+export type CategoriesAxis = 'pills' | 'text-links' | 'tiles' | 'tabs' | 'select' | 'list' | 'circles' | 'chips-outline' | 'scroll-cards' | 'vertical';
 /** Product listing structure. */
-export type ProductsAxis = 'grid-2' | 'grid-3' | 'large-cards' | 'rows' | 'menu-list' | 'gallery';
+export type ProductsAxis = 'grid-2' | 'grid-3' | 'large-cards' | 'rows' | 'menu-list' | 'gallery' | 'grid-4' | 'carousel' | 'compact-rows' | 'masonry';
 /** Cart placement. */
-export type CartAxis = 'sticky-bar' | 'floating' | 'bottom-nav' | 'header-only';
+export type CartAxis = 'sticky-bar' | 'floating' | 'bottom-nav' | 'header-only' | 'floating-pill' | 'mini-bar' | 'checkout-bar' | 'top-bar' | 'drawer' | 'center-fab';
 /** Footer structure. */
-export type FooterAxis = 'newsletter' | 'trust' | 'minimal' | 'wordmark';
+export type FooterAxis = 'newsletter' | 'trust' | 'minimal' | 'wordmark' | 'links-columns' | 'social' | 'payment' | 'big-cta' | 'contact' | 'dark';
 
 /** The six structural axes that fully describe a storefront layout. */
 export interface LayoutAxes {
@@ -303,7 +380,7 @@ export interface LayoutAxes {
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
-  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes' | 'perfume' | 'plants' | 'bakery' | 'skincare' | 'skate' | 'bikes' | 'tea' | 'fixtures' | 'denim';
+  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes' | 'perfume' | 'plants' | 'bakery' | 'skincare' | 'skate' | 'bikes' | 'tea' | 'fixtures' | 'denim' | 'home-kitchen' | 'fitness' | 'jewelry' | 'general' | 'digital' | 'tools' | 'automotive' | 'toys';
   templateId: TemplateId;
   themeId?: StoreThemeId;
   accentColor: string;
@@ -312,6 +389,19 @@ export interface CustomStoreConfig {
   // live store renders with the same tone (TenantLiveStore resolves it).
   // Absent -> the template's own colours (today's behavior).
   colorSchemeId?: string;
+  // The Studio font the merchant picked (a CSS font-family string from
+  // FullPageStoreStudio FONT_FAMILIES, e.g. "'Almarai', 'Cairo', sans-serif").
+  // Stamped into the config when the merchant picks a font, so it travels
+  // Studio -> order -> approval -> live store (TenantLiveStore prefers it
+  // over the template's own fontFamily). Absent -> the template's font.
+  fontFamily?: string;
+  /** The owner's editable size-guide table (B11). Travels Studio ->
+   *  order -> approval -> live store exactly like fontFamily. Absent ->
+   *  the template's own guide (eo.sizeGuide), else the shared default
+   *  for clothing niches (see effectiveSizeGuide). */
+  sizeGuide?: SizeGuide;
+  /** Button sounds on/off (Task 7). Merchant-controlled in the Studio; default true when absent. */
+  soundsEnabled?: boolean;
   // Limited-offer countdown target (ISO date). Set by the template default
   // (5 days ahead) when the template's eo.countdown is on; the merchant
   // can change it in the Studio. Absent -> no countdown shown.
@@ -423,7 +513,7 @@ export interface ClientOrderRequest {
   amount: number | string;
   templateId: TemplateId;
   templateName: string;
-  paymentMethod: 'instapay'; // InstaPay only — Kareem, 2026-11-29. No Vodafone Cash, no card.
+  paymentMethod: 'instapay' | 'vodafone_cash'; // InstaPay + Vodafone Cash — Kareem, 2026-12-06. No card.
   transactionRef?: string;
   receiptImageUrl?: string; // Transfer receipt image reference (max 2MB preview; upload to storage in Phase 2)
   receiptImageName?: string;
