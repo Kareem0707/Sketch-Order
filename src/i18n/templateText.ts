@@ -1,4 +1,5 @@
 import type { TFunction } from './index';
+import { templateDisplayName } from '../components/studioData';
 
 /**
  * Localized display strings for template catalog entries.
@@ -6,6 +7,15 @@ import type { TFunction } from './index';
  * missing from the active locale (and from ar), the Arabic value is used.
  * Client store content (storeName, store tagline, products) is NOT touched
  * here — only the catalog's own name / description / badge / tagline.
+ *
+ * #12 (2026-12-06) — template NAMES are the exception: they are English
+ * only, ONE word, no parentheses, in EVERY locale (see
+ * templateDisplayName in studioData.ts). tplName therefore ignores the
+ * locale `templates.<id>.name` keys (they stay in the locale files as
+ * dormant data so key counts stay in parity across locales — 1,116 keys
+ * each — and Arabic names survive only as hidden search keywords via
+ * meta.name, matched explicitly by the showcase search). Never render
+ * meta.name or a locale name key as a template name.
  */
 function pick(t: TFunction, key: string, fallback: string): string {
   const v = t(key);
@@ -15,13 +25,19 @@ function pick(t: TFunction, key: string, fallback: string): string {
 export interface TemplateMetaLike {
   id: string;
   name: string;
+  nameEn?: string;
   description: string;
   categoryBadge: string;
   tagline?: string;
 }
 
-export const tplName = (meta: TemplateMetaLike, t: TFunction): string =>
-  pick(t, `templates.${meta.id}.name`, meta.name);
+/** #12: the displayed template name is ALWAYS the one-word English
+ *  display name from nameEn — in every locale, never the Arabic
+ *  meta.name and never the locale `templates.<id>.name` key. The id
+ *  fallback only fires for a meta without nameEn (no catalog template
+ *  lacks one); it stays English-only rather than falling back to Arabic. */
+export const tplName = (meta: TemplateMetaLike, _t: TFunction): string =>
+  meta.nameEn ? templateDisplayName(meta.nameEn) : meta.id;
 
 export const tplDescription = (meta: TemplateMetaLike, t: TFunction): string =>
   pick(t, `templates.${meta.id}.description`, meta.description);

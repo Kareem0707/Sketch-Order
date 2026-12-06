@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { TEMPLATE_NICHES_MAP } from './studioData';
+import { TEMPLATE_NICHES_MAP, templateDisplayName } from './studioData';
 import { STORE_CATEGORIES, storeNicheForTemplate, StoreCategoryIcon } from './storeCategories';
 import { TemplateCardComposition, templateCardTheme, withAlpha } from './templateCardComposition';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
@@ -57,20 +57,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): string =>
     storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id);
 
-  // B3 — showcase display names are ENGLISH ONLY, preferably ONE WORD.
-  // nameEn looks like "Maskan — Modern Furniture" or "Kids Toys & Games
-  // Store": take the distinctive head (before the em dash) and join its
-  // words, so "Zeal Taste" becomes "ZealTaste" and "Wix Events Live"
-  // becomes "WixEventsLive". The Arabic meta names stay in the data (and
-  // in search matching below) — only the displayed card name changes.
-  const showcaseDisplayName = (tmpl: (typeof STUDIO_TEMPLATES)[number]): string => {
-    const head = (tmpl.nameEn || '').split('—')[0].trim();
-    const joined = head
-      .split(/[\s&]+/)
-      .filter(Boolean)
-      .join('');
-    return joined || tmpl.id;
-  };
+  // #12 — card names are the shared one-word English display name
+  // (templateDisplayName, from nameEn). The Arabic meta.name stays in
+  // the data and in search matching below — only the displayed name
+  // changed. (The old local showcaseDisplayName helper did the same
+  // derivation; it was removed so all three name sites share one.)
   const nicheCounts = new Map<string, number>();
   for (const tmpl of STUDIO_TEMPLATES) {
     const n = nicheOf(tmpl);
@@ -101,6 +92,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     const matchesSearch =
       searchQuery === '' ||
       tplName(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tmpl.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tmpl.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tplDescription(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
       tplBadge(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase());
@@ -342,7 +334,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     style={{ backgroundColor: theme.accent, color: theme.onAccent }}
                   >
                     <h3 dir="ltr" className="text-lg sm:text-2xl font-black font-heading leading-snug truncate min-w-0 text-center">
-                      {showcaseDisplayName(tmpl)}
+                      {templateDisplayName(tmpl.nameEn)}
                     </h3>
                     <span
                       className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"

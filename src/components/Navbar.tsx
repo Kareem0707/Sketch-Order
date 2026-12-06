@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Volume2,
-  VolumeX,
   ShoppingBag,
   Menu,
   X,
@@ -17,15 +15,22 @@ import {
   ChevronDown,
   LayoutDashboard,
   Globe,
+  LogOut,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
-import { playClick, playPencilScratch, setSoundEnabled, getSoundEnabled } from '../utils/soundEffects';
-import { isDeviceAdminAuthenticated } from './SecretAdminGateModal';
+import { playClick } from '../utils/soundEffects';
+import { isDeviceAdminAuthenticated, AUTHORIZED_OWNER_EMAIL } from './SecretAdminGateModal';
 import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
-import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
+import {
+  ClientGoogleSignIn,
+  CLIENT_GOOGLE_CHANGE_EVENT,
+  signOutClientGoogleAccount,
+  switchClientGoogleAccount,
+} from './ClientGoogleSignIn';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
@@ -47,6 +52,84 @@ interface MyStoreItem {
   brandName: string;
 }
 
+// The two accounts that own the platform: the Google gate account and
+// the Supabase admin-panel account (same list as PLATFORM_ADMIN_EMAILS
+// in ClientMerchantPortal.tsx).
+const ADMIN_EMAILS = [AUTHORIZED_OWNER_EMAIL.toLowerCase(), 'karimo07zsc@gmail.com'];
+const isAdminEmail = (email?: string | null): boolean =>
+  !!email && ADMIN_EMAILS.includes(email.trim().toLowerCase());
+
+/**
+ * Account menu content — shared by the desktop avatar dropdown, the
+ * mobile avatar dropdown and the mobile hamburger menu. Shows the
+ * actually signed-in Google account (avatar + name + email), the admin
+ * entry when signed in as admin, sign-out, and switch-account (which
+ * goes through the real Google sign-in flow — never an invented
+ * account). The panel/border around it is the caller's job.
+ */
+const AccountMenuContent: React.FC<{
+  profile: GoogleUserProfile;
+  isAdmin: boolean;
+  onOpenAdmin: () => void;
+  onSignOut: () => void;
+  onSwitchAccount: () => void;
+}> = ({ profile, isAdmin, onOpenAdmin, onSignOut, onSwitchAccount }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2 border-b border-zinc-200 dark:border-zinc-700">
+        {profile.picture ? (
+          <img
+            src={profile.picture}
+            alt={profile.name}
+            className="w-10 h-10 rounded-full border-2 border-[#D9722B] object-cover shrink-0"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="w-10 h-10 rounded-full bg-[#D9722B] text-white text-sm font-black flex items-center justify-center shrink-0">
+            {profile.name.charAt(0)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-sm font-black truncate">{profile.name}</p>
+          <p className="text-[11px] font-bold opacity-60 truncate" dir="ltr">{profile.email}</p>
+        </div>
+      </div>
+
+      {isAdmin && (
+        <button
+          onClick={onOpenAdmin}
+          className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between gap-2 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>{t('nav.011')}</span>
+          </span>
+          <span className="text-[10px] bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full shrink-0">Admin</span>
+        </button>
+      )}
+
+      <button
+        onClick={onSwitchAccount}
+        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+        title={t('nav.053')}
+      >
+        <ArrowLeftRight className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
+        <span className="flex-1">{t('nav.052')}</span>
+      </button>
+
+      <button
+        onClick={onSignOut}
+        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-red-500 hover:bg-red-500/10 transition-colors"
+        title={t('nav.051')}
+      >
+        <LogOut className="w-4 h-4 shrink-0" />
+        <span>{t('nav.051')}</span>
+      </button>
+    </div>
+  );
+};
+
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenOrderModal,
   onOpenStudio: _onOpenStudio,
@@ -59,7 +142,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { t, lang, setLang } = useLanguage();
 
-  const [soundOn, setSoundOn] = useState(getSoundEnabled());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
 
@@ -81,6 +163,44 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Signed-in client (Google, any account — no email restriction).
   const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
 
+  // Admin sign-in, checked live: the gate's device flag (set only
+  // after a verified Google sign-in as AUTHORIZED_OWNER_EMAIL or the
+  // master password, cleared on admin logout) OR a live admin identity
+  // right now — the admin Google account signed in as a client, or a
+  // live Supabase session for the admin panel. A regular visitor, or a
+  // client signed in with any other Google account, never sees the
+  // admin entry. (The gate still guards the panel itself when the
+  // entry is opened, so the badge is an entry point, not a bypass.)
+  const [supabaseAdminSession, setSupabaseAdminSession] = useState(false);
+  const isAdminSignedIn =
+    isAdminAuthenticated ||
+    supabaseAdminSession ||
+    isAdminEmail(clientProfile?.email);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let cancelled = false;
+    const checkSession = async () => {
+      try {
+        const { data } = await client.auth.getSession();
+        if (!cancelled) setSupabaseAdminSession(isAdminEmail(data.session?.user?.email));
+      } catch {
+        if (!cancelled) setSupabaseAdminSession(false);
+      }
+    };
+    void checkSession();
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      setSupabaseAdminSession(isAdminEmail(session?.user?.email));
+    });
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   useEffect(() => {
     const refreshClient = () => setClientProfile(getStoredGoogleProfile());
     window.addEventListener('storage', refreshClient);
@@ -98,17 +218,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [myStores, setMyStores] = useState<MyStoreItem[]>([]);
   const [mySitesOpen, setMySitesOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
 
   const headerRef = useRef<HTMLElement | null>(null);
   const mySitesRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Close the "مواقعي" dropdown / mobile menu on outside click or Escape.
+  // Close the "مواقعي" dropdown / account menu / mobile menu on
+  // outside click or Escape.
   // (The dropdown's fixed backdrop alone does not cover the page: the
   // header's backdrop-blur makes fixed descendants relative to the header.)
   useEffect(() => {
-    if (!mySitesOpen && !mobileMenuOpen && !langMenuOpen) return;
+    if (!mySitesOpen && !mobileMenuOpen && !langMenuOpen && !accountMenuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
@@ -117,6 +241,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       }
       if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(target)) {
         setLangMenuOpen(false);
+      }
+      if (
+        accountMenuOpen &&
+        !(accountMenuRef.current?.contains(target) || mobileAccountMenuRef.current?.contains(target))
+      ) {
+        setAccountMenuOpen(false);
       }
       if (mobileMenuOpen && headerRef.current && !headerRef.current.contains(target)) {
         setMobileMenuOpen(false);
@@ -127,6 +257,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         setMySitesOpen(false);
         setLangMenuOpen(false);
         setMobileMenuOpen(false);
+        setAccountMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onMouseDown);
@@ -135,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [mySitesOpen, mobileMenuOpen, langMenuOpen]);
+  }, [mySitesOpen, mobileMenuOpen, langMenuOpen, accountMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -217,11 +348,33 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    setSoundEnabled(next);
-    if (next) playPencilScratch();
+  // Account menu actions: sign-out and switch-account both go
+  // through the shared Google sign-out helper (Supabase session +
+  // stored profile + event); switch additionally revokes the old
+  // account's grant so Google shows the account chooser, and the
+  // navbar then shows the official Google button again.
+  const handleAccountSignOut = () => {
+    playClick();
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    signOutClientGoogleAccount();
+    setClientProfile(null);
+  };
+
+  const handleSwitchAccount = () => {
+    playClick();
+    const email = clientProfile?.email;
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    switchClientGoogleAccount(email);
+    setClientProfile(null);
+  };
+
+  const handleOpenAdminFromMenu = () => {
+    playClick();
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    onOpenOwnerAdmin();
   };
 
   const handleNavClick = (id: string) => {
@@ -316,9 +469,38 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Client Google sign-in (any Google account) — desktop */}
-            <div className="hidden md:block">
-              <ClientGoogleSignIn onAuthChange={setClientProfile} />
+            {/* Client Google sign-in (any Google account) — desktop.
+                Signed out: the official Google button. Signed in: the
+                avatar alone — it opens the account menu (account
+                details + admin entry + switch account + sign-out). */}
+            <div className="hidden md:block relative" ref={accountMenuRef}>
+              <ClientGoogleSignIn
+                avatarOnly
+                menuOpen={accountMenuOpen}
+                onAvatarClick={() => {
+                  playClick();
+                  setAccountMenuOpen((prev) => !prev);
+                }}
+                onAuthChange={setClientProfile}
+              />
+              {accountMenuOpen && clientProfile && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
+                  <div
+                    className={`absolute top-full mt-2 end-0 z-50 w-72 max-w-[90vw] rounded-xl border-2 p-2 shadow-xl ${
+                      isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
+                    }`}
+                  >
+                    <AccountMenuContent
+                      profile={clientProfile}
+                      isAdmin={isAdminSignedIn}
+                      onOpenAdmin={handleOpenAdminFromMenu}
+                      onSignOut={handleAccountSignOut}
+                      onSwitchAccount={handleSwitchAccount}
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             {/* مواقعي — dropdown listing every store the client owns.
@@ -440,14 +622,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Owner Admin: Hidden from public, ONLY visible on devices authenticated via secret link */}
-            {isAdminAuthenticated && (
+            {/* Owner Admin badge: ONLY visible when actually signed in
+                as admin (gate device flag, live admin Google account,
+                or live admin Supabase session — see isAdminSignedIn).
+                Opens #secret-admin via onOpenOwnerAdmin (the gate
+                still guards the panel itself). */}
+            {isAdminSignedIn && (
               <button
                 onClick={() => {
                   playClick();
                   onOpenOwnerAdmin();
                 }}
-                className={`relative p-1.5 sm:p-2 border-2 sketch-border-circle flex items-center justify-center transition-all animate-in fade-in zoom-in-90 ${
+                className={`relative p-1.5 sm:p-2 sm:px-3 border-2 sketch-border-circle flex items-center justify-center gap-1.5 transition-all animate-in fade-in zoom-in-90 ${
                   isDarkMode
                     ? 'border-amber-500/80 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25'
                     : 'border-amber-600 bg-amber-50 text-amber-700 hover:bg-amber-100 sketch-shadow-sm'
@@ -455,7 +641,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 title={t('nav.010')}
                 aria-label={t('nav.011')}
               >
-                <ShieldCheck className="w-4 h-4 text-amber-500" />
+                <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
+                <span className="hidden sm:inline text-[11px] font-black">Admin</span>
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-slate-900"></span>
               </button>
             )}
@@ -532,22 +719,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
             </button>
 
-            {/* Sound FX Toggle Button (Desktop only) */}
-            <button
-              onClick={toggleSound}
-              title={soundOn ? t('nav.015') : t('nav.016')}
-              className={`hidden sm:flex items-center justify-center p-2 border-2 sketch-border-circle transition-all ${
-                soundOn
-                  ? 'border-[#D9722B] text-[#D9722B] bg-[#D9722B]/10'
-                  : isDarkMode
-                  ? 'border-zinc-700 text-zinc-500 hover:text-zinc-300'
-                  : 'border-[#0F0F0F]/30 text-zinc-400 hover:text-zinc-600'
-              }`}
-              aria-label={t('nav.017')}
-            >
-              {soundOn ? <Volume2 className="w-4 h-4 text-[#D9722B]" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
             {/* Main Order CTA Button */}
             <button
               onClick={() => {
@@ -560,35 +731,42 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>{t('nav.032')}</span>
             </button>
 
-            {/* Signed-in Google avatar (mobile top bar). On md+ the
-                avatar already shows inside ClientGoogleSignIn; on phones
-                the sign-in lives inside the hamburger menu, so show the
-                picture here too. Tap opens the mobile menu (sign-out
-                and account live there). Avatar-only (28px) so the bar
-                still fits at 390px. */}
+            {/* Signed-in Google avatar (mobile top bar). Avatar alone —
+                tap opens the account menu (account details + admin
+                entry + switch account + sign-out). When signed out
+                there is no avatar; sign-in lives in the hamburger
+                menu. Avatar-only (28px) so the bar still fits at
+                390px. */}
             {clientProfile && (
-              <button
-                onClick={() => {
-                  playClick();
-                  setMobileMenuOpen((prev) => !prev);
-                }}
-                className="md:hidden shrink-0 focus:outline-hidden"
-                title={t('nav.046', { name: clientProfile.name })}
-                aria-label={t('nav.018')}
-              >
-                {clientProfile.picture ? (
-                  <img
-                    src={clientProfile.picture}
-                    alt={clientProfile.name}
-                    className="w-7 h-7 rounded-full border-2 border-[#D9722B] object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
-                    {clientProfile.name.charAt(0)}
-                  </span>
+              <div className="md:hidden relative shrink-0" ref={mobileAccountMenuRef}>
+                <ClientGoogleSignIn
+                  avatarOnly
+                  menuOpen={accountMenuOpen}
+                  onAvatarClick={() => {
+                    playClick();
+                    setAccountMenuOpen((prev) => !prev);
+                  }}
+                  onAuthChange={setClientProfile}
+                />
+                {accountMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
+                    <div
+                      className={`absolute top-full mt-2 end-0 z-50 w-72 max-w-[90vw] rounded-xl border-2 p-2 shadow-xl ${
+                        isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
+                      }`}
+                    >
+                      <AccountMenuContent
+                        profile={clientProfile}
+                        isAdmin={isAdminSignedIn}
+                        onOpenAdmin={handleOpenAdminFromMenu}
+                        onSignOut={handleAccountSignOut}
+                        onSwitchAccount={handleSwitchAccount}
+                      />
+                    </div>
+                  </>
                 )}
-              </button>
+              </div>
             )}
 
             {/* Mobile Menu Hamburger Button */}
@@ -616,9 +794,21 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <div className={`rounded-xl border p-2 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
               <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">{t('nav.018')}</p>
-              <div className="py-1.5">
-                <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
-              </div>
+              {clientProfile ? (
+                <div className="py-1.5">
+                  <AccountMenuContent
+                    profile={clientProfile}
+                    isAdmin={isAdminSignedIn}
+                    onOpenAdmin={handleOpenAdminFromMenu}
+                    onSignOut={handleAccountSignOut}
+                    onSwitchAccount={handleSwitchAccount}
+                  />
+                </div>
+              ) : (
+                <div className="py-1.5">
+                  <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
+                </div>
+              )}
             </div>
 
             <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
@@ -734,7 +924,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">{t('nav.038')}</span>
             </button>
 
-            {isAdminAuthenticated && (
+            {isAdminSignedIn && (
               <button
                 onClick={() => {
                   playClick();

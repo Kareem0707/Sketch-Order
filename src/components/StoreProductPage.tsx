@@ -1,0 +1,570 @@
+// ---------------------------------------------------------------------------
+// StoreProductPage — ONE shared dedicated product page for Sketch Order.
+// Used by the live store (TenantLiveStore, as view state) and by the
+// Studio preview (StorefrontPreview, as a full-frame overlay). It is the
+// ONLY product-detail path: the old detail modal / inline expanded
+// details were removed so a product tap always opens this page.
+//
+// Owns its own selectors (quantity, gallery index, size, colour, tabs),
+// so the parent only passes the product + store data. The parent remounts
+// it with key={product.id} when a different product opens, which resets
+// all of the above. No invented data: sizes/colours come only from the
+// product, the size guide only from the store/template/default, ratings
+// only from the product, "bought" counts only when the parent passes a
+// real number.
+// ---------------------------------------------------------------------------
+
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Scale,
+  Search,
+  Share2,
+  ShoppingBag,
+  Star,
+} from 'lucide-react';
+import type { CustomProduct, SizeGuide } from '../types';
+import { playClick } from '../utils/soundEffects';
+
+// A product has one photo, so the gallery thumbs are crops of that same
+// photo (top/center/bottom/left) — never other products' images.
+const GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
+
+export interface StoreProductPageProps {
+  product: CustomProduct;
+  /** All of the store's products: related products + prev/next. */
+  products: CustomProduct[];
+  currency: string;
+  accent?: string;
+  onAccText?: string;
+  dark?: boolean;
+  cardBg?: string;
+  /** Full-page (live store) vs framed (Studio preview) sizing. */
+  fullPage?: boolean;
+  sizeGuide?: SizeGuide;
+  /** Template-guide notes (fabric/fit/choose) — only when the store has
+   *  no size-guide override of its own. */
+  sizeGuideExtras?: { fabric?: string; fit?: string; choose?: string };
+  freeShippingThreshold?: number;
+  showGalleryThumbs?: boolean;
+  /** Real social proof: how many real orders contain this product.
+   *  Undefined/0 hides the line — never invent a number. */
+  boughtCount?: number;
+  showWishlist?: boolean;
+  wishlistActive?: boolean;
+  onToggleWishlist?: (id: string) => void;
+  showCompare?: boolean;
+  compareActive?: boolean;
+  onToggleCompare?: (id: string) => void;
+  showShare?: boolean;
+  onShare?: () => void;
+  buyLabel?: string;
+  onAddToCart: (product: CustomProduct, size: string, color: string, qty: number) => void;
+  onBuyNow?: (product: CustomProduct, size: string, color: string, qty: number) => void;
+  onOpenProduct: (p: CustomProduct) => void;
+  onBack: () => void;
+  onOpenCart: () => void;
+  cartCount: number;
+  onPlayClick?: () => void;
+}
+
+export const StoreProductPage: React.FC<StoreProductPageProps> = ({
+  product,
+  products,
+  currency,
+  accent = '#D9722B',
+  onAccText = '#FFFFFF',
+  dark = false,
+  cardBg,
+  fullPage = false,
+  sizeGuide,
+  sizeGuideExtras,
+  freeShippingThreshold,
+  showGalleryThumbs = false,
+  boughtCount,
+  showWishlist = false,
+  wishlistActive = false,
+  onToggleWishlist,
+  showCompare = false,
+  compareActive = false,
+  onToggleCompare,
+  showShare = false,
+  onShare,
+  buyLabel = 'إتمام الطلب',
+  onAddToCart,
+  onBuyNow,
+  onOpenProduct,
+  onBack,
+  onOpenCart,
+  cartCount,
+  onPlayClick,
+}) => {
+  const click = () => { if (onPlayClick) onPlayClick(); else playClick(); };
+  const [qty, setQty] = useState(1);
+  const [galleryIdx, setGalleryIdx] = useState(0);
+  const [size, setSize] = useState(product.sizes && product.sizes.length > 0 ? product.sizes[0] : '');
+  const [color, setColor] = useState(product.colors && product.colors.length > 0 ? product.colors[0].name : '');
+  const [detailTab, setDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
+  const [descOpen, setDescOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [addedFlash, setAddedFlash] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const discount =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round((1 - product.price / product.originalPrice) * 100)
+      : 0;
+  const idx = products.findIndex((p) => p.id === product.id);
+  const prevProd = idx > 0 ? products[idx - 1] : null;
+  const nextProd = idx >= 0 && idx < products.length - 1 ? products[idx + 1] : null;
+  const related = [
+    ...products.filter((p) => p.id !== product.id && p.category === product.category),
+    ...products.filter((p) => p.id !== product.id && p.category !== product.category),
+  ].slice(0, 8);
+  const descText = product.description || 'منتج بجودة عالية وتصميم عملي يناسب استخدامك اليومي.';
+
+  const addToCart = () => {
+    onAddToCart(product, size, color, qty);
+    setAddedFlash(true);
+    window.setTimeout(() => setAddedFlash(false), 1600);
+  };
+  const buyNow = () => {
+    if (onBuyNow) onBuyNow(product, size, color, qty);
+    else {
+      onAddToCart(product, size, color, qty);
+      onOpenCart();
+    }
+  };
+  const share = () => {
+    if (onShare) onShare();
+    else if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const pageBg = cardBg ?? (dark ? '#111827' : '#FFFFFF');
+  const pageText = dark ? '#FFFFFF' : '#0F172A';
+
+  return (
+    <div
+      dir="rtl"
+      className={`w-full ${fullPage ? 'min-h-screen' : 'min-h-full'}`}
+      style={{ backgroundColor: dark ? '#090D16' : '#FAFAFA', color: pageText }}
+    >
+      <div className="mx-auto w-full max-w-3xl px-4 py-4 pb-10 space-y-4">
+        {/* Top bar: back + prev/next + cart */}
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => { click(); onBack(); }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full font-black text-sm shadow-sm"
+            style={{ backgroundColor: pageBg }}
+            aria-label="رجوع للمتجر"
+          >
+            <ArrowRight className="w-4 h-4" />
+            رجوع للمتجر
+          </button>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => { if (prevProd) { click(); onOpenProduct(prevProd); } }}
+              disabled={!prevProd}
+              className="p-2 rounded-full shadow-sm disabled:opacity-30"
+              style={{ backgroundColor: pageBg }}
+              aria-label="المنتج السابق"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { if (nextProd) { click(); onOpenProduct(nextProd); } }}
+              disabled={!nextProd}
+              className="p-2 rounded-full shadow-sm disabled:opacity-30"
+              style={{ backgroundColor: pageBg }}
+              aria-label="المنتج التالي"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { click(); onOpenCart(); }}
+              className="relative p-2 rounded-full shadow-sm"
+              style={{ backgroundColor: pageBg }}
+              aria-label="السلة"
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full text-white text-[11px] font-bold flex items-center justify-center" style={{ backgroundColor: accent }}>
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </span>
+        </div>
+
+        {/* Breadcrumb */}
+        <nav className="flex items-center gap-1.5 text-[11px] font-bold opacity-60 flex-wrap">
+          <button type="button" onClick={() => { click(); onBack(); }} className="hover:opacity-100">الرئيسية</button>
+          <span>‹</span>
+          <button type="button" onClick={() => { click(); onBack(); }} className="hover:opacity-100">{product.category}</button>
+          <span>‹</span>
+          <span className="opacity-90">{product.name}</span>
+        </nav>
+
+        <div className="grid gap-5 sm:grid-cols-2 sm:items-start">
+          {/* Gallery */}
+          <div className="space-y-2">
+            <div className="relative rounded-3xl overflow-hidden bg-slate-100">
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                className="w-full aspect-[4/5] sm:aspect-square object-cover"
+                style={showGalleryThumbs ? { objectPosition: GALLERY_POSITIONS[galleryIdx] ?? 'center' } : undefined}
+              />
+              {discount > 0 && (
+                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-white text-xs font-black" style={{ backgroundColor: accent }}>
+                  خصم {discount}%
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => window.open(product.imageUrl, '_blank')}
+                className="absolute top-3 left-3 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center"
+                aria-label="تكبير الصورة"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+              {showGalleryThumbs && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={galleryIdx <= 0}
+                    onClick={() => setGalleryIdx((i) => Math.max(0, i - 1))}
+                    className="w-8 h-8 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center disabled:opacity-40"
+                    aria-label="الصورة السابقة"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs font-black bg-white/90 text-slate-900 rounded-full px-2.5 py-1 shadow">
+                    {galleryIdx + 1} / {GALLERY_POSITIONS.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={galleryIdx >= GALLERY_POSITIONS.length - 1}
+                    onClick={() => setGalleryIdx((i) => Math.min(GALLERY_POSITIONS.length - 1, i + 1))}
+                    className="w-8 h-8 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center disabled:opacity-40"
+                    aria-label="الصورة التالية"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+            {showGalleryThumbs && (
+              <div className="flex items-center gap-2">
+                {GALLERY_POSITIONS.map((pos, i) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => setGalleryIdx(i)}
+                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${galleryIdx === i ? 'border-slate-950 scale-105' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                    aria-label={`عرض ${i + 1}`}
+                  >
+                    <img src={product.imageUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: pos }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Info */}
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <h1 className="text-2xl font-black leading-tight" dir="auto">{product.name}</h1>
+              {product.rating ? (
+                <p className="text-xs font-bold opacity-70 flex items-center gap-1">
+                  <span className="flex items-center">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Star key={i} className={`w-3.5 h-3.5 ${i < Math.round(product.rating ?? 0) ? 'fill-amber-500 text-amber-500' : 'text-slate-300'}`} />
+                    ))}
+                  </span>
+                  {product.rating.toFixed(1)}
+                  {product.reviewsCount ? ` (${product.reviewsCount} تقييم)` : ''}
+                </p>
+              ) : null}
+              <p className="text-xl font-black">
+                <span style={discount > 0 ? { color: '#C0392B' } : undefined}>{product.price} {currency}</span>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <span className="text-sm opacity-50 line-through mr-2 font-bold">{product.originalPrice} {currency}</span>
+                )}
+              </p>
+              {boughtCount !== undefined && boughtCount > 0 && (
+                <p className="text-xs font-black" style={{ color: accent }}>اشترى {boughtCount} عميل هذا المنتج</p>
+              )}
+            </div>
+
+            {product.features && product.features.length > 0 && (
+              <ul className="space-y-1.5">
+                {product.features.map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-sm">
+                    <Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: accent }} />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {(showWishlist || showCompare || showShare) && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {showWishlist && (
+                  <button
+                    type="button"
+                    onClick={() => { click(); if (onToggleWishlist) onToggleWishlist(product.id); }}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${wishlistActive ? 'border-red-500 text-red-500' : 'border-black/15'}`}
+                  >
+                    <Heart className={`w-4 h-4 ${wishlistActive ? 'fill-red-500 text-red-500' : ''}`} />
+                    {wishlistActive ? 'في المفضلة' : 'أضف للمفضلة'}
+                  </button>
+                )}
+                {showCompare && (
+                  <button
+                    type="button"
+                    onClick={() => { click(); if (onToggleCompare) onToggleCompare(product.id); }}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${compareActive ? 'bg-slate-950 text-white border-slate-950' : 'border-black/15'}`}
+                  >
+                    <Scale className="w-4 h-4" />
+                    قارن المنتج
+                  </button>
+                )}
+                {showShare && (
+                  <button
+                    type="button"
+                    onClick={() => { click(); share(); }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-black/15 text-xs font-black"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    {copied ? 'تم نسخ الرابط' : 'مشاركة'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {product.colors && product.colors.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold">اللون: <span className="opacity-70">{color}</span></p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {product.colors.map((c) => (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => setColor(c.name)}
+                      title={c.name}
+                      className={`w-9 h-9 rounded-lg transition-all ${color === c.name ? 'ring-2 ring-offset-2 ring-slate-950 scale-105' : 'opacity-80 hover:opacity-100'}`}
+                      style={{ backgroundColor: c.hex }}
+                      aria-label={c.name}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {product.sizes && product.sizes.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold">المقاس:</p>
+                  {sizeGuide && (
+                    <button
+                      type="button"
+                      onClick={() => { click(); setShowGuide((v) => !v); document.getElementById('product-page-size-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                      className="text-[11px] font-black underline underline-offset-2"
+                      style={{ color: accent }}
+                    >
+                      دليل المقاسات
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {product.sizes.map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setSize(sz)}
+                      className={`px-4 py-2 rounded-full text-xs font-black border transition-all ${size === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-slate-300 hover:border-slate-950'}`}
+                      style={size === sz ? undefined : { backgroundColor: pageBg }}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-full border border-slate-300" style={{ backgroundColor: pageBg }}>
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
+                <span className="font-black text-sm w-5 text-center">{qty}</span>
+                <button type="button" onClick={() => setQty((q) => Math.min(9, q + 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
+              </div>
+              <button
+                type="button"
+                onClick={() => { click(); addToCart(); }}
+                className="flex-1 py-3 rounded-full border-2 border-slate-950 font-black text-sm transition-transform active:scale-95"
+                style={{ backgroundColor: pageBg }}
+              >
+                {addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => { click(); buyNow(); }}
+              className="w-full py-4 rounded-full font-black text-sm shadow-lg transition-transform active:scale-95"
+              style={{ backgroundColor: accent, color: onAccText }}
+            >
+              {buyLabel}
+            </button>
+          </div>
+        </div>
+
+        {/* Detail tabs: description / shipping / returns / COD */}
+        <div className="space-y-3 rounded-3xl p-4" style={{ backgroundColor: pageBg }}>
+          <div className="flex gap-1 overflow-x-auto scrollbar-none">
+            {([
+              ['desc', 'الوصف'],
+              ['shipping', 'الشحن'],
+              ['returns', 'الإرجاع'],
+              ['cod', 'الدفع عند الاستلام'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setDetailTab(key)}
+                className={`shrink-0 px-3 py-2 rounded-full text-xs font-black ${detailTab === key ? 'text-white' : 'border border-black/15'}`}
+                style={detailTab === key ? { backgroundColor: accent, color: onAccText } : undefined}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="text-sm leading-relaxed opacity-80 space-y-2">
+            {detailTab === 'desc' ? (
+              <>
+                <p>{descText}</p>
+                {product.colors && product.colors.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDescOpen((v) => !v)}
+                    className="text-xs font-black underline underline-offset-2"
+                  >
+                    {descOpen ? 'إخفاء التفاصيل' : 'تفاصيل أكثر'}
+                  </button>
+                )}
+                {descOpen && (
+                  <ul className="list-disc pr-5">
+                    <li>الألوان المتاحة: {product.colors?.map((c) => c.name).join('، ')}</li>
+                  </ul>
+                )}
+              </>
+            ) : detailTab === 'shipping' ? (
+              <p>نوصل طلبك لباب البيت خلال يومين إلى 5 أيام عمل{freeShippingThreshold !== undefined && freeShippingThreshold > 0 ? `، والشحن مجاني للطلبات فوق ${freeShippingThreshold} ${currency}` : ''}.</p>
+            ) : detailTab === 'returns' ? (
+              <p>تقدر تستبدل أو ترجع المنتج خلال 14 يوم من الاستلام بشرط يكون بحالته الأصلية وبدون استخدام.</p>
+            ) : (
+              <p>الدفع عند الاستلام متاح — ادفع كاش أو بالمحفظة لما تستلم طلبك.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Size guide */}
+        {sizeGuide && (
+          <div id="product-page-size-guide" className="rounded-3xl p-4 space-y-3" style={{ backgroundColor: pageBg }}>
+            <div className="flex items-center justify-between">
+              <h2 className="font-black text-base">دليل المقاسات</h2>
+              <button
+                type="button"
+                onClick={() => setShowGuide((v) => !v)}
+                className="text-[11px] font-black underline underline-offset-2"
+                style={{ color: accent }}
+              >
+                {showGuide ? 'إخفاء الجدول' : 'عرض الجدول'}
+              </button>
+            </div>
+            {showGuide && (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs font-bold text-center border border-slate-200 rounded-xl overflow-hidden">
+                    <thead>
+                      <tr className="bg-slate-950 text-white">
+                        {sizeGuide.columns.map((c) => (
+                          <th key={c} className="px-2 py-2">{c}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sizeGuide.rows.map((r) => (
+                        <tr key={r.size} className="border-t border-slate-200">
+                          <td className="px-2 py-2 font-black">{r.size}</td>
+                          {r.values.map((v, i) => (
+                            <td key={i} className="px-2 py-2">{v}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {sizeGuide.note ? (
+                  <p className="text-sm font-bold leading-relaxed opacity-80">{sizeGuide.note}</p>
+                ) : null}
+                {sizeGuideExtras?.fabric ? (
+                  <p className="text-sm font-bold leading-relaxed opacity-80">{sizeGuideExtras.fabric}</p>
+                ) : null}
+                {sizeGuideExtras?.fit ? (
+                  <p className="text-sm font-bold leading-relaxed opacity-80">{sizeGuideExtras.fit}</p>
+                ) : null}
+                {sizeGuideExtras?.choose ? (
+                  <p className="text-sm font-bold leading-relaxed opacity-80">{sizeGuideExtras.choose}</p>
+                ) : null}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Related products */}
+        {related.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="font-black text-base">منتجات مشابهة</h2>
+            <div className="flex gap-3 overflow-x-auto scrollbar-none pb-1">
+              {related.map((p) => {
+                const d = p.originalPrice && p.originalPrice > p.price
+                  ? Math.round((1 - p.price / p.originalPrice) * 100)
+                  : 0;
+                return (
+                  <button key={p.id} type="button" onClick={() => { click(); onOpenProduct(p); }} className="shrink-0 w-36 text-right">
+                    <span className="relative block">
+                      <img src={p.imageUrl} alt={p.name} className="w-36 h-44 object-cover rounded-2xl bg-slate-100" />
+                      {d > 0 && (
+                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-white text-[10px] font-black" style={{ backgroundColor: accent }}>
+                          خصم {d}%
+                        </span>
+                      )}
+                    </span>
+                    <span className="block text-xs font-black mt-1.5 line-clamp-1" dir="auto">{p.name}</span>
+                    <span className="block text-xs font-black opacity-70">
+                      {p.price} {currency}
+                      {p.originalPrice && p.originalPrice > p.price && (
+                        <span className="opacity-50 line-through mr-1 font-bold">{p.originalPrice}</span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

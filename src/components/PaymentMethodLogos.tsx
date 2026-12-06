@@ -3,7 +3,10 @@
 // image dies when its CDN link expires, and reusing the brands' asset
 // files would be copying their artwork). Used in the order-flow payment
 // step (OrderModal) and the FAQ payment answer (FaqSection) so both
-// payment methods are recognisable at a glance.
+// payment methods are recognisable at a glance — and in the storefront
+// footers (live store + Studio preview), where they replace the old
+// "VISA • Mastercard • Meeza • Vodafone Cash" text pills: the platform
+// takes InstaPay + Vodafone Cash only, never cards.
 import React from 'react';
 
 interface LogoProps {
@@ -42,4 +45,34 @@ export const VodafoneCashLogo: React.FC<LogoProps> = ({ className = 'w-6 h-6' })
       d="M15.6 6.8c2.4 0 4 1.7 4 3.9 0 1.5-.8 2.7-2 3.3.3 1.2.9 2.2 1.8 3-1.8-.3-3.4-1.3-4.3-2.7-.4.1-.9.2-1.4.2-2.4 0-4-1.7-4-3.9s1.8-3.8 4-3.8z"
     />
   </svg>
+);
+
+interface ChipsProps {
+  /** Pill styling for each chip — each footer keeps its own look. */
+  chipClassName?: string;
+  logoClassName?: string;
+}
+
+/**
+ * The two accepted payment methods as logo chips (InstaPay +
+ * Vodafone Cash only — no VISA / Mastercard / Meeza anywhere).
+ * Shared by the storefront footers (live store + Studio preview) so
+ * every payment context shows the same brand-correct inline-SVG
+ * marks. `chipClassName` keeps each footer's own pill styling; the
+ * logos themselves never change.
+ */
+export const PaymentMethodChips: React.FC<ChipsProps> = ({
+  chipClassName = 'px-2.5 py-1 rounded-full border border-slate-300 bg-white text-[11px] font-black text-slate-700',
+  logoClassName = 'w-4 h-4',
+}) => (
+  <>
+    <span className={`${chipClassName} inline-flex items-center gap-1.5`}>
+      <InstaPayLogo className={`${logoClassName} shrink-0`} />
+      <span dir="ltr">InstaPay</span>
+    </span>
+    <span className={`${chipClassName} inline-flex items-center gap-1.5`}>
+      <VodafoneCashLogo className={`${logoClassName} shrink-0`} />
+      <span dir="ltr">Vodafone Cash</span>
+    </span>
+  </>
 );

@@ -33,11 +33,67 @@ import { useLanguage } from '../i18n';
  */
 export const CLIENT_GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
 
+/**
+ * Sign the client out of Google (shared by this component's own
+ * sign-out button and by the navbar account menu).
+ *
+ * Single identity: signing out of Google also ends the Supabase
+ * session (the merchant portal signs in through Supabase Auth).
+ * Without this, the portal would silently re-authenticate from the
+ * still-live session on its next mount and the sign-out would look
+ * broken. Note: this also ends the admin panel's Supabase session
+ * if the admin signs out of Google in the same browser — the admin
+ * just signs in to the admin panel again afterwards.
+ *
+ * Dispatches CLIENT_GOOGLE_CHANGE_EVENT so every listener (navbar,
+ * "مواقعي", order form) refreshes. Does NOT touch the admin device
+ * flag — the admin panel has its own logout.
+ */
+export const signOutClientGoogleAccount = (): void => {
+  if (supabase) {
+    void supabase.auth.signOut().catch(() => {});
+  }
+  clearStoredGoogleProfile();
+  try {
+    localStorage.removeItem('sketch_client_email');
+  } catch {}
+  try {
+    (window.google?.accounts?.id as unknown as { disableAutoSelect?: () => void } | undefined)?.disableAutoSelect?.();
+  } catch {}
+  window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
+};
+
+/**
+ * Switch Google accounts: sign out, then revoke the grant for the old
+ * account so Google's next sign-in shows the account chooser instead
+ * of silently re-selecting the same account. The navbar then shows the
+ * official Google button again — the user picks the other account
+ * through Google's own flow; no account is ever invented here.
+ */
+export const switchClientGoogleAccount = (email?: string): void => {
+  signOutClientGoogleAccount();
+  try {
+    const id = window.google?.accounts?.id as unknown as { revoke?: (hint: string, cb: () => void) => void } | undefined;
+    if (email && id?.revoke) id.revoke(email, () => {});
+  } catch {}
+};
+
 export const ClientGoogleSignIn: React.FC<{
   compact?: boolean;
   width?: number;
   onAuthChange?: (profile: GoogleUserProfile | null) => void;
-}> = ({ compact = false, width = 200, onAuthChange }) => {
+  /**
+   * Avatar-only mode (navbar): renders just the avatar button — no
+   * username text, no sign-out icon. The avatar opens the account
+   * menu, which holds the account details, sign-out and
+   * switch-account. When signed out it still renders the official
+   * Google button, exactly like the default mode.
+   */
+  avatarOnly?: boolean;
+  onAvatarClick?: () => void;
+  /** Whether the account menu opened from the avatar is currently open. */
+  menuOpen?: boolean;
+}> = ({ compact = false, width = 200, onAuthChange, avatarOnly = false, onAvatarClick, menuOpen = false }) => {
   const { t, lang } = useLanguage();
   const [profile, setProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
   const [ready, setReady] = useState(false);
@@ -55,22 +111,8 @@ export const ClientGoogleSignIn: React.FC<{
 
   const handleSignOut = () => {
     playClick();
-    // Single identity: signing out of Google also ends the Supabase
-    // session (the merchant portal signs in through Supabase Auth).
-    // Without this, the portal would silently re-authenticate from the
-    // still-live session on its next mount and the sign-out would look
-    // broken. Note: this also ends the admin panel's Supabase session
-    // if the admin signs out of Google in the same browser — the admin
-    // just signs in to the admin panel again afterwards.
-    if (supabase) {
-      void supabase.auth.signOut().catch(() => {});
-    }
-    clearStoredGoogleProfile();
-    try {
-      localStorage.removeItem('sketch_client_email');
-    } catch {}
+    signOutClientGoogleAccount();
     setProfile(null);
-    window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
     onAuthChange?.(null);
   };
 
@@ -122,6 +164,34 @@ export const ClientGoogleSignIn: React.FC<{
   }, []);
 
   if (profile) {
+    // Avatar-only mode (navbar): the avatar alone opens the account
+    // menu — no username text, no sign-out icon in the bar itself.
+    if (avatarOnly) {
+      return (
+        <button
+          type="button"
+          onClick={() => onAvatarClick?.()}
+          className="shrink-0 focus:outline-hidden"
+          title={t('nav.046', { name: profile.name })}
+          aria-label={t('nav.018')}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+        >
+          {profile.picture ? (
+            <img
+              src={profile.picture}
+              alt={profile.name}
+              className="w-7 h-7 rounded-full border-2 border-[#D9722B] object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+              {profile.name.charAt(0)}
+            </span>
+          )}
+        </button>
+      );
+    }
     return (
       <div className="flex items-center gap-1.5 shrink-0" title={t('auth.004', { email: profile.email })}>
         {profile.picture ? (

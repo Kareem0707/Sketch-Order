@@ -15,7 +15,7 @@
 // - No merchant admin inside (it lives in its own portal), no demo
 //   analytics, no fake figures, no invented prices. All prices in EGP.
 //
-// Template data lives in ./studioData.ts — 202 templates: 37 sourced from real
+// Template data lives in ./studioData.ts — 185 templates: 37 sourced from real
 // free Figma Community designs (CC BY 4.0) + 10 original Easy-Orders-style
 // templates (neutral branding, no Figma credit shown) + 20 youth/restaurant
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
@@ -43,7 +43,6 @@ import {
   Rocket,
   Ruler,
   Save,
-  Share2,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -73,26 +72,23 @@ import {
   loadStudioDraft,
   resolveStoreLayout,
   storeLayoutFor,
+  templateDisplayName,
 } from './studioData';
 import type { EasyOrdersOptions, LayoutPreset, StoreLayout, StudioTemplateMeta } from './studioData';
+import { PaymentMethodChips } from './PaymentMethodLogos';
+import { StoreProductPage } from './StoreProductPage';
+import { AxisWireframe, HScrollRow, LayoutWireframe } from './LayoutWireframe';
 
-// Gallery crops (4 crops of the SAME photo) + payment text badges,
-// shared by the live storefront and the Studio preview.
-const EO_GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
-const getEoPaymentBadges = (t: TFunction): string[] => ['VISA', 'Mastercard', t('studio.001'), t('studio.002')];
+// Payment badges are InstaPay + Vodafone Cash logo chips
+// (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
+// Mastercard / Meeza text pills are gone. Product-page gallery crops
+// live in StoreProductPage (4 crops of the SAME photo).
 
-/** B3: single-word English picker name from a template's nameEn
- *  ("Maskan — Modern Furniture" -> "Maskan", "Easy Mood — Joggers &
- *  Sweats" -> "EasyMood"). The Arabic meta.name stays in the data but
- *  is never displayed in the picker. Verified: 257 unique, no collisions. */
-export const pickerTemplateName = (nameEn: string): string => {
-  const head = nameEn.split(' — ')[0] ?? nameEn;
-  return head
-    .split(/[\s-]+/)
-    .filter((w) => w && w !== '&')
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join('');
-};
+/** B3 / #12: single-word English picker name from a template's nameEn.
+ *  Kept as an alias so existing call sites are untouched; the derivation
+ *  lives in templateDisplayName (studioData.ts) and is shared by the
+ *  showcase, tplName, the card mockups and the default storeName. */
+export const pickerTemplateName = (nameEn: string): string => templateDisplayName(nameEn);
 
 /** B11: the size-guide table as the customer sees it — horizontally
  *  scrollable at 390px, accent header, compact chic rows. */
@@ -232,7 +228,6 @@ export {
   STUDIO_DRAFT_KEY,
   STUDIO_TEMPLATES,
   TEMPLATE_DOMAINS_MAP,
-  TEMPLATE_NAMES_MAP,
   TEMPLATE_NICHES_MAP,
   TEMPLATE_TAGLINES_MAP,
   buildFallbackProducts,
@@ -512,6 +507,11 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const isEasyOrders = meta.layout === 'easyOrders';
   const eo: EasyOrdersOptions = meta.eo ?? {};
   const eoHeroKind = eo.hero ?? 'collectionCard';
+  // Hero image for the image-led heroes below (the collectionCard hero
+  // and the 'none' fallback): the merchant's uploaded hero image wins,
+  // then the template's cover, then the first product photo — so the top
+  // of the preview never renders a blank block.
+  const previewHeroImg = config.images?.hero || meta.previewImage || config.products[0]?.imageUrl;
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
   // Size guide for the product detail (B11): the owner's stored guide,
@@ -553,15 +553,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           ? 'full-bleed'
           : meta.heroStyle;
   const allLabel = t('studio.026');
-  const [eoQty, setEoQty] = useState(1);
   const [eoHeroIdx, setEoHeroIdx] = useState(0);
-  const [eoDescOpen, setEoDescOpen] = useState(false);
-  const [eoThumbIdx, setEoThumbIdx] = useState(0);
-  const [eoSize, setEoSize] = useState('');
-  const [eoColor, setEoColor] = useState('');
-  const [showSizeGuide, setShowSizeGuide] = useState(false);
-  const [eoDetailTab, setEoDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
-  const [eoCopied, setEoCopied] = useState(false);
   const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
   const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
   const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
@@ -569,30 +561,25 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   const [eoWish, setEoWish] = useState<string[]>([]);
   // Hamburger-menu open state (header axis 'hamburger').
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
-  // Reset the detail selectors whenever a different product is expanded.
-  useEffect(() => {
-    setEoQty(1);
-    setEoSize('');
-    setEoColor('');
-    setShowSizeGuide(false);
-    setEoThumbIdx(0);
-    setEoDetailTab('desc');
-  }, [expandedId]);
+  // Dedicated product page (#4): tapping any product opens the shared
+  // product page as a full-frame overlay (see the end of this return).
+  // `expandedId` is the open product's id; null = storefront.
+  const expandedProduct = expandedId ? config.products.find((p) => p.id === expandedId) ?? null : null;
  // Countdown ticker (only while a countdown template is previewed).
   useEffect(() => {
     if (!isEasyOrders || !(eo.countdown ?? false)) return;
   const t = setInterval(() => setEoNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [isEasyOrders, eo.countdown]);
+  // Product page (#4): when it opens (or switches product), bring its
+  // top into view — the frame keeps its scroll offset otherwise and
+  // the page would open mid-way down.
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (expandedProduct) overlayRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }, [expandedProduct]);
   const eoHeroSlides = config.products.slice(0, 3);
   const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
-  const eoAddQty = (p: CustomProduct, qty: number) => {
-    // The customer's pick travels into the cart line; quick-adds and
-    // unpicked products fall back to the product's first size/colour.
-    const size = eoSize || p.sizes?.[0] || '';
-    const color = eoColor || p.colors?.[0]?.name || '';
-    for (let i = 0; i < qty; i++) onAddToCart(p, size, color);
-  };
   const categories = [t('studio.026'), ...config.categories.filter((c) => c !== t('studio.026'))];
   const filtered =
     selectedCategory === t('studio.026')
@@ -661,96 +648,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     document.getElementById(`${idPrefix}-products`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Compact expanded-product detail for the compact product layouts
-  // (rows / menu-list / lookbook large-cards), whose cards are too small
-  // for the full inline detail used by the grid: description,
-  // colours/sizes when the product has
-  // them, quantity + add to cart, and buy-now. Colours/sizes reuse the
-  // same eo state as the classic card, so a selection carries over.
-  const renderMiniDetail = (p: CustomProduct) => (
-    <div className="space-y-2">
-      {p.description ? (
-        <p className="text-[11px] font-bold opacity-70 leading-relaxed">{p.description}</p>
-      ) : null}
-      {p.colors && p.colors.length > 0 && (
-        <div className="flex gap-1.5 flex-wrap">
-          {p.colors.map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              onClick={() => setEoColor(c.name)}
-              title={c.name}
-              className={`w-7 h-7 rounded-full border-2 ${eoColor === c.name ? 'border-black' : 'border-black/20'}`}
-              style={{ backgroundColor: c.hex }}
-              aria-label={c.name}
-            />
-          ))}
-        </div>
-      )}
-      {p.sizes && p.sizes.length > 0 && (
-        <div className="flex gap-1.5 flex-wrap">
-          {p.sizes.map((sz) => (
-            <button
-              key={sz}
-              type="button"
-              onClick={() => setEoSize(sz)}
-              className={`px-2 py-1 rounded-full border text-[11px] font-black ${eoSize === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-black/30'}`}
-            >
-              {sz}
-            </button>
-          ))}
-        </div>
-      )}
-      {sizeGuide && (
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={() => setShowSizeGuide((v) => !v)}
-            className="text-[11px] font-black underline underline-offset-2"
-            style={{ color: 'var(--acc, #D9722B)' }}
-          >
-            دليل المقاسات
-          </button>
-          {showSizeGuide && (
-            <div className="space-y-1">
-              <SizeGuideTable guide={sizeGuide} />
-              {sizeGuide.note ? (
-                <p className="text-[11px] font-bold opacity-70 leading-relaxed">{sizeGuide.note}</p>
-              ) : null}
-            </div>
-          )}
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        <span className="flex items-center border-2 border-black/30 rounded-full shrink-0">
-          <button type="button" onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-7 h-7 font-black" aria-label={t('studio.033')}>−</button>
-          <span className="w-6 text-center text-sm font-black">{eoQty}</span>
-          <button type="button" onClick={() => setEoQty((q) => q + 1)} className="w-7 h-7 font-black" aria-label={t('studio.034')}>+</button>
-        </span>
-        <button
-          type="button"
-          onClick={() => eoAddQty(p, eoQty)}
-          className="flex-1 py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black"
-          style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-        >{t('studio.072')}</button>
-      </div>
-      <button
-        type="button"
-        onClick={() => { eoAddQty(p, eoQty); onScreenChange('cart'); }}
-        className="w-full py-2.5 rounded-xl bg-slate-950 text-white text-xs font-black"
-      >
-        {eoBuyLabel}
-      </button>
-    </div>
-  );
-
   return (
     <div
       key={variantTick}
       ref={previewRootRef}
       dir="rtl"
       style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), color: meta.textColor } as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full ${variantCls} ${axes.header === 'transparent' ? 'relative' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
  >
  {isEasyOrders && (eo.announcement ?? 'none') === 'marquee' && eo.marqueeText && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
@@ -1157,6 +1061,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
               </p>
               <div className="reveal store-hero rounded-3xl bg-[#F5F0EB] px-4 py-6 text-center space-y-2" style={{ color: '#111111' }}>
+                {previewHeroImg ? (
+                  <img src={previewHeroImg} alt={config.storeName} className="w-full aspect-[16/7] object-cover rounded-2xl" />
+                ) : null}
                 <p className="font-black text-xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
                   {config.storeName}
                 </p>
@@ -1390,6 +1297,23 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   className="mt-3 px-5 py-2 rounded-full text-[var(--on-acc,#FFFFFF)] text-xs font-black"
                   style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                 >{t('studio.128')}</button>
+              </div>
+            </div>
+          )}
+
+          {/* Hero axis 'none': the preset deliberately ships no hero, but a
+          preview whose top shows no image reads as a blank page — render
+          a compact image-led header (same shape as the 'banner' hero) so
+          the top always shows the store's imagery. */}
+          {page === 'home' && axes.hero === 'none' && config.sections.heroBanner && (
+            <div className="reveal store-hero relative h-28 overflow-hidden">
+              {previewHeroImg ? (
+                <img src={previewHeroImg} alt={config.storeName} className="w-full h-full object-cover" />
+              ) : null}
+              <div className="absolute inset-0 bg-black/55" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
+                <h2 className="text-xl font-black leading-tight">{config.storeName}</h2>
+                <p className="text-xs font-bold opacity-90 mt-0.5">{config.tagline}</p>
               </div>
             </div>
           )}
@@ -1641,7 +1565,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                     <div className={tinyCatalogGridClass}>
                       {eoSortedGrid.map((p) => (
                         <article key={p.id} className="effect-tilt flex-1 min-w-0 max-w-sm rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
-                          <button type="button" onClick={() => onExpand(expandedId === p.id ? null : p.id)} className="block w-full text-right">
+                          <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right">
                             <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
                             <div className="p-2">
                               <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">{p.name}</p>
@@ -1675,7 +1599,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                         <div className={rowProducts.length <= 2 ? "flex gap-3 pb-1" : "flex gap-3 overflow-x-auto pb-1"}>
                           {rowProducts.map((p) => (
                             <article key={p.id} className={rowProducts.length <= 2 ? "effect-tilt flex-1 min-w-0 max-w-sm rounded-2xl border-2 border-black/15 overflow-hidden" : "effect-tilt w-40 shrink-0 rounded-2xl border-2 border-black/15 overflow-hidden"} style={{ backgroundColor: meta.cardBg }}>
-                              <button type="button" onClick={() => onExpand(expandedId === p.id ? null : p.id)} className="block w-full text-right">
+                              <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right">
                                 <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
                                 <div className="p-2">
                                   <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">{p.name}</p>
@@ -1703,21 +1627,6 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       </div>
                     );
                   })}
-                  {(() => {
-                    const ep = expandedId ? eoSortedGrid.find((p) => p.id === expandedId) : undefined;
-                    return ep ? (
-                      <div className="rounded-2xl border-2 border-black/15 p-3" style={{ backgroundColor: meta.cardBg }}>
-                        <div className="flex items-center gap-3 mb-2">
-                          <img src={ep.imageUrl} alt={ep.name} className="w-16 h-16 rounded-xl object-cover shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-sm font-black leading-snug" dir="auto">{ep.name}</p>
-                            <p className="text-sm font-black mt-0.5" style={{ color: 'var(--acc, #D9722B)' }}>{fmt(ep.price)}</p>
-                          </div>
-                        </div>
-                        {renderMiniDetail(ep)}
-                      </div>
-                    ) : null;
-                  })()}
                 </div>
               ) : axes.products === 'menu-list' ? (
                 /* Menu list (products axis 'menu-list'): single-column rows
@@ -1725,14 +1634,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 button. The detail opens inline under its row. */
                 <div className="reveal store-products space-y-2">
                   {eoSortedGrid.map((p) => {
-                    const expanded = expandedId === p.id;
                     return (
                       <div key={p.id} className="rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
                         <div className="flex items-center gap-3 p-2">
-                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="shrink-0">
+                          <button type="button" onClick={() => onExpand(p.id)} className="shrink-0">
                             <img src={p.imageUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
                           </button>
-                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="flex-1 min-w-0 text-right">
+                          <button type="button" onClick={() => onExpand(p.id)} className="flex-1 min-w-0 text-right">
                             <p className="text-sm font-black leading-snug" dir="auto">{p.name}</p>
                             {p.description ? (
                               <p className="text-[11px] font-bold opacity-60 leading-relaxed line-clamp-2 mt-0.5">{p.description}</p>
@@ -1754,9 +1662,6 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             <Plus className="w-4 h-4" />
                           </button>
                         </div>
-                        {expanded && (
-                          <div className="px-3 pb-3 pt-1 border-t border-black/10">{renderMiniDetail(p)}</div>
-                        )}
                       </div>
                     );
                   })}
@@ -1770,14 +1675,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 below. */
                 <div className="reveal store-products space-y-4">
                   {eoSortedGrid.map((p) => {
-                    const expanded = expandedId === p.id;
                     const discount = p.originalPrice && p.originalPrice > p.price
                       ? Math.round((1 - p.price / p.originalPrice) * 100)
                       : 0;
                     return (
                       <div key={p.id} className="rounded-3xl overflow-hidden border-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
                         <div className="relative">
-                          <button type="button" onClick={() => onExpand(expanded ? null : p.id)} className="block w-full text-right relative">
+                          <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right relative">
                             <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/3] object-cover" />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                             {discount > 0 && (
@@ -1805,9 +1709,6 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             <Plus className="w-4 h-4" />
                           </button>
                         </div>
-                        {expanded && (
-                          <div className="px-3 pb-3 pt-2">{renderMiniDetail(p)}</div>
-                        )}
                       </div>
                     );
                   })}
@@ -1815,15 +1716,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               ) : (
                 <div className={`reveal store-products ${axes.products === 'large-cards' ? 'grid grid-cols-1 gap-4' : axes.products === 'gallery' ? 'grid grid-cols-2 gap-4' : axes.products === 'grid-3' ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-3'}`}>
  {eoSortedGrid.map((p, pIdx) => {
- const expanded = expandedId === p.id;
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
  : 0;
- const eoExpandedIdx = gridList.findIndex((x) => x.id === p.id);
- const eoExpandedPrev = eoExpandedIdx > 0 ? gridList[eoExpandedIdx - 1] : null;
- const eoExpandedNext = eoExpandedIdx >= 0 && eoExpandedIdx < gridList.length - 1 ? gridList[eoExpandedIdx + 1] : null;
- const eoSameCategory = config.products.filter((x) => x.id !== p.id && x.category === p.category);
- const eoSimilarList = (eoSameCategory.length ? eoSameCategory : config.products.filter((x) => x.id !== p.id)).slice(0, 4);
                     const cardCls =
                       meta.cardStyle === 'minimal'
                         ? 'overflow-hidden'
@@ -1854,10 +1749,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                       >
                         <button
                           type="button"
-                          onClick={() => onExpand(expanded ? null : p.id)}
+                          onClick={() => onExpand(p.id)}
                           className="block w-full text-right"
                         >
-                          <img src={p.imageUrl} alt={p.name} className={imgCls} style={expanded && isEasyOrders ? { objectPosition: EO_GALLERY_POSITIONS[eoThumbIdx] } : undefined} />
+                          <img src={p.imageUrl} alt={p.name} className={imgCls} />
                           <div className="p-2">
                             {p.badge && (
                               <span
@@ -1909,319 +1804,6 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             <Heart className={`w-3.5 h-3.5 ${eoWish.includes(p.id) ? 'fill-red-500 text-red-500' : ''}`} />
                           </button>
                         )}
-                        {expanded && isEasyOrders ? (
-                          <div className="px-2 pb-2 space-y-2">
-                            {eo.galleryThumbs && (
-                              <div className="flex gap-1.5 pt-1">
-                                {EO_GALLERY_POSITIONS.map((pos, i) => (
-                                  <button
-                                    key={pos}
-                                    type="button"
-                                    onClick={() => setEoThumbIdx(i)}
-                                    className={`w-10 h-10 rounded-lg overflow-hidden border-2 ${eoThumbIdx === i ? 'border-black' : 'border-black/20'}`}
-                                    aria-label={t('studio.174', { n: i + 1 })}
-                                  >
-                                    <img src={p.imageUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: pos }} />
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            {p.colors && p.colors.length > 0 && (
-                              <div className="flex gap-1.5 flex-wrap">
-                                {p.colors.map((c) => (
-                                  <button
-                                    key={c.name}
-                                    type="button"
-                                    onClick={() => setEoColor(c.name)}
-                                    title={c.name}
-                                    className={`w-7 h-7 border-2 ${eoColor === c.name ? 'border-black' : 'border-black/20'}`}
-                                    style={{ backgroundColor: c.hex }}
-                                    aria-label={c.name}
-                                  />
-                                ))}
-                              </div>
-                            )}
-                            {p.sizes && p.sizes.length > 0 && (
-                              <>
-                                {sizeGuide && (
-                                  <button
-                                    type="button"
-                                    onClick={() => { document.getElementById(`${idPrefix}-size-guide`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}
-                                    className="text-[11px] font-black underline underline-offset-2"
-                                    style={{ color: 'var(--acc, #D9722B)' }}
-                                  >
-                                    دليل المقاسات
-                                  </button>
-                                )}
-                                <div className="flex gap-1.5 flex-wrap">
-                                {p.sizes.map((sz) => (
-                                  <button
-                                    key={sz}
-                                    type="button"
-                                    onClick={() => setEoSize(sz)}
-                                    className={`px-2 py-1 rounded-full border text-[11px] font-black ${eoSize === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-black/30'}`}
-                                  >
-                                    {sz}
-                                  </button>
-                                ))}
-                              </div>
-                              </>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <span className="flex items-center border-2 border-black/30 rounded-full shrink-0">
-                                <button type="button" onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-7 h-7 font-black" aria-label={t('studio.033')}>−</button>
-                                <span className="w-6 text-center text-sm font-black">{eoQty}</span>
-                                <button type="button" onClick={() => setEoQty((q) => q + 1)} className="w-7 h-7 font-black" aria-label={t('studio.034')}>+</button>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => eoAddQty(p, eoQty)}
-                                className="flex-1 py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black"
-                                style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                              >{t('studio.072')}</button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => { eoAddQty(p, eoQty); onScreenChange('cart'); }}
-                              className="w-full py-2.5 rounded-xl bg-slate-950 text-white text-xs font-black"
-                            >
-                              {eoBuyLabel}
-                            </button>
-                            {eo.detailSections === 'tabs' ? (
-                              <>
-                                <div className="flex gap-1 overflow-x-auto">
-                                  {([
-                                    ['desc', t('studio.052')],
-                                    ['shipping', t('studio.053')],
-                                    ['returns', t('studio.054')],
-                                    ['cod', t('studio.055')],
-                                  ] as const).map(([key, label]) => (
-                                    <button
-                                      key={key}
-                                      type="button"
-                                      onClick={() => setEoDetailTab(key)}
-                                      className={`shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-black ${eoDetailTab === key ? 'text-white' : 'border border-black/20'}`}
-                                      style={eoDetailTab === key ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
-                                    >
-                                      {label}
-                                    </button>
-                                  ))}
-                                </div>
-                                <p className="text-[11px] font-bold opacity-70 leading-relaxed">
-                                  {eoDetailTab === 'desc'
-                                    ? (p.description || t('studio.056'))
-                                    : eoDetailTab === 'shipping'
-                                      ? t('studio.057')
-                                      : eoDetailTab === 'returns'
-                                        ? t('studio.058')
-                                        : t('studio.059')}
-                                </p>
-                              </>
-                            ) : eo.detailSections === 'accordions' ? (
-                              <div className="space-y-1.5">
-                                {([
-                                  [t('studio.052'), p.description || t('studio.056')],
-                                  [t('studio.053'), t('studio.057')],
-                                  [t('studio.054'), t('studio.058')],
-                                  [t('studio.055'), t('studio.059')],
-                                ] as const).map(([label, body]) => (
-                                  <div key={label} className="rounded-xl border border-black/15 overflow-hidden">
-                                    <button
-                                      type="button"
-                                      onClick={() => setEoFaqOpen(eoFaqOpen === `detail-${label}` ? null : `detail-${label}`)}
-                                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black"
-                                    >
-                                      <span>{label}</span>
-                                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${eoFaqOpen === `detail-${label}` ? 'rotate-180' : ''}`} />
-                                    </button>
-                                    {eoFaqOpen === `detail-${label}` && (
-                                      <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{body}</p>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="rounded-xl border border-black/15 overflow-hidden">
-                                <button
-                                  type="button"
-                                  onClick={() => setEoDescOpen((v) => !v)}
-                                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black"
-                                >
-                                  <span>{t('studio.052')}</span>
-                                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${eoDescOpen ? 'rotate-180' : ''}`} />
-                                </button>
-                                {eoDescOpen && (
-                                  <div className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed space-y-1.5">
-                                    <p>{p.description || t('studio.056')}</p>
-                                    {p.colors && p.colors.length > 0 && (
-                                      <p>{t('studio.175')} {p.colors.map((c) => c.name).join(t('studio.060'))}</p>
-                                    )}
-                                    <p className="font-black" style={{ color: 'var(--acc, #D9722B)' }}>{t('studio.134')}</p>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            {eo.specRows && p.features && p.features.length > 0 && (
-                              <div className="rounded-xl border border-black/15 divide-y divide-black/5 overflow-hidden">
-                                {([
-                                  [t('studio.061'), t('studio.062')],
-                                  [t('studio.063'), t('studio.064')],
-                                  [t('studio.065'), 'UV400'],
-                                  [t('studio.066'), t('studio.067')],
-                                ] as const).map(([label, value]) => (
-                                  <div key={label} className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
-                                    <span className="font-black">{label}</span>
-                                    <span className="opacity-70 text-right">{value}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                            {sizeGuide && (
-                              <div id={`${idPrefix}-size-guide`} className="rounded-xl border border-black/15 overflow-hidden">
-                                <p className="px-3 py-2 text-xs font-black border-b border-black/10">{t('studio.135')}</p>
-                                <div className="p-2">
-                                  <SizeGuideTable guide={sizeGuide} />
-                                </div>
-                                {sizeGuide.note ? (
-                                  <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{sizeGuide.note}</p>
-                                ) : null}
-                                {!config.sizeGuide && eo.sizeGuide?.fabric ? (
-                                  <p className="px-3 py-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.176')} {eo.sizeGuide.fabric}</p>
-                                ) : null}
-                                {!config.sizeGuide && eo.sizeGuide?.fit ? (
-                                  <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.177')} {eo.sizeGuide.fit}</p>
-                                ) : null}
-                                {!config.sizeGuide && eo.sizeGuide?.choose ? (
-                                  <p className="px-3 pb-2 text-[11px] font-bold opacity-70 leading-relaxed">{t('studio.178')} {eo.sizeGuide.choose}</p>
-                                ) : null}
-                              </div>
-                            )}
-                            {p.features && p.features.length > 0 && (
-                              <ul className="space-y-1">
-                                {p.features.map((f) => (
-                                  <li key={f} className="flex items-start gap-1.5 text-[11px] font-bold leading-relaxed">
-                                    <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'var(--acc, #D9722B)' }} />
-                                    <span>{f}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {eo.share && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (navigator.clipboard) navigator.clipboard.writeText(`https://sketchorder.vercel.app/#/store/${meta.id}`).catch(() => {});
-                                  setEoCopied(true);
-                                  setTimeout(() => setEoCopied(false), 2000);
-                                }}
-                                className="text-[11px] font-black flex items-center gap-1 opacity-70"
-                              >
-                                <Share2 className="w-3.5 h-3.5" />
-                                {eoCopied ? t('studio.068') : t('studio.069')}
-                              </button>
-                            )}
-                            <div className="flex items-center justify-between pt-1">
-                              <button
-                                type="button"
-                                disabled={!eoExpandedPrev}
-                                onClick={() => { if (eoExpandedPrev) onExpand(eoExpandedPrev.id); }}
-                                className="p-1.5 rounded-full border border-black/20 disabled:opacity-30"
-                                aria-label={t('studio.070')}
-                              >
-                                <ChevronRight className="w-4 h-4" />
-                              </button>
-                              <span className="text-[11px] font-black opacity-60">{t('studio.137')}</span>
-                              <button
-                                type="button"
-                                disabled={!eoExpandedNext}
-                                onClick={() => { if (eoExpandedNext) onExpand(eoExpandedNext.id); }}
-                                className="p-1.5 rounded-full border border-black/20 disabled:opacity-30"
-                                aria-label={t('studio.071')}
-                              >
-                                <ChevronLeft className="w-4 h-4" />
-                              </button>
-                            </div>
-                            {eoSimilarList.length > 0 && (
-                              <div className={eo.similarStyle === 'grid' ? 'grid grid-cols-2 gap-2' : 'flex gap-2 overflow-x-auto pb-1'}>
-                                {eoSimilarList.map((x) => (
-                                  <button key={x.id} type="button" onClick={() => onExpand(x.id)} className="shrink-0 w-20 text-right">
-                                    <img src={x.imageUrl} alt={x.name} className="w-20 h-20 rounded-xl object-cover" />
-                                    <span className="block text-[10px] font-black truncate mt-1">{x.name}</span>
-                                    <span className="block text-[10px] font-black" style={{ color: 'var(--acc, #D9722B)' }}>{fmt(x.price)}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ) : expanded ? (
-                          <div className="px-2 pb-2 space-y-2">
-                            {p.description ? (
-                              <p className="text-[11px] font-bold opacity-70 leading-relaxed">{p.description}</p>
-                            ) : null}
-                            {p.colors && p.colors.length > 0 && (
-                              <div className="flex gap-1.5 flex-wrap">
-                                {p.colors.map((c) => (
-                                  <button
-                                    key={c.name}
-                                    type="button"
-                                    onClick={() => setEoColor(c.name)}
-                                    title={c.name}
-                                    className={`w-7 h-7 border-2 ${eoColor === c.name ? 'border-black' : 'border-black/20'}`}
-                                    style={{ backgroundColor: c.hex }}
-                                    aria-label={c.name}
-                                  />
-                                ))}
-                              </div>
-                            )}
-                            {p.sizes && p.sizes.length > 0 && (
-                              <div className="flex gap-1.5 flex-wrap">
-                                {p.sizes.map((sz) => (
-                                  <button
-                                    key={sz}
-                                    type="button"
-                                    onClick={() => setEoSize(sz)}
-                                    className={`px-2 py-1 rounded-full border text-[11px] font-black ${eoSize === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-black/30'}`}
-                                  >
-                                    {sz}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            {sizeGuide && (
-                              <div className="space-y-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => setShowSizeGuide((v) => !v)}
-                                  className="text-[11px] font-black underline underline-offset-2"
-                                  style={{ color: 'var(--acc, #D9722B)' }}
-                                >
-                                  دليل المقاسات
-                                </button>
-                                {showSizeGuide && (
-                                  <div className="space-y-1">
-                                    <SizeGuideTable guide={sizeGuide} />
-                                    {sizeGuide.note ? (
-                                      <p className="text-[11px] font-bold opacity-70 leading-relaxed">{sizeGuide.note}</p>
-                                    ) : null}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <span className="flex items-center border-2 border-black/30 rounded-full shrink-0">
-                                <button type="button" onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-7 h-7 font-black" aria-label={t('studio.033')}>−</button>
-                                <span className="w-6 text-center text-sm font-black">{eoQty}</span>
-                                <button type="button" onClick={() => setEoQty((q) => q + 1)} className="w-7 h-7 font-black" aria-label={t('studio.034')}>+</button>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => eoAddQty(p, eoQty)}
-                                className="flex-1 py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black"
-                                style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                              >{t('studio.072')}</button>
-                            </div>
-                          </div>
-                        ) : null}
                         <div className="px-2 pb-2">
                           {isEasyOrders && (eo.cardQuickAdd ?? 'bag') === 'bag' ? (
                             <button
@@ -2467,7 +2049,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                 >{t('studio.145')}</button>
               </div>
-              <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <PaymentMethodChips chipClassName="px-2 py-0.5 rounded-full border border-black/15 bg-white text-[11px] font-black text-slate-700" logoClassName="w-3.5 h-3.5" />
+              </div>
             </div>
           )}
           {axes.footer === 'trust' && (
@@ -2485,7 +2069,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                   <InstagramIcon className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <PaymentMethodChips chipClassName="px-2 py-0.5 rounded-full border border-black/15 bg-white text-[11px] font-black text-slate-700" logoClassName="w-3.5 h-3.5" />
+              </div>
             </div>
           )}
 
@@ -2534,7 +2120,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             <div className="reveal store-footer mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 text-center space-y-2" style={{ backgroundColor: meta.cardBg }}>
               <p className="font-black text-sm">{t('studio.075')}</p>
               <p className="text-[11px] font-bold opacity-70">{t('studio.076')}</p>
-              <p className="text-[11px] font-black opacity-60">{getEoPaymentBadges(t).join(' • ')}</p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <PaymentMethodChips chipClassName="px-2 py-0.5 rounded-full border border-black/15 bg-white text-[11px] font-black text-slate-700" logoClassName="w-3.5 h-3.5" />
+              </div>
               <p className="text-[11px] font-bold opacity-70">{t('studio.146')}</p>
             </div>
           )}
@@ -2566,8 +2154,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {/* Store footer preview — compact electrolo-style footer (B1):
           newsletter + link groups (Pages / Shop / Contact Us) + payment
           badges + social icons + policy links + back-to-top, ending in
-          a BOLD distinctive "Powered by Sketch Order" pill linking to
-          the platform. A 'wordmark' footer adds a big brand wordmark
+          a plain left-aligned "Powered by Sketch Order" line linking to
+          the platform (not a pill). A 'wordmark' footer adds a big brand wordmark
           above it; a menu-family preset shows contact + powered-by only
           (no copyright line). The footer-axis blocks above stay as the
           preset's own flavour; their newsletter form is not repeated
@@ -2624,7 +2212,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 <p className="text-[11px] font-bold opacity-70">{config.governorate}</p>
               </div>
             </div>
-            <p className="text-[11px] font-black opacity-60 text-center">{getEoPaymentBadges(t).join(' • ')}</p>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <PaymentMethodChips chipClassName="px-2 py-0.5 rounded-full border border-black/15 bg-white text-[11px] font-black text-slate-700" logoClassName="w-3.5 h-3.5" />
+            </div>
             <div className="flex items-center justify-center gap-2">
               <span className="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
                 <FacebookIcon className="w-4 h-4" />
@@ -2664,18 +2254,16 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 <ChevronUp className="w-4 h-4" />
               </button>
             </div>
-            <div className="text-center pb-1">
+            <p dir="ltr" className="text-left text-[11px] font-bold opacity-70 pb-1">
               <a
                 href="https://sketchorder.vercel.app"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs shadow-md"
-                style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+                className="underline underline-offset-2 hover:opacity-100"
               >
-                <span className="font-bold">Powered by</span>
-                <span className="font-black text-sm tracking-wide">Sketch Order</span>
+                Powered by Sketch Order
               </a>
-            </div>
+            </p>
           </div>
         </div>
       )}
@@ -2702,6 +2290,53 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             className="px-4 py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black"
             style={{ backgroundColor: 'var(--acc, #D9722B)' }}
           >{t('studio.147')}</button>
+        </div>
+      )}
+
+      {/* Dedicated product page (#4): when a product is tapped, the
+      shared StoreProductPage covers the whole preview frame (its own
+      scroll) with a back button to the storefront. Cart/checkout keep
+      working: add-to-cart uses the preview cart, buy-now jumps to the
+      cart screen. */}
+      {expandedProduct && (
+        <div ref={overlayRef} className="absolute inset-0 z-30 overflow-y-auto" style={{ backgroundColor: meta.cardBg }}>
+          <StoreProductPage
+            key={expandedProduct.id}
+            product={expandedProduct}
+            products={config.products}
+            currency={config.currency}
+            accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
+            onAccText={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
+            dark={meta.dark}
+            cardBg={meta.cardBg}
+            sizeGuide={sizeGuide}
+            sizeGuideExtras={
+              !config.sizeGuide && eo.sizeGuide
+                ? { fabric: eo.sizeGuide.fabric, fit: eo.sizeGuide.fit, choose: eo.sizeGuide.choose }
+                : undefined
+            }
+            freeShippingThreshold={eo.freeShippingThreshold}
+            showGalleryThumbs={eo.galleryThumbs ?? false}
+            showWishlist={eo.wishlist ?? false}
+            wishlistActive={eoWish.includes(expandedProduct.id)}
+            onToggleWishlist={(id) => setEoWish((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
+            showShare={eo.share ?? false}
+            onShare={() => {
+              if (navigator.clipboard) navigator.clipboard.writeText(`https://sketchorder.vercel.app/#/store/${meta.id}`).catch(() => {});
+            }}
+            buyLabel={eoBuyLabel}
+            onAddToCart={(p, size, color, qty) => { for (let i = 0; i < qty; i++) onAddToCart(p, size, color); }}
+            onBuyNow={(p, size, color, qty) => {
+              for (let i = 0; i < qty; i++) onAddToCart(p, size, color);
+              onExpand(null);
+              onScreenChange('cart');
+            }}
+            onOpenProduct={(p) => onExpand(p.id)}
+            onBack={() => onExpand(null)}
+            onOpenCart={() => { onExpand(null); onScreenChange('cart'); }}
+            cartCount={cartCount}
+            onPlayClick={() => playClick()}
+          />
         </div>
       )}
     </div>
@@ -2800,14 +2435,16 @@ const PreviewChrome: React.FC<{
   }
   if (cart === 'floating') {
     // Floating circular cart button (cart axis 'floating') with a count badge.
-    // Hidden on the cart screen itself.
+    // Hidden on the cart screen itself. Deliberately small (w-11) — the
+    // parent wrappers give it bottom-6 + side-6 margins so it floats
+    // clear of the frame corner instead of sticking to it.
     if (screen === 'cart') return null;
     return (
       <button
         key={cartCount}
         type="button"
         onClick={() => { playClick(); onNavigate('cart'); }}
-        className="store-cart-fab shake-once relative w-12 h-12 rounded-full text-[var(--on-acc,#FFFFFF)] shadow-lg flex items-center justify-center"
+        className="store-cart-fab shake-once relative w-11 h-11 rounded-full text-[var(--on-acc,#FFFFFF)] shadow-lg flex items-center justify-center"
         style={{ backgroundColor: accent }}
         aria-label={t('studio.027')}
       >
@@ -3201,11 +2838,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     if (editingId === id) resetProductForm();
   };
 
-  // True device widths for the preview frame (px). The frame keeps its
-  // real width and is scaled to fit the column, so switching modes always
-  // changes what you see — even on a phone.
+  // True device widths for the preview frame (px). Desktop renders at
+  // full width (the controls panel drops below the preview in desktop
+  // mode, so the frame gets the whole main column instead of a narrow
+  // centred column); phone renders at a true 390px and is never shrunk
+  // (the frame scrolls sideways on a narrower column instead); tablet
+  // scales to fit. Switching modes always changes what you see.
   const deviceWidth = viewportMode === 'mobile' ? 390 : viewportMode === 'tablet' ? 768 : 1280;
-  const previewScale = previewColWidth > 0 ? Math.min(1, previewColWidth / deviceWidth) : 1;
+  const previewFrameHeight = viewportMode === 'desktop' ? 760 : 620;
+  const previewScale = viewportMode === 'mobile'
+    ? 1
+    : previewColWidth > 0
+      ? Math.min(1, previewColWidth / deviceWidth)
+      : 1;
 
   const previewProps = {
     config: storeConfig,
@@ -3465,7 +3110,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       </header>
 
       {/* ------------------------------ Main ------------------------------ */}
-      <main className="mx-auto max-w-7xl px-3 sm:px-4 py-4 flex flex-col lg:flex-row gap-4 items-start">
+      {/* Desktop mode: single column — the preview takes the full main
+      width and the controls panel drops below it. Other modes keep the
+      side-by-side layout (preview + 380px sticky panel). */}
+      <main className={`mx-auto max-w-7xl px-3 sm:px-4 py-4 flex flex-col gap-4 items-start ${viewportMode === 'desktop' ? 'lg:flex-col' : 'lg:flex-row'}`}>
         {/* Preview — first on mobile */}
         <div ref={previewColRef} className="order-1 lg:order-2 flex-1 min-w-0 w-full">
           <div className="flex items-center justify-between mb-1 px-1">
@@ -3474,13 +3122,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
-          <div className="w-full overflow-hidden flex justify-center items-start relative" style={{ height: 624 * previewScale }}>
-            <div
-              className="shrink-0 border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
-              style={{ width: deviceWidth, transform: `scale(${previewScale})`, transformOrigin: 'top center' }}
-            >
-              <div className="h-[620px] overflow-y-auto">
-                <StorefrontPreview {...previewProps} idPrefix="studio" />
+          {/* The frame is sized to its SCALED width (deviceWidth × scale)
+          inside a centred wrapper, so it never clips on one side: the
+          layout width matches the visual width, and a 390px phone frame
+          scrolls sideways instead of shrinking on a narrower column. */}
+          <div className="w-full overflow-x-auto relative" style={{ height: previewFrameHeight * previewScale }}>
+            <div className="mx-auto" style={{ width: deviceWidth * previewScale, height: previewFrameHeight * previewScale }}>
+              <div
+                className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
+                style={{ width: deviceWidth, height: previewFrameHeight, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
+              >
+                <div className="overflow-y-auto" style={{ height: previewFrameHeight }}>
+                  <StorefrontPreview {...previewProps} idPrefix="studio" />
+                </div>
               </div>
             </div>
             {/* Layout chrome (floating cart button / bottom nav, per the
@@ -3492,8 +3146,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 <PreviewChrome {...previewChromeProps} />
               </div>
             ) : previewAxes.cart === 'floating' ? (
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none" style={{ width: deviceWidth * previewScale }}>
-                <div className="flex justify-end pr-4">
+              <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none" style={{ width: deviceWidth * previewScale }}>
+                <div className="flex justify-end pr-6">
                   <div className="pointer-events-auto">
                     <PreviewChrome {...previewChromeProps} />
                   </div>
@@ -3505,7 +3159,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         </div>
 
         {/* Controls */}
-        <div className="studio-panel-scroll order-2 lg:order-1 w-full lg:w-[380px] shrink-0 space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
+        <div className={`studio-panel-scroll order-2 lg:order-1 w-full shrink-0 space-y-3 ${viewportMode === 'desktop' ? '' : 'lg:w-[380px] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto'}`}>
           <Panel
             title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
@@ -3744,7 +3398,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {LAYOUT_FAMILIES.map((fam) => (
               <div key={fam.id}>
                 <p className="text-xs font-black opacity-70 mb-1.5">{t(fam.labelKey)}</p>
-                <div className="grid grid-cols-2 gap-2">
+                {/* Layout cards scroll sideways (drag / swipe) — each card
+                shows a wireframe diagram of its structure, name only. */}
+                <HScrollRow ariaLabel={t(fam.labelKey)}>
                   {LAYOUT_PRESETS.filter((p) => p.family === fam.id).map((p) => {
                     const active = p.id === activePresetId;
                     return (
@@ -3752,7 +3408,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => selectLayoutPreset(p.id)}
-                        className={`rounded-xl border-2 px-2.5 py-2 text-right transition-all ${
+                        className={`w-40 rounded-xl border-2 px-2 py-2 text-right transition-all ${
                           active
                             ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
                             : 'border-black/40 hover:border-black'
@@ -3762,11 +3418,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
                           <span className="truncate">{presetNameFor(p)}</span>
                         </span>
-                        <span className="block text-[10px] font-bold opacity-60 leading-relaxed mt-0.5">{p.desc}</span>
+                        <LayoutWireframe axes={p.axes} accent={storeConfig.accentColor} className="mt-1.5 h-24" />
                       </button>
                     );
                   })}
-                </div>
+                </HScrollRow>
               </div>
             ))}
             <div className="pt-1 border-t-2 border-dashed border-black/15">
@@ -3774,17 +3430,29 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <div className="space-y-2">
                 {LAYOUT_AXIS_OPTIONS.map((def) => (
                   <Field key={def.key} label={t(def.labelKey)}>
-                    <select
-                      value={previewAxes[def.key]}
-                      onChange={(e) => setLayoutAxis(def.key, e.target.value as LayoutAxes[typeof def.key])}
-                      className={textInputCls}
-                    >
-                      {def.values.map((v) => (
-                        <option key={v} value={v}>
-                          {t(`layoutAxisValue.${v}`)}
-                        </option>
-                      ))}
-                    </select>
+                    {/* Per-section options as sideways-scrolling cards, each
+                    with a mini wireframe showing the layout with that
+                    value applied. */}
+                    <HScrollRow ariaLabel={t(def.labelKey)}>
+                      {def.values.map((v) => {
+                        const active = previewAxes[def.key] === v;
+                        return (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() => setLayoutAxis(def.key, v as LayoutAxes[typeof def.key])}
+                            className={`w-24 rounded-xl border-2 px-1.5 py-1.5 text-center transition-all ${
+                              active
+                                ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
+                                : 'border-black/40 hover:border-black'
+                            }`}
+                          >
+                            <AxisWireframe axis={def.key} value={v} baseAxes={previewAxes} accent={storeConfig.accentColor} />
+                            <span className="block text-[10px] font-black truncate mt-1">{t(`layoutAxisValue.${v}`)}</span>
+                          </button>
+                        );
+                      })}
+                    </HScrollRow>
                   </Field>
                 ))}
               </div>
@@ -4073,8 +3741,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               </div>
             </div>
           ) : previewAxes.cart === 'floating' ? (
-            <div className="absolute bottom-4 inset-x-0 z-10 pointer-events-none">
-              <div className="mx-auto max-w-3xl flex justify-end px-4">
+            <div className="absolute bottom-6 inset-x-0 z-10 pointer-events-none">
+              <div className="mx-auto max-w-3xl flex justify-end px-6">
                 <div className="pointer-events-auto">
                   <PreviewChrome {...previewChromeProps} />
                 </div>

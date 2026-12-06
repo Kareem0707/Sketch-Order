@@ -14,23 +14,27 @@
 //
 // Images: ONLY template.previewImage is fetched (the same single URL the
 // old card used), repeated across the thumbs with CSS hue filters for
-// variety — no new image fetches, so 182 cards stay fast on phones.
+// variety — no new image fetches, so 185 cards stay fast on phones.
+// Phone frame: its images are attached only when the card nears the
+// viewport (usePhoneVisible) instead of relying on native lazy-loading
+// inside the scaled phone box, which never fired there (Task 2 fix,
+// 2026-12-06) — same URL as the desktop frame, so zero extra bytes.
 // Product names / prices / categories come from the template's real demo
 // products (DEFAULT_PRODUCTS_MAP, same source the live store uses) with
 // buildFallbackProducts for templates without an entry. No live preview
 // scaling, no new libraries; hover motion is transform-only and disabled
 // under prefers-reduced-motion.
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ShoppingBag } from 'lucide-react';
 import type { StudioTemplateMeta, StoreLayout } from './studioData';
 import {
   DEFAULT_CATEGORIES_MAP,
   DEFAULT_PRODUCTS_MAP,
-  TEMPLATE_NAMES_MAP,
   buildFallbackProducts,
   layoutFamilyForPreset,
   storeLayoutFor,
+  templateDisplayName,
 } from './studioData';
 import type { CustomProduct } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
@@ -110,7 +114,9 @@ export function templateCardTheme(template: StudioTemplateMeta): TemplateCardThe
     cardBg: template.cardBg,
     textColor: template.textColor,
     onAccent: contrastTextOn(template.accentColor),
-    storeName: TEMPLATE_NAMES_MAP[template.id] || template.name,
+    // #12: the mockup store header shows the template's one-word English
+    // display name, never the Arabic meta.name.
+    storeName: templateDisplayName(template.nameEn),
     previewImage: template.previewImage,
     products,
     categories: categories.length > 0 ? categories : [template.categoryBadge],
@@ -135,6 +141,180 @@ interface BodyProps {
   theme: TemplateCardTheme;
   t: TFunction;
 }
+
+// ---------------------------------------------------------------------------
+// Phone-frame image reveal (Task 2 fix, 2026-12-06).
+//
+// ROOT CAUSE of the blank phone frames: the phone frame rendered the same
+// desktop `body` inside a 390x823 box shrunk with Tailwind's standalone
+// `scale` property (`scale-[0.338]`) inside an `overflow: hidden`,
+// `bg-white` frame, and EVERY image in that box was `loading="lazy"` while
+// every text run was 7-16px (2-5px once scaled). On the live site the lazy
+// images inside the scaled, overflow-clipped box never got fetched/painted,
+// so the frame showed nothing but its own white background and sub-legible
+// text — while the identical unscaled desktop copy (same JSX, same URLs)
+// painted normally. The scale geometry itself was correct (390 x 0.338 =
+// 131.8 fits the 132px frame; the rule is present in the built CSS).
+//
+// The fix removes the dependency entirely, in two parts:
+//  1. The phone frame now renders its OWN phone-native composition at
+//     390px (Phone*Body below), shrunk with the `transform` property
+//     (.template-collage-phone-inner in index.css), not the standalone
+//     `scale` property.
+//  2. Its images are attached only when the card nears the viewport, via
+//     ONE shared IntersectionObserver below. The observed element is the
+//     OUTER phone frame (unscaled, only rotated 2deg), so its intersection
+//     is computed normally in every browser — no reliance on native
+//     lazy-loading inside a transformed container. Same previewImage URL
+//     as the desktop frame, so zero extra bytes (browser cache dedupe).
+//     Before reveal, each image slot is an accent-tinted block, so the
+//     frame shows a structured phone UI immediately, never blank white.
+// ---------------------------------------------------------------------------
+
+let phoneRevealObserver: IntersectionObserver | null = null;
+const phoneRevealCallbacks = new Map<Element, () => void>();
+
+function ensurePhoneRevealObserver(): void {
+  if (phoneRevealObserver || typeof IntersectionObserver === 'undefined') return;
+  phoneRevealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        phoneRevealCallbacks.get(entry.target)?.();
+        phoneRevealObserver?.unobserve(entry.target);
+        phoneRevealCallbacks.delete(entry.target);
+      }
+    },
+    { rootMargin: '400px' },
+  );
+}
+
+/**
+ * True when this card's phone frame is near the viewport, so its images
+ * may be attached. Falls back to true where IntersectionObserver is
+ * unavailable. Returns the ref to attach to the outer phone frame.
+ */
+function usePhoneVisible(): [React.RefObject<HTMLDivElement | null>, boolean] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  );
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el) return;
+    ensurePhoneRevealObserver();
+    if (!phoneRevealObserver) {
+      setVisible(true);
+      return;
+    }
+    phoneRevealCallbacks.set(el, () => setVisible(true));
+    phoneRevealObserver.observe(el);
+    return () => {
+      phoneRevealObserver?.unobserve(el);
+      phoneRevealCallbacks.delete(el);
+    };
+  }, [visible]);
+  return [ref, visible];
+}
+
+interface PhoneBodyProps {
+  theme: TemplateCardTheme;
+  t: TFunction;
+  phoneVisible: boolean;
+}
+
+/**
+ * Phone-frame image: the real preview image once the card is near the
+ * viewport, an accent-tinted block holding the same layout before that.
+ * `className` carries the positioning/sizing (absolute fill, grid cell,
+ * fixed height) exactly like the desktop `<img>`s do.
+ */
+const PhoneImg: React.FC<{
+  theme: TemplateCardTheme;
+  alt: string;
+  className: string;
+  style?: React.CSSProperties;
+  visible: boolean;
+  filter?: string;
+}> = ({ theme, alt, className, style, visible, filter }) =>
+  visible ? (
+    <img
+      src={theme.previewImage}
+      alt={alt}
+      className={className}
+      style={{ ...style, filter: filter || undefined }}
+      loading="eager"
+      decoding="async"
+    />
+  ) : (
+    <div
+      className={className}
+      style={{ ...style, backgroundColor: withAlpha(theme.accent, 0.16) }}
+      aria-hidden="true"
+    />
+  );
+
+/** Phone-size accent chip (10px text — the desktop AccentChip is 7-8px). */
+const PhoneChip: React.FC<{ theme: TemplateCardTheme; children: React.ReactNode }> = ({ theme, children }) => (
+  <span
+    className="inline-block shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black whitespace-nowrap"
+    style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+  >
+    {children}
+  </span>
+);
+
+/** Phone app bar: store name + accent bag with a "2" badge. No background — sits on the page bg. */
+const PhoneTopBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => (
+  <div className="flex shrink-0 items-center justify-between px-4 py-3">
+    <span
+      className="truncate font-heading text-[15px] font-black tracking-wide"
+      style={{ color: theme.textColor }}
+    >
+      {theme.storeName}
+    </span>
+    <span
+      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+      style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+    >
+      <ShoppingBag className="h-4 w-4" />
+      <span className="absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[9px] font-black text-zinc-900 ring-1 ring-black/10">
+        2
+      </span>
+    </span>
+  </div>
+);
+
+/** One phone product card: image + 12px name + accent price (phone-sized type, not the desktop 7-8px). */
+const PhoneProductCard: React.FC<{
+  theme: TemplateCardTheme;
+  product: CustomProduct;
+  filter: string;
+  imgClassName: string;
+  visible: boolean;
+}> = ({ theme, product, filter, imgClassName, visible }) => (
+  <div
+    className="flex min-w-0 flex-col overflow-hidden rounded-2xl border"
+    style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+  >
+    <PhoneImg
+      theme={theme}
+      alt={product.name}
+      className={`w-full object-cover ${imgClassName}`}
+      visible={visible}
+      filter={filter}
+    />
+    <div className="min-w-0 px-2.5 py-2">
+      <div className="truncate text-[12px] font-bold" style={{ color: theme.textColor }}>
+        {product.name}
+      </div>
+      <div className="font-mono text-[12px] font-black" style={{ color: theme.accent }}>
+        {formatPrice(product)}
+      </div>
+    </div>
+  </div>
+);
 
 /** Classic desktop browser chrome — dots only; used by classic + menu. */
 const DotsBar: React.FC<{ bg: string }> = ({ bg }) => (
@@ -202,7 +382,7 @@ const ClassicBody: React.FC<BodyProps> = ({ theme }) => {
       <div className="relative min-h-0 flex-[1.6] overflow-hidden">
         <img
           src={theme.previewImage}
-          alt={theme.template.name}
+          alt={templateDisplayName(theme.template.nameEn)}
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"
         />
@@ -431,7 +611,7 @@ const MenuBody: React.FC<BodyProps> = ({ theme }) => {
       <div className="relative h-[30%] shrink-0 overflow-hidden">
         <img
           src={theme.previewImage}
-          alt={theme.template.name}
+          alt={templateDisplayName(theme.template.nameEn)}
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"
         />
@@ -487,7 +667,7 @@ const LookbookBody: React.FC<BodyProps> = ({ theme }) => {
     <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
       <img
         src={theme.previewImage}
-        alt={theme.template.name}
+        alt={templateDisplayName(theme.template.nameEn)}
         className="absolute inset-0 h-full w-full object-cover opacity-85"
         loading="lazy"
       />
@@ -529,19 +709,347 @@ const LookbookBody: React.FC<BodyProps> = ({ theme }) => {
 };
 
 // ---------------------------------------------------------------------------
+// The 6 PHONE compositions (Task 2 fix, 2026-12-06): a TRUE 390px phone
+// render of the same template — a phone storefront, not the desktop body
+// squeezed into a tall frame (no browser dots, no 16/10 banner stretched
+// to 9/19). Each mirrors its desktop family with phone-native sizing at
+// 390px natural width: 11-19px type, touch-size rows, tall hero, bottom
+// cart bar. NO `sm:` variants here on purpose: media queries answer the
+// VIEWPORT width, so an `sm:` rule would change the phone render on
+// desktop viewports even though the phone is always 390px wide.
+// Images go through PhoneImg (attached on approach, tinted block before).
+// ---------------------------------------------------------------------------
+
+/** classic phone — app bar + tall hero banner + 2-col product grid. */
+const PhoneClassicBody: React.FC<PhoneBodyProps> = ({ theme, phoneVisible }) => {
+  const [p0, p1] = [theme.products[0], theme.products[1 % theme.products.length]];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" style={{ backgroundColor: theme.bgPage }}>
+      <PhoneTopBar theme={theme} />
+      <div className="relative min-h-0 flex-[1.5] overflow-hidden">
+        <PhoneImg
+          theme={theme}
+          alt={templateDisplayName(theme.template.nameEn)}
+          className="absolute inset-0 h-full w-full object-cover"
+          visible={phoneVisible}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-10 p-4 text-white">
+          <PhoneChip theme={theme}>{theme.template.tag}</PhoneChip>
+          <div className="mt-1.5 truncate font-heading text-[19px] leading-tight font-black drop-shadow-sm">
+            {theme.storeName}
+          </div>
+          <p className="truncate text-[11px] font-bold text-white/85">{theme.template.description}</p>
+        </div>
+      </div>
+      <div className="grid shrink-0 grid-cols-2 gap-3 p-3">
+        <PhoneProductCard theme={theme} product={p0} filter={THUMB_FILTERS[0]} imgClassName="h-28" visible={phoneVisible} />
+        <PhoneProductCard theme={theme} product={p1} filter={THUMB_FILTERS[1]} imgClassName="h-28" visible={phoneVisible} />
+      </div>
+    </div>
+  );
+};
+
+/** editorial phone — minimal header + text-link row + one large product card. */
+const PhoneEditorialBody: React.FC<PhoneBodyProps> = ({ theme, t, phoneVisible }) => {
+  const p0 = theme.products[0];
+  const cats = [0, 1, 2, 3].map((i) => theme.categories[i % theme.categories.length]);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4" style={{ backgroundColor: theme.bgPage }}>
+      <div className="flex items-center justify-between gap-3">
+        <span
+          className="truncate font-heading text-[17px] font-black tracking-wide"
+          style={{ color: theme.textColor }}
+        >
+          {theme.storeName}
+        </span>
+        <span className="h-2 w-10 shrink-0 rounded-full" style={{ backgroundColor: theme.accent }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {cats.map((c, i) => (
+          <span
+            key={`${c}-${i}`}
+            className="text-[12px] font-bold"
+            style={{
+              color: i === 0 ? theme.accent : theme.textColor,
+              opacity: i === 0 ? 1 : 0.65,
+              textDecoration: i === 0 ? 'underline' : 'none',
+              textUnderlineOffset: 3,
+            }}
+          >
+            {c}
+          </span>
+        ))}
+      </div>
+      <div
+        className="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-hidden rounded-3xl border"
+        style={{ borderColor: withAlpha(theme.accent, 0.45), backgroundColor: theme.cardBg }}
+      >
+        <PhoneImg
+          theme={theme}
+          alt={p0.name}
+          className="col-span-3 h-full w-full object-cover"
+          visible={phoneVisible}
+        />
+        <div className="col-span-2 flex min-w-0 flex-col justify-center gap-2 p-3">
+          <PhoneChip theme={theme}>{p0.category}</PhoneChip>
+          <div
+            className="font-heading text-[15px] leading-snug font-black"
+            style={{ color: theme.textColor }}
+          >
+            {p0.name}
+          </div>
+          <p className="line-clamp-3 text-[11px] leading-relaxed opacity-70">
+            {p0.description ?? theme.template.description}
+          </p>
+          <div className="font-mono text-[13px] font-black" style={{ color: theme.accent }}>
+            {formatPrice(p0)}
+          </div>
+          <span
+            className="mt-1 inline-flex w-fit items-center rounded-full px-3 py-1.5 text-[11px] font-black whitespace-nowrap"
+            style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+          >
+            {t('mockup.003')}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** gallery phone — asymmetric gallery, one large + two small, name row below. */
+const PhoneGalleryBody: React.FC<PhoneBodyProps> = ({ theme, phoneVisible }) => {
+  const [p0, p1, p2] = [
+    theme.products[0],
+    theme.products[1 % theme.products.length],
+    theme.products[2 % theme.products.length],
+  ];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3" style={{ backgroundColor: theme.bgPage }}>
+      <div className="grid min-h-0 flex-1 grid-cols-5 gap-2.5">
+        <div className="relative col-span-3 overflow-hidden rounded-3xl">
+          <PhoneImg
+            theme={theme}
+            alt={p0.name}
+            className="absolute inset-0 h-full w-full object-cover"
+            visible={phoneVisible}
+          />
+          <span className="absolute right-3 bottom-3">
+            <PhoneChip theme={theme}>{theme.template.tag}</PhoneChip>
+          </span>
+        </div>
+        <div className="col-span-2 flex min-h-0 flex-col gap-2.5">
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-3xl">
+            <PhoneImg
+              theme={theme}
+              alt={p1.name}
+              className="absolute inset-0 h-full w-full object-cover"
+              visible={phoneVisible}
+              filter={THUMB_FILTERS[1]}
+            />
+            <span className="absolute right-2 bottom-2 rounded-full bg-black/55 px-2 py-1 font-mono text-[11px] font-black text-white">
+              {formatPrice(p1)}
+            </span>
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-3xl">
+            <PhoneImg
+              theme={theme}
+              alt={p2.name}
+              className="absolute inset-0 h-full w-full object-cover"
+              visible={phoneVisible}
+              filter={THUMB_FILTERS[2]}
+            />
+            <span className="absolute right-2 bottom-2 rounded-full bg-black/55 px-2 py-1 font-mono text-[11px] font-black text-white">
+              {formatPrice(p2)}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-3 px-1">
+        <span
+          className="truncate font-heading text-[14px] font-black"
+          style={{ color: theme.textColor }}
+        >
+          {theme.storeName}
+        </span>
+        <span className="shrink-0 truncate text-[11px] font-bold opacity-70">
+          {p0.name} • {formatPrice(p0)}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+/** market phone — app bar + category tiles + product row + accent cart strip. */
+const PhoneMarketBody: React.FC<PhoneBodyProps> = ({ theme, phoneVisible }) => {
+  const cats = [0, 1, 2].map((i) => theme.categories[i % theme.categories.length]);
+  const prods = [0, 1, 2].map((i) => theme.products[i % theme.products.length]);
+  const cartTotal = theme.products[0].price + theme.products[1 % theme.products.length].price;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" style={{ backgroundColor: theme.bgPage }}>
+      <PhoneTopBar theme={theme} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-3.5 pb-3.5">
+        <div className="grid shrink-0 grid-cols-3 gap-2">
+          {cats.map((c, i) => (
+            <div key={`${c}-${i}`} className="relative h-24 overflow-hidden rounded-2xl">
+              <PhoneImg
+                theme={theme}
+                alt={c}
+                className="absolute inset-0 h-full w-full object-cover"
+                visible={phoneVisible}
+                filter={THUMB_FILTERS[i] || undefined}
+              />
+              <div className="absolute inset-0 bg-black/35" />
+              <span className="absolute inset-x-0 bottom-2 text-center text-[11px] font-black text-white">
+                {c}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
+          {prods.map((p, i) => (
+            <div key={p.id} className="min-w-0 flex-1">
+              <PhoneProductCard
+                theme={theme}
+                product={p}
+                filter={THUMB_FILTERS[(i + 1) % THUMB_FILTERS.length]}
+                imgClassName="h-20"
+                visible={phoneVisible}
+              />
+            </div>
+          ))}
+        </div>
+        <div
+          className="flex shrink-0 items-center justify-between rounded-full px-4 py-3"
+          style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+        >
+          <span className="flex items-center gap-1.5 text-[12px] font-black">
+            <ShoppingBag className="h-4 w-4" />
+            <span>2</span>
+          </span>
+          <span className="font-mono text-[12px] font-black">{cartTotal} ج.م</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** menu phone — compact banner + single-column menu list (thumb + name + price). */
+const PhoneMenuBody: React.FC<PhoneBodyProps> = ({ theme, phoneVisible }) => {
+  const prods = [0, 1, 2].map((i) => theme.products[i % theme.products.length]);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" style={{ backgroundColor: theme.bgPage }}>
+      <div className="relative h-[30%] shrink-0 overflow-hidden">
+        <PhoneImg
+          theme={theme}
+          alt={templateDisplayName(theme.template.nameEn)}
+          className="absolute inset-0 h-full w-full object-cover"
+          visible={phoneVisible}
+        />
+        <div className="absolute inset-0 bg-black/45" />
+        <div className="absolute inset-0 z-10 flex flex-col items-start justify-center gap-1.5 p-4">
+          <PhoneChip theme={theme}>{theme.template.tag}</PhoneChip>
+          <div className="max-w-full truncate font-heading text-[19px] leading-tight font-black text-white">
+            {theme.storeName}
+          </div>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-evenly px-4 py-2">
+        {prods.map((p, i) => (
+          <div
+            key={p.id}
+            className="flex items-center gap-3 border-b py-2.5 last:border-b-0"
+            style={{ borderColor: withAlpha(theme.textColor, 0.12) }}
+          >
+            <PhoneImg
+              theme={theme}
+              alt={p.name}
+              className="h-14 w-14 shrink-0 rounded-2xl object-cover"
+              visible={phoneVisible}
+              filter={THUMB_FILTERS[i] || undefined}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13px] font-bold" style={{ color: theme.textColor }}>
+                {p.name}
+              </div>
+              <div className="truncate text-[11px] opacity-60">{p.category}</div>
+            </div>
+            <span
+              className="mx-1 flex-1 border-b border-dotted"
+              style={{ borderColor: withAlpha(theme.textColor, 0.35) }}
+            />
+            <span className="shrink-0 font-mono text-[13px] font-black" style={{ color: theme.accent }}>
+              {formatPrice(p)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** lookbook phone — dark full-bleed hero + full-width look card at the bottom. */
+const PhoneLookbookBody: React.FC<PhoneBodyProps> = ({ theme, phoneVisible }) => {
+  const p0 = theme.products[0];
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+      <PhoneImg
+        theme={theme}
+        alt={templateDisplayName(theme.template.nameEn)}
+        className="absolute inset-0 h-full w-full object-cover opacity-85"
+        visible={phoneVisible}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/45" />
+      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-4">
+        <span className="truncate font-heading text-[17px] font-black tracking-wide text-white drop-shadow">
+          {theme.storeName}
+        </span>
+        <PhoneChip theme={theme}>{theme.template.tag}</PhoneChip>
+      </div>
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4">
+        <div className="line-clamp-2 font-heading text-[15px] leading-snug font-black text-white drop-shadow-sm">
+          {theme.template.description}
+        </div>
+        <div className="mt-3 flex items-center gap-3 overflow-hidden rounded-3xl border border-white/25 bg-white/95 p-2 text-zinc-900 shadow-lg">
+          <PhoneImg
+            theme={theme}
+            alt={p0.name}
+            className="h-14 w-16 shrink-0 rounded-2xl object-cover"
+            visible={phoneVisible}
+            filter={THUMB_FILTERS[1]}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[12px] font-bold">{p0.name}</div>
+            <div className="font-mono text-[12px] font-black" style={{ color: theme.accent }}>
+              {formatPrice(p0)}
+            </div>
+          </div>
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+            style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+          >
+            <ArrowUpRight className="h-4 w-4" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // Public component: the angled dual-device collage of a showcase card
-// (Task 6 clarification, 2026-12-06).
+// (Task 6 clarification, 2026-12-06; phone frame reworked Task 2, 2026-12-06).
 //
 // Like the Easy Orders cards: a desktop preview tilted at a slight angle
 // with a phone mockup overlapping it, on the template's own accent-tinted
 // background (not EO's pale green). The desktop frame shows the family's
-// real composition at 16/10; the phone frame shows the SAME composition
-// scaled down (390px inner width, scale ~0.34) so both formats are legible
-// and recognisably the same store. The phone render is the same static
-// composition scaled — not a separate responsive render (a true 390px
-// StorefrontPreview per card would be far too heavy for 214 cards).
-// All 6 families render in both frames; menu/lookbook need no special
-// case (their list / full-bleed bodies scale down cleanly).
+// real composition at 16/10 (unchanged). The phone frame now shows the
+// family's PHONE composition (Phone*Body above) — a true 390px phone
+// storefront rendered at 390px width and shrunk with the `transform`
+// property (.template-collage-phone-inner), NOT the desktop composition
+// scaled down. Its images attach when the card nears the viewport
+// (usePhoneVisible), so the phone frame can never sit blank white again.
+// All 6 families render in both frames.
 // ---------------------------------------------------------------------------
 
 interface TemplateCardCompositionProps {
@@ -555,6 +1063,7 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template);
+  const [phoneRef, phoneVisible] = usePhoneVisible();
   const body = (
     <>
       {theme.family === 'classic' && <ClassicBody theme={theme} t={t} />}
@@ -563,6 +1072,18 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
       {theme.family === 'market' && <MarketBody theme={theme} t={t} />}
       {theme.family === 'menu' && <MenuBody theme={theme} t={t} />}
       {theme.family === 'lookbook' && <LookbookBody theme={theme} t={t} />}
+    </>
+  );
+  // Phone frame: the family's PHONE composition (Phone*Body), NOT the
+  // desktop body scaled down — see the Task 2 note above usePhoneVisible.
+  const phoneBody = (
+    <>
+      {theme.family === 'classic' && <PhoneClassicBody theme={theme} t={t} phoneVisible={phoneVisible} />}
+      {theme.family === 'editorial' && <PhoneEditorialBody theme={theme} t={t} phoneVisible={phoneVisible} />}
+      {theme.family === 'gallery' && <PhoneGalleryBody theme={theme} t={t} phoneVisible={phoneVisible} />}
+      {theme.family === 'market' && <PhoneMarketBody theme={theme} t={t} phoneVisible={phoneVisible} />}
+      {theme.family === 'menu' && <PhoneMenuBody theme={theme} t={t} phoneVisible={phoneVisible} />}
+      {theme.family === 'lookbook' && <PhoneLookbookBody theme={theme} t={t} phoneVisible={phoneVisible} />}
     </>
   );
   return (
@@ -583,18 +1104,21 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
         <div className="absolute inset-0 flex flex-col">{body}</div>
       </div>
       {/* Phone frame overlapping the desktop's bottom-left corner. The inner
-          composition is 390px wide and scaled to the frame width
-          (132px -> 0.338, 150px at sm -> 0.385); the frame's 9/19 aspect
-          matches the 390x823 inner box at both scales. */}
+          composition is 390px wide and shrunk with the `transform` property
+          (.template-collage-phone-inner in index.css: 132px -> 0.338, 150px
+          at sm -> 0.385); the frame's 9/19 aspect matches the 390x823 inner
+          box at both scales. The ref drives usePhoneVisible, which attaches
+          the phone images when the card nears the viewport. */}
       <div
+        ref={phoneRef}
         className="template-collage-phone absolute bottom-3 left-4 z-10 w-[132px] overflow-hidden rounded-[1.4rem] border-[3px] border-black/80 bg-white shadow-2xl sm:w-[150px]"
         style={{ aspectRatio: '9 / 19' }}
       >
         <div
-          className="flex origin-top-left scale-[0.338] flex-col sm:scale-[0.385]"
+          className="template-collage-phone-inner flex flex-col"
           style={{ width: 390, height: 823 }}
         >
-          {body}
+          {phoneBody}
         </div>
       </div>
     </div>

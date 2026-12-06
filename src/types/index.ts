@@ -43,8 +43,6 @@ export type TemplateId =
   | 'pet-world'
   | 'rose-beauty'
   | 'burger-house'
-  | 'optic-store'
-  | 'tech-hub'
   | 'home-atelier'      // Clean Boutique — Minimal Fashion (Sketch Order original layout)
   | 'oversized-tees'
   | 'hoodie-store'
@@ -59,21 +57,13 @@ export type TemplateId =
   | 'tracksuits'
   | 'graphic-tees'
   | 'shawarma-spot'
-  | 'koshari-egyptian'
   | 'sushi-asian'
-  | 'grill-kebab'
   | 'oriental-sweets'
   | 'juice-smoothie'
-  | 'healthy-food'
-  | 'seafood-house'
-  | 'fried-chicken'
-  | 'sole-style'
   | 'shionhouse'
   | 'ashion'
   | 'little-closet'
-  | 'shoppers'
   | 'wish'
-  | 'shoe-vibe'
   | 'barber-kraft'
   | 'wardrobe'
   | 'chicavenue'
@@ -85,7 +75,6 @@ export type TemplateId =
   | 'perfuma-scents'
   | 'glowify'
   | 'vinfur'
-  | 'onsus'
   | 'bermiz'
   | 'mariela'
   | 'toystore'
@@ -100,7 +89,6 @@ export type TemplateId =
   | 't-shirts'
   | 'florita'
   | 'aroma'
-  | 'vercel-shop'
   | 'saleor-commerce-vercel'
   | 'your-next-store-vercel'
   | 'medusa-store-vercel'
@@ -114,11 +102,7 @@ export type TemplateId =
   | 'glamwear-ui8'
   | 'orios-ui8'
   | 'wamjewelry-ui8'
-  | 'coffee-harmonia-ui8'
-  | 'tasty-colorlib'
   | 'feliciano'
-  | 'vegefoods'
-  | 'pizza-templatemonster'
   | 'electronics-templatemonster'
   | 'kardone'
   | 'ratherapp'
@@ -126,14 +110,11 @@ export type TemplateId =
   | 'techarin'
   | 'goemart'
   | 'magicmart'
-  | 'savory-bites'
   | 'violet-templatemonster'
   | 'glaciajo'
-  | 'ebazar'
   | 'lotus-path'
   | 'nocturne-club'
   | 'detailed-car-care'
-  | 'perform'
   | 'focal-point'
   | 'waitlistkit'
   | 'platform-framer'
@@ -142,13 +123,11 @@ export type TemplateId =
   | 'helexa'
   | 'cluster-webflow'
   | 'woodland'
-  | 'diorix'
   | 'massively'
   | 'hyperspace'
   | 'aerial'
   | 'read-only'
   | 'stellar'
-  | 'solid-state'
   | 'dimension'
   | 'simple-light'
   | 'open-cruip'
@@ -158,30 +137,24 @@ export type TemplateId =
   | 'argon-cruip'
   | 'halden-cruip'
   | 'kestrel-cruip'
-  | 'jobboard-cruip'
   | 'podcast-cruip'
   | 'salient'
   | 'radiant'
   | 'oatmeal-tailwindplus'
   | 'spotlight-tailwindplus'
-  | 'studio-tailwindplus'
   | 'pocket-tailwindplus'
   | 'compass-tailwindplus'
   | 'primer-tailwindplus'
-  | 'keynote-tailwindplus'
   | 'transmit-tailwindplus'
   | 'flexi-ui8'
   | 'skandic-ui8'
   | 'swiper-fintech-ui8'
-  | 'bartoons-ui8'
-  | 'voltco-ui8'
   | 'photographer-studio-ui8'
   | 'designor-ui8'
   | 'portfore-ui8'
   | 'cocote-ui8'
   | 'zupply-ui8'
   | 'synctra-ui8'
-  | 'ataman-ui8'
   | 'codebase-dev'         // Codebase — Dev Gear (original, GitHub-style design language)
   | 'quantum-trade'        // Quant — Trading Desk Gear (original, Binance-style)
   | 'payflow-tech'         // PayFlow — Smart Business Tech (original, Stripe-style)
@@ -196,17 +169,14 @@ export type TemplateId =
   | 'sanaa-handmade'       // Sanaa — Handmade Crafts (original, Etsy-style)
   | 'palette-studio'       // Palette — Creative Studio Supplies (original, Figma-style)
   | 'daftar-paper'         // Daftar — Minimal Stationery (original, Notion-style)
-  | 'flow-dev'             // Flow — Dev Desk Gear (original, Linear-style)
   | 'playzone-gaming'      // PlayZone — Gaming Gear (original, Discord-style)
   | 'brick-play'           // Brick — Toys & Creative Play (original, LEGO-style)
-  | 'fastbite-food'        // FastBite — Fast Food (original, McDonald's-style)
   | 'roast-coffee'         // Roast — Coffee & Café Goods (original, Starbucks-style)
   | 'decora-home'          // Decora — Home Décor & Styling (original, Pinterest-style)
   | 'maskan-furniture'     // Maskan — Modern Furniture (original, PUZZLE MEBEL-style design language)
   | 'darb-bikes'           // Darb — Mountain Bikes & Trail Gear (original, ROCKSHIFT-style design language)
   | 'sitra-modest'         // Sitra — Modest Fashion (original)
   | 'zaman-watches'        // Zaman — Luxury Watches (original)
-  | 'sukkar-desserts'      // Sukkar — Dessert Bar (original)
   | 'nabta-plants'         // Nabta — Plant Shop (original)
   | 'naseem-perfume'       // Naseem — Fragrance House (original)
   | 'leabti-kids'          // Leabti — Kids Toys & Play (original)

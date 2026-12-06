@@ -3,6 +3,7 @@ import type { StudioTemplateMeta } from '../FullPageStoreStudio';
 import { Check, ArrowUpRight } from 'lucide-react';
 import { useLanguage, type TFunction } from '../../i18n';
 import { localizeMockupUi } from '../../i18n/templateText';
+import { templateDisplayName } from '../studioData';
 
 interface TemplateDualDeviceMockupProps {
   template: StudioTemplateMeta;
@@ -733,38 +734,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#DC2626]',
   },
-  'optic-store': {
-    storeName: 'OPTIC STORE',
-    headline: 'نظارات طبية وشمسية',
-    subhead: 'رؤية واضحة وستايل خالد',
-    category1: 'نظارات طبية',
-    category2: 'نظارات شمسية',
-    category3: 'نظارات طبية',
-    item1Name: 'نظارة طبية مربعة',
-    item1Price: '5,500 ج.م',
-    item2Name: 'نظارة شمسية أفياتور',
-    item2Price: '3,200 ج.م',
-    heroTag: 'تشكيلة جديدة',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-zinc-900',
-  },
-  'tech-hub': {
-    storeName: 'TECH HUB',
-    headline: 'إلكترونيات بمواصفات واضحة',
-    subhead: 'هواتف وساعات وسماعات',
-    category1: 'هواتف',
-    category2: 'ساعات ذكية',
-    category3: 'صوتيات',
-    item1Name: 'هاتف ذكي رائد',
-    item1Price: '16,999 ج.م',
-    item2Name: 'ساعة ذكية',
-    item2Price: '829 ج.م',
-    heroTag: 'إصدار محدود',
-    navBg: 'bg-[#F8FAFC]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#2563EB]',
-  },
   'home-atelier': {
     storeName: 'HOME ATELIER',
     headline: 'ديكور منزلي بروح فنية',
@@ -957,22 +926,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#EA580C]',
   },
-  'koshari-egyptian': {
-    storeName: 'KOSHARI STYLE',
-    headline: 'كشري وأكل مصري أصيل',
-    subhead: 'ملوخية ومحشي بطعم البيت',
-    category1: 'كشري',
-    category2: 'ملوخية',
-    category3: 'محشي',
-    item1Name: 'كشري كبير',
-    item1Price: '60 ج.م',
-    item2Name: 'كشري وسط',
-    item2Price: '45 ج.م',
-    heroTag: 'أكل مصري أصيل',
-    navBg: 'bg-[#FDF6EC]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#92400E]',
-  },
   'sushi-asian': {
     storeName: 'SUSHI STYLE',
     headline: 'سوشي وساشيمي ونودلز',
@@ -988,22 +941,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-[#111111]',
     navText: 'text-white',
     accentBg: 'bg-[#DC2626]',
-  },
-  'grill-kebab': {
-    storeName: 'GRILL STYLE',
-    headline: 'مشويات وكباب على الفحم',
-    subhead: 'كفتة وكباب وفراخ مشوية',
-    category1: 'كفتة',
-    category2: 'كباب',
-    category3: 'فراخ',
-    item1Name: 'طبق كفتة',
-    item1Price: '220 ج.م',
-    item2Name: 'طبق كباب',
-    item2Price: '280 ج.م',
-    heroTag: 'مشويات على الفحم',
-    navBg: 'bg-[#FAF7F2]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#EA580C]',
   },
   'oriental-sweets': {
     storeName: 'SWEETS STYLE',
@@ -1036,70 +973,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-[#F7FEE7]',
     navText: 'text-zinc-900',
     accentBg: 'bg-[#65A30D]',
-  },
-  'healthy-food': {
-    storeName: 'HEALTHY STYLE',
-    headline: 'سلطات وبولز صحية',
-    subhead: 'دجاج مشوي وكينوا وسلمون',
-    category1: 'سلطات',
-    category2: 'بولز',
-    category3: 'بروتين',
-    item1Name: 'سلطة دجاج مشوي',
-    item1Price: '140 ج.م',
-    item2Name: 'كينوا بول',
-    item2Price: '160 ج.م',
-    heroTag: 'صحي وطازج',
-    navBg: 'bg-[#F7FEF9]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#16A34A]',
-  },
-  'seafood-house': {
-    storeName: 'SEAFOOD STYLE',
-    headline: 'مأكولات بحرية طازجة',
-    subhead: 'قاروص وجمبري وكاليماري',
-    category1: 'سمك',
-    category2: 'جمبري',
-    category3: 'باستا',
-    item1Name: 'قاروص مشوي',
-    item1Price: '320 ج.م',
-    item2Name: 'طبق جمبري',
-    item2Price: '380 ج.م',
-    heroTag: 'صيد اليوم',
-    navBg: 'bg-[#F0F9FF]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#0369A1]',
-  },
-  'fried-chicken': {
-    storeName: 'CRUNCHY STYLE',
-    headline: 'فرايد تشيكن مقرمش',
-    subhead: 'باكت وستربس وزنجر',
-    category1: 'باكت',
-    category2: 'ستربس',
-    category3: 'ساندوتشات',
-    item1Name: 'باكت فرايد تشيكن 8 قطع',
-    item1Price: '260 ج.م',
-    item2Name: 'ستربس دجاج',
-    item2Price: '140 ج.م',
-    heroTag: 'مقرمش وساخن',
-    navBg: 'bg-[#FFF7F0]',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#DC2626]',
-  },
-  'sole-style': {
-    storeName: 'SOLE STYLE',
-    headline: 'سنيكرز وأحذية عصرية',
-    subhead: 'إصدارات جديدة ومقاسات كاملة',
-    category1: 'سنيكرز',
-    category2: 'رانر',
-    category3: 'كلاسيك',
-    item1Name: 'سنيكرز رانر إير',
-    item1Price: '1,450 ج.م',
-    item2Name: 'سنيكرز ستريت هاي',
-    item2Price: '1,750 ج.م',
-    heroTag: 'تشكيلة جديدة',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#E11D48]',
   },
   'shionhouse': {
     storeName: 'SHIONHOUSE',
@@ -1149,22 +1022,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#0D9488]',
   },
-  'shoppers': {
-    storeName: 'SHOPPERS',
-    headline: 'نسائي • رجالي • أطفال',
-    subhead: 'كل الفئات في مكان واحد',
-    category1: 'نسائي',
-    category2: 'رجالي',
-    category3: 'أطفال',
-    item1Name: 'هودي قطن مريح',
-    item1Price: '750 ج.م',
-    item2Name: 'سنيكرز كاجوال',
-    item2Price: '1,250 ج.م',
-    heroTag: 'خصم 10% بكود DEMO10',
-    navBg: 'bg-[#6D28D9]',
-    navText: 'text-white',
-    accentBg: 'bg-[#6D28D9]',
-  },
   'wish': {
     storeName: 'WISH',
     headline: 'أزياء ولايف ستايل',
@@ -1182,22 +1039,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     accentBg: 'bg-[#B45309]',
   },
   // PAID style ref — original build, NOT a copy
-  'shoe-vibe': {
-    storeName: 'SHOE VIBE',
-    headline: 'سنيكرز بروح عصرية',
-    subhead: 'الأكثر مبيعًا وعروض حصرية',
-    category1: 'رانر',
-    category2: 'ستريت',
-    category3: 'كلاسيك',
-    item1Name: 'سنيكرز فايب رانر',
-    item1Price: '1,350 ج.م',
-    item2Name: 'سنيكرز ستريت لو',
-    item2Price: '1,100 ج.م',
-    heroTag: 'عروض حصرية',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#EA580C]',
-  },
   'barber-kraft': {
     storeName: 'BARBERKRAFT',
     headline: 'حلاقة رجالي كلاسيكية',
@@ -1378,22 +1219,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     accentBg: 'bg-[#44403C]',
   },
   // PAID style ref — original build, NOT a copy
-  'onsus': {
-    storeName: 'ONSUS',
-    headline: 'أحدث الأجهزة بأسعار واضحة',
-    subhead: 'موبايلات وسماعات وأجهزة ذكية أصلية',
-    category1: 'موبايلات',
-    category2: 'سماعات',
-    category3: 'ساعات',
-    item1Name: 'سماعة بلوتوث لاسلكية',
-    item1Price: '1,450 ج.م',
-    item2Name: 'ساعة ذكية بشاشة أموليد',
-    item2Price: '2,900 ج.م',
-    heroTag: 'وصل حديثًا',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#2563EB]',
-  },
   // PAID style ref — original build, NOT a copy
   'bermiz': {
     storeName: 'BERMIZ',
@@ -1623,22 +1448,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-white',
     accentBg: 'bg-[#0D9488]',
   },
-  'vercel-shop': {
-    storeName: 'NOVA STORE',
-    headline: 'متجر عام عصري',
-    subhead: 'منتجات مختارة وشحن سريع',
-    category1: 'جديد',
-    category2: 'الأكثر مبيعًا',
-    category3: 'عروض',
-    item1Name: 'سماعات بلوتوث برو',
-    item1Price: '1,850 ج.م',
-    item2Name: 'ساعة ذكية رياضية',
-    item2Price: '2,400 ج.م',
-    heroTag: 'شحن مجاني',
-    navBg: 'bg-black',
-    navText: 'text-white',
-    accentBg: 'bg-white',
-  },
   'saleor-commerce-vercel': {
     storeName: 'PAPER STORE',
     headline: 'متجر بسيط ونظيف',
@@ -1847,38 +1656,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#B45309]',
   },
-  'coffee-harmonia-ui8': {
-    storeName: 'HARMONIA CAFÉ',
-    headline: 'مقهى دافئ وقهوة مختصة',
-    subhead: 'قهوة طازة ومخبوزات كل يوم',
-    category1: 'قهوة',
-    category2: 'مخبوزات',
-    category3: 'مشروبات باردة',
-    item1Name: 'لاتيه بالحليب الطازج',
-    item1Price: '85 ج.م',
-    item2Name: 'كرواسون بالزبدة',
-    item2Price: '65 ج.م',
-    heroTag: 'قهوة اليوم',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#92400E]',
-  },
-  'tasty-colorlib': {
-    storeName: 'TASTY',
-    headline: 'أكل بيتي بروح كلاسيكية',
-    subhead: 'أطباق مميزة وحجز طاولة',
-    category1: 'رئيسي',
-    category2: 'مشويات',
-    category3: 'حلويات',
-    item1Name: 'طبق مشاوي مشكل',
-    item1Price: '320 ج.م',
-    item2Name: 'مكرونة بالصوص',
-    item2Price: '180 ج.م',
-    heroTag: 'الأطباق المميزة',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#991B1B]',
-  },
   'feliciano': {
     storeName: 'FELICIANO',
     headline: 'مطعم راقٍ وكاترينج',
@@ -1894,38 +1671,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-white',
     navText: 'text-zinc-900',
     accentBg: 'bg-[#C9A227]',
-  },
-  'vegefoods': {
-    storeName: 'VEGEFOODS',
-    headline: 'خضار وفاكهة عضوية',
-    subhead: 'طازج كل يوم من المزرعة لباب البيت',
-    category1: 'خضار',
-    category2: 'فاكهة',
-    category3: 'عضوي',
-    item1Name: 'طماطم بلدي 1ك',
-    item1Price: '25 ج.م',
-    item2Name: 'مانجو سكري 1ك',
-    item2Price: '60 ج.م',
-    heroTag: 'عرض اليوم',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#15803D]',
-  },
-  'pizza-templatemonster': {
-    storeName: 'PIZZA HOUSE',
-    headline: 'بيتزا إيطالي من الفرن',
-    subhead: 'عجينة هشة وجبنة موتزاريلا',
-    category1: 'مارجريتا',
-    category2: 'ببروني',
-    category3: 'خضار',
-    item1Name: 'بيتزا مارجريتا',
-    item1Price: '140 ج.م',
-    item2Name: 'بيتزا ببروني',
-    item2Price: '180 ج.م',
-    heroTag: 'الأكثر طلبًا',
-    navBg: 'bg-[#C2410C]',
-    navText: 'text-white',
-    accentBg: 'bg-[#C2410C]',
   },
   'electronics-templatemonster': {
     storeName: 'ELECTRO STORE',
@@ -2044,22 +1789,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     accentBg: 'bg-[#DB2777]',
   },
   // PAID style ref — original build, NOT a copy
-  'savory-bites': {
-    storeName: 'SAVORY BITES',
-    headline: 'فاست فود طازج وسريع',
-    subhead: 'برجر وفرايد تشيكن ومشروبات',
-    category1: 'برجر',
-    category2: 'فرايد تشيكن',
-    category3: 'مشروبات',
-    item1Name: 'برجر دبل تشيز',
-    item1Price: '160 ج.م',
-    item2Name: 'فرايد تشيكن كرانشي',
-    item2Price: '120 ج.م',
-    heroTag: 'اطلب أونلاين',
-    navBg: 'bg-[#B91C1C]',
-    navText: 'text-white',
-    accentBg: 'bg-[#B91C1C]',
-  },
   // PAID style ref — original build, NOT a copy
   'violet-templatemonster': {
     storeName: 'VIOLET',
@@ -2095,22 +1824,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     accentBg: 'bg-[#EC4899]',
   },
   // PAID style ref — original build, NOT a copy
-  'ebazar': {
-    storeName: 'EBAZAR',
-    headline: 'بقالة أونلاين سهلة',
-    subhead: 'كل احتياجات البيت بتوصيل سريع',
-    category1: 'خضار',
-    category2: 'بقالة',
-    category3: 'منظفات',
-    item1Name: 'أرز بسمتي 1ك',
-    item1Price: '95 ج.م',
-    item2Name: 'زيت عباد الشمس 1ل',
-    item2Price: '110 ج.م',
-    heroTag: 'توصيل اليوم',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#65A30D]',
-  },
   // PAID style ref — original build, NOT a copy
   'lotus-path': {
     storeName: 'LOTUS PATH',
@@ -2159,22 +1872,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-black',
     navText: 'text-white',
     accentBg: 'bg-[#94A3B8]',
-  },
-  'perform': {
-    storeName: 'PERFORM',
-    headline: 'درّب بذكاء.. ووصل لهدفك',
-    subhead: 'خطط تدريب شهرية لجري ودراجات وترايثلون',
-    category1: 'جري',
-    category2: 'دراجات',
-    category3: 'ترايثلون',
-    item1Name: 'خطة جري شهرية',
-    item1Price: '900 ج.م',
-    item2Name: 'خطة ترايثلون شهرية',
-    item2Price: '1,500 ج.م',
-    heroTag: 'ابدأ اليوم',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#16A34A]',
   },
   'focal-point': {
     storeName: 'FOCAL POINT',
@@ -2307,22 +2004,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#92400E]',
   },
-  'diorix': {
-    storeName: 'DIORIX',
-    headline: 'وكالة إبداعية بتصنع الفرق',
-    subhead: 'براندنج وتصميم وحملات تسويق',
-    category1: 'براندنج',
-    category2: 'تصميم',
-    category3: 'تسويق',
-    item1Name: 'هوية بصرية كاملة',
-    item1Price: '12,000 ج.م',
-    item2Name: 'حملة سوشيال شهرية',
-    item2Price: '8,500 ج.م',
-    heroTag: 'اطلب عرض سعر',
-    navBg: 'bg-black',
-    navText: 'text-white',
-    accentBg: 'bg-[#7C3AED]',
-  },
   'massively': {
     storeName: 'MASSIVELY',
     headline: 'مجلة عروض وقصص',
@@ -2402,22 +2083,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-white',
     navText: 'text-zinc-900',
     accentBg: 'bg-[#F472B6]',
-  },
-  'solid-state': {
-    storeName: 'SOLID STATE',
-    headline: 'تقنية بثقة وصلابة',
-    subhead: 'موبايلات وسماعات وجادجتس أصلية',
-    category1: 'موبايلات',
-    category2: 'سماعات',
-    category3: 'جادجتس',
-    item1Name: 'سماعة أذن لاسلكية',
-    item1Price: '1,450 ج.م',
-    item2Name: 'شاحن سريع 65 وات',
-    item2Price: '550 ج.م',
-    heroTag: 'ضمان سنة',
-    navBg: 'bg-[#2E3141]',
-    navText: 'text-white',
-    accentBg: 'bg-[#0E7490]',
   },
   'dimension': {
     storeName: 'DIMENSION',
@@ -2563,22 +2228,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-white',
     accentBg: 'bg-zinc-400',
   },
-  'jobboard-cruip': {
-    storeName: 'JOBBOARD',
-    headline: 'ابحث عن وظيفتك',
-    subhead: 'قوائم بفلاتر وجدول وظائف محدث',
-    category1: 'وظائف جديدة',
-    category2: 'عن بُعد',
-    category3: 'دوام كامل',
-    item1Name: 'إعلان وظيفة مميز',
-    item1Price: '450 ج.م',
-    item2Name: 'باقة توظيف شهرية',
-    item2Price: '1,200 ج.م',
-    heroTag: 'انشر وظيفة',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#0284C7]',
-  },
   'podcast-cruip': {
     storeName: 'PODCAST',
     headline: 'حلقات صوتية أسبوعية',
@@ -2659,22 +2308,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-zinc-900',
     accentBg: 'bg-[#0D9488]',
   },
-  'studio-tailwindplus': {
-    storeName: 'STUDIO',
-    headline: 'وكالة تصنع قصصًا',
-    subhead: 'أعمال ودراسات حالة وعملية عمل',
-    category1: 'أعمالنا',
-    category2: 'دراسات حالة',
-    category3: 'تواصل',
-    item1Name: 'جلسة استشارية',
-    item1Price: '1,500 ج.م',
-    item2Name: 'باقة هوية كاملة',
-    item2Price: '8,500 ج.م',
-    heroTag: 'ابدأ مشروعك',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-black',
-  },
   'pocket-tailwindplus': {
     storeName: 'POCKET',
     headline: 'تطبيقك في جيبك',
@@ -2722,22 +2355,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-[#FFFBEB]',
     navText: 'text-zinc-900',
     accentBg: 'bg-[#7C2D12]',
-  },
-  'keynote-tailwindplus': {
-    storeName: 'KEYNOTE',
-    headline: 'مؤتمر يجمع العقول',
-    subhead: 'جدول أعمال ومتحدثون وتذاكر',
-    category1: 'المتحدثون',
-    category2: 'جدول الأعمال',
-    category3: 'التذاكر',
-    item1Name: 'تذكرة يوم واحد',
-    item1Price: '600 ج.م',
-    item2Name: 'تذكرة VIP',
-    item2Price: '1,500 ج.م',
-    heroTag: 'احجز مكانك',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#DC2626]',
   },
   'transmit-tailwindplus': {
     storeName: 'TRANSMIT',
@@ -2802,38 +2419,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navBg: 'bg-white',
     navText: 'text-zinc-900',
     accentBg: 'bg-[#0D9488]',
-  },
-  'bartoons-ui8': {
-    storeName: 'BARTOONS',
-    headline: 'موقع شركة برمجيات',
-    subhead: '14 صفحة جاهزة لشركتك',
-    category1: 'خدمات',
-    category2: 'أعمال',
-    category3: 'مدونة',
-    item1Name: 'باقة تطوير موقع',
-    item1Price: '8,500 ج.م',
-    item2Name: 'باقة تطبيق موبايل',
-    item2Price: '15,000 ج.م',
-    heroTag: '14 صفحة جاهزة',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#1D4ED8]',
-  },
-  'voltco-ui8': {
-    storeName: 'VOLT/CO',
-    headline: 'وكالة إبداعية بروتاليست',
-    subhead: 'تصميم جريء بلا زخارف',
-    category1: 'هوية',
-    category2: 'مواقع',
-    category3: 'حملات',
-    item1Name: 'باقة هوية بصرية',
-    item1Price: '12,000 ج.م',
-    item2Name: 'باقة موقع تفاعلي',
-    item2Price: '20,000 ج.م',
-    heroTag: 'تصميم جريء',
-    navBg: 'bg-black',
-    navText: 'text-white',
-    accentBg: 'bg-black',
   },
   'photographer-studio-ui8': {
     storeName: 'LENS STUDIO',
@@ -2931,22 +2516,6 @@ const TEMPLATE_UI_CONFIGS: Record<string, TemplateUiData> = {
     navText: 'text-white',
     accentBg: 'bg-[#6D28D9]',
   },
-  'ataman-ui8': {
-    storeName: 'ATAMAN KIT',
-    headline: 'مكتبة بلوكات مواقع',
-    subhead: '400+ بلوك جاهز لأي صفحة',
-    category1: 'هيدر',
-    category2: 'هيرو',
-    category3: 'متجر',
-    item1Name: 'باقة بلوكات كاملة',
-    item1Price: '2,200 ج.م',
-    item2Name: 'باقة لاندنج جاهزة',
-    item2Price: '1,400 ج.م',
-    heroTag: '400+ بلوك',
-    navBg: 'bg-white',
-    navText: 'text-zinc-900',
-    accentBg: 'bg-[#065F46]',
-  },
 
 };
 
@@ -2999,7 +2568,7 @@ function MockLayoutCentered({ template, ui, t }: MockProps) {
       <div className="relative flex-1 min-h-0 p-2.5 sm:p-3 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-black/90 via-black/60 to-transparent">
         <img
           src={template.previewImage}
-          alt={`${template.name} Desktop Homepage`}
+          alt={`${templateDisplayName(template.nameEn)} Desktop Homepage`}
           className="absolute inset-0 w-full h-full object-cover object-center opacity-45 group-hover:scale-105 transition-transform duration-700"
           loading="lazy"
         />
@@ -3049,7 +2618,7 @@ function MockLayoutSplit({ template, ui, t }: MockProps) {
         <div className="flex-1 relative overflow-hidden min-w-0">
           <img
             src={template.previewImage}
-            alt={`${template.name} Desktop Homepage`}
+            alt={`${templateDisplayName(template.nameEn)} Desktop Homepage`}
             className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
             loading="lazy"
           />
@@ -3070,7 +2639,7 @@ function MockLayoutGrid({ template, ui }: MockProps) {
       <div className="relative h-16 sm:h-20 shrink-0 overflow-hidden">
         <img
           src={template.previewImage}
-          alt={`${template.name} Desktop Homepage`}
+          alt={`${templateDisplayName(template.nameEn)} Desktop Homepage`}
           className="absolute inset-0 w-full h-full object-cover object-center opacity-50"
           loading="lazy"
         />
@@ -3101,7 +2670,7 @@ function MockLayoutMinimal({ template, ui, t }: MockProps) {
       <div className="relative flex-1 min-h-0 overflow-hidden">
         <img
           src={template.previewImage}
-          alt={`${template.name} Desktop Homepage`}
+          alt={`${templateDisplayName(template.nameEn)} Desktop Homepage`}
           className="absolute inset-0 w-full h-full object-cover object-center opacity-70 group-hover:scale-105 transition-transform duration-700"
           loading="lazy"
         />
@@ -3182,7 +2751,7 @@ export const TemplateDualDeviceMockup: React.FC<TemplateDualDeviceMockupProps> =
             {/* Background Store Image */}
             <img
               src={template.previewImage}
-              alt={`${template.name} Desktop Homepage`}
+              alt={`${templateDisplayName(template.nameEn)} Desktop Homepage`}
               className="absolute inset-0 w-full h-full object-cover object-center opacity-45 group-hover:scale-105 transition-transform duration-700"
               loading="lazy"
             />

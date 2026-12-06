@@ -37,7 +37,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Templates grid: show the first 6, "show more" reveals all 202 templates.
+  // Templates grid: show the first 6, "show more" reveals all 185 templates.
   const [showAllTemplates, setShowAllTemplates] = React.useState(false);
   const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
 

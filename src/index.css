@@ -739,7 +739,8 @@ html body {
 .sv-cart-floating-pill .store-cart-fab { width: auto; height: auto; border-radius: 9999px; padding: 0.6rem 1.1rem; }
 .sv-cart-mini-bar .store-cart { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 .sv-cart-checkout-bar .store-cart { border-top: 3px solid var(--acc, #D9722B); }
-.sv-cart-center-fab .store-cart-fab { left: 50%; right: auto; margin-left: -1.75rem; }
+/* Center-fab: half of the w-11 (2.75rem) floating button, so it stays centred. */
+.sv-cart-center-fab .store-cart-fab { left: 50%; right: auto; margin-left: -1.375rem; }
 
 /* --- Footer variants --- */
 .sv-footer-links-columns .store-footer { border-top: 3px solid var(--acc, #D9722B); }
@@ -833,6 +834,17 @@ html body {
    ========================================================================== */
 .template-collage-desktop { transform: rotate(-2.5deg); transition: transform 0.4s ease; }
 .template-collage-phone { transform: rotate(2deg); transition: transform 0.4s ease; }
+/* Phone-frame inner scaler (Task 2 fix, 2026-12-06): the 390px phone
+   composition is shrunk with the `transform` property — NOT Tailwind's
+   standalone `scale` property, which the old `scale-[0.338]` used — so the
+   scaled box paints the same in every browser. 132px -> 0.338, 150px at
+   sm (40rem, Tailwind default) -> 0.385. The 390x823 inner box matches
+   the 9/19 frame at both scales (823 x 0.338 = 278.2 vs 278.7 frame;
+   823 x 0.385 = 316.9 vs 316.7 frame). */
+.template-collage-phone-inner { transform: scale(0.338); transform-origin: top left; }
+@media (min-width: 40rem) {
+  .template-collage-phone-inner { transform: scale(0.385); }
+}
 .template-collage:hover .template-collage-desktop { transform: rotate(0deg) translateY(-2px); }
 .template-collage:hover .template-collage-phone { transform: rotate(0deg) translateY(-2px); }
 

@@ -21,8 +21,6 @@ import {
  ChevronRight,
  ChevronDown,
  ChevronUp,
- Check,
- Share2,
  Volume2,
  VolumeX,
 } from 'lucide-react';
@@ -44,13 +42,12 @@ import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPr
 import { getColorScheme } from './studioColorSchemes';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { contrastTextOn } from './templateCardComposition';
+import { PaymentMethodChips } from './PaymentMethodLogos';
+import { StoreProductPage } from './StoreProductPage';
 
 // Easy-orders shared constants (data, not per-template copy):
-// - Gallery crops: a product has one photo, so the 4 thumbnails are crops
-//   of that same photo (top/center/bottom/left) — never other products' images.
-// - Payment badges are text pills (no hotlinked brand logos).
-const EO_GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
-const EO_PAYMENT_BADGES = ['VISA', 'Mastercard', 'ميزة', 'فودافون كاش'];
+// - Payment badges are InstaPay + Vodafone Cash logo chips
+//   (PaymentMethodChips — inline SVG, never hotlinked).
 // Benefit-strip icons, paired with eo.benefits labels by index.
 const EO_BENEFIT_ICONS = [Eye, Feather, Sun, Sparkles] as const;
 
@@ -117,9 +114,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // is 'easyOrders'): gallery index, quantity, description toggle,
  // header menu/search toggles, newsletter signup, hero slider index,
  // real-orders social proof (toast).
- const [eoQty, setEoQty] = useState(1);
- const [eoGalleryIdx, setEoGalleryIdx] = useState(0);
- const [eoDescOpen, setEoDescOpen] = useState(false);
  const [eoMenuOpen, setEoMenuOpen] = useState(false);
  const [eoShowSearch, setEoShowSearch] = useState(false);
  const [eoSubscribed, setEoSubscribed] = useState(false);
@@ -132,14 +126,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [compareIds, setCompareIds] = useState<string[]>([]);
  const [isCompareOpen, setIsCompareOpen] = useState(false);
 
- // Lock body scrolling while any overlay (product / checkout / confirmation
- // modal, cart drawer, compare sheet) is open.
- useBodyScrollLock(!!activeProduct || isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen);
- const [eoDetailTab, setEoDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
+ // Lock body scrolling while any overlay (checkout / confirmation
+ // modal, cart drawer, compare sheet) is open. The product page is a
+ // dedicated view, not an overlay, so it scrolls on its own and is not
+ // part of the lock.
+ useBodyScrollLock(isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen);
  const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
  const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
  const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
- const [eoCopied, setEoCopied] = useState(false);
 
  // Bought-store pages: the store is a complete website (home / offers /
  // products / about), not just a product grid.
@@ -211,6 +205,25 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return () => { clearTimeout(show); clearTimeout(hide); };
  }, [isEasyOrders, eo.socialProofToast, recentOrders, toastDismissed]);
 
+ // Button sounds (Task 7) + scroll-reveal (Task 7b) — these hooks MUST
+ // stay ABOVE the `if (storeNotFound)` / `if (!store)` early returns
+ // below. React requires the same hooks in the same order on every
+ // render; the loading render returns early, so any hook placed after
+ // those returns runs only on the loaded render and React throws
+ // "Rendered more hooks than during the previous render" and unmounts
+ // the whole page — that was the b858ae1 blank-black-store regression.
+ // `store` is null while loading, so both read it defensively.
+ const soundsEnabledFlag = store?.storeConfig.soundsEnabled;
+ useEffect(() => {
+ const enabled = soundsEnabledFlag !== false;
+ setSoundsOn(enabled);
+ setSoundEnabled(enabled);
+ }, [soundsEnabledFlag]);
+ // Scroll-reveal: .reveal sections fade/slide in as they enter view;
+ // re-observed when the page or catalog changes. No-ops while loading
+ // (the root div is not mounted yet), then observes on the loaded render.
+ useRevealOnScroll(tenantRootRef, [activePage, store?.storeConfig.products.length]);
+
  if (storeNotFound) {
  return (
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
@@ -238,17 +251,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
 
  const { storeConfig } = store;
- // Button sounds (Task 7): the flag follows the merchant's Studio toggle
- // (default ON); the customer mute button in the header flips it.
- useEffect(() => {
- const enabled = storeConfig.soundsEnabled !== false;
- setSoundsOn(enabled);
- setSoundEnabled(enabled);
- }, [storeConfig.soundsEnabled]);
- // Scroll-reveal (Task 7b): .reveal sections fade/slide in as they enter
- // view; re-observed when the page or catalog changes.
- useRevealOnScroll(tenantRootRef, [activePage, storeConfig.products.length]);
  const templateMeta = STUDIO_TEMPLATES.find((t) => t.id === store.templateId);
+ // Hero image for the image-led heroes below (the collectionCard hero
+ // and the 'none' fallback): the merchant's uploaded hero image wins,
+ // then the template's cover, then the first product photo — so the top
+ // of the store never renders a blank block.
+ const collectionHeroImg = storeConfig.images?.hero ?? templateMeta?.previewImage ?? storeConfig.products[0]?.imageUrl;
  // The Studio color-scheme choice travels with the order into
  // store_config.colorSchemeId — apply it here so the bought site looks
  // like the customized preview: accent via the --acc var (used by the
@@ -260,7 +268,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Easy-orders derived switches (all from `eo`, with defaults, so a new
  // template can omit them). Palette comes from accentColor/bgPage/cardBg
  // via the --acc var and liveScheme, as always.
- const eoGallery = activeProduct ? [activeProduct.imageUrl] : [];
  const eoAnnouncement = isEasyOrders ? (eo.announcement ?? 'none') : 'shipping';
  const eoHeaderKind = isEasyOrders ? (eo.header ?? 'centered') : 'standard';
  const eoHeaderCentered = eoHeaderKind === 'centered';
@@ -320,10 +327,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const eoHeroSlides = storeConfig.products.slice(0, 3);
  const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
  const eoHeroProduct = storeConfig.products[0];
- // Real discount on the open product (0 when none) — product-driven.
- const eoDiscount = activeProduct && activeProduct.originalPrice && activeProduct.originalPrice > activeProduct.price
- ? Math.round((1 - activeProduct.price / activeProduct.originalPrice) * 100)
- : 0;
  // Countdown (real target from storeConfig.offerEndsAt; hidden when unset).
  const eoOfferEnd = storeConfig.offerEndsAt ? new Date(storeConfig.offerEndsAt).getTime() : 0;
  const eoCountdownMs = eoOfferEnd > 0 ? eoOfferEnd - eoNow : 0;
@@ -344,14 +347,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const eoTotalReviews = eoRated.reduce((sum, p) => sum + (p.reviewsCount || 0), 0);
  // Compare tray (live store only).
  const eoCompareProducts = storeConfig.products.filter((p) => compareIds.includes(p.id));
- // Prev/next product for the product page.
- const eoActiveIdx = activeProduct ? storeConfig.products.findIndex((p) => p.id === activeProduct.id) : -1;
- const eoPrevProd = eoActiveIdx > 0 ? storeConfig.products[eoActiveIdx - 1] : null;
- const eoNextProd = eoActiveIdx >= 0 && eoActiveIdx < storeConfig.products.length - 1
- ? storeConfig.products[eoActiveIdx + 1]
- : null;
- // Description text for the product page (real product copy, neutral fallback).
- const eoDescText = activeProduct?.description || 'منتج بجودة عالية وتصميم عملي يناسب استخدامك اليومي.';
  // How many real orders contain this product (social proof, real data only).
  const eoBoughtCount = (productId: string) =>
  (recentOrders ?? []).filter((o) => o.items.some((i) => i.id === productId)).length;
@@ -395,18 +390,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  });
  };
 
- // Open a product detail and reset the easy-orders selectors to the
- // product's own first colour/size. Always reset (empty when the
+ // Open a product's dedicated page and reset the quick-add selectors to
+ // the product's own first colour/size. Always reset (empty when the
  // product defines none) so a previous product's size/colour never
- // leaks into this product's cart line.
+ // leaks into this product's cart line. The page itself (shared
+ // StoreProductPage) owns its own qty/gallery/size/colour state.
  const openProduct = (prod: CustomProduct) => {
  playClick();
  setActiveProduct(prod);
+ // The product page is a full view: start at its top.
+ window.scrollTo(0, 0);
  setSelectedSize(prod.sizes && prod.sizes.length > 0 ? prod.sizes[0] : '');
  setSelectedColor(prod.colors && prod.colors.length > 0 ? prod.colors[0].name : '');
- setEoQty(1);
- setEoGalleryIdx(0);
- setEoDescOpen(false);
  };
 
  const handleUpdateQty = (index: number, delta: number) => {
@@ -670,6 +665,61 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const waDigits = contactPhone.replace(/\D/g, '').replace(/^0/, '20');
 
 
+
+ // Dedicated product page (view state, NOT a modal): when a product is
+ // open, the storefront is replaced by the shared StoreProductPage.
+ // Placed here — after every hook and derived value, before the
+ // storefront return — so no hook ever runs after an early return.
+ if (activeProduct) {
+ return (
+ <StoreProductPage
+ key={activeProduct.id}
+ product={activeProduct}
+ products={storeConfig.products}
+ currency={storeConfig.currency}
+ accent={liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B'}
+ onAccText={contrastTextOn(liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B')}
+ dark={isDarkTemplate}
+ cardBg={liveCardBg}
+ fullPage
+ sizeGuide={sizeGuide}
+ sizeGuideExtras={
+ !storeConfig.sizeGuide && eo.sizeGuide
+ ? { fabric: eo.sizeGuide.fabric, fit: eo.sizeGuide.fit, choose: eo.sizeGuide.choose }
+ : undefined
+ }
+ freeShippingThreshold={eo.freeShippingThreshold}
+ showGalleryThumbs={eo.galleryThumbs ?? false}
+ boughtCount={(eo.socialProofLine ?? false) ? eoBoughtCount(activeProduct.id) : undefined}
+ showWishlist={eo.wishlist ?? false}
+ wishlistActive={wishlist.includes(activeProduct.id)}
+ onToggleWishlist={(id) => { playClick(); toggleWishlist(id); }}
+ showCompare={eo.compare ?? false}
+ compareActive={compareIds.includes(activeProduct.id)}
+ onToggleCompare={(id) => {
+ playClick();
+ setCompareIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 3 ? prev : [...prev, id]);
+ }}
+ showShare={eo.share ?? false}
+ onShare={() => {
+ const link = `https://sketchorder.vercel.app/#/store/${subdomain}`;
+ if (navigator.clipboard) { navigator.clipboard.writeText(link).catch(() => {}); }
+ }}
+ buyLabel={eoBuyLabel}
+ onAddToCart={(p, size, color, qty) => handleAddToCart(p, size, color, qty)}
+ onBuyNow={(p, size, color, qty) => {
+ handleAddToCart(p, size, color, qty);
+ setActiveProduct(null);
+ setIsCheckoutOpen(true);
+ }}
+ onOpenProduct={openProduct}
+ onBack={() => setActiveProduct(null)}
+ onOpenCart={() => { setActiveProduct(null); setIsCartOpen(true); }}
+ cartCount={cartCount}
+ onPlayClick={() => playClick()}
+ />
+ );
+ }
 
  return (
  <div
@@ -1215,6 +1265,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  )}
 
+ {/* Hero axis 'none': the preset deliberately ships no hero, but a store
+     whose top shows no image reads as a blank page — render a compact
+     image-led header (same shape as the 'banner' hero) so the top always
+     shows the store's imagery. */}
+ {axes.hero === 'none' && activePage === 'home' && (
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+ <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
+ {collectionHeroImg ? (
+ <img src={collectionHeroImg} alt={storeConfig.storeName} className="w-full h-full object-cover" />
+ ) : null}
+ <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4">
+ <p className="font-black text-xl leading-tight">{storeConfig.storeName}</p>
+ <p className="text-xs font-bold opacity-80 mt-0.5 line-clamp-1">{storeConfig.tagline}</p>
+ </div>
+ </div>
+ </section>
+ )}
+
  {/* ======================================================== */}
  {/* 2. STORE HERO BANNER (home page only) */}
  {/* ======================================================== */}
@@ -1224,6 +1292,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
  </p>
  <div className={`reveal store-hero rounded-3xl bg-[#F5F0EB] text-slate-900 px-5 py-8 sm:py-10 text-center space-y-3 ${axes.hero === 'full-bleed' ? 'min-h-[420px] flex flex-col items-center justify-center' : ''}`} >
+ {collectionHeroImg ? (
+ <img src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] object-cover rounded-2xl" />
+ ) : null}
  <p className="font-black text-2xl sm:text-4xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
  {storeConfig.storeName}
  </p>
@@ -1938,654 +2009,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
 
  {/* ======================================================== */}
- {/* 4. PRODUCT DETAIL MODAL (Matching User "After" Screenshot) */}
- {/* ======================================================== */}
- {activeProduct && isEasyOrders && (
- <div className="fixed inset-0 z-50 bg-white text-slate-900 overflow-y-auto animate-fadeIn">
- <div className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-10">
- {/* Top bar: close + cart */}
- <div className="flex items-center justify-between">
- <button onClick={() => setActiveProduct(null)} className="p-2 rounded-full hover:bg-slate-100 transition-colors" aria-label="إغلاق">
- <X className="w-5 h-5" />
- </button>
- {isEasyOrders && (
- <span className="flex items-center gap-1">
- <button
- onClick={() => { if (eoPrevProd) openProduct(eoPrevProd); }}
- disabled={!eoPrevProd}
- className="p-2 rounded-full hover:bg-slate-100 transition-colors disabled:opacity-30"
- aria-label="المنتج السابق"
- >
- <ChevronRight className="w-5 h-5" />
- </button>
- <button
- onClick={() => { if (eoNextProd) openProduct(eoNextProd); }}
- disabled={!eoNextProd}
- className="p-2 rounded-full hover:bg-slate-100 transition-colors disabled:opacity-30"
- aria-label="المنتج التالي"
- >
- <ChevronLeft className="w-5 h-5" />
- </button>
- </span>
- )}
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative p-2 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors"
- aria-label="السلة"
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
- {cart.reduce((sum, item) => sum + item.quantity, 0)}
- </span>
- )}
- </button>
- </div>
-
- {/* Breadcrumb */}
- <nav className="flex items-center gap-1.5 text-[11px] font-bold opacity-60 flex-wrap">
- <button onClick={() => { setActiveProduct(null); setActivePage('home'); }} className="hover:opacity-100">الرئيسية</button>
- <span>‹</span>
- <button onClick={() => { setActiveProduct(null); setActivePage('products'); }} className="hover:opacity-100">{activeProduct.category}</button>
- <span>‹</span>
- <span className="opacity-90">{activeProduct.name}</span>
- </nav>
-
- {/* Gallery */}
- <div className="relative rounded-3xl overflow-hidden bg-slate-100">
- <img
- src={eoGallery[eoGalleryIdx] || activeProduct.imageUrl}
- alt={activeProduct.name}
- className="w-full aspect-[4/5] sm:aspect-square object-cover"
- style={(eo.galleryThumbs ?? false) ? { objectPosition: EO_GALLERY_POSITIONS[eoGalleryIdx] ?? 'center' } : undefined}
- />
- {eoDiscount > 0 && (
- <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-white text-xs font-black${storeConfig.offerEndsAt ? ' discount-pulse' : ''}`} style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- خصم {eoDiscount}%
- </span>
- )}
- <button
- onClick={() => window.open(activeProduct.imageUrl, '_blank')}
- className="absolute top-3 left-3 w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center"
- aria-label="تكبير الصورة"
- >
- <Search className="w-5 h-5" />
- </button>
- {(eo.galleryThumbs ?? false) && (
- <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3">
- <button
- disabled={eoGalleryIdx <= 0}
- onClick={() => setEoGalleryIdx((i) => Math.max(0, i - 1))}
- className="w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label="الصورة السابقة"
- >
- <ChevronRight className="w-4 h-4" />
- </button>
- <span className="text-xs font-black bg-white/90 rounded-full px-2.5 py-1 shadow">
- {eoGalleryIdx + 1} / {EO_GALLERY_POSITIONS.length}
- </span>
- <button
- disabled={eoGalleryIdx >= EO_GALLERY_POSITIONS.length - 1}
- onClick={() => setEoGalleryIdx((i) => Math.min(EO_GALLERY_POSITIONS.length - 1, i + 1))}
- className="w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label="الصورة التالية"
- >
- <ChevronLeft className="w-4 h-4" />
- </button>
- </div>
- )}
- </div>
- {(eo.galleryThumbs ?? false) && (
- <div className="flex items-center gap-2">
- {EO_GALLERY_POSITIONS.map((pos, i) => (
- <button
- key={pos}
- onClick={() => setEoGalleryIdx(i)}
- className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${eoGalleryIdx === i ? 'border-slate-950 scale-105' : 'border-transparent opacity-70 hover:opacity-100'}`}
- aria-label={`عرض ${i + 1}`}
- >
- <img src={activeProduct.imageUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: pos }} />
- </button>
- ))}
- </div>
- )}
-
- {/* Title + price */}
- <div className="space-y-1">
- <h2 className="text-2xl font-black font-heading leading-tight" dir="auto">{activeProduct.name}</h2>
- <p className="text-xl font-black">
- {eoDiscount > 0 ? (
- <span className="text-[#C0392B]">{activeProduct.price} {storeConfig.currency}</span>
- ) : (
- <span>{activeProduct.price} {storeConfig.currency}</span>
- )}
- {activeProduct.originalPrice && activeProduct.originalPrice > activeProduct.price && (
- <span className="text-sm opacity-50 line-through mr-2 font-bold">{activeProduct.originalPrice} {storeConfig.currency}</span>
- )}
- </p>
- {(eo.socialProofLine ?? false) && eoBoughtCount(activeProduct.id) > 0 && (
- <p className="text-xs font-black" style={{ color: 'var(--acc, #D9722B)' }}>🔥 اشترى {eoBoughtCount(activeProduct.id)} عميل هذا المنتج</p>
- )}
- </div>
-
- {activeProduct.features && activeProduct.features.length > 0 && (
- <ul className="space-y-1.5">
- {activeProduct.features.map((f) => (
- <li key={f} className="flex items-start gap-2 text-sm">
- <Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'var(--acc, #D9722B)' }} />
- <span>{f}</span>
- </li>
- ))}
- </ul>
- )}
- {(eo.wishlist ?? false) || (eo.compare ?? false) || (eo.share ?? false) ? (
- <div className="flex items-center gap-2 flex-wrap">
- {(eo.wishlist ?? false) && (
- <button
- onClick={() => { playClick(); toggleWishlist(activeProduct.id); }}
- className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${wishlist.includes(activeProduct.id) ? 'border-red-500 text-red-500' : 'border-black/15'}`}
- >
- <Heart className={`w-4 h-4 ${wishlist.includes(activeProduct.id) ? 'fill-red-500 text-red-500' : ''}`} />
- {wishlist.includes(activeProduct.id) ? 'في المفضلة' : 'أضف للمفضلة'}
- </button>
- )}
- {(eo.compare ?? false) && (
- <button
- onClick={() => {
- playClick();
- setCompareIds((prev) => prev.includes(activeProduct.id) ? prev.filter((id) => id !== activeProduct.id) : prev.length >= 3 ? prev : [...prev, activeProduct.id]);
- }}
- className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${compareIds.includes(activeProduct.id) ? 'bg-slate-950 text-white border-slate-950' : 'border-black/15'}`}
- >
- <Scale className="w-4 h-4" />
- قارن المنتج
- </button>
- )}
- {(eo.share ?? false) && (
- <button
- onClick={() => {
- const link = `https://sketchorder.vercel.app/#/store/${subdomain}`;
- if (navigator.clipboard) { navigator.clipboard.writeText(link).catch(() => {}); }
- setEoCopied(true); setTimeout(() => setEoCopied(false), 2000);
- }}
- className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-black/15 text-xs font-black"
- >
- <Share2 className="w-4 h-4" />
- {eoCopied ? 'تم نسخ الرابط' : 'مشاركة'}
- </button>
- )}
- </div>
- ) : null}
-
- {/* Colours: square thumbnails, selected = dark border */}
- {activeProduct.colors && activeProduct.colors.length > 0 && (
- <div className="space-y-2">
- <p className="text-xs font-bold">اللون: <span className="opacity-70">{selectedColor}</span></p>
- <div className="flex items-center gap-2">
- {activeProduct.colors.map((c) => (
- <button
- key={c.name}
- onClick={() => setSelectedColor(c.name)}
- title={c.name}
- className={`w-9 h-9 rounded-lg transition-all ${selectedColor === c.name ? 'ring-2 ring-offset-2 ring-slate-950 scale-105' : 'opacity-80 hover:opacity-100'}`}
- style={{ backgroundColor: c.hex }}
- aria-label={c.name}
- />
- ))}
- </div>
- </div>
- )}
-
- {/* Sizes: weight-range pills, selected = dark pill. Only when the product defines sizes — never invent sizes. */}
- {activeProduct.sizes && activeProduct.sizes.length > 0 && (
- <div className="space-y-2">
- <div className="flex items-center justify-between">
- <p className="text-xs font-bold">المقاس:</p>
- {sizeGuide && (
- <button
- type="button"
- onClick={() => { document.getElementById('live-size-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
- className="text-[11px] font-black underline underline-offset-2"
- style={{ color: 'var(--acc, #D9722B)' }}
- >
- دليل المقاسات
- </button>
- )}
- </div>
- <div className="flex flex-wrap gap-2">
- {activeProduct.sizes.map((size) => (
- <button
- key={size}
- onClick={() => setSelectedSize(size)}
- className={`px-4 py-2 rounded-full text-xs font-black border transition-all ${selectedSize === size ? 'bg-slate-950 text-white border-slate-950' : 'bg-white border-slate-300 hover:border-slate-950'}`}
- >
- {size}
- </button>
- ))}
- </div>
- </div>
- )}
-
- {/* Quantity + add to cart */}
- <div className="flex items-center gap-3">
- <div className="flex items-center gap-3 px-3 py-2.5 rounded-full border border-slate-300">
- <button onClick={() => setEoQty((q) => Math.max(1, q - 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
- <span className="font-black text-sm w-5 text-center">{eoQty}</span>
- <button onClick={() => setEoQty((q) => Math.min(9, q + 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
- </div>
- <button
- onClick={() => {
- handleAddToCart(activeProduct, selectedSize, selectedColor, eoQty);
- setActiveProduct(null);
- setIsCartOpen(true);
- }}
- className="flex-1 py-3 rounded-full border-2 border-slate-950 font-black text-sm transition-transform active:scale-95"
- >
- أضف إلى السلة
- </button>
- </div>
- <button
- onClick={() => {
- handleAddToCart(activeProduct, selectedSize, selectedColor, eoQty);
- setActiveProduct(null);
- setIsCheckoutOpen(true);
- }}
- className="w-full py-4 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-95"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- >
- {eoBuyLabel}
- </button>
-
- {(eo.detailSections === 'tabs' || eo.detailSections === 'accordions') ? (
- <div>
- {eo.detailSections === 'tabs' ? (
- <>
- <div className="flex gap-1 overflow-x-auto">
- {([
- ['desc', 'الوصف'],
- ['shipping', 'الشحن'],
- ['returns', 'الإرجاع'],
- ['cod', 'الدفع عند الاستلام'],
- ] as const).map(([key, label]) => (
- <button
- key={key}
- onClick={() => setEoDetailTab(key)}
- className={`shrink-0 px-3 py-2 rounded-full text-xs font-black ${eoDetailTab === key ? 'text-white' : 'border border-black/15'}`}
- style={eoDetailTab === key ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
- >
- {label}
- </button>
- ))}
- </div>
- <div className="mt-3 text-sm leading-relaxed opacity-80 space-y-2">
- {eoDetailTab === 'desc' ? (
- <p>{activeProduct.description || eoDescText}</p>
- ) : eoDetailTab === 'shipping' ? (
- <p>نوصل طلبك لباب البيت خلال يومين إلى 5 أيام عمل، والشحن مجاني للطلبات فوق {eo.freeShippingThreshold ?? 0} {storeConfig.currency}.</p>
- ) : eoDetailTab === 'returns' ? (
- <p>تقدر تستبدل أو ترجع المنتج خلال 14 يوم من الاستلام بشرط يكون بحالته الأصلية وبدون استخدام.</p>
- ) : (
- <p>الدفع عند الاستلام متاح — ادفع كاش أو بالمحفظة لما تستلم طلبك.</p>
- )}
- </div>
- </>
- ) : (
- <div className="space-y-2">
- {([
- ['الوصف', activeProduct.description || eoDescText],
- ['الشحن', 'نوصل طلبك لباب البيت خلال يومين إلى 5 أيام عمل.'],
- ['الإرجاع', 'تقدر تستبدل أو ترجع المنتج خلال 14 يوم من الاستلام بشرط يكون بحالته الأصلية وبدون استخدام.'],
- ['الدفع عند الاستلام', 'الدفع عند الاستلام متاح — ادفع كاش أو بالمحفظة لما تستلم طلبك.'],
- ] as const).map(([label, body]) => (
- <div key={label} className="rounded-2xl border border-black/10 overflow-hidden">
- <button
- onClick={() => setEoFaqOpen(eoFaqOpen === `detail-${label}` ? null : `detail-${label}`)}
- className="w-full px-4 py-3 flex items-center justify-between gap-2 text-sm font-black"
- >
- <span className="text-right">{label}</span>
- <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${eoFaqOpen === `detail-${label}` ? 'rotate-180' : ''}`} />
- </button>
- {eoFaqOpen === `detail-${label}` && (
- <p className="px-4 pb-3 text-sm leading-relaxed opacity-80">{body}</p>
- )}
- </div>
- ))}
- </div>
- )}
- </div>
- ) : (
- <div className="rounded-2xl border border-black/10 overflow-hidden">
- <button
- onClick={() => setEoDescOpen((v) => !v)}
- className="w-full px-4 py-3 flex items-center justify-between gap-2 text-sm font-black"
- >
- <span>الوصف</span>
- <ChevronDown className={`w-4 h-4 transition-transform ${eoDescOpen ? 'rotate-180' : ''}`} />
- </button>
- {eoDescOpen && (
- <div className="px-4 pb-3 text-sm leading-relaxed opacity-80 space-y-2">
- <p>{eoDescText}</p>
- <ul className="list-disc pr-5">
- <li>الألوان المتاحة: {(activeProduct.colors ?? []).map((c) => c.name).join('، ')}</li>
- </ul>
- <p className="font-black" style={{ color: 'var(--acc, #D9722B)' }}>اطلب دلوقتي قبل ما العرض يخلص</p>
- </div>
- )}
- </div>
- )}
- {isEasyOrders && (eo.specRows ?? false) && activeProduct.features && activeProduct.features.length > 0 && (
- <div className="rounded-2xl border border-black/10 divide-y divide-black/5 overflow-hidden">
- {[
- ['الخامة', 'أسيتات إيطالي'],
- ['المقاسات', 'العرض 140مم • العدسة 52مم • الذراع 145مم'],
- ['الحماية', 'UV400'],
- ['الضمان', 'ضمان سنة ضد عيوب الصناعة'],
- ].map(([label, value]) => (
- <div key={label} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
- <span className="font-black">{label}</span>
- <span className="opacity-80 text-right">{value}</span>
- </div>
- ))}
- </div>
- )}
-
- {/* Size guide — the owner's stored guide, else the template's own
- guide, else the shared default for clothing niches (B11). The
- fabric/fit/choose notes only exist on template guides, so they
- render only when no store override is set. */}
- {sizeGuide && (
- <div id="live-size-guide" className="border-t border-slate-200 pt-4 space-y-3">
- <h3 className="font-black text-base">دليل المقاسات</h3>
- <div className="overflow-x-auto">
- <table className="w-full text-xs font-bold text-center border border-slate-200 rounded-xl overflow-hidden">
- <thead>
- <tr className="bg-slate-950 text-white">
- {sizeGuide.columns.map((c) => (
- <th key={c} className="px-2 py-2">{c}</th>
- ))}
- </tr>
- </thead>
- <tbody>
- {sizeGuide.rows.map((r) => (
- <tr key={r.size} className="border-t border-slate-200">
- <td className="px-2 py-2 font-black">{r.size}</td>
- {r.values.map((v, i) => (
- <td key={i} className="px-2 py-2">{v}</td>
- ))}
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- {sizeGuide.note ? (
- <p className="text-sm font-bold leading-relaxed opacity-80">{sizeGuide.note}</p>
- ) : null}
- {!storeConfig.sizeGuide && eo.sizeGuide?.fabric ? (
- <p className="text-sm font-bold leading-relaxed opacity-80">{eo.sizeGuide.fabric}</p>
- ) : null}
- {!storeConfig.sizeGuide && eo.sizeGuide?.fit ? (
- <p className="text-sm font-bold leading-relaxed opacity-80">{eo.sizeGuide.fit}</p>
- ) : null}
- {!storeConfig.sizeGuide && eo.sizeGuide?.choose ? (
- <p className="text-sm font-bold leading-relaxed opacity-80">{eo.sizeGuide.choose}</p>
- ) : null}
- </div>
- )}
-
- {/* Similar products */}
- <div className="border-t border-slate-200 pt-4 space-y-3">
- <h3 className="font-black text-base">{(eo.similarStyle ?? 'row') === 'grid' ? 'قد يعجبك أيضاً' : 'منتجات مشابهة'}</h3>
- {(eo.similarStyle ?? 'row') === 'grid' ? (
- <div className="grid grid-cols-2 gap-3">
- {storeConfig.products.filter((p) => p.id !== activeProduct.id).map((p) => {
- const d = p.originalPrice && p.originalPrice > p.price
- ? Math.round((1 - p.price / p.originalPrice) * 100)
- : 0;
- return (
- <button key={p.id} onClick={() => openProduct(p)} className="text-right bg-white rounded-2xl border border-slate-200 overflow-hidden">
- <div className="relative">
- <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/5] object-cover bg-slate-100" />
- {d > 0 && (
- <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-white text-[10px] font-black" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- خصم {d}%
- </span>
- )}
- </div>
- <div className="p-2 space-y-0.5">
- <p className="text-xs font-black line-clamp-1" dir="auto">{p.name}</p>
- <p className="text-xs font-black">
- {d > 0 ? (
- <span className="text-[#C0392B]">{p.price} {storeConfig.currency}</span>
- ) : (
- <span>{p.price} {storeConfig.currency}</span>
- )}
- {p.originalPrice && p.originalPrice > p.price && (
- <span className="opacity-50 line-through mr-1 font-bold">{p.originalPrice}</span>
- )}
- </p>
- </div>
- </button>
- );
- })}
- </div>
- ) : (
- <div className="flex gap-3 overflow-x-auto scrollbar-none pb-1">
- {storeConfig.products.filter((p) => p.id !== activeProduct.id).map((p) => (
- <button key={p.id} onClick={() => openProduct(p)} className="shrink-0 w-36 text-right">
- <img src={p.imageUrl} alt={p.name} className="w-36 h-44 object-cover rounded-2xl bg-slate-100" />
- <p className="text-xs font-black mt-1.5 line-clamp-1" dir="auto">{p.name}</p>
- <p className="text-xs font-black opacity-70">{p.price} {storeConfig.currency}</p>
- </button>
- ))}
- </div>
- )}
- </div>
- </div>
- </div>
- )}
-
- {activeProduct && !isEasyOrders && (
- <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn">
- <div
- className={`max-w-lg w-full m-auto rounded-[32px] p-6 space-y-5 shadow-2xl relative border ${
- isDarkTemplate
- ? 'bg-[#111827] border-slate-700 text-white'
- : 'bg-white border-slate-200 text-slate-900'
- }`}
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
- >
- {/* Top Close Button */}
- <div className="flex items-center justify-between">
- <button
- onClick={() => setActiveProduct(null)}
- className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
- >
- <X className="w-5 h-5" />
- </button>
-
- <button
- onClick={() => {
- playClick();
- setWishlist((prev) =>
- prev.includes(activeProduct.id)
- ? prev.filter((id) => id !== activeProduct.id)
- : [...prev, activeProduct.id]
- );
- }}
- className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center"
- >
- <Heart
- className={`w-4 h-4 ${
- wishlist.includes(activeProduct.id) ? 'fill-red-500 text-red-500' : 'text-slate-400'
- }`}
- />
- </button>
- </div>
-
- {/* Product Image Container (After Screenshot Style) */}
- <div className="rounded-[28px] bg-[#B91C1C] p-6 flex flex-col items-center justify-center relative min-h-[260px] overflow-hidden shadow-md">
- <img
- src={activeProduct.imageUrl}
- alt={activeProduct.name}
- className="w-full max-w-xs sm:max-w-sm aspect-[4/3] object-contain drop-shadow-[0_20px_20px_rgba(0,0,0,0.45)] hover:scale-105 transition-transform duration-300"
- />
-
- {/* Dots */}
- <div className="flex items-center gap-1.5 mt-2">
- <span className="w-4 h-1.5 rounded-full bg-slate-950"></span>
- <span className="w-1.5 h-1.5 rounded-full bg-red-300"></span>
- <span className="w-1.5 h-1.5 rounded-full bg-red-300"></span>
- </div>
- </div>
-
- {/* Product Meta */}
- <div className="space-y-3">
- <div>
- <h2 className="text-2xl font-black font-heading leading-tight">
- {activeProduct.name}
- </h2>
- <p className="text-xs opacity-60 font-medium">
- {activeProduct.category} • كولكشن أصلي 2026
- </p>
- </div>
-
- {/* Price Row */}
- <div className="flex items-baseline gap-2">
- <span className="text-2xl font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
- {activeProduct.price} {storeConfig.currency}
- </span>
- {activeProduct.originalPrice && (
- <span className="text-xs opacity-50 line-through font-mono">
- {activeProduct.originalPrice} {storeConfig.currency}
- </span>
- )}
- {discountPct(activeProduct) > 0 && (
- <span className="text-[10px] font-bold bg-red-500/10 text-red-500 px-2 py-0.5 rounded-md">
- خصم {discountPct(activeProduct)}%
- </span>
- )}
- </div>
-
- {/* Social Proof */}
- <div className="flex items-center gap-2 text-xs opacity-75 font-medium">
- <Star className="w-4 h-4 fill-[var(--acc,#D9722B)] text-[var(--acc,#D9722B)] dark:text-[#E88B4D]" />
- <span className="font-bold">4.8</span>
- <span>•</span>
- <span>2,341 تقييم</span>
- <span>•</span>
- <span>1.2k قطعة مباعة</span>
- </div>
-
- {/* Color Swatch — the product's own colours, never invented. */}
- {activeProduct.colors && activeProduct.colors.length > 0 && (
- <div className="space-y-1.5 pt-2">
- <div className="text-xs font-bold">
- اللون: <span className="opacity-70">{selectedColor}</span>
- </div>
- <div className="flex items-center gap-2.5">
- {activeProduct.colors.map((c) => (
- <button
- key={c.name}
- onClick={() => setSelectedColor(c.name)}
- title={c.name}
- aria-label={c.name}
- className={`w-7 h-7 rounded-full transition-transform ${
- selectedColor === c.name
- ? 'ring-2 ring-offset-2 ring-slate-900 scale-110'
- : 'opacity-70 hover:opacity-100'
- }`}
- style={{ backgroundColor: c.hex }}
- />
- ))}
- </div>
- </div>
- )}
-
- {/* Size Selector — the product's own sizes, never invented. */}
- {activeProduct.sizes && activeProduct.sizes.length > 0 && (
- <div className="space-y-1.5 pt-2">
- <div className="flex items-center justify-between text-xs font-bold">
- <span>المقاس (Size):</span>
- {sizeGuide && (
- <button
- type="button"
- onClick={() => { document.getElementById('live-size-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
- className="text-[var(--acc,#D9722B)] dark:text-[#E88B4D] underline text-[11px]"
- >
- دليل المقاسات
- </button>
- )}
- </div>
- <div className="flex flex-wrap items-center gap-2">
- {activeProduct.sizes.map((size) => (
- <button
- key={size}
- onClick={() => setSelectedSize(size)}
- className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-black border transition-all ${
- selectedSize === size
- ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 shadow-xs'
- : 'bg-inherit border-inherit/30 hover:border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60'
- }`}
- >
- {size}
- </button>
- ))}
- </div>
- </div>
- )}
-
- {/* Size guide (B11) — owner's guide, else the template's, else the
- shared default for clothing niches. Other niches get nothing. */}
- {sizeGuide && (
- <div id="live-size-guide" className="pt-2 space-y-2">
- <h3 className="font-black text-sm">دليل المقاسات</h3>
- <div className="overflow-x-auto rounded-xl border border-inherit/20">
- <table className="w-full text-xs font-bold text-center">
- <thead>
- <tr style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}>
- {sizeGuide.columns.map((c) => (
- <th key={c} className="px-2 py-2">{c}</th>
- ))}
- </tr>
- </thead>
- <tbody>
- {sizeGuide.rows.map((r) => (
- <tr key={r.size} className="border-t border-inherit/10">
- <td className="px-2 py-2 font-black">{r.size}</td>
- {r.values.map((v, i) => (
- <td key={i} className="px-2 py-2">{v}</td>
- ))}
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- {sizeGuide.note ? (
- <p className="text-[11px] font-bold leading-relaxed opacity-70">{sizeGuide.note}</p>
- ) : null}
- </div>
- )}
-
- {/* Action: Add to Bag button */}
- <div className="pt-4 border-t border-inherit/20 flex items-center gap-3">
- <button
- onClick={() => {
- handleAddToCart(activeProduct);
- setActiveProduct(null);
- setIsCartOpen(true);
- }}
- className="w-full py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:bg-[#C25E1D] dark:hover:bg-[#C25E1D] hover:text-slate-950 font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
- >
- <ShoppingBag className="w-5 h-5" />
- <span>أضف إلى السلة • {activeProduct.price} {storeConfig.currency}</span>
- </button>
- </div>
- </div>
- </div>
- </div>
- )}
-
- {/* ======================================================== */}
  {/* 5. SHOPPING CART DRAWER */}
  {/* ======================================================== */}
  {isCartOpen && (
@@ -2852,11 +2275,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </form>
  )}
  <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
- {EO_PAYMENT_BADGES.map((b) => (
- <span key={b} className="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black">
- {b}
- </span>
- ))}
+ <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black" logoClassName="w-4 h-4" />
  </div>
  </section>
  )}
@@ -2906,11 +2325,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  </div>
  <div className="flex flex-wrap items-center justify-center gap-2">
- {EO_PAYMENT_BADGES.map((b) => (
- <span key={b} className="px-3 py-1.5 rounded-full border border-black/15 bg-white/70 text-xs font-black">
- {b}
- </span>
- ))}
+ <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-black/15 bg-white/70 text-xs font-black" logoClassName="w-4 h-4" />
  </div>
  <p className="text-[11px] font-bold opacity-70">جميع الحقوق محفوظة © 2026 {storeConfig.storeName}</p>
  </div>
@@ -2963,11 +2378,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <h3 className="text-xl sm:text-2xl font-black">اشترك واحصل على خصم 10%</h3>
  <p className="text-xs font-bold opacity-60">اشترك في نشرتنا ليصلك كل جديد وعروض حصرية.</p>
  <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
- {EO_PAYMENT_BADGES.map((b) => (
- <span key={b} className="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black">
- {b}
- </span>
- ))}
+ <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black" logoClassName="w-4 h-4" />
  </div>
  <p className="text-xs font-bold opacity-60">خدمة العملاء: يومياً من 10 صباحاً لـ 10 مساءً</p>
  </section>
@@ -3013,10 +2424,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 8. COMPACT ELECTROLO-STYLE FOOTER (on every live store, B1) —
  compact (60% height): newsletter + link groups (Pages / Shop /
  Contact Us) + payment badges + social icons + policy links +
- back-to-top, ending in a BOLD distinctive "Powered by Sketch Order"
- pill that links to the platform. Merchant phone + rights line are
- kept inside it. The footer-axis blocks above stay as the preset's
- own flavour; their newsletter form is not repeated here. */}
+ back-to-top, ending in a plain left-aligned "Powered by Sketch Order"
+ line that links to the platform (not a pill). Merchant phone + rights
+ line are kept inside it. The footer-axis blocks above stay as the
+ preset's own flavour; their newsletter form is not repeated here. */}
  <footer
  className={`reveal store-footer border-t py-4 px-4 ${
  isDarkTemplate ? 'border-slate-800 text-slate-300' : 'border-slate-200 text-slate-600'
@@ -3090,11 +2501,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </div>
  <div className="flex flex-wrap items-center justify-center gap-1.5">
- {EO_PAYMENT_BADGES.map((b) => (
- <span key={b} className="px-2.5 py-1 rounded-full border border-slate-300 bg-white text-[11px] font-black text-slate-700">
- {b}
- </span>
- ))}
+ <PaymentMethodChips />
  </div>
  <div className="flex items-center justify-center gap-2">
  <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="فيسبوك" className="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
@@ -3125,16 +2532,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  </div>
  <div className="text-center">
+ <p dir="ltr" className="text-left text-[11px] font-bold opacity-70">
  <a
  href="https://sketchorder.vercel.app"
  target="_blank"
  rel="noreferrer"
- className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs shadow-md transition-transform active:scale-95"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+ className="underline underline-offset-2 hover:opacity-100"
  >
- <span className="font-bold">Powered by</span>
- <span className="font-black text-sm tracking-wide">Sketch Order</span>
+ Powered by Sketch Order
  </a>
+ </p>
  <p className="text-[11px] font-bold opacity-70 mt-1.5 leading-relaxed">
  صُنع بواسطة سكتش أوردر —{' '}
  <a
@@ -3250,15 +2657,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
+ {/* Floating cart button (cart axis 'floating'): deliberately small
+     (w-11) with generous margins (bottom-6 right-6) so it floats clear
+     of the corner instead of sticking to it. The center-fab variant
+     re-centres it via .sv-cart-center-fab (margin-left -1.375rem =
+     half of w-11) in index.css. */}
  {axes.cart === 'floating' && (
  <button
  key={cart.length}
  onClick={() => { playClick(); setIsCartOpen(true); }}
- className="store-cart-fab shake-once fixed bottom-4 right-4 z-40 w-14 h-14 rounded-full text-[var(--on-acc,#FFFFFF)] shadow-xl flex items-center justify-center transition-transform active:scale-90"
+ className="store-cart-fab shake-once fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full text-[var(--on-acc,#FFFFFF)] shadow-xl flex items-center justify-center transition-transform active:scale-90"
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  aria-label="السلة"
  >
- <ShoppingBag className="w-6 h-6" />
+ <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
  <span className="absolute -top-1 -left-1 min-w-6 h-6 px-1.5 rounded-full bg-slate-950 text-white text-xs font-bold flex items-center justify-center">
  {cartCount}

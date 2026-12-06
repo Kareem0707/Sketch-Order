@@ -482,7 +482,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  ordersCount: 0,
  storeConfig: {
  storeName: order.brandName,
- tagline: templateMeta.description || t('admin.015'),
+ // The Studio tagline the client wrote travels too — the old code
+ // rebuilt it from the template description and silently dropped the
+ // merchant's own tagline (same B6-approval-bug class as products).
+ tagline: order.customStoreConfig?.tagline || templateMeta.description || t('admin.015'),
  // The Studio draft's niche travels too — the old hardcoded
  // 'fashion' broke clothing detection (size guide, etc.) for every
  // non-fashion store.
@@ -523,7 +526,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  currency: t('pricing.008'),
  whatsappNumber: order.whatsappNumber,
  governorate: t('order.031'),
- sections: {
+ // The Studio section toggles travel too — the old code forced every
+ // section on and silently dropped a section the merchant had switched
+ // off in the Studio. (The live store does not gate on `sections` yet,
+ // so this only makes the deployed config faithful for now.)
+ sections: order.customStoreConfig?.sections ?? {
  heroBanner: true,
  categoriesBar: true,
  sizeGuide: true,
