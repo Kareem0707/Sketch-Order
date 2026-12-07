@@ -1,6 +1,10 @@
-/* Floating Mobile Bottom Navigation (Item 10).
-   White floating card, 22px radius, ~74px tall, fixed 16px from the
-   bottom, centred, max 420px wide. Mobile/tablet only (md:hidden).
+/* Floating Bottom Navigation (Item 10).
+   White floating card, 20px radius, 62px tall, fixed 16px from the
+   bottom, centred, max 500px wide — slim and wide (compact refinement,
+   2026-12-07: same shape as the reference image but smaller and wider,
+   in the site's own orange theme, never the reference's purple).
+   Renders on ALL screen sizes (Item E, 2026-12-07: the old md:hidden
+   rule hid it on desktop, so Kareem could never see it on his PC).
    The bar's background is an SVG path (see FloatingBottomNav.tsx) — the
    notch is a real transparent cutout, so the page background shows
    through it behind the floating circle. */
@@ -11,19 +15,13 @@
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
-  max-width: 420px;
+  max-width: 500px;
   z-index: 50;
-}
-
-@media (min-width: 768px) {
-  .fbn {
-    display: none;
-  }
 }
 
 .fbn-bar {
   position: relative;
-  height: 74px;
+  height: 62px;
 }
 
 /* The notched background. drop-shadow follows the notched outline (a
@@ -63,8 +61,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 3px;
-  padding: 18px 0 0;
+  gap: 2px;
+  padding: 10px 0 0;
   background: none;
   border: 0;
   cursor: pointer;
@@ -77,11 +75,11 @@
   border-radius: 14px;
 }
 
-/* 26px icon slot on every tab (the active icon is 26px in the circle,
-   the inactive one 22px) so the label baseline never moves. The active
+/* 23px icon slot on every tab (the active icon is 23px in the circle,
+   the inactive one 20px) so the label baseline never moves. The active
    tab's in-bar icon is invisible — it only holds the layout. */
 .fbn-icon {
-  height: 26px;
+  height: 23px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,7 +96,7 @@
 }
 
 .fbn-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 400;
   line-height: 1.2;
   color: #555555;
@@ -110,22 +108,37 @@
 }
 
 .fbn-tab-active .fbn-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #111111;
 }
 
-/* Floating circle: 56×56 white, centre 17px above the bar's top edge
-   (top: -45px), nested in the notch with a ~7px gap of page background
+/* Thin home-indicator pill near the bottom edge inside the bar, like
+   the reference shape (decorative; pointer-events none). */
+.fbn-indicator {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  width: 34%;
+  height: 4px;
+  border-radius: 999px;
+  background: #666666;
+  pointer-events: none;
+}
+
+/* Floating circle: 48×48 white, centre 14px above the bar's top edge
+   (top: -38px), nested in the notch with a ~7px gap of page background
    between its bottom edge and the notch floor. pointer-events: none —
    the tab button underneath stays the click target. */
 .fbn-circle {
   position: absolute;
   z-index: 3;
-  width: 56px;
-  height: 56px;
-  margin-left: -28px;
-  top: -45px;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  top: -38px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);

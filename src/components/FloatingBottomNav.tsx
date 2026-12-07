@@ -1,4 +1,7 @@
-// Floating Mobile Bottom Navigation (Item 10, 2026-12-07).
+// Floating Bottom Navigation (Item 10, 2026-12-07).
+//
+// Renders on ALL screen sizes (Item E, 2026-12-07: the old md:hidden
+// rule hid it on desktop, so Kareem could never see it on his PC).
 //
 // Replaces the old dark pill dock (which lived in HeroSection). Five tabs —
 // الرئيسية / القوالب / احببته (centre, elevated) / الاستوديو / لوحة التاجر.
@@ -13,13 +16,18 @@
 // widths and orientations. First/last tab: the dip shrinks and blends
 // into the corner radius instead of clipping (see buildBarPath).
 //
-// The active tab's icon lives in a separate 56×56 white floating circle
+// The active tab's icon lives in a separate 48×48 white floating circle
 // whose centre sits slightly above the bar's top edge; the circle's bottom
 // edge stops ~7px short of the notch floor, so page background shows
 // through the gap. The notch and the circle glide together on a
 // 380ms cubic-bezier(0.4,0,0.2,1) tween driven by requestAnimationFrame;
 // tab centres are measured via refs + ResizeObserver (RTL-safe: offsetLeft
 // is physical, so no direction math is needed).
+//
+// Compact refinement (2026-12-07, Kareem + reference image): the bar is
+// slim and wide — 62px tall, max 500px wide — so it takes less vertical
+// space, like the reference shape but smaller and wider, in the site's
+// own orange theme (never the reference's purple).
 //
 // Routing: the parent (App) owns the active tab and navigation; this
 // component is presentational. The احببته tab navigates to
@@ -39,16 +47,19 @@ interface FloatingBottomNavProps {
   onSelectTab: (tab: BottomNavTabId) => void;
 }
 
-const BAR_HEIGHT = 74;
-const CORNER_RADIUS = 22;
-// Dip geometry (px, at the bar's top edge).
-const NOTCH_HALF = 30; // half-width of the dip floor
-const NOTCH_DEPTH = 18; // how far the dip sinks below the top edge
-const NOTCH_FILLET = 14; // horizontal run of each entry/exit fillet
-const CIRCLE_SIZE = 56;
-// Circle centre 17px above the top edge: bottom edge at +11px, i.e. a 7px
-// gap of page background above the 18px-deep notch floor.
-const CIRCLE_CENTER_Y = -17;
+const BAR_HEIGHT = 62;
+const CORNER_RADIUS = 20;
+// Dip geometry (px, at the bar's top edge) — rescaled for the compact
+// 48px circle: the cradle floor (2×26 = 52px) is just wider than the
+// circle, the 17px-deep floor leaves the same 7px gap under the circle
+// (circle bottom at +10), and the fillets stay smooth.
+const NOTCH_HALF = 26; // half-width of the dip floor
+const NOTCH_DEPTH = 17; // how far the dip sinks below the top edge
+const NOTCH_FILLET = 12; // horizontal run of each entry/exit fillet
+const CIRCLE_SIZE = 48;
+// Circle centre 14px above the top edge: bottom edge at +10px, i.e. a 7px
+// gap of page background above the 17px-deep notch floor.
+const CIRCLE_CENTER_Y = -14;
 const GLIDE_MS = 380;
 
 // Cubic-bezier(0.4, 0, 0.2, 1) easing (the same curve the CSS transitions
@@ -243,32 +254,32 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({ activeTab,
     {
       id: 'home',
       label: t('hero.003'),
-      icon: <Home className="fbn-icon-svg" width={22} height={22} strokeWidth={1.6} />,
-      activeIcon: <Home width={26} height={26} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
+      icon: <Home className="fbn-icon-svg" width={20} height={20} strokeWidth={1.6} />,
+      activeIcon: <Home width={23} height={23} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
     },
     {
       id: 'templates',
       label: t('hero.022'),
-      icon: <Grid className="fbn-icon-svg" width={22} height={22} strokeWidth={1.6} />,
-      activeIcon: <Grid width={26} height={26} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
+      icon: <Grid className="fbn-icon-svg" width={20} height={20} strokeWidth={1.6} />,
+      activeIcon: <Grid width={23} height={23} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
     },
     {
       id: 'favorites',
       label: t('favorites.001'),
-      icon: <Heart className="fbn-icon-svg" width={22} height={22} strokeWidth={1.6} />,
-      activeIcon: <Heart width={26} height={26} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
+      icon: <Heart className="fbn-icon-svg" width={20} height={20} strokeWidth={1.6} />,
+      activeIcon: <Heart width={23} height={23} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
     },
     {
       id: 'studio',
       label: t('hero.023'),
-      icon: <Hammer className="fbn-icon-svg" width={22} height={22} strokeWidth={1.6} />,
-      activeIcon: <Hammer width={26} height={26} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
+      icon: <Hammer className="fbn-icon-svg" width={20} height={20} strokeWidth={1.6} />,
+      activeIcon: <Hammer width={23} height={23} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
     },
     {
       id: 'portal',
       label: t('hero.024'),
-      icon: <User className="fbn-icon-svg" width={22} height={22} strokeWidth={1.6} />,
-      activeIcon: <User width={26} height={26} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
+      icon: <User className="fbn-icon-svg" width={20} height={20} strokeWidth={1.6} />,
+      activeIcon: <User width={23} height={23} strokeWidth={2} stroke="#D9722B" fill="#FBE3D0" />,
     },
   ];
 
@@ -276,7 +287,7 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({ activeTab,
   const pathD = barWidth > 0 && targetX != null ? buildBarPath(barWidth, BAR_HEIGHT, CORNER_RADIUS, notchX) : '';
 
   return (
-    <nav aria-label="Mobile Navigation" className="fbn">
+    <nav aria-label="Bottom Navigation" className="fbn">
       <div ref={barRef} className="fbn-bar">
         {pathD ? (
           <svg
@@ -318,6 +329,9 @@ export const FloatingBottomNav: React.FC<FloatingBottomNavProps> = ({ activeTab,
             );
           })}
         </ul>
+        {/* Thin home-indicator pill near the bottom edge, like the
+            reference shape (decorative only). */}
+        <div className="fbn-indicator" aria-hidden="true" />
         {/* Floating circle: the active tab's duotone icon, nested in the
             notch. key={activeTab} re-triggers the pop animation on switch. */}
         {pathD ? (

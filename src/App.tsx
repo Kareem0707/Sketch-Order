@@ -445,7 +445,7 @@ export const App: React.FC = () => {
           }}
         />
 
-        {/* Item 10 — floating bottom nav (mobile/tablet only). */}
+        {/* Item 10 — floating bottom nav (all screen sizes, Item E). */}
         <FloatingBottomNav
           activeTab={templatesFavoritesOnly ? 'favorites' : 'templates'}
           onSelectTab={handleSelectBottomTab}
@@ -610,9 +610,12 @@ export const App: React.FC = () => {
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      // Item 10 — bottom clearance on mobile so the footer is never hidden
-      // behind the fixed floating nav (74px bar + 16px offset).
-      className={`min-h-screen pb-28 md:pb-0 transition-colors duration-200 ${
+      // Item 10 + Item E — bottom clearance on ALL sizes so the footer
+      // is never hidden behind the fixed floating nav (74px bar + 16px
+      // offset). The old `md:pb-0` reset removed the clearance on
+      // desktop, exactly when the nav was also hidden; now the nav
+      // renders everywhere, so the padding must too.
+      className={`min-h-screen pb-32 transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#111111] text-[#F8FAFC]'
           : 'bg-white text-[#0F0F0F]'
@@ -809,8 +812,9 @@ export const App: React.FC = () => {
         isDarkMode={isDarkMode}
       />
 
-      {/* Item 10 — floating bottom nav (mobile/tablet only); replaces the
-          old dark pill dock that used to render inside HeroSection. */}
+      {/* Item 10 — floating bottom nav (all screen sizes, Item E);
+          replaces the old dark pill dock that used to render inside
+          HeroSection. */}
       <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
     </div>
   );

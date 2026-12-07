@@ -398,82 +398,6 @@ const Panel: React.FC<{
   </section>
 );
 
-/** StudioScrollRow — horizontally scrollable / swipeable row for the
- *  layout chooser (preset cards + per-axis cards). Same behaviour as the
- *  shared HScrollRow (native touch swipe + mouse drag-to-scroll, click
- *  suppressed after a real drag) EXCEPT its pointer-capture bug is fixed:
- *  the shared row calls setPointerCapture() on pointerdown, which
- *  retargets the subsequent click to the row itself — the card buttons
- *  inside NEVER receive their onClick (mouse or touch), so the whole
- *  الهيكل section looked dead: preset cards and per-axis cards did
- *  nothing when tapped. Here capture is taken only once a drag has
- *  actually started (> 4px of movement), so plain taps/clicks reach the
- *  buttons and only real drags scroll. The shared HScrollRow in
- *  LayoutWireframe.tsx still has the bug — its owner should apply the
- *  same one-line change there; this component is local so the Studio
- *  does not depend on it. */
-const StudioScrollRow: React.FC<{
-  children: React.ReactNode;
-  className?: string;
-  ariaLabel?: string;
-}> = ({ children, className = '', ariaLabel }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startX: number; scrollLeft: number; moved: boolean; captured: boolean } | null>(null);
-  const suppressClick = useRef(false);
-
-  return (
-    <div
-      ref={ref}
-      aria-label={ariaLabel}
-      className={`flex gap-2 overflow-x-auto pb-1 snap-x snap-mandatory touch-pan-x select-none cursor-grab active:cursor-grabbing scrollbar-none [&>*]:snap-start [&>*]:shrink-0 ${className}`}
-      onPointerDown={(e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        // No setPointerCapture here on purpose: capturing on pointerdown
-        // retargets the click to this row and swallows the buttons'
-        // onClick (see the header comment). Capture starts in
-        // onPointerMove, once the pointer has moved enough to be a drag.
-        drag.current = { startX: e.clientX, scrollLeft: ref.current?.scrollLeft ?? 0, moved: false, captured: false };
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || !ref.current) return;
-        const dx = e.clientX - d.startX;
-        if (Math.abs(dx) > 4) {
-          if (!d.captured) {
-            d.captured = true;
-            try {
-              ref.current.setPointerCapture(e.pointerId);
-            } catch {}
-          }
-          d.moved = true;
-          suppressClick.current = true;
-        }
-        if (d.moved) ref.current.scrollLeft = d.scrollLeft - dx;
-      }}
-      onPointerUp={() => {
-        drag.current = null;
-        window.setTimeout(() => {
-          suppressClick.current = false;
-        }, 0);
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-        window.setTimeout(() => {
-          suppressClick.current = false;
-        }, 0);
-      }}
-      onClickCapture={(e) => {
-        if (suppressClick.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }}
-    >
-      {children}
-    </div>
-  );
-};
-
 /** Image slot: upload (max 2MB) with preview, or clear. Used for logo / hero / banner / product image. */
 const ImageUpload: React.FC<{
   label: string;
@@ -2980,22 +2904,26 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ? Math.min(1, previewColWidth / deviceWidth)
       : 1;
 
-  // ---- iPhone 13 Pro frame (mobile mode, Item 1) ----
+  // ---- iPhone 13 frame (mobile mode, Item D) ----
   // True device size: 390×844 points, ~47px corner radius, a 10px
-  // bezel, Dynamic Island pill and home indicator. The frame scales to
-  // fit the AVAILABLE height so the whole phone is visible top to
-  // bottom without scrolling the page: at lg+ the sticky top bar +
-  // main padding + preview label/caption rows take ~140px, so the
-  // frame gets viewportH - 140; below lg the sticky preview column
-  // caps the frame at ~50vh, so it gets 50vh - 12. The inner
-  // storefront stays a true 390px wide and scrolls inside the screen
+  // bezel, the WIDE iPhone 13 notch (190px, speaker slot + front
+  // camera — NOT a Dynamic Island pill, which is iPhone 14 Pro) and
+  // home indicator. The frame scales to fit the AVAILABLE height so
+  // the whole phone — notch included — is visible top to bottom
+  // without scrolling the page: at lg+ the chrome above and below
+  // the phone is ~160px (sticky top bar ~56 + main top padding 16 +
+  // preview label row ~20 + caption below ~23 + main bottom padding
+  // 16 + hard shadow 6 + ~23 safety), so the frame gets
+  // viewportH - 160; below lg the sticky preview column caps the
+  // frame at ~50vh, so it gets 50vh - 12. The inner storefront stays
+  // a true 390px wide and scrolls inside the screen
   // (844 - 2×bezel = 824px tall) — it is never shrunk.
   const PHONE_W = 390;
   const PHONE_H = 844;
   const PHONE_BEZEL = 10;
   const PHONE_SCREEN_H = PHONE_H - PHONE_BEZEL * 2;
   const phoneAvailH = isLgUp
-    ? Math.max(320, viewportH - 140)
+    ? Math.max(320, viewportH - 160)
     : Math.max(240, Math.floor(viewportH * 0.5) - 12);
   const phoneScale = Math.min(
     1,
@@ -3280,16 +3208,21 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       {/* ------------------------------ Main ------------------------------ */}
       {/* Desktop mode: single column — the preview takes the full main
       width and the controls panel drops below it. Other modes keep the
-      side-by-side layout (preview + 380px sticky panel). */}
-      <main className={`mx-auto w-full max-w-[1680px] px-3 sm:px-4 lg:px-6 py-4 flex flex-col gap-4 items-start ${viewportMode === 'desktop' ? 'lg:flex-col' : 'lg:grid lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)_300px]'}`}>
+      side-by-side layout (preview + sticky panel + context rail). */}
+      <main className={`mx-auto w-full max-w-[1680px] px-3 sm:px-4 lg:px-6 py-4 flex flex-col gap-4 items-start ${viewportMode === 'desktop' ? 'lg:flex-col' : 'lg:grid lg:grid-cols-[minmax(340px,400px)_minmax(0,auto)] xl:grid-cols-[minmax(360px,420px)_minmax(0,auto)_minmax(280px,360px)] lg:justify-center'}`}>
         {/* Preview — first on mobile. Below lg it sticks to the top of the
             viewport (under the Studio top bar) so the merchant always sees
             the result while scrolling the controls; the frame is capped at
             ~50vh on small screens so preview + controls share the screen,
             and the storefront still scrolls inside its own frame. At lg+
             the Studio is a 3-zone grid (panel | preview | context rail,
-            Item 3): the panel sits right, the preview is centred and
-            larger, and the rail fills the dead left space at xl+. */}
+            Item A): the panel and rail are capped flexible tracks and the
+            preview track is `minmax(0, auto)` — it hugs the device frame
+            instead of stretching (the old `1fr` preview column absorbed
+            every spare pixel, leaving ~300px dead gutters on each side
+            of the phone). The grid is centred, so any leftover width is
+            symmetric page margin outside the workspace, not dead space
+            between the phone and the panels. */}
         <div ref={previewColRef} className={`${viewportMode === 'desktop' ? 'order-1 lg:order-1' : 'order-1 lg:order-2'} flex-1 min-w-0 w-full max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:bg-[#FAF8F5] max-lg:dark:bg-[#111111] max-lg:pb-2 max-lg:border-b-2 max-lg:border-black/10`}>
           <div className="flex items-center justify-between mb-1 px-1">
             <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
@@ -3298,12 +3231,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </p>
           </div>
           {viewportMode === 'mobile' ? (
-            /* iPhone 13 Pro device frame (Item 1): a true 390×844 phone —
+            /* iPhone 13 device frame (Item D): a true 390×844 phone —
             titanium body (rounded-[47px], 10px bezel, hard offset
-            shadow), Dynamic Island pill, home indicator, side buttons —
-            scaled by phoneScale so the WHOLE phone fits on screen
-            (see the phoneScale computation above). The storefront
-            scrolls inside the 824px screen at a true 390px width.
+            shadow), the WIDE iPhone 13 notch anchored to the top of
+            the screen, home indicator, side buttons — scaled by
+            phoneScale so the WHOLE phone fits on screen (see the
+            phoneScale computation above). The storefront scrolls
+            inside the 824px screen at a true 390px width.
             The cart chrome renders INSIDE the scaled box so it scales
             with the phone and sits on the screen, not the bezel. */
             <div
@@ -3326,11 +3260,24 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       <div className="overflow-y-auto" style={{ height: PHONE_SCREEN_H }}>
                         <StorefrontPreview {...previewProps} idPrefix="studio" />
                       </div>
-                      {/* Dynamic Island */}
+                      {/* iPhone 13 notch: the WIDE notch (190px across
+                      the top edge, rounded bottom corners) with the
+                      earpiece speaker slot and the front-camera lens,
+                      anchored to the top of the screen — the old
+                      floating Dynamic Island pill was iPhone 14 Pro
+                      and looked detached from the frame. */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute left-1/2 top-[11px] z-20 h-[30px] w-[112px] -translate-x-1/2 rounded-full bg-black"
-                      />
+                        className="pointer-events-none absolute left-1/2 top-0 z-20 h-[30px] w-[190px] -translate-x-1/2 rounded-b-[16px] bg-black"
+                      >
+                        {/* Earpiece speaker slot. */}
+                        <div aria-hidden="true" className="absolute left-1/2 top-[9px] h-[5px] w-[52px] -translate-x-1/2 rounded-full bg-[#2e2e31]" />
+                        {/* Front camera lens (right side of the notch,
+                        like the real iPhone 13), with a faint glint. */}
+                        <div aria-hidden="true" className="absolute right-[26px] top-[11px] h-[11px] w-[11px] rounded-full bg-[#101014] ring-1 ring-white/10">
+                          <div aria-hidden="true" className="absolute left-[3px] top-[3px] h-[3px] w-[3px] rounded-full bg-[#3a4a6b]" />
+                        </div>
+                      </div>
                       {/* Home indicator (difference blend: dark on light
                       content, light on dark content). */}
                       <div
@@ -3684,9 +3631,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {LAYOUT_FAMILIES.map((fam) => (
               <div key={fam.id}>
                 <p className="text-xs font-black opacity-70 mb-1.5">{t(fam.labelKey)}</p>
-                {/* Layout cards scroll sideways (drag / swipe) — each card
-                shows a wireframe diagram of its structure, name only. */}
-                <StudioScrollRow ariaLabel={t(fam.labelKey)}>
+                {/* Layout cards in a wrapping 2-column grid (Item C) —
+                every preset of the family is visible in width, no
+                sideways scrolling hides any of them. Each card shows a
+                wireframe diagram of its structure, name only. */}
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label={t(fam.labelKey)}>
                   {LAYOUT_PRESETS.filter((p) => p.family === fam.id).map((p) => {
                     const active = p.id === activePresetId;
                     return (
@@ -3694,7 +3643,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => selectLayoutPreset(p.id)}
-                        className={`w-40 rounded-xl border-2 px-2 py-2 text-right transition-all ${
+                        className={`w-full rounded-xl border-2 px-2 py-2 text-right transition-all ${
                           active
                             ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
                             : 'border-black/40 hover:border-black'
@@ -3708,7 +3657,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       </button>
                     );
                   })}
-                </StudioScrollRow>
+                </div>
               </div>
             ))}
             <div className="pt-1 border-t-2 border-dashed border-black/15">
@@ -3716,10 +3665,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <div className="space-y-2">
                 {LAYOUT_AXIS_OPTIONS.map((def) => (
                   <Field key={def.key} label={t(def.labelKey)}>
-                    {/* Per-section options as sideways-scrolling cards, each
-                    with a mini wireframe showing the layout with that
-                    value applied. */}
-                    <StudioScrollRow ariaLabel={t(def.labelKey)}>
+                    {/* Per-section options as a wrapping 3-column grid
+                    (Item C) — every value visible in width, no sideways
+                    scrolling hides any of them. Each card has a mini
+                    wireframe showing the layout with that value applied. */}
+                    <div className="grid grid-cols-3 gap-2" role="group" aria-label={t(def.labelKey)}>
                       {def.values.map((v) => {
                         const active = previewAxes[def.key] === v;
                         return (
@@ -3727,7 +3677,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                             key={v}
                             type="button"
                             onClick={() => setLayoutAxis(def.key, v as LayoutAxes[typeof def.key])}
-                            className={`w-24 rounded-xl border-2 px-1.5 py-1.5 text-center transition-all ${
+                            className={`w-full rounded-xl border-2 px-1.5 py-1.5 text-center transition-all ${
                               active
                                 ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
                                 : 'border-black/40 hover:border-black'
@@ -3738,7 +3688,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           </button>
                         );
                       })}
-                    </StudioScrollRow>
+                    </div>
                   </Field>
                 ))}
               </div>
@@ -4003,12 +3953,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   <img src={meta.previewImage} alt={pickerTemplateName(meta.nameEn)} className="w-full h-28 object-cover border-b-2 border-black/10" />
                 )}
                 <div className="p-3 space-y-1">
-                  <p className="text-[11px] font-black opacity-60">القالب الحالي</p>
+                  <p className="text-[11px] font-black">القالب الحالي</p>
                   <p className="font-black text-sm">{pickerTemplateName(meta.nameEn)}</p>
-                  <p className="text-[11px] font-bold opacity-70">
+                  <p className="text-[11px] font-bold">
                     {meta.category} • {storeConfig.products.length} منتج
                   </p>
-                  <p className="text-[11px] font-bold opacity-60 leading-relaxed">
+                  <p className="text-[11px] font-bold leading-relaxed">
                     بدّل القالب من الشريط العلوي — الألوان والخط والهيكل اللي اخترتها بتفضل.
                   </p>
                 </div>
@@ -4017,7 +3967,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
             {activePreset && (
               <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-2 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-                <p className="text-[11px] font-black opacity-60">الهيكل النشط</p>
+                <p className="text-[11px] font-black">الهيكل النشط</p>
                 <p className="font-black text-sm">{presetNameFor(activePreset)}</p>
                 {customLayout && (
                   <p className="text-[11px] font-black px-2 py-1 rounded-lg bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#D9722B]">
@@ -4027,7 +3977,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 <div className="space-y-1.5 pt-1">
                   {LAYOUT_AXIS_OPTIONS.map((def) => (
                     <div key={def.key} className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-bold opacity-60">{t(def.labelKey)}</span>
+                      <span className="font-bold">{t(def.labelKey)}</span>
                       <span className="font-black px-2 py-0.5 rounded-full bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#D9722B]">
                         {t(`layoutAxisValue.${previewAxes[def.key]}`)}
                       </span>
@@ -4038,7 +3988,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
 
             <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-1.5 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-              <p className="text-[11px] font-black opacity-60">ملخص المتجر</p>
+              <p className="text-[11px] font-black">ملخص المتجر</p>
               {[
                 ['المنتجات', String(storeConfig.products.length)],
                 ['التصنيفات', String(storeConfig.categories.length)],
@@ -4046,14 +3996,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ['في السلة', previewCartCount > 0 ? `${previewCartCount} • ${fmt(previewCartTotal)}` : 'فارغة'],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold opacity-60">{label}</span>
+                  <span className="font-bold">{label}</span>
                   <span className="font-black">{value}</span>
                 </div>
               ))}
             </div>
 
             <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-2 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-              <p className="text-[11px] font-black opacity-60">إجراءات سريعة</p>
+              <p className="text-[11px] font-black">إجراءات سريعة</p>
               <button
                 type="button"
                 onClick={() => saveStudioDraft(true)}
@@ -4085,8 +4035,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               </button>
             </div>
 
-            <div className="rounded-2xl border-2 border-dashed border-black/30 p-3">
-              <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+            {/* Tip box — same solid treatment as the other rail cards
+            (Item B): solid 2px border + hard shadow + full-opacity text,
+            so it no longer reads as a faint ghost card. */}
+            <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
+              <p className="text-[11px] font-bold leading-relaxed">
                 تلميح: جرّب قسم «الهيكل» — بدّل شكل المتجر كاملًا بضغطة واحدة، أو خصّص كل جزء لوحده من «تخصيص الهيكل».
               </p>
             </div>

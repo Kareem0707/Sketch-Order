@@ -107,7 +107,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     <div
       className={`min-h-screen transition-colors duration-200 ${
         isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F] paper-pattern'
-      } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-24`}
+      } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-32`}
     >
       {/* ======================================================== */}
       {/* 1. TOP HEADER & BREADCRUMB BAR (Sketch Blueprint Style) */}

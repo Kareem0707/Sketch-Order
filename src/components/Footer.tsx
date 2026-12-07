@@ -21,7 +21,7 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   return (
-    <footer className="bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-12 pb-28 paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
+    <footer className="bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-12 pb-32 paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid: two columns even on mobile — text right, sections left */}
