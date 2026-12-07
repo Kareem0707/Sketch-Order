@@ -35,7 +35,7 @@ create table if not exists public.website_orders (
   amount numeric,
   template_id text not null,
   template_name text not null,
-  payment_method text not null default 'instapay' check (payment_method = 'instapay'),
+  payment_method text not null default 'instapay' check (payment_method in ('instapay', 'vodafone_cash')),
   transaction_ref text,
   receipt_path text,
   receipt_name text,

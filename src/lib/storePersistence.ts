@@ -124,7 +124,9 @@ export function websiteOrderRowToClientOrder(
     amount: row.amount === null ? '' : row.amount,
     templateId: row.template_id as TemplateId,
     templateName: row.template_name,
-    paymentMethod: 'instapay',
+    // Live rows before the fix only ever stored 'instapay', so anything
+    // else that is not 'vodafone_cash' falls back to 'instapay'.
+    paymentMethod: row.payment_method === 'vodafone_cash' ? 'vodafone_cash' : 'instapay',
     transactionRef: row.transaction_ref ?? undefined,
     receiptImageUrl: receiptSignedUrl,
     receiptImageName: row.receipt_name ?? undefined,
@@ -156,7 +158,9 @@ function clientOrderToWebsiteOrderRow(
     amount: Number.isFinite(numericAmount) ? numericAmount : null,
     template_id: order.templateId,
     template_name: order.templateName,
-    payment_method: 'instapay',
+    // Was hardcoded 'instapay' — a Vodafone Cash order was recorded as
+    // InstaPay. Pass through the method the client actually picked.
+    payment_method: order.paymentMethod,
     transaction_ref: order.transactionRef ?? null,
     receipt_path: receiptPath,
     receipt_name: order.receiptImageName ?? null,
