@@ -23,7 +23,7 @@
 // preset, banner hero, rounded cards, accent #DC2626, same eo) = 215 total.
 // 2026-12-06 dedup (>80% similarity, owner-approved): -30 templates, each
 // >80% similar to the kept survivor named after it (graph components from
-// research/library-manifest.json fingerprints) = 185 total. Deleted:
+// research/library-manifest.json fingerprints) = 185 total at that point. Deleted:
 // pedalhub-bikes kept: ataman-ui8, bartoons-ui8, studio-tailwindplus, voltco-ui8;
 // beanie-coffee kept: pizza-templatemonster, sukkar-desserts;
 // burger-house kept: tasty-colorlib; roast-coffee kept: coffee-harmonia-ui8;
@@ -35,6 +35,9 @@
 // oversized-tees kept: onsus, optic-store, shoppers; t-shirts kept: perform;
 // protein-mart kept: vercel-shop; shawarma-spot kept: savory-bites;
 // sneaker-soul kept: shoe-vibe.
+// 2026-12-07 batch 12: +1 original Sketch Order flagship storefront
+// ('sketch-order' — the site's own sketch identity: cream #FAF8F5,
+// orange #D9722B, bold black borders, hard offset shadows) = 186 total.
 //
 // IMAGE RULE (HARD, 2026-12-06 — B4): NO women's images in ANY template.
 // No photo showing a woman (model, portrait, body part, silhouette, or a
@@ -83,6 +86,7 @@
 // figma-templates.md for the source list. If a file is ever duplicated
 // into the owner's Figma account, its exact tokens can be re-checked.
 import type { TemplateId, CustomProduct, CustomStoreConfig, LayoutAxes } from '../types';
+import type { ColorSchemeId } from './studioColorSchemes';
 import { storeNicheForTemplate } from './storeCategories';
 import { productsForTemplate } from './productPools';
 
@@ -214,6 +218,12 @@ export interface StudioTemplateMeta {
   description: string;
   tag: string;
   previewImage: string;
+  // Optional one-click colour scheme for this template (see
+  // studioColorSchemes.ts). When set, buildInitialStoreConfig stamps it
+  // into the store config so the bought live store renders in the
+  // template's own scheme by default; the merchant can still pick any
+  // other scheme in the Studio picker afterwards.
+  colorSchemeId?: ColorSchemeId;
 }
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
@@ -229,7 +239,7 @@ export const isClothingTemplate = (t: StudioTemplateMeta): boolean =>
 /** #12 (2026-12-06): THE canonical template display name — English only,
  *  ONE word, no parentheses, in every locale. Derived from nameEn
  *  ("Maskan — Modern Furniture" -> "Maskan", "Easy Mood — Joggers &
- *  Sweats" -> "EasyMood"). Verified: 185 unique, 0 collisions across the
+ *  Sweats" -> "EasyMood"). Verified: 186 unique, 0 collisions across the
  *  whole catalog. The Arabic meta.name stays in the data ONLY as a hidden
  *  search keyword (showcase search still matches it) — it is never
  *  displayed anywhere: not on cards, not in the Studio picker/preview
@@ -245,6 +255,67 @@ export const templateDisplayName = (nameEn: string): string => {
 };
 
 export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
+  // Batch 12 (2026-12-07): the brand flagship FIRST — 'sketch-order' is
+  // the Sketch Order site's own identity as a storefront (cream #FAF8F5,
+  // orange #D9722B, bold black borders, hard offset shadows, Cairo +
+  // Marhey). It sells website templates + digital products (niche
+  // 'subscriptions' in TEMPLATE_NICHES_MAP, which resolves to the digital
+  // pool — 20 products). Its colour scheme is 'sketch-order' in
+  // studioColorSchemes.ts; the meta colours below match it exactly.
+  {
+    id: 'sketch-order',
+    name: 'سكتش (Sketch)',
+    nameEn: 'Sketch — Website Templates & Digital Products',
+    category: 'general',
+    categoryBadge: 'قوالب مواقع',
+    accentColor: '#D9722B',
+    bgPage: '#FAF8F5',
+    cardBg: '#FFFFFF',
+    textColor: '#0F0F0F',
+    dark: false,
+    heroStyle: 'split',
+    cardStyle: 'standard',
+    colorSchemeId: 'sketch-order',
+    figmaName: 'Sketch — Original Sketch Order Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'متجر قوالب Sketch Order نفسه: خلفية كريمي وبرتقالي جريء وحدود سوداء عريضة وظلال صلبة — قوالب مواقع ومنتجات رقمية بتفعيل فوري وأسعار تبدأ من 180 ج.م.',
+    tag: 'قوالب',
+    previewImage: U('photo-1561070791-2526d30994b5'),
+    fontFamily: "'Cairo', 'Marhey', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'marquee',
+      marqueeText: 'قوالب جاهزة • تفعيل فوري • دعم عربي • ادفع مرة واحدة واملك متجرك',
+      header: 'pill',
+      headerPhone: true,
+      navRow: true,
+      hero: 'collectionCard',
+      heroLine: 'SKETCH ORDER • WEBSITE TEMPLATES',
+      heroCollectionLabel: 'تصفح القوالب',
+      categoryTiles: 'circles',
+      detailSections: 'tabs',
+      specRows: [
+        { label: 'التسليم', value: 'فوري — رابط متجرك الخاص خلال دقائق' },
+        { label: 'الدفع', value: 'مرة واحدة — بدون عمولة على مبيعاتك' },
+        { label: 'التخصيص', value: 'غيّر الألوان والصور والمنتجات من لوحة التاجر' },
+      ],
+      galleryThumbs: true,
+      cardQuickAdd: 'bag',
+      similarStyle: 'row',
+      countdown: true,
+      countdownTitle: 'خصم الإطلاق — لفترة محدودة',
+      wishlist: true,
+      sortable: true,
+      share: true,
+      stickyBuyBar: true,
+      buyCtaLabel: 'اطلب قالبك',
+      reviewsSection: true,
+      footer: 'newsletter',
+      newsletterTitle: 'قوالب جديدة كل أسبوع',
+      newsletterSubtitle: 'اشترك ليصلك جديد القوالب والعروض',
+    },
+  },
   // Batch 10 (2026-12-06): 12 original storefronts first — PUZZLE MEBEL
   // furniture + ROCKSHIFT bike-store design languages (Behance, style
   // only, never copies) and 10 originals in the Pinterest-board spirit
@@ -7242,8 +7313,8 @@ export function layoutFamilyForPreset(presetId: string): StoreLayout {
  * Kareem sees in the Studio is exactly what the client gets.
  * Food templates (meta.category === 'food') get one of the 7 menu-family
  * presets; everything else spreads across the other 35 presets. The plain
- * hash modulo covers all 42 presets across the 185 templates (verified:
- * min 1, max 11 templates per preset, no preset uncovered).
+ * hash modulo covers all 42 presets across the 186 templates (verified
+ * at 186 templates: min 1, max 10 templates per preset, no preset uncovered).
  */
 export function storeLayoutFor(templateId: string): string {
   const meta = STUDIO_TEMPLATES.find((t) => t.id === templateId);
@@ -10581,6 +10652,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
 };
 
 export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
+  'sketch-order': 'قوالب مواقع ومنتجات رقمية بروح سكتش — كريمي وبرتقالي وحدود سوداء جريئة',
   'kaira-fashion': 'أزياء نسائية أنيقة بتصميم بسيط — فساتين وبلوزات وجاكيتات',
   'stardesign-fashion': 'أزياء تحريرية راقية بخط سيريف كبير وصور هيرو ضخمة',
   'sneaker-soul': 'كوتشيات ستريت وير جريئة بتايبوغرافي ضخم',
@@ -10647,6 +10719,7 @@ export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
 
 
 export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
+  'sketch-order': 'قوالب مواقع ومنتجات رقمية بروح سكتش — كريمي وبرتقالي وحدود سوداء جريئة',
   'kaira-fashion': 'أزياء نسائية أنيقة بتصميم بسيط — فساتين وبلوزات وجاكيتات',
   'stardesign-fashion': 'أزياء تحريرية راقية بخط سيريف كبير وصور هيرو ضخمة',
   'sneaker-soul': 'كوتشيات ستريت وير جريئة بتايبوغرافي ضخم',
@@ -10712,6 +10785,12 @@ export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
 };
 
 export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['niche']>> = {
+  // 'subscriptions' is the legacy niche that resolves to the digital
+  // store category (see LEGACY_TO_STORE in storeCategories.tsx) — the
+  // same mapping cryonix-saas / techarin / waitlistkit use. There is no
+  // 'digital' legacy value: putting 'digital' here would fall through
+  // to the 'general' pool instead of POOL_DIGITAL.
+  'sketch-order': 'subscriptions',
   'kaira-fashion': 'fashion',
   'stardesign-fashion': 'fashion',
   'sneaker-soul': 'shoes',
@@ -10964,6 +11043,7 @@ export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
 };
 
 export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
+  'sketch-order': ['الكل', 'قوالب مواقع', 'ذكاء اصطناعي', 'كورسات', 'برامج'],
   'kaira-fashion': ['الكل', 'فساتين', 'بلوزات', 'جاكيتات', 'تيشيرتات'],
   'stardesign-fashion': ['الكل', 'بدل', 'قمصان', 'بناطيل', 'عبايات'],
   'sneaker-soul': ['الكل', 'رانر', 'ستريت', 'كلاسيك', 'إصدارات محدودة'],
@@ -11129,6 +11209,10 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     : undefined;
   return {
     ...(offerEndsAt ? { offerEndsAt } : {}),
+    // A template with its own colour scheme (today only 'sketch-order')
+    // carries it into the bought store; the Studio picker can still
+    // override it afterwards (see applyColorScheme / handleSelectTemplate).
+    ...(meta.colorSchemeId ? { colorSchemeId: meta.colorSchemeId } : {}),
     storeName: templateDisplayName(meta.nameEn),
     tagline: TEMPLATE_TAGLINES_MAP[tmplId] || meta.description,
     niche: storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),

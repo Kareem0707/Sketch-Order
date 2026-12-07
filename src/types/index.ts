@@ -1,4 +1,5 @@
 export type TemplateId =
+  | 'sketch-order'         // Sketch — Sketch Order flagship (original, site's own sketch identity)
   | 'kaira-fashion'        // Kaira — Clean Minimal Fashion (Figma: TemplatesJungle)
   | 'stardesign-fashion'   // Editorial Fashion (Figma: StarDesign)
   | 'sneaker-soul'         // SNEAKER SOUL — Bold Streetwear (Figma: Byron Robertson)

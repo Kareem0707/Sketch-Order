@@ -339,12 +339,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  secs: Math.floor((ms / 1000) % 60),
  };
  })();
- // Real product ratings (the only source for the reviews section).
- const eoRated = storeConfig.products.filter((p) => p.rating && (p.reviewsCount ?? 0) > 0);
- const eoAvgRating = eoRated.length
- ? eoRated.reduce((sum, p) => sum + (p.rating || 0), 0) / eoRated.length
- : 0;
- const eoTotalReviews = eoRated.reduce((sum, p) => sum + (p.reviewsCount || 0), 0);
  // Compare tray (live store only).
  const eoCompareProducts = storeConfig.products.filter((p) => compareIds.includes(p.id));
  // How many real orders contain this product (social proof, real data only).
@@ -1358,22 +1352,26 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {activePage === 'home' && !isEasyOrders && (axes.hero === 'slider' || axes.hero === 'split' || axes.hero === 'full-bleed') && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+ {/* Sketch-identity hero (Item 2): solid ink, hard orange offset
+ shadow and a taped Marhey badge — no more slate/indigo gradient,
+ no "LIMITED COLLECTION 2026" badge, no generic "100% quality"
+ copy. The badge and the line under the title are real store data
+ (template category + product/category counts). */}
  <div
- className={`reveal store-hero relative rounded-3xl p-5 sm:p-12 overflow-hidden shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px]' : ''} ${
- isDarkTemplate
- ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800'
- : 'bg-gradient-to-r from-slate-950 via-slate-900 to-zinc-900'
- }`}
+ className={`reveal store-hero relative rounded-3xl p-5 sm:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px]' : ''} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
  >
  <div className="max-w-xl space-y-4 text-right min-w-0">
- <span className="text-xs font-mono font-bold bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] px-3 py-1 rounded-full uppercase inline-block">
- LIMITED COLLECTION 2026
+ <span
+ className="text-xs font-black px-3 py-1 rounded-full inline-block -rotate-1"
+ style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)', fontFamily: "'Marhey', 'Cairo', sans-serif" }}
+ >
+ {templateMeta?.categoryBadge ?? storeConfig.niche}
  </span>
  <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
  {storeConfig.tagline}
  </h1>
- <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-bold break-words">
- استكشف أحدث التشكيلات الأصلية بضمان جودة 100% مع شحن سريع ومعاينة قبل الاستلام.
+ <p className="text-xs sm:text-sm text-white/70 leading-relaxed font-bold break-words">
+ تصفّح {storeConfig.products.length} منتج في {storeConfig.categories.length} تصنيف — اطلب الآن واستلم خلال دقائق.
  </p>
  <div className="pt-2">
  <button
@@ -1390,12 +1388,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  {storeConfig.products[0] && (
- <div className="w-48 h-48 sm:w-64 sm:h-64 rounded-3xl overflow-hidden shrink-0 border-2 border-white/20 shadow-2xl">
+ <div className="relative w-48 h-48 sm:w-64 sm:h-64 shrink-0 rotate-2">
+ <span aria-hidden="true" className="sketch-tape absolute -top-2 left-1/2 -translate-x-1/2 z-10" />
+ <div className="w-full h-full rounded-3xl overflow-hidden border-2 border-white/20 shadow-2xl">
  <img
  src={storeConfig.products[0].imageUrl}
  alt={storeConfig.storeName}
  className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
  />
+ </div>
  </div>
  )}
  </div>
@@ -1858,7 +1859,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="flex items-center gap-1 text-[11px] text-[var(--acc,#D9722B)] dark:text-[#E88B4D] font-bold mb-1">
  <Star className="w-3.5 h-3.5 fill-[var(--acc,#D9722B)]" />
  <span>{prod.rating || 4.8}</span>
- <span className="opacity-60 font-normal">({prod.reviewsCount || 84})</span>
  </div>
 
  <h3 className="font-heading font-black text-sm sm:text-base line-clamp-1 leading-tight">
@@ -1903,7 +1903,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </>
  )}
  </main>
- {/* Easy-orders after-grid sections (home only): shop the look, benefits, before/after, reviews, FAQ */}
+ {/* Easy-orders after-grid sections (home only): shop the look, benefits, before/after, FAQ */}
  {activePage === 'home' && isEasyOrders && (eo.shopTheLook ?? false) && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
  <h3 className="font-black text-lg mb-3">تسوق الإطلالة</h3>
@@ -1950,38 +1950,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
  aria-label="مقارنة قبل وبعد"
  />
- </div>
- </section>
- )}
- {activePage === 'home' && isEasyOrders && (eo.reviewsSection ?? false) && eoRated.length > 0 && (
- <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
- <h3 className="font-black text-lg mb-3">آراء عملائنا</h3>
- <div className="rounded-3xl border border-black/10 p-4 flex items-center gap-4">
- <span className="font-black text-3xl" style={{ color: 'var(--acc, #D9722B)' }}>{eoAvgRating.toFixed(1)}</span>
- <div className="space-y-1">
- <span className="flex gap-0.5" aria-label={`تقييم ${eoAvgRating.toFixed(1)} من 5`}>
- {[1, 2, 3, 4, 5].map((i) => (
- <Star key={i} className={`w-4 h-4 ${i <= Math.round(eoAvgRating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
- ))}
- </span>
- <p className="text-xs font-bold opacity-70">بناءً على {eoTotalReviews} تقييم حقيقي من عملاء المتجر</p>
- </div>
- </div>
- <div className="mt-3 space-y-2">
- {[...eoRated].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 3).map((p) => (
- <button key={p.id} onClick={() => openProduct(p)} className="w-full rounded-2xl border border-black/10 px-4 py-3 flex items-center gap-3 text-right">
- <img src={p.imageUrl} alt={p.name} className="w-12 h-12 rounded-xl object-cover shrink-0" />
- <span className="flex-1 min-w-0">
- <span className="block text-sm font-black truncate">{p.name}</span>
- <span className="block text-[11px] font-bold opacity-60">{p.reviewsCount} تقييم • مشتري موثق</span>
- </span>
- <span className="flex gap-0.5 shrink-0">
- {[1, 2, 3, 4, 5].map((i) => (
- <Star key={i} className={`w-3.5 h-3.5 ${i <= Math.round(p.rating || 0) ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
- ))}
- </span>
- </button>
- ))}
  </div>
  </section>
  )}

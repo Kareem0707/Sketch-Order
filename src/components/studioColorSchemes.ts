@@ -34,7 +34,8 @@ export type ColorSchemeId =
   | 'ink-paper'
   | 'mint'
   | 'teal-tech'
-  | 'crimson';
+  | 'crimson'
+  | 'sketch-order';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -205,6 +206,16 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#1C0A0A',
     cardBg: '#450A0A',
     textColor: '#FEF2F2',
+  },
+  {
+    id: 'sketch-order',
+    name: 'سكتش',
+    hint: 'هوية Sketch Order — كريمي مع برتقالي وأسود جريء',
+    dark: false,
+    accent: '#D9722B',
+    bgPage: '#FAF8F5',
+    cardBg: '#FFFFFF',
+    textColor: '#0F0F0F',
   },
 ];
 

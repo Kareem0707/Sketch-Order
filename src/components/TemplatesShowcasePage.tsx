@@ -18,6 +18,7 @@ import { TEMPLATE_NICHES_MAP, templateDisplayName } from './studioData';
 import { STORE_CATEGORIES, storeNicheForTemplate, StoreCategoryIcon } from './storeCategories';
 import { TemplateCardComposition, templateCardTheme, withAlpha } from './templateCardComposition';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
+import { useFavorites } from '../lib/favorites';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import mascotScarfImg from '../assets/sketch-mascot-scarf.png';
@@ -31,6 +32,12 @@ interface TemplatesShowcasePageProps {
   onBuyTemplate: (templateId: TemplateId) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  // Item 8 + 10 — favorites filter, controlled by App so the bottom nav's
+  // احببته tab (#/templates/favorites) and this page's chip stay in sync.
+  // The parent updates the hash when this changes; a reload on
+  // #/templates/favorites re-opens the filter.
+  favoritesOnly?: boolean;
+  onFavoritesOnlyChange?: (showFavorites: boolean) => void;
 }
 
 export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
@@ -40,12 +47,18 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onBuyTemplate,
   isDarkMode,
   onToggleDarkMode,
+  favoritesOnly = false,
+  onFavoritesOnlyChange,
 }) => {
   const { t } = useLanguage();
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [likedTemplateIds, setLikedTemplateIds] = useState<string[]>(['kaira-fashion', 'shopery-grocery']);
+  // Item 8 — liked ids live in localStorage ('sketch-favorites') via the
+  // shared hook, so likes survive reloads and match the hearts on the
+  // home grid. (The old in-memory defaults pre-liked two templates the
+  // user never chose; first visit now starts empty.)
+  const { favorites, toggleFavorite, isFavorite } = useFavorites();
 
   // Category filter built from the 20 store niches (Task 5): every template
   // resolves to exactly one niche via storeNicheForTemplate() (legacy niche
@@ -76,17 +89,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     })),
   ];
 
-  const handleToggleLike = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    playClick();
-    if (likedTemplateIds.includes(id)) {
-      setLikedTemplateIds(likedTemplateIds.filter((t) => t !== id));
-    } else {
-      setLikedTemplateIds([...likedTemplateIds, id]);
-    }
-  };
-
   const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
+    const matchesFavorites = !favoritesOnly || favorites.includes(tmpl.id);
     const matchesCategory =
       selectedCategoryFilter === 'all' || nicheOf(tmpl) === selectedCategoryFilter;
     const matchesSearch =
@@ -96,7 +100,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       tmpl.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tplDescription(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
       tplBadge(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    return matchesFavorites && matchesCategory && matchesSearch;
   });
 
   return (
@@ -266,6 +270,27 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
           {/* Category Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 pt-1 justify-start">
+            {/* Item 8 — favorites filter chip (the heart is the section's
+                logo). Same on/off treatment as the category chips; the
+                count is the live number of liked templates. */}
+            <button
+              onClick={() => {
+                playPaperFlip();
+                onFavoritesOnlyChange?.(!favoritesOnly);
+              }}
+              aria-pressed={favoritesOnly}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 flex items-center gap-1.5 ${
+                favoritesOnly
+                  ? 'bg-[#D9722B] text-white border-[#0F0F0F] dark:border-white shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626]'
+                  : isDarkMode
+                  ? 'bg-[#1C1C1C] text-slate-300 border-[#262626] hover:border-[#333333]'
+                  : 'bg-white text-slate-800 border-[#0F0F0F]/30 hover:border-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
+              } sketch-border-tag active:scale-95`}
+              style={{ transform: 'rotate(-1deg)' }}
+            >
+              <Heart className={`w-4 h-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#D9722B]'}`} />
+              {t('favorites.001')} ({favorites.length})
+            </button>
             {categories.map((cat, idx) => {
               const isSelected = selectedCategoryFilter === cat.id;
               return (
@@ -297,9 +322,67 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       {/* 3. TEMPLATES GRID (Large High-Clarity Square/Rectangular Cards) */}
       {/* ======================================================== */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+        {filteredTemplates.length === 0 ? (
+          favoritesOnly ? (
+            /* Item 8 — favorites empty state: the heart is the section's
+                logo, so the empty state is built around it. */
+            <div
+              className={`site-reveal rounded-3xl border-2 sm:border-3 p-8 sm:p-12 text-center space-y-4 ${
+                isDarkMode
+                  ? 'bg-[#1C1C1C]/80 border-[#333333]'
+                  : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
+              }`}
+            >
+              <div className="mx-auto w-16 h-16 rounded-full bg-[#D9722B]/10 border-2 border-[#D9722B]/30 flex items-center justify-center -rotate-6">
+                <Heart className="w-8 h-8 text-[#D9722B]" />
+              </div>
+              <h3 className="text-lg sm:text-2xl font-black font-heading">{t('favorites.003')}</h3>
+              <p className="text-xs sm:text-sm font-bold opacity-80 leading-relaxed max-w-md mx-auto">{t('favorites.002')}</p>
+              <button
+                onClick={() => {
+                  playClick();
+                  onFavoritesOnlyChange?.(false);
+                }}
+                className="py-2.5 px-5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626] active:scale-95"
+              >
+                {t('categories.all', { count: STUDIO_TEMPLATES.length })}
+              </button>
+            </div>
+          ) : (
+            /* Item 2 — a search/category combination with no matches used
+                to render a blank grid. Show the query and a way out. */
+            <div
+              className={`site-reveal rounded-3xl border-2 sm:border-3 p-8 sm:p-12 text-center space-y-4 ${
+                isDarkMode
+                  ? 'bg-[#1C1C1C]/80 border-[#333333]'
+                  : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
+              }`}
+            >
+              <div className="mx-auto w-16 h-16 rounded-full bg-[#D9722B]/10 border-2 border-[#D9722B]/30 flex items-center justify-center">
+                <Search className="w-8 h-8 text-[#D9722B]" />
+              </div>
+              {searchQuery !== '' && (
+                <p dir="ltr" className="text-sm sm:text-base font-black font-heading truncate max-w-md mx-auto">
+                  “{searchQuery}”
+                </p>
+              )}
+              <button
+                onClick={() => {
+                  playClick();
+                  setSearchQuery('');
+                  setSelectedCategoryFilter('all');
+                }}
+                title={t('showcase.003')}
+                className="py-2.5 px-5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626] active:scale-95"
+              >
+                {t('categories.all', { count: STUDIO_TEMPLATES.length })}
+              </button>
+            </div>
+          )
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
           {filteredTemplates.map((tmpl, idx) => {
-            const isLiked = likedTemplateIds.includes(tmpl.id);
+            const isLiked = isFavorite(tmpl.id);
             // Task 1 — the card frame wears the template's OWN accent, so the
             // grid reads multicoloured at a glance instead of monochrome.
             const theme = templateCardTheme(tmpl);
@@ -325,6 +408,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   onPreviewClick={() => {
                     playClick();
                     onSelectTemplateToStudio(tmpl.id);
+                  }}
+                  isFavorite={isFavorite(tmpl.id)}
+                  onToggleFavorite={(id) => {
+                    playClick();
+                    toggleFavorite(id);
                   }}
                 />
 
@@ -353,14 +441,20 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   {/* Stats Bar */}
                   <div className="pt-2.5 border-t border-dashed border-inherit/20 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 font-bold">
                     <button
-                      onClick={(e) => handleToggleLike(tmpl.id, e)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playClick();
+                        toggleFavorite(tmpl.id);
+                      }}
                       className="flex items-center gap-1.5 hover:text-[#D9722B] transition-colors"
                       title={t('showcase.004')}
                     >
                       <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#D9722B] text-[#D9722B]' : 'text-zinc-400'}`} />
                       <span>{isLiked ? t('showcase.005') : t('showcase.006')}</span>
                     </button>
-                    <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    {/* Item 2 — availability check in brand orange, not
+                        generic success-green. */}
+                    <span className="flex items-center gap-1.5 text-[#D9722B] dark:text-[#E88B4D]">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>{t('showcase.017')}</span>
                     </span>
@@ -414,6 +508,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );

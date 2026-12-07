@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
 import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
 import { OwnerAdminPage } from './components/OwnerAdminPage';
@@ -54,6 +55,10 @@ export const App: React.FC = () => {
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
   const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('kaira');
+  // Item 8 + 10 — favorites filter on the templates page, driven by the
+  // '#/templates/favorites' hash so the bottom nav's احببته tab, the
+  // templates page chip and a reloaded URL all agree.
+  const [templatesFavoritesOnly, setTemplatesFavoritesOnly] = useState<boolean>(false);
   // The Studio autosaves its draft (template + config) to localStorage;
   // restore the saved template choice on reload so a returning user lands
   // on the template they were editing, not the default. An old draft may
@@ -142,8 +147,18 @@ export const App: React.FC = () => {
         return;
       }
 
+      // 3a. Templates Showcase, favorites filter: #/templates/favorites
+      // (bottom nav احببته tab). Checked before the plain #/templates
+      // route below so the filter is not swallowed by it.
+      if (cleanHash === '#/templates/favorites' || cleanHash === '#templates/favorites') {
+        setTemplatesFavoritesOnly(true);
+        setViewMode('templates');
+        return;
+      }
+
       // 3. Templates Showcase Route: #/templates
       if (cleanHash === '#/templates' || cleanHash === '#templates' || params.get('view') === 'templates') {
+        setTemplatesFavoritesOnly(false);
         setViewMode('templates');
         return;
       }
@@ -318,9 +333,40 @@ export const App: React.FC = () => {
 
   const openTemplatesShowcase = () => {
     playClick();
+    setTemplatesFavoritesOnly(false);
     window.location.hash = '#/templates';
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('templates');
+  };
+
+  // Item 10 — bottom nav احببته tab: templates page with the favorites
+  // filter on (hash carries it, so a reload re-opens the same view).
+  const openTemplatesFavorites = () => {
+    playClick();
+    setTemplatesFavoritesOnly(true);
+    window.location.hash = '#/templates/favorites';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setViewMode('templates');
+  };
+
+  const handleSelectBottomTab = (tab: BottomNavTabId) => {
+    switch (tab) {
+      case 'home':
+        handleBackToHome();
+        break;
+      case 'templates':
+        openTemplatesShowcase();
+        break;
+      case 'favorites':
+        openTemplatesFavorites();
+        break;
+      case 'studio':
+        openFullStudio();
+        break;
+      case 'portal':
+        openMerchantPortal();
+        break;
+    }
   };
 
   const openOwnerAdmin = () => {
@@ -392,6 +438,17 @@ export const App: React.FC = () => {
           }}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
+          favoritesOnly={templatesFavoritesOnly}
+          onFavoritesOnlyChange={(showFavorites) => {
+            setTemplatesFavoritesOnly(showFavorites);
+            window.location.hash = showFavorites ? '#/templates/favorites' : '#/templates';
+          }}
+        />
+
+        {/* Item 10 — floating bottom nav (mobile/tablet only). */}
+        <FloatingBottomNav
+          activeTab={templatesFavoritesOnly ? 'favorites' : 'templates'}
+          onSelectTab={handleSelectBottomTab}
         />
 
         {/* Order modal must be mounted in this branch too: without it the
@@ -553,7 +610,9 @@ export const App: React.FC = () => {
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className={`min-h-screen transition-colors duration-200 ${
+      // Item 10 — bottom clearance on mobile so the footer is never hidden
+      // behind the fixed floating nav (74px bar + 16px offset).
+      className={`min-h-screen pb-28 md:pb-0 transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#111111] text-[#F8FAFC]'
           : 'bg-white text-[#0F0F0F]'
@@ -590,7 +649,6 @@ export const App: React.FC = () => {
           onOpenStudio={openFullStudio}
           onOpenStudioWithTemplate={openStudioWithTemplate}
           onOpenTemplates={openTemplatesShowcase}
-          onOpenMerchantPortal={() => openMerchantPortal()}
         />
 
         {/* Section: Core Guarantees & Features (3 Illustrations) */}
@@ -750,6 +808,10 @@ export const App: React.FC = () => {
         }}
         isDarkMode={isDarkMode}
       />
+
+      {/* Item 10 — floating bottom nav (mobile/tablet only); replaces the
+          old dark pill dock that used to render inside HeroSection. */}
+      <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
     </div>
   );
 };

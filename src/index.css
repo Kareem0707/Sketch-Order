@@ -770,6 +770,23 @@ html body {
 .studio-panel-scroll::-webkit-scrollbar-track { background: transparent; }
 
 /* ==========================================================================
+   SKETCH ACCENTS (Studio redesign, 2026-12-07)
+   Tape strip: a washi-tape tab for cards and photos — the sketch identity's
+   signature instead of a generic gradient or shadow. Slightly rotated
+   where the placement allows (rotate via Tailwind on the element).
+   ========================================================================== */
+.sketch-tape {
+  display: block;
+  width: 84px;
+  height: 22px;
+  background: rgba(245, 214, 110, 0.8);
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.25);
+  border-left: 1px dashed rgba(15, 15, 15, 0.18);
+  border-right: 1px dashed rgba(15, 15, 15, 0.18);
+  pointer-events: none;
+}
+
+/* ==========================================================================
    ANIMATIONS + MOTION (Task 7, 2026-12-06)
    Transform/opacity only. Everything below is disabled under
    prefers-reduced-motion.

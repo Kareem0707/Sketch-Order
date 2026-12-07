@@ -293,7 +293,6 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     ))}
                   </span>
                   {product.rating.toFixed(1)}
-                  {product.reviewsCount ? ` (${product.reviewsCount} تقييم)` : ''}
                 </p>
               ) : null}
               <p className="text-xl font-black">

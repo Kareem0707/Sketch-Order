@@ -4,8 +4,6 @@ import {
   Grid,
   ArrowLeft,
   ShoppingBag,
-  Home,
-  User,
   Sparkles,
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
@@ -14,6 +12,7 @@ import { TemplateCardComposition } from './templateCardComposition';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import { playClick } from '../utils/soundEffects';
+import { useFavorites } from '../lib/favorites';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
 import { tplName } from '../i18n/templateText';
@@ -24,7 +23,6 @@ interface HeroSectionProps {
   onOpenStudio: () => void;
   onOpenStudioWithTemplate: (templateId: TemplateId) => void;
   onOpenTemplates: () => void;
-  onOpenMerchantPortal?: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
@@ -33,13 +31,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenStudio,
   onOpenStudioWithTemplate,
   onOpenTemplates,
-  onOpenMerchantPortal,
 }) => {
   const { t } = useLanguage();
+  const { isFavorite, toggleFavorite } = useFavorites();
 
-  // Templates grid: show the first 6, "show more" reveals all 185 templates.
-  const [showAllTemplates, setShowAllTemplates] = React.useState(false);
-  const visibleTemplates = showAllTemplates ? STUDIO_TEMPLATES : STUDIO_TEMPLATES.slice(0, 6);
+  // Home grid: the first 6 templates only. The full catalogue lives on
+  // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
+  // point (Item 9: the old show-all toggle is gone).
+  const visibleTemplates = STUDIO_TEMPLATES.slice(0, 6);
 
   return (
     <section id="story-chaos" className="scroll-mt-24 relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
@@ -64,9 +63,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <ComicSpeechBubble className="-rotate-1" variant="normal">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#D9722B] animate-pulse"></span>
-                    <h1 className="text-2xl sm:text-4xl md:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
-                      <span className="font-curly">{t('hero.008')}</span> • <span className="text-[#D9722B] dark:text-[#E88B4D] font-curly">{t('hero.009')}</span>
-                    </h1>
+                    {/* Item 2 — headline with a hand-drawn wavy underline in
+                        brand orange, instead of a plain text headline. */}
+                    <div className="flex flex-col items-center md:items-start">
+                      <h1 className="text-2xl sm:text-4xl md:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
+                        <span className="font-curly">{t('hero.008')}</span> • <span className="text-[#D9722B] dark:text-[#E88B4D] font-curly">{t('hero.009')}</span>
+                      </h1>
+                      <svg className="mt-1 block h-2 w-32 text-[#D9722B]" viewBox="0 0 120 8" fill="none" aria-hidden="true">
+                        <path d="M2 5 Q 12 1 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                      </svg>
+                    </div>
                   </div>
                 </ComicSpeechBubble>
               </div>
@@ -110,10 +116,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           {/* Video Bar Header */}
           <div className="flex items-center justify-between pb-2 border-b-2 border-zinc-100 dark:border-[#262626] px-1">
             <div className="flex items-center gap-2">
+              {/* Item 2 — sketch-palette dots (black / orange / cream with a
+                  black ring) instead of the generic macOS traffic lights. */}
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-red-400 inline-block"></span>
-                <span className="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
-                <span className="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
+                <span className="w-3 h-3 rounded-full bg-[#0F0F0F] dark:bg-white inline-block"></span>
+                <span className="w-3 h-3 rounded-full bg-[#D9722B] inline-block"></span>
+                <span className="w-3 h-3 rounded-full bg-[#FAF8F5] border-2 border-[#0F0F0F] dark:border-white inline-block"></span>
               </div>
               <span className="text-xs sm:text-sm font-heading font-black text-zinc-800 dark:text-zinc-200 mr-2">{t('hero.013')}</span>
             </div>
@@ -139,7 +147,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <Grid className="w-4 h-4 text-[#D9722B]" />
               <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">{t('hero.014')}</h3>
             </div>
-            <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
+            {/* Item 2 — count pill in the brand orange, not generic green. */}
+            <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4">
@@ -150,12 +159,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   playClick();
                   onOpenStudioWithTemplate(template.id);
                 }}
-                className="group text-right rounded-2xl border-2 border-[#0F0F0F]/15 dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 shadow-2xs"
+                className="group text-right rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 hover:shadow-[-4px_4px_0px_#0F0F0F] dark:hover:shadow-[-4px_4px_0px_#262626]"
               >
                 {/* Angled collage (desktop + phone mockup), same as the templates page.
                     No onPreviewClick here: the wrapping button already opens the
                     Studio, so the collage click bubbles to it exactly once. */}
-                <TemplateCardComposition template={template} />
+                {/* Item 2 — solid black border + hard offset shadow on hover
+                    instead of the faint generic /15 border. */}
+                <TemplateCardComposition
+                  template={template}
+                  isFavorite={isFavorite(template.id)}
+                  onToggleFavorite={(id) => {
+                    playClick();
+                    toggleFavorite(id);
+                  }}
+                />
                 <div className="px-2.5 sm:px-3 py-2 flex items-center min-w-0">
                   <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate min-w-0 flex-1 text-right group-hover:text-[#D9722B] transition-colors">
                     {tplName(template, t)}
@@ -166,22 +184,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           <div className="pt-4 space-y-2">
-            <button
-              onClick={() => {
-                playClick();
-                setShowAllTemplates((v) => !v);
-              }}
-              className="w-full py-2.5 px-3 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] text-xs font-black font-heading text-zinc-900 dark:text-white transition-all flex items-center justify-center gap-1.5"
-            >
-              <Grid className="w-3.5 h-3.5 text-[#D9722B]" />
-              <span>{showAllTemplates ? t('hero.001') : t('hero.002')}</span>
-            </button>
+            {/* Item 9 — the old "show all" toggle is gone: "تصفح كل
+                القوالب" below is the single entry point to the full page.
+                Item 2 — the entry button now wears the hard offset shadow
+                instead of a flat fill. */}
             <button
               onClick={() => {
                 playClick();
                 onOpenTemplates();
               }}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-3 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all flex items-center justify-center gap-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626]"
             >
               <Grid className="w-3.5 h-3.5" />
               <span>{t('hero.015')}</span>
@@ -197,93 +209,24 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* 4. SOCIAL PROOF & METRICS ROW                           */}
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
+          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{STUDIO_TEMPLATES.length}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
+          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">0%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.018')}</div>
           </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
+          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">100%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.019')}</div>
           </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F]/15 dark:border-[#262626] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm">
+          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
             <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{t('hero.020')}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.021')}</div>
           </div>
         </div>
 
-      </div>
-
-      {/* ======================================================== */}
-      {/* 5. FLOATING BENTO DOCK (Clean, minimal quick access)     */}
-      {/* ======================================================== */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1rem)] px-2 py-3 rounded-2xl bg-[#0F0F0F]/90 dark:bg-[#111111]/95 backdrop-blur-md border-2 border-white/20 dark:border-[#333333] shadow-2xl flex items-center gap-1 sm:gap-1.5 text-white">
-        <button
-          onClick={() => {
-            playClick();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="p-2.5 sm:px-3 sm:py-2 rounded-xl hover:bg-white/10 flex items-center gap-1.5 text-xs font-bold transition-colors"
-          title={t('hero.003')}
-        >
-          <Home className="w-4 h-4 text-[#D9722B]" />
-          <span className="hidden sm:inline">{t('hero.003')}</span>
-        </button>
-
-        <button
-          onClick={() => {
-            playClick();
-            onOpenTemplates();
-          }}
-          className="p-2.5 sm:px-3 sm:py-2 rounded-xl hover:bg-white/10 flex items-center gap-1.5 text-xs font-bold transition-colors"
-          title={t('app.029')}
-        >
-          <Grid className="w-4 h-4 text-zinc-300" />
-          <span className="hidden sm:inline">{t('hero.022')}</span>
-        </button>
-
-        <button
-          onClick={() => {
-            playClick();
-            onOpenStudio();
-          }}
-          className="p-2.5 sm:px-3 sm:py-2 rounded-xl hover:bg-white/10 flex items-center gap-1.5 text-xs font-bold transition-colors"
-          title={t('hero.004')}
-        >
-          <Hammer className="w-4 h-4 text-zinc-300" />
-          <span className="hidden sm:inline">{t('hero.023')}</span>
-        </button>
-
-        {onOpenMerchantPortal && (
-          <button
-            onClick={() => {
-              playClick();
-              onOpenMerchantPortal();
-            }}
-            className="p-2.5 sm:px-3 sm:py-2 rounded-xl hover:bg-white/10 flex items-center gap-1.5 text-xs font-bold transition-colors"
-            title={t('hero.005')}
-          >
-            <User className="w-4 h-4 text-zinc-300" />
-            <span className="hidden sm:inline">{t('hero.024')}</span>
-          </button>
-        )}
-
-        <div className="w-[1px] h-7 bg-white/20 mx-1"></div>
-
-        <button
-          onClick={() => {
-            playClick();
-            onOpenOrderModal();
-          }}
-          className="px-3 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white flex items-center gap-1.5 text-xs font-black shadow-md transition-all transform hover:scale-105 active:scale-95"
-          title={t('hero.006')}
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span>{t('nav.023')}</span>
-        </button>
       </div>
 
     </section>

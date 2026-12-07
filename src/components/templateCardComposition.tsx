@@ -32,6 +32,7 @@ import React from 'react';
 import {
   ArrowUpRight,
   ChevronDown,
+  Heart,
   House,
   LayoutGrid,
   Mail,
@@ -1256,11 +1257,20 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t }) => (
 interface TemplateCardCompositionProps {
   template: StudioTemplateMeta;
   onPreviewClick?: () => void;
+  // Item 8 — favorites heart. Optional so older call sites keep working;
+  // when onToggleFavorite is absent the heart is not rendered. Rendered
+  // as a <span role="button"> (not a <button>) because the home grid
+  // nests this composition inside a <button> — a nested button would be
+  // invalid HTML and would double-fire the card click.
+  isFavorite?: boolean;
+  onToggleFavorite?: (id: string) => void;
 }
 
 export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = ({
   template,
   onPreviewClick,
+  isFavorite,
+  onToggleFavorite,
 }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template);
@@ -1277,6 +1287,33 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
       >
         {t('showcase.023')}
       </span>
+      {/* Item 8 — favorites heart, top-left corner opposite the free badge
+          so it never covers the angled collage. stopPropagation keeps it
+          from opening the Studio / preview underneath. */}
+      {onToggleFavorite && (
+        <span
+          role="button"
+          tabIndex={0}
+          aria-pressed={isFavorite === true}
+          aria-label={t('showcase.004')}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(template.id);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite(template.id);
+            }
+          }}
+          className="absolute top-2 left-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F0F0F] bg-white shadow-[-2px_2px_0px_#0F0F0F] transition-transform hover:scale-110 active:scale-95"
+        >
+          <Heart
+            className={`h-4 w-4 ${isFavorite ? 'fill-[#D9722B] text-[#D9722B]' : 'text-[#0F0F0F]'}`}
+          />
+        </span>
+      )}
       {/* Desktop frame, tilted at a slight angle: browser chrome + the real mini storefront. */}
       <div className="template-collage-desktop relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-xl">
         <div className="absolute inset-0 flex flex-col">
