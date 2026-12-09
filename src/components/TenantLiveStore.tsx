@@ -44,6 +44,28 @@ import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { contrastTextOn } from './templateCardComposition';
 import { PaymentMethodChips } from './PaymentMethodLogos';
 import { StoreProductPage } from './StoreProductPage';
+import {
+  applyBundlePricing,
+  getTemplateFeatures,
+  resolveComboProducts,
+  resolveOutfitPieces,
+  resolveProductViews,
+  resolveStoryRings,
+} from './templateFeatures';
+import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
+import { StoryRings } from './storefront/StoryRings';
+import { ReelsFeed } from './storefront/ReelsFeed';
+import { LookbookStrip } from './storefront/LookbookStrip';
+import { BundleBar } from './storefront/BundleBar';
+import { CartUpsell } from './storefront/CartUpsell';
+import { QuickSizeMatrix } from './storefront/QuickSizeMatrix';
+import { ScrubImage } from './storefront/ScrubImage';
+import { Hotspots } from './storefront/Hotspots';
+import { StickyBuyBar } from './storefront/StickyBuyBar';
+import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
+import { BundleCalculator } from './storefront/BundleCalculator';
+import { BentoHero } from './storefront/BentoHero';
+import { ComparisonBlock } from './storefront/ComparisonBlock';
 
 // Easy-orders shared constants (data, not per-template copy):
 // - Payment badges are InstaPay + Vodafone Cash logo chips
@@ -134,6 +156,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
  const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
  const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
+ // Shared template features (templateFeatures map): global on-model /
+ // garment toggle for the product cards (mada / kode). Default is the
+ // on-model view, matching the specs.
+ const [viewMode, setViewMode] = useState<'model' | 'garment'>('model');
+ // Responsive-cart swipe-down-to-close: touch start Y for the drawer.
+ const cartTouchStartY = useRef<number | null>(null);
 
  // Bought-store pages: the store is a complete website (home / offers /
  // products / about), not just a product grid.
@@ -177,6 +205,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const templateMetaEarly = store ? STUDIO_TEMPLATES.find((t) => t.id === store.templateId) : undefined;
  const isEasyOrders = templateMetaEarly?.layout === 'easyOrders';
  const eo: EasyOrdersOptions = templateMetaEarly?.eo ?? {};
+ // Shared template features (templateFeatures map), resolved early so
+ // the countdown ticker below can depend on them. Undefined for the
+ // 186 existing templates — every use below tolerates that.
+ const features = getTemplateFeatures(store?.templateId);
+ const showCountdown = (isEasyOrders && (eo.countdown ?? false)) || (features?.countdown ?? false);
 
  // Social-proof toast: best-effort load of the store's REAL orders.
  // Under strict RLS an anonymous storefront cannot read tenant_orders,
@@ -193,10 +226,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }, [isEasyOrders, eo.socialProofToast, subdomain]);
 
  useEffect(() => {
- if (!isEasyOrders || !(eo.countdown ?? false)) return;
+ if (!showCountdown) return;
  const t = setInterval(() => setEoNow(Date.now()), 1000);
  return () => clearInterval(t);
- }, [isEasyOrders, eo.countdown]);
+ }, [showCountdown]);
 
  useEffect(() => {
  if (!isEasyOrders || !(eo.socialProofToast ?? false) || !recentOrders || recentOrders.length === 0 || toastDismissed) return;
@@ -269,6 +302,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // template can omit them). Palette comes from accentColor/bgPage/cardBg
  // via the --acc var and liveScheme, as always.
  const eoAnnouncement = isEasyOrders ? (eo.announcement ?? 'none') : 'shipping';
+ // Shared template features: the marquee reuses the eo marquee track;
+ // a feature template shows it even when its eo announcement is not
+ // 'marquee'. When it shows, the generic shipping strip stays hidden
+ // so the store does not get two announcement strips.
+ const showMarquee = eoAnnouncement === 'marquee' || (features?.marquee ?? false);
+ const liveAccent = liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B';
+ const liveOnAcc = contrastTextOn(liveAccent);
+ const bundleRule = features?.bundle;
  const eoHeaderKind = isEasyOrders ? (eo.header ?? 'centered') : 'standard';
  const eoHeaderCentered = eoHeaderKind === 'centered';
  const eoHeaderAccent = isEasyOrders && (eo.headerAccent ?? false);
@@ -410,8 +451,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  });
  };
 
- const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
- const eoFreeShipReached = isEasyOrders && (eo.freeShippingThreshold ?? 0) > 0 && cartSubtotal >= (eo.freeShippingThreshold ?? 0);
+ // Bundle pricing (templateFeatures): the cart lines below are the
+ // DISCOUNTED lines, so the bundle discount flows into the subtotal,
+ // the checkout items and the order total — not just the display.
+ const bundleResult = applyBundlePricing(cart, bundleRule);
+ const cartSubtotal = bundleResult.lines.reduce((sum, item) => sum + item.price * item.quantity, 0);
+ // Free shipping: eo threshold, else the feature-map threshold, else
+ // the bundle deal itself (Kicks 2-pair deal grants free shipping).
+ const freeShipThreshold = eo.freeShippingThreshold ?? features?.freeShippingThreshold;
+ const eoFreeShipReached = ((isEasyOrders || !!features) && (freeShipThreshold ?? 0) > 0 && cartSubtotal >= (freeShipThreshold ?? 0)) || (bundleResult.freeShipping ?? false);
  const shippingFee = cartSubtotal > 0 ? (eoFreeShipReached ? 0 : 50) : 0;
  const grandTotal = cartSubtotal + shippingFee;
 
@@ -430,11 +478,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  customerPhone,
  customerGovernorate: customerGov,
  customerAddress,
- items: cart,
+ items: bundleResult.lines,
  totalAmount: grandTotal,
  paymentMethod,
  status: 'new',
- notes: orderNotes,
+ notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
  };
 
  // 1. Save the order (Supabase tenant_orders when configured, with
@@ -451,6 +499,49 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setOrderConfirmed(newOrder);
  setCart([]);
  setIsCheckoutOpen(false);
+ };
+
+ // (k) 1-step COD quick-order (product page / outfit builder): maps
+ // onto the EXISTING tenant order flow — a TenantCustomerOrder with
+ // paymentMethod 'cash_on_delivery' via submitTenantOrder. Same shape
+ // as handleCompleteOrder above; the order id is returned so the form
+ // can show its success state. COD is storefront quick-order UX, NOT
+ // a new platform payment method (InstaPay / Vodafone Cash untouched).
+ const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+ const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+ const newOrder: TenantCustomerOrder = {
+ id: orderId,
+ tenantSubdomain: subdomain,
+ createdAt: new Date().toLocaleString('ar-EG'),
+ customerName: fields.name,
+ customerPhone: fields.phone,
+ customerGovernorate: fields.governorate,
+ customerAddress: fields.address,
+ items: order.lines.map((l) => ({
+ ...l.product,
+ quantity: l.qty,
+ selectedSize: l.size,
+ selectedColor: l.color,
+ price: l.unitPrice,
+ })),
+ totalAmount: order.total,
+ paymentMethod: 'cash_on_delivery',
+ status: 'new',
+ notes: order.discountNote,
+ };
+ try {
+ await submitTenantOrder(newOrder, store);
+ window.dispatchEvent(
+ new CustomEvent('sketch_new_tenant_order', {
+ detail: { subdomain, order: newOrder },
+ })
+ );
+ setOrderConfirmed(newOrder);
+ setActiveProduct(null);
+ return { ok: true, orderId };
+ } catch {
+ return { ok: false, error: 'تعذر إرسال الطلب — حاول مرة أخرى' };
+ }
  };
 
  const filteredProducts = storeConfig.products.filter((p) => {
@@ -493,6 +584,29 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
  : 0;
+
+ // Card image for a product (shared by both card branches below):
+ // the global view toggle (mada / kode) swaps the model / garment
+ // photo for ALL cards; hover-scrub (cero) crossfades to the back
+ // photo; hotspots (set) render dots over the photo. Without any
+ // feature flag the product's own photo is used unchanged.
+ const cardViews = (prod: CustomProduct) => {
+ const views = resolveProductViews(prod, features);
+ const src = features?.globalViewToggle
+ ? (viewMode === 'garment' ? views.garment ?? views.model ?? prod.imageUrl : views.model ?? prod.imageUrl)
+ : prod.imageUrl;
+ return { views, src };
+ };
+ const renderCardImage = (prod: CustomProduct, imgClassName: string) => {
+ const { views, src } = cardViews(prod);
+ if (features?.hotspots) {
+ return <Hotspots imageUrl={src} alt={prod.name} hotspots={features.hotspots} accent={liveAccent} onSelect={() => openProduct(prod)} className="w-full h-full" />;
+ }
+ if (features?.hoverScrub && views.back) {
+ return <ScrubImage front={src} back={views.back} alt={prod.name} className="w-full h-full" imgClassName={imgClassName} showToggle={false} />;
+ }
+ return <img src={src} alt={prod.name} className={imgClassName} />;
+ };
 
 
  // Storefront layout families — shared page list + per-family product
@@ -629,6 +743,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Category pills bar (categories axis 'pills'). Rendered inside the
  // standard header when it is sticky, or as a standalone bar below any
  // other header variant.
+// Teko filter pills: product count per category ('الكل' = all products).
+ const countForCategory = (cat: string) =>
+  cat === 'الكل'
+   ? storeConfig.products.length
+   : storeConfig.products.filter((p) => p.category === cat).length;
+
  const renderCategoryPills = () => (
   <div className="store-categories border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth">
    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2">
@@ -646,6 +766,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
       }`}
      >
       {cat}
+      {features?.filterPills && (
+       <span className="ms-1 text-[10px] font-bold opacity-70">({countForCategory(cat)})</span>
+      )}
      </button>
     ))}
     {/* Trailing spacer: in RTL the scroll-end padding collapses, so the last chip would be cut mid-way on phones */}
@@ -657,6 +780,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Merchant contact for the footer / about page.
  const contactPhone = store.ownerPhone || storeConfig.whatsappNumber || '';
  const waDigits = contactPhone.replace(/\D/g, '').replace(/^0/, '20');
+
+
+
+ // (c)+(d) Outfit builder (Set): the open product counts as its own
+ // group's piece, so the look on the page is the look being bought.
+ // Only when all 3 groups resolve — otherwise the normal buy block.
+ const activeOutfit = activeProduct && features?.outfitBuilder && bundleRule?.kind === 'allPiecesPercent'
+ ? (() => {
+ const pieces = resolveOutfitPieces(storeConfig.products, bundleRule.groups);
+ return pieces.length >= 2
+ ? { pieces, hotspots: features?.hotspots, bundlePercent: bundleRule.percent }
+ : undefined;
+ })()
+ : undefined;
 
 
 
@@ -682,9 +819,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? { fabric: eo.sizeGuide.fabric, fit: eo.sizeGuide.fit, choose: eo.sizeGuide.choose }
  : undefined
  }
- freeShippingThreshold={eo.freeShippingThreshold}
+ freeShippingThreshold={freeShipThreshold}
  showGalleryThumbs={eo.galleryThumbs ?? false}
  boughtCount={(eo.socialProofLine ?? false) ? eoBoughtCount(activeProduct.id) : undefined}
+ altPhotos={resolveProductViews(activeProduct, features)}
+ mediaToggles={{ frontBack: features?.frontBack, modelGarment: features?.modelGarment }}
+ sizeCalc={features?.sizeCalculator}
+ specChips={features?.specChips}
+ outfit={activeOutfit}
+ onAddOutfit={(items) => items.forEach((it) => handleAddToCart(it.product, it.size, it.color, it.qty))}
+ cod={features?.codQuickOrder ? { enabled: true, qtyOptions: features.codQuickOrder.qtyOptions, onSubmit: handleCodSubmit, onDone: () => setActiveProduct(null) } : undefined}
  showWishlist={eo.wishlist ?? false}
  wishlistActive={wishlist.includes(activeProduct.id)}
  onToggleWishlist={(id) => { playClick(); toggleWishlist(id); }}
@@ -772,7 +916,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 1. STORE HEADER */}
  {/* ======================================================== */}
  {/* Announcement Strip */}
- {eoAnnouncement === 'shipping' && (
+ {eoAnnouncement === 'shipping' && !showMarquee && (
  <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-4 text-center">
  شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي
  </div>
@@ -782,11 +926,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  استلام ✅ | استبدال أو استرجاع خلال 14 يوم
  </div>
  )}
- {eoAnnouncement === 'marquee' && eo.marqueeText && (
+ {showMarquee && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
- <span className="whitespace-nowrap px-2">{eo.marqueeText}</span>
- <span className="whitespace-nowrap px-2" aria-hidden="true">{eo.marqueeText}</span>
+ <span className="whitespace-nowrap px-2">{eo.marqueeText ?? features?.marqueeText}</span>
+ <span className="whitespace-nowrap px-2" aria-hidden="true">{eo.marqueeText ?? features?.marqueeText}</span>
  </div>
  </div>
  )}
@@ -1045,6 +1189,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  >
  {c}
+ {features?.filterPills && (
+ <span className="ms-1 text-[10px] font-bold opacity-70">({countForCategory(c)})</span>
+ )}
  </button>
  ))}
  </div>
@@ -1198,7 +1345,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {axes.hero === 'banner' && activePage === 'home' && (
+ { /* Teko bento hero replaces every default hero (see feature sections below). */
+ !features?.bentoHero && axes.hero === 'banner' && activePage === 'home' && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
  <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
  {storeConfig.products[0] && (
@@ -1215,7 +1363,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      transparent header overlays it when showOverlayHeader; the plain
      header + underline pages nav for other pages live in the header
      and section-3 blocks above/below. */}
- {axes.hero === 'dark' && activePage === 'home' && (
+ {!features?.bentoHero && axes.hero === 'dark' && activePage === 'home' && (
  <div className="relative">
  <section className="reveal store-hero relative h-[420px] sm:h-[520px] overflow-hidden">
  {storeConfig.products[0] && (
@@ -1263,7 +1411,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      whose top shows no image reads as a blank page — render a compact
      image-led header (same shape as the 'banner' hero) so the top always
      shows the store's imagery. */}
- {axes.hero === 'none' && activePage === 'home' && (
+ {!features?.bentoHero && axes.hero === 'none' && activePage === 'home' && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
  <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
  {collectionHeroImg ? (
@@ -1280,7 +1428,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  {/* 2. STORE HERO BANNER (home page only) */}
  {/* ======================================================== */}
- {activePage === 'home' && isEasyOrders && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
+ {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
  <p dir="ltr" className="text-center text-xs sm:text-sm font-bold opacity-85 leading-relaxed">
  {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
@@ -1309,7 +1457,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
- {activePage === 'home' && isEasyOrders && ((axes.hero === 'slider' && eoHeroKind === 'slider') || (axes.hero === 'full-bleed' && eoHeroKind === 'slider')) && eoHeroSlide && (
+ {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind === 'slider') || (axes.hero === 'full-bleed' && eoHeroKind === 'slider')) && eoHeroSlide && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
  <div className="reveal store-hero relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
  <img src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className={`w-full ${axes.hero === 'full-bleed' ? 'aspect-[4/3] sm:aspect-[21/9]' : 'aspect-[4/3] sm:aspect-[16/7]'} object-cover`} />
@@ -1502,10 +1650,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
- {activePage === 'home' && isEasyOrders && (eo.countdown ?? false) && storeConfig.offerEndsAt && (
+ {activePage === 'home' && showCountdown && storeConfig.offerEndsAt && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
  <div className="rounded-3xl p-5 text-center space-y-3 text-white" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- <h3 className="font-black text-lg">{eo.countdownTitle ?? 'عرض لفترة محدودة'}</h3>
+ <h3 className="font-black text-lg">{features?.countdownTitle ?? eo.countdownTitle ?? 'عرض لفترة محدودة'}</h3>
  {eoCountdownMs > 0 ? (
  <div className="flex items-center justify-center gap-2" dir="ltr">
  {[
@@ -1532,6 +1680,98 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  </div>
  </section>
+ )}
+
+ {/* Shared template features (templateFeatures map): story rings,
+     reels, lookbook, Kicks hero + deal calculator, bundle banner.
+     Home only, above the products grid. */}
+ {/* Teko bento hero: replaces every default hero (all hero branches
+     above are guarded with !features?.bentoHero). First in the feature
+     sections so it renders where the hero would. */}
+ {activePage === 'home' && features?.bentoHero && eoHeroProduct && (
+ <BentoHero
+ product={eoHeroProduct}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ videoUrl={eo.demoVideoUrl}
+ onOpenProduct={openProduct}
+ />
+ )}
+ {activePage === 'home' && features?.storyRings && (
+ <StoryRings
+ rings={resolveStoryRings(storeConfig.products, storeConfig.categories)}
+ selected={selectedCategory}
+ onSelect={(c) => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ accent={liveAccent}
+ />
+ )}
+ {activePage === 'home' && features?.reels && (
+ <ReelsFeed
+ products={storeConfig.products}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ layout="auto"
+ viewsFor={(p) => resolveProductViews(p, features)}
+ onOpenProduct={openProduct}
+ onAddToCart={(p, s, c, q) => handleAddToCart(p, s ?? '', c ?? '', q ?? 1)}
+ />
+ )}
+ {activePage === 'home' && features?.lookbook && (
+ <LookbookStrip
+ products={storeConfig.products}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ onOpenProduct={openProduct}
+ onAddToCart={(p, s, c, q) => handleAddToCart(p, s ?? '', c ?? '', q ?? 1)}
+ />
+ )}
+ {activePage === 'home' && features?.colorwaySwitcher && eoHeroProduct && (
+ <ColorwaySwitcher
+ product={eoHeroProduct}
+ sizes={features.quickSizes ?? eoHeroProduct.sizes ?? []}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ onAddToCart={(p, size, color, qty) => handleAddToCart(p, size, color, qty)}
+ />
+ )}
+ {activePage === 'home' && features?.dealCalculator && eoHeroProduct && (
+ <BundleCalculator
+ product={eoHeroProduct}
+ sizes={features.quickSizes ?? eoHeroProduct.sizes ?? []}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ onAddToCart={(p, size, color, qty) => handleAddToCart(p, size, color, qty)}
+ />
+ )}
+ {activePage === 'home' && features?.bundleBanner && (
+ <BundleBar
+ text={features.bundleBanner.text}
+ cta={features.bundleBanner.cta}
+ accent={liveAccent}
+ onCta={() => {
+ if (features.bundleBanner?.mode === 'add' && bundleRule?.kind === 'fixedCombo') {
+ const combo = resolveComboProducts(storeConfig.products, bundleRule);
+ if (combo.a) handleAddToCart(combo.a, combo.a.sizes?.[0] ?? '', combo.a.colors?.[0]?.name ?? '', 1);
+ if (combo.b) handleAddToCart(combo.b, combo.b.sizes?.[0] ?? '', combo.b.colors?.[0]?.name ?? '', 1);
+ setIsCartOpen(true);
+ } else {
+ const el = document.getElementById('products-section');
+ if (el) el.scrollIntoView({ behavior: 'smooth' });
+ }
+ }}
+ />
+ )}
+ {activePage === 'home' && features?.comparison && (
+ <ComparisonBlock
+ title={features.comparison.title}
+ rows={features.comparison.rows}
+ accent={liveAccent}
+ />
  )}
 
  {/* ======================================================== */}
@@ -1608,6 +1848,31 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <option key={cat} value={cat}>{cat}</option>
  ))}
  </select>
+ )}
+ {features?.globalViewToggle && (
+ <div className="flex items-center gap-2">
+ <span className="text-xs font-black opacity-60">العرض:</span>
+ <div className="flex rounded-full border border-black/15 overflow-hidden">
+ <button
+ type="button"
+ onClick={() => setViewMode('model')}
+ className={`px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'model' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
+ style={viewMode === 'model' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
+ aria-pressed={viewMode === 'model'}
+ >
+ على الموديل
+ </button>
+ <button
+ type="button"
+ onClick={() => setViewMode('garment')}
+ className={`px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'garment' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
+ style={viewMode === 'garment' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
+ aria-pressed={viewMode === 'garment'}
+ >
+ القطعة فقط
+ </button>
+ </div>
+ </div>
  )}
  <div className="flex items-center justify-between">
  <div>
@@ -1704,7 +1969,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </aside>
  )}
- <div className={`reveal store-products ${productGridClass}`}>
+ <div key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : productGridClass} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoVisibleProducts.map((prod, prodIdx) => {
  const isWish = wishlist.includes(prod.id);
  if (isEasyOrders) {
@@ -1720,11 +1985,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[16/10]' : 'aspect-[4/5]'} bg-slate-100 overflow-hidden`}>
- <img
- src={prod.imageUrl}
- alt={prod.name}
- className="w-full h-full object-cover"
- />
+ {renderCardImage(prod, 'w-full h-full object-cover')}
  {discount > 0 && (
  <span className={`absolute top-2 right-2 px-2 py-1 rounded-full bg-red-500 text-white text-[11px] font-black${storeConfig.offerEndsAt ? ' discount-pulse' : ''}`}>
  خصم {discount}%
@@ -1769,7 +2030,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto">
  {prod.name}
  </h3>
- {(eo.cardColorDots ?? false) && prod.colors && prod.colors.length > 0 && (
+ {((eo.cardColorDots ?? false) || (features?.colorDots ?? false)) && prod.colors && prod.colors.length > 0 && (
  <div className="flex items-center gap-1.5 pt-0.5">
  {prod.colors.map((c) => (
  <span
@@ -1793,6 +2054,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </span>
  )}
  </p>
+ {features?.specChips && prod.features && prod.features.length > 0 && (
+ <div className="flex flex-wrap gap-1 pt-1">
+ {prod.features.slice(0, 4).map((f) => (
+ <span key={f} className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-black">{f}</span>
+ ))}
+ </div>
+ )}
+ {features?.quickSize && prod.sizes && prod.sizes.length > 0 && (
+ <div className="pt-1">
+ <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label="المقاس:" />
+ </div>
+ )}
  {quickAdd === 'bar' && (
  <button
  onClick={(e) => {
@@ -1846,11 +2119,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  </button>
 
- <img
- src={prod.imageUrl}
- alt={prod.name}
- className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
- />
+ {renderCardImage(prod, 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300')}
  </div>
 
  {/* Details */}
@@ -1867,6 +2136,25 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <p className="text-[11px] opacity-60 line-clamp-1 mt-0.5">
  {prod.category}
  </p>
+ {features?.colorDots && prod.colors && prod.colors.length > 0 && (
+ <div className="flex items-center gap-1.5 pt-1">
+ {prod.colors.map((c) => (
+ <span key={c.name} title={c.name} className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ backgroundColor: c.hex }} />
+ ))}
+ </div>
+ )}
+ {features?.specChips && prod.features && prod.features.length > 0 && (
+ <div className="flex flex-wrap gap-1 pt-1">
+ {prod.features.slice(0, 4).map((f) => (
+ <span key={f} className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-black">{f}</span>
+ ))}
+ </div>
+ )}
+ {features?.quickSize && prod.sizes && prod.sizes.length > 0 && (
+ <div className="pt-1">
+ <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label="المقاس:" />
+ </div>
+ )}
  </div>
 
  {/* Price & Add to Cart button */}
@@ -1980,13 +2268,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 5. SHOPPING CART DRAWER */}
  {/* ======================================================== */}
  {isCartOpen && (
- <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex justify-end animate-fadeIn">
+ <div className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex animate-fadeIn ${features?.cartResponsive ? 'items-end sm:items-stretch justify-center sm:justify-end' : 'justify-end'}`}>
  <div
- className={`w-full max-w-md h-full flex flex-col justify-between p-6 shadow-2xl ${
+ className={`w-full max-w-md flex flex-col justify-between p-6 shadow-2xl ${
+ features?.cartResponsive ? 'h-auto max-h-[88vh] rounded-t-3xl sm:h-full sm:rounded-none' : 'h-full'
+ } ${
  isDarkTemplate ? 'bg-[#111827] text-white' : 'bg-white text-slate-900'
  }`}
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ onTouchStart={features?.cartResponsive ? (e) => { cartTouchStartY.current = e.touches[0].clientY; } : undefined}
+ onTouchEnd={features?.cartResponsive ? (e) => { const start = cartTouchStartY.current; cartTouchStartY.current = null; if (start !== null && e.changedTouches[0].clientY - start > 70) setIsCartOpen(false); } : undefined}
  >
+ {features?.cartResponsive && (
+ <div className="sm:hidden mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 shrink-0" aria-hidden="true" />
+ )}
  {/* Header */}
  <div className="flex items-center justify-between border-b pb-4 border-inherit/20">
  <div className="flex items-center gap-2">
@@ -2009,7 +2304,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <p className="font-bold text-sm">سلتك فارغة حالياً</p>
  </div>
  ) : (
- cart.map((item, index) => (
+ // Discounted lines (same order/length as cart, so the index-based
+ // qty buttons still line up) — the unit price shown matches the
+ // subtotal, not the pre-discount price.
+ bundleResult.lines.map((item, index) => (
  <div
  key={`${item.id}-${item.selectedSize ?? ''}-${item.selectedColor ?? ''}`}
  className="p-3 rounded-2xl border border-inherit/20 flex items-center gap-3"
@@ -2048,17 +2346,33 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Summary & Checkout CTA */}
  {cart.length > 0 && (
  <div className="border-t pt-4 border-inherit/20 space-y-3">
- {isEasyOrders && (eo.freeShippingThreshold ?? 0) > 0 && (
+ {features?.upsell && (
+ <CartUpsell
+ products={storeConfig.products}
+ cart={cart}
+ keywords={features.upsell.keywords}
+ maxPrice={features.upsell.maxPrice}
+ title={features.upsell.title}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ onAdd={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)}
+ />
+ )}
+ {bundleResult.discount > 0 && (
+ <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `وفّرت ${Math.round(bundleResult.discount)} ${storeConfig.currency} مع عرض الباقة`}</p>
+ )}
+ {freeShipThreshold && freeShipThreshold > 0 && (
  <div className="space-y-1.5">
  <p className="text-[11px] font-bold">
  {eoFreeShipReached
  ? 'مبروك! طلبك مؤهل للشحن المجاني'
- : `أضف ${(eo.freeShippingThreshold ?? 0) - cartSubtotal} ${storeConfig.currency} للشحن المجاني`}
+ : `أضف ${freeShipThreshold - cartSubtotal} ${storeConfig.currency} للشحن المجاني`}
  </p>
  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
  <div
  className="h-full rounded-full transition-all"
- style={{ width: `${Math.min(100, (cartSubtotal / (eo.freeShippingThreshold ?? 1)) * 100)}%`, backgroundColor: 'var(--acc, #D9722B)' }}
+ style={{ width: `${Math.min(100, (cartSubtotal / (freeShipThreshold ?? 1)) * 100)}%`, backgroundColor: 'var(--acc, #D9722B)' }}
  />
  </div>
  </div>
@@ -2070,7 +2384,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  <div className="flex justify-between">
  <span className="opacity-70">مصاريف الشحن:</span>
- <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">50 {storeConfig.currency}</span>
+ <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">{shippingFee} {storeConfig.currency}</span>
  </div>
  <div className="flex justify-between text-base font-black pt-2 border-t border-inherit/15">
  <span>الإجمالي الكلي:</span>
@@ -2591,6 +2905,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  </div>
  )}
+ {/* Shared template features: sticky buy bar (set / mada / volt /
+     kicks) when the template's eo block does not already enable the
+     easy-orders sticky bar. Not on bottom-nav stores (their own nav
+     already sits at the bottom). */}
+ {features?.stickyBuyBar && !(isEasyOrders && (eo.stickyBuyBar ?? false)) && axes.cart !== 'bottom-nav' && eoHeroProduct && !isCartOpen && !isCheckoutOpen && !activeProduct && (
+ <StickyBuyBar
+ product={eoHeroProduct}
+ currency={storeConfig.currency}
+ accent={liveAccent}
+ onAccText={liveOnAcc}
+ buyLabel={eoBuyLabel}
+ onOpenProduct={openProduct}
+ />
+ )}
  {isEasyOrders && axes.cart === 'sticky-bar' && (eo.stickyBuyBar ?? false) && (
  <a
  href={`https://wa.me/${waDigits}`}
@@ -2702,8 +3030,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </>
  )}
  {/* Cart axis 'sticky-bar' without the easy-orders buy bar: bottom
-     bar with the live total + view-order button (was the menu bar). */}
- {axes.cart === 'sticky-bar' && !(isEasyOrders && (eo.stickyBuyBar ?? false)) && cart.length > 0 && (
+     bar with the live total + view-order button (was the menu bar).
+     Suppressed when the feature sticky buy bar above is showing. */}
+ {axes.cart === 'sticky-bar' && !(isEasyOrders && (eo.stickyBuyBar ?? false)) && !features?.stickyBuyBar && cart.length > 0 && (
  <>
  <div key={cart.length} className="store-cart slide-up-in fixed bottom-0 inset-x-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] text-slate-900">
  <div className="flex-1 min-w-0">

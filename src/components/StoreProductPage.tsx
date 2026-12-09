@@ -29,6 +29,16 @@ import {
 } from 'lucide-react';
 import type { CustomProduct, SizeGuide } from '../types';
 import { playClick } from '../utils/soundEffects';
+import { Hotspots } from './storefront/Hotspots';
+import { SizeCalculator } from './storefront/SizeCalculator';
+import { OutfitBuilder } from './storefront/OutfitBuilder';
+import {
+  CodQuickOrder,
+  type CodFields,
+  type CodOrder,
+  type CodSubmitResult,
+} from './storefront/CodQuickOrder';
+import type { HotspotDef, ModelRef, QtyOption, SizeTable } from './templateFeatures';
 
 // A product has one photo, so the gallery thumbs are crops of that same
 // photo (top/center/bottom/left) — never other products' images.
@@ -70,6 +80,25 @@ export interface StoreProductPageProps {
   onOpenCart: () => void;
   cartCount: number;
   onPlayClick?: () => void;
+  /** (b) Alternate photos resolved by the parent (templateFeatures).
+   *  A view is hidden when its photo is missing — never a broken image. */
+  altPhotos?: { back?: string; model?: string; garment?: string };
+  mediaToggles?: { frontBack?: boolean; modelGarment?: boolean };
+  /** (a) Size calculator config (table + model refs) for the guide. */
+  sizeCalc?: { table: SizeTable; modelRefs?: ModelRef[] };
+  /** Show the product's features as spec chips (Cero). */
+  specChips?: boolean;
+  /** (c)+(d) Outfit builder (Set): pieces + hotspots + bundle percent.
+   *  When present it replaces the single-product size/qty/buy block. */
+  outfit?: { pieces: CustomProduct[]; hotspots?: HotspotDef[]; bundlePercent: number };
+  onAddOutfit?: (items: { product: CustomProduct; size: string; color: string; qty: number }[]) => void;
+  /** (k) 1-step COD quick-order form under the buy button. */
+  cod?: {
+    enabled: boolean;
+    qtyOptions?: QtyOption[];
+    onSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
+    onDone?: () => void;
+  };
 }
 
 export const StoreProductPage: React.FC<StoreProductPageProps> = ({
@@ -102,6 +131,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   onOpenCart,
   cartCount,
   onPlayClick,
+  altPhotos,
+  mediaToggles,
+  sizeCalc,
+  specChips = false,
+  outfit,
+  onAddOutfit,
+  cod,
 }) => {
   const click = () => { if (onPlayClick) onPlayClick(); else playClick(); };
   const [qty, setQty] = useState(1);
@@ -113,6 +149,15 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   const [showGuide, setShowGuide] = useState(false);
   const [addedFlash, setAddedFlash] = useState(false);
   const [copied, setCopied] = useState(false);
+  // (b) Media views: front is the product's own photo; back / model /
+  // garment switch to the parent-resolved alternates. A view only
+  // appears when its photo exists.
+  const [mediaView, setMediaView] = useState<'front' | 'back' | 'model' | 'garment'>('front');
+  const [activeHotspot, setActiveHotspot] = useState<number | null>(null);
+  const gallerySrc =
+    mediaView === 'front'
+      ? product.imageUrl
+      : (altPhotos?.[mediaView] ?? product.imageUrl);
 
   const discount =
     product.originalPrice && product.originalPrice > product.price
@@ -219,12 +264,24 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
           {/* Gallery */}
           <div className="space-y-2">
             <div className="relative rounded-3xl overflow-hidden bg-slate-100">
-              <img
-                src={product.imageUrl}
-                alt={product.name}
-                className="w-full aspect-[4/5] sm:aspect-square object-cover"
-                style={showGalleryThumbs ? { objectPosition: GALLERY_POSITIONS[galleryIdx] ?? 'center' } : undefined}
-              />
+              {outfit?.hotspots && mediaView === 'front' ? (
+                <Hotspots
+                  imageUrl={product.imageUrl}
+                  alt={product.name}
+                  hotspots={outfit.hotspots}
+                  accent={accent}
+                  activeIndex={activeHotspot}
+                  onSelect={setActiveHotspot}
+                  className="w-full aspect-[4/5] sm:aspect-square"
+                />
+              ) : (
+                <img
+                  src={gallerySrc}
+                  alt={product.name}
+                  className="w-full aspect-[4/5] sm:aspect-square object-cover"
+                  style={mediaView === 'front' && showGalleryThumbs ? { objectPosition: GALLERY_POSITIONS[galleryIdx] ?? 'center' } : undefined}
+                />
+              )}
               {discount > 0 && (
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-white text-xs font-black" style={{ backgroundColor: accent }}>
                   خصم {discount}%
@@ -279,6 +336,57 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 ))}
               </div>
             )}
+            {/* (b) Media toggles: front/back + on-model/garment. A pair
+                only renders when its alternate photo exists. */}
+            {((mediaToggles?.frontBack && altPhotos?.back) ||
+              (mediaToggles?.modelGarment && (altPhotos?.model || altPhotos?.garment))) && (
+              <div className="flex items-center justify-center gap-1.5 flex-wrap pt-1">
+                {mediaToggles?.frontBack && altPhotos?.back && (
+                  <span className="flex rounded-full border border-black/15 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setMediaView('front')}
+                      className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'front' ? 'text-white' : ''}`}
+                      style={mediaView === 'front' ? { backgroundColor: accent, color: onAccText } : undefined}
+                    >
+                      الأمام
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMediaView('back')}
+                      className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'back' ? 'text-white' : ''}`}
+                      style={mediaView === 'back' ? { backgroundColor: accent, color: onAccText } : undefined}
+                    >
+                      الظهر
+                    </button>
+                  </span>
+                )}
+                {mediaToggles?.modelGarment && (altPhotos?.model || altPhotos?.garment) && (
+                  <span className="flex rounded-full border border-black/15 overflow-hidden">
+                    {altPhotos?.model && (
+                      <button
+                        type="button"
+                        onClick={() => setMediaView('model')}
+                        className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'model' ? 'text-white' : ''}`}
+                        style={mediaView === 'model' ? { backgroundColor: accent, color: onAccText } : undefined}
+                      >
+                        على الموديل
+                      </button>
+                    )}
+                    {altPhotos?.garment && (
+                      <button
+                        type="button"
+                        onClick={() => setMediaView('garment')}
+                        className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'garment' ? 'text-white' : ''}`}
+                        style={mediaView === 'garment' ? { backgroundColor: accent, color: onAccText } : undefined}
+                      >
+                        القطعة فقط
+                      </button>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Info */}
@@ -303,6 +411,15 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </p>
               {boughtCount !== undefined && boughtCount > 0 && (
                 <p className="text-xs font-black" style={{ color: accent }}>اشترى {boughtCount} عميل هذا المنتج</p>
+              )}
+              {specChips && product.features && product.features.length > 0 && (
+                <div className="flex gap-1.5 flex-wrap pt-1">
+                  {product.features.map((f) => (
+                    <span key={f} className="px-2.5 py-1 rounded-full border border-black/15 text-[11px] font-black" dir="ltr">
+                      {f}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -371,6 +488,28 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </div>
             )}
 
+            {outfit ? (
+              <OutfitBuilder
+                pieces={outfit.pieces}
+                bundlePercent={outfit.bundlePercent}
+                currency={currency}
+                accent={accent}
+                onAccText={onAccText}
+                freeShippingThreshold={freeShippingThreshold}
+                activeHotspot={activeHotspot}
+                onHotspotSelect={setActiveHotspot}
+                onAddOutfit={(items) => {
+                  if (onAddOutfit) onAddOutfit(items);
+                  else items.forEach((it) => onAddToCart(it.product, it.size, it.color, it.qty));
+                }}
+                cod={
+                  cod?.enabled
+                    ? { onSubmit: cod.onSubmit, onDone: cod.onDone }
+                    : undefined
+                }
+              />
+            ) : (
+              <>
             {product.sizes && product.sizes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -425,6 +564,21 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
             >
               {buyLabel}
             </button>
+            </>
+            )}
+            {/* (k) 1-step COD quick-order for the single product. */}
+            {cod?.enabled && !outfit && (
+              <CodQuickOrder
+                lines={[{ product, size, color, qty: 1, unitPrice: product.price }]}
+                qtyOptions={cod.qtyOptions}
+                currency={currency}
+                accent={accent}
+                onAccText={onAccText}
+                freeShippingThreshold={freeShippingThreshold}
+                onSubmit={cod.onSubmit}
+                onDone={cod.onDone}
+              />
+            )}
           </div>
         </div>
 
@@ -491,6 +645,17 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 {showGuide ? 'إخفاء الجدول' : 'عرض الجدول'}
               </button>
             </div>
+            {/* (a) Size calculator: height + weight -> recommended size. */}
+            {sizeCalc && (
+              <SizeCalculator
+                table={sizeCalc.table}
+                modelRefs={sizeCalc.modelRefs}
+                accent={accent}
+                onAccText={onAccText}
+                availableSizes={product.sizes}
+                onApplySize={(s) => setSize(s)}
+              />
+            )}
             {showGuide && (
               <>
                 <div className="overflow-x-auto">

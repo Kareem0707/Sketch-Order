@@ -89,6 +89,21 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     })),
   ];
 
+  // Issue 3 — a category chip must leave the favorites view. The chips
+  // promise "all templates in this category" (their labels count ALL
+  // templates, e.g. الكل (186 قالباً)), but favoritesOnly stayed on when
+  // the page was opened via #/templates/favorites, so clicking الكل (or
+  // any category) from the favorites view only re-filtered the liked
+  // templates and the URL stayed on #/templates/favorites — the chip
+  // looked dead. Clearing it here goes through onFavoritesOnlyChange,
+  // which in App sets the state AND moves the hash to #/templates, so
+  // the route check, the bottom nav tab and a reload all agree.
+  const selectCategory = (catId: string) => {
+    playPaperFlip();
+    if (favoritesOnly) onFavoritesOnlyChange?.(false);
+    setSelectedCategoryFilter(catId);
+  };
+
   const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
     const matchesFavorites = !favoritesOnly || favorites.includes(tmpl.id);
     const matchesCategory =
@@ -296,10 +311,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               return (
                 <button
                   key={cat.id}
-                  onClick={() => {
-                    playPaperFlip();
-                    setSelectedCategoryFilter(cat.id);
-                  }}
+                  onClick={() => selectCategory(cat.id)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 flex items-center gap-1.5 ${
                     isSelected
                       ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-white dark:text-slate-950 dark:border-white shadow-[-3px_3px_0px_#D9722B]'

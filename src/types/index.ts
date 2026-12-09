@@ -163,7 +163,7 @@ export type TemplateId =
   | 'cinehome'             // CineHome — Home Cinema Gear (original, Netflix-style)
   | 'vinyl-store'          // Vinyl — Music & Audio (original, Spotify-style)
   | 'all-store'            // AllStore — Everything Marketplace (original, Amazon-style)
-  | 'volt-sport'           // Volt — Sneakers & Streetwear (original, Nike-style)
+  | 'volt-sport'           // Volta — Sneakers & Streetwear (original, Nike-style)
   | 'bayti-living'         // Bayti — Affordable Home Living (original, IKEA-style)
   | 'electra-ev'           // Electra — EV & Future Tech (original, Tesla-style)
   | 'atelier-store'        // Atelier — Editorial Fashion (original, Zara-style)
@@ -184,7 +184,16 @@ export type TemplateId =
   | 'naqa-skincare'        // Naqa — Clean Skincare (original)
   | 'mazag-tea'            // Mazag — Tea House (original)
   | 'nabd-streetwear'      // Nabd — Streetwear (original)
-  | 'ward-blooms';         // Ward — Flower Studio (original)
+  | 'ward-blooms'          // Ward — Flower Studio (original)
+  | 'frame'                // Frame — OLED Reels Streetwear (original, FRM)
+  | 'kaset'                // Kaset — Vintage Graphic & Pop (original, KASET)
+  | 'set'                  // Set — Shop The Look Builder (original, SET)
+  | 'cero'                 // Cero — Dark Chrome DROP 03 (original, CERO)
+  | 'mada'                 // Mada — Quiet Street-Luxury Editorial (original, MADA)
+  | 'kode'                 // Kode — Lime Brutalist DROP 04 (original, KODE)
+  | 'volt'                 // Volt — Smart Audio & Electronics (original, VOLT)
+  | 'kicks'                // Kicks — Sneakers Arcade Pop (original, KICKS)
+  | 'teko';                // Teko — Smart Gadgets Funnel Pop (original, TEKO)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

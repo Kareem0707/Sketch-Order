@@ -35,7 +35,16 @@ export type ColorSchemeId =
   | 'mint'
   | 'teal-tech'
   | 'crimson'
-  | 'sketch-order';
+  | 'sketch-order'
+  | 'frame'
+  | 'kaset'
+  | 'set'
+  | 'cero'
+  | 'mada'
+  | 'kode'
+  | 'volt'
+  | 'kicks'
+  | 'teko';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -216,6 +225,97 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#FAF8F5',
     cardBg: '#FFFFFF',
     textColor: '#0F0F0F',
+  },
+  {
+    id: 'frame',
+    name: 'فريم',
+    hint: 'ستريت وير داكن OLED مع وردي نيون — دروب الريلز',
+    dark: true,
+    accent: '#FF2E63',
+    bgPage: '#0A0A0A',
+    cardBg: '#141414',
+    textColor: '#FFFFFF',
+  },
+  {
+    id: 'kaset',
+    name: 'كاسيت',
+    hint: 'فينتج جرافيك وبوب — كريمي مع أزرق كوبالت ومستردة',
+    dark: false,
+    accent: '#1D4ED8',
+    bgPage: '#F6F1E7',
+    cardBg: '#FFFDF7',
+    textColor: '#1F2937',
+  },
+  {
+    id: 'set',
+    name: 'سيت',
+    hint: 'أطقم جاهزة وباني الطقم — أخضر هادئ على أبيض',
+    dark: false,
+    accent: '#0E9F6E',
+    bgPage: '#FFFFFF',
+    cardBg: '#FFFFFF',
+    textColor: '#111111',
+  },
+  {
+    id: 'cero',
+    name: 'سيرو',
+    hint: 'كروم داكن مع أزرق كهربائي — دروب محدود',
+    dark: true,
+    accent: '#2B6CFF',
+    bgPage: '#0B0E14',
+    cardBg: '#121826',
+    textColor: '#F8FAFC',
+  },
+  {
+    id: 'mada',
+    name: 'مدى',
+    hint: 'هدوء فاخر — بيج دافئ مع بني إسبريسو',
+    dark: false,
+    accent: '#4A3226',
+    bgPage: '#EFEAE3',
+    cardBg: '#FAF7F2',
+    textColor: '#2B2118',
+  },
+  {
+    id: 'kode',
+    name: 'كود',
+    hint: 'بروتاليست لايم صارخ على أبيض — دروب 04',
+    dark: false,
+    accent: '#C8FF00',
+    bgPage: '#FFFFFF',
+    cardBg: '#FFFFFF',
+    textColor: '#111111',
+  },
+  {
+    id: 'volt',
+    name: 'فولت',
+    hint: 'إلكترونيات وصوتيات — برتقالي كهربائي على أبيض',
+    dark: false,
+    accent: '#FF4D2E',
+    bgPage: '#FFFFFF',
+    cardBg: '#FFFFFF',
+    textColor: '#111111',
+  },
+  {
+    id: 'kicks',
+    name: 'كيكس',
+    hint: 'سنيكرز أركيد بوب — أحمر صارخ على أبيض مع أصفر #FFD600 لشارات العروض',
+    dark: false,
+    accent: '#FF2E3B',
+    bgPage: '#FFFFFF',
+    cardBg: '#EEF1F6',
+    textColor: '#111111',
+  },
+  {
+    // Teko (2026-12-09): 9th template — Smart Gadgets Funnel Pop.
+    id: 'teko',
+    name: 'تيكو',
+    hint: 'أدوات ذكية — أزرق كهربائي #0066FF على أبيض ثلجي مع كحلي #0B162C وأصفر فلاش #FFE500',
+    dark: false,
+    accent: '#0066FF',
+    bgPage: '#F7F9FC',
+    cardBg: '#FFFFFF',
+    textColor: '#0B162C',
   },
 ];
 

@@ -402,6 +402,33 @@ html.dark .store-preview p {
   color: inherit;
 }
 
+/* Studio chrome carve-out (Issue 1, 2026-12-07): the Studio sets its
+   own text colour on its root (.studio-chrome, see chromeCls in
+   FullPageStoreStudio.tsx — #0F0F0F light / white dark) and its cards
+   are light in light-Studio mode, so the site-wide `html.dark p`
+   (#D4D4D8, pale zinc-300) and `html.dark h1..h6` (#FAFAFA) rules must
+   NOT leak into it. That leak was the real cause of the pale rail:
+   every rail heading/description is a <p>, so it was forced to
+   #D4D4D8 on a white card — while the <span> labels/numbers kept the
+   inherited #0F0F0F and stayed dark, which is exactly the symptom the
+   smoke check saw. Stripping opacity classes could never fix it: the
+   rail had no pale colour class and no opacity on those <p>s; a
+   directly-matching element rule beats inherited colour (and, being
+   unlayered author CSS, it also beats Tailwind utilities — so explicit
+   text-* classes on the <p>s alone cannot override it either).
+   `color: inherit` is parent-relative, so the nested .store-preview
+   keeps its own template colours: both carve-outs declare the same
+   thing and cannot fight each other. */
+html.dark .studio-chrome h1,
+html.dark .studio-chrome h2,
+html.dark .studio-chrome h3,
+html.dark .studio-chrome h4,
+html.dark .studio-chrome h5,
+html.dark .studio-chrome h6,
+html.dark .studio-chrome p {
+  color: inherit;
+}
+
 /* Warm hand-drawn chalk graphite borders */
 html.dark .border-\[\#0F0F0F\] {
   border-color: #3F3F46 !important;
@@ -713,6 +740,44 @@ html body {
    (color, radius, spacing, transform, opacity) — no layout thrash, and
    every feature stays reachable in every variant.
    ========================================================================== */
+
+/* --- Shared template features (templateFeatures map, 2026-12-09) --- */
+/* Mada asymmetric masonry grid: CSS columns (2 / 3 at sm). Children
+   never split across columns; the wrapper keeps the grid's flex slot
+   (flex-1 min-w-0) inside the products row. */
+.tf-masonry {
+  flex: 1 1 0%;
+  min-width: 0;
+  column-count: 2;
+  column-gap: 1rem;
+}
+@media (min-width: 640px) {
+  .tf-masonry { column-count: 3; }
+}
+.tf-masonry > * {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+/* Teko animated grid filtering: the grid re-mounts (key change) when the
+   filter pill changes, so the cards fade + rise in — pure CSS, no new
+   dependency. Respects reduced motion. */
+@keyframes tf-filter-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tf-filter-in > * {
+  animation: tf-filter-in 0.28s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-filter-in > * { animation: none; }
+}
+/* Frame reels feed: hidden scrollbars, smooth touch scrolling. */
+.tf-reels {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tf-reels::-webkit-scrollbar { display: none; }
 
 /* --- Header variants --- */
 .sv-header-centered .store-header { justify-content: center; text-align: center; }
