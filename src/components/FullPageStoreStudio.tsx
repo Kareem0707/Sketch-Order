@@ -108,6 +108,20 @@ import { PortOS } from './storefront/PortOS';
 import { MeterOS } from './storefront/MeterOS';
 import { SafoCanvas } from './storefront/SafoCanvas';
 import { RashfaDispenser } from './storefront/RashfaDispenser';
+import { NadaRitual } from './storefront/NadaRitual';
+import { HalProofStage } from './storefront/HalProofStage';
+import { NaseejRunway } from './storefront/NaseejRunway';
+import { ChromaDeck } from './storefront/ChromaDeck';
+import { ArdLookbook } from './storefront/ArdLookbook';
+import { NumoMilestones } from './storefront/NumoMilestones';
+import { VoltLabStack } from './storefront/VoltLabStack';
+import { MihwarBento } from './storefront/MihwarBento';
+import { NasaqBroadsheet } from './storefront/NasaqBroadsheet';
+import { KadrFilmstrip } from './storefront/KadrFilmstrip';
+import { SabkChapters } from './storefront/SabkChapters';
+import { FariqDuel } from './storefront/FariqDuel';
+import { RiwaqRibbons } from './storefront/RiwaqRibbons';
+import { SarhConfigurator } from './storefront/SarhConfigurator';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -782,7 +796,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   // preview (idPrefix="live") and the customer storefront.
 
   // Paradigm storefronts (Batch 14: Athar, Diya, Madar, Nawah, Port,
-  // Meter, Safo, Rashfa): the template owns its whole viewport, so the
+  // Meter, Safo, Rashfa; Batch 15: Nada, Hal, Naseej, Chroma, Ard,
+  // Numo, VoltLab): the template owns its whole viewport, so the
   // standard preview chrome is suppressed and the paradigm component
   // renders instead. Placed here — after every hook in this component,
   // before the standard return. The components never call onExpand, so
@@ -795,7 +810,21 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     features?.studioOS ||
     features?.studioOSLight ||
     features?.spatialCanvas ||
-    features?.dispenserBox
+    features?.dispenserBox ||
+    features?.ritualConcierge ||
+    features?.proofStage ||
+    features?.runwayRail ||
+    features?.cardDeck ||
+    features?.lookbookSpread ||
+    features?.milestoneTrack ||
+    features?.stackTimeline ||
+    features?.bentoGrid ||
+    features?.broadsheet ||
+    features?.filmstrip ||
+    features?.luggageChapters ||
+    features?.vsDuel ||
+    features?.kineticRibbons ||
+    features?.monolithConfigurator
   ) {
     // Demo submit (preview only): same stub as the product-page COD —
     // adds the lines to the preview cart and returns a PREVIEW id.
@@ -834,6 +863,21 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     if (features?.studioOS) return <PortOS {...paradigmProps} />;
     if (features?.studioOSLight) return <MeterOS {...paradigmProps} />;
     if (features?.spatialCanvas) return <SafoCanvas {...paradigmProps} />;
+    if (features?.dispenserBox) return <RashfaDispenser {...paradigmProps} />;
+    if (features?.ritualConcierge) return <NadaRitual {...paradigmProps} />;
+    if (features?.proofStage) return <HalProofStage {...paradigmProps} />;
+    if (features?.runwayRail) return <NaseejRunway {...paradigmProps} />;
+    if (features?.cardDeck) return <ChromaDeck {...paradigmProps} />;
+    if (features?.lookbookSpread) return <ArdLookbook {...paradigmProps} />;
+    if (features?.milestoneTrack) return <NumoMilestones {...paradigmProps} />;
+    if (features?.stackTimeline) return <VoltLabStack {...paradigmProps} />;
+    if (features?.bentoGrid) return <MihwarBento {...paradigmProps} />;
+    if (features?.broadsheet) return <NasaqBroadsheet {...paradigmProps} />;
+    if (features?.filmstrip) return <KadrFilmstrip {...paradigmProps} />;
+    if (features?.luggageChapters) return <SabkChapters {...paradigmProps} />;
+    if (features?.vsDuel) return <FariqDuel {...paradigmProps} />;
+    if (features?.kineticRibbons) return <RiwaqRibbons {...paradigmProps} />;
+    if (features?.monolithConfigurator) return <SarhConfigurator {...paradigmProps} />;
     return <RashfaDispenser {...paradigmProps} />;
   }
 

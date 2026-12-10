@@ -2310,6 +2310,759 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     },
   },
   {
+    // Nada (Batch 15, 2026-12-10): botanical skincare diagnostic
+    // concierge + 3-step ritual timeline (see storefront/NadaRitual.tsx).
+    id: 'nada',
+    name: 'نَدى',
+    nameEn: 'Nada — Botanical Skincare Diagnostic Concierge',
+    category: 'beauty',
+    categoryBadge: 'عناية بالبشرة',
+    accentColor: '#6B1D3A',
+    bgPage: '#FAF4F2',
+    cardBg: '#FFFFFF',
+    textColor: '#241219',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'nada',
+    figmaName: 'Nada — Original Botanical Skincare Diagnostic Concierge',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'كونسيرج العناية بالبشرة — اختاري نوع بشرتك وهدفك فيولّد لك روتين 3 خطوات صباحاً ومساءً، خصم 30% على الروتين الكامل وخصم 5% للدفع المسبق.',
+    tag: 'عناية بالبشرة',
+    previewImage: U('photo-1556228720-195a672e8a03'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'NADA // SKINCARE RITUAL CONCIERGE — YOUR 3-STEP RITUAL',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الروتين', value: '3 خطوات مخصصة لبشرتك وهدفك' },
+        { label: 'المكونات', value: 'فيتامين C • نياسيناميد • سيراميد' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['روتين مخصص لبشرتك', 'الدفع عند الاستلام', 'شحن مجاني من 3 خطوات'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Hal (Batch 15, 2026-12-10): smart home/kitchen gadgets,
+    // Live Proof Stage (Before/After scrub) + proof card deck
+    // (see storefront/HalProofStage.tsx).
+    id: 'hal',
+    name: 'حَل',
+    nameEn: 'Hal — Smart Home Gadgets Live Proof Stage',
+    category: 'home',
+    categoryBadge: 'أجهزة منزلية',
+    accentColor: '#1647FF',
+    bgPage: '#EFECE6',
+    cardBg: '#FAF9F6',
+    textColor: '#16181D',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'hal',
+    figmaName: 'Hal — Original Smart Home Gadgets Live Proof Stage',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'مسرح الاختبار الحي — اسحب لتشاهد الفرق قبل/بعد على البوتاجاز والحمام والحوض، فرشاة 7×1 بتقييم 4.9 من 540 تقييم موثق، وادفع عند الاستلام أو إنستا باي بخصم 5%.',
+    tag: 'أجهزة منزلية',
+    previewImage: U('photo-1595428774223-ef52624120d2'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'HAL // LIVE PROOF STAGE — SEE IT CLEAN BEFORE YOU BUY',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الاختبار', value: 'قبل / بعد حي — اسحب للمقارنة' },
+        { label: 'التقييم', value: '4.9 من 540 تقييم موثق' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['اختبار حي قبل/بعد', 'ضمان استبدال سنة', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Naseej (Batch 15, 2026-12-10): luxury modest abayas/kaftans,
+    // full-bleed digital runway + vertical macro fabric swatch rail
+    // (see storefront/NaseejRunway.tsx). NO on-model women photos:
+    // fabric macros, flat-lays and garment shots only.
+    id: 'naseej',
+    name: 'نَسِيج',
+    nameEn: 'Naseej — Luxury Modest Abayas Runway',
+    category: 'fashion',
+    categoryBadge: 'عبايات فاخرة',
+    accentColor: '#C69766',
+    bgPage: '#0E241F',
+    cardBg: '#142E28',
+    textColor: '#F2EDE3',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'naseej',
+    figmaName: 'Naseej — Original Luxury Modest Abayas Runway',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'منصة العرض الرقمية للعبايات الفاخرة — كريب ياباني وكتان مغسول وحرير مطفي ومخمل، مع تفصيل الطول مجاناً 135–155 سم وطقم كامل بخصم 310 ج.م.',
+    tag: 'عبايات فاخرة',
+    previewImage: U('photo-1707324073420-35e8a1e5439e'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'NASEEJ // DIGITAL RUNWAY — JAPANESE CREPE & MATTE SILK',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الأقمشة', value: 'كريب ياباني • كتان مغسول • حرير مطفي • مخمل' },
+        { label: 'الطول', value: 'تفصيل مخصص 135–155 سم مجاناً' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['تفصيل الطول مجاناً', 'أقمشة فاخرة أصلية', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تخصيص الطول والطلب',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Chroma (Batch 15, 2026-12-10): youth tech accessories,
+    // 3D tactile card-stack / swipe-to-buy + 180° flip checkout
+    // (see storefront/ChromaDeck.tsx).
+    id: 'chroma',
+    name: 'كروما',
+    nameEn: 'Chroma — Youth Tech 3D Card Deck',
+    category: 'electronics',
+    categoryBadge: 'إكسسوارات تقنية',
+    accentColor: '#8B5CF6',
+    bgPage: '#0C0D12',
+    cardBg: '#14161F',
+    textColor: '#F5F7FA',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'chroma',
+    figmaName: 'Chroma — Original Youth Tech 3D Card Deck',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'بطاقات تقنية ثلاثية الأبعاد — اسحب يمين للإضافة ويسار للتخطي، اقلب البطاقة 180° للمواصفات والطلب السريع، سماعة ANC مع ستاند شحن RGB بخصم 250 ج.م.',
+    tag: 'إكسسوارات تقنية',
+    previewImage: U('photo-1505740420928-5e560c06d30e'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'CHROMA // SWIPE TO BUY — 3D CARD DECK',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'التصفح', value: 'اسحب يمين للإضافة — يسار للتخطي' },
+        { label: 'الشحن', value: 'مجاني فوق 1,500 ج.م + حقيبة هدية' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['شحن مجاني فوق 1,500', 'حقيبة حماية هدية', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 1500,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Ard (Batch 15, 2026-12-10): furniture/home decor,
+    // two-page architectural lookbook spread + page-turn
+    // (see storefront/ArdLookbook.tsx).
+    id: 'ard',
+    name: 'أَرْض',
+    nameEn: 'Ard — Furniture Architectural Lookbook',
+    category: 'home',
+    categoryBadge: 'أثاث وديكور',
+    accentColor: '#B85233',
+    bgPage: '#F3EDE2',
+    cardBg: '#FAF7F1',
+    textColor: '#19222B',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'ard',
+    figmaName: 'Ard — Original Furniture Architectural Lookbook',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'كتالوج أثاث معماري بصفحتين — 4 غرف مع نقاط تفاعلية ومحاكي مساحة الغرفة، طاولة ترافرتين LUNA بخصم 1,350 ج.م والغرفة الكاملة بخصم 15%.',
+    tag: 'أثاث وديكور',
+    previewImage: U('photo-1616486338812-3dadae4b4ace'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'ARD // ARCHITECTURAL LOOKBOOK — TWO-PAGE SPREAD',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الكتالوج', value: '4 غرف — ليفنج • نوم • سفرة • سجاد' },
+        { label: 'المقاسات', value: 'محاكي مساحة الغرفة مع ممر الحركة' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['شحن مؤمّن وتركيب مجاني', 'ضمان 5 سنوات', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Numo (Batch 15, 2026-12-10): kids Montessori wooden toys,
+    // interactive age milestone track + curated developmental box
+    // (see storefront/NumoMilestones.tsx). Product photos are
+    // wooden toys only.
+    id: 'numo',
+    name: 'نُمو',
+    nameEn: 'Numo — Kids Montessori Milestone Track',
+    category: 'kids',
+    categoryBadge: 'ألعاب أطفال',
+    accentColor: '#FF6B6B',
+    bgPage: '#FFFDF7',
+    cardBg: '#FFFFFF',
+    textColor: '#1C222D',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'numo',
+    figmaName: 'Numo — Original Kids Montessori Milestone Track',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'شريط مراحل نمو طفلك التفاعلي — بوكس مونتيسوري خشبي لكل مرحلة من 0–6 شهور حتى 5–7 سنوات، خشب زان طبيعي وألوان غير سامة EN71، مع تغليف هدايا باسم الطفل.',
+    tag: 'ألعاب أطفال',
+    previewImage: U('photo-1596461404969-9ae70f2830c1'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'NUMO // MONTESSORI MILESTONE TRACK — WOODEN TOYS ONLY',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'المراحل', value: '0–6 شهور • 1–3 • 3–5 • 5–7 سنوات' },
+        { label: 'الأمان', value: 'خشب زان طبيعي • ألوان غير سامة EN71' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['ألوان غير سامة EN71', 'خشب زان طبيعي', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // VoltLab (Batch 15, 2026-12-10): sports supplements,
+    // Performance HUD + daily dosing stack timeline
+    // (see storefront/VoltLabStack.tsx). Display name is VoltLab:
+    // plain 'Volt' is the electronics template and 'Volta' is the
+    // old sneakers template.
+    id: 'voltlab',
+    name: 'فُولت',
+    nameEn: 'VoltLab — Sports Supplements Performance HUD',
+    category: 'sports',
+    categoryBadge: 'مكملات رياضية',
+    accentColor: '#B4FF00',
+    bgPage: '#111317',
+    cardBg: '#171A21',
+    textColor: '#FFFFFF',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'voltlab',
+    figmaName: 'VoltLab — Original Sports Supplements Performance HUD',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'مختبر الأداء الرياضي — ستاك تضخيم 3 مكملات بخصم 25% مع شيكر هدية، وجدول جرعات يومي قبل/بعد التمرين، منتجات أصلية 100% بباركود تحقق.',
+    tag: 'مكملات رياضية',
+    previewImage: U('photo-1693996045899-7cf0ac0229c7'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'VOLTLAB // PERFORMANCE HUD — DAILY DOSING STACK',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الستاك', value: '3 مكملات — قبل • بعد • يومي' },
+        { label: 'الخصم', value: '25% على الستاك الكامل + شيكر هدية' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['منتجات أصلية 100%', 'شيكر هدية مع الستاك', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Mihwar (Batch 16, 2026-12-10): daily essentials, morphing Bento
+    // grid spotlight tiles — hero titanium chrono watch + bundle
+    // (see storefront/MihwarBento.tsx).
+    id: 'mihwar',
+    name: 'مِحور',
+    nameEn: 'Mihwar — Daily Essentials Morphing Bento Grid',
+    category: 'electronics',
+    categoryBadge: 'أساسيات يومية',
+    accentColor: '#D9A441',
+    bgPage: '#101216',
+    cardBg: '#1A1D23',
+    textColor: '#F2F3F5',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'mihwar',
+    figmaName: 'Mihwar — Original Daily Essentials Morphing Bento Grid',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'شبكة بينتو تتحول معاك — الساعة التيتانيوم الكرونو نجمة اليوم، وكل بلاطة تكبّر في مكانها وتعرض مواصفاتها، مع باقة الساعة + الحزام الجلدي بخصم وخصم 5% للدفع المسبق.',
+    tag: 'أساسيات يومية',
+    previewImage: U('photo-1612817159949-195b6eb9e31a'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'MIHWAR // DAILY ESSENTIALS — YOUR WHOLE DAY IN ONE GRID',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الساعة', value: 'تيتانيوم كرونو — مقاومة ماء 10 ATM' },
+        { label: 'الباقة', value: 'ساعة + حزام جلد 3,590 بدل 3,850' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['شحن مجاني فوق 2,000 ج.م', 'الدفع عند الاستلام', 'ضمان استبدال سنة كاملة'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'اطلب الباقة الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Nasaq (Batch 16, 2026-12-10): editorial broadsheet newspaper store,
+    // men's winter fashion — cover-story wool coat + complete-look bundle
+    // (see storefront/NasaqBroadsheet.tsx). Men's on-model photos only.
+    id: 'nasaq',
+    name: 'نَسَق',
+    nameEn: 'Nasaq — Editorial Broadsheet Men\'s Winter Fashion',
+    category: 'fashion',
+    categoryBadge: 'أزياء شتوية رجالي',
+    accentColor: '#9B1B1B',
+    bgPage: '#F7F3EB',
+    cardBg: '#FFFFFF',
+    textColor: '#1C1A17',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'nasaq',
+    figmaName: 'Nasaq — Original Editorial Broadsheet Men\'s Winter Fashion',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'جريدة الموضة الشتوية للرجال — قصة الغلاف معطف صوف كاميل بـ 2,890، والإطلالة الكاملة (المعطف + السويتر + السكارف) بخصم 15% بـ 4,131، وخصم 5% للدفع المسبق.',
+    tag: 'أزياء شتوية رجالي',
+    previewImage: U('photo-1488161628813-04466f872be2'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'NASAQ // EDITORIAL BROADSHEET — MEN\'S WINTER FASHION, ISSUE 01',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'قصة الغلاف', value: 'معطف صوف كاميل — 2,890 ج.م' },
+        { label: 'الإطلالة الكاملة', value: 'المعطف + السويتر + السكارف — 4,131 بدل 4,860' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['الإطلالة الكاملة بخصم 15%', 'الدفع عند الاستلام', 'شحن مجاني من 2,000 ج.م'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Kadr (Batch 16, 2026-12-10): men's fashion film archive,
+    // 35mm contact-sheet filmstrip + 2.5x inspection loupe
+    // (see storefront/KadrFilmstrip.tsx).
+    id: 'kadr',
+    name: 'كَادر',
+    nameEn: 'Kadr — Men\'s Fashion Film Archive',
+    category: 'fashion',
+    categoryBadge: 'أزياء رجالي',
+    accentColor: '#D9A441',
+    bgPage: '#16130F',
+    cardBg: '#221D16',
+    textColor: '#F2EDE3',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'kadr',
+    figmaName: 'Kadr — Original Men\'s Fashion Film Archive',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'أرشيف أفلام 35مم للأزياء الرجالي — شريط فيلم بـ 18 كادر، افحص أي قطعة بعدسة 2.5x، واطلب طقم NOIR 04 أو INDIGO 02 (جاكيت + تيشيرت ثقيل) بخصم إضافي 5% للدفع المسبق.',
+    tag: 'أزياء رجالي',
+    previewImage: U('photo-1520975954732-35dd22299614'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'KADR // 35MM FILM ARCHIVE — INSPECT EVERY STITCH AT 2.5X',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الأرشيف', value: '18 كادر على شريط فيلم 35مم' },
+        { label: 'الفحص', value: 'عدسة مكبرة 2.5x لكل قطعة' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['فحص مكبر 2.5x قبل الشراء', 'الدفع عند الاستلام', 'شحن مجاني فوق 2,000 ج.م'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Sabk (Batch 16, 2026-12-10): aluminum luggage flagship,
+    // feature chapters + camera macro-zoom stage
+    // (see storefront/SabkChapters.tsx). PHOTO GAP: no verified
+    // silver aluminum-suitcase photo exists on reachable Unsplash;
+    // cabin finishes stand on travel-mood shots until Kareem
+    // supplies real client photos (see /tmp/b16/sabk-data.txt).
+    id: 'sabk',
+    name: 'سَبْك',
+    nameEn: 'Sabk — Aluminum Luggage Feature Chapters',
+    category: 'fashion',
+    categoryBadge: 'أحذية وشنط',
+    accentColor: '#232A31',
+    bgPage: '#ECEEF0',
+    cardBg: '#FFFFFF',
+    textColor: '#14161A',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'sabk',
+    figmaName: 'Sabk — Original Aluminum Luggage Feature Chapters',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'شنطة الألمنيوم الرائدة — اختر التشطيب والمقاس، وامشِ فصول الهيكل والأقفال والعجلات والداخلية على مسرح تكبير ماكرو، واطلب الكابينة 55 سم أو طقم السفر الكامل بخصم 1,600 ج.م وخصم 5% للدفع المسبق.',
+    tag: 'أحذية وشنط',
+    previewImage: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg',
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'SABK // ALUMINUM LUGGAGE — BUILT TO OUTLAST EVERY TRIP',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الهيكل', value: 'ألمنيوم-مغنيسيوم 6061 أنودايزد' },
+        { label: 'المقاسات', value: '55 سم كابينة (38 لتر) / 70 سم (78 لتر)' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['هيكل ألمنيوم أحادي', 'الدفع عند الاستلام', 'ضمان 5 سنوات'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Fariq (Batch 16, 2026-12-10): live 50/50 split-screen VS duel
+    // store — Ultra Pro vs Lite 2 smartwatches, automatic winner
+    // highlighting + 3–1 advantage score + bundle (see
+    // storefront/FariqDuel.tsx).
+    id: 'fariq',
+    name: 'فَارق',
+    nameEn: 'Fariq — Smartwatch VS Duel Store',
+    category: 'electronics',
+    categoryBadge: 'ساعات ذكية',
+    accentColor: '#2E6BFF',
+    bgPage: '#0B0E12',
+    cardBg: '#171C25',
+    textColor: '#F2F5F9',
+    dark: true,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'fariq',
+    figmaName: 'Fariq — Original Smartwatch VS Duel Store',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'مواجهة حيّة 50/50 بين ساعتين ذكيتين — ألترا برو ضد لايت 2: جدول مواصفات يضيء الفائز تلقائياً، نتيجة 3–1 محسوبة من البطارية والسطوع والماء والوزن، وباقة المواجهة (ساعة + سوار + شاحن سريع) بـ 3,790 بدل 4,070.',
+    tag: 'ساعات ذكية',
+    previewImage: U('photo-1508685096489-7aacd43bd3b1'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'FARIQ // VS DUEL — ULTRA PRO vs LITE 2 — WHO WINS?',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'المواجهة', value: 'ألترا برو 3–1 لايت 2 — النتيجة محسوبة تلقائياً' },
+        { label: 'الباقة', value: 'ساعة + سوار + شاحن سريع — 3,790 بدل 4,070' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['قارن قبل ما تشتري', 'الدفع عند الاستلام', 'شحن مجاني فوق 2,000'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Riwaq (Batch 16, 2026-12-10): large-catalog homeware, kinetic
+    // architectural ribbons — 4 auto-scrolling ribbon sections
+    // (lighting / ceramics / textiles / art) in alternating directions
+    // + hero LUNA 01 marble-bronze lamp pair bundle
+    // (see storefront/RiwaqRibbons.tsx).
+    id: 'riwaq',
+    name: 'رِواق',
+    nameEn: 'Riwaq — Kinetic Architectural Ribbons Homeware',
+    category: 'home',
+    categoryBadge: 'أدوات منزلية',
+    accentColor: '#A67C37',
+    bgPage: '#F4EEE3',
+    cardBg: '#FFFDF8',
+    textColor: '#221C15',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'riwaq',
+    figmaName: 'Riwaq — Original Kinetic Architectural Ribbons Homeware',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'متجر أدوات منزلية معماري — أربعة شرائط حركية للإضاءة والسيراميك والمنسوجات والفن تتحرك في اتجاهات متعاكسة، وبطلة التشكيلة مصباح LUNA 01 رخام وبرونز بعرض الزوج 4,450 بدل 4,900 وخصم 5% للدفع المسبق.',
+    tag: 'أدوات منزلية',
+    previewImage: U('photo-1625479968313-7ed87d36e11d'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'RIWAQ // KINETIC ARCHITECTURAL RIBBONS — LIGHT, CLAY, THREAD & ART',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'التشكيلة', value: '4 شرائط: إضاءة 16 • سيراميك 18 • منسوجات 14 • فن' },
+        { label: 'قطعة الافتتاح', value: 'مصباح LUNA 01 رخام وبرونز — 2,450 ج.م' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['شرائط حركية حية', 'عرض الزوج وفّر 450 ج.م', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Sarh (Batch 16, 2026-12-10): luxury espresso machine monolith
+    // configurator — 4-angle studio stage, finish/trim/edition switches,
+    // Barista kit bundle, prepaid −5% COD drawer
+    // (see storefront/SarhConfigurator.tsx).
+    id: 'sarh',
+    name: 'صَرْح',
+    nameEn: 'Sarh — Luxury Espresso Machine Monolith Configurator',
+    category: 'home',
+    categoryBadge: 'ماكينات قهوة',
+    accentColor: '#0E3B2E',
+    bgPage: '#F5F1E8',
+    cardBg: '#FFFFFF',
+    textColor: '#1C1A16',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'sarh',
+    figmaName: 'Sarh — Original Luxury Espresso Machine Monolith Configurator',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'كوّن ماكينة الإسبريسو المونو ليث على ذوقك — أخضر ملكي أو أبيض رخامي أو أسود مطفي، لمسات ذهبية أو ستيل، إصدار Barista أو Pro، 9 بار PID وغلايتان مزدوجتان وضمان 5 سنوات، وطقم الباريستا وفّر 1,200.',
+    tag: 'ماكينات إسبريسو',
+    previewImage: U('photo-1792332778521-b505227c36bc'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'SARH // MONOLITH ESPRESSO CONFIGURATOR — 9 BAR PID, DUAL BOILER',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الضغط', value: '9 بار PID — استخلاص متسق' },
+        { label: 'الغلايات', value: 'غلايتان مزدوجتان مستقلتان' },
+        { label: 'الضمان', value: '5 سنوات شامل' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['كوّن ماكينتك على ذوقك', 'الدفع عند الاستلام', 'شحن مجاني'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'اطلب ماكينتك الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
     id: 'oversized-tees',
     name: 'أوفردوز (Overdose)',
     nameEn: 'Overdose — Street Basics',
@@ -8227,6 +8980,47 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   // floating cart, newsletter footer) — the closest fallback shape
   // to the warm ceramic boutique.
   rashfa: 'editorial-3',
+  // Batch 15 (2026-12-10): 7 distinct pins, none colliding with the
+  // used set (Sketch gallery-6; Frame lookbook-4, Kaset editorial-5,
+  // Set menu-7, Cero lookbook-3, Mada gallery-4, Kode market-6, Volt
+  // classic-6, Kicks market-2, Teko market-3; Athar lookbook-1, Diya
+  // editorial-2, Madar gallery-2, Nawah editorial-1, Port gallery-5,
+  // Meter classic-1, Safo gallery-3, Rashfa editorial-3).
+  nada: 'gallery-1',
+  hal: 'market-1',
+  naseej: 'lookbook-2',
+  chroma: 'classic-3',
+  ard: 'editorial-4',
+  numo: 'classic-4',
+  voltlab: 'market-5',
+  // Mihwar (Batch 16, 2026-12-10): classic-2 — standard header, banner
+  // hero, pills categories, grid-3 products, header-only cart.
+  mihwar: 'classic-2',
+  // Nasaq (Batch 16, 2026-12-10): pinned to 'editorial-6' (Gallery
+  // Magazine: hamburger header, banner hero, list categories, gallery
+  // products, bottom-nav cart, trust footer) — the closest fallback
+  // shape to the broadsheet masthead + cover story.
+  nasaq: 'editorial-6',
+  // Kadr (Batch 16, 2026-12-10): pinned to 'lookbook-5' (Luxe Lookbook)
+  // — the closest fallback shape to the 35mm film-archive storefront.
+  kadr: 'lookbook-5',
+  // Sabk (Batch 16, 2026-12-10): pinned to 'gallery-7' (Night
+  // Gallery: dark hero, large cards, minimal header, wordmark
+  // footer) — the closest fallback shape to the aluminum chapters
+  // stage if the feature ever unloads.
+  sabk: 'gallery-7',
+  // Fariq (Batch 16, 2026-12-10): pinned to 'market-4' (Quick Market:
+  // minimal header, slider hero, select categories, rows, floating
+  // cart, trust footer) — the closest fallback shape to the dark VS
+  // duel arena.
+  fariq: 'market-4',
+  // Riwaq (2026-12-10): pinned to 'market-7' (Dark Market: dark hero,
+  // text-links categories, grid-2, sticky-bar, trust footer) — the
+  // closest fallback shape to the bronze-on-paper ribbons stage if the
+  // feature ever unloads.
+  riwaq: 'market-7',
+  // Sarh (Batch 16, 2026-12-10): light classic pin.
+  sarh: 'classic-5',
 };
 
 /**
@@ -12950,7 +13744,1512 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       features: ['فستق', 'إسبريسو', 'سناك مقرمش'],
     },
   ],
-
+  // Nada (Batch 15, 2026-12-10): 9 EXPLICIT products. The 'skincare'
+  // niche maps to the beauty pool, which tops the catalog up to 20.
+  // BUNDLE MATH: morning glow ritual = cleanser 380 + vit-C serum
+  // 540 + SPF 430 = 1,350 → 30% → 945, save 405; prepaid −5% → 898.
+  // Photo notes (fix pass 2026-12-10, HEAD 200 + viewed first-hand):
+  // nada-1 pink pump bottle, nada-2 amber dropper (blank label),
+  // nada-4 amber dropper (no label), nada-6 gua sha stone + roller
+  // flat lay, nada-8 small amber dropper with botanicals — all
+  // verified unbranded, no people. nada-5 unlabelled cream jar,
+  // nada-9 white serum bottles (kept). FIXED 2026-12-10 (Pexels,
+  // HEAD 200 + viewed): nada-3 now an unlabelled mint bottle in
+  // sand (Pexels 8361541); nada-7 now an open clay-mask jar on a
+  // wooden board (Pexels 7796588, paste reads grey-brown not pink).
+  'nada': [
+    {
+      id: 'nada-1',
+      name: 'غسول ندى بالأحماض الأمينية',
+      price: 380,
+      category: 'روتين الصباح',
+      description: 'غسول ندى بالأحماض الأمينية — تنظيف لطيف بدون صابون يحافظ على حاجز البشرة الطبيعي، 150مل.',
+      imageUrl: U('photo-1623143445418-40c192fa3d11'),
+      rating: 4.8,
+      reviewsCount: 312,
+      features: ['تنظيف لطيف', '150مل', 'بدون صابون'],
+    },
+    {
+      id: 'nada-2',
+      name: 'سيروم فيتامين C والنياسيناميد',
+      price: 540,
+      category: 'روتين الصباح',
+      description: 'سيروم فيتامين C والنياسيناميد — نضارة وتفتيح مركز بفيتامين C 15% مع نياسيناميد لتوحيد اللون، 30مل.',
+      imageUrl: U('photo-1781344116880-029945a42b75'),
+      rating: 4.9,
+      reviewsCount: 428,
+      badge: 'الأكثر طلباً',
+      features: ['فيتامين C 15%', 'نياسيناميد', '30مل'],
+    },
+    {
+      id: 'nada-3',
+      name: 'واقي شمس غير دهني SPF 50+',
+      price: 430,
+      category: 'روتين الصباح',
+      description: 'واقي شمس غير دهني SPF 50+ — حماية يومية بملمس خفيف لا يترك أثراً أبيض، 50مل.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — Pexels 8361541, unlabelled mint-green bottle half-buried in sand, no text/brand/people; reads as SPF sunscreen.
+      imageUrl: 'https://images.pexels.com/photos/8361541/pexels-photo-8361541.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 265,
+      features: ['SPF 50+', 'غير دهني', '50مل'],
+    },
+    {
+      id: 'nada-4',
+      name: 'سيروم نياسيناميد وهيالورونيك',
+      price: 490,
+      category: 'روتين المساء',
+      description: 'سيروم نياسيناميد وهيالورونيك — ترطيب عميق وتهدئة بنياسيناميد 10% مع هيالورونيك، 30مل.',
+      imageUrl: U('photo-1608571424266-edeb9bbefdec'),
+      rating: 4.8,
+      reviewsCount: 198,
+      features: ['نياسيناميد 10%', 'هيالورونيك', '30مل'],
+    },
+    {
+      id: 'nada-5',
+      name: 'كريم ليلي ريتينول وسيراميد',
+      price: 560,
+      category: 'روتين المساء',
+      description: 'كريم ليلي ريتينول وسيراميد — تجديد ليلي بالريتينول مع سيراميد لإصلاح حاجز البشرة، 50مل.',
+      imageUrl: U('photo-1599305090598-fe179d501227'),
+      rating: 4.9,
+      reviewsCount: 221,
+      features: ['ريتينول', 'سيراميد', '50مل'],
+    },
+    {
+      id: 'nada-6',
+      name: 'أداة غوا شا كوارتز وردي',
+      price: 220,
+      category: 'أدوات العناية',
+      description: 'أداة غوا شا كوارتز وردي — تدليك وجه ينشّط الدورة الدموية ويخفف الانتفاخ، قطعة واحدة.',
+      imageUrl: U('photo-1600428877878-1a0fd85beda8'),
+      rating: 4.7,
+      reviewsCount: 154,
+      features: ['كوارتز وردي', 'تدليك الوجه', 'هدية مثالية'],
+    },
+    {
+      id: 'nada-7',
+      name: 'ماسك طين وردي للتنقية',
+      price: 260,
+      category: 'روتين المساء',
+      description: 'ماسك طين وردي للتنقية — ينقّي المسام بلطف ويوحد لون البشرة، 100مل.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — Pexels 7796588, open black jar of grey-brown clay paste on a wooden board, dried flowers, no text/brand/people. Paste reads grey-brown (not pink) — closest verified clay-mask jar found.
+      imageUrl: 'https://images.pexels.com/photos/7796588/pexels-photo-7796588.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 187,
+      features: ['طين وردي', 'تنقية المسام', '100مل'],
+    },
+    {
+      id: 'nada-8',
+      name: 'سيروم ساليسيليك لمقاومة الحبوب',
+      price: 450,
+      category: 'روتين المساء',
+      description: 'سيروم ساليسيليك لمقاومة الحبوب — ساليسيليك 2% يستهدف الحبوب والرؤوس السوداء بلطف، 30مل.',
+      imageUrl: U('photo-1690368892771-566e77c3b352'),
+      rating: 4.7,
+      reviewsCount: 143,
+      features: ['ساليسيليك 2%', 'مقاومة الحبوب', '30مل'],
+    },
+    {
+      id: 'nada-9',
+      name: 'سيروم أربيوتين لتوحيد اللون',
+      price: 520,
+      category: 'روتين الصباح',
+      description: 'سيروم أربيوتين لتوحيد اللون — أربيوتين يفتّح البقع الداكنة ويوحد لون البشرة، 30مل.',
+      imageUrl: U('photo-1631729371254-42c2892f0e6e'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['أربيوتين', 'توحيد اللون', '30مل'],
+    },
+  ],
+  // Hal (Batch 15, 2026-12-10): 4 EXPLICIT gadgets. The 'home-kitchen'
+  // niche (NICHE_OVERRIDES) tops the catalog up to 20 with the
+  // home-kitchen pool. BUNDLE MATH: single brush 790; duo (2 pcs +
+  // 14 heads) 1,350, save 230; prepaid −5% → 1,282, save 68.
+  // Photo notes (fix pass 2026-12-10, HEAD 200 + viewed first-hand):
+  // hal-3 verified red compact food processor; hal-4 now wooden
+  // wall shelves with kitchenware (was a bathroom cabinet).
+  // hal-1 (hand tool set) and hal-2 (blender) STILL OPEN after a
+  // Pexels re-check 2026-12-10: every Pexels steamer shot shows a
+  // woman in a spa, and every product-only brush/steamer shot is
+  // an e-commerce CDN (Amazon/AliExpress/Shopify) or branded —
+  // needs client photos.
+  // HAL config scenarios fixed too: onion (onion rings on board),
+  // herbs (chopped parsley), spices (glass canisters); drawers is
+  // a weak swap (dim drawer with steel cups in blue racks).
+  'hal': [
+    {
+      id: 'hal-1',
+      name: 'فرشاة تنظيف لاسلكية 7×1 — حَل برو',
+      price: 790,
+      category: 'فرش التنظيف',
+      description: 'فرشاة تنظيف لاسلكية 7×1 — حَل برو — 400 لفة/دقيقة مع 7 رؤوس لكل الأسطح وشحن يدوم 90 دقيقة.',
+      imageUrl: U('photo-1567361808960-dec9cb578182'),
+      rating: 4.9,
+      reviewsCount: 540,
+      badge: 'الأكثر طلباً',
+      features: ['400 لفة/دقيقة', '7 رؤوس غيار', 'شحن يدوم 90 دقيقة'],
+    },
+    {
+      id: 'hal-2',
+      name: 'جهاز بخار الدهون المحمول',
+      price: 1150,
+      category: 'أجهزة التنظيف',
+      description: 'جهاز بخار الدهون المحمول — بخار ساخن يذيب دهون البوتاجاز والشفاط في ثوانٍ بدون كيماويات.',
+      imageUrl: U('photo-1585515320310-259814833e62'),
+      rating: 4.8,
+      reviewsCount: 213,
+      features: ['بخار ساخن', 'إذابة الدهون', 'خزان 300مل'],
+    },
+    {
+      id: 'hal-3',
+      name: 'قطاعة سريعة متعددة — 3 شفرات',
+      price: 650,
+      category: 'أدوات المطبخ',
+      description: 'قطاعة سريعة متعددة — 3 شفرات — تقطع الخضار والفواكه في ثوانٍ، آمنة وسهلة التنظيف.',
+      imageUrl: U('photo-1512203968542-2da613c1bb59'),
+      rating: 4.7,
+      reviewsCount: 186,
+      features: ['3 شفرات', 'تقطيع في ثوانٍ', 'سهلة التنظيف'],
+    },
+    {
+      id: 'hal-4',
+      name: 'منظم مطبخ خشبي متعدد الطبقات',
+      price: 890,
+      category: 'تنظيم المطبخ',
+      description: 'منظم مطبخ خشبي متعدد الطبقات — 3 طبقات من خشب طبيعي ترتب التوابل والأدوات، تركيب بدون أدوات.',
+      imageUrl: U('photo-1556909190-eccf4a8bf97a'),
+      rating: 4.8,
+      reviewsCount: 167,
+      features: ['خشب طبيعي', '3 طبقات', 'تركيب بدون أدوات'],
+    },
+  ],
+  // Naseej (Batch 15, 2026-12-10): 6 EXPLICIT products. The 'fashion'
+  // niche tops the catalog up to 20 with the fashion pool.
+  // BUNDLE MATH: complete set = abaya 2,250 + inner dress 440 +
+  // scarf 310 = 3,000 → 2,690, save 310; prepaid −5%: 2,250 → 2,137.
+  // NO on-model women photos anywhere: fabric macros, flat-lays and
+  // garment shots only. Photo notes (fix pass 2026-12-10, HEAD 200
+  // + viewed first-hand): all 5 garment slots are now fabric-only
+  // (no person, no brand) — naseej-1 black paisley print (WEAK:
+  // busy print, not plain crepe; no plain dark crepe exists on
+  // Unsplash without a woman), naseej-2 plain beige linen,
+  // naseej-3 golden woven fabric, naseej-4 deep crimson velvet
+  // folds (reads red, not plum), naseej-5 pearly white satin.
+  // naseej-6 verified dusty-pink silk drapes (fabric only).
+  'naseej': [
+    {
+      id: 'naseej-1',
+      name: 'عباية سُديم — كريب ياباني فاخر',
+      price: 2250,
+      category: 'عبايات كريب',
+      description: 'عباية سُديم — كريب ياباني فاخر — كريب ياباني 100% بقصّة انسيابية وطول 142 سم، زمردي ليلي.',
+      imageUrl: U('photo-1707324073420-35e8a1e5439e'),
+      rating: 4.9,
+      reviewsCount: 187,
+      badge: 'الأكثر طلباً',
+      features: ['كريب ياباني 100%', 'طول 142 سم', 'قصّة انسيابية'],
+    },
+    {
+      id: 'naseej-2',
+      name: 'كافتان رملي — كتان مغسول',
+      price: 1950,
+      category: 'كافتانات حرير',
+      description: 'كافتان رملي — كتان مغسول — كتان مغسول بلون رملي دافئ، مريح وأنيق لكل يوم.',
+      imageUrl: U('photo-1528458909336-e7a0adfed0a5'),
+      rating: 4.8,
+      reviewsCount: 142,
+      features: ['كتان مغسول', 'لون رملي', 'مقاسات S–XL'],
+    },
+    {
+      id: 'naseej-3',
+      name: 'كافتان برونز — حرير مطفي',
+      price: 2150,
+      category: 'كافتانات حرير',
+      description: 'كافتان برونز — حرير مطفي — حرير مطفي بلون برونزي بخياطة يدوية، للمناسبات الراقية.',
+      imageUrl: U('photo-1700547949736-024ad8cb56cd'),
+      rating: 4.9,
+      reviewsCount: 129,
+      features: ['حرير مطفي', 'لون برونزي', 'خياطة يدوية'],
+    },
+    {
+      id: 'naseej-4',
+      name: 'عباية ليلية — مخمل برقوقي',
+      price: 2450,
+      category: 'عبايات كريب',
+      description: 'عباية ليلية — مخمل برقوقي — مخمل فاخر بلون برقوقي عميق، للمناسبات المسائية.',
+      imageUrl: U('photo-1518893063132-36e46dbe2428'),
+      rating: 4.8,
+      reviewsCount: 98,
+      features: ['مخمل فاخر', 'لون برقوقي', 'مناسبات مسائية'],
+    },
+    {
+      id: 'naseej-5',
+      name: 'فستان داخلي حرير — مطابق',
+      price: 440,
+      category: 'قطع خروج',
+      description: 'فستان داخلي حرير — مطابق — فستان حرير طبيعي بلون مطابق للعباية، مقاسات S–XL.',
+      imageUrl: U('photo-1606603050877-ea3753dad136'),
+      rating: 4.7,
+      reviewsCount: 76,
+      features: ['حرير طبيعي', 'مطابق للعباية', 'مقاسات S–XL'],
+    },
+    {
+      id: 'naseej-6',
+      name: 'طرحة مطابقة حرير',
+      price: 310,
+      category: 'قطع خروج',
+      description: 'طرحة مطابقة حرير — طرحة حرير بلون مطابق، مقاس كبير يغطي بسهولة وأناقة.',
+      imageUrl: U('photo-1617055407123-3d7130c1f940'),
+      rating: 4.7,
+      reviewsCount: 64,
+      features: ['حرير', 'مطابقة اللون', 'مقاس كبير'],
+    },
+  ],
+  // Chroma (Batch 15, 2026-12-10): 6 EXPLICIT products. The
+  // 'electronics' niche tops the catalog up to 20 with the
+  // electronics pool. BUNDLE MATH: hero ANC 1,490 + RGB stand 550 =
+  // 2,040 → bundle 1,790, save 250; prepaid −5% → 1,700, save 90.
+  // Photo notes (fix pass 2026-12-10, HEAD 200 + viewed first-hand):
+  // chroma-1..3 exact headphone/watch photos; chroma-4 now white
+  // earbuds + blank case on black (no logo visible in frame —
+  // AirPods Pro by provenance, flagged); chroma-5 now a phone on
+  // a round wireless charging stand (real stand, no RGB glow
+  // visible); chroma-6 verified orange braided cables (braided
+  // yes, not magnetic, no LED — closest available).
+  'chroma': [
+    {
+      id: 'chroma-1',
+      name: 'سماعة كروما برو ANC',
+      price: 1490,
+      originalPrice: 1890,
+      category: 'سماعات',
+      description: 'سماعة كروما برو ANC — إلغاء ضوضاء نشط مع بطارية 40 ساعة وبلوتوث 5.3، صوت نقي يليق بالجيل الجديد.',
+      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      rating: 4.9,
+      reviewsCount: 312,
+      badge: 'الأكثر طلباً',
+      features: ['إلغاء ضوضاء ANC', 'بطارية 40 ساعة', 'بلوتوث 5.3'],
+    },
+    {
+      id: 'chroma-2',
+      name: 'ساعة كروما ألترا AMOLED',
+      price: 2190,
+      category: 'ساعات ذكية',
+      description: 'ساعة كروما ألترا AMOLED — شاشة AMOLED ساطعة مع تتبع رياضي ومقاومة للماء.',
+      imageUrl: U('photo-1546868871-7041f2a55e12'),
+      rating: 4.8,
+      reviewsCount: 245,
+      features: ['شاشة AMOLED', 'تتبع رياضي', 'مقاومة للماء'],
+    },
+    {
+      id: 'chroma-3',
+      name: 'سماعة كروما لايت',
+      price: 990,
+      category: 'سماعات',
+      description: 'سماعة كروما لايت — صوت نقي بتصميم خفيف، بطارية 24 ساعة بسعر يليق بكل يوم.',
+      imageUrl: U('photo-1590658268037-6bf12165a8df'),
+      rating: 4.7,
+      reviewsCount: 198,
+      features: ['صوت نقي', 'خفيفة الوزن', 'بطارية 24 ساعة'],
+    },
+    {
+      id: 'chroma-4',
+      name: 'سماعة كروما إيربودز برو',
+      price: 1290,
+      category: 'سماعات',
+      description: 'سماعة كروما إيربودز برو — عزل ضوضاء مع علبة شحن لاسلكي وميكروفون مزدوج للمكالمات.',
+      imageUrl: U('photo-1668073343175-31e76569eb8f'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['عزل ضوضاء', 'علبة شحن لاسلكي', 'ميكروفون مزدوج'],
+    },
+    {
+      id: 'chroma-5',
+      name: 'ستاند شحن RGB — كروما',
+      price: 550,
+      category: 'شواحن وكفرات',
+      description: 'ستاند شحن RGB — كروما — قاعدة شحن معدنية بإضاءة RGB وشحن سريع لأجهزتك.',
+      imageUrl: U('photo-1575543419095-0b090628213f'),
+      rating: 4.7,
+      reviewsCount: 134,
+      features: ['إضاءة RGB', 'شحن سريع', 'قاعدة معدنية'],
+    },
+    {
+      id: 'chroma-6',
+      name: 'كابل شحن مغناطيسي LED 100W',
+      price: 160,
+      category: 'شواحن وكفرات',
+      description: 'كابل شحن مغناطيسي LED 100W — شحن سريع 100W برأس مغناطيسي وإضاءة LED.',
+      imageUrl: U('photo-1572721546624-05bf65ad7679'),
+      rating: 4.6,
+      reviewsCount: 289,
+      features: ['100W', 'مغناطيسي', 'إضاءة LED'],
+    },
+  ],
+  // Ard (Batch 15, 2026-12-10): 6 EXPLICIT products. The 'furniture'
+  // niche tops the catalog up to 20 with the furniture pool.
+  // BUNDLE MATH: full living-room bundle 19,500 (−15%, save 3,450);
+  // prepaid −5%: 6,850 → 6,507, save 343 (round-half-down). Photo notes
+  // (fix pass 2026-12-10, HEAD 200 + viewed first-hand): ard-1 now
+  // a bright room with a round stone-look table (sculptural base —
+  // closest to travertine found); ard-4 now a white table lamp on
+  // a wooden bedside table (real table lamp, base is dark metal
+  // not marble). ard-3 handwoven kilim rug, ard-6 wooden platform
+  // bed, ard-2 bouclé sofa, ard-5 dining set are good matches.
+  'ard': [
+    {
+      id: 'ard-1',
+      name: 'طاولة ترافرتين منحوتة — LUNA',
+      price: 6850,
+      originalPrice: 8200,
+      category: 'الليفنج',
+      description: 'طاولة ترافرتين منحوتة — LUNA — رخام ترافرتين مصري طبيعي، قطر 110 سم وارتفاع 38 سم، قطعة فنية لليفنج.',
+      imageUrl: U('photo-1600210492486-724fe5c67fb0'),
+      rating: 4.9,
+      reviewsCount: 87,
+      badge: 'الأكثر طلباً',
+      features: ['ترافرتين طبيعي', 'قطر 110 سم', 'ارتفاع 38 سم'],
+    },
+    {
+      id: 'ard-2',
+      name: 'كنبة بوكلية 3 مقاعد',
+      price: 9500,
+      category: 'الليفنج',
+      description: 'كنبة بوكلية 3 مقاعد — قماش بوكليه ناعم على هيكل خشب زان، راحة وأناقة لليفنج.',
+      imageUrl: U('photo-1616486338812-3dadae4b4ace'),
+      rating: 4.8,
+      reviewsCount: 64,
+      features: ['قماش بوكليه', '3 مقاعد', 'هيكل خشب زان'],
+    },
+    {
+      id: 'ard-3',
+      name: 'سجادة يدوية منسوجة — شرقي',
+      price: 4200,
+      category: 'السجاد والإضاءة',
+      description: 'سجادة يدوية منسوجة — شرقي — صوف طبيعي منسوج يدوياً بنقشة شرقية، 200×140 سم.',
+      imageUrl: U('photo-1603913996638-c01100417b4a'),
+      rating: 4.8,
+      reviewsCount: 73,
+      features: ['صوف طبيعي', 'منسوجة يدوياً', '200×140 سم'],
+    },
+    {
+      id: 'ard-4',
+      name: 'مصباح طاولة رخام مودرن',
+      price: 1850,
+      category: 'السجاد والإضاءة',
+      description: 'مصباح طاولة رخام مودرن — قاعدة رخام بإضاءة دافئة 2700K ومفتاح لمس.',
+      imageUrl: U('photo-1625479968313-7ed87d36e11d'),
+      rating: 4.7,
+      reviewsCount: 92,
+      features: ['قاعدة رخام', 'إضاءة دافئة 2700K', 'مفتاح لمس'],
+    },
+    {
+      id: 'ard-5',
+      name: 'طاولة سفرة خشبية 6 مقاعد',
+      price: 12500,
+      category: 'السفرة',
+      description: 'طاولة سفرة خشبية 6 مقاعد — خشب بلوط بتشطيب طبيعي، تجمع العائلة حولها كل يوم.',
+      imageUrl: U('photo-1617806118233-18e1de247200'),
+      rating: 4.8,
+      reviewsCount: 41,
+      features: ['خشب بلوط', '6 مقاعد', 'تشطيب طبيعي'],
+    },
+    {
+      id: 'ard-6',
+      name: 'سرير خشبي + كومودينو',
+      price: 14500,
+      category: 'غرفة النوم',
+      description: 'سرير خشبي + كومودينو — خشب زان 160×200 سم مع تخزين إضافي، نوم هادئ بتصميم نظيف.',
+      imageUrl: U('photo-1617325247661-675ab4b64ae2'),
+      rating: 4.8,
+      reviewsCount: 38,
+      features: ['خشب زان', '160×200 سم', 'تخزين إضافي'],
+    },
+  ],
+  // Numo (Batch 15, 2026-12-10): 12 EXPLICIT products (4 milestone
+  // boxes + 8 stage items). The 'kids' niche maps to the toys pool,
+  // which tops the catalog up to 20. BUNDLE MATH: stage 1–3 box
+  // 1,190 (was 1,550, save 360); stage 3–5 box 1,290 (was 1,680,
+  // save 390); gift-wrap + child-name card +100 → 1,390; prepaid
+  // −5% → 1,320, save 70 (round-half-down). Photo notes (fix pass
+  // 2026-12-10, HEAD 200 + viewed first-hand): numo-1 wooden
+  // train, numo-2 rainbow arch stacker, numo-3 art set are good
+  // matches; numo-4 now a wooden chess set (generic board game,
+  // was Catan); numo-5 now wooden spinning tops (WEAK: rotating
+  // toy, not a baby mobile); numo-6 now a round alphabet play
+  // rug. Boxes: box-1 plush animals, box-2 toddler + blocks,
+  // box-3 wooden letter tiles (Scrabble-style, no brand text
+  // visible — flagged); box-4 FIXED 2026-12-10: colorful wooden
+  // shape-sorting + peg boards, child-free (Pexels 8923957, HEAD
+  // 200 + viewed).
+  'numo': [
+    {
+      id: 'numo-box-1',
+      name: 'بوكس مرحلة 0–6 شهور (4 قطع)',
+      price: 890,
+      originalPrice: 1150,
+      category: 'بوكس المرحلة',
+      description: 'بوكس مرحلة 0–6 شهور (4 قطع) — ألعاب خشبية آمنة للرضع تنمّي الحواس، ألوان غير سامة EN71.',
+      imageUrl: U('photo-1650177623914-ae6e65faa307'),
+      rating: 4.9,
+      reviewsCount: 156,
+      features: ['4 قطع خشبية', 'آمنة للرضع', 'ألوان غير سامة'],
+    },
+    {
+      id: 'numo-box-2',
+      name: 'بوكس مرحلة 1–3 سنوات (4 قطع)',
+      price: 1190,
+      originalPrice: 1550,
+      category: 'بوكس المرحلة',
+      description: 'بوكس مرحلة 1–3 سنوات (4 قطع) — ألعاب خشبية تنمّي الحركة والتنسيق، ألوان غير سامة EN71.',
+      imageUrl: U('photo-1728462503019-5d933fb98148'),
+      rating: 4.9,
+      reviewsCount: 214,
+      badge: 'الأكثر طلباً',
+      features: ['4 قطع خشبية', 'ينمّي الحركة', 'ألوان غير سامة'],
+    },
+    {
+      id: 'numo-box-3',
+      name: 'بوكس مرحلة 3–5 سنوات (4 قطع)',
+      price: 1290,
+      originalPrice: 1680,
+      category: 'بوكس المرحلة',
+      description: 'بوكس مرحلة 3–5 سنوات (4 قطع) — ألعاب خشبية تنمّي الذكاء والإبداع، ألوان غير سامة EN71.',
+      imageUrl: U('photo-1623913621216-b0e0a34d61d8'),
+      rating: 4.9,
+      reviewsCount: 189,
+      features: ['4 قطع خشبية', 'ينمّي الذكاء', 'ألوان غير سامة'],
+    },
+    {
+      id: 'numo-box-4',
+      name: 'بوكس مرحلة 5–7 سنوات (4 قطع)',
+      price: 1490,
+      originalPrice: 1890,
+      category: 'بوكس المرحلة',
+      description: 'بوكس مرحلة 5–7 سنوات (4 قطع) — ألعاب تفكير ولوحية خشبية تنمّي التركيز، ألوان غير سامة EN71.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — Pexels 8923957, colorful wooden shape-sorting + peg boards, no people, no brand. Child-free flat-lay chosen over a girl-playing shot (Pexels 7296766).
+      imageUrl: 'https://images.pexels.com/photos/8923957/pexels-photo-8923957.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 143,
+      features: ['4 قطع خشبية', 'ألعاب تفكير', 'ألوان غير سامة'],
+    },
+    {
+      id: 'numo-1',
+      name: 'قطار خشبي تعليمي',
+      price: 320,
+      category: '1–3 سنوات',
+      description: 'قطار خشبي تعليمي — قطار متحرك من خشب الزان ينمّي الحركة والخيال.',
+      imageUrl: U('photo-1596461404969-9ae70f2830c1'),
+      rating: 4.8,
+      reviewsCount: 167,
+      features: ['خشب زان', 'قطار متحرك', 'ينمّي الحركة'],
+    },
+    {
+      id: 'numo-2',
+      name: 'حلقات ترتيب خشبية',
+      price: 220,
+      category: '1–3 سنوات',
+      description: 'حلقات ترتيب خشبية — 6 حلقات ملونة تعلّم الأحجام والترتيب من خشب طبيعي.',
+      imageUrl: U('photo-1536293182766-c9c0c4133b55'),
+      rating: 4.8,
+      reviewsCount: 143,
+      features: ['6 حلقات', 'تعليم الأحجام', 'خشب طبيعي'],
+    },
+    {
+      id: 'numo-3',
+      name: 'طقم ألوان وفرش رسم',
+      price: 220,
+      category: '3–5 سنوات',
+      description: 'طقم ألوان وفرش رسم — 12 لوناً مع فرش آمنة تنمّي الإبداع والتعبير.',
+      imageUrl: U('photo-1513364776144-60967b0f800f'),
+      rating: 4.7,
+      reviewsCount: 128,
+      features: ['12 لوناً', 'فرش آمنة', 'ينمّي الإبداع'],
+    },
+    {
+      id: 'numo-4',
+      name: 'لعبة كاتان اللوحية',
+      price: 1200,
+      category: '5–7 سنوات',
+      description: 'لعبة كاتان اللوحية — لعبة عائلية استراتيجية تنمّي التفكير والتخطيط، من 3 لاعبين.',
+      imageUrl: U('photo-1712059615115-1cca05091c25'),
+      rating: 4.9,
+      reviewsCount: 98,
+      features: ['لعبة عائلية', 'تفكير استراتيجي', 'من 3 لاعبين'],
+    },
+    {
+      id: 'numo-5',
+      name: 'لعبة دوارة موسيقية',
+      price: 450,
+      category: '0–6 شهور',
+      description: 'لعبة دوارة موسيقية — موسيقى هادئة وألوان ناعمة تهدّئ الرضيع وتنمّي السمع.',
+      imageUrl: U('photo-1792679978849-ec3e239ab035'),
+      rating: 4.7,
+      reviewsCount: 112,
+      features: ['موسيقى هادئة', 'ألوان ناعمة', 'آمنة للرضع'],
+    },
+    {
+      id: 'numo-6',
+      name: 'سجادة لعب أطفال مزخرفة',
+      price: 450,
+      category: '3–5 سنوات',
+      description: 'سجادة لعب أطفال مزخرفة — ناعمة وآمنة برسومات تعليمية، 200×140 سم.',
+      imageUrl: U('photo-1793653766351-5719327e599e'),
+      rating: 4.7,
+      reviewsCount: 89,
+      features: ['ناعمة وآمنة', 'رسومات تعليمية', '200×140 سم'],
+    },
+    {
+      id: 'numo-7',
+      name: 'طقم ألعاب متنوعة',
+      price: 850,
+      category: '5–7 سنوات',
+      description: 'طقم ألعاب متنوعة — 7 ألعاب خشبية وبلاستيكية آمنة تنمّي مهارات متنوعة.',
+      imageUrl: U('photo-1545558014-8692077e9b5c'),
+      rating: 4.8,
+      reviewsCount: 76,
+      features: ['7 ألعاب', 'تنوع المهارات', 'خشب وبلاستيك آمن'],
+    },
+    {
+      id: 'numo-8',
+      name: 'ألعاب روبوت وسيارات ملونة',
+      price: 250,
+      category: '0–6 شهور',
+      description: 'ألعاب روبوت وسيارات ملونة — ألوان زاهية وحركة ممتعة لصغار السن.',
+      imageUrl: U('photo-1558060370-d644479cb6f7'),
+      rating: 4.6,
+      reviewsCount: 94,
+      features: ['ألوان زاهية', 'حركة ممتعة', 'آمنة للرضع'],
+    },
+  ],
+  // VoltLab (Batch 15, 2026-12-10): 9 EXPLICIT products. The
+  // 'fitness' niche (NICHE_OVERRIDES) tops the catalog up to 20
+  // with the fitness pool. BUNDLE MATH: bulking stack = pre-workout
+  // 690 + whey isolate 1,490 + creatine 620 = 2,800 → 25% → 2,100,
+  // save 700 + free shaker; 1-month stack 1,980, 2-month 3,690 save
+  // 1,520; prepaid −5%: 1,980 → 1,881, save 99. Cutting stack 1,980
+  // (L-carnitine 540 + iso-zero 1,590 + omega-3/CLA 490 = 2,620 →
+  // 1,980). Photo notes (fix pass 2026-12-10, HEAD 200 + viewed
+  // first-hand): voltlab-2 verified generic white PROTEIN tub;
+  // voltlab-3 white powder + scoop; voltlab-4 now an amber
+  // dropper bottle (blank label — liquid supplement, was pills);
+  // voltlab-5 now a pink berry smoothie (WEAK: reads as a shake,
+  // not visibly protein); voltlab-6 colorful capsules in a glass
+  // cup; voltlab-8 rack of black dumbbells (fixed, not adjustable).
+  // voltlab-9 now a man on a black foam roller in a gym (roller
+  // central, no woman/brand — person in frame, flagged).
+  // FIXED 2026-12-10 (Pexels, HEAD 200 + viewed): voltlab-1 now
+  // powder being scooped into a black shaker (Pexels 15120889;
+  // blurred male torso in background bokeh); voltlab-7 now a
+  // product-only black jump rope (Pexels 8032841, no resistance
+  // band in frame).
+  'voltlab': [
+    {
+      id: 'voltlab-1',
+      name: 'بري-وورك أوت إيجنايت',
+      price: 690,
+      category: 'تضخيم عضلي',
+      description: 'بري-وورك أوت إيجنايت — طاقة قبل التمرين بـ 200mg كافيين، 30 سكوب.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — Pexels 15120889, white powder being scooped into a black shaker, no label/brand. NOTE: blurred shirtless male torso in the background bokeh (no woman, no face).
+      imageUrl: 'https://images.pexels.com/photos/15120889/pexels-photo-15120889.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 234,
+      features: ['30 سكوب', '200mg كافيين', 'طاقة قبل التمرين'],
+    },
+    {
+      id: 'voltlab-2',
+      name: 'واي بروتين أيزوليت — شوكولاتة',
+      price: 1490,
+      category: 'تضخيم عضلي',
+      description: 'واي بروتين أيزوليت — شوكولاتة — 28g بروتين صافي بـ 0g سكر، لبناء عضلي نظيف.',
+      imageUrl: U('photo-1693996045899-7cf0ac0229c7'),
+      rating: 4.9,
+      reviewsCount: 412,
+      badge: 'الأكثر طلباً',
+      features: ['28g بروتين صافي', '0g سكر', 'شوكولاتة'],
+    },
+    {
+      id: 'voltlab-3',
+      name: 'كرياتين مونوهيدرات نقي',
+      price: 620,
+      category: 'تضخيم عضلي',
+      description: 'كرياتين مونوهيدرات نقي — 5g مونوهيدرات لكل حصة، 60 حصة للقوة والأداء.',
+      imageUrl: U('photo-1593095948071-474c5cc2989d'),
+      rating: 4.9,
+      reviewsCount: 356,
+      features: ['5g مونوهيدرات', '60 حصة', 'قوة وأداء'],
+    },
+    {
+      id: 'voltlab-4',
+      name: 'إل-كارنيتين سائل 3000mg',
+      price: 540,
+      category: 'تنشيف وحرق',
+      description: 'إل-كارنيتين سائل 3000mg — حرق دهون بسائل سريع الامتصاص قبل التمرين.',
+      imageUrl: U('photo-1781344116880-029945a42b75'),
+      rating: 4.7,
+      reviewsCount: 167,
+      features: ['3000mg', 'حرق دهون', 'سائل سريع الامتصاص'],
+    },
+    {
+      id: 'voltlab-5',
+      name: 'أيزو-زيرو 30g بروتين 0 كارب',
+      price: 1590,
+      category: 'تنشيف وحرق',
+      description: 'أيزو-زيرو 30g بروتين 0 كارب — 30g بروتين بـ 0g كارب و0g سكر، للتنشيف النظيف.',
+      imageUrl: U('photo-1570696516188-ade861b84a49'),
+      rating: 4.8,
+      reviewsCount: 143,
+      features: ['30g بروتين', '0g كارب', '0g سكر'],
+    },
+    {
+      id: 'voltlab-6',
+      name: 'أوميجا-3 + CLA',
+      price: 490,
+      category: 'تنشيف وحرق',
+      description: 'أوميجا-3 + CLA — صحة القلب والمفاصل مع دعم حرق الدهون.',
+      imageUrl: U('photo-1584362917165-526a968579e8'),
+      rating: 4.7,
+      reviewsCount: 128,
+      features: ['أوميجا-3', 'CLA', 'صحة وحرق'],
+    },
+    {
+      id: 'voltlab-7',
+      name: 'حبل قفز سريع + أستك مقاومة',
+      price: 380,
+      category: 'تمرين منزلي',
+      description: 'حبل قفز سريع + أستك مقاومة — إحماء مثالي في البيت، حبل قابل للتعديل مع أستك مقاومة.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — Pexels 8032841, black jump rope with foam handles coiled on checkered fabric, product-only, no people/brand. NOTE: shows the rope only (no resistance band in frame).
+      imageUrl: 'https://images.pexels.com/photos/8032841/pexels-photo-8032841.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['حبل قابل للتعديل', 'أستك مقاومة', 'إحماء مثالي'],
+    },
+    {
+      id: 'voltlab-8',
+      name: 'دامبل قابل للتعديل 24kg',
+      price: 1850,
+      category: 'تمرين منزلي',
+      description: 'دامبل قابل للتعديل 24kg — تعديل سريع للوزن حتى 24kg، تمرين كامل في قطعة واحدة.',
+      imageUrl: U('photo-1576678927484-cc907957088c'),
+      rating: 4.8,
+      reviewsCount: 87,
+      features: ['حتى 24kg', 'تعديل سريع', 'تمرين كامل'],
+    },
+    {
+      id: 'voltlab-9',
+      name: 'فوم رولر ومساج جان',
+      price: 420,
+      category: 'تمرين منزلي',
+      description: 'فوم رولر ومساج جان — استشفاء عضلي بفوم عالي الكثافة مع مساج جان للعضلات المشدودة.',
+      imageUrl: U('photo-1738524108491-9a0db4067897'),
+      rating: 4.7,
+      reviewsCount: 112,
+      features: ['استشفاء عضلي', 'فوم عالي الكثافة', 'مساج جان'],
+    },
+  ],
+  // Mihwar (Batch 16, 2026-12-10): 9 EXPLICIT daily essentials. The
+  // 'electronics' niche tops the catalog up to 20 with the electronics
+  // pool. BUNDLE MATH: watch 3,250 + strap 600 = 3,850 → bundle 3,590,
+  // save 260; prepaid −5% → 3,410, save 180; prepaid watch alone → 3,087.
+  // Photo notes (2026-12-10, HEAD 200 + viewed first-hand): mihwar-1
+  // dark watch / leather strap, dial text illegible (WEAK: no visible
+  // chrono subdials); mihwar-2 minimal watch with leather strap in a
+  // hand; mihwar-3 black wireless earbuds + case; mihwar-4 navy backpack
+  // (tiny illegible logo patch); mihwar-5 MagSafe-style charging puck
+  // (FIXED 2026-12-10: top-cropped, iPhone corner + AirPod out of
+  // frame); mihwar-6 brown leather
+  // bifold wallet; mihwar-7 round gold sunglasses; mihwar-8 grey
+  // wireless mouse; mihwar-9 matte green steel bottle — all unbranded,
+  // no women. None of the 9 IDs is in POOL_ELECTRONICS.
+  'mihwar': [
+    {
+      id: 'mihwar-1',
+      name: 'ساعة مِحور التيتانيوم الكرونو',
+      price: 3250,
+      category: 'ساعات',
+      description: 'ساعة مِحور التيتانيوم الكرونو — هيكل تيتانيوم خفيف بكرونوغراف 3 عدّادات وزجاج سافير ومقاومة ماء 10 ATM، مع حزام جلد طبيعي.',
+      imageUrl: U('photo-1612817159949-195b6eb9e31a'),
+      rating: 4.9,
+      reviewsCount: 412,
+      badge: 'قطعة اليوم',
+      features: ['تيتانيوم', 'كرونوغراف', 'مقاومة ماء 10 ATM'],
+    },
+    {
+      id: 'mihwar-2',
+      name: 'حزام جلد طبيعي للساعة — بني داكن',
+      price: 600,
+      category: 'ساعات',
+      description: 'حزام جلد طبيعي للساعة — جلد إيطالي بني داكن بعرض 22مم وقفل سريع بدون أدوات، يغيّر شكل الساعة في 10 ثواني.',
+      imageUrl: U('photo-1524592094714-0f0654e20314'),
+      rating: 4.8,
+      reviewsCount: 236,
+      features: ['جلد طبيعي', '22مم', 'قفل سريع'],
+    },
+    {
+      id: 'mihwar-3',
+      name: 'سماعات مِحور اللاسلكية بعزل الضوضاء',
+      price: 1890,
+      category: 'صوتيات',
+      description: 'سماعات مِحور اللاسلكية بعزل الضوضاء — بلوتوث 5.3 مع ANC وبطارية 30 ساعة مع علبة الشحن ومقاومة عرق IPX5.',
+      imageUrl: U('photo-1606220945770-b5b6c2c55bf1'),
+      rating: 4.8,
+      reviewsCount: 358,
+      features: ['بلوتوث 5.3', 'عزل ضوضاء ANC', 'بطارية 30 ساعة'],
+    },
+    {
+      id: 'mihwar-4',
+      name: 'شنطة ظهر مِحور 22 لتر — لابتوب 15.6 بوصة',
+      price: 1450,
+      category: 'شنط',
+      description: 'شنطة ظهر مِحور 22 لتر — جيب لابتوب 15.6 بوصة مبطّن وخامة مقاومة للماء وجيب USB خارجي لشحن موبايلك على الطريق.',
+      imageUrl: U('photo-1553062407-98eeb64c6a62'),
+      rating: 4.8,
+      reviewsCount: 294,
+      features: ['22 لتر', 'لابتوب 15.6 بوصة', 'مقاومة للماء'],
+    },
+    {
+      id: 'mihwar-5',
+      name: 'شاحن مكتبي لاسلكي سريع 15W',
+      price: 1290,
+      category: 'شواحن ومكتب',
+      description: 'شاحن مكتبي لاسلكي سريع 15W — قاعدة معدنية ثابتة تشحن موبايلك وأنت بتشتغل، مع منفذ USB-C إضافي وحماية من الحرارة.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same photo, TOP-CROPPED (h=690, crop=top) so the iPhone Pro corner + AirPod at the bottom are out of frame; puck fully visible, no Apple devices.
+      imageUrl: 'https://images.unsplash.com/photo-1615526675159-e248c3021d3f?w=600&h=690&fit=crop&crop=top&auto=format&q=80',
+      rating: 4.7,
+      reviewsCount: 187,
+      features: ['شحن لاسلكي 15W', 'قاعدة معدنية', 'USB-C إضافي'],
+    },
+    {
+      id: 'mihwar-6',
+      name: 'محفظة جلد بحماية RFID — بني',
+      price: 690,
+      category: 'إكسسوارات يومية',
+      description: 'محفظة جلد بحماية RFID — جلد طبيعي بني بـ 8 خانات كروت وجيب عملات بسحّاب، رفيعة تدخل الجيب من غير ما تنتفخ.',
+      imageUrl: U('photo-1627123424574-724758594e93'),
+      rating: 4.8,
+      reviewsCount: 265,
+      features: ['جلد طبيعي', 'حماية RFID', '8 خانات كروت'],
+    },
+    {
+      id: 'mihwar-7',
+      name: 'نظارة شمس بعدسات مستقطبة — إطار ذهبي',
+      price: 890,
+      category: 'إكسسوارات يومية',
+      description: 'نظارة شمس بعدسات مستقطبة — عدسات UV400 بإطار معدني ذهبي خفيف، مع جراب صلب ومنديل تنظيف.',
+      imageUrl: U('photo-1511499767150-a48a237f0083'),
+      rating: 4.7,
+      reviewsCount: 143,
+      features: ['عدسات مستقطبة UV400', 'إطار معدني', 'جراب صلب'],
+    },
+    {
+      id: 'mihwar-8',
+      name: 'ماوس لاسلكي صامت للشغل الطويل',
+      price: 750,
+      category: 'شواحن ومكتب',
+      description: 'ماوس لاسلكي صامت للشغل الطويل — اتصال 2.4GHz بأزرار صامتة وبطارية تدوم 12 شهر وتصميم مريح لليد.',
+      imageUrl: U('photo-1527864550417-7fd91fc51a46'),
+      rating: 4.7,
+      reviewsCount: 198,
+      features: ['لاسلكي 2.4GHz', 'أزرار صامتة', 'بطارية 12 شهر'],
+    },
+    {
+      id: 'mihwar-9',
+      name: 'زجاجة ستانلس معزولة 750مل — أخضر',
+      price: 550,
+      category: 'إكسسوارات يومية',
+      description: 'زجاجة ستانلس معزولة 750مل — ستانلس 304 تحافظ على السخن 12 ساعة والبارد 24 ساعة، بغطاء مانع للتسريب.',
+      imageUrl: U('photo-1602143407151-7111542de6e8'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['ستانلس 304', '750مل', 'ساخن 12 ساعة / بارد 24 ساعة'],
+    },
+  ],
+  'nasaq': [
+    {
+      id: 'nasa-1',
+      name: 'معطف صوف طويل — كاميل',
+      price: 2890,
+      category: 'معاطف شتوية',
+      description: 'معطف صوف طويل — كاميل: قصة الغلاف. صوف 80% مع كشمير 20%، طويل حتى الركبة بياقة عريضة وأزرار مخفية — يتلبس فوق بدلة أو سويتر بنفس الأناقة.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — young man seated modeling a long camel wool overcoat, no brand.
+      imageUrl: U('photo-1552374196-1ab2a1c593e8'),
+      rating: 4.9,
+      reviewsCount: 412,
+      badge: 'قصة الغلاف',
+      features: ['صوف 80% • كشمير 20%', 'طويل حتى الركبة', 'ياقة عريضة'],
+    },
+    {
+      id: 'nasa-2',
+      name: 'شنطة جلد طبيعي ماسنجر — بني',
+      price: 1950,
+      category: 'شنط جلد',
+      description: 'شنطة جلد طبيعي ماسنجر — بني: جلد كامل الحبة بإبزيمين نحاسيين وحزام كتف مبطن، جيب لابتوب 15 بوصة وجيبان أماميان.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — vintage brown leather messenger bag with buckles on stone, no people, no brand.
+      imageUrl: U('photo-1473188588951-666fce8e7c68'),
+      rating: 4.8,
+      reviewsCount: 287,
+      features: ['جلد طبيعي كامل الحبة', 'جيب لابتوب 15 بوصة', 'حزام كتف مبطن'],
+    },
+    {
+      id: 'nasa-3',
+      name: 'سويتر ميرينو بياقة شال — رمادي غامق',
+      price: 1290,
+      category: 'سويترات',
+      description: 'سويتر ميرينو بياقة شال — رمادي غامق: ميرينو 100% بغرزة ناعمة وياقة شال بأزرار خشبية — دافئ بدون ثقل، ولا يسبب حكة على البشرة.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — man in a dark grey knit shawl-collar sweater, black background, no brand.
+      imageUrl: U('photo-1506794778202-cad84cf45f1d'),
+      rating: 4.9,
+      reviewsCount: 356,
+      features: ['ميرينو 100%', 'ياقة شال بأزرار خشبية', 'غرزة ناعمة'],
+    },
+    {
+      id: 'nasa-4',
+      name: 'سكارف صوف محبوك — رمادي',
+      price: 680,
+      category: 'إكسسوارات شتوية',
+      description: 'سكارف صوف محبوك — رمادي: سكارف دائري محبوك يدفئ الرقبة والصدر — يتلبس مزدوجاً أو مفروداً على الكتفين.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — man in a grey knit snood scarf + olive beanie, no brand.
+      imageUrl: U('photo-1610384104075-e05c8cf200c3'),
+      rating: 4.8,
+      reviewsCount: 198,
+      features: ['صوف محبوك', 'سكارف دائري', 'يلبس مزدوجاً أو مفروداً'],
+    },
+    {
+      id: 'nasa-5',
+      name: 'حزام جلد طبيعي — بني',
+      price: 750,
+      category: 'إكسسوارات شتوية',
+      description: 'حزام جلد طبيعي — بني: جلد بقري طبيعي بعرض 3.5 سم وإبزيم معدني — يليق على البنطلون القماش والجينز على حد سواء.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — coiled brown leather belt with silver buckle, no people, no brand.
+      imageUrl: U('photo-1624222247344-550fb60583dc'),
+      rating: 4.7,
+      reviewsCount: 143,
+      features: ['جلد بقري طبيعي', 'عرض 3.5 سم', 'إبزيم معدني'],
+    },
+    {
+      id: 'nasa-6',
+      name: 'بوت جلد برباط — بني',
+      price: 1450,
+      category: 'أحذية شتوية',
+      description: 'بوت جلد برباط — بني: بوت جلد بارتفاع الكاحل ونعل مطاطي مضاد للانزلاق — مريح للمشي الطويل، ويزداد جمالاً مع الاستخدام.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — person lacing tan leather work boots, jeans, no brand.
+      imageUrl: U('photo-1520639888713-7851133b1ed0'),
+      rating: 4.8,
+      reviewsCount: 231,
+      features: ['جلد طبيعي', 'نعل مضاد للانزلاق', 'ارتفاع الكاحل'],
+    },
+    {
+      id: 'nasa-7',
+      name: 'جاكيت جلد بايكر — أسود',
+      price: 2100,
+      category: 'جواكت',
+      description: 'جاكيت جلد بايكر — أسود: جلد طبيعي بسحاب مائل وجيوب بسحاب وبطانة قطن مبطنة — قصّة ضيقة على الجسم.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — young man in a black leather biker jacket, brick building, no brand.
+      imageUrl: U('photo-1520975954732-35dd22299614'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['جلد طبيعي', 'سحاب مائل', 'بطانة قطن مبطنة'],
+    },
+    {
+      id: 'nasa-8',
+      name: 'جاكيت مبطن كابوتينيه — أسود',
+      price: 1650,
+      category: 'جواكت',
+      description: 'جاكيت مبطن كابوتينيه — أسود: نايلون مقاوم للماء بحشو بوليستر — خفيف ودافئ، يتلبس فوق هودي في أبرد أيام الشتاء.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — man in a black quilted jacket over a red hoodie, glass building, no brand.
+      imageUrl: U('photo-1548126032-079a0fb0099d'),
+      rating: 4.7,
+      reviewsCount: 154,
+      features: ['نايلون مقاوم للماء', 'حشو بوليستر', 'خفيف ودافئ'],
+    },
+    {
+      id: 'nasa-9',
+      name: 'بينيه صوف مضلع — برتقالي محروق',
+      price: 320,
+      category: 'إكسسوارات شتوية',
+      description: 'بينيه صوف مضلع — برتقالي محروق: بينيه مضلع يغطي الأذن كاملة — لون برتقالي محروق يكسر رتابة ألوان الشتاء.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — man in a rust-orange ribbed beanie + black turtleneck, rooftop, no brand.
+      imageUrl: U('photo-1521119989659-a83eee488004'),
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['صوف مضلع', 'يغطي الأذن كاملة', 'برتقالي محروق'],
+    },
+  ],
+  // Kadr (Batch 16, 2026-12-10): 10 EXPLICIT men's fashion products.
+  // The fashion pool tops the catalog up to 20. Photo notes (fix pass
+  // 2026-12-10, HEAD 200 + viewed first-hand — full report at the end
+  // of /tmp/b16/kadr-data.txt): kadr-1 young man in black leather biker
+  // jacket (hero); kadr-2 young man in light-wash denim jacket; kadr-3
+  // young man in black skeleton graphic tee; kadr-4 folded plain tees
+  // flat-lay (6 colours); kadr-5 young man in camel overcoat; kadr-6 man
+  // in black turtleneck + beanie; kadr-7 young man in pink sweatshirt +
+  // ripped jeans; kadr-8 young man in black bomber + chinos; kadr-9 light
+  // denim sherpa-collar jacket hanging (product shot, no model); kadr-10
+  // brown leather wallet (no brand). All men's fashion, no women,
+  // no legible brands. UNFILLED: no verified men's straight/selvedge
+  // jeans photo — INDIGO 02 is a denim JACKET on-model instead.
+  'kadr': [
+    {
+      id: 'kadr-1',
+      name: 'جاكيت جلد NOIR 04 — بايكر أسود',
+      price: 2850,
+      originalPrice: 3400,
+      category: 'جاكيتات جلد',
+      description: 'جاكيت جلد NOIR 04 — جلد طبيعي بتصميم راكب الدراجة، بطانة مبطنة وسحّاب معدني، القطعة الأيقونية في أرشيف كادر.',
+      imageUrl: U('photo-1520975954732-35dd22299614'),
+      rating: 4.9,
+      reviewsCount: 412,
+      badge: 'الأكثر طلباً',
+      features: ['جلد طبيعي', 'بطانة مبطنة', 'سحّاب معدني'],
+    },
+    {
+      id: 'kadr-2',
+      name: 'جاكيت دينم INDIGO 02 — سيلفدج ياباني',
+      price: 2190,
+      category: 'دينم ياباني',
+      description: 'جاكيت دينم INDIGO 02 — دينم سيلفدج ياباني بغسيل فاتح وخياطة مزدوجة، قصة كلاسيك تتحسن مع اللبس.',
+      imageUrl: U('photo-1516257984-b1b4d707412e'),
+      rating: 4.8,
+      reviewsCount: 356,
+      badge: 'الأكثر طلباً',
+      features: ['دينم سيلفدج ياباني', 'غسيل فاتح', 'خياطة مزدوجة'],
+    },
+    {
+      id: 'kadr-3',
+      name: 'تيشيرت ثقيل أسود — جرافيك',
+      price: 650,
+      category: 'جاكيتات جلد',
+      description: 'تيشيرت ثقيل أسود — قطن 240جم بطبعة جرافيك وقصة مريحة، قطعة طقم NOIR 04.',
+      imageUrl: U('photo-1503341504253-dff4815485f1'),
+      rating: 4.8,
+      reviewsCount: 289,
+      features: ['قطن ثقيل 240جم', 'طبعة جرافيك', 'قصة مريحة'],
+    },
+    {
+      id: 'kadr-4',
+      name: 'تيشيرت ثقيل سادة — 6 ألوان',
+      price: 610,
+      category: 'دينم ياباني',
+      description: 'تيشيرت ثقيل سادة — قطن 240جم بدون طبعة، متوفر بـ 6 ألوان، قطعة طقم INDIGO 02.',
+      imageUrl: U('photo-1562157873-818bc0726f68'),
+      rating: 4.7,
+      reviewsCount: 244,
+      features: ['قطن ثقيل 240جم', '6 ألوان', 'بدون طبعة'],
+    },
+    {
+      id: 'kadr-5',
+      name: 'معطف كاميل صوف — طول متوسط',
+      price: 2450,
+      category: 'تريكو وشتوي',
+      description: 'معطف كاميل صوف — صوف مخلوط بطول متوسط وجيوب مخفية، دفء أنيق لفصل الشتاء.',
+      imageUrl: U('photo-1552374196-1ab2a1c593e8'),
+      rating: 4.8,
+      reviewsCount: 198,
+      features: ['صوف مخلوط', 'طول متوسط', 'جيوب مخفية'],
+    },
+    {
+      id: 'kadr-6',
+      name: 'تريكو بياقة عالية — أسود',
+      price: 980,
+      category: 'تريكو وشتوي',
+      description: 'تريكو بياقة عالية — قطن ناعم بملمس دافئ، أساسي شتوي تحت أي جاكيت.',
+      imageUrl: U('photo-1521119989659-a83eee488004'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['تريكو قطن', 'ياقة عالية', 'ملمس ناعم'],
+    },
+    {
+      id: 'kadr-7',
+      name: 'سويت شيرت وردي — أوفر سايز',
+      price: 890,
+      category: 'تريكو وشتوي',
+      description: 'سويت شيرت وردي — قطن مبطن بجيب كنغر وقصة أوفر سايز، إطلالة شارع مريحة.',
+      imageUrl: U('photo-1516826957135-700dedea698c'),
+      rating: 4.7,
+      reviewsCount: 163,
+      features: ['قطن مبطن', 'جيب كنغر', 'قصة أوفر سايز'],
+    },
+    {
+      id: 'kadr-8',
+      name: 'جاكيت بومبر أسود — إطلالة شارع',
+      price: 1350,
+      category: 'جاكيتات جلد',
+      description: 'جاكيت بومبر أسود — نايلون خفيف بأساور مطاطية، مع بنطلون تشينو وحذاء أبيض لإطلالة شارع كاملة.',
+      imageUrl: U('photo-1488161628813-04466f872be2'),
+      rating: 4.8,
+      reviewsCount: 231,
+      features: ['بومبر نايلون', 'أساور مطاطية', 'خفيف'],
+    },
+    {
+      id: 'kadr-9',
+      name: 'جاكيت دينم بياقة شيربا — أزرق فاتح',
+      price: 1450,
+      category: 'دينم ياباني',
+      description: 'جاكيت دينم بياقة شيربا — دينم فاتح ببطانة فرو ناعمة، دافئ بقصة كلاسيك.',
+      imageUrl: U('photo-1543076447-215ad9ba6923'),
+      rating: 4.7,
+      reviewsCount: 142,
+      features: ['دينم فاتح', 'ياقة شيربا', 'قصة كلاسيك'],
+    },
+    {
+      id: 'kadr-10',
+      name: 'محفظة جلد طبيعي — بني',
+      price: 590,
+      category: 'إكسسوارات',
+      description: 'محفظة جلد طبيعي — 8 خانات بطاقات بخياطة يدوية، تتحسن مع الاستخدام.',
+      imageUrl: U('photo-1627123424574-724758594e93'),
+      rating: 4.8,
+      reviewsCount: 205,
+      features: ['جلد طبيعي', '8 خانات بطاقات', 'خياطة يدوية'],
+    },
+  ],
+  'sabk': [
+    {
+      id: 'sabk-1',
+      name: 'شنطة سَبْك كابينة 55 — فضي سائل',
+      price: 6450,
+      category: 'كابينة 55 سم',
+      description: 'شنطة سَبْك كابينة 55 — فضي سائل — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — real silver grooved aluminum hardshell cabin case (Wikimedia Commons, Rimowa Topas series). Small logo plate NOT readable at 4x zoom. NOTE: it IS a Rimowa Topas by design — true per-finish photos still need client shots.
+      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg',
+      rating: 4.9,
+      reviewsCount: 512,
+      badge: 'الأكثر طلباً',
+      features: ['ألمنيوم 6061', '55 سم', 'قفل TSA'],
+    },
+    {
+      id: 'sabk-2',
+      name: 'شنطة سَبْك كابينة 55 — أسود مدخّن',
+      price: 6450,
+      category: 'كابينة 55 سم',
+      description: 'شنطة سَبْك كابينة 55 — أسود مدخّن — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same silver aluminum hardshell case lying down, telescopic handle + TSA locks (Wikimedia Commons, Rimowa Topas series). WRONG-COLOR compromise: the photo shows a SILVER case, not black — real suitcase beats the plane-landing stand-in, but a true black-finish photo still needs a client shot.
+      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg',
+      rating: 4.9,
+      reviewsCount: 438,
+      features: ['ألمنيوم 6061', '55 سم', 'قفل TSA'],
+    },
+    {
+      id: 'sabk-3',
+      name: 'شنطة سَبْك كابينة 55 — تيتانيوم',
+      price: 6450,
+      category: 'كابينة 55 سم',
+      description: 'شنطة سَبْك كابينة 55 — تيتانيوم — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same silver aluminum hardshell case, back view, NO logo visible at all (Wikimedia Commons, Rimowa Topas series). Same-case-different-angle compromise: titanium is darker grey — true titanium photo still needs a client shot.
+      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg',
+      rating: 4.8,
+      reviewsCount: 391,
+      features: ['ألمنيوم 6061', '55 سم', 'قفل TSA'],
+    },
+    {
+      id: 'sabk-4',
+      name: 'شنطة ظهر سفر قماش — كحلي',
+      price: 1450,
+      category: 'إكسسوارات سفر',
+      description: 'شنطة ظهر سفر قماش — كحلي — جيب أمامي بسوستة وحزام علوي، رفيق الكابينة في الرحلات القصيرة.',
+      imageUrl: U('photo-1553062407-98eeb64c6a62'),
+      rating: 4.7,
+      reviewsCount: 204,
+      features: ['قماش متين', 'جيب أمامي', 'خفيفة'],
+    },
+    {
+      id: 'sabk-5',
+      name: 'شنطة كروس جلد — وردي',
+      price: 1150,
+      category: 'إكسسوارات سفر',
+      description: 'شنطة كروس جلد — وردي — حزام سلسلة قابل للتعديل، للجواز والموبايل والمحفظة أثناء السفر.',
+      imageUrl: U('photo-1566150905458-1bf1fc113f0d'),
+      rating: 4.7,
+      reviewsCount: 167,
+      features: ['جلد', 'حزام سلسلة', 'خفيفة'],
+    },
+    {
+      id: 'sabk-6',
+      name: 'شنطة أدوات تجميل جلد كلاسيك',
+      price: 980,
+      category: 'إكسسوارات سفر',
+      description: 'شنطة أدوات تجميل جلد كلاسيك — جيوب منظمة للفرش والزجاجات، تكمل طقم سَبْك داخل الشنطة.',
+      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Suitcase_BW_2025-08-17_14-54-11.jpg/960px-Suitcase_BW_2025-08-17_14-54-11.jpg',
+      rating: 4.6,
+      reviewsCount: 98,
+      features: ['جلد', 'جيوب منظمة', 'كلاسيك'],
+    },
+  ],
+  // Fariq (Batch 16, 2026-12-10): 8 EXPLICIT products. The
+  // 'electronics' niche (TEMPLATE_NICHES_MAP) tops the catalog up to
+  // 20 with the electronics pool. BUNDLE MATH: Ultra Pro 3,490 +
+  // strap 300 + fast charger 280 = list 4,070 -> bundle 3,790, save
+  // 280; prepaid −5% -> 3,600 (round-half-down via prepaidPrice()).
+  // Photo notes (fix pass 2026-12-10, HEAD 200 + viewed first-hand):
+  // fariq-1 FIXED 2026-12-10: black smartwatch, analog-hands face,
+  // no app grid, no logo (case shape still Apple-like to a trained
+  // eye); fariq-2 black smartwatch, screen off, white bg
+  // (no logo); fariq-5 neon-lit white earbuds in case (no logo);
+  // fariq-6 black fitness band (no brand); fariq-7 FIXED 2026-12-10:
+  // top-cropped, iPhone corner + AirPod out of frame; fariq-8 white wired
+  // earphones (no logo). WEAK: fariq-3 strap photo shows TWO white
+  // smartwatches (straps prominent, but whole watches in frame — no
+  // strap-only shot exists on Unsplash); fariq-4 charger is a desk
+  // scene (hand holding a white charger brick, no logo) not a
+  // product-only shot. Both need Pexels/product renders. Preview
+  // image (rain wrist, man's wrist, no logo) is NOT a product image.
+  'fariq': [
+    {
+      id: 'fariq-1',
+      name: 'ساعة فارق ألترا برو',
+      price: 3490,
+      category: 'ساعات ذكية',
+      description: 'ساعة فارق ألترا برو — بطارية 14 يوم، سطوع 2000 شمعة، مقاومة ماء 10 ATM، شاشة 2.0 بوصة AMOLED، شحن كامل في 45 دقيقة، ضمان سنتين.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — black smartwatch on white bg with SIMPLE analog-hands face (fiery wallpaper), no app grid, no logo. NOTE: case shape + digital crown still read as an Apple Watch to a trained eye; also in POOL_ELECTRONICS + 3 other templates' explicit products (dedupe by imageUrl keeps 20/20 distinct).
+      imageUrl: U('photo-1546868871-7041f2a55e12'),
+      rating: 4.9,
+      reviewsCount: 512,
+      badge: 'الفائز 3 — 1',
+      features: ['بطارية 14 يوم', 'سطوع 2000 شمعة', 'مقاومة 10 ATM'],
+    },
+    {
+      id: 'fariq-2',
+      name: 'ساعة فارق لايت 2',
+      price: 2190,
+      category: 'ساعات ذكية',
+      description: 'ساعة فارق لايت 2 — أخف ساعة في المواجهة (32 جم فقط)، بطارية 7 أيام، سطوع 1000 شمعة، مقاومة ماء 5 ATM، شاشة 1.7 بوصة AMOLED.',
+      imageUrl: U('photo-1617043786394-f977fa12eddf'),
+      rating: 4.8,
+      reviewsCount: 438,
+      badge: 'الأخف وزناً',
+      features: ['وزن 32 جم', 'بطارية 7 أيام', 'سطوع 1000 شمعة'],
+    },
+    {
+      id: 'fariq-3',
+      name: 'سوار سيليكون رياضي — أبيض',
+      price: 300,
+      category: 'شواحن وإكسسوارات',
+      description: 'سوار سيليكون رياضي — أبيض — سيليكون طبي مريح، مقاس موحد، متوافق مع ساعة فارق ألترا برو ولايت 2.',
+      imageUrl: U('photo-1523275335684-37898b6baf30'),
+      rating: 4.7,
+      reviewsCount: 189,
+      features: ['سيليكون طبي', 'مقاس موحد', 'متوافق مع ألترا برو ولايت 2'],
+    },
+    {
+      id: 'fariq-4',
+      name: 'شاحن سريع 20W — USB-C',
+      price: 280,
+      category: 'شواحن وإكسسوارات',
+      description: 'شاحن سريع 20W — USB-C — يشحن ألترا برو بالكامل في 45 دقيقة، كابل USB-C مرفق، حماية من الحرارة والجهد الزائد.',
+      imageUrl: U('photo-1600490722773-35753aea6332'),
+      rating: 4.8,
+      reviewsCount: 264,
+      features: ['شحن سريع 20W', 'كابل USB-C', 'شحن كامل في 45 دقيقة'],
+    },
+    {
+      id: 'fariq-5',
+      name: 'سماعات فارق بودز برو',
+      price: 1490,
+      category: 'سماعات',
+      description: 'سماعات فارق بودز برو — عزل ضوضاء، بلوتوث 5.3، علبة شحن، صوت نقي وباس عميق، بطارية حتى 24 ساعة مع العلبة.',
+      imageUrl: U('photo-1610438235354-a6ae5528385c'),
+      rating: 4.9,
+      reviewsCount: 356,
+      badge: 'الأكثر طلباً',
+      features: ['عزل ضوضاء', 'بلوتوث 5.3', 'علبة شحن'],
+    },
+    {
+      id: 'fariq-6',
+      name: 'سوار فارق الرياضي — تتبع لياقة',
+      price: 690,
+      category: 'ساعات ذكية',
+      description: 'سوار فارق الرياضي — تتبع لياقة — تتبع نبض وخطوات ونوم، بطارية 10 أيام، شاشة لمس، مقاومة ماء.',
+      imageUrl: U('photo-1575311373937-040b8e1fd5b6'),
+      rating: 4.7,
+      reviewsCount: 203,
+      features: ['تتبع نبض وخطوات', 'بطارية 10 أيام', 'شاشة لمس'],
+    },
+    {
+      id: 'fariq-7',
+      name: 'قاعدة شحن مغناطيسية',
+      price: 390,
+      category: 'شواحن وإكسسوارات',
+      description: 'قاعدة شحن مغناطيسية — ألمنيوم — تثبيت مغناطيسي للساعة أثناء الشحن، قاعدة ألمنيوم ثابتة على المكتب، متوافقة مع ألترا برو ولايت 2.',
+      // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same photo as mihwar-5, TOP-CROPPED (h=690, crop=top) so the iPhone Pro corner + AirPod at the bottom are out of frame; puck fully visible, no Apple devices.
+      imageUrl: 'https://images.unsplash.com/photo-1615526675159-e248c3021d3f?w=600&h=690&fit=crop&crop=top&auto=format&q=80',
+      rating: 4.8,
+      reviewsCount: 147,
+      features: ['شحن مغناطيسي', 'قاعدة ألمنيوم', 'متوافقة مع ألترا برو ولايت 2'],
+    },
+    {
+      id: 'fariq-8',
+      name: 'سماعات سلكية فارق',
+      price: 250,
+      category: 'سماعات',
+      description: 'سماعات سلكية فارق — مايك مدمج، جاك 3.5مم، صوت نقي، سلك متين بطول 1.2 متر.',
+      imageUrl: U('photo-1608156639585-b3a032ef9689'),
+      rating: 4.6,
+      reviewsCount: 176,
+      features: ['مايك مدمج', 'جاك 3.5مم', 'صوت نقي'],
+    },
+  ],
+  // Riwaq (Batch 16, 2026-12-10): 12 EXPLICIT products across the 4
+  // ribbons (lighting 4 / ceramics 3 / textiles 3 / art 2). The
+  // 'furniture' niche tops the catalog up to 20 with the furniture
+  // pool (first 8 non-duplicate entries). BUNDLE MATH: LUNA 01 single
+  // 2,450; pair list 2 × 2,450 = 4,900 → pair 4,450, save 450;
+  // prepaid −5% → single 2,327, pair 4,227 (round-half-down).
+  'riwaq': [
+    {
+      id: 'riwaq-1',
+      name: 'مصباح طاولة LUNA 01 — رخام وبرونز',
+      price: 2450,
+      category: 'إضاءة',
+      description: 'مصباح طاولة LUNA 01 — رخام وبرونز — ضوء دافئ معماري بقاعدة رخامية ولمسة برونزية، قطعة افتتاح تشكيلة رِواق.',
+      imageUrl: U('photo-1625479968313-7ed87d36e11d'),
+      rating: 4.9,
+      reviewsCount: 214,
+      badge: 'قطعة الافتتاح',
+      features: ['رخام طبيعي', 'برونز', 'ضوء دافئ'],
+    },
+    {
+      id: 'riwaq-2',
+      name: 'نجفة معلقة قبة بيضاء',
+      price: 1150,
+      category: 'إضاءة',
+      description: 'نجفة معلقة قبة بيضاء — معدن مطفي بإضاءة مركزة ناعمة، مثالية فوق طاولة السفرة أو ركن القراءة.',
+      imageUrl: U('photo-1513506003901-1e6a229e2d15'),
+      rating: 4.8,
+      reviewsCount: 167,
+      features: ['قبة معدنية', 'إضاءة مركزة', 'تعليق قابل للتعديل'],
+    },
+    {
+      id: 'riwaq-3',
+      name: 'مصباح أرضي قوس كروم',
+      price: 3850,
+      category: 'إضاءة',
+      description: 'مصباح أرضي قوس كروم — ذراع منحنية بقبة معدنية مصقولة تتدلى فوق الكنبة أو طاولة الطعام بإضاءة مسرحية.',
+      imageUrl: U('photo-1519710164239-da123dc03ef4'),
+      rating: 4.9,
+      reviewsCount: 143,
+      features: ['ذراع قوسية', 'قبة كروم', 'قاعدة ثابتة'],
+    },
+    {
+      id: 'riwaq-4',
+      name: 'مصباح طاولة خشبي ثلاثي الأرجل',
+      price: 1450,
+      category: 'إضاءة',
+      description: 'مصباح طاولة خشبي ثلاثي الأرجل — قاعدة خشب طبيعي وغطاء قماشي يمنح ضوءاً دافئاً هادئاً لغرف النوم والمكاتب.',
+      imageUrl: U('photo-1517991104123-1d56a6e81ed9'),
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['خشب طبيعي', 'غطاء قماشي', 'ضوء دافئ'],
+    },
+    {
+      id: 'riwaq-5',
+      name: 'طقم أكواب سيراميك مرقّط — 5 قطع',
+      price: 650,
+      category: 'سيراميك',
+      description: 'طقم أكواب سيراميك مرقّط — 5 قطع — طين حجري بلون رملي مرقّط وقاعدة طينية دافئة، صناعة يدوية.',
+      imageUrl: U('photo-1610701596007-11502861dcfa'),
+      rating: 4.8,
+      reviewsCount: 176,
+      features: ['طين حجري', 'صناعة يدوية', '5 قطع'],
+    },
+    {
+      id: 'riwaq-6',
+      name: 'طقم أطباق وسلطانيات سيراميك',
+      price: 890,
+      category: 'سيراميك',
+      description: 'طقم أطباق وسلطانيات سيراميك — أزرق رمادي وأسود مطفي على خشب، أطباق مسطحة وسلطانيات عميقة لتقديم يومي أنيق.',
+      imageUrl: U('photo-1578749556568-bc2c40e68b61'),
+      rating: 4.8,
+      reviewsCount: 154,
+      features: ['أزرق رمادي', 'تشطيب مطفي', 'آمن لغسالة الأطباق'],
+    },
+    {
+      id: 'riwaq-7',
+      name: 'مزهرية سيراميك رمادية — 3 قطع',
+      price: 1250,
+      category: 'سيراميك',
+      description: 'مزهرية سيراميك رمادية — 3 قطع — قوارير حجرية رمادية بأحجام متدرجة لزهور مجففة أو أغصان، طابع معماري هادئ.',
+      imageUrl: U('photo-1565193566173-7a0ee3dbe261'),
+      rating: 4.9,
+      reviewsCount: 121,
+      features: ['3 أحجام متدرجة', 'طين حجري', 'زهور مجففة'],
+    },
+    {
+      id: 'riwaq-8',
+      name: 'سجادة كليم منسوجة يدوياً',
+      price: 4200,
+      category: 'منسوجات',
+      description: 'سجادة كليم منسوجة يدوياً — نقوش هندسية بأحمر ترابي وبيج على أرضية خشبية، نسج مسطح متين بخيوط طبيعية.',
+      imageUrl: U('photo-1603913996638-c01100417b4a'),
+      rating: 4.9,
+      reviewsCount: 187,
+      features: ['نسج يدوي', 'خيوط طبيعية', 'نقوش هندسية'],
+    },
+    {
+      id: 'riwaq-9',
+      name: 'سجادة شرقي مطوية — ذهبي وبيج',
+      price: 3800,
+      category: 'منسوجات',
+      description: 'سجادة شرقي مطوية — ذهبي وبيج — زخارف شرقية كلاسيكية بخيوط ذهبية وشراريب قطنية، تليق بالصالونات والمجالس.',
+      imageUrl: U('photo-1600166898405-da9535204843'),
+      rating: 4.8,
+      reviewsCount: 132,
+      features: ['زخارف شرقية', 'شراريب قطنية', 'خيوط ذهبية'],
+    },
+    {
+      id: 'riwaq-10',
+      name: 'وسادة قطن بيضاء',
+      price: 450,
+      category: 'منسوجات',
+      description: 'وسادة قطن بيضاء — حشوة قطنية ناعمة بغلاف قطن 100%، نوم مريح بملمس طبيعي وتهوية جيدة.',
+      imageUrl: U('photo-1584100936595-c0654b55a2e2'),
+      rating: 4.7,
+      reviewsCount: 243,
+      features: ['قطن 100%', 'حشوة ناعمة', 'قابلة للغسل'],
+    },
+    {
+      id: 'riwaq-11',
+      name: 'لوحة تجريدية زيتية — أصفر وأحمر',
+      price: 2200,
+      category: 'فن',
+      description: 'لوحة تجريدية زيتية — أصفر وأحمر — ضربات فرشاة جريئة بألوان نارية وفيروزية، قطعة محورية لجدار المعيشة.',
+      imageUrl: U('photo-1541961017774-22349e4a1262'),
+      rating: 4.8,
+      reviewsCount: 89,
+      features: ['زيت على قماش', 'ألوان نارية', 'قطعة محورية'],
+    },
+    {
+      id: 'riwaq-12',
+      name: 'لوحة طبيعة صامتة كلاسيكية — زهور',
+      price: 2900,
+      category: 'فن',
+      description: 'لوحة طبيعة صامتة كلاسيكية — زهور — باقة ورد بألوان غنية على خلفية داكنة بروح الأساتذة الهولنديين، طباعة فنية فاخرة.',
+      imageUrl: U('photo-1579783902614-a3fb3927b6a5'),
+      rating: 4.9,
+      reviewsCount: 76,
+      features: ['طباعة فنية فاخرة', 'ألوان غنية', 'إطار خشبي'],
+    },
+  ],
+  // Sarh (Batch 16, 2026-12-10): 8 EXPLICIT products. The 'home-kitchen'
+  // niche (NICHE_OVERRIDES — see storeCategories.tsx) tops the catalog up
+  // to 20 with the home-kitchen pool. BUNDLE MATH: machine 18,900;
+  // grinder 3,400 + tamper set 1,400 = 4,800; kit list 23,700 → kit
+  // 22,500, save 1,200; prepaid kit → 21,375, save 1,125; prepaid
+  // machine → 17,955. Photo notes (fix pass 2026-12-10, HEAD 200 +
+  // viewed first-hand): sarh-1 chrome lever machine with cups on top
+  // (Tim Schmidbauer); sarh-2 cream vintage lever machine with steam
+  // and wooden knobs (Raymond Petrik); sarh-4 electric grinder dosing
+  // into a wooden portafilter on a scale (tiny illegible mark on the
+  // scale, unreadable at card size); sarh-5 portafilters + beans +
+  // grounds + latte on wooden boards; sarh-6 eight cups on a wooden
+  // stool, top-down; sarh-7 burlap sack of roasted beans; sarh-8
+  // french press. WEAK / UNFILLED: no per-finish machine photos exist
+  // on Unsplash — sarh-1 is chrome (not green), sarh-2 is cream/beige
+  // (closest to marble white), sarh-3 is a dark chrome commercial
+  // machine side-shot with red mugs and a dark out-of-focus blur over
+  // the right ~40% of the frame (not a matte-black home machine);
+  // sarh-5 shows portafilters, no tamper is visible in frame.
+  // REJECTED during research: Breville machine (legible "Breville"
+  // script logo on the panel), café display shelf (multiple branded
+  // machines + spec cards), dual-group machine with a visible barista
+  // in the background, espresso pour with a large crest logo on the
+  // machine, branded coffee bag ("earlybird"), hands holding cups.
+  // POOL WARNING (pre-existing, not mine to fix — do not touch
+  // productPools.ts): the home-kitchen pool's "ماكينة قهوة" entry
+  // (photo-1565452344518-47faca79dc69) is a vintage BRAUN drip maker
+  // with a legible BRAUN logo — it will appear as a top-up product
+  // in this template's catalog. Needs Kareem's call (pool edit would
+  // change other templates too).
+  'sarh': [
+    {
+      id: 'sarh-1',
+      name: 'ماكينة إسبريسو SARH M1 — أخضر ملكي',
+      price: 18900,
+      category: 'ماكينات الإسبريسو',
+      description: 'ماكينة إسبريسو SARH M1 — أخضر ملكي — مونو ليث فاخر بضغط 9 بار PID وغلايتين مزدوجتين وضمان 5 سنوات.',
+      imageUrl: U('photo-1792332778521-b505227c36bc'),
+      rating: 4.9,
+      reviewsCount: 214,
+      badge: 'الأكثر طلباً',
+      features: ['9 بار PID', 'غلايتان مزدوجتان', 'ضمان 5 سنوات'],
+    },
+    {
+      id: 'sarh-2',
+      name: 'ماكينة إسبريسو SARH M1 — أبيض رخامي',
+      price: 18900,
+      category: 'ماكينات الإسبريسو',
+      description: 'ماكينة إسبريسو SARH M1 — أبيض رخامي — مونو ليث فاخر بضغط 9 بار PID وغلايتين مزدوجتين وضمان 5 سنوات.',
+      imageUrl: U('photo-1787833149488-4b58a63f4923'),
+      rating: 4.9,
+      reviewsCount: 167,
+      features: ['9 بار PID', 'غلايتان مزدوجتان', 'ضمان 5 سنوات'],
+    },
+    {
+      id: 'sarh-3',
+      name: 'ماكينة إسبريسو SARH M1 — أسود مطفي',
+      price: 18900,
+      category: 'ماكينات الإسبريسو',
+      description: 'ماكينة إسبريسو SARH M1 — أسود مطفي — مونو ليث فاخر بضغط 9 بار PID وغلايتين مزدوجتين وضمان 5 سنوات.',
+      imageUrl: U('photo-1628324193580-47c0d6be6694'),
+      rating: 4.8,
+      reviewsCount: 132,
+      features: ['9 بار PID', 'غلايتان مزدوجتان', 'ضمان 5 سنوات'],
+    },
+    {
+      id: 'sarh-4',
+      name: 'مطحنة SARH الاحترافية',
+      price: 3400,
+      category: 'مطاحن وتامبر',
+      description: 'مطحنة SARH الاحترافية — طحن متدرج ناعم للإسبريسو مع جرعة دقيقة 18غ وشفرات ستيل.',
+      imageUrl: U('photo-1790884528518-dbce2c52f491'),
+      rating: 4.8,
+      reviewsCount: 189,
+      features: ['طحن متدرج', 'جرعة 18غ', 'شفرات ستيل'],
+    },
+    {
+      id: 'sarh-5',
+      name: 'طقم بورتافلتر وتامبر SARH',
+      price: 1400,
+      category: 'مطاحن وتامبر',
+      description: 'طقم بورتافلتر وتامبر SARH — بورتافلتر بمقبض خشبي مع تامبر ستيل ثقيل لضغطة متساوية كل مرة.',
+      imageUrl: U('photo-1497935586351-b67a49e012bf'),
+      rating: 4.9,
+      reviewsCount: 156,
+      features: ['مقبض خشبي', 'تامبر ستيل', 'ضغطة متساوية'],
+    },
+    {
+      id: 'sarh-6',
+      name: 'طقم أكواب إسبريسو SARH — 4 قطع',
+      price: 890,
+      category: 'أكواب',
+      description: 'طقم أكواب إسبريسو SARH — 4 قطع — سيراميك أبيض يحتفظ بالحرارة مع صحون مطابقة.',
+      imageUrl: U('photo-1498804103079-a6351b050096'),
+      rating: 4.8,
+      reviewsCount: 203,
+      features: ['4 قطع', 'سيراميك', 'يحتفظ بالحرارة'],
+    },
+    {
+      id: 'sarh-7',
+      name: 'بن إسبريسو SARH — تحميص متوسط 250غ',
+      price: 320,
+      category: 'بن وأدوات تحضير',
+      description: 'بن إسبريسو SARH — تحميص متوسط 250غ — حبوب عربية مختارة بطعم متوازن مع كريما غنية.',
+      imageUrl: U('photo-1524350876685-274059332603'),
+      rating: 4.9,
+      reviewsCount: 341,
+      features: ['تحميص متوسط', '250غ', 'حبوب عربية'],
+    },
+    {
+      id: 'sarh-8',
+      name: 'فرنش برس SARH — زجاج 600مل',
+      price: 750,
+      category: 'بن وأدوات تحضير',
+      description: 'فرنش برس SARH — زجاج 600مل — تحضير غني بالزيوت مع فلتر ستيل دقيق ومقبض مريح.',
+      imageUrl: U('photo-1519082274554-1ca37fb8abb7'),
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['600مل', 'زجاج حراري', 'فلتر ستيل'],
+    },
+  ],
 };
 
 export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
@@ -13330,7 +15629,41 @@ export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['
   // IS a valid niche value and maps to the food pool via
   // LEGACY_TO_STORE, which tops the 5 explicit products up to 20.
   'rashfa': 'coffee',
-
+  // Nada (Batch 15, 2026-12-10): skincare → beauty pool.
+  'nada': 'skincare',
+  // Hal (Batch 15, 2026-12-10): NICHE_OVERRIDES pins 'hal' to
+  // 'home-kitchen'; the map value here is a label only.
+  'hal': 'home-kitchen',
+  // Naseej (Batch 15, 2026-12-10): fashion pool.
+  'naseej': 'fashion',
+  // Chroma (Batch 15, 2026-12-10): electronics pool.
+  'chroma': 'electronics',
+  // Ard (Batch 15, 2026-12-10): furniture pool.
+  'ard': 'furniture',
+  // Numo (Batch 15, 2026-12-10): 'kids' maps to the toys pool.
+  'numo': 'kids',
+  // VoltLab (Batch 15, 2026-12-10): NICHE_OVERRIDES pins 'voltlab'
+  // to 'fitness'; the map value here is a label only.
+  'voltlab': 'fitness',
+  // Mihwar (Batch 16, 2026-12-10): electronics pool tops the 9 explicit
+  // products up to 20.
+  'mihwar': 'electronics',
+  // Nasaq (Batch 16, 2026-12-10): fashion pool.
+  'nasaq': 'fashion',
+  // Kadr (Batch 16, 2026-12-10): fashion pool.
+  'kadr': 'fashion',
+  // Sabk (Batch 16, 2026-12-10): 'shoes' IS a valid niche value
+  // and maps to POOL_SHOES via LEGACY_TO_STORE. FLAG: the pool has
+  // no luggage — the 14 top-up products are sneakers (19) + 1
+  // leather handbag, not luggage. No luggage pool exists.
+  'sabk': 'shoes',
+  // Fariq (Batch 16, 2026-12-10): electronics pool tops the 8 explicit
+  // products up to 20.
+  'fariq': 'electronics',
+  // Riwaq (Batch 16, 2026-12-10): homeware -> furniture pool.
+  'riwaq': 'furniture',
+  // Sarh (Batch 16, 2026-12-10): home-kitchen pool via NICHE_OVERRIDES (k).
+  'sarh': 'home-kitchen',
 };
 
 export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
@@ -13524,7 +15857,38 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   // food products carry NICHE_LABEL['coffee'] = 'قهوة' and appear
   // as extra shelf products under الكل.
   'rashfa': ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'سناكس'],
-
+  // Nada (Batch 15, 2026-12-10): ritual filters.
+  'nada': ['الكل', 'روتين الصباح', 'روتين المساء', 'أدوات العناية'],
+  // Hal (Batch 15, 2026-12-10): gadget filters.
+  'hal': ['الكل', 'فرش التنظيف', 'أجهزة التنظيف', 'أدوات المطبخ', 'تنظيم المطبخ'],
+  // Naseej (Batch 15, 2026-12-10): garment filters.
+  'naseej': ['الكل', 'عبايات كريب', 'كافتانات حرير', 'قطع خروج'],
+  // Chroma (Batch 15, 2026-12-10): tech filters.
+  'chroma': ['الكل', 'سماعات', 'ساعات ذكية', 'شواحن وكفرات'],
+  // Ard (Batch 15, 2026-12-10): room filters.
+  'ard': ['الكل', 'الليفنج', 'غرفة النوم', 'السفرة', 'السجاد والإضاءة'],
+  // Numo (Batch 15, 2026-12-10): stage filters.
+  'numo': ['الكل', 'بوكس المرحلة', '0–6 شهور', '1–3 سنوات', '3–5 سنوات', '5–7 سنوات'],
+  // VoltLab (Batch 15, 2026-12-10): goal filters.
+  'voltlab': ['الكل', 'تضخيم عضلي', 'تنشيف وحرق', 'تمرين منزلي'],
+  // Mihwar (Batch 16, 2026-12-10): Bento tile filters.
+  'mihwar': ['الكل', 'ساعات', 'صوتيات', 'شنط', 'شواحن ومكتب', 'إكسسوارات يومية'],
+  // Nasaq (Batch 16, 2026-12-10): winter-section filters.
+  'nasaq': ['الكل', 'معاطف شتوية', 'جواكت', 'سويترات', 'شنط جلد', 'أحذية شتوية', 'إكسسوارات شتوية'],
+  // Kadr (Batch 16, 2026-12-10): archive filters.
+  'kadr': ['الكل', 'جاكيتات جلد', 'دينم ياباني', 'تريكو وشتوي', 'إكسسوارات'],
+  // Sabk (Batch 16, 2026-12-10): cabin finishes + travel accessories.
+  // The 14 pool top-up sneakers carry NICHE_LABEL['shoes'] =
+  // 'أحذية وشنط' and appear as extra grid products under الكل.
+  'sabk': ['الكل', 'كابينة 55 سم', 'إكسسوارات سفر'],
+  // Fariq (Batch 16, 2026-12-10): duel filters. The 12 pool top-up
+  // electronics products carry NICHE_LABEL['electronics'] and appear
+  // as extra products under الكل.
+  'fariq': ['الكل', 'ساعات ذكية', 'سماعات', 'شواحن وإكسسوارات'],
+  // Riwaq (Batch 16, 2026-12-10): the 4 ribbon filters.
+  'riwaq': ['الكل', 'إضاءة', 'سيراميك', 'منسوجات', 'فن'],
+  // Sarh (Batch 16, 2026-12-10): configurator filters.
+  'sarh': ['الكل', 'ماكينات الإسبريسو', 'مطاحن وتامبر', 'أكواب', 'بن وأدوات تحضير'],
 };
 
 // Defensive fallback: if a template ever lacks its own products, build

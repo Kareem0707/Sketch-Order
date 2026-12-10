@@ -201,7 +201,21 @@ export type TemplateId =
   | 'port'                 // Port — Studio OS Gaming Store (original, PORT OS)
   | 'meter'                // Meter — Light Studio OS Streetwear (original, STORE OS)
   | 'safo'                 // Safo — Skincare Spatial Canvas (original, SAFO)
-  | 'rashfa';              // Rashfa — Coffee & Matcha Dispenser (original, RASHFA)
+  | 'rashfa'              // Rashfa — Coffee & Matcha Dispenser (original, RASHFA)
+  | 'nada'                // Nada — Botanical Skincare Diagnostic Concierge (original, نَدى)
+  | 'hal'                 // Hal — Smart Home/Kitchen Gadgets Live Proof Stage (original, حَل)
+  | 'naseej'              // Naseej — Luxury Modest Abayas & Kaftans Runway (original, نَسِيج)
+  | 'chroma'              // Chroma — Youth Tech Accessories 3D Card Deck (original, كروما)
+  | 'ard'                 // Ard — Furniture Architectural Lookbook (original, أَرْض)
+  | 'numo'                // Numo — Kids Montessori Milestone Track (original, نُمو)
+  | 'voltlab'             // VoltLab — Sports Supplements Performance HUD (original, فُولت); 'Volt' taken by electronics, 'Volta' by old sneakers
+  | 'mihwar'               // Mihwar — Daily Essentials Morphing Bento Grid (original, مِحور)
+  | 'nasaq'                // Nasaq — Editorial Broadsheet Men's Winter Fashion (original, نَسَق)
+  | 'kadr'                 // Kadr — Men's Fashion Film Archive (original, كَادر)
+  | 'sabk'                 // Sabk — Aluminum Luggage Feature Chapters (original, سَبْك)
+  | 'fariq'                // Fariq — Smartwatch VS Duel Store (original, فَارق)
+  | 'riwaq'                // Riwaq — Kinetic Architectural Ribbons Homeware (original, رِواق)
+  | 'sarh'                 // Sarh — Luxury Espresso Machine Monolith Configurator (original, صَرْح)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

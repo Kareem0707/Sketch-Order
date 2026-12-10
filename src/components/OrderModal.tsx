@@ -505,7 +505,7 @@ ${t('order.145')} (${generatedOrderId}):
 - ${t('order.148')}: ${formData.storeName}
 - ${t('order.149')}: ${effectiveStoreType}
 - ${t('order.150')}: ${formData.governorate}${domainPart}${templatePart}
-- ${t('order.151')}: ${formData.paymentMethod}${receiptPart}
+- ${t('order.151')}: ${selectedPaymentMethod === 'vodafone_cash' ? t('studio.002') : t('order.032')}${receiptPart}
 - ${t('order.152')}: ${formData.whatsapp}
 - ${t('order.153')}: ${formData.notes || t('order.154')}
 

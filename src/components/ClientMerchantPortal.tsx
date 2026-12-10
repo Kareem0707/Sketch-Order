@@ -61,9 +61,7 @@ import {
   loadTenantStoresByOwnerEmail,
   loadTenantOrders as loadTenantOrdersFromDb,
   saveTenantStore,
-  submitTenantOrder,
   updateTenantOrderStatus,
-  saveTenantOrdersLocal,
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
 
@@ -996,53 +994,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     checkDomainLiveDns(clean, t).then((res) => setLiveDnsResult(res));
   };
 
- // Simulate a new customer order for instant testing
- const handleSimulateNewCustomerOrder = async () => {
- if (!activeSubdomain || !currentStore) return;
- playCashSound();
- const randomProduct = currentStore.storeConfig.products[0];
- const newOrd: TenantCustomerOrder = {
- id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
- tenantSubdomain: activeSubdomain,
- createdAt: t('portal.018'),
- customerName: t('portal.019'),
- customerPhone: '01066778899',
- customerGovernorate: t('portal.020'),
- customerAddress: t('portal.021'),
- items: [
- {
- ...randomProduct,
- quantity: 1,
- selectedSize: randomProduct.sizes ? randomProduct.sizes[0] : '42',
- },
- ],
- totalAmount: randomProduct.price + 50,
- paymentMethod: 'cash_on_delivery',
- status: 'new',
- notes: t('portal.022'),
- };
-
- const updated = [newOrd, ...orders];
- setOrders(updated);
-
- // Update store sales
- const updatedStore = {
- ...currentStore,
- salesTotal: currentStore.salesTotal + newOrd.totalAmount,
- ordersCount: currentStore.ordersCount + 1,
- };
- setCurrentStore(updatedStore);
- const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- if (isSupabaseConfigured) {
- await submitTenantOrder(newOrd, currentStore);
- void persistStores(updatedStores);
- } else {
- saveTenantOrdersLocal(activeSubdomain, updated);
- setAllStores(updatedStores);
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
- }
- };
-
  // ==========================================================
  // VIEW A: OWNER-ONLY GATE (sign-in / denied / choose store)
  // The dashboard below renders only when gate === 'open'.
@@ -1643,16 +1594,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  {/* Quick Actions per Tab */}
- {activeTab === 'orders' && (
- <button
- onClick={handleSimulateNewCustomerOrder}
- className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
- >
- <Plus className="w-4 h-4" />
- <span>{t('portal.103')}</span>
- </button>
- )}
-
  {activeTab === 'products' && (
  <button
  onClick={openAddProduct}
@@ -1675,10 +1616,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
  <h3 className="font-heading font-black text-lg">{t('portal.104')}</h3>
  <p className="text-xs opacity-70">{t('portal.105')}</p>
- <button
- onClick={handleSimulateNewCustomerOrder}
- className="px-4 py-2 rounded-xl bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white font-bold text-xs"
- >{t('portal.106')}</button>
  </div>
  ) : (
  <div className="grid grid-cols-1 gap-4">

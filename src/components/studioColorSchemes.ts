@@ -52,7 +52,21 @@ export type ColorSchemeId =
   | 'port'
   | 'meter'
   | 'safo'
-  | 'rashfa';
+  | 'rashfa'
+  | 'nada'
+  | 'hal'
+  | 'naseej'
+  | 'chroma'
+  | 'ard'
+  | 'numo'
+  | 'voltlab'
+  | 'mihwar'
+  | 'nasaq'
+  | 'kadr'
+  | 'sabk'
+  | 'fariq'
+  | 'riwaq'
+  | 'sarh';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -412,6 +426,160 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#FBF7F0',
     cardBg: '#F5EFE6',
     textColor: '#2B1810',
+  },
+  {
+    // Nada (Batch 15, 2026-12-10): botanical skincare diagnostic concierge.
+    id: 'nada',
+    name: 'نَدى',
+    hint: 'عناية بالبشرة — توت #6B1D3A على لؤلؤ وردي #FAF4F2 مع خوخي #F2A68D',
+    dark: false,
+    accent: '#6B1D3A',
+    bgPage: '#FAF4F2',
+    cardBg: '#FFFFFF',
+    textColor: '#241219',
+  },
+  {
+    // Hal (Batch 15, 2026-12-10): smart home/kitchen gadgets proof stage.
+    id: 'hal',
+    name: 'حَل',
+    hint: 'أجهزة منزلية — كوبالت #1647FF على سيراميك #EFECE6 مع نعناعي #00B87C',
+    dark: false,
+    accent: '#1647FF',
+    bgPage: '#EFECE6',
+    cardBg: '#FAF9F6',
+    textColor: '#16181D',
+  },
+  {
+    // Naseej (Batch 15, 2026-12-10): luxury modest abayas/kaftans runway.
+    id: 'naseej',
+    name: 'نَسِيج',
+    hint: 'عبايات فاخرة — زمردي ليلي #0E241F مع ذهبي صحراوي #C69766 وحرير رملي #E8DACB',
+    dark: true,
+    accent: '#C69766',
+    bgPage: '#0E241F',
+    cardBg: '#142E28',
+    textColor: '#F2EDE3',
+  },
+  {
+    // Chroma (Batch 15, 2026-12-10): youth tech accessories 3D card deck.
+    id: 'chroma',
+    name: 'كروما',
+    hint: 'إكسسوارات تقنية — بنفسجي #8B5CF6 وسماوي #00F0FF على أوبسيديان #0C0D12',
+    dark: true,
+    accent: '#8B5CF6',
+    bgPage: '#0C0D12',
+    cardBg: '#14161F',
+    textColor: '#F5F7FA',
+  },
+  {
+    // Ard (Batch 15, 2026-12-10): furniture architectural lookbook.
+    id: 'ard',
+    name: 'أَرْض',
+    hint: 'أثاث وديكور — طيني #B85233 على حجر جيري #F3EDE2 مع زيتوني عميق #2E3B2B',
+    dark: false,
+    accent: '#B85233',
+    bgPage: '#F3EDE2',
+    cardBg: '#FAF7F1',
+    textColor: '#19222B',
+  },
+  {
+    // Numo (Batch 15, 2026-12-10): kids Montessori milestone track.
+    id: 'numo',
+    name: 'نُمو',
+    hint: 'ألعاب أطفال — مرجاني #FF6B6B وزبدي #FFD166 وسماوي #4EA8DE على كريمي #FFFDF7',
+    dark: false,
+    accent: '#FF6B6B',
+    bgPage: '#FFFDF7',
+    cardBg: '#FFFFFF',
+    textColor: '#1C222D',
+  },
+  {
+    // VoltLab (Batch 15, 2026-12-10): sports supplements performance HUD.
+    id: 'voltlab',
+    name: 'فُولت',
+    hint: 'مكملات رياضية — فولت لايم #B4FF00 على كربون #111317',
+    dark: true,
+    accent: '#B4FF00',
+    bgPage: '#111317',
+    cardBg: '#171A21',
+    textColor: '#FFFFFF',
+  },
+  {
+    // Mihwar (Batch 16, 2026-12-10): daily essentials morphing Bento grid.
+    id: 'mihwar',
+    name: 'مِحور',
+    hint: 'أساسيات يومية — ذهبي تيتانيوم #D9A441 على جرافيت #101216',
+    dark: true,
+    accent: '#D9A441',
+    bgPage: '#101216',
+    cardBg: '#1A1D23',
+    textColor: '#F2F3F5',
+  },
+  {
+    // Nasaq (Batch 16, 2026-12-10): editorial broadsheet men's winter fashion.
+    id: 'nasaq',
+    name: 'نَسَق',
+    hint: 'جريدة شتوية — أحمر صحفي #9B1B1B على ورق جرائد #F7F3EB مع حبر #1C1A17',
+    dark: false,
+    accent: '#9B1B1B',
+    bgPage: '#F7F3EB',
+    cardBg: '#FFFFFF',
+    textColor: '#1C1A17',
+  },
+  {
+    // Kadr (Batch 16, 2026-12-10): men's fashion film archive — darkroom.
+    id: 'kadr',
+    name: 'كَادر',
+    hint: 'أرشيف أفلام — كهرماني #D9A441 على غرفة مظلمة #16130F مع ورق دافئ #F2EDE3',
+    dark: true,
+    accent: '#D9A441',
+    bgPage: '#16130F',
+    cardBg: '#221D16',
+    textColor: '#F2EDE3',
+  },
+  {
+    // Sabk (Batch 16, 2026-12-10): aluminum luggage flagship.
+    id: 'sabk',
+    name: 'سَبْك',
+    hint: 'شنط سفر — جرافيت #232A31 على ألمنيوم مصقول #ECEEF0 مع ستيل #5B7C99',
+    dark: false,
+    accent: '#232A31',
+    bgPage: '#ECEEF0',
+    cardBg: '#FFFFFF',
+    textColor: '#14161A',
+  },
+  {
+    // Fariq (Batch 16, 2026-12-10): smartwatch VS duel arena.
+    id: 'fariq',
+    name: 'فَارق',
+    hint: 'مواجهة ساعات ذكية — أزرق كهربائي #2E6BFF وكهرماني #F5A623 على أوبسيديان #0B0E12 مع فولت #FACC15',
+    dark: true,
+    accent: '#2E6BFF',
+    bgPage: '#0B0E12',
+    cardBg: '#171C25',
+    textColor: '#F2F5F9',
+  },
+  {
+    // Riwaq (Batch 16, 2026-12-10): kinetic architectural ribbons.
+    id: 'riwaq',
+    name: 'رِواق',
+    hint: 'أدوات منزلية — برونز #A67C37 على ورق دافئ #F4EEE3 مع حجري #E9DFC8',
+    dark: false,
+    accent: '#A67C37',
+    bgPage: '#F4EEE3',
+    cardBg: '#FFFDF8',
+    textColor: '#221C15',
+  },
+  {
+    // Sarh (Batch 16, 2026-12-10): luxury espresso monolith configurator.
+    id: 'sarh',
+    name: 'صَرْح',
+    hint: 'إسبريسو فاخر — أخضر ملكي #0E3B2E على رخام #F5F1E8 مع ذهبي #B08D2E',
+    dark: false,
+    accent: '#0E3B2E',
+    bgPage: '#F5F1E8',
+    cardBg: '#FFFFFF',
+    textColor: '#1C1A16',
   },
 ];
 

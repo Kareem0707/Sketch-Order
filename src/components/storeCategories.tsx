@@ -74,6 +74,7 @@ const NICHE_OVERRIDES: Partial<Record<TemplateId, StoreNicheId>> = {
   // Fitness (sports / gym wear)
   'protein-mart': 'fitness',
   'volt-sport': 'fitness',
+  'voltlab': 'fitness',
   'active-wear': 'fitness',
   // Automotive
   'detailed-car-care': 'automotive',
@@ -103,6 +104,9 @@ const NICHE_OVERRIDES: Partial<Record<TemplateId, StoreNicheId>> = {
   // Tools / home-kitchen
   'faucet-fixtures': 'tools',
   'bayti-living': 'home-kitchen',
+  'hal': 'home-kitchen',
+  'sabk': 'shoes',
+  'sarh': 'home-kitchen',
   // Toys & games
   'playzone-gaming': 'toys',
   // Fashion (kids' fashion is clothing, not toys)

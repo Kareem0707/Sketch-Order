@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
-// templateFeatures — SHARED storefront features for the 17 new templates
+// templateFeatures — SHARED storefront features for the 24 new templates
 // (frame, kaset, set, cero, mada, kode, volt, kicks, teko, athar, diya,
-// madar, nawah, port, meter, safo, rashfa). Built once, wired per
+// madar, nawah, port, meter, safo, rashfa, nada, hal, naseej, chroma,
+// ard, numo, voltlab). Built once, wired per
 // template — never duplicated per template.
 //
 // This file owns:
@@ -45,7 +46,21 @@ export type FeaturedTemplateId =
   | 'port'
   | 'meter'
   | 'safo'
-  | 'rashfa';
+  | 'rashfa'
+  | 'nada'
+  | 'hal'
+  | 'naseej'
+  | 'chroma'
+  | 'ard'
+  | 'numo'
+  | 'voltlab'
+  | 'mihwar'
+  | 'nasaq'
+  | 'kadr'
+  | 'sabk'
+  | 'fariq'
+  | 'riwaq'
+  | 'sarh';
 
 // ---------------------------------------------------------------------------
 // (a) Size calculator
@@ -626,6 +641,23 @@ export function qtyOptionTotal(unitPrice: number, option: QtyOption): number {
   else if (option.percent) total = Math.round(total * (1 - option.percent / 100));
   if (option.saveAmount) total -= option.saveAmount;
   return Math.max(0, total);
+}
+
+/**
+ * Prepaid (InstaPay / Vodafone Cash) price: pct% off, rounded HALF DOWN
+ * to whole EGP. The spec sheets' worked examples all round an exact
+ * .5 down (1,350→1,282, 6,850→6,507, 1,790→1,700, 1,390→1,320,
+ * 2,250→2,137) while .75 still rounds up (945→898) — plain round()
+ * breaks the five .5 cases and plain floor() breaks Nada. Integer
+ * math below is round-half-down for integer totals and integer pct,
+ * with no float error.
+ * Batch 15 (2026-12-10): every paradigm template offers −5% for
+ * prepaid; the receipt is sent via WhatsApp after confirmation and the
+ * choice is recorded in the order's discountNote (see Rashfa). The
+ * tenant order itself always records paymentMethod 'cash_on_delivery'.
+ */
+export function prepaidPrice(total: number, pct = 5): number {
+  return Math.floor((total * (100 - pct) + 49) / 100);
 }
 
 // ---------------------------------------------------------------------------
@@ -1906,6 +1938,1357 @@ export const SAFO_CONFIG: SafoConfig = {
 };
 
 // ---------------------------------------------------------------------------
+// Batch 15 (2026-12-10): Nada, Hal, Naseej, Chroma, Ard, Numo, VoltLab.
+//
+// PAYMENT (read before touching): every spec sheet in this batch carried
+// FAKE placeholder payment handles (per-brand handles and a fake
+// 0100-number). NONE of them appear anywhere in this
+// codebase. Prepaid checkout in all 7 components shows Kareem's REAL
+// numbers only — InstaPay 01116610361, Vodafone Cash 01090678070,
+// WhatsApp 201090678070 — via the shared prepaidPrice() helper above
+// (5% off) + discountNote on the tenant order. Do NOT "restore" a
+// per-brand payment handle: Rashfa shipped one
+// and it was replaced with the real InstaPay number in the same batch.
+//
+// PHOTOS: explicit product images live in studioData.ts. The
+// photo-research pass (2026-12-10, HEAD 200 + viewed) swapped in
+// verified photos where they exist (whey tub, creatine, dumbbells,
+// kilim rug, wooden bed, rainbow stacker, chopper, braided cables,
+// capsules, silk drapes, travertine fallback table, fabric macros,
+// clean after-shots). Photos still marked TEMPORARY in studioData.ts
+// have NO verified Unsplash match (gua sha, spin brush, steamer,
+// pre-workout tub, L-carnitine, jump rope, foam roller, RGB stand,
+// iso-zero, abaya/kaftan garment shots, cleanser) — they need Pexels,
+// product renders or the client's own photos before push.
+// ---------------------------------------------------------------------------
+
+export interface NadaGoal {
+  id: string;
+  labelAr: string;
+  /** Step-02 hero serum for this goal. */
+  serumId: string;
+}
+
+export interface NadaConfig {
+  skinTypes: { id: string; labelAr: string }[];
+  goals: NadaGoal[];
+  cleanserId: string;
+  morningCreamId: string;
+  eveningCreamId: string;
+  guaShaId: string;
+  /** Ritual tiers: 3 steps 30% / 2 steps 15% / 1 step 0%. */
+  tiers: { steps: number; percent: number }[];
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const NADA_CONFIG: NadaConfig = {
+  skinTypes: [
+    { id: 'combination', labelAr: 'مختلطة' },
+    { id: 'oily', labelAr: 'دهنية' },
+    { id: 'dry', labelAr: 'جافة' },
+    { id: 'sensitive', labelAr: 'حساسة' },
+  ],
+  goals: [
+    { id: 'glow', labelAr: 'نضارة وتفتيح', serumId: 'nada-2' },
+    { id: 'hydration', labelAr: 'ترطيب عميق', serumId: 'nada-4' },
+    { id: 'acne', labelAr: 'مقاومة الحبوب', serumId: 'nada-8' },
+    { id: 'tone', labelAr: 'توحيد اللون', serumId: 'nada-9' },
+  ],
+  cleanserId: 'nada-1',
+  morningCreamId: 'nada-3',
+  eveningCreamId: 'nada-5',
+  guaShaId: 'nada-6',
+  tiers: [
+    { steps: 3, percent: 30 },
+    { steps: 2, percent: 15 },
+    { steps: 1, percent: 0 },
+  ],
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+/**
+ * Nada ritual math (verified anchors): morning glow 380 + 540 + 430 =
+ * 1,350 → 30% → 945, save 405; prepaid −5% → 898. Tier percent comes
+ * from the included-step count; prepaid applies AFTER the tier.
+ */
+export function nadaRitualTotal(
+  listTotal: number,
+  stepsIncluded: number,
+  prepaid: boolean,
+): { total: number; save: number; prepaidTotal: number; percent: number } {
+  const percent = stepsIncluded >= 3 ? 30 : stepsIncluded === 2 ? 15 : 0;
+  const total = Math.round(listTotal * (1 - percent / 100));
+  const prepaidTotal = prepaid ? prepaidPrice(total, 5) : total;
+  return { total, save: listTotal - total, prepaidTotal, percent };
+}
+
+// ---------------------------------------------------------------------------
+// Hal — Live Proof Stage (Before/After Scrub) + Swipeable Proof Card Deck
+//
+// The scrubber shows ONE scene photo per scenario; the BEFORE layer is
+// the same photo with a CSS grime treatment (sepia + low saturation +
+// dark vignette) so the drag genuinely wipes dirty → clean of the same
+// scene. Scene photos are research-verified clean after-shots (HEAD 200
+// + viewed 2026-12-10: hob, bathroom tiles, stainless sink); no dirty
+// before-shots exist on Unsplash, so the grime treatment stands in.
+// Gadget scenarios are use-case scenes per gadget, not literal lab photos.
+// ---------------------------------------------------------------------------
+
+export interface HalScenario {
+  id: string;
+  labelAr: string;
+  testCode: string;
+  /** Scene photo (verified pool photo); BEFORE = grime-treated same photo. */
+  img: string;
+}
+
+export interface HalGadget {
+  productId: string;
+  tabLabel: string;
+  scenarios: HalScenario[];
+}
+
+export interface HalConfig {
+  gadgets: HalGadget[];
+  singlePrice: number;
+  duoPrice: number;
+  duoSave: number;
+  reviews: { name: string; city: string; quote: string; tag: string }[];
+  verifiedCount: number;
+  rating: number;
+  boxItems: string[];
+  warrantyBadge: string;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const HAL_CONFIG: HalConfig = {
+  gadgets: [
+    {
+      productId: 'hal-1',
+      tabLabel: 'فرشاة التنظيف 7×1',
+      scenarios: [
+        { id: 'stove', labelAr: 'دهون البوتاجاز', testCode: 'اختبار 01 • 15 ثانية', img: U('photo-1587197446568-23587beb4fa7') },
+        { id: 'bathroom', labelAr: 'سيراميك الحمام', testCode: 'اختبار 02 • 15 ثانية', img: U('photo-1471880504582-cf7e63045303') },
+        { id: 'sink', labelAr: 'الحوض والستانلس', testCode: 'اختبار 03 • 15 ثانية', img: U('photo-1609210884848-2d530cfb2a07') },
+      ],
+    },
+    {
+      productId: 'hal-2',
+      tabLabel: 'بخار الدهون',
+      scenarios: [
+        { id: 'stove', labelAr: 'دهون البوتاجاز', testCode: 'اختبار 01 • 20 ثانية', img: U('photo-1587197446568-23587beb4fa7') },
+        { id: 'bathroom', labelAr: 'سيراميك الحمام', testCode: 'اختبار 02 • 20 ثانية', img: U('photo-1471880504582-cf7e63045303') },
+        { id: 'sink', labelAr: 'الحوض والستانلس', testCode: 'اختبار 03 • 20 ثانية', img: U('photo-1609210884848-2d530cfb2a07') },
+      ],
+    },
+    {
+      productId: 'hal-3',
+      tabLabel: 'قطاعة سريعة',
+      scenarios: [
+        { id: 'onion', labelAr: 'تقطيع البصل بدون دموع', testCode: 'اختبار 01 • 10 ثوانٍ', img: U('photo-1649011525614-6a97c8f8889e') },
+        { id: 'herbs', labelAr: 'فرم الأعشاب', testCode: 'اختبار 02 • 10 ثوانٍ', img: U('photo-1587206668176-9612113e0a96') },
+        { id: 'veg', labelAr: 'تقطيع الخضار', testCode: 'اختبار 03 • 10 ثوانٍ', img: U('photo-1565538810643-b5bdb714032a') },
+      ],
+    },
+    {
+      productId: 'hal-4',
+      tabLabel: 'منظم المطبخ',
+      scenarios: [
+        { id: 'drawers', labelAr: 'ترتيب الأدراج', testCode: 'اختبار 01 • ترتيب فوري', img: U('photo-1711037693754-e029acf7af13') },
+        { id: 'spices', labelAr: 'تنظيم التوابل', testCode: 'اختبار 02 • ترتيب فوري', img: U('photo-1686820740642-5a1fcd0300a9') },
+        { id: 'shelves', labelAr: 'ترتيب الأرفف', testCode: 'اختبار 03 • ترتيب فوري', img: U('photo-1565538810643-b5bdb714032a') },
+      ],
+    },
+  ],
+  // Duo anchor: 2 × 790 = 1,580 → 1,350, save 230, free shipping.
+  singlePrice: 790,
+  duoPrice: 1350,
+  duoSave: 230,
+  reviews: [
+    { name: 'أحمد', city: 'القاهرة', quote: 'البوتاجاز بقى بيلمع في أقل من دقيقة — من غير ما أفرك ولا أتعب ظهري.', tag: 'دهون البوتاجاز' },
+    { name: 'سارة', city: 'الجيزة', quote: 'الـ 7 رؤوس غيّروا اللعبة: كل سطح ليه رأسه، والشحن بيقعد معايا أسابيع.', tag: '7 رؤوس' },
+    { name: 'محمود', city: 'الإسكندرية', quote: 'جرّبتها على سيراميك الحمام والحوض — النتيجة واحدة: نضافة من أول مرة.', tag: 'سيراميك الحمام' },
+  ],
+  verifiedCount: 540,
+  rating: 4.9,
+  boxItems: [
+    'الجهاز اللاسلكي بشاشة رقمية',
+    '7 رؤوس تنظيف متنوعة',
+    'كابل شحن USB-C سريع',
+    'ذراع إطالة للأسطح العالية',
+  ],
+  warrantyBadge: 'ضمان استبدال سنة كاملة',
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Naseej — Full-Bleed Digital Runway + Vertical Macro Fabric Swatch Rail
+//
+// NO on-model women photos anywhere in this template (hard client rule).
+// Runway stills reuse the garment product photos (flat-lay / mannequin
+// only). swatchMacroImg values are research-verified fabric macros
+// (HEAD 200 + viewed 2026-12-10: emerald crepe, sand linen, bronze
+// silk, plum velvet) — swapped in by the photo-research pass.
+// ---------------------------------------------------------------------------
+
+export interface NaseejFabric {
+  productId: string;
+  code: string;
+  fabricShortAr: string;
+  fabricFullAr: string;
+  garmentTitleAr: string;
+  price: number;
+  gsmWeight: string;
+  drapeNote: string;
+  modelRef: string;
+  /** Macro weave close-up (research-verified fabric macro, 2026-12-10). */
+  swatchMacroImg: string;
+  /** Flat colour for the swatch chip fallback. */
+  swatchColor: string;
+  sizes: string[];
+  lengthRangeCm: { min: number; max: number; default: number };
+}
+
+export interface NaseejConfig {
+  fabrics: NaseejFabric[];
+  completeSetPrice: number;
+  completeSetSave: number;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const NASEEJ_CONFIG: NaseejConfig = {
+  fabrics: [
+    {
+      productId: 'naseej-1',
+      code: '01',
+      fabricShortAr: 'كريب ياباني • زمردي',
+      fabricFullAr: 'كريب ياباني 100%',
+      garmentTitleAr: 'عباية سُديم — كريب ياباني فاخر',
+      price: 2250,
+      gsmWeight: '210 GSM انسيابي',
+      drapeNote: 'لا يشفّ • مقاوم للتجعد',
+      modelRef: 'طول الموديل 174 سم • مقاس 142 سم',
+      swatchMacroImg: U('photo-1624585131222-dd65366b41bd'),
+      swatchColor: '#0E3B2F',
+      sizes: ['S', 'M', 'L', 'XL'],
+      lengthRangeCm: { min: 135, max: 155, default: 142 },
+    },
+    {
+      productId: 'naseej-2',
+      code: '02',
+      fabricShortAr: 'كتان مغسول • رملي',
+      fabricFullAr: 'كتان مغسول 100%',
+      garmentTitleAr: 'كافتان رملي — كتان مغسول',
+      price: 1950,
+      gsmWeight: '180 GSM خفيف',
+      drapeNote: 'ناعم على البشرة • تهوية عالية',
+      modelRef: 'طول الموديل 174 سم • مقاس 142 سم',
+      swatchMacroImg: U('photo-1591625591034-75d303d2e1a4'),
+      swatchColor: '#D9C7A7',
+      sizes: ['S', 'M', 'L', 'XL'],
+      lengthRangeCm: { min: 135, max: 155, default: 142 },
+    },
+    {
+      productId: 'naseej-3',
+      code: '03',
+      fabricShortAr: 'حرير مطفي • برونز',
+      fabricFullAr: 'حرير مطفي 100%',
+      garmentTitleAr: 'كافتان برونز — حرير مطفي',
+      price: 2150,
+      gsmWeight: '160 GSM حريري',
+      drapeNote: 'لمعة هادئة • انسياب حر',
+      modelRef: 'طول الموديل 174 سم • مقاس 142 سم',
+      swatchMacroImg: U('photo-1620763050100-37e7074ff710'),
+      swatchColor: '#B07845',
+      sizes: ['S', 'M', 'L', 'XL'],
+      lengthRangeCm: { min: 135, max: 155, default: 142 },
+    },
+    {
+      productId: 'naseej-4',
+      code: '04',
+      fabricShortAr: 'مخمل ليلي • برقوقي',
+      fabricFullAr: 'مخمل ليلي فاخر',
+      garmentTitleAr: 'عباية ليلية — مخمل برقوقي',
+      price: 2450,
+      gsmWeight: '260 GSM مخملي',
+      drapeNote: 'دافئ • فخامة ليلية',
+      modelRef: 'طول الموديل 174 سم • مقاس 142 سم',
+      swatchMacroImg: U('photo-1626123675132-f8a75dad8454'),
+      swatchColor: '#3D1F3D',
+      sizes: ['S', 'M', 'L', 'XL'],
+      lengthRangeCm: { min: 135, max: 155, default: 142 },
+    },
+  ],
+  // Complete set: abaya 2,250 + inner dress 440 + scarf 310 = 3,000
+  // → 2,690, save 310, free shipping.
+  completeSetPrice: 2690,
+  completeSetSave: 310,
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Chroma — 3D Tactile Card-Stack / Swipe-to-Buy & 180° Flip Checkout
+// ---------------------------------------------------------------------------
+
+export interface ChromaDeckItem {
+  productId: string;
+  indexLabel: string;
+  categoryId: string;
+  badge?: string;
+  shortHookAr: string;
+  specPills: string[];
+}
+
+export interface ChromaConfig {
+  deckItems: ChromaDeckItem[];
+  heroBundle: { singlePrice: number; bundlePrice: number; bundleSave: number; bundleLabelAr: string };
+  upsellProductId: string;
+  freeShippingThreshold: number;
+  freeGiftLabel: string;
+  prepaidDiscountPct: number;
+}
+
+export const CHROMA_CONFIG: ChromaConfig = {
+  deckItems: [
+    {
+      productId: 'chroma-1',
+      indexLabel: '01',
+      categoryId: 'سماعات',
+      badge: 'الأكثر طلباً',
+      shortHookAr: 'عزل ضوضاء 45dB • بطارية 60 ساعة',
+      specPills: ['درايفر 40mm Hi-Res', 'شحن 10د = 5 ساعات', 'مايك ENC للمكالمات', 'ضمان سنة'],
+    },
+    {
+      productId: 'chroma-2',
+      indexLabel: '02',
+      categoryId: 'ساعات ذكية',
+      badge: 'الأكثر طلباً',
+      shortHookAr: 'شاشة AMOLED • تتبع صحي كامل',
+      specPills: ['شاشة AMOLED', 'بطارية 14 يوم', 'مقاومة للماء 5ATM', 'ضمان سنة'],
+    },
+    {
+      productId: 'chroma-3',
+      indexLabel: '03',
+      categoryId: 'سماعات',
+      shortHookAr: 'خفيفة • صوت نقي • شحن سريع',
+      specPills: ['بلوتوث 5.3', 'بطارية 30 ساعة', 'مايك مزدوج', 'ضمان سنة'],
+    },
+    {
+      productId: 'chroma-4',
+      indexLabel: '04',
+      categoryId: 'سماعات',
+      shortHookAr: 'إيربودز برو • عزل نشط',
+      specPills: ['عزل نشط ANC', 'بطارية 36 ساعة', 'شحن لاسلكي', 'ضمان سنة'],
+    },
+    {
+      productId: 'chroma-5',
+      indexLabel: '05',
+      categoryId: 'شواحن وكفرات',
+      shortHookAr: 'ستاند شحن RGB • إضاءة متزامنة',
+      specPills: ['شحن سريع 15W', 'إضاءة RGB', 'قاعدة معدنية', 'ضمان سنة'],
+    },
+    {
+      productId: 'chroma-6',
+      indexLabel: '06',
+      categoryId: 'شواحن وكفرات',
+      shortHookAr: 'كابل مغناطيسي LED • 100W',
+      specPills: ['100W شحن سريع', 'LED مغناطيسي', 'نايلون مضفر', 'ضمان سنة'],
+    },
+  ],
+  // Hero bundle anchor: 1,490 + 550 = 2,040 → 1,790, save 250.
+  heroBundle: { singlePrice: 1490, bundlePrice: 1790, bundleSave: 250, bundleLabelAr: 'سماعة + ستاند شحن RGB' },
+  upsellProductId: 'chroma-6',
+  freeShippingThreshold: 1500,
+  freeGiftLabel: 'حقيبة حماية صلبة هدية',
+  prepaidDiscountPct: 5,
+};
+
+// ---------------------------------------------------------------------------
+// Ard — Two-Page Architectural Lookbook Spread + Page-Turn
+//
+// Room photos are verified pool furniture room scenes. Living is exact;
+// bedroom / dining / rugs reuse living-room scenes (flagged weak in
+// studioData.ts) until the photo-research pass lands room-specific
+// shots. Hotspot coordinates are % of the room photo.
+// ---------------------------------------------------------------------------
+
+export interface ArdHotspot {
+  pinNum: string;
+  x: number;
+  y: number;
+  productId: string;
+  shortLabelAr: string;
+}
+
+export interface ArdSpread {
+  id: string;
+  pageNum: string;
+  tabLabelAr: string;
+  roomPhotoImg: string;
+  fullRoomBundle: { labelAr: string; discountPct: number; bundlePrice: number; savings: number };
+  hotspots: ArdHotspot[];
+}
+
+export interface ArdConfig {
+  spreads: ArdSpread[];
+  roomPresets: { id: string; label: string; widthCm: number; depthCm: number }[];
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const ARD_CONFIG: ArdConfig = {
+  spreads: [
+    {
+      id: 'spread-01',
+      pageNum: '01',
+      tabLabelAr: '01 الليفنج',
+      roomPhotoImg: U('photo-1616486338812-3dadae4b4ace'),
+      fullRoomBundle: {
+        labelAr: 'اشترِ غرفة الليفنج كاملة (كنبة بوكلية + طاولة + سجادة)',
+        discountPct: 15,
+        bundlePrice: 17468,
+        savings: 3082,
+      },
+      hotspots: [
+        { pinNum: '01', x: 24, y: 52, productId: 'ard-2', shortLabelAr: 'كنبة بوكلية' },
+        { pinNum: '02', x: 58, y: 62, productId: 'ard-1', shortLabelAr: 'طاولة ترافرتين' },
+        { pinNum: '03', x: 74, y: 78, productId: 'ard-3', shortLabelAr: 'سجادة يدوية' },
+      ],
+    },
+    {
+      id: 'spread-02',
+      pageNum: '02',
+      tabLabelAr: '02 غرفة النوم',
+      roomPhotoImg: U('photo-1618220179428-22790b461013'),
+      fullRoomBundle: {
+        labelAr: 'اشترِ غرفة النوم كاملة (سرير + كومودينو + مصباح)',
+        discountPct: 15,
+        bundlePrice: 17468,
+        savings: 3082,
+      },
+      hotspots: [
+        { pinNum: '01', x: 30, y: 48, productId: 'ard-6', shortLabelAr: 'سرير خشبي' },
+        { pinNum: '02', x: 62, y: 58, productId: 'ard-4', shortLabelAr: 'مصباح رخام' },
+        { pinNum: '03', x: 76, y: 80, productId: 'ard-3', shortLabelAr: 'سجادة يدوية' },
+      ],
+    },
+    {
+      id: 'spread-03',
+      pageNum: '03',
+      tabLabelAr: '03 السفرة',
+      roomPhotoImg: U('photo-1617806118233-18e1de247200'),
+      fullRoomBundle: {
+        labelAr: 'اشترِ السفرة كاملة (طاولة + 6 كراسي + مصباح)',
+        discountPct: 15,
+        bundlePrice: 18020,
+        savings: 3180,
+      },
+      hotspots: [
+        { pinNum: '01', x: 32, y: 50, productId: 'ard-5', shortLabelAr: 'طاولة سفرة' },
+        { pinNum: '02', x: 60, y: 56, productId: 'ard-4', shortLabelAr: 'مصباح رخام' },
+        { pinNum: '03', x: 74, y: 76, productId: 'ard-1', shortLabelAr: 'طاولة ترافرتين' },
+      ],
+    },
+    {
+      id: 'spread-04',
+      pageNum: '04',
+      tabLabelAr: '04 السجاد والإضاءة',
+      roomPhotoImg: U('photo-1615873968403-89e068629265'),
+      fullRoomBundle: {
+        labelAr: 'اشترِ ركن السجاد والإضاءة كاملاً (سجادة + مصباحان)',
+        discountPct: 15,
+        bundlePrice: 6715,
+        savings: 1185,
+      },
+      hotspots: [
+        { pinNum: '01', x: 28, y: 54, productId: 'ard-3', shortLabelAr: 'سجادة يدوية' },
+        { pinNum: '02', x: 58, y: 60, productId: 'ard-4', shortLabelAr: 'مصباح رخام' },
+        { pinNum: '03', x: 76, y: 78, productId: 'ard-4', shortLabelAr: 'مصباح رخام' },
+      ],
+    },
+  ],
+  roomPresets: [
+    { id: '3x3', label: '3×3م', widthCm: 300, depthCm: 300 },
+    { id: '4x3.5', label: '4×3.5م', widthCm: 400, depthCm: 350 },
+    { id: '5x4', label: '5×4م', widthCm: 500, depthCm: 400 },
+  ],
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Numo — Interactive Age Milestone Track & Curated Developmental Box
+//
+// The stage grid shows the stage's curated items (itemIds) + the
+// milestone box; remaining grid slots fill from the store's other
+// products (real names, no invented attribution). Gift upgrade: +100
+// (box + luxury gift wrap + child-name card).
+// ---------------------------------------------------------------------------
+
+export interface NumoMilestone {
+  id: string;
+  ageLabelAr: string;
+  themeSubAr: string;
+  accentColor: string;
+  boxProductId: string;
+  skills: { icon: string; label: string }[];
+  itemIds: string[];
+}
+
+export interface NumoConfig {
+  milestones: NumoMilestone[];
+  giftUpgradePrice: number;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const NUMO_CONFIG: NumoConfig = {
+  milestones: [
+    {
+      id: '0-6m',
+      ageLabelAr: '0–6 شهور',
+      themeSubAr: 'الرضّع والحواس',
+      accentColor: '#FF6B6B',
+      boxProductId: 'numo-box-1',
+      skills: [
+        { icon: '👁️', label: 'حواس وبصر' },
+        { icon: '✋', label: 'لمس وإمساك' },
+        { icon: '🎵', label: 'سمع وإيقاع' },
+      ],
+      itemIds: ['numo-5', 'numo-8'],
+    },
+    {
+      id: '1-3y',
+      ageLabelAr: '1–3 سنوات',
+      themeSubAr: 'الاستكشاف والحركة',
+      accentColor: '#FFD166',
+      boxProductId: 'numo-box-2',
+      skills: [
+        { icon: '🧠', label: 'ذكاء ومنطق' },
+        { icon: '✋', label: 'تآزر حركي' },
+        { icon: '🗣️', label: 'نطق وتفاعل' },
+      ],
+      itemIds: ['numo-1', 'numo-2'],
+    },
+    {
+      id: '3-5y',
+      ageLabelAr: '3–5 سنوات',
+      themeSubAr: 'النطق والخيال',
+      accentColor: '#4EA8DE',
+      boxProductId: 'numo-box-3',
+      skills: [
+        { icon: '🗣️', label: 'نطق ولغة' },
+        { icon: '🎨', label: 'خيال وإبداع' },
+        { icon: '🧩', label: 'حل مشكلات' },
+      ],
+      itemIds: ['numo-3', 'numo-6'],
+    },
+    {
+      id: '5-7y',
+      ageLabelAr: '5–7 سنوات',
+      themeSubAr: 'الذكاء والمنطق',
+      accentColor: '#2EC4B6',
+      boxProductId: 'numo-box-4',
+      skills: [
+        { icon: '🧠', label: 'ذكاء ومنطق' },
+        { icon: '🔤', label: 'قراءة وحروف' },
+        { icon: '🧩', label: 'تركيز وحل مشكلات' },
+      ],
+      itemIds: ['numo-4', 'numo-7'],
+    },
+  ],
+  giftUpgradePrice: 100,
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// VoltLab — Performance HUD & Daily Dosing Stack Timeline
+//
+// Stack prices are FIXED per spec (not computed from the 3 stage
+// prices): bulking 690 + 1,490 + 620 = 2,800 → 25% → 2,100, save 700
+// (exact). Cutting 540 + 1,590 + 490 = 2,620 → stack 1,980, save 640
+// (exact). Two-month cutting 3,690 / save 1,520 is the spec's own
+// figure (implied list 5,210, 30 EGP under 2 × 2,620 — spec wins).
+// Home-workout stack 380 + 1,850 + 420 = 2,650 → 1,990, save 660.
+// ---------------------------------------------------------------------------
+
+export interface VoltLabStage {
+  timingCode: string;
+  productId: string;
+  isHeroFocal?: boolean;
+}
+
+export interface VoltLabGoal {
+  id: string;
+  labelAr: string;
+  timelineTitleAr: string;
+  telemetryBars: { label: string; valueText: string; pct: number }[];
+  stackPrice: number;
+  stackListTotal: number;
+  stackSave: number;
+  twoMonthPrice: number;
+  twoMonthSave: number;
+  stages: VoltLabStage[];
+}
+
+export interface VoltLabConfig {
+  goals: VoltLabGoal[];
+  freeGiftLabel: string;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const VOLTLAB_CONFIG: VoltLabConfig = {
+  goals: [
+    {
+      id: 'bulking',
+      labelAr: 'تضخيم عضلي 💪',
+      timelineTitleAr: 'جدول توقيت الجرعات اليومي — تضخيم عضلي',
+      telemetryBars: [
+        { label: 'البروتين اليومي', valueText: '155g / 160g', pct: 96 },
+        { label: 'طاقة التمرين', valueText: '200mg كافيين', pct: 85 },
+        { label: 'الاستشفاء والهدايا', valueText: '100% + شيكر مجاني 🥤', pct: 100 },
+      ],
+      stackPrice: 2100,
+      stackListTotal: 2800,
+      stackSave: 700,
+      twoMonthPrice: 3990,
+      twoMonthSave: 1610,
+      stages: [
+        { timingCode: '01 // قبل التمرين بـ 30 دقيقة', productId: 'voltlab-1' },
+        { timingCode: '02 // بعد التمرين مباشرة', productId: 'voltlab-2', isHeroFocal: true },
+        { timingCode: '03 // يومياً / استشفاء عضلي', productId: 'voltlab-3' },
+      ],
+    },
+    {
+      id: 'cutting',
+      labelAr: 'تنشيف وحرق 🔥',
+      timelineTitleAr: 'جدول توقيت الجرعات اليومي — تنشيف وحرق',
+      telemetryBars: [
+        { label: 'البروتين الصافي', valueText: '150g', pct: 94 },
+        { label: 'حرق الدهون', valueText: 'نشط 🔥', pct: 88 },
+        { label: 'الاستشفاء والهدايا', valueText: 'شيكر مجاني 🥤', pct: 100 },
+      ],
+      stackPrice: 1980,
+      stackListTotal: 2620,
+      stackSave: 640,
+      twoMonthPrice: 3690,
+      twoMonthSave: 1520,
+      stages: [
+        { timingCode: '01 // قبل التمرين', productId: 'voltlab-4' },
+        { timingCode: '02 // بعد التمرين', productId: 'voltlab-5', isHeroFocal: true },
+        { timingCode: '03 // يومياً', productId: 'voltlab-6' },
+      ],
+    },
+    {
+      id: 'home-workout',
+      labelAr: 'تمرين منزلي 🏠',
+      timelineTitleAr: 'جدول التمرين المنزلي — إحماء / تمرين / استشفاء',
+      telemetryBars: [
+        { label: 'معدات التمرين', valueText: '3 قطع', pct: 100 },
+        { label: 'الاستشفاء والمرونة', valueText: 'فوم رولر', pct: 85 },
+        { label: 'الهدايا', valueText: 'شيكر مجاني 🥤', pct: 100 },
+      ],
+      stackPrice: 1990,
+      stackListTotal: 2650,
+      stackSave: 660,
+      twoMonthPrice: 3690,
+      twoMonthSave: 1610,
+      stages: [
+        { timingCode: '01 // الإحماء والمفاصل', productId: 'voltlab-7' },
+        { timingCode: '02 // التمرين الأساسي', productId: 'voltlab-8', isHeroFocal: true },
+        { timingCode: '03 // الاستشفاء والمرونة', productId: 'voltlab-9' },
+      ],
+    },
+  ],
+  freeGiftLabel: 'شيكر مجاني 🥤',
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Mihwar — Morphing Bento Grid Spotlight Tiles (daily essentials)
+//
+// The hero titanium chrono watch is the big spotlight tile; every other
+// daily essential is a Bento tile that expands in place on tap/click.
+// BUNDLE MATH (verified anchors): watch 3,250 + strap 600 = list 3,850
+// → bundle 3,590, save 260; prepaid −5% → 3,410, save 180
+// (3,590×0.95 = 3,410.5 → 3,410 via prepaidPrice round-half-down);
+// prepaid watch alone 3,250 → 3,087. Free shipping on the hero order
+// (watch 3,250 / bundle 3,590 both clear the 2,000 threshold).
+// Photo notes (fix pass 2026-12-10, HEAD 200 + viewed first-hand):
+// mihwar-1 dark watch, leather strap, dial micro-text illegible
+// (WEAK: no visible chrono subdials — every famous unbranded-looking
+// chrono shot on Unsplash turned out branded: Omega / Rolex / Tissot /
+// Fossil ×2, all rejected); mihwar-2 minimal watch with leather strap
+// in a hand; mihwar-5 MagSafe-style charging puck (WEAK: iPhone corner
+// + AirPod in frame — Apple-adjacent; no clean unbranded desk charger
+// found); mihwar-4 navy backpack has a tiny illegible logo patch.
+// All 9 explicit images sit OUTSIDE POOL_ELECTRONICS, so the template
+// resolves to 9 explicit + 11 pool top-ups = 20 products / 20 distinct
+// images. (mihwar-1 + mihwar-7 also appear in POOL_WATCHES and
+// mihwar-8 is explicit in two other templates — irrelevant here,
+// the top-up pool is electronics only.)
+// ---------------------------------------------------------------------------
+
+export interface MihwarConfig {
+  /** Spotlight tile order: [0] is the hero watch tile. */
+  tileIds: string[];
+  heroWatchId: string;
+  strapId: string;
+  watchPrice: number;
+  strapPrice: number;
+  /** Watch + strap bundle price (list = watch + strap = 3,850). */
+  bundlePrice: number;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const MIHWAR_CONFIG: MihwarConfig = {
+  tileIds: [
+    'mihwar-1',
+    'mihwar-2',
+    'mihwar-3',
+    'mihwar-4',
+    'mihwar-5',
+    'mihwar-6',
+    'mihwar-7',
+    'mihwar-8',
+    'mihwar-9',
+  ],
+  heroWatchId: 'mihwar-1',
+  strapId: 'mihwar-2',
+  watchPrice: 3250,
+  strapPrice: 600,
+  bundlePrice: 3590,
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Batch 16 (2026-12-10): Nasaq — Editorial Broadsheet Men's Winter Fashion.
+//
+// A newspaper you can shop: masthead + issue line, cover-story hero
+// (the camel wool coat), the Complete-Look bundle, and the issue's
+// columns (every product) with section filters. Checkout is a drawer
+// with COD or prepaid (InstaPay / Vodafone Cash −5% via prepaidPrice()).
+//
+// BUNDLE MATH (verified anchors): complete look = coat 2,890 + merino
+// sweater 1,290 + cashmere scarf 680 = 4,860 list → −15% = 4,131, save
+// 729. *** The spec sheet said 4,130 — off by 1 EGP (4,860 × 0.85 =
+// 4,131 exactly); exact math is used, NOT the spec's 4,130. *** The
+// full 5-item set (7,560) at −15% would be 6,426, so the bundle is the
+// 3-piece look, not the whole set. Prepaid coat: prepaidPrice(2,890, 5)
+// = 2,745, save 145. Prepaid bundle: prepaidPrice(4,131, 5) = 3,924.
+// Bundle order lines are split proportionally in the component
+// (splitTotal(): COD 2,457 + 1,096 + 578 = 4,131; prepaid 2,333 +
+// 1,042 + 549 = 3,924) so the lines sum EXACTLY to the charged total.
+//
+// PAYMENT (hard rule): NEVER a per-brand handle or placeholder number.
+// Only Kareem's real numbers — InstaPay 01116610361, Vodafone Cash
+// 01090678070, WhatsApp 201090678070. Tenant order records
+// paymentMethod 'cash_on_delivery'; prepaid choice + savings travel in
+// discountNote. No '[placeholder-handle]' handle exists anywhere.
+// ---------------------------------------------------------------------------
+
+export interface NasaqSection {
+  id: string;
+  labelAr: string;
+}
+
+export interface NasaqConfig {
+  coverProductId: string;
+  bundleProductIds: string[];
+  bundlePercent: number;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+  sections: NasaqSection[];
+  issueLabel: string;
+}
+
+export const NASAQ_CONFIG: NasaqConfig = {
+  coverProductId: 'nasa-1',
+  bundleProductIds: ['nasa-1', 'nasa-3', 'nasa-4'],
+  bundlePercent: 15,
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+  sections: [
+    { id: 'all', labelAr: 'الكل' },
+    { id: 'معاطف شتوية', labelAr: 'معاطف شتوية' },
+    { id: 'جواكت', labelAr: 'جواكت' },
+    { id: 'سويترات', labelAr: 'سويترات' },
+    { id: 'شنط جلد', labelAr: 'شنط جلد' },
+    { id: 'أحذية شتوية', labelAr: 'أحذية شتوية' },
+    { id: 'إكسسوارات شتوية', labelAr: 'إكسسوارات شتوية' },
+  ],
+  issueLabel: 'العدد الأول — شتاء 2026',
+};
+
+/**
+ * Nasaq bundle math (verified anchors): 2,890 + 1,290 + 680 = 4,860
+ * → 15% → 4,131, save 729. Prepaid applies AFTER the bundle discount
+ * (prepaidPrice(4,131, 5) = 3,924).
+ */
+export function nasaqBundleTotal(
+  listTotal: number,
+): { total: number; save: number; percent: number } {
+  const percent = NASAQ_CONFIG.bundlePercent;
+  const total = Math.round(listTotal * (1 - percent / 100));
+  return { total, save: listTotal - total, percent };
+}
+
+// ---------------------------------------------------------------------------
+// Kadr — 35mm Contact-Sheet Filmstrip + 2.5x Inspection Loupe
+//
+// The store is a film archive: the first 18 products run as a horizontal
+// 35mm filmstrip (frames 01–18); clicking a frame opens the inspector with
+// a 2.5x optical loupe (pointer-following lens on desktop, tap-to-zoom
+// crop on mobile). Two fixed kits anchor the sale. BUNDLE MATH (verified
+// with prepaidPrice(), round-half-down — see helper ~line 652):
+//   NOIR 04 kit: jacket 2,850 + heavy tee 650 = 3,500 list → kit 3,150,
+//     save 350; prepaid −5% → prepaidPrice(3,150, 5) = 2,992
+//     (3,150 × 0.95 = 2,992.5 → 2,992).
+//   INDIGO 02 kit: jacket 2,190 + heavy tee 610 = 2,800 list → kit 2,490,
+//     save 310; prepaid −5% → prepaidPrice(2,490, 5) = 2,365
+//     (2,490 × 0.95 = 2,365.5 → 2,365).
+//   Singles prepaid: NOIR 2,850 → 2,707; INDIGO 2,190 → 2,080.
+// Hero jacket carries originalPrice 3,400 (was-price, real discount).
+// ---------------------------------------------------------------------------
+
+export interface KadrKit {
+  id: string;
+  labelAr: string;
+  jacketId: string;
+  teeId: string;
+  /** Fixed kit price (list jacket + tee minus kit saving). */
+  kitPrice: number;
+  /** List total minus kitPrice. */
+  saveAmount: number;
+  /** prepaidPrice(kitPrice, 5) — round-half-down, verified above. */
+  prepaidTotal: number;
+}
+
+export interface KadrConfig {
+  heroProductId: string;
+  denimProductId: string;
+  kits: KadrKit[];
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+  /** Frames on the contact sheet (first N products, numbered 01–N). */
+  frameCount: number;
+  /** Loupe magnification (2.5x optical inspection). */
+  loupeZoom: number;
+}
+
+export const KADR_CONFIG: KadrConfig = {
+  heroProductId: 'kadr-1',
+  denimProductId: 'kadr-2',
+  kits: [
+    {
+      id: 'noir-kit',
+      labelAr: 'طقم NOIR 04 — جاكيت جلد + تيشيرت ثقيل',
+      jacketId: 'kadr-1',
+      teeId: 'kadr-3',
+      kitPrice: 3150,
+      saveAmount: 350,
+      prepaidTotal: 2992,
+    },
+    {
+      id: 'indigo-kit',
+      labelAr: 'طقم INDIGO 02 — جاكيت دينم + تيشيرت ثقيل',
+      jacketId: 'kadr-2',
+      teeId: 'kadr-4',
+      kitPrice: 2490,
+      saveAmount: 310,
+      prepaidTotal: 2365,
+    },
+  ],
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+  frameCount: 18,
+  loupeZoom: 2.5,
+};
+
+// ---------------------------------------------------------------------------
+// Sabk — Aluminum Luggage Flagship (feature chapters + camera
+// macro-zoom stage)
+//
+// The client picks a finish (liquid silver / smoked black /
+// titanium) + a size (55cm cabin / 70cm), walks the 4 feature
+// chapters (material / locks / wheels / interior) on a macro-zoom
+// stage (chapter select sets zoom + focus point; 1x/2x/3x buttons
+// zoom manually), and checks out in one step — single cabin or the
+// full travel set (55 + 70cm). Prices (verified anchors):
+// cabin 55cm 6,450 -> prepaid -5% -> 6,127, save 323; 70cm 7,050 ->
+// prepaid 6,697, save 353; full set 11,900 (list 13,500, save 1,600)
+// -> prepaid -5% -> 11,305. The 70cm has no separate product: its
+// price lives in sizes[] and the set's second COD line reuses the
+// selected cabin product with size '70سم' (component submit()).
+// PHOTO GAP (2026-12-10, verified first-hand): no clean silver
+// aluminum-suitcase photo exists on reachable Unsplash — the only
+// true suitcase found (photo-1565026057447) is an Off-White branded
+// design and was rejected. The 3 cabin finishes stand on verified
+// travel-mood shots until Kareem supplies real client photos; see
+// /tmp/b16/sabk-data.txt photo report.
+// ---------------------------------------------------------------------------
+
+export interface SabkChapter {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  descAr: string;
+  /** Macro-zoom focus point on the stage image (percent). */
+  focusX: number;
+  focusY: number;
+  /** Zoom level the chapter drives the stage to (1 = full case). */
+  zoom: number;
+  specs: string[];
+}
+
+export interface SabkFinish {
+  id: string;
+  labelAr: string;
+  /** Cabin product id for this finish (sabk-1/2/3). */
+  productId: string;
+  /** Swatch colour for the finish pill. */
+  swatch: string;
+}
+
+export interface SabkSize {
+  id: string;
+  labelAr: string;
+  price: number;
+  dims: string;
+  weight: string;
+  capacity: string;
+}
+
+export interface SabkConfig {
+  sizes: SabkSize[];
+  finishes: SabkFinish[];
+  chapters: SabkChapter[];
+  /** Full travel set (55 + 70cm) price. List = 6,450 + 7,050 = 13,500. */
+  setPrice: number;
+  setListPrice: number;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+  /** Extra store products sold through the shared cart (sabk-4/5/6). */
+  extraIds: string[];
+}
+
+export const SABK_CONFIG: SabkConfig = {
+  sizes: [
+    { id: '55', labelAr: '55 سم — كابينة', price: 6450, dims: '55×40×20 سم', weight: '3.4 كجم', capacity: '38 لتر' },
+    { id: '70', labelAr: '70 سم — كبيرة', price: 7050, dims: '70×48×26 سم', weight: '4.6 كجم', capacity: '78 لتر' },
+  ],
+  finishes: [
+    { id: 'silver', labelAr: 'فضي سائل', productId: 'sabk-1', swatch: '#D8DDE2' },
+    { id: 'black', labelAr: 'أسود مدخّن', productId: 'sabk-2', swatch: '#23272B' },
+    { id: 'titanium', labelAr: 'تيتانيوم', productId: 'sabk-3', swatch: '#8A94A0' },
+  ],
+  chapters: [
+    {
+      id: 'material',
+      titleAr: 'الهيكل',
+      titleEn: 'Shell',
+      descAr: 'سبيكة ألمنيوم-مغنيسيوم أحادية بلا سوستة ظاهرة',
+      focusX: 50,
+      focusY: 45,
+      zoom: 2.2,
+      specs: [
+        'سبيكة ألمنيوم-مغنيسيوم 6061',
+        'طلاء أنودايزد مقاوم للخدش',
+        'هيكل أحادي بدون سوستة ظاهرة',
+        'يتحمل حتى 100 كجم ضغط',
+      ],
+    },
+    {
+      id: 'locks',
+      titleAr: 'الأقفال',
+      titleEn: 'Locks',
+      descAr: 'قفلان TSA بمزيج رقمي — يُفتحان من المطار بدون كسر',
+      focusX: 78,
+      focusY: 40,
+      zoom: 2.4,
+      specs: [
+        'قفلان TSA بمزيج رقمي',
+        'يُفتح من المطار بدون كسر',
+        'مؤشر أحمر عند الفتح الأمني',
+        'مزلاج معدني بضغطة واحدة',
+      ],
+    },
+    {
+      id: 'wheels',
+      titleAr: 'العجلات',
+      titleEn: 'Wheels',
+      descAr: '4 عجلات مزدوجة 360° صامتة تثبت الشنطة واقفة لوحدها',
+      focusX: 50,
+      focusY: 88,
+      zoom: 2.2,
+      specs: [
+        '4 عجلات مزدوجة 360°',
+        'صامتة على كل الأسطح',
+        'محامل sealed يابانية',
+        'ثبات كامل واقفة لوحدها',
+      ],
+    },
+    {
+      id: 'interior',
+      titleAr: 'الداخلية',
+      titleEn: 'Interior',
+      descAr: 'أحزمة ضغط مبطنة وفاصل شبكي وجيب مضاد للماء',
+      focusX: 50,
+      focusY: 60,
+      zoom: 1.8,
+      specs: [
+        'أحزمة ضغط مبطنة',
+        'فاصل شبكي بسوستة',
+        'جيب مضاد للماء للسوائل',
+        'بطانة قابلة للغسل',
+      ],
+    },
+  ],
+  setPrice: 11900,
+  setListPrice: 13500,
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+  extraIds: ['sabk-4', 'sabk-5', 'sabk-6'],
+};
+
+// ---------------------------------------------------------------------------
+// Fariq — Live 50/50 Split-Screen VS Duel (smartwatches / electronics)
+//
+// Two contenders, one arena. The spec table highlights the winner of
+// every row automatically; the advantage score counts wins among the
+// SCORED specs only (battery / brightness / water / weight — weight is
+// the only lower-better row, so Lite takes exactly 1 point: 3–1 Ultra).
+// The bundle is owned by the component (NO BundleRule on purpose, same
+// as Nada/Hal): watch + strap + fast charger list 4,070 -> 3,790, save
+// 280; prepaid −5% -> 3,600. The component splits the bundle total
+// across its 3 order lines so they sum EXACTLY to 3,790 (watch 3,290 +
+// strap 280 + charger 220); prepaid applies to the whole order total,
+// never per line.
+// ---------------------------------------------------------------------------
+
+export interface FariqSpecRow {
+  id: string;
+  labelAr: string;
+  ultra: string;
+  lite: string;
+  /** Winner of this row: 'ultra' | 'lite' | 'tie'. */
+  winner: 'ultra' | 'lite' | 'tie';
+  /** Include in the 4-point advantage score. Only battery / brightness /
+   *  water / weight are scored. */
+  scored: boolean;
+}
+
+export interface FariqColorway {
+  id: string;
+  labelAr: string;
+  hex: string;
+}
+
+export interface FariqSide {
+  productId: string;
+  taglineAr: string;
+  colorways: FariqColorway[];
+}
+
+export interface FariqBundle {
+  /** [watch, strap, charger] product ids. */
+  productIds: [string, string, string];
+  /** Sum of the three list prices: 3,490 + 300 + 280 = 4,070. */
+  listTotal: number;
+  /** Bundle price: 3,790 (save 280). */
+  bundlePrice: number;
+  /** listTotal - bundlePrice = 280. */
+  save: number;
+}
+
+export interface FariqConfig {
+  ultra: FariqSide;
+  lite: FariqSide;
+  specs: FariqSpecRow[];
+  bundle: FariqBundle;
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const FARIQ_CONFIG: FariqConfig = {
+  ultra: {
+    productId: 'fariq-1',
+    taglineAr: 'الوحش الكامل',
+    colorways: [
+      { id: 'obsidian', labelAr: 'أسود أوبسيديان', hex: '#111111' },
+      { id: 'titanium', labelAr: 'فضي تيتانيوم', hex: '#C0C0C0' },
+      { id: 'red', labelAr: 'أحمر رياضي', hex: '#DC2626' },
+    ],
+  },
+  lite: {
+    productId: 'fariq-2',
+    taglineAr: 'خفيف وسريع',
+    colorways: [
+      { id: 'black', labelAr: 'أسود', hex: '#111111' },
+      { id: 'white', labelAr: 'أبيض', hex: '#F5F5F5' },
+      { id: 'lemon', labelAr: 'أصفر ليموني', hex: '#FACC15' },
+    ],
+  },
+  specs: [
+    // Display: bigger wins (not scored).
+    { id: 'display', labelAr: 'الشاشة', ultra: '2.0 بوصة AMOLED', lite: '1.7 بوصة AMOLED', winner: 'ultra', scored: false },
+    // SCORED 1/4: battery, higher wins — Ultra 14d vs Lite 7d.
+    { id: 'battery', labelAr: 'البطارية', ultra: '14 يوم', lite: '7 أيام', winner: 'ultra', scored: true },
+    // SCORED 2/4: brightness, higher wins — 2000 vs 1000 nits.
+    { id: 'brightness', labelAr: 'السطوع', ultra: '2000 شمعة', lite: '1000 شمعة', winner: 'ultra', scored: true },
+    // SCORED 3/4: water, higher wins — 10 ATM vs 5 ATM.
+    { id: 'water', labelAr: 'مقاومة الماء', ultra: '10 ATM', lite: '5 ATM', winner: 'ultra', scored: true },
+    // SCORED 4/4: weight, LOWER wins — Lite 32g beats Ultra 48g.
+    { id: 'weight', labelAr: 'الوزن', ultra: '48 جم', lite: '32 جم', winner: 'lite', scored: true },
+    // Charging: faster wins (not scored).
+    { id: 'charging', labelAr: 'الشحن الكامل', ultra: '45 دقيقة', lite: '90 دقيقة', winner: 'ultra', scored: false },
+    // Calls: dual mic wins (not scored).
+    { id: 'calls', labelAr: 'المكالمات', ultra: 'بلوتوث + مايك مزدوج', lite: 'بلوتوث فقط', winner: 'ultra', scored: false },
+    // Tie row — hidden by the differences-only toggle.
+    { id: 'bluetooth', labelAr: 'البلوتوث', ultra: '5.3', lite: '5.3', winner: 'tie', scored: false },
+    // Warranty: longer wins (not scored).
+    { id: 'warranty', labelAr: 'الضمان', ultra: 'سنتان', lite: 'سنة واحدة', winner: 'ultra', scored: false },
+    // Price: cheaper wins (not scored) — Lite's second table win.
+    { id: 'price', labelAr: 'السعر', ultra: '3,490 ج.م', lite: '2,190 ج.م', winner: 'lite', scored: false },
+  ],
+  bundle: {
+    productIds: ['fariq-1', 'fariq-3', 'fariq-4'],
+    listTotal: 4070,
+    bundlePrice: 3790,
+    save: 280,
+  },
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Riwaq — Kinetic Architectural Ribbons (large-catalog homeware)
+//
+// Four horizontal ribbon sections scroll kinetically in alternating
+// directions (lighting →, ceramics ←, textiles →, art ←); the marquee
+// pauses on hover and is a plain horizontal scroll under
+// prefers-reduced-motion. Hero: LUNA 01 marble-bronze table lamp.
+// BUNDLE MATH (verified anchors): single 2,450; pair list 2 × 2,450 =
+// 4,900 → pair 4,450, save 450. Prepaid −5% via prepaidPrice()
+// (round-half-down): single 2,450 → 2,327 (2,327.5 → 2,327); pair
+// 4,450 → 4,227 (4,227.5 → 4,227). The pair deal is component-owned
+// (no BundleRule kind covers it); the tenant order records
+// paymentMethod 'cash_on_delivery' with the prepaid choice + savings
+// in discountNote. Ribbon `count` is the concept size of the ribbon
+// (01=16, 02=18, 03=14; 16+18+14 already = the spec's 48, so art=12
+// is the curated gallery on top — see riwaq-data.txt). `matchNames`
+// routes pool top-up products (category 'الأثاث والديكور') into a
+// ribbon by name keyword; unmatched pool furniture lands in the
+// static grid. `direction` alternates the marquee per ribbon.
+// ---------------------------------------------------------------------------
+
+export interface RiwaqRibbon {
+  /** 'lighting' | 'ceramics' | 'textiles' | 'art'. */
+  id: string;
+  /** '01' .. '04', RTL order (01 rightmost). */
+  index: string;
+  titleAr: string;
+  taglineAr: string;
+  /** Concept size of the ribbon (16 / 18 / 14 / 12). */
+  count: number;
+  /** Explicit-product category for this ribbon. */
+  category: string;
+  /** Pool-product name keywords routed into this ribbon. */
+  matchNames: string[];
+  /** Marquee loop duration in seconds. */
+  durationSec: number;
+  /** Marquee scroll direction (alternates per ribbon). */
+  direction: 'normal' | 'reverse';
+  /** Soft tint behind the ribbon track. */
+  tint: string;
+}
+
+export interface RiwaqConfig {
+  heroProductId: string;
+  heroPrice: number;
+  /** Pair price (4,450). */
+  pairPrice: number;
+  /** Pair saving vs list (450). */
+  pairSave: number;
+  /** Pair list price (2 × heroPrice = 4,900). */
+  pairListPrice: number;
+  ribbons: RiwaqRibbon[];
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const RIWAQ_CONFIG: RiwaqConfig = {
+  heroProductId: 'riwaq-1',
+  heroPrice: 2450,
+  pairPrice: 4450,
+  pairSave: 450,
+  pairListPrice: 4900,
+  ribbons: [
+    {
+      id: 'lighting',
+      index: '01',
+      titleAr: 'إضاءة',
+      taglineAr: 'مصابيح ونجف يرسم الضوء على الجدران',
+      count: 16,
+      category: 'إضاءة',
+      matchNames: ['مصباح'],
+      durationSec: 42,
+      direction: 'normal',
+      tint: '#E9DFC8',
+    },
+    {
+      id: 'ceramics',
+      index: '02',
+      titleAr: 'سيراميك وأدوات مائدة',
+      taglineAr: 'أوانٍ يدوية بطين دافئ وألوان ترابية',
+      count: 18,
+      category: 'سيراميك',
+      matchNames: ['مزهرية', 'أصيص'],
+      durationSec: 52,
+      direction: 'reverse',
+      tint: '#E3D9C6',
+    },
+    {
+      id: 'textiles',
+      index: '03',
+      titleAr: 'منسوجات وسجاد',
+      taglineAr: 'سجاد ووسائد منسوجة يدوياً بخيوط طبيعية',
+      count: 14,
+      category: 'منسوجات',
+      matchNames: [],
+      durationSec: 46,
+      direction: 'normal',
+      tint: '#EFE4D3',
+    },
+    {
+      id: 'art',
+      index: '04',
+      titleAr: 'قطع فنية',
+      taglineAr: 'لوحات ومنحوتات بروح معمارية',
+      count: 12,
+      category: 'فن',
+      matchNames: ['منحوتة', 'لوحة'],
+      durationSec: 56,
+      direction: 'reverse',
+      tint: '#E7DCC8',
+    },
+  ],
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
+// Sarh — Luxury Espresso Machine Monolith Configurator (Batch 16, 2026-12-10).
+//
+// PAYMENT (read before touching): no per-brand handle or placeholder
+// number anywhere. Prepaid checkout shows Kareem's REAL numbers only —
+// InstaPay 01116610361, Vodafone Cash 01090678070, WhatsApp 201090678070
+// — via prepaidPrice() (5% off) + discountNote on the tenant order.
+// The tenant order itself always records paymentMethod 'cash_on_delivery'.
+//
+// BUNDLE MATH (verified anchors, via prepaidPrice() — round-half-down):
+//   M1 Barista 18,900 → prepaid −5% → 17,955 exact.
+//   Barista kit list = 18,900 + grinder 3,400 + tamper set 1,400 = 23,700
+//   → kit 22,500, save 1,200; prepaid kit → 21,375, save 1,125 exact.
+//   M1 Pro = Barista + 4,500 = 23,400 → prepaid 22,230; Pro kit list
+//   28,200 → kit 27,000, prepaid 25,650. The Pro +4,500 is per the
+//   spec sheet §5A (M1 Pro = 23,400).
+// PHOTOS: per-finish photo sets do NOT exist on Unsplash (no verified
+// royal-green / marble-white / matte-black machine photo); each finish
+// maps to the closest verified machine photo and the stage caption says
+// so. See the 'sarh' DEFAULT_PRODUCTS_MAP entry for the photo notes.
+// ---------------------------------------------------------------------------
+
+export interface SarhFinish {
+  id: string;
+  labelAr: string;
+  /** Swatch + stage tint hex. */
+  hex: string;
+  /** M1 product shown for this finish. */
+  productId: string;
+}
+
+export interface SarhTrim {
+  id: string;
+  labelAr: string;
+  /** Metallic ring hex (matte gold / stainless). */
+  hex: string;
+}
+
+export interface SarhEdition {
+  id: string;
+  labelAr: string;
+  /** Added to machineBasePrice. Barista 0; Pro +4,500 (spec §5A:
+   *  M1 Pro = 23,400). */
+  priceDelta: number;
+  blurb: string;
+}
+
+export interface SarhAngle {
+  id: string;
+  labelAr: string;
+  /** Product photo for this angle. 'front' is resolved at runtime to the
+   *  selected finish's product — its productId here is only a fallback. */
+  productId: string;
+}
+
+export interface SarhConfig {
+  machineBasePrice: number;
+  grinderId: string;
+  tamperSetId: string;
+  /** Kit saving off the (machine + grinder + tamper) list price. */
+  kitSave: number;
+  finishes: SarhFinish[];
+  trims: SarhTrim[];
+  editions: SarhEdition[];
+  angles: SarhAngle[];
+  /** Extra store products shown in the shared-cart grid. */
+  extraIds: string[];
+  prepaidDiscountPct: number;
+  freeShipThreshold: number;
+}
+
+export const SARH_CONFIG: SarhConfig = {
+  machineBasePrice: 18900,
+  grinderId: 'sarh-4',
+  tamperSetId: 'sarh-5',
+  kitSave: 1200,
+  finishes: [
+    { id: 'royal-green', labelAr: 'أخضر ملكي', hex: '#0E3B2E', productId: 'sarh-1' },
+    { id: 'marble-white', labelAr: 'أبيض رخامي', hex: '#EDE8DC', productId: 'sarh-2' },
+    { id: 'matte-black', labelAr: 'أسود مطفي', hex: '#1C1A16', productId: 'sarh-3' },
+  ],
+  trims: [
+    { id: 'gold', labelAr: 'ذهبي مطفي', hex: '#B08D2E' },
+    { id: 'stainless', labelAr: 'ستيل', hex: '#C0C4C8' },
+  ],
+  editions: [
+    { id: 'barista', labelAr: 'M1 Barista', priceDelta: 0, blurb: 'الأساسية — 9 بار PID وغلايتان مزدوجتان' },
+    { id: 'pro', labelAr: 'M1 Pro', priceDelta: 4500, blurb: 'مضخة دوارة + تحكم في تدفق الاستخلاص' },
+  ],
+  angles: [
+    { id: 'front', labelAr: 'أمامية', productId: 'sarh-1' },
+    { id: 'steam', labelAr: 'البخار والتفاصيل', productId: 'sarh-2' },
+    { id: 'side', labelAr: 'جانبية', productId: 'sarh-3' },
+    { id: 'extraction', labelAr: 'الاستخلاص', productId: 'sarh-5' },
+  ],
+  extraIds: ['sarh-6', 'sarh-7', 'sarh-8'],
+  prepaidDiscountPct: 5,
+  freeShipThreshold: 2000,
+};
+
+// ---------------------------------------------------------------------------
 // Feature map
 // ---------------------------------------------------------------------------
 
@@ -2020,6 +3403,67 @@ export interface TemplateFeatures {
    *  home: ceramic shelves + parabolic drop-in + 4/6-slot box with
    *  bonus-slot free item + flexible COD/prepaid checkout drawer). */
   dispenserBox?: RashfaConfig;
+  /** Nada diagnostic concierge + 3-step ritual timeline (replaces the
+   *  whole home: skin-type/goal diagnosis, morning/evening ritual,
+   *  tiered 30/15/0% pricing + prepaid −5% checkout drawer). */
+  ritualConcierge?: NadaConfig;
+  /** Hal live Before/After proof stage + swipeable proof card deck
+   *  (replaces the whole home: GPU scrubber, 4-card deck, duo bundle
+   *  + prepaid −5% checkout drawer). */
+  proofStage?: HalConfig;
+  /** Naseej full-bleed digital runway + macro fabric swatch rail
+   *  (replaces the whole home: fabric curtain wipe, length tailor
+   *  135–155cm, set bundle + prepaid −5% checkout drawer). */
+  runwayRail?: NaseejConfig;
+  /** Chroma 3D tactile card-stack / swipe-to-buy + 180° flip checkout
+   *  (replaces the whole home: fanned deck, swipe right = add, swipe
+   *  left = skip, flip reveals specs + in-card checkout). */
+  cardDeck?: ChromaConfig;
+  /** Ard two-page architectural lookbook spread + page-turn (replaces
+   *  the whole home: room scene + hotspot pins + room-scale visualizer
+   *  + full-room bundle + prepaid −5% checkout sheet). */
+  lookbookSpread?: ArdConfig;
+  /** Numo interactive age milestone track + curated developmental box
+   *  (replaces the whole home: 4-stage timeline, milestone box hero,
+   *  gift-wrap upgrade + prepaid −5% checkout drawer). */
+  milestoneTrack?: NumoConfig;
+  /** VoltLab performance HUD + daily dosing stack timeline (replaces
+   *  the whole home: goal switcher, macro telemetry, 3-stage timeline
+   *  + 1/2-month stacks + prepaid −5% checkout drawer). */
+  stackTimeline?: VoltLabConfig;
+  /** Mihwar morphing Bento grid spotlight tiles (replaces the whole
+   *  home: hero watch spotlight tile + in-place expanding tiles,
+   *  category filter chips, watch+strap bundle + prepaid −5% checkout
+   *  drawer, shared-cart tile quick-add + cart summary). */
+  bentoGrid?: MihwarConfig;
+  /** Nasaq editorial broadsheet (replaces the whole home: newspaper
+   *  masthead + cover-story hero, complete-look bundle card, section
+   *  columns, COD/prepaid checkout drawer with −5% prepaid). */
+  broadsheet?: NasaqConfig;
+  /** Kadr 35mm contact-sheet filmstrip + 2.5x inspection loupe
+   *  (replaces the whole home: hero frame, 18-frame filmstrip,
+   *  loupe inspector, 2 fixed kits + prepaid −5% checkout drawer). */
+  filmstrip?: KadrConfig;
+  /** Sabk aluminum luggage chapters + macro-zoom stage (replaces the
+   *  whole home: finish/size configurator + 4 feature chapters on a
+   *  macro-zoom stage + travel-set bundle + prepaid −5% checkout
+   *  drawer). */
+  luggageChapters?: SabkConfig;
+  /** Fariq live 50/50 split-screen VS duel (replaces the whole home:
+   *  two-contender duel hero + automatic winner highlighting +
+   *  3–1 advantage score + differences-only toggle + swap sides +
+   *  bundle (watch + strap + charger 3,790) + prepaid −5% checkout
+   *  drawer). */
+  vsDuel?: FariqConfig;
+  /** Riwaq kinetic architectural ribbons (replaces the whole home:
+   *  4 auto-scrolling ribbon sections in alternating directions +
+   *  LUNA 01 hero pair bundle + prepaid −5% checkout, cart drawer
+   *  with 1-step COD quick-order inside the component). */
+  kineticRibbons?: RiwaqConfig;
+  /** Sarh luxury espresso monolith configurator (replaces the whole
+   *  home: 4-angle studio stage, finish/trim/edition switches, Barista
+   *  kit bundle + prepaid −5% checkout drawer). */
+  monolithConfigurator?: SarhConfig;
 }
 
 const SET_HOTSPOTS: HotspotDef[] = [
@@ -2372,6 +3816,169 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     bundleBanner: {
       text: 'جمّع بوكس 4 قطع والقطعة الـ 4 مجاناً + شحن مجاني',
       cta: 'ابدأ التجميع',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  nada: {
+    ritualConcierge: NADA_CONFIG,
+    // NO 'bundle' rule on purpose: the tiered ritual math (30/15/0%
+    // by included steps + prepaid −5%) is owned by the component
+    // via nadaRitualTotal(); no BundleRule kind covers it.
+    bundleBanner: {
+      text: 'روتينك الكامل 3 خطوات بخصم 30% — شخّص بشرتك واطلب روتينك',
+      cta: 'شخّص روتينك',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  hal: {
+    proofStage: HAL_CONFIG,
+    // NO 'bundle' rule on purpose: the duo (2 × 790 → 1,350) is
+    // owned by the component; prepaid −5% lives in the drawer.
+    bundleBanner: {
+      text: 'جرّب قبل ما تشتري: اسحب وشوف الفرق — عرض البيتين 1,350 بدل 1,580',
+      cta: 'شوف الإثبات',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  naseej: {
+    runwayRail: NASEEJ_CONFIG,
+    // NO 'bundle' rule on purpose: the complete-set price (2,690)
+    // is owned by the component; prepaid −5% lives in the drawer.
+    bundleBanner: {
+      text: 'طقم كامل: العباية + فستان حرير + طرحة بـ 2,690 بدل 3,000 + شحن مجاني',
+      cta: 'شوف الطقم',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  chroma: {
+    cardDeck: CHROMA_CONFIG,
+    // NO 'bundle' rule on purpose: the hero bundle (1,790) is owned
+    // by the flipped card face; prepaid −5% lives there too.
+    bundleBanner: {
+      text: 'اسحب يمين تضيف للسلة — سماعة + ستاند RGB بـ 1,790 بدل 2,040',
+      cta: 'جرّب الكروت',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1500,
+  },
+  ard: {
+    lookbookSpread: ARD_CONFIG,
+    // NO 'bundle' rule on purpose: full-room bundles are fixed
+    // prices owned by the component; prepaid −5% lives in the sheet.
+    bundleBanner: {
+      text: 'اشترِ الغرفة كاملة بخصم 15% — طاولة LUNA بـ 6,850 بدل 8,200',
+      cta: 'قلّب المجلة',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  numo: {
+    milestoneTrack: NUMO_CONFIG,
+    // NO 'bundle' rule on purpose: milestone boxes are fixed prices
+    // owned by the component; the +100 gift upgrade + prepaid −5%
+    // live in the drawer.
+    bundleBanner: {
+      text: 'بوكس مرحلة طفلك كامل — وفّر حتى 400 ج.م + تغليف هدية باسم الطفل',
+      cta: 'اختار المرحلة',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  voltlab: {
+    stackTimeline: VOLTLAB_CONFIG,
+    // NO 'bundle' rule on purpose: stack prices are fixed per goal
+    // (25% off) and owned by the component; prepaid −5% lives in
+    // the drawer.
+    bundleBanner: {
+      text: 'ستاك التضخيم الكامل بخصم 25% — 2,100 بدل 2,800 + شيكر هدية',
+      cta: 'كوّن ستاكك',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  mihwar: {
+    bentoGrid: MIHWAR_CONFIG,
+    // NO 'bundle' rule on purpose: the watch+strap bundle (3,850 →
+    // 3,590) is owned by the component; prepaid −5% lives in the drawer.
+    bundleBanner: {
+      text: 'باقة مِحور: الساعة التيتانيوم + الحزام الجلدي بـ 3,590 بدل 3,850 — دوس على أي بلاطة عشان تكبّرها',
+      cta: 'شوف الباقة',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  nasaq: {
+    broadsheet: NASAQ_CONFIG,
+    // NO 'bundle' rule on purpose: the complete-look bundle (4,131) is
+    // a fixed 3-piece price owned by the component via
+    // nasaqBundleTotal(); prepaid −5% lives in the drawer.
+    bundleBanner: {
+      text: 'الإطلالة الكاملة: المعطف + السويتر + السكارف بـ 4,131 بدل 4,860 + شحن مجاني',
+      cta: 'شوف الإطلالة',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  kadr: {
+    filmstrip: KADR_CONFIG,
+    // NO 'bundle' rule on purpose: the two fixed kits (NOIR 3,150 /
+    // INDIGO 2,490) are owned by the component; prepaid −5% lives in
+    // the drawer.
+    bundleBanner: {
+      text: 'طقم الكادر: جاكيت + تيشيرت ثقيل — وفّر حتى 350 ج.م + خصم 5% للدفع المسبق',
+      cta: 'شوف الطقم',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  sabk: {
+    luggageChapters: SABK_CONFIG,
+    // NO 'bundle' rule on purpose: the set math (11,900 vs list
+    // 13,500 + prepaid −5%) is owned by the component via
+    // prepaidPrice(); no BundleRule kind covers a 2-size bundle
+    // whose second line has no product entry.
+    bundleBanner: {
+      text: 'طقم السفر الكامل: 55 + 70 سم بـ 11,900 بدل 13,500 — وفّر 1,600',
+      cta: 'شوف الطقم',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  fariq: {
+    vsDuel: FARIQ_CONFIG,
+    // NO 'bundle' rule on purpose: the bundle (3,790, save 280) is
+    // owned by the component; prepaid −5% lives in the drawer.
+    bundleBanner: {
+      text: 'المواجهة محسومة 3–1 لألترا برو — باقة المواجهة 3,790 بدل 4,070',
+      cta: 'شوف الباقة',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  riwaq: {
+    kineticRibbons: RIWAQ_CONFIG,
+    // NO 'bundle' rule on purpose: the LUNA 01 pair deal (2 × 2,450
+    // → 4,450) is owned by the component; prepaid −5% lives in the
+    // hero card / cart drawer.
+    bundleBanner: {
+      text: 'عرض زوج LUNA 01: قطعتان بـ 4,450 بدل 4,900 + شحن مجاني — وشرائط رِواق تتحرك',
+      cta: 'اطلب الزوج الآن',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2000,
+  },
+  sarh: {
+    monolithConfigurator: SARH_CONFIG,
+    // NO 'bundle' rule on purpose: the Barista kit (machine + grinder
+    // + tamper, list − 1,200) + prepaid −5% are owned by the component;
+    // no BundleRule kind covers a configurator kit.
+    bundleBanner: {
+      text: 'كوّن ماكينتك: أخضر ملكي أو أبيض رخامي أو أسود مطفي — طقم الباريستا وفّر 1,200',
+      cta: 'كوّن ماكينتك',
       mode: 'scroll',
     },
     freeShippingThreshold: 2000,

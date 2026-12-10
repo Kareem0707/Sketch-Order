@@ -102,7 +102,7 @@ const MOBILE_FILTERS: { label: string; value: string }[] = [
 ];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_HANDLE = 'rashfa@instapay';
+const INSTAPAY_NUMBER = '01116610361';
 const WHATSAPP_NUMBER = '201090678070';
 
 // Confetti specks for the reward-unlock micro-celebration: 12 GPU
@@ -1327,7 +1327,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     }
 
     const handleValue =
-      prepaidMethod === 'instapay' ? INSTAPAY_HANDLE : VODAFONE_CASH_NUMBER;
+      prepaidMethod === 'instapay' ? INSTAPAY_NUMBER : VODAFONE_CASH_NUMBER;
     return (
       <>
         {/* packed box strip */}
