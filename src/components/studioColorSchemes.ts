@@ -44,7 +44,15 @@ export type ColorSchemeId =
   | 'kode'
   | 'volt'
   | 'kicks'
-  | 'teko';
+  | 'teko'
+  | 'athar'
+  | 'diya'
+  | 'madar'
+  | 'nawah'
+  | 'port'
+  | 'meter'
+  | 'safo'
+  | 'rashfa';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -316,6 +324,94 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#F7F9FC',
     cardBg: '#FFFFFF',
     textColor: '#0B162C',
+  },
+  {
+    // Athar (2026-12-10): 10th template — Luxury Perfume Blinds.
+    id: 'athar',
+    name: 'أثر',
+    hint: 'عطور فاخرة — ذهبي #C8A464 على أوبسيديان #0E0D0C مع عاجي #F4EFE6',
+    dark: true,
+    accent: '#C8A464',
+    bgPage: '#0E0D0C',
+    cardBg: '#1B1815',
+    textColor: '#F4EFE6',
+  },
+  {
+    // Diya (2026-12-10): 11th template — Architectural Lighting.
+    id: 'diya',
+    name: 'ضياء',
+    hint: 'إضاءة معمارية — تراكوتا #D96B27 على ألاباستر #F4F2EE مع جرافيت #1A1917',
+    dark: false,
+    accent: '#D96B27',
+    bgPage: '#F4F2EE',
+    cardBg: '#FAF9F6',
+    textColor: '#141413',
+  },
+  {
+    // Madar (2026-12-10): 12th template — Eyewear Gallery.
+    id: 'madar',
+    name: 'مدار',
+    hint: 'نظارات — بنفسجي حيوي #7C3AED على قماش معرض #F5F5F3 مع بطاقات بيضاء نقية',
+    dark: false,
+    accent: '#7C3AED',
+    bgPage: '#F5F5F3',
+    cardBg: '#FFFFFF',
+    textColor: '#121214',
+  },
+  {
+    // Nawah (2026-12-10): 13th template — Desk Hardware Archive.
+    id: 'nawah',
+    name: 'نَواة',
+    hint: 'معدات مكتب — برتقالي إشارة #FF4500 على ورق تقني #F2F1ED مع كربون #121315',
+    dark: false,
+    accent: '#FF4500',
+    bgPage: '#F2F1ED',
+    cardBg: '#FAF9F6',
+    textColor: '#121315',
+  },
+  {
+    // Port (2026-12-10): 14th template — Gaming / PC Hardware.
+    id: 'port',
+    name: 'بُورت',
+    hint: 'جيمينج — نعناعي #00E599 على قماش نظام داكن #090A0D مع نوافذ #13151B',
+    dark: true,
+    accent: '#00E599',
+    bgPage: '#090A0D',
+    cardBg: '#13151B',
+    textColor: '#F3F5F7',
+  },
+  {
+    // Meter (2026-12-10): 15th template — Streetwear.
+    id: 'meter',
+    name: 'مِتر',
+    hint: 'ستريت وير — كوبالت كهربائي #254BFF على ألمنيوم #E9ECF1 مع فولت لايم #C7FF2E',
+    dark: false,
+    accent: '#254BFF',
+    bgPage: '#E9ECF1',
+    cardBg: '#FFFFFF',
+    textColor: '#111318',
+  },
+  {
+    // Safo (2026-12-10): 16th template — Skincare.
+    id: 'safo',
+    name: 'صَفو',
+    hint: 'عناية بالبشرة — زمردي نباتي #1C6B4C على ورق #F6F5F0 مع حمضيات #D6F5A3',
+    dark: false,
+    accent: '#1C6B4C',
+    bgPage: '#F6F5F0',
+    cardBg: '#FAF9F5',
+    textColor: '#141916',
+  },
+  {
+    // Rashfa (2026-12-10): 17th template — Coffee & Matcha.
+    id: 'rashfa',
+    name: 'رَشفة',
+    hint: 'قهوة وماتشا — إسبريسو #2B1810 على سيراميك #FBF7F0 مع ماتشا #2E7D32 ومانجو #FF7A1A',
+    dark: false,
+    accent: '#2B1810',
+    bgPage: '#FBF7F0',
+    cardBg: '#F5EFE6',
+    textColor: '#2B1810',
   },
 ];
 

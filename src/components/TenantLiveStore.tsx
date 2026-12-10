@@ -66,6 +66,15 @@ import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
+// Paradigm storefronts (Batch 14): each template owns its whole viewport.
+import { AtharBlinds } from './storefront/AtharBlinds';
+import { DiyaDualTrack } from './storefront/DiyaDualTrack';
+import { MadarGallery } from './storefront/MadarGallery';
+import { NawahArchive } from './storefront/NawahArchive';
+import { PortOS } from './storefront/PortOS';
+import { MeterOS } from './storefront/MeterOS';
+import { SafoCanvas } from './storefront/SafoCanvas';
+import { RashfaDispenser } from './storefront/RashfaDispenser';
 
 // Easy-orders shared constants (data, not per-template copy):
 // - Payment badges are InstaPay + Vodafone Cash logo chips
@@ -210,6 +219,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // 186 existing templates — every use below tolerates that.
  const features = getTemplateFeatures(store?.templateId);
  const showCountdown = (isEasyOrders && (eo.countdown ?? false)) || (features?.countdown ?? false);
+
+ // Paradigm storefronts (Batch 14) need an explicit desktop/mobile
+ // layout: the live store derives it from the real viewport (the
+ // Studio preview frame is a fixed deviceWidth with a CSS scale, so
+ // viewport breakpoints do not track the frame width there — the
+ // Studio passes its own layout instead).
+ const [isDesktopLayout, setIsDesktopLayout] = useState(
+ () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+ );
+ useEffect(() => {
+ const mq = window.matchMedia('(min-width: 1024px)');
+ const onChange = () => setIsDesktopLayout(mq.matches);
+ mq.addEventListener('change', onChange);
+ return () => mq.removeEventListener('change', onChange);
+ }, []);
 
  // Social-proof toast: best-effort load of the store's REAL orders.
  // Under strict RLS an anonymous storefront cannot read tenant_orders,
@@ -796,6 +820,54 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  : undefined;
 
 
+
+ // Paradigm storefronts (Batch 14: Athar, Diya, Madar, Nawah, Port,
+ // Meter, Safo, Rashfa): the template owns its whole viewport, so the
+ // standard header / hero / grid / footer / cart are suppressed and
+ // the paradigm component renders instead. Placed here — after every
+ // hook and derived value, before the product-page early return — so
+ // no hook ever runs after an early return. The components never call
+ // openProduct, so activeProduct stays null for these templates.
+ if (
+ features?.accordionBlinds ||
+ features?.dualTrack ||
+ features?.galleryDock ||
+ features?.archiveTable ||
+ features?.studioOS ||
+ features?.studioOSLight ||
+ features?.spatialCanvas ||
+ features?.dispenserBox
+ ) {
+ const paradigmAccent = liveAccent;
+ const paradigmProps = {
+ products: storeConfig.products,
+ currency: storeConfig.currency,
+ accent: paradigmAccent,
+ onAccText: liveOnAcc,
+ formatPrice: (n: number) => `${n.toLocaleString('en-US')} ${storeConfig.currency}`,
+ layout: (isDesktopLayout ? 'desktop' : 'mobile') as 'desktop' | 'mobile',
+ cart,
+ onAddToCart: (p: CustomProduct, size?: string, color?: string) => handleAddToCart(p, size ?? '', color ?? '', 1),
+ onUpdateQty: handleUpdateQty,
+ onRemoveFromCart: (index: number) => setCart((prev) => prev.filter((_, i) => i !== index)),
+ bundleResult,
+ cartSubtotal,
+ shippingFee,
+ grandTotal,
+ freeShipThreshold,
+ onCodSubmit: handleCodSubmit,
+ storeName: storeConfig.storeName,
+ onBackToHome,
+ };
+ if (features?.accordionBlinds) return <AtharBlinds {...paradigmProps} />;
+ if (features?.dualTrack) return <DiyaDualTrack {...paradigmProps} />;
+ if (features?.galleryDock) return <MadarGallery {...paradigmProps} />;
+ if (features?.archiveTable) return <NawahArchive {...paradigmProps} />;
+ if (features?.studioOS) return <PortOS {...paradigmProps} />;
+ if (features?.studioOSLight) return <MeterOS {...paradigmProps} />;
+ if (features?.spatialCanvas) return <SafoCanvas {...paradigmProps} />;
+ return <RashfaDispenser {...paradigmProps} />;
+ }
 
  // Dedicated product page (view state, NOT a modal): when a product is
  // open, the storefront is replaced by the shared StoreProductPage.

@@ -193,7 +193,15 @@ export type TemplateId =
   | 'kode'                 // Kode — Lime Brutalist DROP 04 (original, KODE)
   | 'volt'                 // Volt — Smart Audio & Electronics (original, VOLT)
   | 'kicks'                // Kicks — Sneakers Arcade Pop (original, KICKS)
-  | 'teko';                // Teko — Smart Gadgets Funnel Pop (original, TEKO)
+  | 'teko'                 // Teko — Smart Gadgets Funnel Pop (original, TEKO)
+  | 'athar'                // Athar — Luxury Perfume Vertical Blinds (original, ATHAR)
+  | 'diya'                 // Diya — Architectural Lighting Dual-Track (original, DIYA)
+  | 'madar'                // Madar — Eyewear Gallery Track + Dock (original, MADAR)
+  | 'nawah'                // Nawah — Desk Hardware Archive Table (original, NAWAH)
+  | 'port'                 // Port — Studio OS Gaming Store (original, PORT OS)
+  | 'meter'                // Meter — Light Studio OS Streetwear (original, STORE OS)
+  | 'safo'                 // Safo — Skincare Spatial Canvas (original, SAFO)
+  | 'rashfa';              // Rashfa — Coffee & Matcha Dispenser (original, RASHFA)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

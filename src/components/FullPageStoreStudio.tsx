@@ -99,6 +99,15 @@ import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
+// Paradigm storefronts (Batch 14): each template owns its whole viewport.
+import { AtharBlinds } from './storefront/AtharBlinds';
+import { DiyaDualTrack } from './storefront/DiyaDualTrack';
+import { MadarGallery } from './storefront/MadarGallery';
+import { NawahArchive } from './storefront/NawahArchive';
+import { PortOS } from './storefront/PortOS';
+import { MeterOS } from './storefront/MeterOS';
+import { SafoCanvas } from './storefront/SafoCanvas';
+import { RashfaDispenser } from './storefront/RashfaDispenser';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -771,6 +780,63 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   // hidden at all (studio-no-reveal in index.css) — the merchant must see
   // every edit immediately; the fade-in stays for the fullscreen live
   // preview (idPrefix="live") and the customer storefront.
+
+  // Paradigm storefronts (Batch 14: Athar, Diya, Madar, Nawah, Port,
+  // Meter, Safo, Rashfa): the template owns its whole viewport, so the
+  // standard preview chrome is suppressed and the paradigm component
+  // renders instead. Placed here — after every hook in this component,
+  // before the standard return. The components never call onExpand, so
+  // expandedId stays null for these templates.
+  if (
+    features?.accordionBlinds ||
+    features?.dualTrack ||
+    features?.galleryDock ||
+    features?.archiveTable ||
+    features?.studioOS ||
+    features?.studioOSLight ||
+    features?.spatialCanvas ||
+    features?.dispenserBox
+  ) {
+    // Demo submit (preview only): same stub as the product-page COD —
+    // adds the lines to the preview cart and returns a PREVIEW id.
+    const previewCodSubmit = async (_fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+      order.lines.forEach((l) => { for (let i = 0; i < l.qty; i++) onAddToCart(l.product, l.size, l.color); });
+      return { ok: true, orderId: `PREVIEW-${Math.floor(1000 + Math.random() * 9000)}` };
+    };
+    const previewShipFree =
+      ((freeShipThreshold ?? 0) > 0 && cartTotal >= (freeShipThreshold ?? 0)) ||
+      (bundleResult.freeShipping ?? false);
+    const previewShippingFee = cartTotal > 0 ? (previewShipFree ? 0 : 50) : 0;
+    const paradigmProps = {
+      products: config.products,
+      currency: config.currency,
+      accent: previewAccent,
+      onAccText: previewOnAcc,
+      formatPrice: fmt,
+      layout: (widePreview ? 'desktop' : 'mobile') as 'desktop' | 'mobile',
+      cart,
+      onAddToCart,
+      onUpdateQty,
+      onRemoveFromCart,
+      bundleResult,
+      cartSubtotal: cartTotal,
+      shippingFee: previewShippingFee,
+      grandTotal: cartTotal + previewShippingFee,
+      freeShipThreshold,
+      onCodSubmit: previewCodSubmit,
+      storeName: config.storeName,
+      onBackToHome: () => onScreenChange('home'),
+    };
+    if (features?.accordionBlinds) return <AtharBlinds {...paradigmProps} />;
+    if (features?.dualTrack) return <DiyaDualTrack {...paradigmProps} />;
+    if (features?.galleryDock) return <MadarGallery {...paradigmProps} />;
+    if (features?.archiveTable) return <NawahArchive {...paradigmProps} />;
+    if (features?.studioOS) return <PortOS {...paradigmProps} />;
+    if (features?.studioOSLight) return <MeterOS {...paradigmProps} />;
+    if (features?.spatialCanvas) return <SafoCanvas {...paradigmProps} />;
+    return <RashfaDispenser {...paradigmProps} />;
+  }
+
   return (
     <div
       ref={previewRootRef}

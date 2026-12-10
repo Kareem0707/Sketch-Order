@@ -1886,6 +1886,430 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     },
   },
   {
+    // Athar (2026-12-10): 10th template — Luxury Perfume Vertical
+    // Accordion Blinds. Obsidian + ivory + gold; the storefront is a
+    // full-viewport 5-blind stage (see storefront/AtharBlinds.tsx).
+    id: 'athar',
+    name: 'أثر',
+    nameEn: 'Athar — Luxury Perfume Blinds',
+    category: 'beauty',
+    categoryBadge: 'عطور فاخرة',
+    accentColor: '#C8A464',
+    bgPage: '#0E0D0C',
+    cardBg: '#1B1815',
+    textColor: '#F4EFE6',
+    dark: true,
+    heroStyle: 'full-bleed',
+    cardStyle: 'standard',
+    colorSchemeId: 'athar',
+    figmaName: 'Athar — Original Luxury Perfume Vertical Blinds Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'عطور فاخرة بستايل الأكورديون العمودي — 5 عطور شرقية بثبات يدوم طوال اليوم، اطلب والدفع عند الاستلام.',
+    tag: 'عطور فاخرة',
+    previewImage: U('photo-1693960794723-09c5e02264e3'),
+    fontFamily: "'Noto Naskh Arabic', 'Amiri', serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'ATHAR // LUXURY PERFUME — SCENT THAT LEAVES A TRACE',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الثبات', value: 'حتى 16 ساعة' },
+        { label: 'التركيز', value: 'Extrait de Parfum' },
+        { label: 'الشحن', value: 'مجاني للطلبات فوق 1,500 ج.م' },
+      ],
+      benefits: ['ثبات يدوم طوال اليوم', 'عينات مجانية مع كل طلب', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 1500,
+      stickyBuyBar: false,
+      buyCtaLabel: 'اطلب الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Diya (2026-12-10): 11th template — Architectural Lighting,
+    // Side Rail + Dual-Track Split (see storefront/DiyaDualTrack.tsx).
+    id: 'diya',
+    name: 'ضياء',
+    nameEn: 'Diya — Architectural Lighting',
+    category: 'home',
+    categoryBadge: 'إضاءة معمارية',
+    accentColor: '#D96B27',
+    bgPage: '#F4F2EE',
+    cardBg: '#FAF9F6',
+    textColor: '#141413',
+    dark: false,
+    heroStyle: 'split',
+    cardStyle: 'standard',
+    colorSchemeId: 'diya',
+    figmaName: 'Diya — Original Architectural Lighting Dual-Track Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'إضاءة معمارية تصنع هدوء المكان — نجف وأباجورات وأباليك بتحكم حي في درجة الحرارة والسطوع، والدفع عند الاستلام.',
+    tag: 'إضاءة معمارية',
+    previewImage: U('photo-1513506003901-1e6a229e2d15'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'DIYA // ARCHITECTURAL LIGHTING — LIGHT THAT SHAPES CALM',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'درجة الحرارة', value: '2700K دافئ / 4000K نهاري' },
+        { label: 'جودة الإضاءة', value: 'CRI 95+ • LED' },
+        { label: 'الضمان', value: '3 سنوات استبدال' },
+      ],
+      benefits: ['شحن مؤمّن ضد الكسر', 'ضمان 3 سنوات', 'معاينة قبل الدفع'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'اطلب الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Madar (2026-12-10): 12th template — Eyewear,
+    // Horizontal Gallery Track + Floating Bottom Dock
+    // (see storefront/MadarGallery.tsx).
+    id: 'madar',
+    name: 'مدار',
+    nameEn: 'Madar — Eyewear Gallery Track',
+    category: 'fashion',
+    categoryBadge: 'نظارات وعيون',
+    accentColor: '#7C3AED',
+    bgPage: '#F5F5F3',
+    cardBg: '#FFFFFF',
+    textColor: '#121214',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'madar',
+    figmaName: 'Madar — Original Eyewear Horizontal Gallery Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'نظارات بزاوية مختلفة — مسار أفقي وإطارات فوتوكروميك تتغير مع الشمس، جرّب العدسة بنفسك واطلب والدفع عند الاستلام.',
+    tag: 'نظارات وعيون',
+    previewImage: U('photo-1572635196237-14b3f281503f'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'MADAR // EYEWEAR GALLERY — GLASSES FROM A DIFFERENT ANGLE',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'العدسات', value: 'فوتوكروميك • بلو لايت • طبية' },
+        { label: 'الخامات', value: 'تيتانيوم 13g • TR90 خفيف' },
+        { label: 'الضمان', value: '30 يوماً لعدسات بمقاسك' },
+      ],
+      benefits: ['جرّب العدسة بالمحاكي قبل الطلب', 'استشارة نظّاراتي عبر واتساب', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'معاينة وطلب',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Nawah (2026-12-10): 13th template — Desk Hardware,
+    // Interactive Archive Index / Live Engineering Table
+    // (see storefront/NawahArchive.tsx).
+    id: 'nawah',
+    name: 'نَواة',
+    nameEn: 'Nawah — Desk Hardware Archive',
+    category: 'electronics',
+    categoryBadge: 'معدات مكتب',
+    accentColor: '#FF4500',
+    bgPage: '#F2F1ED',
+    cardBg: '#FAF9F6',
+    textColor: '#121315',
+    dark: false,
+    heroStyle: 'full-bleed',
+    cardStyle: 'standard',
+    colorSchemeId: 'nawah',
+    figmaName: 'Nawah — Original Desk Hardware Archive Index Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'أرشيف معدات المكتب 2026 — كيبوردات CNC وصوتيات وشحن، افتح أي صف واطلب في نفس المكان والدفع عند الاستلام.',
+    tag: 'معدات مكتب',
+    previewImage: U('photo-1587829741301-dc798b83add3'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'NAWAH // DESK HARDWARE ARCHIVE — ENGINEERED FOR YOUR DESK',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الخامات', value: 'ألمنيوم CNC 6063 • جلد طبيعي' },
+        { label: 'البطاريات', value: 'حتى 4000mAh' },
+        { label: 'الضمان', value: 'سنتان استبدال' },
+      ],
+      benefits: ['اطلب من نفس الصف بدون تنقل', 'الدفع عند الاستلام لكل المحافظات', 'ضمان سنتان'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'فتح وتفاصيل',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Port (2026-12-10): 14th template — Gaming / PC Hardware,
+    // Studio OS Windowed Store (see storefront/PortOS.tsx).
+    id: 'port',
+    name: 'بُورت',
+    nameEn: 'Port — Studio OS Gaming Store',
+    category: 'electronics',
+    categoryBadge: 'جيمينج وكمبيوتر',
+    accentColor: '#00E599',
+    bgPage: '#090A0D',
+    cardBg: '#13151B',
+    textColor: '#F3F5F7',
+    dark: true,
+    heroStyle: 'full-bleed',
+    cardStyle: 'standard',
+    colorSchemeId: 'port',
+    figmaName: 'Port — Original Studio OS Gaming Hardware Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'نظام تشغيل متجر جيمينج — ماوسات 49g وكيبوردات Rapid Trigger وسماعات استوديو، نفّذ طلبك من التيرمينال والدفع عند الاستلام.',
+    tag: 'جيمينج وكمبيوتر',
+    previewImage: U('photo-1527814050087-3793815479db'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'PORT OS // GAMING HARDWARE — YOUR SETUP, AS AN OS',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الأداء', value: '8000Hz Polling • حساس PAW3950' },
+        { label: 'الوزن', value: 'من 49g' },
+        { label: 'الضمان', value: 'سنتان استبدال' },
+      ],
+      benefits: ['معاينة قبل الدفع', 'شحن 24 ساعة', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تنفيذ الطلب الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Meter (2026-12-10): 15th template — Streetwear,
+    // Light Studio OS Windowed Store — the LIGHT variant of the Port
+    // OS paradigm: same window-manager architecture, light
+    // aluminum/cobalt/volt palette (see storefront/MeterOS.tsx and
+    // the shared shell in storefront/StudioOSShell.tsx).
+    id: 'meter',
+    name: 'مِتر',
+    nameEn: 'Meter — Light Studio OS Streetwear',
+    category: 'fashion',
+    categoryBadge: 'ستريت وير',
+    accentColor: '#254BFF',
+    bgPage: '#E9ECF1',
+    cardBg: '#FFFFFF',
+    textColor: '#111318',
+    dark: false,
+    heroStyle: 'full-bleed',
+    cardStyle: 'standard',
+    colorSchemeId: 'meter',
+    figmaName: 'Meter — Original Light Studio OS Streetwear Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'نظام تشغيل متجر ستريت وير — هودي 420 GSM وكارجو باجي وباقات طقم، اطلب من التيرمينال مع دليل مقاسات ذكي والدفع عند الاستلام.',
+    tag: 'ستريت وير',
+    previewImage: U('photo-1556821840-3a63f95609a7'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'METER // STORE OS — STREETWEAR, AS AN OS',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الخامة', value: '420 GSM أوفرسايز' },
+        { label: 'الدروب', value: 'DROP 05 — شتاء 26' },
+        { label: 'الشحن', value: '48 ساعة • استبدال مجاني للمقاس' },
+      ],
+      benefits: ['معاينة قبل الدفع', 'استبدال مجاني للمقاس', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب الآن — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Safo (2026-12-10): 16th template — Skincare,
+    // Open Spatial Canvas + Interactive Radar Minimap
+    // (see storefront/SafoCanvas.tsx).
+    id: 'safo',
+    name: 'صَفو',
+    nameEn: 'Safo — Skincare Spatial Canvas',
+    category: 'beauty',
+    categoryBadge: 'عناية بالبشرة',
+    accentColor: '#1C6B4C',
+    bgPage: '#F6F5F0',
+    cardBg: '#FAF9F5',
+    textColor: '#141916',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'safo',
+    figmaName: 'Safo — Original Skincare Spatial Canvas Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'معرض مكاني للعناية بالبشرة — اسحب بحرية بين 3 روتينات (نضارة، ترطيب، عناية ليلية)، قرّب على أي منتج واطلب والدفع عند الاستلام.',
+    tag: 'عناية بالبشرة',
+    previewImage: U('photo-1556228720-195a672e8a03'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'SAFO // SKINCARE SPATIAL GALLERY — YOUR ROUTINE, IN SPACE',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'الروتينات', value: 'نضارة • ترطيب • عناية ليلية' },
+        { label: 'المكونات', value: 'سيراميد 5% • فيتامين C • هيالورونيك' },
+        { label: 'الشحن', value: '48 ساعة • أصلية 100%' },
+      ],
+      benefits: ['أصلية 100%', 'الدفع عند الاستلام', 'شحن 48 ساعة'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
+    // Rashfa (2026-12-10): 17th template — Coffee & Matcha,
+    // Boutique Dispenser & Live Box Tray
+    // (see storefront/RashfaDispenser.tsx).
+    id: 'rashfa',
+    name: 'رَشفة',
+    nameEn: 'Rashfa — Coffee & Matcha Dispenser',
+    category: 'food',
+    categoryBadge: 'قهوة وماتشا',
+    accentColor: '#2B1810',
+    bgPage: '#FBF7F0',
+    cardBg: '#F5EFE6',
+    textColor: '#2B1810',
+    dark: false,
+    heroStyle: 'banner',
+    cardStyle: 'standard',
+    colorSchemeId: 'rashfa',
+    figmaName: 'Rashfa — Original Coffee & Matcha Dispenser Storefront',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'مختبر القهوة والماتشا — جمّع بوكس 4 قطع والقطعة الـ 4 مجاناً، ماتشا ياباني وقهوة إثيوبي وسناكس، وادفع عند الاستلام أو إنستا باي بخصم 5%.',
+    tag: 'قهوة وماتشا',
+    previewImage: U('photo-1564890369478-c89ca6d9cde9'),
+    fontFamily: "'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: true,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'RASHFA // COFFEE & MATCHA LAB — BUILD YOUR BOX',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'البوكس', value: '4 قطع — القطعة الـ 4 مجاناً' },
+        { label: 'الماتشا', value: 'ياباني أصلي • احتفالي' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['القطعة الـ 4 مجاناً', 'شحن مجاني من قطعتين', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 2000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'إتمام البوكس',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
+  {
     id: 'oversized-tees',
     name: 'أوفردوز (Overdose)',
     nameEn: 'Overdose — Street Basics',
@@ -7770,6 +8194,39 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   // grid-2, sticky-bar, newsletter). The plain hash lands Teko on
   // editorial-6 (categories 'list'), which has no pill row.
   teko: 'market-3',
+  // Athar (2026-12-10): pinned to 'lookbook-1' (Dark Lookbook: dark
+  // hero, large cards, wordmark footer) — the closest fallback shape
+  // to the obsidian/gold blinds stage if the feature ever unloads.
+  athar: 'lookbook-1',
+  // Diya (2026-12-10): pinned to 'editorial-2' (Bold Magazine: split
+  // hero, large cards, wordmark footer) — the closest fallback shape
+  // to the alabaster editorial dual-track.
+  diya: 'editorial-2',
+  // Madar (2026-12-10): pinned to 'gallery-2' (Bright Gallery: banner
+  // hero, gallery products, floating cart) — the closest fallback shape
+  // to the light gallery-canvas track.
+  madar: 'gallery-2',
+  // Nawah (2026-12-10): pinned to 'editorial-1' (Quiet Magazine:
+  // full-bleed hero, large cards, minimal footer) — the closest
+  // fallback shape to the paper-tech archive ledger.
+  nawah: 'editorial-1',
+  // Port (2026-12-10): pinned to 'gallery-5' (Dark Gallery: full-bleed
+  // hero, gallery products, wordmark footer) — the closest fallback
+  // shape to the dark OS desktop.
+  port: 'gallery-5',
+  // Meter (2026-12-10): pinned to 'classic-1' (Calm Classic: minimal
+  // header, banner hero, pills, grid-3, minimal footer) — the closest
+  // fallback shape to the light OS desktop.
+  meter: 'classic-1',
+  // Safo (2026-12-10): pinned to 'gallery-3' (Market Gallery:
+  // logo-only header, no hero, list categories, grid-3, bottom-nav)
+  // — the closest fallback shape to the light spatial canvas.
+  safo: 'gallery-3',
+  // Rashfa (2026-12-10): pinned to 'editorial-3' (Dark Magazine:
+  // minimal header, dark hero, text-links categories, grid-3,
+  // floating cart, newsletter footer) — the closest fallback shape
+  // to the warm ceramic boutique.
+  rashfa: 'editorial-3',
 };
 
 /**
@@ -11572,6 +12029,927 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       features: ['إضاءة دافئة قابلة للتعديل', 'ضد الإجهاد', 'تركيب في ثوانٍ'],
     },
   ],
+  // Athar (2026-12-10): 5 featured perfumes — the 5 blinds. Price is
+  // the 100ml price; the 50ml price lives in templateFeatures
+  // (ATHAR_SIZE_PRICES). Bottle photos are existing POOL_PERFUME ids
+  // (generic Unsplash bottle shots); they were NOT re-viewed this
+  // round — the VM lost outbound network on 2026-12-10 ~02:00 EET
+  // (even example.com unreachable), so the 5 photos are picked by
+  // pool name only. Re-view before presenting them as verified.
+  // The pool tops the catalog up to 20 (category 'عطور').
+  'athar': [
+    {
+      id: 'athar-1',
+      name: 'عود ليلي — Oud Noir',
+      price: 1650,
+      category: 'عود',
+      description: 'عود ليلي — عود كمبودي معتّق مع زعفران إيراني وورد دمشقي، ثبات 16 ساعة وفوحان قوي.',
+      imageUrl: U('photo-1693960794723-09c5e02264e3'),
+      rating: 4.9,
+      reviewsCount: 148,
+      badge: 'الأكثر مبيعاً',
+      sizes: ['50مل', '100مل'],
+      features: ['زعفران إيراني + فلفل وردي', 'عود كمبودي معتّق + ورد دمشقي', 'عنبر مدخّن + خشب الصندل + جلد'],
+    },
+    {
+      id: 'athar-2',
+      name: 'عنبر دافئ — Amber',
+      price: 1450,
+      category: 'عنبر',
+      description: 'عنبر دافئ — عنبر ذهبي مع فانيليا وخشب الصندل، دفء شرقي يدوم طوال اليوم.',
+      imageUrl: U('photo-1588405748880-12d1d2a59f75'),
+      rating: 4.8,
+      reviewsCount: 96,
+      sizes: ['50مل', '100مل'],
+      features: ['عنبر ذهبي', 'فانيليا طبيعية', 'خشب الصندل'],
+    },
+    {
+      id: 'athar-3',
+      name: 'مسك أبيض — White Musk',
+      price: 1350,
+      category: 'مسك',
+      description: 'مسك أبيض — مسك أبيض نقي مع خشب الأرز وزهرة القطن، نظافة هادئة بثبات 14 ساعة.',
+      imageUrl: U('photo-1760920250029-36af9369a0bb'),
+      rating: 4.9,
+      reviewsCount: 122,
+      sizes: ['50مل', '100مل'],
+      features: ['مسك أبيض نقي', 'خشب الأرز', 'زهرة القطن'],
+    },
+    {
+      id: 'athar-4',
+      name: 'زعفران وخشب — Saffron',
+      price: 1590,
+      category: 'زعفران',
+      description: 'زعفران وخشب — زعفران إيراني مع خشب العود والباتشولي، حضور شرقي فاخر.',
+      imageUrl: U('photo-1615634260167-c8cdede054de'),
+      rating: 4.8,
+      reviewsCount: 87,
+      sizes: ['50مل', '100مل'],
+      features: ['زعفران إيراني', 'خشب العود', 'باتشولي'],
+    },
+    {
+      id: 'athar-5',
+      name: 'بحر وحمضيات — Citrus',
+      price: 1290,
+      category: 'حمضيات',
+      description: 'بحر وحمضيات — برغموت وليمون مع نسيم بحري، انتعاش صيفي خفيف يدوم.',
+      imageUrl: U('photo-1608721279136-cd41b752fa41'),
+      rating: 4.7,
+      reviewsCount: 74,
+      sizes: ['50مل', '100مل'],
+      features: ['برغموت', 'ليمون صقلي', 'نسيم بحري'],
+    },
+  ],
+  // Diya (2026-12-10): 20 EXPLICIT products — no pool top-up. The
+  // 'fixtures' niche maps to the 'tools' pool (drills/forklifts), so
+  // letting productsForTemplate fill would put a forklift in a
+  // lighting store. 13 lighting photos were HTTP-200-checked and
+  // VIEWED 2026-12-10 (diya-1..13); the 7 home pieces (diya-14..20)
+  // reuse existing furniture-pool ids (already in the codebase).
+  // Weak spots (no verified photo exists in the pools): no true ring
+  // pendant (Hala uses a dome pendant shot), no wall-sconce shot
+  // (Shukun uses a living-room console-lamp scene), and the last
+  // kitchen-pendant scene is distant. The VM lost outbound network
+  // ~02:00 EET, so no further Unsplash ids could be checked this round.
+  'diya': [
+    {
+      id: 'diya-1',
+      name: 'نجفة هالة المعلقة — HALA',
+      price: 3890,
+      category: 'النجف المعلق',
+      description: 'نجفة هالة المعلقة — حلقة نحاس مصقول يدوياً بإضاءة LED 36W ودرجة حرارة قابلة للتعديل.',
+      imageUrl: U('photo-1513506003901-1e6a229e2d15'),
+      rating: 4.9,
+      reviewsCount: 214,
+      badge: 'الأكثر طلباً',
+      features: ['36W LED', 'CRI 95+', 'Ø 60 سم', 'ارتفاع قابل للتعديل 120 سم', 'نحاس مصقول يدوياً', 'تحكم بدرجة الإضاءة'],
+    },
+    {
+      id: 'diya-2',
+      name: 'نجفة مدار الخطية',
+      price: 5200,
+      category: 'النجف المعلق',
+      description: 'نجفة مدار الخطية — خط إضاءة نحاسي أنيق فوق طاولة الطعام، إضاءة متساوية بلا وهج.',
+      imageUrl: U('photo-1524484485831-a92ffc0de03f'),
+      rating: 4.8,
+      reviewsCount: 156,
+      features: ['LED خطي', 'CRI 95+', 'طول 120 سم', 'تحكم بدرجة الإضاءة'],
+    },
+    {
+      id: 'diya-3',
+      name: 'مصباح شكون الجداري',
+      price: 4450,
+      category: 'أباليك الحائط',
+      description: 'مصباح شكون الجداري — عمود نحاسي عمودي بإضاءة دافئة، لمسة معمارية على أي حائط.',
+      imageUrl: U('photo-1600210492486-724fe5c67fb0'),
+      rating: 4.8,
+      reviewsCount: 98,
+      features: ['نحاس مصقول', 'إضاءة دافئة 2700K', 'تركيب جداري'],
+    },
+    {
+      id: 'diya-4',
+      name: 'أبليك نور',
+      price: 1650,
+      category: 'الأباجورات',
+      description: 'أبليك نور — مصباح طاولة بقاعدة رخام وغطاء قماش، إضاءة دافئة هادئة لغرفة النوم أو المكتب.',
+      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      rating: 4.7,
+      reviewsCount: 203,
+      features: ['قاعدة رخام', 'غطاء قماش', 'إضاءة دافئة 2700K'],
+    },
+    {
+      id: 'diya-5',
+      name: 'أباجورة قمر الرخامية — QAMAR',
+      price: 2490,
+      category: 'الأباجورات',
+      description: 'أباجورة قمر الرخامية — ترافرتين طبيعي مع كرة زجاج أوبال، 2700K دافئ أو 4000K نهاري.',
+      imageUrl: U('photo-1517991104123-1d56a6e81ed9'),
+      rating: 4.9,
+      reviewsCount: 187,
+      badge: 'الأكثر طلباً',
+      features: ['ترافرتين طبيعي + زجاج أوبال', '2700K / 4000K', 'CRI 95+', 'ارتفاع 32 سم', 'كرة Ø 22 سم', 'ضمان 3 سنوات'],
+    },
+    {
+      id: 'diya-6',
+      name: 'مصباح معلق صناعي رمادي',
+      price: 2750,
+      category: 'النجف المعلق',
+      description: 'مصباح معلق صناعي رمادي — غطاء معدني بلمبة ظاهرة، إضاءة مركزة فوق الطاولة أو الكاونتر.',
+      imageUrl: U('photo-1565814329452-e1efa11c5b89'),
+      rating: 4.7,
+      reviewsCount: 88,
+      features: ['غطاء معدني', 'لمبة LED مرفقة', 'سلك قابل للتعديل'],
+    },
+    {
+      id: 'diya-7',
+      name: 'مصباح أرضي مقوس',
+      price: 3200,
+      category: 'الأباجورات',
+      description: 'مصباح أرضي مقوس — قوس معدني أنيق بغطاء معدني، إضاءة موجهة فوق الكنبة أو كرسي القراءة.',
+      imageUrl: U('photo-1519710164239-da123dc03ef4'),
+      rating: 4.8,
+      reviewsCount: 112,
+      features: ['قوس معدني', 'قاعدة رخام', 'إضاءة موجهة'],
+    },
+    {
+      id: 'diya-8',
+      name: 'ثريا كريستال للمطبخ',
+      price: 4800,
+      category: 'النجف المعلق',
+      description: 'ثريا كريستال للمطبخ — كرات كريستال معلقة بإضاءة دافئة، بريق هادئ فوق جزيرة المطبخ.',
+      imageUrl: U('photo-1507089947368-19c1da9775ae'),
+      rating: 4.8,
+      reviewsCount: 76,
+      features: ['كريستال', 'إضاءة دافئة 2700K', 'زوج معلق'],
+    },
+    {
+      id: 'diya-9',
+      name: 'ثريا نحاسية لغرفة النوم',
+      price: 5400,
+      category: 'النجف المعلق',
+      description: 'ثريا نحاسية لغرفة النوم — أذرع نحاسية متفرعة بلمبات ظاهرة، إضاءة دافئة رومانسية.',
+      imageUrl: U('photo-1616594039964-ae9021a400a0'),
+      rating: 4.9,
+      reviewsCount: 64,
+      features: ['نحاس ذهبي', '6 لمبات LED', 'إضاءة دافئة 2700K'],
+    },
+    {
+      id: 'diya-10',
+      name: 'ثريا طعام كروية',
+      price: 4600,
+      category: 'النجف المعلق',
+      description: 'ثريا طعام كروية — كرات زجاجية مضيئة حول مرآة دائرية، إضاءة محورية فوق طاولة الطعام.',
+      imageUrl: U('photo-1617806118233-18e1de247200'),
+      rating: 4.8,
+      reviewsCount: 59,
+      features: ['كرات زجاجية', '2700K / 4000K', 'قطر 80 سم'],
+    },
+    {
+      id: 'diya-11',
+      name: 'مصباح أرضي للصالة',
+      price: 2100,
+      category: 'الأباجورات',
+      description: 'مصباح أرضي للصالة — عمود أبيض أنيق بإضاءة هادئة، يكمل ركن القراءة أو الصالة.',
+      imageUrl: U('photo-1493809842364-78817add7ffb'),
+      rating: 4.6,
+      reviewsCount: 91,
+      features: ['عمود أبيض', 'إضاءة دافئة', 'قاعدة ثابتة'],
+    },
+    {
+      id: 'diya-12',
+      name: 'إضاءة صالة مقوسة',
+      price: 2950,
+      category: 'الأباجورات',
+      description: 'إضاءة صالة مقوسة — قوس نحاسي بغطاء معدني فوق الكنبة، إضاءة دافئة بلا وهج.',
+      imageUrl: U('photo-1615873968403-89e068629265'),
+      rating: 4.7,
+      reviewsCount: 83,
+      features: ['قوس نحاسي', 'غطاء معدني', 'إضاءة دافئة 2700K'],
+    },
+    {
+      id: 'diya-13',
+      name: 'إضاءة مطبخ معلقة',
+      price: 3400,
+      category: 'النجف المعلق',
+      description: 'إضاءة مطبخ معلقة — وحدات سوداء معلقة فوق جزيرة المطبخ، إضاءة مركزة للطهي.',
+      imageUrl: U('photo-1600607687939-ce8a6c25118c'),
+      rating: 4.6,
+      reviewsCount: 71,
+      features: ['وحدات معلقة', 'إضاءة مركزة', '2700K / 4000K'],
+    },
+    {
+      id: 'diya-14',
+      name: 'مزهرية سيراميك',
+      price: 1850,
+      category: 'قطع منزلية',
+      description: 'مزهرية سيراميك — شكل نحتي هادئ يكمل ركن الإضاءة على الكونسول أو الطاولة.',
+      imageUrl: U('photo-1578500494198-246f612d3b3d'),
+      rating: 4.7,
+      reviewsCount: 130,
+    },
+    {
+      id: 'diya-15',
+      name: 'لوحة جدارية',
+      price: 2200,
+      category: 'قطع منزلية',
+      description: 'لوحة جدارية — فن تجريدي هادئ بألوان ترابية، تتوازن مع إضاءة الصالة الدافئة.',
+      imageUrl: U('photo-1513519245088-0e12902e5a38'),
+      rating: 4.8,
+      reviewsCount: 95,
+    },
+    {
+      id: 'diya-16',
+      name: 'أصيص نبات سيراميك',
+      price: 750,
+      category: 'قطع منزلية',
+      description: 'أصيص نبات سيراميك — أبيض مطفي لنباتاتك الداخلية، لمسة خضراء بجانب الإضاءة.',
+      imageUrl: U('photo-1416879595882-3373a0480b5b'),
+      rating: 4.6,
+      reviewsCount: 210,
+    },
+    {
+      id: 'diya-17',
+      name: 'طاولة قهوة دائرية خشب بلوط',
+      price: 1850,
+      category: 'قطع منزلية',
+      description: 'طاولة قهوة دائرية خشب بلوط — سطح دافئ يجمع قطع الإضاءة والديكور في الصالة.',
+      imageUrl: U('photo-1533090161767-e6ffed986c88'),
+      rating: 4.7,
+      reviewsCount: 88,
+    },
+    {
+      id: 'diya-18',
+      name: 'كرسي لاونج نورديك مريح — قماش بوكليه',
+      price: 4200,
+      category: 'قطع منزلية',
+      description: 'كرسي لاونج نورديك مريح — قماش بوكليه ناعم، ركن قراءة كامل مع مصباحك الأرضي.',
+      imageUrl: U('photo-1586023492125-27b2c045efd7'),
+      rating: 4.8,
+      reviewsCount: 76,
+    },
+    {
+      id: 'diya-19',
+      name: 'وحدة رفوف خشبية',
+      price: 1450,
+      category: 'قطع منزلية',
+      description: 'وحدة رفوف خشبية — رفوف مفتوحة لعرض الكتب والقطع المضيئة في الصالة.',
+      imageUrl: U('photo-1595428774223-ef52624120d2'),
+      rating: 4.6,
+      reviewsCount: 102,
+    },
+    {
+      id: 'diya-20',
+      name: 'منحوتة تجريدية',
+      price: 4650,
+      category: 'قطع منزلية',
+      description: 'منحوتة تجريدية — قطعة فنية محورية تضيء ركن الصالة بحضورها الهادئ.',
+      imageUrl: U('photo-1544967082-d9d25d867d66'),
+      rating: 4.9,
+      reviewsCount: 41,
+    },
+  ],
+  // Madar (2026-12-10): 8 EXPLICIT frames. The 'watches' niche
+  // (store category 'ساعات ونظارات') tops the catalog up to 20 with
+  // the watches pool — the gallery track shows the 8 frames first,
+  // then the watches as extra gallery cards. Frames 01-05 use the
+  // 5 glasses photos already in the codebase (POOL_WATCHES, verified
+  // in earlier batches). Frames 06-08 were RECALLED ids — 06 showed a
+  // cap, 07 404d, 08 showed breakfast; all three were swapped on
+  // 2026-12-10 for HEAD-200 + viewed glasses photos (see Batch 14
+  // photo fix).
+  'madar': [
+    {
+      id: 'madar-1',
+      name: 'مدار أرك — ARC',
+      price: 1690,
+      category: 'فوتوكروميك',
+      description: 'مدار أرك — إطار أسود رفيع من التيتانيوم 13g بعدسات فوتوكروميك تتغير مع الشمس، مقاس 52□18-145.',
+      imageUrl: U('photo-1572635196237-14b3f281503f'),
+      rating: 4.9,
+      reviewsCount: 212,
+      badge: 'الأكثر طلباً',
+      features: ['تيتانيوم 13g', '52□18-145', 'عدسات فوتوكروميك', 'إطار أسود رفيع'],
+    },
+    {
+      id: 'madar-2',
+      name: 'مدار كلاود — CLD',
+      price: 1450,
+      category: 'طبية',
+      description: 'مدار كلاود — إطار دائري خفيف من TR90 مع حماية بلو لايت للشاشات، مثالي للاستخدام اليومي الطويل.',
+      imageUrl: U('photo-1591076482161-42ce6da69f67'),
+      rating: 4.8,
+      reviewsCount: 164,
+      features: ['TR90 خفيف', 'حماية بلو لايت', 'عدسات طبية بمقاسك', 'إطار دائري'],
+    },
+    {
+      id: 'madar-3',
+      name: 'مدار نيو — NEO',
+      price: 1650,
+      category: 'شمسية',
+      description: 'مدار نيو — أفياتور معدني بعدسات شمسية UV400، حضور كلاسيكي بلمسة عصرية.',
+      imageUrl: U('photo-1511499767150-a48a237f0083'),
+      rating: 4.9,
+      reviewsCount: 187,
+      features: ['أفياتور', 'عدسات شمسية UV400', 'إطار معدني', 'حماية كاملة من الشمس'],
+    },
+    {
+      id: 'madar-4',
+      name: 'مدار سولو — SOLO',
+      price: 1550,
+      category: 'شمسية',
+      description: 'مدار سولو — إطار كلاسيكي بعدسات شمسية UV400، تصميم هادئ يناسب كل الوجوه.',
+      imageUrl: U('photo-1577803645773-f96470509666'),
+      rating: 4.7,
+      reviewsCount: 96,
+      features: ['كلاسيك', 'عدسات شمسية UV400', 'إطار خفيف'],
+    },
+    {
+      id: 'madar-5',
+      name: 'مدار لونا — LUNA',
+      price: 1750,
+      category: 'شمسية',
+      description: 'مدار لونا — إطار ذهبي أنيق بعدسات شمسية UV400، لمسة فاخرة لإطلالة النهار.',
+      imageUrl: U('photo-1508296695146-257a814070b4'),
+      rating: 4.8,
+      reviewsCount: 121,
+      features: ['ذهبي', 'عدسات شمسية UV400', 'إطار معدني رفيع'],
+    },
+    {
+      id: 'madar-6',
+      name: 'مدار فيوجن — FUSION',
+      price: 1590,
+      category: 'فوتوكروميك',
+      description: 'مدار فيوجن — إطار خفيف بعدسات فوتوكروميك تتكيف مع الإضاءة، من المكتب إلى الشارع بدون تغيير.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1456996290209-634ae6b8be31'),
+      rating: 4.7,
+      reviewsCount: 88,
+      features: ['فوتوكروميك', 'إطار خفيف', 'عدسات متكيفة'],
+    },
+    {
+      id: 'madar-7',
+      name: 'مدار أوربت — ORBIT',
+      price: 1450,
+      category: 'طبية',
+      description: 'مدار أوربت — إطار دائري بعدسات طبية بمقاسك، تصميم كلاسيكي بروح عصرية.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1567472221856-705c090c88f0'),
+      rating: 4.8,
+      reviewsCount: 103,
+      features: ['عدسات طبية', 'إطار دائري', 'خفيف ومريح'],
+    },
+    {
+      id: 'madar-8',
+      name: 'مدار زيرو — ZERO',
+      price: 1890,
+      category: 'فوتوكروميك',
+      description: 'مدار زيرو — أخف إطاراتنا من التيتانيوم بعدسات فوتوكروميك، يكاد يختفي على الوجه.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — classic round black/gold frames, white bg, no people, no logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1646084081219-1090f72a531c'),
+      rating: 4.9,
+      reviewsCount: 74,
+      features: ['تيتانيوم', 'فوتوكروميك', 'الأخف وزناً'],
+    },
+  ],
+  // Nawah (2026-12-10): 12 EXPLICIT SKUs NW-01..NW-12. The
+  // 'electronics' niche tops the catalog up to 20 with the electronics
+  // pool (headphones / power / laptops / phones) — all rows render in
+  // the archive table. Keyboard (NW-02, white aluminum keyboard) and
+  // mouse (NW-10, clean grey mouse) photos were RECALLED ids — both
+  // HEAD-200 + viewed and verified on 2026-12-10 (Batch 14 photo
+  // fix). NW-01 uses a
+  // headphones photo for a DAC speaker (no speaker photo exists in
+  // the pools), NW-04 a laptop-on-desk shot for a stand, NW-06 a
+  // wooden table shot for a desk mat, NW-07 a desk flat-lay for a
+  // coiled cable — all flagged weak, no better photo exists in the
+  // codebase. Stock lives in NAWAH_CONFIG (CustomProduct has no
+  // stock field); NW-10 stock 02 demonstrates the amber "باقي 2" state.
+  'nawah': [
+    {
+      id: 'nawah-1',
+      name: 'NW-01 — مضخم صوت مكتبي DAC-1',
+      price: 2850,
+      category: 'صوتيات ومكتب',
+      description: 'مضخم صوت مكتبي DAC-1 — صوت 32-bit Hi-Res بهيكل ألمنيوم CNC، صوت استوديو على مكتبك.',
+      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      rating: 4.8,
+      reviewsCount: 64,
+      features: ['32-bit Hi-Res', 'ألمنيوم CNC', 'DAC مدمج'],
+    },
+    {
+      id: 'nawah-2',
+      name: 'NW-02 — كيبورد نواة K75 ألمنيوم CNC',
+      price: 3450,
+      category: 'كيبوردات CNC',
+      description: 'كيبورد نواة K75 — هيكل ألمنيوم 6063 بسويتش خطّي هادئ ولاسلكي، 1,450g وبطارية 4000mAh وضمان سنتين.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — nawah-2 keyboard: white aluminum keyboard, viewed 2026-12-10, no logo.
+      // (Batch 14 photo fix.)
+      imageUrl: U('photo-1587829741301-dc798b83add3'),
+      rating: 4.9,
+      reviewsCount: 143,
+      badge: 'الأكثر مبيعاً',
+      features: ['ألمنيوم 6063', 'سويتش خطّي هادئ', 'لاسلكي', '1,450g', 'بطارية 4000mAh', 'ضمان سنتين'],
+    },
+    {
+      id: 'nawah-3',
+      name: 'NW-03 — شاحن مكتب GaN 140W',
+      price: 1950,
+      category: 'شحن وطاقة',
+      description: 'شاحن مكتب GaN 140W — 4 منافذ USB-C تشحن لابتوبك وهاتفك وسماعتك معاً بسرعة قصوى.',
+      imageUrl: U('photo-1609091839311-d5365f9ff1c5'),
+      rating: 4.8,
+      reviewsCount: 97,
+      features: ['4 منافذ USB-C', 'GaN 140W', 'شحن سريع'],
+    },
+    {
+      id: 'nawah-4',
+      name: 'NW-04 — حامل لابتوب معماري M2',
+      price: 1150,
+      category: 'إكسسوارات ألمنيوم',
+      description: 'حامل لابتوب معماري M2 — ألمنيوم 4mm بزاوية قابلة للتعديل وتهوية مفتوحة تحت الجهاز.',
+      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      rating: 4.7,
+      reviewsCount: 82,
+      features: ['ألمنيوم 4mm', 'زاوية قابلة للتعديل', 'تهوية مفتوحة'],
+    },
+    {
+      id: 'nawah-5',
+      name: 'NW-05 — مصباح مكتب خطي LED',
+      price: 1650,
+      category: 'إكسسوارات ألمنيوم',
+      description: 'مصباح مكتب خطي LED — إضاءة CRI 97 بديمر لاسلكي، ضوء نظيف للقراءة والعمل الطويل.',
+      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      rating: 4.8,
+      reviewsCount: 119,
+      features: ['CRI 97', 'ديمر لاسلكي', 'إضاءة خطية'],
+    },
+    {
+      id: 'nawah-6',
+      name: 'NW-06 — ماوس باد صوف وجلد طبيعي',
+      price: 680,
+      category: 'إكسسوارات ألمنيوم',
+      description: 'ماوس باد صوف وجلد طبيعي — 90×40 سم بقاعدة مانعة للانزلاق، سطح دافئ للماوس والكيبورد.',
+      imageUrl: U('photo-1533090161767-e6ffed986c88'),
+      rating: 4.6,
+      reviewsCount: 58,
+      features: ['90×40 سم', 'مانع للانزلاق', 'صوف + جلد طبيعي'],
+    },
+    {
+      id: 'nawah-7',
+      name: 'NW-07 — كابل مجدول USB-C Coiled',
+      price: 490,
+      category: 'شحن وطاقة',
+      description: 'كابل مجدول USB-C Coiled — قدرة 100W بموصل Aviator معدني، ملفوف بأناقة ولا يتشابك أبداً.',
+      imageUrl: U('photo-1498049794561-7780e7231661'),
+      rating: 4.9,
+      reviewsCount: 231,
+      features: ['100W', 'موصل Aviator معدني', 'مجدول'],
+    },
+    {
+      id: 'nawah-8',
+      name: 'NW-08 — سماعة رأس استوديو',
+      price: 1950,
+      category: 'صوتيات ومكتب',
+      description: 'سماعة رأس استوديو — صوت محيطي واضح بعزل ضوضاء، للتركيز العميق وجلسات العمل الطويلة.',
+      imageUrl: U('photo-1585298723682-7115561c51b7'),
+      rating: 4.8,
+      reviewsCount: 91,
+      features: ['صوت محيطي', 'عزل ضوضاء', 'وسائد مريحة'],
+    },
+    {
+      id: 'nawah-9',
+      name: 'NW-09 — مايك بودكاست احترافي',
+      price: 1750,
+      category: 'صوتيات ومكتب',
+      description: 'مايك بودكاست احترافي — صوت نقي بلا ضوضاء خلفية، جاهز للتسجيل والمكالمات من أول توصيلة.',
+      imageUrl: U('photo-1590602847861-f357a9332bbc'),
+      rating: 4.7,
+      reviewsCount: 66,
+      features: ['صوت نقي', 'عزل ضوضاء', 'توصيل USB-C'],
+    },
+    {
+      id: 'nawah-10',
+      name: 'NW-10 — ماوس نواة M1 لاسلكي',
+      price: 1450,
+      category: 'إكسسوارات ألمنيوم',
+      description: 'ماوس نواة M1 لاسلكي — خفيف ودقيق بحساس عالي، بطارية تدوم أسابيع وشكل مريح لليد.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1527864550417-7fd91fc51a46'),
+      rating: 4.8,
+      reviewsCount: 112,
+      features: ['لاسلكي', 'حساس عالي الدقة', 'بطارية طويلة'],
+    },
+    {
+      id: 'nawah-11',
+      name: 'NW-11 — رف مكتب خشبي',
+      price: 1250,
+      category: 'إكسسوارات ألمنيوم',
+      description: 'رف مكتب خشبي — رفوف مفتوحة فوق المكتب لعرض الكتب والقطع، خشب دافئ بتشطيب نظيف.',
+      imageUrl: U('photo-1595428774223-ef52624120d2'),
+      rating: 4.6,
+      reviewsCount: 73,
+      features: ['خشب طبيعي', 'رفوف مفتوحة', 'تركيب سهل'],
+    },
+    {
+      id: 'nawah-12',
+      name: 'NW-12 — سماعات أذن لاسلكية',
+      price: 1350,
+      category: 'صوتيات ومكتب',
+      description: 'سماعات أذن لاسلكية — صوت واضح وبطارية تدوم اليوم كاملاً، علبة شحن صغيرة في جيبك.',
+      imageUrl: U('photo-1572569511254-d8f925fe2cbb'),
+      rating: 4.7,
+      reviewsCount: 158,
+      features: ['بلوتوث', 'بطارية يوم كامل', 'علبة شحن'],
+    },
+  ],
+  // Port (2026-12-10): 8 EXPLICIT SKUs. The 'electronics' niche tops
+  // the catalog up to 20 with the electronics pool (headphones /
+  // power / laptops / phones). Mouse photos (port-1 black gaming
+  // mouse, port-2 grey mouse) and keyboard photos (port-3 black
+  // mechanical, port-6 white slim) were RECALLED ids — all HEAD-200 +
+  // viewed and verified on 2026-12-10 (Batch 14 photo fix; the
+  // Logitech-logo mouse and the keyboard-as-mouse mix-up were fixed).
+  // Glass mousepad (port-5) uses a desk flat-lay photo (no
+  // mousepad photo exists in the pools) and the setup bundle (port-8)
+  // a laptop-on-desk shot — both flagged weak.
+  // BUNDLE MATH: the Pro bundle pays 3,490 with save 450, so the
+  // mousepad's standalone price is 1,050 (2,890 + 1,050 = 3,940 − 450
+  // = 3,490). The spec sheet also says "600" in one place — that is
+  // the pad's effective price inside the bundle (1,050 − 450 = 600),
+  // NOT its standalone price. Do not "fix" the pad price to 600:
+  // 2,890 + 600 = 3,490 leaves no room for the −450 discount.
+  'port': [
+    {
+      id: 'port-1',
+      name: 'ماوس بورت زيرو Z1 — برو',
+      price: 2890,
+      originalPrice: 3400,
+      category: 'ماوسات جيمينج',
+      description: 'ماوس بورت زيرو Z1 — برو: 49g فقط، 8000Hz Polling، حساس PAW3950، بطارية 90 ساعة. الأخف والأسرع في التشكيلة.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1615663245857-ac93bb7c39e7'),
+      rating: 4.9,
+      reviewsCount: 312,
+      badge: 'الأكثر مبيعاً',
+      features: ['49g وزن خفيف', '8000Hz Polling', 'حساس PAW3950', 'بطارية 90 ساعة'],
+    },
+    {
+      id: 'port-2',
+      name: 'ماوس بورت X2 لاسلكي',
+      price: 2190,
+      category: 'ماوسات جيمينج',
+      description: 'ماوس بورت X2 لاسلكي — 58g، 4000Hz، حساس PAW3395، بطارية 70 ساعة. توازن مثالي بين السعر والأداء.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
+      // (Replaced recalled id; see Batch 14 photo fix.)
+      imageUrl: U('photo-1527864550417-7fd91fc51a46'),
+      rating: 4.8,
+      reviewsCount: 187,
+      features: ['58g', '4000Hz', 'حساس PAW3395', 'بطارية 70 ساعة'],
+    },
+    {
+      id: 'port-3',
+      name: 'كيبورد بورت PRO ميكانيكي',
+      price: 3250,
+      category: 'كيبوردات Rapid Trigger',
+      description: 'كيبورد بورت PRO ميكانيكي — سويتشات Rapid Trigger تستجيب بأسرع من لمسة، إضاءة RGB كاملة وهيكل صلب.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — port-3 PRO mechanical: black mechanical keyboard, viewed 2026-12-10, no logo.
+      // (Batch 14 photo fix.)
+      imageUrl: U('photo-1618384887929-16ec33fab9ef'),
+      rating: 4.9,
+      reviewsCount: 156,
+      features: ['Rapid Trigger', 'سويتشات خطية', 'RGB', 'هيكل ألمنيوم'],
+    },
+    {
+      id: 'port-4',
+      name: 'سماعة بورت استوديو',
+      price: 2750,
+      category: 'سماعات استوديو',
+      description: 'سماعة بورت استوديو — صوت محيطي واضح مع مايك قابل للفصل وعزل ضوضاء، لجلسات اللعب الطويلة.',
+      imageUrl: U('photo-1585298723682-7115561c51b7'),
+      rating: 4.8,
+      reviewsCount: 134,
+      features: ['صوت محيطي', 'مايك قابل للفصل', 'عزل ضوضاء'],
+    },
+    {
+      id: 'port-5',
+      name: 'ماوس باد بورت جلاس X-Glide',
+      price: 1050,
+      category: 'ماوس باد جلاس',
+      description: 'ماوس باد بورت جلاس X-Glide — سطح زجاج مقوى بانزلاق فائق، 90×40 سم لمساحة لعب كاملة.',
+      imageUrl: U('photo-1498049794561-7780e7231661'),
+      rating: 4.7,
+      reviewsCount: 89,
+      features: ['زجاج مقوى', 'انزلاق فائق', '90×40 سم'],
+    },
+    {
+      id: 'port-6',
+      name: 'كيبورد بورت TKL',
+      price: 2450,
+      category: 'كيبوردات Rapid Trigger',
+      description: 'كيبورد بورت TKL — بدون لوحة أرقام لمساحة ماوس أوسع، سويتشات تكتايل وإضاءة RGB.',
+      // VERIFIED 2026-12-10: HEAD 200 + viewed — port-6 TKL: white slim keyboard, viewed 2026-12-10, no logo.
+      // (Batch 14 photo fix.)
+      imageUrl: U('photo-1587829741301-dc798b83add3'),
+      rating: 4.8,
+      reviewsCount: 98,
+      features: ['TKL', 'سويتشات تكتايل', 'RGB'],
+    },
+    {
+      id: 'port-7',
+      name: 'سماعة بورت لاسلكية',
+      price: 1950,
+      category: 'سماعات استوديو',
+      description: 'سماعة بورت لاسلكية — بلوتوث ببطارية 40 ساعة وعزل ضوضاء، صوت قوي بلا أسلاك.',
+      imageUrl: U('photo-1590658268037-6bf12165a8df'),
+      rating: 4.7,
+      reviewsCount: 145,
+      features: ['بلوتوث', 'بطارية 40 ساعة', 'عزل ضوضاء'],
+    },
+    {
+      id: 'port-8',
+      name: 'باقة سيت-أب بورت الكاملة',
+      price: 4990,
+      category: 'باقات السيت-أب',
+      description: 'باقة سيت-أب بورت الكاملة — ماوس Z1 + كيبورد PRO + ماوس باد جلاس في باقة واحدة، وفّر 1,200 ج.م.',
+      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      rating: 4.9,
+      reviewsCount: 67,
+      badge: 'وفّر 1,200',
+      features: ['ماوس Z1 + كيبورد PRO + ماوس باد', 'وفّر 1,200 ج.م', 'شحن مجاني'],
+    },
+  ],
+  // Meter (2026-12-10): 6 EXPLICIT SKUs MTR-H01..MTR-P06. The
+  // 'streetwear' niche maps to the fashion pool (youth clothing),
+  // which tops the catalog up to 20. All 6 photos are existing
+  // pool ids, verified in earlier batches. Prices for MTR-T03
+  // (550), MTR-J04 (1,450), MTR-H05 (1,190) and MTR-P06 (850) are
+  // derived — the spec sheet prices only the hoodie (1,190) and the
+  // cargo (700). The socks upsell has NO verified photo anywhere
+  // (the only socks candidate found in Batch 13 was rejected — it
+  // showed a woman's legs, hard-rule violation); see METER_CONFIG
+  // in templateFeatures.ts.
+  'meter': [
+    {
+      id: 'meter-1',
+      name: 'MTR-H01 — هودي مِتر أوفرسايز — فحمي',
+      price: 1190,
+      originalPrice: 1490,
+      category: 'هوديز',
+      description: 'هودي مِتر أوفرسايز — فحمي: قطن 420 GSM بقصة أوفرسايز، موديل 182 سم يرتدي L. قطعة DROP 05 الأساسية.',
+      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      rating: 4.9,
+      reviewsCount: 240,
+      badge: 'الأكثر مبيعاً',
+      sizes: ['S', 'M', 'L', 'XL'],
+      features: ['420 GSM', 'أوفرسايز', 'قطن 100%', 'DROP 05'],
+    },
+    {
+      id: 'meter-2',
+      name: 'MTR-C02 — كارجو باجي — أسود',
+      price: 700,
+      originalPrice: 950,
+      category: 'بناطيل',
+      description: 'كارجو باجي — أسود: قصة باجي واسعة بجيوب كارجو، رفيق الهودي الأول في باقة الطقم.',
+      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      rating: 4.8,
+      reviewsCount: 156,
+      sizes: ['32'],
+      features: ['قصة باجي', 'جيوب كارجو', 'أسود'],
+    },
+    {
+      id: 'meter-3',
+      name: 'MTR-T03 — تيشيرت بوكسي',
+      price: 550,
+      category: 'تيشيرتات',
+      description: 'تيشيرت بوكسي — قطن ثقيل بقصة بوكسي واسعة، أساس أي طقم ستريت وير.',
+      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      rating: 4.8,
+      reviewsCount: 189,
+      sizes: ['S', 'M', 'L', 'XL'],
+      features: ['قطن ثقيل', 'قصة بوكسي', 'أوفرسايز'],
+    },
+    {
+      id: 'meter-4',
+      name: 'MTR-J04 — جاكيت ستريت كاجوال',
+      price: 1450,
+      category: 'جواكت ستريت',
+      description: 'جاكيت ستريت كاجوال — قصة مريحة وجيوب عملية، طبقة الشتاء الخفيفة فوق أي هودي.',
+      imageUrl: U('photo-1591047139829-d91aecb6caea'),
+      rating: 4.7,
+      reviewsCount: 92,
+      sizes: ['S', 'M', 'L', 'XL'],
+      features: ['قصة مريحة', 'جيوب عملية', 'شتاء 26'],
+    },
+    {
+      id: 'meter-5',
+      name: 'MTR-H05 — هودي مِتر أوفرسايز — رمادي',
+      price: 1190,
+      category: 'هوديز',
+      description: 'هودي مِتر أوفرسايز — رمادي: نفس قصة H01 بلون رمادي هادئ، قطن 420 GSM.',
+      imageUrl: U('photo-1564557287817-3785e38ec1f5'),
+      rating: 4.8,
+      reviewsCount: 117,
+      sizes: ['S', 'M', 'L', 'XL'],
+      features: ['420 GSM', 'أوفرسايز', 'قطن 100%', 'DROP 05'],
+    },
+    {
+      id: 'meter-6',
+      name: 'MTR-P06 — بنطلون جوجر واسع',
+      price: 850,
+      category: 'بناطيل',
+      description: 'بنطلون جوجر واسع — خصر مطاطي وساق مريحة، بديل الكارجو لأيام الراحة.',
+      imageUrl: U('photo-1584865288642-42078afe6942'),
+      rating: 4.7,
+      reviewsCount: 83,
+      sizes: ['S', 'M', 'L', 'XL'],
+      features: ['خصر مطاطي', 'قصة واسعة', 'قطن مريح'],
+    },
+  ],
+  // Safo (2026-12-10): 7 EXPLICIT products in 3 routine clusters.
+  // The 'skincare' niche maps to POOL_BEAUTY, which tops the catalog
+  // up to 20 (makeup palettes, lipstick sets, perfumes, hair mask,
+  // shaving kit — the beauty pool is shared with makeup; the 13
+  // top-up products get derived world positions from the component,
+  // they are not in SAFO_CONFIG's clusters). Photo notes: only the
+  // two serums and the ceramide cream have exact-match photos in
+  // the pool. Gua sha (clay-mask jar), sunscreen (body lotion),
+  // night oil (care set) and roller (makeup brushes) use the
+  // closest available product photos — all flagged weak, no better
+  // photo exists in the codebase. World positions live in
+  // SAFO_CONFIG (2400×1500 world).
+  'safo': [
+    {
+      id: 'safo-1',
+      name: 'سيروم فيتامين C — 30مل',
+      price: 480,
+      category: 'نضارة وإشراقة',
+      description: 'سيروم فيتامين C — تفتيح ونضارة لبشرة مشرقة، 30مل بتركيز فعّال يمتص بسرعة.',
+      imageUrl: U('photo-1556228720-195a672e8a03'),
+      rating: 4.8,
+      reviewsCount: 203,
+      features: ['فيتامين C', 'تفتيح ونضارة', '30مل'],
+    },
+    {
+      id: 'safo-2',
+      name: 'كريم ترطيب سيراميد — 50ml',
+      price: 520,
+      category: 'نضارة وإشراقة',
+      description: 'كريم ترطيب سيراميد — 50ml: سيراميد 5% بدون عطور للبشرة الحساسة، ترطيب يدوم طوال اليوم.',
+      imageUrl: U('photo-1599305090598-fe179d501227'),
+      rating: 4.9,
+      reviewsCount: 410,
+      badge: 'الأكثر مبيعاً',
+      features: ['سيراميد 5%', 'بدون عطور', 'للبشرة الحساسة'],
+    },
+    {
+      id: 'safo-3',
+      name: 'غوا شا طبيعي',
+      price: 290,
+      category: 'نضارة وإشراقة',
+      description: 'غوا شا طبيعي — حجر تدليك للوجه يعزز الامتصاص ويمنح البشرة إشراقة فورية.',
+      imageUrl: U('photo-1600857544200-b2f666a9a2ec'),
+      rating: 4.8,
+      reviewsCount: 167,
+      features: ['حجر طبيعي', 'تدليك الوجه', 'يعزز الامتصاص'],
+    },
+    {
+      id: 'safo-4',
+      name: 'سيروم هيالورونيك',
+      price: 440,
+      category: 'ترطيب وحماية',
+      description: 'سيروم هيالورونيك — ترطيب عميق يملأ البشرة بالانتعاش، 30مل.',
+      imageUrl: U('photo-1585652757141-8837d676fac8'),
+      rating: 4.8,
+      reviewsCount: 189,
+      features: ['هيالورونيك', 'ترطيب عميق', '30مل'],
+    },
+    {
+      id: 'safo-5',
+      name: 'واقي شمس شفاف',
+      price: 390,
+      category: 'ترطيب وحماية',
+      description: 'واقي شمس شفاف — حماية SPF 50 بدون أثر أبيض، خفيف تحت المكياج.',
+      imageUrl: U('photo-1556228578-8c89e6adf883'),
+      rating: 4.7,
+      reviewsCount: 142,
+      features: ['شفاف', 'SPF 50', 'لا يترك أثر أبيض'],
+    },
+    {
+      id: 'safo-6',
+      name: 'زيت ليلي مجدد',
+      price: 560,
+      category: 'عناية ليلية',
+      description: 'زيت ليلي مجدد — زيوت طبيعية تعمل أثناء النوم لتجديد البشرة وترميمها.',
+      imageUrl: U('photo-1598440947619-2c35fc9aa908'),
+      rating: 4.8,
+      reviewsCount: 98,
+      features: ['زيوت طبيعية', 'تجديد ليلي', '30مل'],
+    },
+    {
+      id: 'safo-7',
+      name: 'رولر مساج',
+      price: 310,
+      category: 'عناية ليلية',
+      description: 'رولر مساج — تدليك وتبريد يحفز الدورة الدموية ويخفف انتفاخ الصباح.',
+      imageUrl: U('photo-1526045478516-99145907023c'),
+      rating: 4.7,
+      reviewsCount: 121,
+      features: ['تدليك وتبريد', 'يحفز الدورة الدموية', 'معدن'],
+    },
+  ],
+  // Rashfa (2026-12-10): 5 EXPLICIT products. The 'coffee' niche
+  // maps to the food pool, which tops the catalog up to 20 (mixed
+  // food/dessert items — they render as extra shelf products).
+  // Photo notes: only the Ethiopian coffee has an exact-match photo.
+  // Matcha uses Japanese green tea (closest to a matcha tin),
+  // mango matcha uses oolong tea leaves, dark chocolate uses a
+  // chocolate cake shot, pistachio snack uses a croissant — all
+  // flagged weak, no better photo exists in the codebase. The
+  // RASHFA tin labels in the spec sheets are the template's own
+  // brand, not a third-party logo.
+  'rashfa': [
+    {
+      id: 'rashfa-1',
+      name: 'ماتشا ياباني أصلي',
+      price: 320,
+      category: 'ماتشا ياباني',
+      description: 'ماتشا ياباني أصلي — درجة احتفالية من أوجي، يخفق بقوام كريمي ونكهة عشبية عميقة.',
+      imageUrl: U('photo-1564890369478-c89ca6d9cde9'),
+      rating: 4.9,
+      reviewsCount: 214,
+      features: ['ماتشا احتفالي', 'ياباني أصلي', '100جم'],
+    },
+    {
+      id: 'rashfa-2',
+      name: 'ماتشا مانجو استوائي',
+      price: 290,
+      category: 'ماتشا ياباني',
+      description: 'ماتشا مانجو استوائي — ماتشا ياباني مع مانجو مجفف، حلو استوائي يذوب في الحليب البارد.',
+      imageUrl: U('photo-1544787219-7f47ccb76574'),
+      rating: 4.9,
+      reviewsCount: 186,
+      badge: 'الأكثر طلباً',
+      features: ['مانجو استوائي', 'ماتشا ياباني', '100جم'],
+    },
+    {
+      id: 'rashfa-3',
+      name: 'قهوة إثيوبي مختصة',
+      price: 280,
+      category: 'قهوة مختصة',
+      description: 'قهوة إثيوبي مختصة — يرجاشيف بتحميص متوسط، نكهات أزهار وبرغموت وحمضية مشرقة.',
+      imageUrl: U('photo-1495474472287-4d71bcdd2085'),
+      rating: 4.8,
+      reviewsCount: 167,
+      features: ['إثيوبي مختص', 'تحميص متوسط', '500جم'],
+    },
+    {
+      id: 'rashfa-4',
+      name: 'شوكولاتة داكنة بالملح',
+      price: 240,
+      category: 'سناكس',
+      description: 'شوكولاتة داكنة بالملح — 70% كاكاو مع ملح البحر، رفيق الإسبريسو الأول.',
+      imageUrl: U('photo-1606313564200-e75d5e30476c'),
+      rating: 4.8,
+      reviewsCount: 143,
+      features: ['شوكولاتة داكنة', 'ملح البحر', '70% كاكاو'],
+    },
+    {
+      id: 'rashfa-5',
+      name: 'سناك فستق وإسبريسو',
+      price: 270,
+      category: 'سناكس',
+      description: 'سناك فستق وإسبريسو — فستق محمص مع لمسة إسبريسو، مقرمش يفتح النفس مع القهوة.',
+      imageUrl: U('photo-1555507036-ab1f4038808a'),
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['فستق', 'إسبريسو', 'سناك مقرمش'],
+    },
+  ],
 
 };
 
@@ -11914,6 +13292,44 @@ export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['
   'kicks': 'sneakers',
   // Teko (2026-12-09): 9th template — Smart Gadgets Funnel Pop.
   'teko': 'electronics',
+  // Athar (2026-12-10): 10th template — Luxury Perfume Blinds.
+  // 'perfume' is a valid niche value (src/types/index.ts) and maps to
+  // POOL_PERFUME, which tops the 5 explicit perfumes up to 20.
+  'athar': 'perfume',
+  // Diya (2026-12-10): 11th template — Architectural Lighting.
+  // 'fixtures' is a valid niche value; it maps to the 'tools' pool via
+  // LEGACY_TO_STORE in storeCategories.tsx (drills/forklifts — NOT
+  // lighting), so Diya ships 20 EXPLICIT products and never tops up
+  // from that pool. See the Diya products block below.
+  'diya': 'fixtures',
+  // Madar (2026-12-10): 12th template — Eyewear Gallery. No
+  // eyewear/glasses niche exists in the union; 'watches' is the
+  // closest valid value — STORE_CATEGORIES names it 'ساعات ونظارات'
+  // and it maps to POOL_WATCHES, which holds the 5 glasses photos
+  // plus 15 watches and tops the 8 explicit frames up to 20.
+  'madar': 'watches',
+  // Nawah (2026-12-10): 13th template — Desk Hardware Archive. No
+  // desk-hardware niche exists; 'electronics' is the closest valid
+  // value and maps to POOL_ELECTRONICS, which tops the 12 explicit
+  // SKUs up to 20 (audio / power / laptops / phones).
+  'nawah': 'electronics',
+  // Port (2026-12-10): 14th template — Gaming / PC Hardware.
+  // 'electronics' is the closest valid niche value and maps to
+  // POOL_ELECTRONICS, which tops the 8 explicit SKUs up to 20.
+  'port': 'electronics',
+  // Meter (2026-12-10): 15th template — Streetwear. 'streetwear'
+  // IS a valid niche value and maps to the fashion pool via
+  // LEGACY_TO_STORE (youth clothing — the platform's best-selling
+  // category), which tops the 6 explicit SKUs up to 20.
+  'meter': 'streetwear',
+  // Safo (2026-12-10): 16th template — Skincare. 'skincare' IS a
+  // valid niche value and maps to POOL_BEAUTY via LEGACY_TO_STORE,
+  // which tops the 7 explicit products up to 20.
+  'safo': 'skincare',
+  // Rashfa (2026-12-10): 17th template — Coffee & Matcha. 'coffee'
+  // IS a valid niche value and maps to the food pool via
+  // LEGACY_TO_STORE, which tops the 5 explicit products up to 20.
+  'rashfa': 'coffee',
 
 };
 
@@ -12076,6 +13492,38 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   // product maps to it, it would render an empty filter. 'الإلكترونيات'
   // is the pool top-up category (NICHE_LABEL['electronics']).
   'teko': ['الكل', 'شواحن مغناطيسية', 'أدوات المكتب', 'مبردات موبايل', 'الإلكترونيات'],
+  // Athar (2026-12-10): one category per featured perfume + 'عطور'
+  // (NICHE_LABEL['perfume']) for the pool top-up products.
+  'athar': ['الكل', 'عود', 'عنبر', 'مسك', 'زعفران', 'حمضيات', 'عطور'],
+  // Diya (2026-12-10): the spec's 3 lighting categories + 'قطع منزلية'
+  // for the 7 complementary home pieces (diya-14..20) — a lighting
+  // store also sells the vases/frames its lamps light. No pool top-up:
+  // all 20 products are explicit, so no 'tools' pool category appears.
+  'diya': ['الكل', 'الأباجورات', 'النجف المعلق', 'أباليك الحائط', 'قطع منزلية'],
+  // Madar (2026-12-10): the spec's 3 lens categories. The 12 pool
+  // top-up watches carry NICHE_LABEL['watches'] = 'ساعات ونظارات' —
+  // the gallery shows them as extra cards after the manifesto card.
+  'madar': ['الكل', 'فوتوكروميك', 'طبية', 'شمسية'],
+  // Nawah (2026-12-10): the spec's 4 archive categories. The 8 pool
+  // top-up electronics products carry NICHE_LABEL['electronics'] =
+  // 'الإلكترونيات' and appear as extra archive rows.
+  'nawah': ['الكل', 'كيبوردات CNC', 'صوتيات ومكتب', 'شحن وطاقة', 'إكسسوارات ألمنيوم'],
+  // Port (2026-12-10): the explorer tree folders. The 12 pool top-up
+  // electronics products carry NICHE_LABEL['electronics'] =
+  // 'الإلكترونيات' and appear under the tree's 'إلكترونيات' folder.
+  'port': ['الكل', 'ماوسات جيمينج', 'كيبوردات Rapid Trigger', 'سماعات استوديو', 'ماوس باد جلاس', 'باقات السيت-أب'],
+  // Meter (2026-12-10): the folders.dir tree folders. The 14 pool
+  // top-up fashion products carry NICHE_LABEL['streetwear'] =
+  // 'ستريت وير' and appear under the DROP 05 folder.
+  'meter': ['الكل', 'هوديز', 'بناطيل', 'تيشيرتات', 'جواكت ستريت'],
+  // Safo (2026-12-10): the 3 routine clusters. The 13 pool top-up
+  // beauty products carry NICHE_LABEL['skincare'] = 'عناية بالبشرة'
+  // and appear as extra canvas nodes (derived positions).
+  'safo': ['الكل', 'نضارة وإشراقة', 'ترطيب وحماية', 'عناية ليلية'],
+  // Rashfa (2026-12-10): the flavor filters. The 15 pool top-up
+  // food products carry NICHE_LABEL['coffee'] = 'قهوة' and appear
+  // as extra shelf products under الكل.
+  'rashfa': ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'سناكس'],
 
 };
 
