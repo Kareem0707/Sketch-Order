@@ -19,6 +19,7 @@ import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
+import { setDockOverlayOpen } from './lib/dockOverlay';
 import { useLanguage } from './i18n';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
@@ -87,6 +88,20 @@ export const App: React.FC = () => {
   const [recoveryError, setRecoveryError] = useState('');
   const [recoveryDone, setRecoveryDone] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
+
+  // Split dock (Worker F, 2026-12-10): while a fullscreen modal is open
+  // the dock retracts so it never collides with checkout CTAs. The dock
+  // counts open/close signals, so both modals can overlap safely.
+  // Cleanup balances the count if the page unmounts or navigates away
+  // while a modal is open, so the dock never stays retracted.
+  useEffect(() => {
+    setDockOverlayOpen(orderModalOpen);
+    return () => setDockOverlayOpen(false);
+  }, [orderModalOpen]);
+  useEffect(() => {
+    setDockOverlayOpen(isSecretGateOpen);
+    return () => setDockOverlayOpen(false);
+  }, [isSecretGateOpen]);
 
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
@@ -621,7 +636,7 @@ export const App: React.FC = () => {
       // offset). The old `md:pb-0` reset removed the clearance on
       // desktop, exactly when the nav was also hidden; now the nav
       // renders everywhere, so the padding must too.
-      className={`min-h-screen pb-32 transition-colors duration-200 ${
+      className={`fx-ambient-bg min-h-screen pb-32 transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#111111] text-[#F8FAFC]'
           : 'bg-white text-[#0F0F0F]'

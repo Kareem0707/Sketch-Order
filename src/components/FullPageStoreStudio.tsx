@@ -53,13 +53,14 @@ import {
   Trash2,
   Upload,
   Flame,
+  GripVertical,
   Undo2,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, SizeGuide, TemplateId } from '../types';
-import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../types';
+import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, OrderableSectionKey, SizeGuide, StoreSectionKey, TemplateId } from '../types';
+import { DEFAULT_SIZE_GUIDE, effectiveSectionOrder, effectiveSizeGuide, isClothingNiche, isSectionOn, normalizeStoreSections } from '../types';
 import {
   LAYOUT_PRESETS,
   STUDIO_DRAFT_KEY,
@@ -365,12 +366,42 @@ export const sketchOrderStyleTokens = (): {
   };
 };
 
-type SectionKey = 'heroBanner' | 'categoriesBar' | 'bestSellers' | 'flashSale';
-const getSectionDefs = (t: TFunction): { key: SectionKey; label: string; hint: string }[] => [
-  { key: 'heroBanner', label: t('studio.013'), hint: t('studio.014') },
-  { key: 'categoriesBar', label: t('studio.015'), hint: t('studio.016') },
-  { key: 'bestSellers', label: t('studio.017'), hint: t('studio.018') },
-  { key: 'flashSale', label: t('studio.019'), hint: t('studio.020') },
+// Storefront sections ("الأقسام"): every block a bought storefront can
+// render gets a toggle. The six home-flow blocks are additionally
+// reorderable (the Studio drags them; the live store renders them in
+// sectionOrder). `reviewsSection` has no storefront block yet (only
+// per-product stars on the product page) and `analyticsDashboard` is a
+// portal feature — both stay out of this list by design.
+type SectionGroupId = 'flow' | 'chrome' | 'cart';
+interface SectionDef {
+  key: StoreSectionKey;
+  label: string;
+  hint: string;
+  group: SectionGroupId;
+  orderable: boolean;
+}
+const getSectionDefs = (t: TFunction): SectionDef[] => [
+  // Main flow — reorderable.
+  { key: 'heroBanner', label: t('studio.013'), hint: t('studio.014'), group: 'flow', orderable: true },
+  { key: 'categoriesBar', label: t('studio.015'), hint: t('studio.016'), group: 'flow', orderable: true },
+  { key: 'countdown', label: t('studio.215'), hint: t('studio.216'), group: 'flow', orderable: true },
+  { key: 'bestSellers', label: t('studio.017'), hint: t('studio.018'), group: 'flow', orderable: true },
+  { key: 'flashSale', label: t('studio.019'), hint: t('studio.020'), group: 'flow', orderable: true },
+  { key: 'benefits', label: t('studio.217'), hint: t('studio.218'), group: 'flow', orderable: true },
+  // Header & footer chrome — toggles only (fixed positions).
+  { key: 'announcementBar', label: t('studio.213'), hint: t('studio.214'), group: 'chrome', orderable: false },
+  { key: 'newsletter', label: t('studio.219'), hint: t('studio.220'), group: 'chrome', orderable: false },
+  { key: 'footer', label: t('studio.221'), hint: t('studio.222'), group: 'chrome', orderable: false },
+  // Cart & contact — toggles only.
+  { key: 'floatingCart', label: t('studio.223'), hint: t('studio.224'), group: 'cart', orderable: false },
+  { key: 'instantWhatsappCart', label: t('studio.225'), hint: t('studio.226'), group: 'cart', orderable: false },
+  { key: 'sizeGuide', label: t('studio.227'), hint: t('studio.228'), group: 'cart', orderable: false },
+  { key: 'badges', label: t('studio.229'), hint: t('studio.230'), group: 'cart', orderable: false },
+];
+const SECTION_GROUPS: { id: SectionGroupId; labelKey: string }[] = [
+  { id: 'flow', labelKey: 'studio.210' },
+  { id: 'chrome', labelKey: 'studio.211' },
+  { id: 'cart', labelKey: 'studio.212' },
 ];
 
 const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: n.toLocaleString('en-US') });
@@ -717,6 +748,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
     };
   })();
   const showGrid = page !== 'about' && (page !== 'home' || config.sections.bestSellers);
+  // Home-flow order: the home wrapper below is a flex column and every
+  // flow block carries its slot as `order` (default slots match the
+  // historical DOM order, so an unreordered store looks identical).
+  // Pinned (non-orderable) blocks keep fixed slots between the flow
+  // ones: pages nav 15, template features 35, shop-the-look 55,
+  // before/after + FAQ 65, about page 70, footer 80.
+  const previewFlowOrder = effectiveSectionOrder(config.sectionOrder);
+  const previewOrderOf = (key: OrderableSectionKey) => 10 + previewFlowOrder.indexOf(key) * 10;
   const waDigits = config.whatsappNumber.replace(/\D/g, '').replace(/^0/, '20');
   const waText = encodeURIComponent(
     t('studio.170', {
@@ -888,7 +927,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), color: meta.textColor } as React.CSSProperties}
  className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${axes.cart === 'bottom-nav' ? 'pb-14' : ''}`}
  >
- {showMarquee && (eo.marqueeText ?? features?.marqueeText) && (
+ {showMarquee && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
  <span className="whitespace-nowrap px-2">{eo.marqueeText ?? features?.marqueeText}</span>
@@ -899,7 +938,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  {/* Header variant 'announcement': a slim offer bar above the header
  showing the store tagline. Cart variant 'top-bar': a slim bar above
  the header with the live cart summary + a button to the cart. */}
- {rawAxes.header === 'announcement' && (
+ {rawAxes.header === 'announcement' && isSectionOn(config, 'announcementBar') && (
  <div className="py-1.5 px-3 text-center text-[11px] font-black" style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}>
  {config.tagline}
  </div>
@@ -1302,7 +1341,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  </div>
  )}
-              {waDigits ? (
+              {waDigits && isSectionOn(config, 'instantWhatsappCart') ? (
                 <a
                   href={`https://wa.me/${waDigits}?text=${waText}`}
                   target="_blank"
@@ -1317,14 +1356,14 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
         </div>
       ) : (
         /* ------------------------------ Home screen ------------------------------ */
-        <div style={{ backgroundColor: meta.bgPage }} className="pb-4">
+        <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-4">
           {/* Standard heroes (hero axis 'slider' / 'split' / 'full-bleed'
           for easyOrders; any non-'none'/non-'dark' axis for the other
           templates, where the template's own heroStyle fills in the
-          shape). 'full-bleed' renders them taller via the [&img]:h-80
+          shape). 'full-bleed' renders them taller via the [&_img]:h-80
           wrapper; 'banner' and 'dark' render their own dedicated hero
           just below. */}
-          <div className={axes.hero === 'full-bleed' ? '[&img]:h-80' : undefined}>
+          <div className={axes.hero === 'full-bleed' ? '[&_img]:h-80' : undefined} style={{ order: previewOrderOf('heroBanner') }}>
           {/* Transparent header sits ABSOLUTE over the hero on the home page,
               so the hero's first line (eo.heroLine) needs to start below it —
               otherwise the white store name prints over the tagline (Sitra:
@@ -1538,7 +1577,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           hero block above): a small image banner with the store name +
           tagline, not the full slider/collection card. */}
           {page === 'home' && !features?.bentoHero && axes.hero === 'banner' && isEasyOrders && config.sections.heroBanner && (
-            <div className="reveal store-hero relative h-28 overflow-hidden">
+            <div className="reveal store-hero relative h-28 overflow-hidden" style={{ order: previewOrderOf('heroBanner') }}>
               <img
                 src={config.images?.hero || meta.previewImage}
                 alt={config.storeName}
@@ -1556,7 +1595,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           big store name + tagline + CTA to the products. A transparent
           top bar sits over the top of this hero (see header). */}
           {page === 'home' && !features?.bentoHero && axes.hero === 'dark' && config.sections.heroBanner && (
-            <div className="reveal store-hero relative h-[420px] overflow-hidden">
+            <div className="reveal store-hero relative h-[420px] overflow-hidden" style={{ order: previewOrderOf('heroBanner') }}>
               <img
                 src={config.images?.hero || meta.previewImage}
                 alt={config.storeName}
@@ -1581,7 +1620,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           a compact image-led header (same shape as the 'banner' hero) so
           the top always shows the store's imagery. */}
           {page === 'home' && !features?.bentoHero && axes.hero === 'none' && config.sections.heroBanner && (
-            <div className="reveal store-hero relative h-28 overflow-hidden">
+            <div className="reveal store-hero relative h-28 overflow-hidden" style={{ order: previewOrderOf('heroBanner') }}>
               {previewHeroImg ? (
                 <img src={previewHeroImg} alt={config.storeName} className="w-full h-full object-cover" />
               ) : null}
@@ -1596,7 +1635,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {/* Minimal / transparent page links: small underlined text links
           BELOW the hero — the hero comes first with these headers. */}
           {(axes.header === 'minimal' || axes.header === 'transparent') && (
-            <div className="store-tabs flex items-center justify-center gap-5 px-3 py-2.5 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+            <div className="store-tabs flex items-center justify-center gap-5 px-3 py-2.5 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg, order: 15 }}>
               {([
                 ['home', t('hero.003')],
                 ['offers', t('studio.030')],
@@ -1621,7 +1660,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           The header is non-sticky with this axis, so the tabs sit at the
           very top. */}
           {axes.categories === 'tabs' && (page === 'home' || page === 'products') && config.sections.categoriesBar && (
-            <div className="store-categories sticky top-0 z-10 flex gap-4 overflow-x-auto px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
+            <div className="store-categories sticky top-0 z-10 flex gap-4 overflow-x-auto px-3 py-2 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg, order: previewOrderOf('categoriesBar') }}>
               {categories.map((c) => (
                 <button
                   key={c}
@@ -1638,8 +1677,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
 
           {/* Category tiles FIRST (categories axis 'tiles'): big 2-col image
           tiles, one per category, at the very top of the store. */}
-          {page === 'home' && axes.categories === 'tiles' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
-            <div className="store-categories px-3 pt-3">
+          {page === 'home' && axes.categories === 'tiles' && config.sections.categoriesBar && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
+            <div className="store-categories px-3 pt-3" style={{ order: previewOrderOf('categoriesBar') }}>
               <div className="grid grid-cols-2 gap-3">
                 {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
                   const img = config.products.find((p) => p.category === c)?.imageUrl;
@@ -1667,7 +1706,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           their own blocks above, so this row hides for them. */}
           {(page === 'home' || page === 'products') && config.sections.categoriesBar && axes.categories !== 'tiles' && axes.categories !== 'tabs' && !(axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false)) && (
             axes.categories === 'text-links' ? (
-              <div className="store-categories flex gap-4 overflow-x-auto px-3 py-2.5">
+              <div className="store-categories flex gap-4 overflow-x-auto px-3 py-2.5" style={{ order: previewOrderOf('categoriesBar') }}>
                 {categories.map((c) => (
                   <button
                     key={c}
@@ -1681,7 +1720,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 ))}
               </div>
             ) : axes.categories === 'select' ? (
-              <div className="store-categories px-3 py-2.5">
+              <div className="store-categories px-3 py-2.5" style={{ order: previewOrderOf('categoriesBar') }}>
                 <select
                   value={selectedCategory}
                   onChange={(e) => onSelectCategory(e.target.value)}
@@ -1694,7 +1733,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 </select>
               </div>
             ) : axes.categories === 'list' ? (
-              <div className="store-categories px-3 py-2.5 space-y-1.5">
+              <div className="store-categories px-3 py-2.5 space-y-1.5" style={{ order: previewOrderOf('categoriesBar') }}>
                 {categories.map((c) => (
                   <button
                     key={c}
@@ -1718,7 +1757,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 ))}
               </div>
             ) : (
-            <div className="store-categories flex gap-2 overflow-x-auto px-3 py-2.5">
+            <div className="store-categories flex gap-2 overflow-x-auto px-3 py-2.5" style={{ order: previewOrderOf('categoriesBar') }}>
               {categories.map((c) => (
                 <button
                   key={c}
@@ -1750,8 +1789,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             )
           )}
 
- {page === 'home' && axes.categories === 'tiles' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
- <div className="store-categories px-3 pt-3">
+ {page === 'home' && axes.categories === 'tiles' && config.sections.categoriesBar && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
+ <div className="store-categories px-3 pt-3" style={{ order: previewOrderOf('categoriesBar') }}>
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : 'grid grid-cols-3 gap-2'}>
  {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
  const img = config.products.find((p) => p.category === c)?.imageUrl;
@@ -1785,8 +1824,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
  </div>
  )}
 
- {page === 'home' && showCountdown && config.offerEndsAt && (
- <div className="px-3 pt-3">
+ {page === 'home' && showCountdown && isSectionOn(config, 'countdown') && config.offerEndsAt && (
+ <div className="px-3 pt-3" style={{ order: previewOrderOf('countdown') }}>
  <div className="rounded-2xl p-4 text-center space-y-2 text-white" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
  <p className="font-black text-sm">{features?.countdownTitle ?? eo.countdownTitle ?? t('studio.040')}</p>
  {eoCountdownMs > 0 ? (
@@ -1820,6 +1859,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {/* Teko bento hero: replaces every default hero (all hero branches
               above are guarded with !features?.bentoHero). First in the
               feature sections so it renders where the hero would. */}
+          {/* Pinned flow slot 35: template feature sections render
+              between the countdown and the grid. They are template
+              identity, not reorderable sections. */}
+          <div style={{ order: 35 }}>
           {page === 'home' && features?.bentoHero && config.products[0] && (
             <BentoHero
               product={config.products[0]}
@@ -1909,9 +1952,10 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               accent={previewAccent}
             />
           )}
+          </div>
 
           {showGrid && (
-            <div id={`${idPrefix}-products`} className="px-3 pt-1">
+            <div id={`${idPrefix}-products`} className="px-3 pt-1" style={{ order: previewOrderOf('bestSellers') }}>
  {features?.globalViewToggle && (
  <div className="flex items-center gap-2 mb-2 px-1">
  <span className="text-[11px] font-black opacity-60">العرض:</span>
@@ -2090,7 +2134,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                           <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right relative">
                             <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/3] object-cover" />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                            {discount > 0 && (
+                            {discount > 0 && isSectionOn(config, 'badges') && (
                               <span className={`absolute top-3 right-3 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black${config.offerEndsAt ? ' discount-pulse' : ''}`}>
                                 {t('studio.173', { pct: discount })}
                               </span>
@@ -2201,7 +2245,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                             ) : null}
                           </div>
                         </button>
-                        {isEasyOrders && discount > 0 && (
+                        {isEasyOrders && discount > 0 && isSectionOn(config, 'badges') && (
                           <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black${config.offerEndsAt ? ' discount-pulse' : ''}`}>
                             {t('studio.173', { pct: discount })}
                           </span>
@@ -2253,7 +2297,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {page === 'home' && config.sections.flashSale && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black overflow-hidden"
-              style={{ backgroundColor: meta.cardBg }}
+              style={{ backgroundColor: meta.cardBg, order: previewOrderOf('flashSale') }}
             >
               {config.images?.banner && (
                 <img src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
@@ -2286,7 +2330,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
 
 
           {page === 'home' && isEasyOrders && (eo.shopTheLook ?? false) && (
-            <div className="px-3 pt-3">
+            <div className="px-3 pt-3" style={{ order: 55 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.139')}</h3>
               <div className="grid grid-cols-2 gap-2">
                 {config.products.slice(0, 4).map((p) => (
@@ -2305,8 +2349,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               </div>
             </div>
           )}
-          {page === 'home' && isEasyOrders && eo.benefits && eo.benefits.length > 0 && (
-            <div className="px-3 pt-3">
+          {page === 'home' && isEasyOrders && eo.benefits && eo.benefits.length > 0 && isSectionOn(config, 'benefits') && (
+            <div className="px-3 pt-3" style={{ order: previewOrderOf('benefits') }}>
               <div className="grid grid-cols-2 gap-2">
                 {eo.benefits.map((label, i) => {
                   const Icon = EO_BENEFIT_ICONS[i % EO_BENEFIT_ICONS.length];
@@ -2321,7 +2365,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
           {page === 'home' && isEasyOrders && (eo.beforeAfter ?? false) && config.products[0] && (
-            <div className="px-3 pt-3">
+            <div className="px-3 pt-3" style={{ order: 65 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.140')}</h3>
               <div className="relative rounded-2xl overflow-hidden aspect-[4/3] select-none">
                 <img src={config.products[0].imageUrl} alt={config.products[0].name} className="absolute inset-0 w-full h-full object-cover" />
@@ -2344,7 +2388,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             </div>
           )}
           {page === 'home' && isEasyOrders && eo.faq && eo.faq.length > 0 && (
-            <div className="px-3 pt-3">
+            <div className="px-3 pt-3" style={{ order: 65 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.143')}</h3>
               <div className="space-y-1.5">
                 {eo.faq.map((item) => (
@@ -2369,7 +2413,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {page === 'about' && (
             <div
               className="mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 space-y-2"
-              style={{ backgroundColor: meta.cardBg }}
+              style={{ backgroundColor: meta.cardBg, order: 70 }}
             >
               <h3 className="font-black text-sm">{t('studio.183', { store: config.storeName })}</h3>
               <p className="text-xs font-bold opacity-80 leading-relaxed">{config.tagline}</p>
@@ -2393,7 +2437,12 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           {/* Newsletter / trust footers follow the footer AXIS now (any
           preset can have one); minimal / wordmark presets skip these
           blocks and use the plain footer line below. */}
-          {axes.footer === 'newsletter' && (
+          {/* Footer (pinned slot 80): every footer-axis variant block
+              + the compact footer below live in one wrapper gated on
+              sections.footer, so the toggle hides the whole footer. */}
+          {isSectionOn(config, 'footer') && (
+          <div style={{ order: 80 }}>
+          {axes.footer === 'newsletter' && isSectionOn(config, 'newsletter') && (
             <div
               className="reveal store-footer mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4 text-center space-y-2"
               style={{ backgroundColor: meta.cardBg }}
@@ -2527,7 +2576,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             {axes.footer === 'wordmark' && (
               <p className="font-black leading-none py-1 text-center" style={{ fontSize: '1.9rem' }}>{config.storeName}</p>
             )}
-            {axes.footer !== 'newsletter' && axes.footer !== 'trust' && (
+            {axes.footer !== 'newsletter' && axes.footer !== 'trust' && isSectionOn(config, 'newsletter') && (
               <div className="text-center space-y-1.5">
                 <p className="font-black text-xs" style={{ color: 'var(--acc, #D9722B)' }}>{t('studio.075')}</p>
                 <div className="flex gap-2 max-w-64 mx-auto">
@@ -2628,6 +2677,8 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
               </a>
             </p>
           </div>
+          </div>
+          )}
         </div>
       )}
 
@@ -2635,7 +2686,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
       bottom-nav cart entries are rendered by the parent as an absolute
       sibling of the frame; 'header-only' has no bar at all (the header
       cart button is the entry). */}
-      {axes.cart === 'sticky-bar' && screen === 'home' && cartCount > 0 && (
+      {axes.cart === 'sticky-bar' && screen === 'home' && cartCount > 0 && isSectionOn(config, 'floatingCart') && (
         <div
           key={cartCount}
           className="store-cart slide-up-in sticky bottom-0 z-10 flex items-center gap-2 px-3 py-2.5 border-t-2 border-black/15"
@@ -2672,9 +2723,9 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
             onAccText={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
             dark={meta.dark}
             cardBg={meta.cardBg}
-            sizeGuide={sizeGuide}
+            sizeGuide={isSectionOn(config, 'sizeGuide') ? sizeGuide : undefined}
             sizeGuideExtras={
-              !config.sizeGuide && eo.sizeGuide
+              isSectionOn(config, 'sizeGuide') && !config.sizeGuide && eo.sizeGuide
                 ? { fabric: eo.sizeGuide.fabric, fit: eo.sizeGuide.fit, choose: eo.sizeGuide.choose }
                 : undefined
             }
@@ -2740,10 +2791,11 @@ const PreviewChrome: React.FC<{
   cartCount: number;
   cartTotal: number;
   screen: PreviewScreen;
+  showFloatingCart: boolean;
   onNavigate: (s: PreviewScreen) => void;
   accent: string;
   cardBg: string;
-}> = ({ cart: cartRaw, cartCount, screen, onNavigate, accent, cardBg }) => {
+}> = ({ cart: cartRaw, cartCount, screen, showFloatingCart, onNavigate, accent, cardBg }) => {
   const { t } = useLanguage();
   // New cart variants normalize to a structural base (sectionVariants):
   // floating-pill / center-fab render as the floating button (restyled
@@ -2752,8 +2804,10 @@ const PreviewChrome: React.FC<{
   const cart = axisBase('cart', cartRaw);
   if (cartRaw === 'drawer') {
     // Side-edge cart tab (cart axis 'drawer'): a vertical tab on the
-    // frame's edge that opens the cart. Hidden on the cart screen.
-    if (screen === 'cart') return null;
+    // frame's edge that opens the cart. Hidden on the cart screen, and
+    // hidden entirely when the merchant switches the floating-cart
+    // section off (the header cart button stays the entry).
+    if (screen === 'cart' || !showFloatingCart) return null;
     return (
       <button
         type="button"
@@ -2815,10 +2869,13 @@ const PreviewChrome: React.FC<{
   }
   if (cart === 'floating') {
     // Floating circular cart button (cart axis 'floating') with a count badge.
-    // Hidden on the cart screen itself. Deliberately small (w-11) — the
-    // parent wrappers give it bottom-6 + side-6 margins so it floats
+    // Hidden on the cart screen itself, and when the merchant switches
+    // the floating-cart section off (the header cart button stays the
+    // entry). The bottom-nav branch below is navigation, not cart
+    // chrome, so the toggle never hides it. Deliberately small (w-11) —
+    // the parent wrappers give it bottom-6 + side-6 margins so it floats
     // clear of the frame corner instead of sticking to it.
-    if (screen === 'cart') return null;
+    if (screen === 'cart' || !showFloatingCart) return null;
     return (
       <button
         key={cartCount}
@@ -2877,9 +2934,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // stays visible so the filter never loses the merchant's work.
   const [studioNicheFilter, setStudioNicheFilter] = useState<string>('all');
   const [storeConfig, setStoreConfig] = useState<CustomStoreConfig>(() => {
-    const base = draftMatchesRequest
-      ? initialDraft!.storeConfig
-      : buildInitialStoreConfig(initialId, initialConfig);
+    // Old drafts / old tenant rows predate the newer section keys and
+    // the reorder field — fill them so the panel and the preview never
+    // read an undefined toggle or order.
+    const base = normalizeStoreSections(
+      draftMatchesRequest
+        ? initialDraft!.storeConfig
+        : buildInitialStoreConfig(initialId, initialConfig),
+    );
     // Old drafts saved the scheme id only at the draft top level — stamp
     // it into the config itself so it travels with the order.
     const draftSchemeId = draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null;
@@ -2951,24 +3013,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  // iPhone frame fit (Item 1): the phone frame (390×844) must fit
-  // COMPLETELY on screen at desktop widths, so the viewport height and
-  // the lg breakpoint are tracked and the frame scales to the available
-  // height (see phoneScale below). Initializers are SSR-safe.
-  const [viewportH, setViewportH] = useState(() =>
-    typeof window === 'undefined' ? 900 : window.innerHeight,
-  );
-  const [isLgUp, setIsLgUp] = useState(() =>
-    typeof window === 'undefined' ? false : window.matchMedia('(min-width: 1024px)').matches,
-  );
-  useEffect(() => {
-    const onResize = () => {
-      setViewportH(window.innerHeight);
-      setIsLgUp(window.matchMedia('(min-width: 1024px)').matches);
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  // (Removed 2026-12-10: the phone used to scale down to fit the
+  // available viewport height — viewportH / isLgUp tracking lived here
+  // for that. The phone now renders 1:1 at all times (see the iPhone
+  // frame comment below), so the tracking is gone.)
 
   // Preview interaction state
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -3110,7 +3158,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setLivePreview(false);
   };
 
-  const handleToggleSection = (key: SectionKey) => {
+  const handleToggleSection = (key: StoreSectionKey) => {
     playClick();
     setStoreConfig((prev) => ({
       ...prev,
@@ -3118,7 +3166,92 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }));
   };
 
-  const activeSectionsCount = getSectionDefs(t).filter((s) => storeConfig.sections[s.key]).length;
+  // Section defs + the merchant's live flow order (validated: unknown
+  // keys dropped, missing defaults appended — see effectiveSectionOrder).
+  const sectionDefs = getSectionDefs(t);
+  const sectionDefByKey = Object.fromEntries(sectionDefs.map((d) => [d.key, d])) as Record<
+    StoreSectionKey,
+    SectionDef
+  >;
+  const flowOrder = effectiveSectionOrder(storeConfig.sectionOrder);
+  const activeSectionsCount = sectionDefs.filter((s) => isSectionOn(storeConfig, s.key)).length;
+
+  // ---- Section reorder (pointer drag, no new deps) ----
+  // One gesture serves both the horizontal strip and the flow rows'
+  // drag handles: pointerdown records the pointer, the drag activates
+  // only after 8px of movement (a plain tap still toggles, and a
+  // scroll starting on a handle is never hijacked — the handle is a
+  // narrow grip, the rest of the row scrolls normally). Handles/chips
+  // use touch-action: none: that is what actually keeps the browser
+  // from stealing the gesture for scrolling — with pan-y/pan-x the
+  // browser would take the drag axis and fire pointercancel, so a
+  // touch drag could never start. The strip itself keeps pan-x so it
+  // still swipe-scrolls when the user grabs its empty gaps.
+  const DRAG_THRESHOLD = 8;
+  const [dragSection, setDragSection] = useState<OrderableSectionKey | null>(null);
+  const [dragTarget, setDragTarget] = useState<OrderableSectionKey | null>(null);
+  const [openSectionGroups, setOpenSectionGroups] = useState<Record<SectionGroupId, boolean>>({
+    flow: true,
+    chrome: true,
+    cart: true,
+  });
+  const dragPointer = useRef<{
+    key: OrderableSectionKey;
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
+  // A drag ends with a click on the same row — without this the row
+  // would toggle right after being dropped. The flag is cleared by the
+  // click itself, or by a zero-timeout when no click follows (cancel).
+  const suppressNextToggle = useRef(false);
+  const onSectionDragStart = (e: React.PointerEvent, key: OrderableSectionKey) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dragPointer.current = { key, startX: e.clientX, startY: e.clientY, active: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onSectionDragMove = (e: React.PointerEvent) => {
+    const d = dragPointer.current;
+    if (!d) return;
+    if (!d.active) {
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_THRESHOLD) return;
+      d.active = true;
+      setDragSection(d.key);
+    }
+    // The element under the pointer tells us the drop target: flow rows
+    // and strip chips both carry data-section-key.
+    const el = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest?.('[data-section-key]') as HTMLElement | null;
+    const target = el?.dataset.sectionKey as OrderableSectionKey | undefined;
+    setDragTarget(target && target !== d.key ? target : null);
+  };
+  const onSectionDragEnd = () => {
+    const d = dragPointer.current;
+    dragPointer.current = null;
+    if (!d) return;
+    const target = dragTarget;
+    setDragSection(null);
+    setDragTarget(null);
+    if (!d.active) return;
+    suppressNextToggle.current = true;
+    window.setTimeout(() => {
+      suppressNextToggle.current = false;
+    }, 0);
+    if (target && target !== d.key) {
+      playClick();
+      setStoreConfig((prev) => {
+        const order = effectiveSectionOrder(prev.sectionOrder);
+        const from = order.indexOf(d.key);
+        const to = order.indexOf(target);
+        if (from < 0 || to < 0 || from === to) return prev;
+        const next = [...order];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return { ...prev, sectionOrder: next };
+      });
+    }
+  };
 
   const setImages = (patch: Partial<NonNullable<CustomStoreConfig['images']>>) => {
     setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), ...patch } }));
@@ -3280,38 +3413,41 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // scales to fit. Switching modes always changes what you see.
   const deviceWidth = viewportMode === 'mobile' ? 390 : viewportMode === 'tablet' ? 768 : 1280;
   const previewFrameHeight = viewportMode === 'desktop' ? 760 : 620;
+  // Tablet/desktop scale: 1 when the frame fits the column, otherwise
+  // the fit ratio — but NEVER below 0.85. A deep `transform: scale()`
+  // downscale is what made the preview pixelated: the browser
+  // rasterizes the subtree at the scaled size, so text and images go
+  // soft (see the iPhone frame comment below). Below 0.85 the frame
+  // simply overflows the column and scrolls sideways inside its
+  // `overflow-x-auto` wrapper instead of going blurry.
   const previewScale = viewportMode === 'mobile'
     ? 1
     : previewColWidth > 0
-      ? Math.min(1, previewColWidth / deviceWidth)
+      ? Math.max(0.85, Math.min(1, previewColWidth / deviceWidth))
       : 1;
 
   // ---- iPhone 13 frame (mobile mode, Item D) ----
   // True device size: 390×844 points, ~47px corner radius, a 10px
   // bezel, the WIDE iPhone 13 notch (190px, speaker slot + front
   // camera — NOT a Dynamic Island pill, which is iPhone 14 Pro) and
-  // home indicator. The frame scales to fit the AVAILABLE height so
-  // the whole phone — notch included — is visible top to bottom
-  // without scrolling the page: at lg+ the chrome above and below
-  // the phone is ~160px (sticky top bar ~56 + main top padding 16 +
-  // preview label row ~20 + caption below ~23 + main bottom padding
-  // 16 + hard shadow 6 + ~23 safety), so the frame gets
-  // viewportH - 160; below lg the sticky preview column caps the
-  // frame at ~50vh, so it gets 50vh - 12. The inner storefront stays
-  // a true 390px wide and scrolls inside the screen
-  // (844 - 2×bezel = 824px tall) — it is never shrunk.
+  // home indicator. The phone renders 1:1 — NO `transform: scale()`
+  // downscale, ever. The old code scaled the whole phone to fit the
+  // available viewport height (typically ~0.75 on a laptop), and that
+  // downscale is what made the preview pixelated: the browser
+  // rasterizes the 390px subtree at the scaled size, so every glyph
+  // and image went soft. The preview images themselves were never the
+  // problem — they load the full `imageUrl` (Unsplash `?w=600`, ~3x
+  // the ~180px card width, ~1.5x the 390px hero), no thumbnails.
+  // A 1:1 phone is 844px tall, so on a short viewport it is taller
+  // than the screen: that is handled by layout, not by shrinking —
+  // the preview column is sticky with its own scroll (see below), the
+  // phone wrapper caps at 50vh with its own scroll below lg, and the
+  // storefront itself still scrolls inside the 824px screen
+  // (844 - 2×bezel). It is never shrunk.
   const PHONE_W = 390;
   const PHONE_H = 844;
   const PHONE_BEZEL = 10;
   const PHONE_SCREEN_H = PHONE_H - PHONE_BEZEL * 2;
-  const phoneAvailH = isLgUp
-    ? Math.max(320, viewportH - 160)
-    : Math.max(240, Math.floor(viewportH * 0.5) - 12);
-  const phoneScale = Math.min(
-    1,
-    phoneAvailH / PHONE_H,
-    previewColWidth > 0 ? previewColWidth / PHONE_W : 1,
-  );
 
   const previewProps = {
     config: storeConfig,
@@ -3367,6 +3503,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     cartCount: previewCartCount,
     cartTotal: previewCartTotal,
     screen,
+    showFloatingCart: isSectionOn(storeConfig, 'floatingCart'),
     onNavigate: setScreen,
     accent: storeConfig.accentColor,
     cardBg: previewMeta.cardBg,
@@ -3409,12 +3546,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     : 'bg-[#FAF8F5] text-[#0F0F0F]';
 
   const topBtn =
-    'shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-black/60 bg-white text-[#0F0F0F] text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap sketch-shadow-sm';
+    'fx-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-black/60 bg-white text-[#0F0F0F] text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap sketch-shadow-sm';
 
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className={`studio-chrome min-h-screen ${chromeCls}`}
+      className={`studio-chrome fx-ambient-bg min-h-screen ${chromeCls}`}
       style={
         dark
           ? undefined
@@ -3614,38 +3751,50 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             hugged the phone, so the centred grid left ~190px of empty
             track inside the 1680px container plus 120px outside it on
             each side at 1920px — the ~360px the smoke check saw.)
-            At very wide screens (≥1800px, mobile mode) the stretched
-            track holds a second preview — a desktop-width view of the
-            same store beside the phone — so the width is used by real
-            content instead of empty space around the phone. */}
-        <div ref={previewColRef} className={`${viewportMode === 'desktop' ? 'order-1 lg:order-1' : 'order-1 lg:order-2'} flex-1 min-w-0 w-full max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:bg-[#FAF8F5] max-lg:dark:bg-[#111111] max-lg:pb-2 max-lg:border-b-2 max-lg:border-black/10`}>
+            STICKY AT DESKTOP TOO (2026-12-10): the column is
+            `lg:sticky lg:top-14 lg:self-start` — same 56px toolbar
+            offset as mobile — with its own scroll
+            (`lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto`), so the
+            1:1 phone never scrolls away while the controls column
+            scrolls, and its bottom (home indicator / bottom nav) stays
+            reachable on short viewports by scrolling the column itself.
+            SINGLE preview only: the old ≥1800px desktop peek beside the
+            phone was removed — it duplicated the store and read as two
+            overlapping screens. The phone is centred in the stretched
+            track instead. */}
+        <div ref={previewColRef} className={`${viewportMode === 'desktop' ? 'order-1 lg:order-1' : 'order-1 lg:order-2'} flex-1 min-w-0 w-full max-sm:w-[calc(100%+24px)] max-sm:translate-x-3 max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:bg-[#FAF8F5] max-lg:dark:bg-[#111111] max-lg:pb-2 max-lg:border-b-2 max-lg:border-black/10 lg:sticky lg:top-14 lg:self-start lg:z-20 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto`}>
           <div className="flex items-center justify-between mb-1 px-1">
             <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
-          {/* Phone + desktop peek sit side by side at very wide screens
-              (row from 1800px up), stacked otherwise. */}
-          <div className="flex flex-col gap-4 min-[1800px]:flex-row min-[1800px]:items-start">
           {viewportMode === 'mobile' ? (
             /* iPhone 13 device frame (Item D): a true 390×844 phone —
             titanium body (rounded-[47px], 10px bezel, hard offset
             shadow), the WIDE iPhone 13 notch anchored to the top of
-            the screen, home indicator, side buttons — scaled by
-            phoneScale so the WHOLE phone fits on screen (see the
-            phoneScale computation above). The storefront scrolls
-            inside the 824px screen at a true 390px width.
-            The cart chrome renders INSIDE the scaled box so it scales
-            with the phone and sits on the screen, not the bezel. */
+            the screen, home indicator, side buttons — rendered 1:1,
+            never scaled (the old phoneScale downscale is what made
+            the preview pixelated). The storefront scrolls inside the
+            824px screen at a true 390px width. The wrapper is exactly
+            the phone's real size and the phone is centred with
+            `mx-auto` (NOT flex justify-center: with justify-center a
+            horizontally overflowing child clips on the left and can't
+            be scrolled to; auto margins keep it reachable). Below lg
+            the wrapper caps at 50vh with its own vertical scroll, so
+            the phone bottom stays reachable on small screens; at lg+
+            the sticky column itself scrolls. The cart chrome renders
+            INSIDE the phone box so it sits on the screen, not the
+            bezel. */
             <div
-              className="w-full overflow-x-auto max-lg:overflow-y-hidden max-lg:max-h-[50vh] relative flex justify-center min-[1800px]:w-auto min-[1800px]:shrink-0"
-              style={{ height: PHONE_H * phoneScale }}
+              dir="ltr"
+              className="w-full overflow-x-auto overflow-y-auto max-lg:max-h-[50vh] relative"
+              style={{ height: PHONE_H }}
             >
-              <div className="relative shrink-0" style={{ width: PHONE_W * phoneScale, height: PHONE_H * phoneScale }}>
+              <div dir="rtl" className="relative mx-auto shrink-0" style={{ width: PHONE_W, height: PHONE_H }}>
                 <div
                   className="relative"
-                  style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${phoneScale})`, transformOrigin: 'top left' }}
+                  style={{ width: PHONE_W, height: PHONE_H }}
                 >
                   {/* Side buttons (decorative): mute + volume left, power right. */}
                   <div aria-hidden="true" className="absolute -left-[2px] top-[120px] h-6 w-[3px] rounded-full bg-[#4a4a4e]" />
@@ -3655,7 +3804,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   {/* Body: titanium edge + bezel + hard offset shadow. */}
                   <div className="absolute inset-0 rounded-[47px] border-2 border-black bg-[#262628] p-[10px] shadow-[6px_6px_0_rgba(15,15,15,0.9)]">
                     <div className="relative h-full w-full overflow-hidden rounded-[37px] bg-white">
-                      <div className="overflow-y-auto" style={{ height: PHONE_SCREEN_H }}>
+                      <div className="overflow-y-auto" style={{ height: PHONE_SCREEN_H, paddingTop: 30 }}>
                         <StorefrontPreview {...previewProps} idPrefix="studio" />
                       </div>
                       {/* iPhone 13 notch: the WIDE notch (190px across
@@ -3710,11 +3859,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </div>
           ) : (
             /* Tablet / desktop: the plain rounded frame, sized to its
-            SCALED width (deviceWidth × scale) inside a centred wrapper,
-            so it never clips on one side: the layout width matches the
-            visual width. */
-            <div className="w-full overflow-x-auto relative" style={{ height: previewFrameHeight * previewScale }}>
-              <div className="mx-auto" style={{ width: deviceWidth * previewScale, height: previewFrameHeight * previewScale }}>
+            visible width (deviceWidth × scale) inside a centred
+            wrapper, so it never clips on one side: the layout width
+            matches the visual width. Scale is 1 when the frame fits
+            the column, otherwise the fit ratio floored at 0.85 (see
+            the previewScale comment above) — a narrower column scrolls
+            sideways instead of going blurry. */
+            <div dir="ltr" className="w-full overflow-x-auto relative" style={{ height: previewFrameHeight * previewScale }}>
+              <div dir="rtl" className="mx-auto" style={{ width: deviceWidth * previewScale, height: previewFrameHeight * previewScale }}>
                 <div
                   className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
                   style={{ width: deviceWidth, height: previewFrameHeight, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
@@ -3753,51 +3905,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               ) : null}
             </div>
           )}
-          {viewportMode === 'mobile' && (
-            /* Desktop peek (Issue 2): at very wide screens the stretched
-            preview track would otherwise leave ~300px of empty space on
-            each side of the lone phone, so a second, desktop-width
-            preview of the same store sits beside it — same props with
-            the wide hero, its own idPrefix so no ids are duplicated.
-            Cart/category/screen state is parent-owned, so both previews
-            stay in sync; only per-instance chrome (hero slide index,
-            sort, open FAQ) can diverge, same as the fullscreen live
-            preview. Gated at 1800px so the peek always has >= ~580px:
-            at 1800 the track is 940px and the phone takes ~342px,
-            leaving ~582px after the 16px gap; hidden below that, so
-            mobile/tablet layouts are untouched. Exactly the phone's
-            height (PHONE_H × phoneScale), so the row never grows taller
-            than the phone and the phone stays fully visible. The cart
-            chrome overlay mirrors the tablet/desktop branch, but fluid
-            (inset-x-0) since the peek is as wide as its track. */
-            <div className="relative hidden min-[1800px]:block flex-1 min-w-0 overflow-hidden rounded-2xl border-2 border-black bg-white shadow-[4px_4px_0_#000]" style={{ height: PHONE_H * phoneScale }}>
-              <div className="overflow-y-auto" style={{ height: PHONE_H * phoneScale }}>
-                <StorefrontPreview {...previewProps} idPrefix="studio-desktop" widePreview />
-              </div>
-              {previewCartBase === 'bottom-nav' ? (
-                <div className="absolute bottom-0 inset-x-0 z-10">
-                  <PreviewChrome {...previewChromeProps} />
-                </div>
-              ) : previewCartBase === 'floating' ? (
-                <div className="absolute bottom-6 inset-x-0 z-10 pointer-events-none">
-                  <div className="flex justify-end pr-6">
-                    <div className="pointer-events-auto">
-                      <PreviewChrome {...previewChromeProps} />
-                    </div>
-                  </div>
-                </div>
-              ) : previewAxes.cart === 'drawer' ? (
-                <div className="absolute top-1/2 inset-x-0 z-10 -translate-y-1/2 pointer-events-none">
-                  <div className="flex justify-end">
-                    <div className="pointer-events-auto">
-                      <PreviewChrome {...previewChromeProps} />
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-          </div>
+          {/* (Removed 2026-12-10: the ≥1800px desktop peek — a second
+          StorefrontPreview, idPrefix "studio-desktop" — sat beside the
+          phone and read as two overlapping preview screens. Single
+          preview only now; the phone is centred in the track. The
+          fullscreen live preview (idPrefix "live", near the end of
+          this file) is a separate view and is untouched. No state was owned by the
+          peek: cart/screen/category/expanded state is all parent-owned
+          and still drives the one remaining Studio preview.) */}
           <p className="text-[11px] font-bold opacity-60 text-center mt-2">{t('studio.152')}</p>
         </div>
 
@@ -4031,31 +4146,123 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <p className="text-xs font-bold opacity-70">
               {t('studio.192', { count: activeSectionsCount })}
             </p>
-            {getSectionDefs(t).map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => handleToggleSection(s.key)}
-                className="w-full flex items-center gap-2 rounded-xl border-2 border-black/20 px-3 py-2 hover:border-black text-right"
-              >
+            {/* Reorder strip: the six flow sections as draggable chips, in
+                live order. Horizontally scrollable when the panel is
+                narrow; chips drag left/right to reorder (pointer events,
+                8px activation — see onSectionDragStart). */}
+            <p className="text-xs font-black opacity-70">{t('studio.208')}</p>
+            <div
+              className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+              style={{ touchAction: 'pan-x' }}
+              role="list"
+              aria-label={t('studio.208')}
+            >
+              {flowOrder.map((key, i) => (
                 <span
-                  className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
-                    storeConfig.sections[s.key]
-                      ? 'bg-[#D9722B] border-[#D9722B] text-white'
-                      : 'border-black/40'
+                  key={key}
+                  role="listitem"
+                  data-section-key={key}
+                  onPointerDown={(e) => onSectionDragStart(e, key)}
+                  onPointerMove={onSectionDragMove}
+                  onPointerUp={onSectionDragEnd}
+                  onPointerCancel={onSectionDragEnd}
+                  style={{ touchAction: 'none' }}
+                  className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-full border-2 text-[11px] font-black cursor-grab active:cursor-grabbing select-none ${
+                    dragSection === key ? 'opacity-50 border-[#D9722B]' : 'border-black/20'
+                  } ${dragTarget === key ? 'ring-2 ring-[#D9722B]' : ''} ${
+                    isSectionOn(storeConfig, key) ? '' : 'opacity-50'
                   }`}
                 >
-                  {storeConfig.sections[s.key] && <Check className="w-3.5 h-3.5" />}
+                  <span className="opacity-60">{i + 1}</span>
+                  {sectionDefByKey[key].label}
                 </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-xs font-black">{s.label}</span>
-                  <span className="block text-[11px] font-bold opacity-60">{s.hint}</span>
-                </span>
-                <span className="text-[11px] font-black opacity-70 shrink-0">
-                  {storeConfig.sections[s.key] ? t('studio.105') : t('studio.106')}
-                </span>
-              </button>
-            ))}
+              ))}
+            </div>
+            <p className="text-[11px] font-bold opacity-60">{t('studio.209')}</p>
+            {SECTION_GROUPS.map((g) => {
+              // The flow group renders in the merchant's live order; the
+              // other groups render in definition order.
+              const defs =
+                g.id === 'flow'
+                  ? flowOrder.map((key) => sectionDefByKey[key])
+                  : sectionDefs.filter((d) => d.group === g.id);
+              return (
+                <div key={g.id} className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setOpenSectionGroups((p) => ({ ...p, [g.id]: !p[g.id] }));
+                    }}
+                    className="w-full flex items-center justify-between text-xs font-black opacity-70 hover:opacity-100"
+                    aria-expanded={openSectionGroups[g.id]}
+                  >
+                    <span>{t(g.labelKey)}</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${openSectionGroups[g.id] ? '' : '-rotate-90'}`}
+                    />
+                  </button>
+                  {openSectionGroups[g.id] &&
+                    defs.map((s) => (
+                      <div
+                        key={s.key}
+                        data-section-key={s.orderable ? s.key : undefined}
+                        className={`w-full flex items-center gap-1.5 rounded-xl border-2 border-black/20 px-2 py-2 ${
+                          dragTarget === s.key ? 'ring-2 ring-[#D9722B]' : ''
+                        } ${dragSection === s.key ? 'opacity-50' : ''}`}
+                      >
+                        {s.orderable ? (
+                          <button
+                            type="button"
+                            aria-label={t('studio.231')}
+                            title={t('studio.231')}
+                            onPointerDown={(e) => onSectionDragStart(e, s.key as OrderableSectionKey)}
+                            onPointerMove={onSectionDragMove}
+                            onPointerUp={onSectionDragEnd}
+                            onPointerCancel={onSectionDragEnd}
+                            style={{ touchAction: 'none' }}
+                            className="cursor-grab active:cursor-grabbing shrink-0 p-0.5 rounded-md hover:bg-black/5"
+                          >
+                            <GripVertical className="w-4 h-4 opacity-50" />
+                          </button>
+                        ) : (
+                          <span className="w-5 shrink-0" aria-hidden="true" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // A drag ends with a click on this row — the
+                            // flag swallows it so a drop never toggles.
+                            if (suppressNextToggle.current) {
+                              suppressNextToggle.current = false;
+                              return;
+                            }
+                            handleToggleSection(s.key);
+                          }}
+                          className="flex-1 min-w-0 flex items-center gap-2 text-right"
+                        >
+                          <span
+                            className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                              isSectionOn(storeConfig, s.key)
+                                ? 'bg-[#D9722B] border-[#D9722B] text-white'
+                                : 'border-black/40'
+                            }`}
+                          >
+                            {isSectionOn(storeConfig, s.key) && <Check className="w-3.5 h-3.5" />}
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-xs font-black">{s.label}</span>
+                            <span className="block text-[11px] font-bold opacity-60">{s.hint}</span>
+                          </span>
+                          <span className="text-[11px] font-black opacity-70 shrink-0">
+                            {isSectionOn(storeConfig, s.key) ? t('studio.105') : t('studio.106')}
+                          </span>
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              );
+            })}
           </Panel>
 
           <Panel

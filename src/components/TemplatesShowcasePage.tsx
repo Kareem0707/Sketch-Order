@@ -1,29 +1,83 @@
-import React, { useState } from 'react';
+// Templates marketplace gallery (Worker E rework, 2026-12-10).
+//
+// The "قوالب المتاجر الحية" marketplace, adapted from the spec's Next.js
+// reference into this Vite/React stack (no new deps — see index.css
+// "MARKETPLACE GALLERY" + marketplaceControls.tsx for the adaptations).
+//
+// Zones:
+//  1. Sticky header: dot-grid mark + bold heading + live counter capsule
+//     (real count from STUDIO_TEMPLATES, updates when filtered) + the
+//     global [ديسكتوب | موبايل] switcher. M toggles modes globally
+//     (ignored while typing).
+//  2. Category pills (real niches from the catalog + الأكثر استخداماً)
+//     with a sliding orange pill + instant search.
+//  3. 3-column grid, locked 16:10 stage per card. Desktop mode: full-bleed
+//     live desktop render that gently auto-scrolls on hover + a
+//     liquid-glass action capsule. Mobile mode: palette-tinted stage with
+//     TWO upright iPhone 13 frames (home + checkout sheet). Footer below
+//     the stage: bilingual title, niche • paradigm, tier pill, heart.
+//  4. Live Preview Modal (TemplateLivePreviewModal) — mounted only when
+//     opened, never per card in the grid.
+//  5. Bottom dock: FloatingBottomNav (Split 2026 liquid-glass dock —
+//     Worker F replaced the socket-circle dock; see that component).
+//  6. Mobile <1024px: 56px sticky header + search sheet, swipeable pills,
+//     full-width cards, always-visible thumb-action row.
+//
+// TIER DATA — there is NO tier/isPro field in StudioTemplateMeta (verified
+// by grep: the meta has no tier at all). What exists: every template ships
+// free with the package (the old card's showcase.023 "مجاني" badge;
+// showcase.017 "شامل مجاناً بالباقة"), so the tier pill is مجاني for all
+// templates, and جديد for the most recently added ones. "New" is the 22
+// ids from the two 2026-12-10 pushes (Batch 14 + the 14-template push) —
+// the only recency signal in the data; ids that no longer exist (dedup)
+// simply never match. No Pro pill is rendered: no template carries Pro
+// data, and inventing one would be fake.
+//
+// "الأكثر استخداماً" — no usage telemetry exists anywhere in the codebase
+// (no order counts per template are read client-side), so the pill is a
+// catalog-derived proxy: templates in the three largest niches by real
+// catalog count, largest niche first. Flagged here so it can be wired to
+// real order counts when telemetry lands — it is NOT real usage data.
+//
+// FOOTER TITLE — bilingual "زمان — Zaman" per the spec, which deviates
+// from the #12 rule (English one-word display names only). The deviation
+// is scoped to this catalog label; the storefront header inside the live
+// renders still shows the English display name only.
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
+  ArrowUpLeft,
+  Heart,
+  Moon,
   Rocket,
   Search,
-  CheckCircle2,
-  Heart,
-  MessageCircle,
-  ExternalLink,
-  ShoppingBag,
-  Sparkles,
   Sun,
-  Moon,
+  X,
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { TEMPLATE_NICHES_MAP, templateDisplayName } from './studioData';
-import { STORE_CATEGORIES, storeNicheForTemplate, StoreCategoryIcon } from './storeCategories';
-import { TemplateCardComposition, templateCardTheme, withAlpha } from './templateCardComposition';
+import { TEMPLATE_NICHES_MAP, templateDisplayName, type StudioTemplateMeta } from './studioData';
+import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './storeCategories';
+import { TemplateDesktopStage, TemplateMobileStage, templateCardTheme } from './templateCardComposition';
+import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
+import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
-import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
-import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
-import mascotScarfImg from '../assets/sketch-mascot-scarf.png';
+import { setDockOverlayOpen } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
-import { tplName, tplDescription, tplBadge } from '../i18n/templateText';
+import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
+
+// The 22 most recently added templates (2026-12-10): Batch 14
+// (Athar, Diya, Madar, Nawah, Port, Meter, Safo, Rashfa) + the
+// 14-template push (Mihwar, Nasaq, Kadr, Sabk, Fariq, Riwaq, Sarh, Nada,
+// Hal, Naseej, Chroma, Ard, Numo, VoltLab). See the tier note above.
+const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'athar', 'diya', 'madar', 'nawah', 'port', 'meter', 'safo', 'rashfa',
+  'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh', 'nada',
+  'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
+]);
 
 interface TemplatesShowcasePageProps {
   onBackToHome: () => void;
@@ -54,47 +108,174 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // Zone 1 — global preview mode (desktop | mobile). The grid stages and
+  // the modal's viewport switcher both read it.
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
+  // Zone 4 — the template open in the live preview modal (null = closed).
+  const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
+  // Zone 6 — mobile search sheet.
+  const [searchSheetOpen, setSearchSheetOpen] = useState(false);
+  // Split dock (Worker F, 2026-12-10): while the live preview modal or
+  // the mobile search sheet is open the dock retracts so it never
+  // collides with their CTAs (the dock counts open/close signals).
+  // Cleanup balances the count if the page unmounts or navigates away
+  // while one is open, so the dock never stays retracted.
+  useEffect(() => {
+    setDockOverlayOpen(previewTemplate != null);
+    return () => setDockOverlayOpen(false);
+  }, [previewTemplate]);
+  useEffect(() => {
+    setDockOverlayOpen(searchSheetOpen);
+    return () => setDockOverlayOpen(false);
+  }, [searchSheetOpen]);
   // Item 8 — liked ids live in localStorage ('sketch-favorites') via the
   // shared hook, so likes survive reloads and match the hearts on the
-  // home grid. (The old in-memory defaults pre-liked two templates the
-  // user never chose; first visit now starts empty.)
+  // home grid.
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
+
+  const changeMode = useCallback((next: PreviewMode) => {
+    setPreviewMode(next);
+    // Haptic tick on the switch (mobile). No-op on desktop.
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      // Ignore — vibration is a nicety, never a failure.
+    }
+  }, []);
+
+  const toggleMode = useCallback(() => {
+    changeMode(previewMode === 'desktop' ? 'mobile' : 'desktop');
+  }, [changeMode, previewMode]);
+
+  // M toggles modes globally — ignored while typing in the search input
+  // (or any input/textarea/select), and never with a modifier key.
+  // e.code is layout-independent, so it works on Arabic keyboards too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyM' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      toggleMode();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleMode]);
+
+  // Worker D 2026-12-10 — cursor tilt on template cards (desktop only).
+  // The pointer position over a card writes --rx / --ry (max ±2deg); the
+  // .fx-tilt-card rule turns them into a small rotateX/rotateY, so the
+  // card follows the cursor like a physical card being held. Touch
+  // pointers and prefers-reduced-motion are ignored — the card stays flat.
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--ry', `${(px * 4).toFixed(2)}deg`);
+    el.style.setProperty('--rx', `${(-py * 4).toFixed(2)}deg`);
+  };
+  const handleCardPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.style.setProperty('--rx', '0deg');
+    e.currentTarget.style.setProperty('--ry', '0deg');
+  };
 
   // Category filter built from the 20 store niches (Task 5): every template
   // resolves to exactly one niche via storeNicheForTemplate() (legacy niche
   // map -> curated overrides -> meta category -> id heuristics). Only
-  // non-empty niches get a chip; each chip shows the category's hand-drawn
-  // icon next to its name, plus its template count. Labels live in the
-  // locale files (categories.<niche>); the Arabic names in storeCategories
-  // are the fallback.
-  const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): string =>
+  // non-empty niches get a pill; each pill shows its template count.
+  const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): StoreNicheId =>
     storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id);
 
-  // #12 — card names are the shared one-word English display name
-  // (templateDisplayName, from nameEn). The Arabic meta.name stays in
-  // the data and in search matching below — only the displayed name
-  // changed. (The old local showcaseDisplayName helper did the same
-  // derivation; it was removed so all three name sites share one.)
-  const nicheCounts = new Map<string, number>();
-  for (const tmpl of STUDIO_TEMPLATES) {
-    const n = nicheOf(tmpl);
-    nicheCounts.set(n, (nicheCounts.get(n) ?? 0) + 1);
-  }
+  // Per-template search index (built once per language): niche, layout
+  // family ("paradigm") and one lowercase haystack covering nameAr,
+  // nameEn, description, badge, tag, niche label and family label, so
+  // instant search is a single substring test per template.
+  const searchIndex = useMemo(
+    () =>
+      STUDIO_TEMPLATES.map((tmpl) => {
+        const niche = nicheOf(tmpl);
+        const family = templateCardTheme(tmpl).family;
+        const haystack = [
+          tmpl.name,
+          tmpl.nameEn,
+          tplName(tmpl, t),
+          tplDescription(tmpl, t),
+          tplBadge(tmpl, t),
+          tmpl.tag,
+          tmpl.categoryBadge,
+          t(`categories.${niche}`),
+          niche,
+          t(`layoutChooser.family.${family}`),
+          family,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return { tmpl, niche, family, haystack };
+      }),
+    // nicheOf is a stable local helper; t changes with the language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+
+  const nicheCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of searchIndex) {
+      counts.set(entry.niche, (counts.get(entry.niche) ?? 0) + 1);
+    }
+    return counts;
+  }, [searchIndex]);
+
+  // "الأكثر استخداماً" proxy (see the header note): the three largest
+  // niches by real catalog count; ties break by catalog order so the
+  // set is stable across renders and languages.
+  const mostUsedNiches = useMemo(() => {
+    const ranked = STORE_CATEGORIES.filter((c) => (nicheCounts.get(c.id) ?? 0) > 0).sort((a, b) => {
+      const diff = (nicheCounts.get(b.id) ?? 0) - (nicheCounts.get(a.id) ?? 0);
+      return diff !== 0 ? diff : STORE_CATEGORIES.indexOf(a) - STORE_CATEGORIES.indexOf(b);
+    });
+    return new Set(ranked.slice(0, 3).map((c) => c.id));
+  }, [nicheCounts]);
+
+  const mostUsedCount = useMemo(() => {
+    let n = 0;
+    for (const id of mostUsedNiches) n += nicheCounts.get(id) ?? 0;
+    return n;
+  }, [mostUsedNiches, nicheCounts]);
+
   const categories = [
-    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }), niche: null as string | null },
+    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }) },
     ...STORE_CATEGORIES.filter((c) => (nicheCounts.get(c.id) ?? 0) > 0).map((c) => ({
       id: c.id,
       label: `${t(`categories.${c.id}`)} (${nicheCounts.get(c.id) ?? 0})`,
-      niche: c.id as string | null,
     })),
   ];
+  // The pills row is الكل + niches + الأكثر استخداماً (last).
+  const pillItems = [
+    ...categories,
+    { id: 'most-used', label: `${t('gallery.mostUsed')} (${mostUsedCount})` },
+  ];
+  const pillActiveIndex = Math.max(
+    0,
+    pillItems.findIndex((p) => p.id === selectedCategoryFilter),
+  );
 
-  // Issue 3 — a category chip must leave the favorites view. The chips
+  // Issue 3 — a category pill must leave the favorites view. The pills
   // promise "all templates in this category" (their labels count ALL
   // templates, e.g. الكل (186 قالباً)), but favoritesOnly stayed on when
   // the page was opened via #/templates/favorites, so clicking الكل (or
   // any category) from the favorites view only re-filtered the liked
-  // templates and the URL stayed on #/templates/favorites — the chip
+  // templates and the URL stayed on #/templates/favorites — the pill
   // looked dead. Clearing it here goes through onFavoritesOnlyChange,
   // which in App sets the state AND moves the hash to #/templates, so
   // the route check, the bottom nav tab and a reload all agree.
@@ -104,424 +285,485 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     setSelectedCategoryFilter(catId);
   };
 
-  const filteredTemplates = STUDIO_TEMPLATES.filter((tmpl) => {
-    const matchesFavorites = !favoritesOnly || favorites.includes(tmpl.id);
-    const matchesCategory =
-      selectedCategoryFilter === 'all' || nicheOf(tmpl) === selectedCategoryFilter;
-    const matchesSearch =
-      searchQuery === '' ||
-      tplName(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tmpl.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tmpl.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tplDescription(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tplBadge(tmpl, t).toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesFavorites && matchesCategory && matchesSearch;
-  });
+  const filteredTemplates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const out = searchIndex
+      .filter(({ tmpl, niche, haystack }) => {
+        if (favoritesOnly && !favorites.includes(tmpl.id)) return false;
+        if (selectedCategoryFilter === 'most-used') {
+          if (!mostUsedNiches.has(niche)) return false;
+        } else if (selectedCategoryFilter !== 'all' && niche !== selectedCategoryFilter) {
+          return false;
+        }
+        if (q !== '' && !haystack.includes(q)) return false;
+        return true;
+      })
+      .map(({ tmpl, niche }) => ({ tmpl, niche }));
+    // Most-used sorts largest niche first (stable: catalog order inside
+    // a niche is kept).
+    if (selectedCategoryFilter === 'most-used') {
+      out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
+    }
+    return out.map(({ tmpl }) => tmpl);
+  }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery]);
+
+  const isFiltered =
+    favoritesOnly || selectedCategoryFilter !== 'all' || searchQuery.trim() !== '';
+  const counterLabel = isFiltered
+    ? t('gallery.countFiltered', { shown: filteredTemplates.length, total: STUDIO_TEMPLATES.length })
+    : t('gallery.countAll', { count: STUDIO_TEMPLATES.length });
+
+  const clearAllFilters = () => {
+    playClick();
+    setSearchQuery('');
+    if (favoritesOnly) onFavoritesOnlyChange?.(false);
+    setSelectedCategoryFilter('all');
+  };
+
+  const openPreview = (tmpl: StudioTemplateMeta) => {
+    playClick();
+    setPreviewTemplate(tmpl);
+  };
+  const useTemplate = (tmpl: StudioTemplateMeta) => {
+    playClick();
+    onSelectTemplateToStudio(tmpl.id);
+  };
+
+  // Shared search input (desktop row + mobile sheet share the state).
+  const searchInput = (autoFocus: boolean, id: string) => (
+    <div className="relative w-full">
+      <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input
+        id={id}
+        type="text"
+        placeholder={t('gallery.searchPlaceholder')}
+        value={searchQuery}
+        autoFocus={autoFocus}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        className={`w-full rounded-full border py-2.5 pr-10 pl-10 text-xs font-bold outline-none transition-all focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 ${
+          isDarkMode
+            ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white placeholder-slate-500'
+            : 'border-[var(--mk-hairline)] bg-white text-[#141517] placeholder-slate-400'
+        }`}
+      />
+      {searchQuery !== '' && (
+        <button
+          type="button"
+          onClick={() => setSearchQuery('')}
+          title={t('gallery.searchClear')}
+          aria-label={t('gallery.searchClear')}
+          className="absolute left-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/5 text-slate-500 hover:bg-black/10 hover:text-[#141517]"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-200 ${
-        isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F] paper-pattern'
-      } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-32`}
+      className={`mk-dot-grid min-h-screen font-body antialiased selection:bg-[#D9722B] selection:text-white pb-32 ${
+        isDarkMode ? 'text-white' : 'text-[#0F0F0F]'
+      }`}
     >
       {/* ======================================================== */}
-      {/* 1. TOP HEADER & BREADCRUMB BAR (Sketch Blueprint Style) */}
+      {/* Zone 1 — STICKY MARKETPLACE HEADER (56px on mobile) */}
       {/* ======================================================== */}
       <header
-        className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
-          isDarkMode
-            ? 'bg-[#111111]/90 border-[#262626] shadow-[0_4px_20px_rgba(0,0,0,0.5)]'
-            : 'bg-[#FAF8F5]/95 border-[#0F0F0F]/20 shadow-xs'
+        className={`fx-glass sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
+          isDarkMode ? 'border-[#262626] bg-[#111111]/90' : 'border-[var(--mk-hairline)] bg-[#FAF9F6]/90'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-          {/* Right: Brand and Back to Home */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => {
-                playClick();
-                onBackToHome();
-              }}
-              className={`shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border-2 ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C] hover:bg-[#262626] border-[#333333] text-slate-200'
-                  : 'bg-white hover:bg-slate-100 border-[#0F0F0F] text-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
-              } sketch-border-1 active:scale-95`}
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:h-[68px]">
+          <button
+            onClick={() => {
+              playClick();
+              onBackToHome();
+            }}
+            title={t('hero.003')}
+            aria-label={t('hero.003')}
+            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              isDarkMode
+                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
+                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
+            }`}
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+
+          {/* Dot-grid mark + bold heading + live counter capsule. */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="grid shrink-0 grid-cols-3 gap-[3px] rounded-xl border border-[var(--mk-hairline)] bg-[#F97316]/10 p-2"
             >
-              <ArrowRight className="w-4 h-4 ml-0.5 -scale-x-100" />
-              <span>{t('hero.003')}</span>
-            </button>
-
-            <div className="flex items-center gap-2.5 border-r-2 border-[#0F0F0F]/15 dark:border-[#262626] pr-3 min-w-0">
-              <img
-                src={isDarkMode ? brushLogoWhite : brushLogoBlack}
-                alt={t('hero.008')}
-                className="h-8 sm:h-12 object-contain shrink-0"
-              />
-              <div className="min-w-0">
-                <span className="font-heading font-black text-base sm:text-lg tracking-tight block leading-none font-curly">{t('hero.008')}</span>
-                <span className="text-[10px] text-[#D9722B] font-bold font-mono block truncate">{t('showcase.007')}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Left: Dark Theme + Direct Buy CTA */}
-          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button
-              onClick={() => {
-                playClick();
-                onToggleDarkMode();
-              }}
-              className={`p-2 rounded-xl transition-all border-2 sketch-border-tag sketch-shadow-sm flex items-center gap-1.5 text-xs font-bold ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C] border-[#333333] text-slate-200 hover:bg-[#262626]'
-                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
+              {Array.from({ length: 9 }).map((_, i) => (
+                <span key={i} className="h-[5px] w-[5px] rounded-full bg-[#F97316]" />
+              ))}
+            </span>
+            <h1 className="truncate text-lg font-black tracking-tight sm:text-xl lg:text-[26px]">
+              {t('gallery.title')}
+            </h1>
+            <span
+              className={`hidden shrink-0 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap md:inline-flex ${
+                isDarkMode ? 'bg-white/10 text-slate-200' : 'bg-[#141517]/5 text-slate-600'
               }`}
-              title={isDarkMode ? t('nav.012') : t('nav.013')}
             >
-              {isDarkMode ? (
-                <>
-                  <Sun className="w-4 h-4 text-[#D9722B]" />
-                  <span className="hidden md:inline">{t('nav.024')}</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-4 h-4 text-slate-800" />
-                  <span className="hidden md:inline">{t('nav.025')}</span>
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={() => {
-                playClick();
-                onBuyTemplate('kaira-fashion');
-              }}
-              className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs sm:text-sm flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-none transition-transform active:scale-95 border-2 border-[#0F0F0F] dark:border-[#D9722B]"
-            >
-              <Rocket className="w-4 h-4" />
-              <span>{t('showcase.008')}</span>
-            </button>
+              {counterLabel}
+            </span>
           </div>
+
+          <div className="flex-1" />
+
+          {/* Global preview switcher (compact = icons only on mobile). */}
+          <ModeSwitcher
+            mode={previewMode}
+            onChange={changeMode}
+            desktopLabel={t('gallery.modeDesktop')}
+            mobileLabel={t('gallery.modeMobile')}
+            isDarkMode={isDarkMode}
+          />
+
+          {/* Zone 6 — mobile search icon (opens the search sheet). */}
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              setSearchSheetOpen((v) => !v);
+            }}
+            title={t('gallery.searchTitle')}
+            aria-label={t('gallery.searchTitle')}
+            aria-expanded={searchSheetOpen}
+            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors lg:hidden ${
+              isDarkMode
+                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
+                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
+            }`}
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
+          {/* Theme toggle */}
+          <button
+            onClick={() => {
+              playClick();
+              onToggleDarkMode();
+            }}
+            title={isDarkMode ? t('nav.012') : t('nav.013')}
+            aria-label={isDarkMode ? t('nav.012') : t('nav.013')}
+            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              isDarkMode
+                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
+                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
+            }`}
+          >
+            {isDarkMode ? <Sun className="h-4 w-4 text-[#D9722B]" /> : <Moon className="h-4 w-4 text-slate-800" />}
+          </button>
+
+          {/* Direct buy CTA (desktop). */}
+          <button
+            onClick={() => {
+              playClick();
+              onBuyTemplate('kaira-fashion');
+            }}
+            className="fx-btn hidden items-center gap-1.5 rounded-full bg-[#F97316] px-4 py-2.5 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C] active:scale-95 md:flex"
+          >
+            <Rocket className="h-4 w-4" />
+            <span>{t('showcase.008')}</span>
+          </button>
         </div>
       </header>
 
-      {/* ======================================================== */}
-      {/* 2. SKETCH HERO BANNER (Unified with Mascot & Campaign) */}
-      {/* ======================================================== */}
-      <section className="site-reveal max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-4">
-        <div
-          className={`relative p-6 sm:p-8 rounded-3xl border-2 sm:border-3 ${
-            isDarkMode
-              ? 'bg-[#1C1C1C]/80 border-[#333333] shadow-[6px_6px_0px_#262626]'
-              : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
-          } sketch-border-2 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6`}
-        >
-          {/* Tape decoration — sits only 6px proud of the card top
-              (-top-1.5): at -top-3 the card's overflow-hidden clipped the
-              top of the 9px glyphs, so the tape text read cut off. */}
-          <div className="absolute -top-1.5 left-10 w-28 h-7 bg-amber-100 dark:bg-[#262626] border border-[#0F0F0F]/30 -rotate-3 text-[9px] font-mono font-bold flex items-center justify-center opacity-85 shadow-xs">
-            SKETCH ORDER • 2026
-          </div>
-
-          {/* Right Text Content */}
-          <div className="space-y-3 z-10 max-w-2xl text-right">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#D9722B]/10 text-[#D9722B] border border-[#D9722B]/30 whitespace-nowrap">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{t('showcase.009')}</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-heading tracking-tight leading-tight">{t('showcase.010')}<br />
-              <span className="text-[#D9722B] underline decoration-wavy decoration-[#D9722B]/50 font-curly">{t('showcase.011')}</span>
-            </h1>
-
-            <p className="text-xs sm:text-sm opacity-80 leading-relaxed font-bold max-w-xl">{t('showcase.012')}</p>
-
-            {/* Mascot Speech Bubble */}
-            <div
-              className={`inline-flex items-center gap-2.5 p-3 rounded-2xl border-2 ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C] border-[#333333] text-slate-200'
-                  : 'bg-[#FAF8F5] border-[#0F0F0F] text-[#0F0F0F]'
-              } sketch-border-tag text-xs font-bold shadow-xs`}
-            >
-              <MessageCircle className="w-5 h-5 text-[#D9722B] shrink-0" />
-              <span>
-                {t('showcase.021')} <span className="text-[#D9722B] font-black">{t('showcase.014')}</span> {t('showcase.022')}
-              </span>
+      {/* Zone 6 — mobile search sheet (under the sticky header). */}
+      {searchSheetOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+            onClick={() => setSearchSheetOpen(false)}
+          />
+          <div
+            className={`fixed inset-x-0 top-14 z-50 border-b p-3 shadow-lg lg:hidden ${
+              isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{searchInput(true, 'gallery-search-mobile')}</div>
+              <button
+                type="button"
+                onClick={() => setSearchSheetOpen(false)}
+                aria-label={t('gallery.modalClose')}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                  isDarkMode ? 'border-[#2A2A2A] text-slate-200' : 'border-[var(--mk-hairline)] text-slate-600'
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
           </div>
+        </>
+      )}
 
-          {/* Left Mascot Character with Warm Scarf */}
-          <div className="relative shrink-0 flex flex-col items-center justify-center">
-            <div className="w-32 h-44 sm:w-44 sm:h-56 relative animate-float-subtle">
-              <img
-                src={mascotScarfImg}
-                alt={t('showcase.002')}
-                className="w-full h-full object-contain filter drop-shadow-md"
-              />
-            </div>
-            <div className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#D9722B] text-white -mt-2 shadow-xs">{t('showcase.016')}</div>
-          </div>
-        </div>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6">
+        {/* ======================================================== */}
+        {/* Zone 2 — SEARCH + CATEGORY PILLS */}
+        {/* ======================================================== */}
+        <section className="pt-5 lg:pt-6">
+          {/* Desktop search (mobile uses the sheet from the header). */}
+          <div className="hidden max-w-md lg:block">{searchInput(false, 'gallery-search-desktop')}</div>
 
-        {/* Search Bar + Filter Tabs */}
-        <div className="mt-8 space-y-4">
-          {/* Search Box */}
-          <div className="relative max-w-md mx-auto">
-            <Search className="w-4 h-4 absolute right-3.5 top-3.5 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              placeholder={t('showcase.003')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pr-10 pl-4 py-2.5 border-2 text-xs font-bold transition-all ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C] border-[#333333] text-white placeholder-slate-500 focus:border-[#D9722B]'
-                  : 'bg-white border-[#0F0F0F] text-[#0F0F0F] placeholder-slate-400 focus:border-[#D9722B] shadow-[-2px_2px_0px_#0F0F0F]'
-              } sketch-border-2 outline-none`}
-            />
-          </div>
-
-          {/* Category Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-2 pt-1 justify-start">
+          {/* Swipeable pills row: favorites chip + sliding-pill categories. */}
+          <div className="no-scrollbar mt-4 -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             {/* Item 8 — favorites filter chip (the heart is the section's
-                logo). Same on/off treatment as the category chips; the
+                logo). Same on/off treatment as the category pills; the
                 count is the live number of liked templates. */}
             <button
+              type="button"
               onClick={() => {
                 playPaperFlip();
                 onFavoritesOnlyChange?.(!favoritesOnly);
               }}
               aria-pressed={favoritesOnly}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 flex items-center gap-1.5 ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 ${
                 favoritesOnly
-                  ? 'bg-[#D9722B] text-white border-[#0F0F0F] dark:border-white shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626]'
+                  ? 'bg-[#F97316] text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.55)]'
                   : isDarkMode
-                  ? 'bg-[#1C1C1C] text-slate-300 border-[#262626] hover:border-[#333333]'
-                  : 'bg-white text-slate-800 border-[#0F0F0F]/30 hover:border-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
-              } sketch-border-tag active:scale-95`}
-              style={{ transform: 'rotate(-1deg)' }}
+                    ? 'border border-[#2A2A2A] bg-[#1C1C1C] text-slate-300 hover:border-[#F97316]'
+                    : 'border border-[var(--mk-hairline)] bg-white text-slate-700 hover:border-[#F97316]'
+              }`}
             >
-              <Heart className={`w-4 h-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#D9722B]'}`} />
+              <Heart className={`h-4 w-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#F97316]'}`} />
               {t('favorites.001')} ({favorites.length})
             </button>
-            {categories.map((cat, idx) => {
-              const isSelected = selectedCategoryFilter === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => selectCategory(cat.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all border-2 flex items-center gap-1.5 ${
-                    isSelected
-                      ? 'bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-white dark:text-slate-950 dark:border-white shadow-[-3px_3px_0px_#D9722B]'
-                      : isDarkMode
-                      ? 'bg-[#1C1C1C] text-slate-300 border-[#262626] hover:border-[#333333]'
-                      : 'bg-white text-slate-800 border-[#0F0F0F]/30 hover:border-[#0F0F0F] shadow-[-2px_2px_0px_#0F0F0F]'
-                  } sketch-border-tag active:scale-95`}
-                  style={{ transform: `rotate(${(idx % 3) - 1}deg)` }}
-                >
-                  {cat.niche && <StoreCategoryIcon niche={cat.niche as never} className="w-4 h-4 shrink-0" />}
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* 3. TEMPLATES GRID (Large High-Clarity Square/Rectangular Cards) */}
-      {/* ======================================================== */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-        {filteredTemplates.length === 0 ? (
-          favoritesOnly ? (
-            /* Item 8 — favorites empty state: the heart is the section's
-                logo, so the empty state is built around it. */
-            <div
-              className={`site-reveal rounded-3xl border-2 sm:border-3 p-8 sm:p-12 text-center space-y-4 ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C]/80 border-[#333333]'
-                  : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
-              }`}
+            <SlidingPillRow
+              activeIndex={pillActiveIndex}
+              pillClassName="rounded-full bg-[#F97316] shadow-[0_6px_16px_-6px_rgba(249,115,22,0.55)]"
+              className="flex shrink-0 items-center gap-1"
             >
-              <div className="mx-auto w-16 h-16 rounded-full bg-[#D9722B]/10 border-2 border-[#D9722B]/30 flex items-center justify-center -rotate-6">
-                <Heart className="w-8 h-8 text-[#D9722B]" />
-              </div>
-              <h3 className="text-lg sm:text-2xl font-black font-heading">{t('favorites.003')}</h3>
-              <p className="text-xs sm:text-sm font-bold opacity-80 leading-relaxed max-w-md mx-auto">{t('favorites.002')}</p>
-              <button
-                onClick={() => {
-                  playClick();
-                  onFavoritesOnlyChange?.(false);
-                }}
-                className="py-2.5 px-5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626] active:scale-95"
-              >
-                {t('categories.all', { count: STUDIO_TEMPLATES.length })}
-              </button>
-            </div>
-          ) : (
-            /* Item 2 — a search/category combination with no matches used
-                to render a blank grid. Show the query and a way out. */
-            <div
-              className={`site-reveal rounded-3xl border-2 sm:border-3 p-8 sm:p-12 text-center space-y-4 ${
-                isDarkMode
-                  ? 'bg-[#1C1C1C]/80 border-[#333333]'
-                  : 'bg-white border-[#0F0F0F] shadow-[-6px_6px_0px_#0F0F0F]'
-              }`}
-            >
-              <div className="mx-auto w-16 h-16 rounded-full bg-[#D9722B]/10 border-2 border-[#D9722B]/30 flex items-center justify-center">
-                <Search className="w-8 h-8 text-[#D9722B]" />
-              </div>
-              {searchQuery !== '' && (
-                <p dir="ltr" className="text-sm sm:text-base font-black font-heading truncate max-w-md mx-auto">
-                  “{searchQuery}”
-                </p>
-              )}
-              <button
-                onClick={() => {
-                  playClick();
-                  setSearchQuery('');
-                  setSelectedCategoryFilter('all');
-                }}
-                title={t('showcase.003')}
-                className="py-2.5 px-5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626] active:scale-95"
-              >
-                {t('categories.all', { count: STUDIO_TEMPLATES.length })}
-              </button>
-            </div>
-          )
-        ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
-          {filteredTemplates.map((tmpl, idx) => {
-            const isLiked = isFavorite(tmpl.id);
-            // Task 1 — the card frame wears the template's OWN accent, so the
-            // grid reads multicoloured at a glance instead of monochrome.
-            const theme = templateCardTheme(tmpl);
-            return (
-              <div
-                key={tmpl.id}
-                className={`site-reveal rounded-3xl border-2 sm:border-3 transition-all duration-300 overflow-hidden flex flex-col justify-between group ${
-                  isDarkMode ? 'bg-[#18181B]' : 'bg-white'
-                } sketch-border-1 relative hover:-translate-y-1 motion-reduce:transform-none`}
-                style={{
-                  animationDelay: `${Math.min(idx, 12) * 60}ms`,
-                  borderColor: theme.accent,
-                  boxShadow: isDarkMode
-                    ? `6px 6px 0 ${withAlpha(theme.accent, 0.35)}`
-                    : `-6px 6px 0 ${theme.accent}`,
-                }}
-              >
-                {/* Task 2 — per-family static composition (classic / editorial /
-                    gallery / market / menu / lookbook), resolved from the
-                    template's real layout preset; desktop preview, 4:3. */}
-                <TemplateCardComposition
-                  template={tmpl}
-                  onPreviewClick={() => {
-                    playClick();
-                    onSelectTemplateToStudio(tmpl.id);
-                  }}
-                  isFavorite={isFavorite(tmpl.id)}
-                  onToggleFavorite={(id) => {
-                    playClick();
-                    toggleFavorite(id);
-                  }}
-                />
-
-                {/* Card Body — name plate in the template's accent, with the
-                    layout-family chip so the structure is named, not just shown */}
-                <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
-                  <div
-                    className="flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5"
-                    style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+              {pillItems.map((pill, idx) => {
+                const isSelected = selectedCategoryFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    data-pill-idx={idx}
+                    onClick={() => selectCategory(pill.id)}
+                    className={`relative z-[1] rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-colors duration-200 ${
+                      isSelected
+                        ? 'text-white'
+                        : isDarkMode
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-slate-600 hover:text-[#141517]'
+                    }`}
                   >
-                    <h3 dir="ltr" className="text-lg sm:text-2xl font-black font-heading leading-snug truncate min-w-0 text-center">
-                      {templateDisplayName(tmpl.nameEn)}
-                    </h3>
-                    <span
-                      className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"
-                      style={{
-                        backgroundColor:
-                          theme.onAccent === '#FFFFFF' ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.14)',
-                        color: theme.onAccent,
-                      }}
-                    >
-                      {t(`layoutChooser.family.${theme.family}`)}
-                    </span>
-                  </div>
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </SlidingPillRow>
+          </div>
+        </section>
 
-                  {/* Stats Bar */}
-                  <div className="pt-2.5 border-t border-dashed border-inherit/20 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 font-bold">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playClick();
-                        toggleFavorite(tmpl.id);
-                      }}
-                      className="flex items-center gap-1.5 hover:text-[#D9722B] transition-colors"
-                      title={t('showcase.004')}
-                    >
-                      <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#D9722B] text-[#D9722B]' : 'text-zinc-400'}`} />
-                      <span>{isLiked ? t('showcase.005') : t('showcase.006')}</span>
-                    </button>
-                    {/* Item 2 — availability check in brand orange, not
-                        generic success-green. */}
-                    <span className="flex items-center gap-1.5 text-[#D9722B] dark:text-[#E88B4D]">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{t('showcase.017')}</span>
-                    </span>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="pt-2 space-y-2.5">
-                    {/* Primary Button: Preview & Edit in Studio */}
-                    <button
-                      onClick={() => {
-                        playClick();
-                        onSelectTemplateToStudio(tmpl.id);
-                      }}
-                      className="w-full py-3 px-4 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
-                    >
-                      <Rocket className="w-4 h-4" />
-                      <span>{t('showcase.018')}</span>
-                    </button>
-
-                    {/* Secondary Row: Direct Live Store & Order */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => {
-                          playClick();
-                          onOpenLiveStore(tmpl.id);
-                        }}
-                        className={`py-2.5 px-3 rounded-xl border-2 text-xs font-black flex items-center justify-center gap-1.5 transition-colors ${
-                          isDarkMode
-                            ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200'
-                            : 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-800'
-                        }`}
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-[#D9722B]" />
-                        <span>{t('showcase.019')}</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          playClick();
-                          onBuyTemplate(tmpl.id);
-                        }}
-                        className="py-2.5 px-3 rounded-xl bg-black dark:bg-white text-white dark:text-black font-black text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>{t('showcase.020')}</span>
-                      </button>
-                    </div>
-                  </div>
+        {/* ======================================================== */}
+        {/* Zone 3 — TEMPLATE GRID (locked 16:10 stages) */}
+        {/* ======================================================== */}
+        <section className="pt-5 pb-8">
+          {filteredTemplates.length === 0 ? (
+            favoritesOnly ? (
+              /* Item 8 — favorites empty state: the heart is the section's
+                  logo, so the empty state is built around it. */
+              <div
+                className={`site-reveal rounded-[20px] border p-8 text-center sm:p-12 ${
+                  isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
+                }`}
+              >
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F97316]/30 bg-[#F97316]/10">
+                  <Heart className="h-8 w-8 text-[#F97316]" />
                 </div>
+                <h3 className="mt-4 text-lg font-black sm:text-2xl">{t('favorites.003')}</h3>
+                <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
+                  {t('favorites.002')}
+                </p>
+                <button
+                  onClick={clearAllFilters}
+                  className="fx-btn mt-5 rounded-full bg-[#F97316] px-5 py-2.5 text-xs font-black text-white transition-colors hover:bg-[#EA580C] active:scale-95"
+                >
+                  {t('categories.all', { count: STUDIO_TEMPLATES.length })}
+                </button>
               </div>
-            );
-          })}
-        </div>
-        )}
-      </section>
+            ) : (
+              /* A search/category combination with no matches used to
+                  render a blank grid. Show the query and a way out. */
+              <div
+                className={`site-reveal rounded-[20px] border p-8 text-center sm:p-12 ${
+                  isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
+                }`}
+              >
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F97316]/30 bg-[#F97316]/10">
+                  <Search className="h-8 w-8 text-[#F97316]" />
+                </div>
+                {searchQuery !== '' && (
+                  <p dir="ltr" className="mx-auto mt-4 max-w-md truncate text-sm font-black sm:text-base">
+                    “{searchQuery}”
+                  </p>
+                )}
+                <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
+                  {t('gallery.noResults')}
+                </p>
+                <button
+                  onClick={clearAllFilters}
+                  className="fx-btn mt-5 rounded-full bg-[#F97316] px-5 py-2.5 text-xs font-black text-white transition-colors hover:bg-[#EA580C] active:scale-95"
+                >
+                  {t('gallery.clearFilters')}
+                </button>
+              </div>
+            )
+          ) : (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+              {filteredTemplates.map((tmpl, idx) => {
+                const isLiked = isFavorite(tmpl.id);
+                const theme = templateCardTheme(tmpl);
+                const isNew = NEW_TEMPLATE_IDS.has(tmpl.id);
+                const niche = nicheOf(tmpl);
+                return (
+                  <article
+                    key={tmpl.id}
+                    onPointerMove={handleCardPointerMove}
+                    onPointerLeave={handleCardPointerLeave}
+                    className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-[1.5px] hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+                    style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
+                  >
+                    {/* Locked 16:10 preview stage. */}
+                    <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
+                      {previewMode === 'desktop' ? (
+                        <TemplateDesktopStage template={tmpl} />
+                      ) : (
+                        <TemplateMobileStage template={tmpl} />
+                      )}
+                      {/* Hover action capsule (fine pointers only — touch
+                          gets the always-visible thumb row below). */}
+                      <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
+                        <div className="marketplace-liquid-glass flex items-center gap-1.5 rounded-full p-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openPreview(tmpl)}
+                            className="fx-btn flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-black whitespace-nowrap text-[#141517] transition-colors hover:bg-black/5"
+                          >
+                            <ArrowUpLeft className="h-3.5 w-3.5" />
+                            <span>
+                              {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => useTemplate(tmpl)}
+                            className="fx-btn flex items-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2 text-[11px] font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C]"
+                          >
+                            <span>{t('gallery.useTemplate')}</span>
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Metadata footer — strictly below the stage, never
+                        overlaid on the artwork. */}
+                    <div className="flex flex-col gap-1 px-1 pt-3.5">
+                      <h3 className="truncate text-[15px] leading-snug font-black" dir="auto">
+                        {tmpl.name} — {templateDisplayName(tmpl.nameEn)}
+                      </h3>
+                      <p className="truncate text-xs font-bold" style={{ color: 'var(--mk-muted)' }}>
+                        {t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
+                      </p>
+                      <div className="flex items-center gap-2 pt-1.5">
+                        <div className="ms-auto flex items-center gap-2">
+                          {isNew ? (
+                            <span className="rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#C2410C] dark:text-[#FDBA74]">
+                              🔥 {t('gallery.tierNew')}
+                            </span>
+                          ) : (
+                            <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#0B7A55] dark:text-[#6EE7B7]">
+                              {t('gallery.tierFree')}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              playClick();
+                              toggleFavorite(tmpl.id);
+                            }}
+                            aria-pressed={isLiked}
+                            aria-label={t('showcase.004')}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-transform hover:scale-110 active:scale-95 ${
+                              isDarkMode
+                                ? 'border-[#2A2A2A] bg-[#262626]'
+                                : 'border-[var(--mk-hairline)] bg-white'
+                            }`}
+                          >
+                            <Heart
+                              key={isLiked ? 'liked' : 'unliked'}
+                              className={`h-4 w-4 ${
+                                isLiked
+                                  ? 'mk-heart-pop fill-[#F97316] text-[#F97316]'
+                                  : 'text-slate-400'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Zone 6 — always-visible thumb-action row (touch). */}
+                      <div className="mk-thumb-actions grid grid-cols-2 gap-2 pt-2 lg:hidden">
+                        <button
+                          type="button"
+                          onClick={() => openPreview(tmpl)}
+                          className={`fx-btn flex items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-black active:scale-95 ${
+                            isDarkMode
+                              ? 'border-[#2A2A2A] bg-[#262626] text-white'
+                              : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
+                          }`}
+                        >
+                          <ArrowUpLeft className="h-4 w-4 text-[#F97316]" />
+                          <span>
+                            {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => useTemplate(tmpl)}
+                          className="fx-btn flex items-center justify-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2.5 text-xs font-black text-white active:scale-95"
+                        >
+                          <span>{t('gallery.useTemplate')}</span>
+                          <ArrowLeft className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Zone 4 — live preview modal (mounted only when opened). */}
+      {previewTemplate && (
+        <TemplateLivePreviewModal
+          template={previewTemplate}
+          initialMode={previewMode}
+          isDarkMode={isDarkMode}
+          onClose={() => setPreviewTemplate(null)}
+          onUseTemplate={(id) => {
+            setPreviewTemplate(null);
+            onSelectTemplateToStudio(id as TemplateId);
+          }}
+          onOpenLiveStore={(id) => {
+            setPreviewTemplate(null);
+            onOpenLiveStore(id as TemplateId);
+          }}
+        />
+      )}
     </div>
   );
 };

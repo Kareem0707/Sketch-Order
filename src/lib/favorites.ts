@@ -14,6 +14,12 @@ export const FAVORITES_STORAGE_KEY = 'sketch-favorites';
 
 const FAVORITES_CHANGED_EVENT = 'sketch-favorites-changed';
 
+/** Fired on every heart tap (add or remove) so the dock's احببته badge
+    can do its celebratory micro-bounce (Worker F, 2026-12-10).
+    detail: { id, added }. Dispatched from toggleFavorite — the single
+    choke point every heart in the app goes through. */
+export const FAVORITE_TOGGLED_EVENT = 'sketch:favorite-toggled';
+
 export function loadFavorites(): string[] {
   try {
     const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
@@ -54,13 +60,24 @@ export function useFavorites() {
     };
   }, []);
 
-  const toggleFavorite = useCallback((id: string) => {
-    setFavorites((prev) => {
-      const next = prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id];
+  // Closure-based (not a setState updater) so the toggle event can be
+  // dispatched exactly once per tap with the right `added` value.
+  const toggleFavorite = useCallback(
+    (id: string) => {
+      const added = !favorites.includes(id);
+      const next = added ? [...favorites, id] : favorites.filter((f) => f !== id);
       saveFavorites(next);
-      return next;
-    });
-  }, []);
+      setFavorites(next);
+      try {
+        window.dispatchEvent(
+          new CustomEvent(FAVORITE_TOGGLED_EVENT, { detail: { id, added } }),
+        );
+      } catch {
+        // Ignore — the favorite itself is already saved.
+      }
+    },
+    [favorites],
+  );
 
   const isFavorite = useCallback((id: string) => favorites.includes(id), [favorites]);
 

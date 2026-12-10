@@ -27,6 +27,7 @@ import type {
   CustomProduct,
   CartItem,
 } from '../types';
+import { effectiveSectionOrder } from '../types';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -749,6 +750,11 @@ export function mergeStoreConfigs(
     products: mergedProducts,
     categories,
     deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
+    // Section order travels like any other non-product field (the
+    // spread above already lets the incoming writer win), but an old
+    // config without the field must not wipe the other editor's order,
+    // and a stale/partial order must never drop a block: validate it.
+    sectionOrder: effectiveSectionOrder(incoming.sectionOrder ?? base.sectionOrder),
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()

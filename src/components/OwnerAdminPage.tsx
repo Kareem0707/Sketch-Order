@@ -317,15 +317,23 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               whatsappNumber: '01012345678',
               governorate: t('order.031'),
               sections: {
+                announcementBar: true,
                 heroBanner: true,
                 categoriesBar: true,
                 sizeGuide: true,
                 bestSellers: true,
                 flashSale: true,
+                countdown: true,
+                benefits: true,
+                newsletter: true,
+                footer: true,
+                floatingCart: true,
+                badges: true,
                 reviewsSection: true,
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
+              sectionOrder: ['heroBanner', 'categoriesBar', 'countdown', 'bestSellers', 'flashSale', 'benefits'],
               categories: [t('studio.026'), t('admin.004'), t('admin.005'), t('admin.006'), t('admin.007')],
               products: [],
             },
@@ -353,15 +361,23 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               whatsappNumber: '01122334455',
               governorate: t('order.050'),
               sections: {
+                announcementBar: true,
                 heroBanner: true,
                 categoriesBar: true,
                 sizeGuide: true,
                 bestSellers: true,
                 flashSale: true,
+                countdown: true,
+                benefits: true,
+                newsletter: true,
+                footer: true,
+                floatingCart: true,
+                badges: true,
                 reviewsSection: true,
                 instantWhatsappCart: true,
                 analyticsDashboard: true,
               },
+              sectionOrder: ['heroBanner', 'categoriesBar', 'countdown', 'bestSellers', 'flashSale', 'benefits'],
               categories: [t('studio.026'), t('admin.011'), t('admin.012'), t('admin.013')],
               products: [],
             },
@@ -577,18 +593,29 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  governorate: order.governorate || order.customStoreConfig?.governorate || t('order.031'),
  // The Studio section toggles travel too — the old code forced every
  // section on and silently dropped a section the merchant had switched
- // off in the Studio. (The live store does not gate on `sections` yet,
- // so this only makes the deployed config faithful for now.)
+ // off in the Studio. The live store gates on `sections` (and renders
+ // the home flow in `sectionOrder`), so a toggle/off or a reorder the
+ // merchant made in the Studio reaches the deployed store.
  sections: order.customStoreConfig?.sections ?? {
+ announcementBar: true,
  heroBanner: true,
  categoriesBar: true,
  sizeGuide: true,
  bestSellers: true,
  flashSale: true,
+ countdown: true,
+ benefits: true,
+ newsletter: true,
+ footer: true,
+ floatingCart: true,
+ badges: true,
  reviewsSection: true,
  instantWhatsappCart: true,
  analyticsDashboard: true,
  },
+ // The merchant's section order travels the same way; orders placed
+ // before the Studio had reordering fall back to the default order.
+ sectionOrder: order.customStoreConfig?.sectionOrder ?? ['heroBanner', 'categoriesBar', 'countdown', 'bestSellers', 'flashSale', 'benefits'],
  categories: order.customStoreConfig?.categories?.length
  ? order.customStoreConfig.categories
  : cats,

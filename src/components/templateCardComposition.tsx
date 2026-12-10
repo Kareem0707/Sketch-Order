@@ -31,6 +31,7 @@
 import React from 'react';
 import {
   ArrowUpRight,
+  BatteryFull,
   ChevronDown,
   Heart,
   House,
@@ -41,8 +42,11 @@ import {
   RefreshCcw,
   ShieldCheck,
   ShoppingBag,
+  Signal,
   Truck,
   User,
+  Wifi,
+  X,
 } from 'lucide-react';
 import type { StudioTemplateMeta, StoreLayout } from './studioData';
 import {
@@ -108,6 +112,8 @@ export interface TemplateCardTheme {
   axes: LayoutAxes;
   accent: string;
   bgPage: string;
+  /** True when the page background is dark (drives phone status-bar + stage tint). */
+  dark: boolean;
   cardBg: string;
   textColor: string;
   /** Contrast text for surfaces painted with `accent`. */
@@ -133,6 +139,7 @@ export function templateCardTheme(template: StudioTemplateMeta): TemplateCardThe
     axes,
     accent: template.accentColor,
     bgPage: template.bgPage,
+    dark: hexLuminance(template.bgPage) < 0.4,
     cardBg: template.cardBg,
     textColor: template.textColor,
     onAccent: contrastTextOn(template.accentColor),
@@ -1277,7 +1284,7 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
   return (
     <div
       onClick={onPreviewClick}
-      className="template-collage relative w-full cursor-pointer select-none overflow-hidden px-4 pt-5 pb-16 sm:pb-20"
+      className="template-collage fx-grain relative w-full cursor-pointer select-none overflow-hidden px-4 pt-5 pb-16 sm:pb-20"
       style={{ backgroundColor: withAlpha(theme.accent, 0.1), color: theme.textColor }}
     >
       {/* Free badge on the preview (the template ships free with the package). */}
@@ -1333,6 +1340,230 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
           <MiniStorefront theme={theme} compact t={t} />
         </div>
       </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// MARKETPLACE GALLERY (Worker E, 2026-12-10).
+//
+// The gallery page no longer uses the angled collage above for its cards:
+// the spec's anatomy is a locked 16:10 stage, so the same real
+// MiniStorefront is re-exposed in three stage shapes, all driven by the
+// template's real layout axes + real demo products (no screenshots, no
+// new images, no full StorefrontPreview mount per card):
+//   - TemplateDesktopStage: full-bleed desktop render, 145% tall so the
+//     card hovers auto-scroll it (see .mk-stage-scroll in index.css).
+//   - TemplateMobileStage: palette-tinted stage with TWO pure-CSS
+//     iPhone 13 frames — home (compact MiniStorefront) + checkout sheet.
+//   - TemplateLiveStorefront: the bare mini storefront at full size,
+//     for the preview modal (mounted only when opened).
+// MkIPhone is the shared iPhone 13 frame (notch + 9:41 status bar +
+// home indicator), sized in cqw so it is exact at any width — the same
+// proportions as the Studio's 1:1 frame (190px notch on a 390px phone).
+// ---------------------------------------------------------------------------
+
+/** Pure-CSS iPhone 13 frame. Children fill the screen (absolute inset-0). */
+export const MkIPhone: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  /** Dark storefront content -> white status text/icons. */
+  statusDark?: boolean;
+}> = ({ children, className, statusDark }) => (
+  <div className={`mk-iphone ${className ?? ''}`}>
+    {/* Side buttons (decorative): mute + volume left, power right. */}
+    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '14.2%', height: '2.8%' }} />
+    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '19%', height: '4.7%' }} />
+    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '25.1%', height: '4.7%' }} />
+    <div aria-hidden="true" className="mk-iphone-btn" style={{ right: '-0.5cqw', top: '20.1%', height: '6.6%' }} />
+    <div className="mk-iphone-screen">
+      <div className="absolute inset-0 flex flex-col overflow-hidden">{children}</div>
+      {/* Status bar: 9:41 + signal/wifi/battery, split around the notch. */}
+      <div
+        className="mk-iphone-status"
+        dir="ltr"
+        style={{ color: statusDark ? '#FFFFFF' : '#111111' }}
+      >
+        <span>9:41</span>
+        <span className="flex items-center gap-[1cqw]">
+          <Signal strokeWidth={2.5} />
+          <Wifi strokeWidth={2.5} />
+          <BatteryFull strokeWidth={1.5} />
+        </span>
+      </div>
+      {/* iPhone 13 notch: wide, with earpiece slot + front camera lens. */}
+      <div aria-hidden="true" className="mk-iphone-notch">
+        <div aria-hidden="true" className="mk-iphone-earpiece" />
+        <div aria-hidden="true" className="mk-iphone-camera" />
+      </div>
+      <div aria-hidden="true" className="mk-iphone-home" />
+    </div>
+  </div>
+);
+
+/**
+ * Miniature checkout sheet for the left phone: the template's REAL first
+ * two demo products with real prices, a COD total and the platform's real
+ * payment methods (InstaPay / Vodafone Cash, same pair MiniFooter's
+ * payment variant shows). Labels are Arabic demo-store content, like the
+ * mockup's other store copy — client store content is not translated.
+ */
+const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const items = [theme.products[0], theme.products[1 % theme.products.length]];
+  const subtotal = items.reduce((sum, p) => sum + p.price, 0);
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      style={{ backgroundColor: theme.bgPage, color: theme.textColor }}
+    >
+      <div
+        className="flex shrink-0 items-center justify-between px-2.5 pt-2 pb-1.5"
+        style={{ backgroundColor: theme.cardBg }}
+      >
+        <span className="truncate font-heading text-[10px] font-black">{theme.storeName}</span>
+        <X className="h-3 w-3 shrink-0 opacity-60" />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 py-2">
+        <div className="shrink-0">
+          <div className="text-[11px] font-black">إتمام الطلب</div>
+          <div className="text-[7px] font-bold opacity-60">الدفع عند الاستلام</div>
+        </div>
+        {items.map((p) => (
+          <div
+            key={p.id}
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-1"
+            style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+          >
+            <img
+              src={theme.previewImage}
+              alt={p.name}
+              className="h-6 w-6 shrink-0 rounded-md object-cover"
+              loading="lazy"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[7px] font-bold">{p.name}</div>
+              <div className="text-[6px] opacity-60">×1</div>
+            </div>
+            <span className="shrink-0 font-mono text-[7px] font-black" style={{ color: theme.accent }}>
+              {formatPrice(p)}
+            </span>
+          </div>
+        ))}
+        <div className="mt-0.5 flex shrink-0 flex-col gap-0.5 border-t pt-1.5" style={{ borderColor: withAlpha(theme.textColor, 0.12) }}>
+          <div className="flex items-center justify-between text-[7px] font-bold opacity-70">
+            <span>المجموع الفرعي</span>
+            <span className="font-mono">{subtotal} ج.م</span>
+          </div>
+          <div className="flex items-center justify-between text-[7px] font-bold opacity-70">
+            <span>التوصيل</span>
+            <span>مجاني</span>
+          </div>
+          <div className="flex items-center justify-between text-[8px] font-black">
+            <span>الإجمالي</span>
+            <span className="font-mono" style={{ color: theme.accent }}>{subtotal} ج.م</span>
+          </div>
+        </div>
+        <span
+          className="mt-0.5 flex shrink-0 items-center justify-center rounded-full py-1.5 text-[8px] font-black"
+          style={{ backgroundColor: theme.accent, color: theme.onAccent }}
+        >
+          تأكيد الطلب — الدفع عند الاستلام
+        </span>
+        <div className="flex shrink-0 items-center justify-center gap-1">
+          {['InstaPay', 'Vodafone Cash'].map((m) => (
+            <span
+              key={m}
+              className="rounded-full border px-1.5 py-0.5 text-[6px] font-black"
+              style={{ borderColor: withAlpha(theme.textColor, 0.2) }}
+              dir="ltr"
+            >
+              {m}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Desktop stage: full-bleed live desktop storefront (browser chrome +
+ * the real mini storefront), 145% tall inside the 16/10 stage so the
+ * card hover auto-scrolls it — see .mk-stage-scroll in index.css.
+ */
+export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
+  const { t } = useLanguage();
+  const theme = templateCardTheme(template);
+  return (
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{ backgroundColor: theme.bgPage }}
+    >
+      <div className="mk-stage-scroll flex flex-col">
+        <DotsBar bg={theme.cardBg} />
+        <MiniStorefront theme={theme} compact={false} t={t} />
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Mobile stage: the stage cross-tints to the template's own palette
+ * (accent wash over bgPage, radial vignette) with TWO upright iPhone 13
+ * frames side-by-side — right phone (higher) = storefront home, left
+ * phone (lower) = product/checkout sheet. Both phones show the real
+ * live renders, scaled by the frame itself (cqw), never a full
+ * StorefrontPreview per phone per card.
+ */
+export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
+  const { t } = useLanguage();
+  const theme = templateCardTheme(template);
+  return (
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{
+        background: `radial-gradient(130% 100% at 50% 0%, ${withAlpha(theme.accent, theme.dark ? 0.34 : 0.24)}, ${theme.bgPage} 72%)`,
+      }}
+    >
+      {/* Subtle radial vignette so the phones sit in the tint. */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,0.14) 100%)' }}
+      />
+      <div className="mk-phones absolute inset-x-0 top-1 flex items-start justify-center gap-2 px-2">
+        <div className="mk-phone mk-phone-home w-[37%]">
+          <MkIPhone statusDark={theme.dark}>
+            <MiniStorefront theme={theme} compact t={t} />
+          </MkIPhone>
+        </div>
+        <div className="mk-phone mk-phone-sheet w-[37%]">
+          <MkIPhone statusDark={theme.dark}>
+            <MiniCheckoutSheet theme={theme} />
+          </MkIPhone>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * The bare mini storefront at full size, for the preview modal only
+ * (mounted when the modal opens, never in the grid). The modal wraps
+ * it in a scrollable container, so it fills at least the viewport and
+ * grows with its content.
+ */
+export const TemplateLiveStorefront: React.FC<{
+  template: StudioTemplateMeta;
+  compact?: boolean;
+}> = ({ template, compact = false }) => {
+  const { t } = useLanguage();
+  const theme = templateCardTheme(template);
+  return (
+    <div
+      className="flex min-h-full flex-col"
+      style={{ backgroundColor: theme.bgPage }}
+    >
+      <MiniStorefront theme={theme} compact={compact} t={t} />
     </div>
   );
 };

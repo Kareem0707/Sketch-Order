@@ -1,179 +1,559 @@
-/* Floating Bottom Navigation (Item 10).
-   White floating card, 20px radius, 62px tall, fixed 16px from the
-   bottom, centred, max 500px wide — slim and wide (compact refinement,
-   2026-12-07: same shape as the reference image but smaller and wider,
-   in the site's own orange theme, never the reference's purple).
-   Renders on ALL screen sizes (Item E, 2026-12-07: the old md:hidden
-   rule hid it on desktop, so Kareem could never see it on his PC).
-   The bar's background is an SVG path (see FloatingBottomNav.tsx) — the
-   notch is a real transparent cutout, so the page background shows
-   through it behind the floating circle. */
+/* Split 2026 Liquid-Glass Floating Dock (Worker F, 2026-12-10).
+   SUPERSEDES Worker D's socket-circle dock: the SVG notched bar, the
+   48px floating circle and the sink/rise glide are GONE — this file
+   used to be the fbn-* socket styles and was rewritten from scratch.
+   Tokens live in src/index.css (:root --dock-* next to the fx-*
+   utilities); this file only holds the dock's own classes.
+   Logical properties only (inset-inline, margin-inline, padding-inline)
+   so the dock is correct in RTL and LTR. No 2px solid black outlines
+   anywhere; no promo bar is glued under the dock. */
 
-.fbn {
+/* --- Wrapper: fixed, centred, pointer-events-none so the page stays
+   clickable around the capsules; capsules re-enable pointer events. --- */
+.dock {
   position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 24px);
-  max-width: 500px;
+  inset-inline: 0;
+  bottom: 0;
   z-index: 50;
-}
-
-.fbn-bar {
-  position: relative;
-  height: 62px;
-}
-
-/* The notched background. drop-shadow follows the notched outline (a
-   box-shadow on the wrapper would draw a plain rectangle). overflow:
-   visible so the 2px stroke is not clipped at the bar's edges. */
-.fbn-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  overflow: visible;
-  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.15));
-  pointer-events: none;
-}
-
-.fbn-tabs {
-  position: relative;
-  z-index: 2;
   display: flex;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fbn-tab-item {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-}
-
-.fbn-tab {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  padding: 10px 0 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.fbn-tab:focus-visible {
-  outline: 2px solid #d9722b;
-  outline-offset: -2px;
-  border-radius: 14px;
-}
-
-/* 23px icon slot on every tab (the active icon is 23px in the circle,
-   the inactive one 20px) so the label baseline never moves. The active
-   tab's in-bar icon is invisible — it only holds the layout. */
-.fbn-icon {
-  height: 23px;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  color: #555555;
-  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition:
+    transform 0.2s var(--fx-ease-out),
+    opacity 0.2s var(--fx-ease-out);
 }
 
-.fbn-tab-active .fbn-icon {
+/* Smart scroll: fast scroll down nudges the dock down a touch — it
+   NEVER fully hides. Scroll up restores it instantly (JS toggles the
+   class; see FloatingBottomNav.tsx). */
+.dock-compact {
+  transform: translateY(6px) scale(0.97);
+  opacity: 0.92;
+}
+
+/* Fullscreen modal / mobile sheet open: retract cleanly so the dock
+   never collides with checkout CTAs. */
+.dock-retracted {
+  transform: translateY(96px);
   opacity: 0;
 }
 
-.fbn-icon-svg {
-  display: block;
+.dock-retracted .dock-capsule,
+.dock-retracted .dock-cta,
+.dock-retracted .dock-mobile {
+  pointer-events: none;
 }
 
-.fbn-label {
-  font-size: 10.5px;
-  font-weight: 400;
-  line-height: 1.2;
-  color: #555555;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+/* --- Liquid-glass surface (shared by both capsules + mobile bar) --- */
+.dock-liquid-glass {
+  background-image: var(--dock-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--dock-glass-border);
+  box-shadow:
+    0 0 0 1px rgba(15, 15, 15, 0.06),
+    0 12px 32px -12px rgba(15, 15, 15, 0.28),
+    0 2px 8px rgba(15, 15, 15, 0.08);
 }
 
-.fbn-tab-active .fbn-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #111111;
+/* ================= Desktop (>=1024px): SPLIT two-capsule dock ================= */
+.dock-desktop {
+  display: none;
 }
 
-/* Thin home-indicator pill near the bottom edge inside the bar, like
-   the reference shape (decorative; pointer-events none). */
-.fbn-indicator {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: 6px;
-  transform: translateX(-50%);
-  width: 34%;
-  height: 4px;
+@media (min-width: 1024px) {
+  .dock-desktop {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .dock-mobile {
+    display: none;
+  }
+}
+
+/* Capsule 1 — frosted nav pill, h-56px. */
+.dock-capsule {
+  position: relative;
+  height: 56px;
   border-radius: 999px;
-  background: #666666;
-  pointer-events: none;
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  pointer-events: auto;
+  overflow: hidden;
 }
 
-/* Floating circle: 48×48 white, centre 14px above the bar's top edge
-   (top: -38px), nested in the notch with a ~7px gap of page background
-   between its bottom edge and the notch floor. pointer-events: none —
-   the tab button underneath stays the click target. */
-.fbn-circle {
+/* Pointer specular caustic: a soft white refractive highlight that
+   glides along the glass edge under the pointer (desktop, hover:fine
+   only; --lg-x/--lg-y are written straight onto the capsule element
+   by the pointermove handler — zero React re-renders). */
+.dock-caustic {
   position: absolute;
-  z-index: 3;
-  width: 48px;
-  height: 48px;
-  margin-left: -24px;
-  top: -38px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
   pointer-events: none;
+  background: radial-gradient(
+    130px 64px at var(--lg-x, 50%) var(--lg-y, 50%),
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0) 70%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-.fbn-circle-icon {
+@media (hover: hover) and (pointer: fine) {
+  .dock-capsule:hover .dock-caustic {
+    opacity: 1;
+  }
+}
+
+/* Sliding pill behind the active tab (CSS transform + width, spring). */
+.dock-pill {
+  position: absolute;
+  z-index: 0;
+  top: 6px;
+  /* Physical left: the pill is positioned by translateX(offsetLeft),
+     and offsetLeft is physical (distance from the offset parent's left
+     edge) in both RTL and LTR — a logical inset would misplace it. */
+  left: 0;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--dock-active-bg);
+  box-shadow: 0 4px 14px -4px rgba(15, 15, 15, 0.45);
+  transition:
+    transform 0.38s var(--fx-spring),
+    width 0.38s var(--fx-spring),
+    background-color 0.3s ease,
+    opacity 0.2s ease;
+}
+
+/* State 02 — favorites active: the pill morphs vivid orange. */
+.dock-pill-fav {
+  background: var(--dock-orange);
+  box-shadow: 0 6px 18px -4px var(--dock-orange-glow);
+}
+
+.dock-tabs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.dock-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding-inline: 14px;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--dock-muted);
+  font-size: 14px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-tab:hover {
+    color: var(--dock-charcoal);
+  }
+}
+
+.dock-tab:active {
+  transform: scale(0.97);
+}
+
+.dock-tab:focus-visible {
+  outline: 2px solid var(--dock-orange);
+  outline-offset: 2px;
+}
+
+.dock-tab-active {
+  color: var(--dock-active-fg);
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-tab-active:hover {
+    color: var(--dock-active-fg);
+  }
+}
+
+/* Spec detail: on the charcoal pill the active القوالب grid icon stays
+   vivid orange while the label is white. */
+.dock-tab-templates-active .dock-tab-icon {
+  color: var(--dock-orange);
+}
+
+.dock-tab-icon {
+  display: block;
+  flex: none;
+}
+
+.dock-tab-label {
+  line-height: 1.2;
+}
+
+/* Floating micro count badge on the أحببتك tab (live count; scale-0
+   when 0 — it is simply not rendered then). Pops on every count change
+   (key={count} re-triggers the animation). */
+.dock-fav-badge {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fbn-pop 380ms cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 999px;
+  background: var(--dock-orange);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.5);
+  animation: dock-badge-pop 0.35s var(--fx-spring);
 }
 
-@keyframes fbn-pop {
+/* Heart-bounce: whenever a heart is tapped anywhere, the wrapper gets
+   .dock-bounce and the badge does a celebratory micro-bounce. */
+.dock-bounce .dock-fav-badge {
+  animation: dock-badge-bounce 0.6s var(--fx-spring);
+}
+
+@keyframes dock-badge-pop {
   0% {
-    transform: scale(0.85);
+    transform: scale(0.4);
   }
   60% {
-    transform: scale(1.06);
+    transform: scale(1.18);
   }
   100% {
     transform: scale(1);
   }
 }
 
+@keyframes dock-badge-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+  }
+  65% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* State 02 — frosted circular quick-search button beside the orange
+   favorites pill. Collapsed to width 0 when favorites is not active so
+   the pill expands/contracts smoothly. */
+.dock-quick-search {
+  flex: none;
+  width: 0;
+  height: 40px;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.6);
+  background: rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  color: var(--dock-charcoal);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    width 0.32s var(--fx-spring),
+    margin-inline 0.32s var(--fx-spring),
+    opacity 0.25s ease,
+    transform 0.32s var(--fx-spring);
+}
+
+.dock-quick-search.is-visible {
+  width: 40px;
+  margin-inline: 2px;
+  border: 1px solid var(--dock-glass-border);
+  box-shadow: 0 4px 14px -4px rgba(15, 15, 15, 0.25);
+  opacity: 1;
+  transform: scale(1);
+}
+
+.dock-quick-search:focus-visible {
+  outline: 2px solid var(--dock-orange);
+  outline-offset: 2px;
+}
+
+/* Capsule 2 — detached Studio CTA pill, solid orange, diagonal
+   specular sheen that sweeps once on hover (pointer:fine only). */
+.dock-cta {
+  position: relative;
+  height: 56px;
+  padding-inline: 24px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--dock-orange);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow:
+    0 10px 28px -6px var(--dock-orange-glow),
+    0 2px 8px rgba(249, 115, 22, 0.35);
+  transition:
+    transform 0.22s var(--fx-ease-out),
+    box-shadow 0.22s var(--fx-ease-out),
+    background-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dock-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 60%
+  );
+  transform: translateX(-160%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-cta:hover {
+    transform: translateY(-2px) scale(1.02);
+    background: var(--dock-orange-hover);
+    box-shadow:
+      0 16px 36px -6px var(--dock-orange-glow),
+      0 4px 12px rgba(249, 115, 22, 0.4);
+  }
+
+  .dock-cta:hover::after {
+    transform: translateX(160%);
+    transition: transform 0.7s ease;
+  }
+}
+
+.dock-cta:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.dock-cta:focus-visible {
+  outline: 2px solid var(--dock-orange);
+  outline-offset: 2px;
+}
+
+.dock-cta-spark {
+  flex: none;
+}
+
+.dock-cta-arrow {
+  display: inline-block;
+  transition: transform 0.2s var(--fx-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* RTL: ← nudges left (-3px). LTR: → nudges right (+3px). */
+  .dock-cta:hover .dock-cta-arrow {
+    transform: translateX(-3px);
+  }
+
+  [dir="ltr"] .dock-cta:hover .dock-cta-arrow {
+    transform: translateX(3px);
+  }
+}
+
+/* ================= Mobile (<1024px): thumb dock + centre FAB ================= */
+.dock-mobile {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: stretch;
+  width: calc(100% - 24px);
+  height: 62px;
+  margin-inline: 12px;
+  margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 999px;
+  position: relative;
+  pointer-events: auto;
+  padding-inline: 4px;
+}
+
+/* Glowing dot gliding under the active non-FAB tab. */
+.dock-dot {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--dock-orange);
+  box-shadow: 0 0 6px 1px var(--dock-orange-glow);
+  transition:
+    transform 0.38s var(--fx-spring),
+    opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.dock-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 0 10px;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--dock-muted);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease;
+}
+
+.dock-slot:active {
+  transform: scale(0.96);
+}
+
+.dock-slot:focus-visible {
+  outline: 2px solid var(--dock-orange);
+  outline-offset: -2px;
+}
+
+.dock-slot-icon {
+  display: block;
+  flex: none;
+}
+
+.dock-slot-label {
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.dock-slot-active {
+  color: var(--dock-orange);
+}
+
+.dock-slot-active .dock-slot-label {
+  font-weight: 700;
+}
+
+/* The mobile badge sits on the heart icon (not the tab corner — the
+   slot is too narrow for a corner badge). */
+.dock-slot-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-slot-icon-wrap .dock-fav-badge {
+  top: -6px;
+  inset-inline-end: -10px;
+}
+
+/* Centre slot: the button is the full slot's hit area; the visible
+   50px circle floats -10px above the bar's top rim. */
+.dock-fab-slot {
+  padding: 0;
+  overflow: visible;
+}
+
+.dock-fab {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--dock-orange);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 3px white halo ring + warm orange drop glow. */
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 10px 24px -4px var(--dock-orange-glow),
+    0 4px 10px rgba(249, 115, 22, 0.35);
+  transition: transform 0.3s var(--fx-spring);
+}
+
+.dock-fab-slot:active .dock-fab {
+  transform: translateX(-50%) scale(0.9);
+}
+
+.dock-fab-slot:focus-visible {
+  outline: 2px solid var(--dock-orange);
+  outline-offset: 2px;
+}
+
+/* --- Reduced motion: everything snaps instantly. --- */
 @media (prefers-reduced-motion: reduce) {
-  .fbn-circle-icon {
+  .dock,
+  .dock-compact,
+  .dock-retracted,
+  .dock-pill,
+  .dock-dot,
+  .dock-tab,
+  .dock-slot,
+  .dock-cta,
+  .dock-cta-arrow,
+  .dock-quick-search,
+  .dock-caustic,
+  .dock-fab {
+    transition: none;
+  }
+
+  .dock-caustic {
+    opacity: 0;
+  }
+
+  .dock-fav-badge,
+  .dock-bounce .dock-fav-badge {
     animation: none;
   }
 
-  .fbn-icon,
-  .fbn-label {
-    transition: none;
+  .dock-tab:active,
+  .dock-slot:active,
+  .dock-cta:active {
+    transform: none;
   }
 }

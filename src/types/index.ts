@@ -52,8 +52,6 @@ export type TemplateId =
   | 'basic-tees'
   | 'youth-shirts'
   | 'summer-shorts'
-  | 'swim-store'         // Mawj — Swimwear (Sketch Order original)
-  | 'beachwear-store'    // Shati — Beachwear (Sketch Order original)
   | 'bomber-jackets'
   | 'tracksuits'
   | 'graphic-tees'
@@ -61,130 +59,58 @@ export type TemplateId =
   | 'sushi-asian'
   | 'oriental-sweets'
   | 'juice-smoothie'
-  | 'shionhouse'
-  | 'ashion'
-  | 'little-closet'
-  | 'wish'
-  | 'barber-kraft'
-  | 'wardrobe'
-  | 'chicavenue'
-  | 'merino'
-  | 'clothsify'
-  | 'nougat'
   | 'ecomus'
-  | 'brume'
-  | 'perfuma-scents'
   | 'glowify'
-  | 'vinfur'
-  | 'bermiz'
   | 'mariela'
   | 'toystore'
-  | 'coffeestyle'
-  | 'zeal-taste'
-  | 'bitebuddy'
   | 'store-starter'
-  | 'editorial'
-  | 'forty'
   | 'lens'
-  | 'vibrance'
-  | 't-shirts'
-  | 'florita'
-  | 'aroma'
-  | 'saleor-commerce-vercel'
-  | 'your-next-store-vercel'
-  | 'medusa-store-vercel'
   | 'sveltekit-commerce-vercel'
   | 'nuxt-commerce-vercel'
   | 'blazity-ecommerce-vercel'
   | 'catalyst-bigcommerce-vercel'
-  | 'shopware-nuxt-vercel'
   | 'wix-events-vercel'
-  | 'celeste-ui8'
-  | 'glamwear-ui8'
-  | 'orios-ui8'
   | 'wamjewelry-ui8'
-  | 'feliciano'
-  | 'electronics-templatemonster'
   | 'kardone'
-  | 'ratherapp'
-  | 'aureole'
-  | 'techarin'
   | 'goemart'
   | 'magicmart'
-  | 'violet-templatemonster'
-  | 'glaciajo'
-  | 'lotus-path'
-  | 'nocturne-club'
   | 'detailed-car-care'
   | 'focal-point'
-  | 'waitlistkit'
-  | 'platform-framer'
   | 'movers-framer'
-  | 'twist-framer'
   | 'helexa'
   | 'cluster-webflow'
   | 'woodland'
   | 'massively'
-  | 'hyperspace'
-  | 'aerial'
-  | 'read-only'
   | 'stellar'
-  | 'dimension'
-  | 'simple-light'
-  | 'open-cruip'
   | 'mosaic-lite'
   | 'felix-cruip'
-  | 'maren-cruip'
   | 'argon-cruip'
-  | 'halden-cruip'
-  | 'kestrel-cruip'
   | 'podcast-cruip'
-  | 'salient'
-  | 'radiant'
-  | 'oatmeal-tailwindplus'
-  | 'spotlight-tailwindplus'
   | 'pocket-tailwindplus'
   | 'compass-tailwindplus'
-  | 'primer-tailwindplus'
   | 'transmit-tailwindplus'
   | 'flexi-ui8'
-  | 'skandic-ui8'
   | 'swiper-fintech-ui8'
-  | 'photographer-studio-ui8'
-  | 'designor-ui8'
-  | 'portfore-ui8'
-  | 'cocote-ui8'
-  | 'zupply-ui8'
   | 'synctra-ui8'
   | 'codebase-dev'         // Codebase — Dev Gear (original, GitHub-style design language)
   | 'quantum-trade'        // Quant — Trading Desk Gear (original, Binance-style)
   | 'payflow-tech'         // PayFlow — Smart Business Tech (original, Stripe-style)
   | 'aura-store'           // Aura — Premium Tech Accessories (original, Apple-style)
   | 'cinehome'             // CineHome — Home Cinema Gear (original, Netflix-style)
-  | 'vinyl-store'          // Vinyl — Music & Audio (original, Spotify-style)
   | 'all-store'            // AllStore — Everything Marketplace (original, Amazon-style)
   | 'volt-sport'           // Volta — Sneakers & Streetwear (original, Nike-style)
   | 'bayti-living'         // Bayti — Affordable Home Living (original, IKEA-style)
   | 'electra-ev'           // Electra — EV & Future Tech (original, Tesla-style)
-  | 'atelier-store'        // Atelier — Editorial Fashion (original, Zara-style)
   | 'sanaa-handmade'       // Sanaa — Handmade Crafts (original, Etsy-style)
   | 'palette-studio'       // Palette — Creative Studio Supplies (original, Figma-style)
   | 'daftar-paper'         // Daftar — Minimal Stationery (original, Notion-style)
   | 'playzone-gaming'      // PlayZone — Gaming Gear (original, Discord-style)
-  | 'brick-play'           // Brick — Toys & Creative Play (original, LEGO-style)
   | 'roast-coffee'         // Roast — Coffee & Café Goods (original, Starbucks-style)
   | 'decora-home'          // Decora — Home Décor & Styling (original, Pinterest-style)
-  | 'maskan-furniture'     // Maskan — Modern Furniture (original, PUZZLE MEBEL-style design language)
   | 'darb-bikes'           // Darb — Mountain Bikes & Trail Gear (original, ROCKSHIFT-style design language)
   | 'sitra-modest'         // Sitra — Modest Fashion (original)
-  | 'zaman-watches'        // Zaman — Luxury Watches (original)
   | 'nabta-plants'         // Nabta — Plant Shop (original)
   | 'naseem-perfume'       // Naseem — Fragrance House (original)
-  | 'leabti-kids'          // Leabti — Kids Toys & Play (original)
-  | 'naqa-skincare'        // Naqa — Clean Skincare (original)
-  | 'mazag-tea'            // Mazag — Tea House (original)
-  | 'nabd-streetwear'      // Nabd — Streetwear (original)
-  | 'ward-blooms'          // Ward — Flower Studio (original)
   | 'frame'                // Frame — OLED Reels Streetwear (original, FRM)
   | 'kaset'                // Kaset — Vintage Graphic & Pop (original, KASET)
   | 'set'                  // Set — Shop The Look Builder (original, SET)
@@ -319,6 +245,113 @@ export const effectiveSizeGuide = (
     ? DEFAULT_SIZE_GUIDE
     : undefined);
 
+// ---------------------------------------------------------------------------
+// Storefront sections system (Studio "الأقسام" panel).
+// Every block a bought storefront can render gets a toggle in
+// CustomStoreConfig.sections; the six home-flow blocks are additionally
+// reorderable via CustomStoreConfig.sectionOrder. Old configs (saved
+// before a key existed) treat a missing key as ON — see isSectionOn —
+// so turning a section off is always an explicit merchant choice.
+// ---------------------------------------------------------------------------
+/** Every toggleable storefront block. `reviewsSection` has no storefront
+ *  block yet (only per-product stars on the product page) and
+ *  `analyticsDashboard` is a portal feature — both stay out of the
+ *  Studio storefront list (see getSectionDefs). */
+export type StoreSectionKey =
+  | 'announcementBar'
+  | 'heroBanner'
+  | 'categoriesBar'
+  | 'bestSellers'
+  | 'flashSale'
+  | 'countdown'
+  | 'benefits'
+  | 'newsletter'
+  | 'footer'
+  | 'floatingCart'
+  | 'instantWhatsappCart'
+  | 'sizeGuide'
+  | 'badges'
+  | 'reviewsSection'
+  | 'analyticsDashboard';
+
+/** The home-flow blocks the merchant may reorder (header / footer /
+ *  floating cart / WhatsApp / size guide / badges are chrome or live on
+ *  other screens, so they have toggles but no order slot). */
+export type OrderableSectionKey =
+  | 'heroBanner'
+  | 'categoriesBar'
+  | 'countdown'
+  | 'bestSellers'
+  | 'flashSale'
+  | 'benefits';
+
+/** Default on for every section (a new store shows everything). */
+export const DEFAULT_SECTIONS: Record<StoreSectionKey, boolean> = {
+  announcementBar: true,
+  heroBanner: true,
+  categoriesBar: true,
+  bestSellers: true,
+  flashSale: true,
+  countdown: true,
+  benefits: true,
+  newsletter: true,
+  footer: true,
+  floatingCart: true,
+  instantWhatsappCart: true,
+  sizeGuide: true,
+  badges: true,
+  reviewsSection: true,
+  analyticsDashboard: true,
+};
+
+/** Default flow order = the historical DOM order, so stores that never
+ *  reorder look exactly as before. */
+export const DEFAULT_SECTION_ORDER: OrderableSectionKey[] = [
+  'heroBanner',
+  'categoriesBar',
+  'countdown',
+  'bestSellers',
+  'flashSale',
+  'benefits',
+];
+
+/** A section is on unless explicitly switched off. Missing keys (old
+ *  configs saved before the key existed) read as ON. */
+export const isSectionOn = (
+  config: { sections?: Partial<Record<StoreSectionKey, boolean>> } | null | undefined,
+  key: StoreSectionKey,
+): boolean => config?.sections?.[key] !== false;
+
+/** Validate a saved order: keep known keys in the saved sequence, drop
+ *  unknown ones, append any missing default keys at the end. */
+export const effectiveSectionOrder = (
+  order: OrderableSectionKey[] | undefined | null,
+): OrderableSectionKey[] => {
+  const seen = new Set<OrderableSectionKey>();
+  const next: OrderableSectionKey[] = [];
+  for (const key of order ?? []) {
+    if (DEFAULT_SECTION_ORDER.includes(key) && !seen.has(key)) {
+      seen.add(key);
+      next.push(key);
+    }
+  }
+  for (const key of DEFAULT_SECTION_ORDER) {
+    if (!seen.has(key)) next.push(key);
+  }
+  return next;
+};
+
+/** Fill a loaded config's sections + order with defaults for any key the
+ *  saved config predates (old drafts / old tenant rows). */
+export const normalizeStoreSections = <T extends {
+  sections?: Partial<Record<StoreSectionKey, boolean>>;
+  sectionOrder?: OrderableSectionKey[];
+}>(config: T): T => ({
+  ...config,
+  sections: { ...DEFAULT_SECTIONS, ...(config.sections ?? {}) },
+  sectionOrder: effectiveSectionOrder(config.sectionOrder),
+});
+
 export interface CustomProduct {
   id: string;
   name: string;
@@ -419,15 +452,26 @@ export interface CustomStoreConfig {
   whatsappNumber: string;
   governorate: string;
   sections: {
+    announcementBar: boolean;
     heroBanner: boolean;
     categoriesBar: boolean;
     sizeGuide: boolean;
     bestSellers: boolean;
     flashSale: boolean;
+    countdown: boolean;
+    benefits: boolean;
+    newsletter: boolean;
+    footer: boolean;
+    floatingCart: boolean;
+    badges: boolean;
     reviewsSection: boolean;
     instantWhatsappCart: boolean;
     analyticsDashboard: boolean;
   };
+  /** Merchant-chosen order of the six home-flow sections (see
+   *  OrderableSectionKey). Travels Studio -> order -> approval -> live
+   *  store exactly like `sections`; absent -> DEFAULT_SECTION_ORDER. */
+  sectionOrder?: OrderableSectionKey[];
   categories: string[];
   products: CustomProduct[];
   images?: { logo?: string; hero?: string; banner?: string; };

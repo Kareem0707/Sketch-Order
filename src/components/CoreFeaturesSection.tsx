@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ShieldCheck,
   Headphones,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { setDockOverlayOpen } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 
 interface CoreFeaturesSectionProps {
@@ -35,6 +36,24 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   } | null>(null);
 
   useBodyScrollLock(!!selectedImageModal);
+
+  // Split dock: while the image-enlargement modal is open the dock
+  // retracts so it never covers the modal. Cleanup balances the count
+  // if the page unmounts while the modal is open.
+  useEffect(() => {
+    setDockOverlayOpen(selectedImageModal != null);
+    return () => setDockOverlayOpen(false);
+  }, [selectedImageModal]);
+
+  // Esc closes the image-enlargement modal.
+  useEffect(() => {
+    if (!selectedImageModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedImageModal(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedImageModal]);
 
   const features = [
     {
@@ -237,6 +256,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
               </div>
               <button
                 onClick={() => setSelectedImageModal(null)}
+                aria-label="إغلاق"
                 className="p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
