@@ -1,0 +1,44 @@
+-- Migration: unique display_id on website_orders (2026-12-10).
+--
+-- WHY: order numbers used to be 4-digit (`SK-1234`, 9,000-value space)
+-- and update/delete matched rows on display_id alone, so a collision
+-- could update or delete the WRONG order. Order numbers are now 6-char
+-- alphanumeric (`SK-XXXXXX`, ~2.2B values, see src/lib/orderIds.ts) and
+-- update/delete match on the row uuid first (display_id only as a
+-- fallback for pre-uuid rows). This index is the database backstop: a
+-- duplicate display_id can never be inserted again.
+--
+-- HOW TO APPLY (parent / Kareem, in the Supabase dashboard):
+--   1. Open https://supabase.com/dashboard/project/lztlwvpkenouovafsvzq
+--   2. Left menu -> SQL Editor -> New query
+--   3. Paste this whole file and click Run.
+-- Safe to re-run: CREATE UNIQUE INDEX IF NOT EXISTS is idempotent.
+--
+-- IF IT FAILS with "duplicate key value violates unique constraint":
+-- the live table already holds two rows with the same display_id (a
+-- leftover 4-digit collision). Do NOT force it — first find the dupes:
+--
+--   select display_id, count(*), array_agg(id) as row_uuids
+--     from public.website_orders
+--    where display_id is not null
+--    group by display_id having count(*) > 1;
+--
+-- For each duplicate display_id, keep the OLDEST row as-is and give the
+-- newer row(s) a fresh 6-char number (same format as the app generates):
+--
+--   update public.website_orders
+--      set display_id = 'SK-' || upper(substr(md5(random()::text), 1, 6))
+--    where id = '<uuid of the newer duplicate row>';
+--
+-- (Repeat for every duplicate row, then re-run this file.)
+
+create unique index if not exists website_orders_display_id_unique_idx
+  on public.website_orders (display_id);
+
+-- VERIFICATION (run separately in the SQL Editor after applying):
+-- select indexname, indexdef
+--   from pg_indexes
+--  where schemaname = 'public'
+--    and tablename = 'website_orders'
+--    and indexname = 'website_orders_display_id_unique_idx';
+-- EXPECTED: 1 row, indexdef contains "UNIQUE" and "(display_id)".

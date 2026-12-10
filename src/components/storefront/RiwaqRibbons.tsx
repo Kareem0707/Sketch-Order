@@ -6,7 +6,12 @@
 // static grid of the remaining furniture pieces. Hero: the LUNA 01
 // marble-bronze table lamp with a pair bundle (2 × 2,450 = 4,900 → 4,450,
 // save 450) and prepaid −5% via prepaidPrice() (single 2,450 → 2,327;
-// pair 4,450 → 4,227). Checkout is the shared 1-step COD quick-order;
+// pair 4,450 → 4,227). Order lines follow the Nasaq exact-split
+// pattern (splitTotal below): the pair's lines used to carry list
+// prices (2 × 2,450 = 4,900) while the charged total was 4,450 /
+// 4,227 — now they split the charged total exactly (COD 2,225 +
+// 2,225; prepaid 2,114 + 2,113); a single is one line at the charged
+// price. Savings travel in the discountNote. Checkout is the shared 1-step COD quick-order;
 // the tenant order always records paymentMethod 'cash_on_delivery'
 // (the parent handles it); the prepaid choice + savings travel in the
 // order's discountNote, and the receipt is sent via WhatsApp after
@@ -103,6 +108,26 @@ const RIBBON_ICONS: Record<
   art: Frame,
 };
 
+/**
+ * Split a charged total across list-price weights so the lines sum
+ * EXACTLY to the total: floor each share, then hand the leftover
+ * 1-EGP coins to the largest fractional remainders (ties: first item).
+ * Same helper as NasaqBroadsheet.splitTotal() — the Nasaq exact-split
+ * pattern (see the NASAQ_CONFIG comment in templateFeatures.ts).
+ */
+function splitTotal(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((s, w) => s + w, 0);
+  if (sum <= 0) return weights.map(() => 0);
+  const raw = weights.map((w) => (total * w) / sum);
+  const out = raw.map((r) => Math.floor(r));
+  let remainder = total - out.reduce((s, v) => s + v, 0);
+  const order = raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let k = 0; k < remainder && k < order.length; k++) out[order[k].i] += 1;
+  return out;
+}
+
 export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
   const {
     products,
@@ -198,13 +223,28 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
     return parts.length > 0 ? parts.join(' + ') : undefined;
   }, [pairOn, prepaid, prepaidMethod, prepaidSave]);
 
-  const heroLines: CodLineInput[] = useMemo(
-    () =>
-      hero
-        ? [{ product: hero, size: '', color: '', qty: pairOn ? 2 : 1, unitPrice: hero.price }]
-        : [],
-    [hero, pairOn],
-  );
+  // Nasaq exact-split pattern: the pair's lines must sum EXACTLY to
+  // the charged total (payableTotal), not to the 4,900 list price.
+  // Pair COD 2,225 + 2,225 = 4,450; pair prepaid 2,114 + 2,113 =
+  // 4,227. Single: one line at the charged (possibly prepaid) price.
+  // Savings still travel in heroDiscountNote.
+  const heroLines: CodLineInput[] = useMemo(() => {
+    if (!hero) return [];
+    if (!pairOn) {
+      return [{ product: hero, size: '', color: '', qty: 1, unitPrice: payableTotal }];
+    }
+    const split = splitTotal(payableTotal, [
+      RIWAQ_CONFIG.heroPrice,
+      RIWAQ_CONFIG.heroPrice,
+    ]);
+    return split.map((unitPrice) => ({
+      product: hero,
+      size: '',
+      color: '',
+      qty: 1,
+      unitPrice,
+    }));
+  }, [hero, pairOn, payableTotal]);
 
   const cartLines: CodLineInput[] = useMemo(
     () =>
@@ -381,7 +421,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                   <Icon className="h-3.5 w-3.5" style={{ color: BRONZE }} />
                   {def.index} · {def.titleAr}
                   <span className="rounded-full px-1.5 py-0.5 text-[10px]" style={{ backgroundColor: 'rgba(166,124,55,0.15)', color: BRONZE }}>
-                    {count} معروضة · {def.count} قطعة
+                    {count} قطعة
                   </span>
                 </button>
               );
@@ -619,7 +659,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                   className="rounded-full px-3 py-1.5 text-[11px] font-black"
                   style={{ backgroundColor: def.tint, color: INK }}
                 >
-                  {def.count} قطعة في التشكيلة · {items.length} معروضة هنا
+                  {items.length} قطعة في التشكيلة
                 </span>
               </div>
               <div className="riwaq-ribbon-scroll mt-3 overflow-hidden rounded-3xl py-1" style={{ backgroundColor: def.tint }}>

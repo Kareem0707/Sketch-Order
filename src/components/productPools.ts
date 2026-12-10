@@ -23,7 +23,7 @@
 // Watches pool is complete at 20: the 20th entry (sunset watch,
 // photo-1533139502658-0198f920d8e8) was HEAD-checked (200) and viewed
 // 2026-12-06 — product-only watch on a rock at sunset, no people, no
-// brand. All 20 niches now resolve to the full 20 products.
+// brand. All 21 niches now resolve to the full 20 products.
 
 import type { CustomProduct } from '../types';
 import { STORE_CATEGORIES, type StoreNicheId } from './storeCategories';
@@ -34,7 +34,10 @@ export interface PoolEntry {
   name: string;
   price: number;
   /** Bare Unsplash photo id, e.g. 'photo-1505740420928-5e560c06d30e'. */
-  img: string;
+  img?: string;
+  /** Full image URL (Pexels / Wikimedia) — used as-is when set, in
+   *  place of the Unsplash `img` id (POOL_LUGGAGE, 2026-12-10). */
+  url?: string;
   sizes?: string[];
 }
 
@@ -43,6 +46,13 @@ const e = (name: string, price: number, img: string, sizes?: string[]): PoolEntr
   price,
   img,
   ...(sizes ? { sizes } : {}),
+});
+
+/** Full-URL pool entry (Pexels / Wikimedia direct image URL). */
+const u = (name: string, price: number, url: string): PoolEntry => ({
+  name,
+  price,
+  url,
 });
 
 const APPAREL = ['S', 'M', 'L', 'XL'];
@@ -544,6 +554,48 @@ const POOL_SHOES: PoolEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// luggage — شنط سفر وأمتعة (Sabk top-up, fix 2026-12-10).
+//
+// Sabk's top-up used to be sneakers (POOL_SHOES) because no luggage
+// pool existed. This pool holds 20 entries: the 3 verified Wikimedia
+// Rimowa Topas angles already used as Sabk's explicit sabk-1/2/3
+// (deduped out for Sabk itself, kept so the pool is a complete
+// luggage catalog for any future luggage template) + 17 Pexels
+// suitcase photos. Every Pexels URL below was HEAD-checked (200) AND
+// viewed first-hand 2026-12-10 — all are real suitcases, no people,
+// no readable brand logos. Order is strongest first: Sabk takes the
+// first 14 non-duplicate entries (6 explicit + 14 = 20); the last 3
+// are spare depth. REJECTED during research: Pexels 5531714 (a stack
+// of black boxes — the suitcase is barely visible at the bottom);
+// Pexels 36807310 (soft suitcase, sepia aerial — verified but left
+// out as an unused spare). For sarh-3 the same Pexels round found no
+// matte-black home machine without a legible brand logo, so sarh-3
+// was left untouched (see studioData.ts 'sarh' photo notes).
+// ---------------------------------------------------------------------------
+const POOL_LUGGAGE: PoolEntry[] = [
+  u('شنطة سفر ألمنيوم كابينة — فضي', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg'),
+  u('شنطة سفر ألمنيوم كابينة — مستلقية', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg'),
+  u('شنطة سفر ألمنيوم كابينة — ظهر', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg'),
+  u('طقم شنط سفر مودرن — تشكيلة ألوان', 8900, 'https://images.pexels.com/photos/34629933/pexels-photo-34629933.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر ألمنيوم فضي — عجلات 360°', 5950, 'https://images.pexels.com/photos/4271560/pexels-photo-4271560.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر كابينة — أصفر', 3850, 'https://images.pexels.com/photos/12035545/pexels-photo-12035545.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطتا سفر — أحمر وأسود', 7200, 'https://images.pexels.com/photos/41340967/pexels-photo-41340967.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر كابينة — أبيض', 3950, 'https://images.pexels.com/photos/7128339/pexels-photo-7128339.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر هارد شل — أسود', 4200, 'https://images.pexels.com/photos/7009867/pexels-photo-7009867.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطتا سفر — أزرق وأحمر', 7400, 'https://images.pexels.com/photos/37754863/pexels-photo-37754863.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر صيفية — مينت', 3650, 'https://images.pexels.com/photos/8185803/pexels-photo-8185803.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('تشكيلة شنط سفر فينتج — ألوان', 9800, 'https://images.pexels.com/photos/30491527/pexels-photo-30491527.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('تشكيلة شنط سفر فينتج — كلاسيك', 9800, 'https://images.pexels.com/photos/30367699/pexels-photo-30367699.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('طقم شنط سفر فينتج — ركن سفر', 8900, 'https://images.pexels.com/photos/41279834/pexels-photo-41279834.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر مفتوحة — جاهزة للرحلة', 4100, 'https://images.pexels.com/photos/8212231/pexels-photo-8212231.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر — تعبئة منظمة', 3950, 'https://images.pexels.com/photos/9186152/pexels-photo-9186152.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر كابينة — أزرق فاتح', 3750, 'https://images.pexels.com/photos/7368191/pexels-photo-7368191.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر هارد شل — تفاصيل المقبض', 4300, 'https://images.pexels.com/photos/22744028/pexels-photo-22744028.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر — ملصقات رحلات', 3400, 'https://images.pexels.com/photos/4062569/pexels-photo-4062569.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('شنطة سفر مفتوحة — قماش داكن', 3600, 'https://images.pexels.com/photos/1682694/pexels-photo-1682694.jpeg?auto=compress&cs=tinysrgb&w=800'),
+];
+
+// ---------------------------------------------------------------------------
 // general — متجر عام (4 explicit + 16 verbatim borrows, one per other niche)
 // ---------------------------------------------------------------------------
 const POOL_GENERAL: PoolEntry[] = [
@@ -582,6 +634,7 @@ export const PRODUCT_POOLS: Record<StoreNicheId, PoolEntry[]> = {
   watches: POOL_WATCHES,
   jewelry: POOL_JEWELRY,
   shoes: POOL_SHOES,
+  luggage: POOL_LUGGAGE,
   fashion: POOL_FASHION,
   general: POOL_GENERAL,
   plants: POOL_PLANTS,
@@ -614,7 +667,7 @@ function poolRating(img: string): { rating: number; reviewsCount: number } {
  * Resolve a template's product list: explicit products first (deduped by
  * imageUrl — the 3-item fallback shares one preview image, so it collapses
  * to 1), then pool items from the template's niche until 20 products or
- * the pool is exhausted. All 20 pools hold 20 entries, so every template
+ * the pool is exhausted. All 21 pools hold 20 entries, so every template
  * resolves to the full 20. Pool items are re-id'd per template so ids never
  * collide across templates.
  */
@@ -633,10 +686,12 @@ export function productsForTemplate(
   const pool = PRODUCT_POOLS[niche] ?? PRODUCT_POOLS.general;
   for (let i = 0; i < pool.length && out.length < 20; i++) {
     const entry = pool[i];
-    const url = U(entry.img);
+    // Full-URL entries (Pexels / Wikimedia) are used as-is; Unsplash
+    // entries are built from the bare photo id.
+    const url = entry.url ?? U(entry.img ?? '');
     if (seen.has(url)) continue;
     seen.add(url);
-    const { rating, reviewsCount } = poolRating(entry.img);
+    const { rating, reviewsCount } = poolRating(entry.url ?? entry.img ?? entry.name);
     out.push({
       id: `${templateId}-pool-${niche}-${i}`,
       name: entry.name,

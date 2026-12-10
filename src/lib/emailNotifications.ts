@@ -133,7 +133,7 @@ function formatTenantOrderItems(order: TenantCustomerOrder): string {
  *   to_email        — the store owner's Gmail (owner_email)
  *   owner_name      — the store owner's name
  *   store_name      — the store's brand name
- *   order_id        — the customer order id (e.g. ORD-1234)
+ *   order_id        — the customer order id (e.g. ORD-AB12CD)
  *   customer_name   — the buying customer's name
  *   customer_phone  — the buying customer's phone
  *   customer_address — governorate + street address, joined with " — "

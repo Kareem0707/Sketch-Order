@@ -1,10 +1,11 @@
-// The 20 store categories (Task 5, 2026-12-06).
+// The 21 store categories (Task 5, 2026-12-06; 'luggage' added
+// 2026-12-10 for Sabk — see POOL_LUGGAGE in productPools.ts).
 //
 // The names match the Easy Orders niche list exactly (Arabic is the source
 // of truth in code; `categories.<id>` locale keys mirror them). The old
 // niche taxonomy (kids, tech, subscriptions, flowers, ...) is kept in
 // TEMPLATE_NICHES_MAP for compatibility, but the showcase filter and the
-// store config now resolve every template to one of these 20 via
+// store config now resolve every template to one of these 21 via
 // storeNicheForTemplate(): curated override -> legacy translation ->
 // meta-category fallback -> id heuristics -> 'general'.
 //
@@ -25,6 +26,7 @@ export type StoreNicheId =
   | 'watches'
   | 'jewelry'
   | 'shoes'
+  | 'luggage'
   | 'fashion'
   | 'general'
   | 'plants'
@@ -48,6 +50,7 @@ export const STORE_CATEGORIES: { id: StoreNicheId; nameAr: string }[] = [
   { id: 'watches', nameAr: 'ساعات ونظارات' },
   { id: 'jewelry', nameAr: 'إكسسوارات ومجوهرات' },
   { id: 'shoes', nameAr: 'أحذية وشنط' },
+  { id: 'luggage', nameAr: 'شنط سفر وأمتعة' },
   { id: 'fashion', nameAr: 'ملابس وأزياء' },
   { id: 'general', nameAr: 'متجر عام' },
   { id: 'plants', nameAr: 'الزراعة والحدائق' },
@@ -105,7 +108,9 @@ const NICHE_OVERRIDES: Partial<Record<TemplateId, StoreNicheId>> = {
   'faucet-fixtures': 'tools',
   'bayti-living': 'home-kitchen',
   'hal': 'home-kitchen',
-  'sabk': 'shoes',
+  // Sabk luggage: its own 'luggage' niche + POOL_LUGGAGE (was 'shoes'
+  // — the top-up was sneakers; fix 2026-12-10).
+  'sabk': 'luggage',
   'sarh': 'home-kitchen',
   // Toys & games
   'playzone-gaming': 'toys',
@@ -151,7 +156,7 @@ const NICHE_OVERRIDES: Partial<Record<TemplateId, StoreNicheId>> = {
   'palette-studio': 'general',
 };
 
-/** Legacy niche value -> one of the 20 categories. 'tech' is the legacy
+/** Legacy niche value -> one of the 21 categories. 'tech' is the legacy
  *  catch-all for generic/demo sites, so it lands in 'general' unless an
  *  override above says otherwise. */
 const LEGACY_TO_STORE: Record<string, StoreNicheId> = {
@@ -175,6 +180,7 @@ const LEGACY_TO_STORE: Record<string, StoreNicheId> = {
   fashion: 'fashion',
   modest: 'fashion',
   shoes: 'shoes',
+  luggage: 'luggage',
   perfume: 'perfume',
   plants: 'plants',
   bakery: 'food',
@@ -186,7 +192,7 @@ const LEGACY_TO_STORE: Record<string, StoreNicheId> = {
   denim: 'fashion',
 };
 
-/** Meta category (StudioTemplateMeta.category) -> one of the 20. */
+/** Meta category (StudioTemplateMeta.category) -> one of the 21. */
 const CATEGORY_TO_STORE: Record<string, StoreNicheId> = {
   fashion: 'fashion',
   food: 'food',
@@ -324,6 +330,16 @@ const ICON_PATHS: Record<StoreNicheId, React.ReactNode> = {
       <path d="M3.5 15.5c1.5.3 3 .2 4.5-.3 1.8-.6 3.2-1.6 5-2.3 1.9-.8 4-1.2 6-.8.8.2 1.5 1 1.5 1.9v1.5H3.5v-1Z" />
       <path d="M3.5 15.5v2.2c0 .6.5 1.1 1.1 1.1h14.8c.6 0 1.1-.5 1.1-1.1v-2.2" />
       <path d="M7 13.5c.8.2 1.6.1 2.3-.3M12.5 11.8c.9-.3 1.9-.4 2.8-.2" />
+    </>
+  ),
+  luggage: (
+    <>
+      <path d="M9.8 7.5V4.3h4.4v3.2" />
+      <path d="M6.5 7.5h11c.8 0 1.5.7 1.5 1.5v8c0 .8-.7 1.5-1.5 1.5h-11c-.8 0-1.5-.7-1.5-1.5V9c0-.8.7-1.5 1.5-1.5Z" />
+      <path d="M9.5 9.5v8M14.5 9.5v8" />
+      <path d="M8 18.5v.6M16 18.5v.6" />
+      <circle cx="8" cy="20.2" r="1" />
+      <circle cx="16" cy="20.2" r="1" />
     </>
   ),
   fashion: (

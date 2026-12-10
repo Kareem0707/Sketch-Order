@@ -16,6 +16,18 @@
 //   28,200 → kit 27,000, prepaid 25,650. The Pro +4,500 is per the
 //   spec sheet §5A (M1 Pro = 23,400).
 //
+// ORDER LINES (Nasaq exact-split pattern — splitTotal below): the kit's
+// COD lines used to carry list prices (23,700 / 28,200) while the
+// charged total was the kit price (22,500 / 27,000). Now the charged
+// total is split proportionally across machine + grinder + tamper so
+// the lines sum EXACTLY to it (Barista COD 17,943 + 3,228 + 1,329 =
+// 22,500; Barista prepaid 17,046 + 3,066 + 1,263 = 21,375; Pro COD
+// 22,404 + 3,255 + 1,341 = 27,000; Pro prepaid 21,284 + 3,093 + 1,273
+// = 25,650). A single machine (no kit) is one line at the charged
+// price. Savings still travel in discountNote. Shipping is 0 on every
+// configured order (cheapest machine 18,900 ≥ free-ship 2,000), so the
+// lines sum to the charged total exactly.
+//
 // PAYMENT (hard rule — read before touching): NEVER use a per-brand
 // handle or any placeholder number. The ONLY numbers in this file
 // are Kareem's real ones — InstaPay 01116610361, Vodafone Cash
@@ -99,6 +111,26 @@ const GOVERNORATES = [
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
 const WHATSAPP_NUMBER = '201090678070';
+
+/**
+ * Split a charged total across list-price weights so the lines sum
+ * EXACTLY to the total: floor each share, then hand the leftover
+ * 1-EGP coins to the largest fractional remainders (ties: first item).
+ * Same helper as NasaqBroadsheet.splitTotal() — the Nasaq exact-split
+ * pattern (see the NASAQ_CONFIG comment in templateFeatures.ts).
+ */
+function splitTotal(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((s, w) => s + w, 0);
+  if (sum <= 0) return weights.map(() => 0);
+  const raw = weights.map((w) => (total * w) / sum);
+  const out = raw.map((r) => Math.floor(r));
+  let remainder = total - out.reduce((s, v) => s + v, 0);
+  const order = raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let k = 0; k < remainder && k < order.length; k++) out[order[k].i] += 1;
+  return out;
+}
 
 /** Feature blocks: 9 Bar PID, dual boiler, 5-year warranty. */
 const FEATURE_BLOCKS = [
@@ -255,12 +287,26 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
     setError(null);
     setSubmitting(true);
     try {
-      const lines: CodLineInput[] = [
-        { product: machineProduct, size: '', color: configLabel, qty: 1, unitPrice: machinePrice },
-      ];
+      // Nasaq exact-split pattern: lines must sum EXACTLY to the
+      // charged total (finalTotal == payableTotal — shipping is 0 on
+      // every configured order). Kit: split the kit/prepaid total
+      // across machine + grinder + tamper by list-price weight.
+      // Single machine: one line at the charged (possibly prepaid)
+      // price, not the list price.
+      const lines: CodLineInput[] = [];
       if (kitOn) {
-        lines.push({ product: grinder, size: '', color: '', qty: 1, unitPrice: grinder.price });
-        lines.push({ product: tamperSet, size: '', color: '', qty: 1, unitPrice: tamperSet.price });
+        const split = splitTotal(finalTotal, [
+          machinePrice,
+          grinder.price,
+          tamperSet.price,
+        ]);
+        lines.push(
+          { product: machineProduct, size: '', color: configLabel, qty: 1, unitPrice: split[0] },
+          { product: grinder, size: '', color: '', qty: 1, unitPrice: split[1] },
+          { product: tamperSet, size: '', color: '', qty: 1, unitPrice: split[2] },
+        );
+      } else {
+        lines.push({ product: machineProduct, size: '', color: configLabel, qty: 1, unitPrice: finalTotal });
       }
       const res = await onCodSubmit(
         { name: name.trim(), phone: phone.trim(), governorate, address: address.trim() },

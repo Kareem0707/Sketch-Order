@@ -2845,15 +2845,16 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
   {
     // Sabk (Batch 16, 2026-12-10): aluminum luggage flagship,
     // feature chapters + camera macro-zoom stage
-    // (see storefront/SabkChapters.tsx). PHOTO GAP: no verified
-    // silver aluminum-suitcase photo exists on reachable Unsplash;
-    // cabin finishes stand on travel-mood shots until Kareem
-    // supplies real client photos (see /tmp/b16/sabk-data.txt).
+    // (see storefront/SabkChapters.tsx). PHOTOS: the 3 cabin finishes
+    // stand on verified Wikimedia Rimowa Topas angles (see the
+    // 'sabk' explicit products); the 14 top-ups are verified Pexels
+    // suitcase photos from POOL_LUGGAGE (fix 2026-12-10). True
+    // per-finish photos still need real client shots.
     id: 'sabk',
     name: 'سَبْك',
     nameEn: 'Sabk — Aluminum Luggage Feature Chapters',
     category: 'fashion',
-    categoryBadge: 'أحذية وشنط',
+    categoryBadge: 'شنط سفر وأمتعة',
     accentColor: '#232A31',
     bgPage: '#ECEEF0',
     cardBg: '#FFFFFF',
@@ -2989,7 +2990,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
       categoryTiles: 'tiles',
       detailSections: 'accordions',
       specRows: [
-        { label: 'التشكيلة', value: '4 شرائط: إضاءة 16 • سيراميك 18 • منسوجات 14 • فن' },
+        { label: 'التشكيلة', value: '4 شرائط: إضاءة 5 • سيراميك 5 • منسوجات 3 • فن 4' },
         { label: 'قطعة الافتتاح', value: 'مصباح LUNA 01 رخام وبرونز — 2,450 ج.م' },
         { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
       ],
@@ -15652,11 +15653,13 @@ export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['
   'nasaq': 'fashion',
   // Kadr (Batch 16, 2026-12-10): fashion pool.
   'kadr': 'fashion',
-  // Sabk (Batch 16, 2026-12-10): 'shoes' IS a valid niche value
-  // and maps to POOL_SHOES via LEGACY_TO_STORE. FLAG: the pool has
-  // no luggage — the 14 top-up products are sneakers (19) + 1
-  // leather handbag, not luggage. No luggage pool exists.
-  'sabk': 'shoes',
+  // Sabk (Batch 16, 2026-12-10; luggage pool fix 2026-12-10):
+  // 'luggage' is a full niche value (NICHE_OVERRIDES +
+  // LEGACY_TO_STORE in storeCategories.tsx) mapping to POOL_LUGGAGE
+  // in productPools.ts — the 14 top-up products are now suitcases.
+  // (Was 'shoes': no luggage pool existed, so the top-up was
+  // sneakers (19) + 1 leather handbag.)
+  'sabk': 'luggage',
   // Fariq (Batch 16, 2026-12-10): electronics pool tops the 8 explicit
   // products up to 20.
   'fariq': 'electronics',

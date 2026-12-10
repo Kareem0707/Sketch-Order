@@ -382,7 +382,7 @@ export interface LayoutAxes {
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
-  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes' | 'perfume' | 'plants' | 'bakery' | 'skincare' | 'skate' | 'bikes' | 'tea' | 'fixtures' | 'denim' | 'home-kitchen' | 'fitness' | 'jewelry' | 'general' | 'digital' | 'tools' | 'automotive' | 'toys';
+  niche: 'sneakers' | 'streetwear' | 'coffee' | 'food' | 'handmade' | 'tech' | 'furniture' | 'beauty' | 'watches' | 'electronics' | 'subscriptions' | 'kids' | 'pets' | 'flowers' | 'books' | 'decor' | 'grocery' | 'fashion' | 'modest' | 'shoes' | 'perfume' | 'plants' | 'bakery' | 'skincare' | 'skate' | 'bikes' | 'tea' | 'fixtures' | 'denim' | 'home-kitchen' | 'fitness' | 'jewelry' | 'general' | 'digital' | 'tools' | 'automotive' | 'toys' | 'luggage';
   templateId: TemplateId;
   themeId?: StoreThemeId;
   accentColor: string;
@@ -503,6 +503,10 @@ export interface BlueprintFormData {
 
 export interface ClientOrderRequest {
   id: string;
+  // Row uuid (website_orders.id) — preserved from the DB so update/delete
+  // match on the uuid, not on the display id alone (2026-12-10: the old
+  // 4-digit display ids could collide). Absent for local-only orders.
+  uuid?: string;
   createdAt: string;
   clientName: string;
   customerEmail?: string;
@@ -520,6 +524,14 @@ export interface ClientOrderRequest {
   receiptImageUrl?: string; // Transfer receipt image reference (max 2MB preview; upload to storage in Phase 2)
   receiptImageName?: string;
   receiptUploadedAt?: string;
+  // Storage path of the uploaded receipt (receipts/<uuid>/<file>) — kept
+  // so the admin can mint a fresh signed URL on view; the signed URL in
+  // receiptImageUrl expires after 1h.
+  receiptPath?: string;
+  // The governorate the client picked in the order form. Travels inside
+  // store_config (website_orders has no governorate column) — see
+  // websiteOrderRowToClientOrder / clientOrderToWebsiteOrderRow.
+  governorate?: string;
   notes?: string;
   status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
   approvedAt?: string;
@@ -532,6 +544,10 @@ export interface ClientOrderRequest {
 
 export interface TenantCustomerOrder {
   id: string;
+  // Row uuid (tenant_orders.id) — preserved from the DB so status updates
+  // match on the uuid, not on the display id alone (2026-12-10). Absent
+  // for local-only orders.
+  uuid?: string;
   tenantSubdomain: string;
   createdAt: string;
   customerName: string;

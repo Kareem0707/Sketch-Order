@@ -142,6 +142,12 @@ export const App: React.FC = () => {
         }
         if (portalSub) {
           setActiveTenantSubdomain(portalSub);
+        } else {
+          // Bare #/portal (or ?portal= with no subdomain): clear the
+          // target so the portal opens its sign-in / store-picker gate
+          // instead of falling through to the 'kaira' demo store
+          // (activeTenantSubdomain defaults to 'kaira').
+          setActiveTenantSubdomain('');
         }
         setViewMode('merchant_portal');
         return;
@@ -391,9 +397,9 @@ export const App: React.FC = () => {
 
   const openMerchantPortal = (subdomain?: string) => {
     playClick();
-    const targetSub = subdomain || activeTenantSubdomain || 'kaira';
+    const targetSub = subdomain || activeTenantSubdomain || '';
     setActiveTenantSubdomain(targetSub);
-    window.location.hash = `#/portal/${targetSub}`;
+    window.location.hash = targetSub ? `#/portal/${targetSub}` : '#/portal';
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('merchant_portal');
   };

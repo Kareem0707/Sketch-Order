@@ -30,9 +30,9 @@ import {
   renderGoogleOfficialButton,
   getStoredGoogleProfile,
 } from '../services/googleAuthService';
-import { isVercelConfigured, addDomainToVercel } from '../services/vercelDomainService';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { submitWebsiteOrder } from '../lib/storePersistence';
+import { generateOrderId } from '../lib/orderIds';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
@@ -414,12 +414,12 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  const handleSubmit = async (e: React.FormEvent) => {
  e.preventDefault();
  if (!receiptBase64) {
- setStepErrors({ receipt: t('order.043') });
+ setStepErrors({ receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043') });
  return;
  }
  playStampSlam();
 
- const orderId = `SK-${Math.floor(1000 + Math.random() * 9000)}`;
+ const orderId = generateOrderId('SK');
  setGeneratedOrderId(orderId);
 
  const fullSubdomain = cleanSubdomain;
@@ -442,15 +442,25 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  templateId: initialStoreConfig ? initialStoreConfig.templateId : 'kaira-fashion',
  templateName: initialStoreConfig ? initialStoreConfig.storeName : t('order.044'),
  paymentMethod: selectedPaymentMethod, // The method the client actually picked (row tap or number copy).
- receiptImageUrl: receiptBase64 || undefined, // Preview + local-fallback copy. In Supabase mode the file is uploaded to Storage and only its path is stored.
-    receiptImageName: receiptFileName || undefined,
+ // NOTE: the receipt base64 is deliberately NOT stored on the order.
+ // The in-browser preview uses the receiptBase64 state transiently;
+ // in Supabase mode only the Storage path is stored (receipt_path),
+ // and the local fallback keeps just the file name — a base64 receipt
+ // would bloat localStorage and leak the image into every saved copy.
+ receiptImageName: receiptFileName || undefined,
     receiptUploadedAt: new Date().toISOString(),
+ // The governorate the client picked — approval stamps it into the
+ // deployed store (it also rides inside customStoreConfig so it
+ // survives the Supabase round-trip; see storePersistence.ts).
+ governorate: formData.governorate,
  notes: formData.notes,
  status: 'pending_review',
  // The Studio draft config (template, products, accent, colorSchemeId):
  // persisted to website_orders.store_config so approval can carry the
  // color-scheme choice into the deployed store.
- customStoreConfig: formData.customStoreConfig,
+ customStoreConfig: formData.customStoreConfig
+   ? { ...formData.customStoreConfig, governorate: formData.governorate }
+   : undefined,
  };
 
  const result = await submitWebsiteOrder(newOrder, receiptFile);
@@ -473,10 +483,8 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
    }
  } catch {}
 
- // Auto-provision domain on Vercel if configured
- if (isVercelConfigured()) {
- addDomainToVercel(fullSubdomain).catch((err) => console.error('Vercel domain provisioning:', err));
- }
+ // (Vercel domain auto-provisioning removed: the browser stub is disabled
+ // in Phase 2 — stores live at sketchorder.vercel.app/#/store/<name>.)
 
  confetti({
  particleCount: 90,
@@ -1159,16 +1167,23 @@ ${t('order.155')}`;
  </button>
  </div>
 
+ {selectedPaymentMethod === 'vodafone_cash' ? (
+ <div className="flex items-center justify-center gap-2 p-2.5 bg-[#E60000] text-white rounded-xl text-xs font-black">
+ <ExternalLink className="w-4 h-4" />
+ <span>{t('order.168')}</span>
+ </div>
+ ) : (
  <a href={INSTAPAY_LINK} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 p-2.5 bg-[#6C2BD9] text-white rounded-xl text-xs font-black hover:opacity-90">
  <ExternalLink className="w-4 h-4" />
  <span>{t('order.103')}</span>
  </a>
+ )}
 
  </div>
 
  {/* Receipt Upload Box */}
  <div>
- <label className="block text-xs font-black mb-1.5 text-slate-900 dark:text-slate-200">{t('order.104')}</label>
+ <label className="block text-xs font-black mb-1.5 text-slate-900 dark:text-slate-200">{t(selectedPaymentMethod === 'vodafone_cash' ? 'order.167' : 'order.104')}</label>
  {receiptError ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{receiptError}</div>) : null}
  {stepErrors.receipt ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{stepErrors.receipt}</div>) : null}
  {receiptBase64 ? (

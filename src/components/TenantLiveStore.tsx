@@ -36,9 +36,10 @@ import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { loadTenantStore, loadTenantOrders, submitTenantOrder } from '../lib/storePersistence';
+import { generateOrderId } from '../lib/orderIds';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import type { EasyOrdersOptions } from './studioData';
-import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset } from './studioData';
+import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, TEMPLATE_TAGLINES_MAP } from './studioData';
 import { getColorScheme } from './studioColorSchemes';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { contrastTextOn } from './templateCardComposition';
@@ -328,6 +329,37 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // then the template's cover, then the first product photo — so the top
  // of the store never renders a blank block.
  const collectionHeroImg = storeConfig.images?.hero ?? templateMeta?.previewImage ?? storeConfig.products[0]?.imageUrl;
+ // Hero title: the store's own tagline wins — unless it is just the
+ // template description (stamped at approval for orders placed without
+ // the Studio, where the approval falls back to templateMeta.description),
+ // in which case the tagline map wins, then the store name. The template
+ // description is never a hero title (tech-market case: a paragraph of
+ // description text rendered as the big <h1>).
+ const heroTitle =
+  storeConfig.tagline && storeConfig.tagline !== templateMeta?.description
+  ? storeConfig.tagline
+  : TEMPLATE_TAGLINES_MAP[store.templateId] ?? storeConfig.storeName;
+ // The merchant's uploaded logo (Studio -> order -> approval stamps it
+ // into store_config.images) — shown in the header brand slot when
+ // present; the store-name text is the fallback so stores without a
+ // logo render exactly as before.
+ const storeLogoImg = storeConfig.images?.logo;
+ // Banner image for the 'banner' hero axis: the merchant's uploaded
+ // banner wins, then the first product photo (previous behavior).
+ const storeBannerImg = storeConfig.images?.banner ?? storeConfig.products[0]?.imageUrl;
+ // Header brand slot: logo image when the merchant uploaded one, else
+ // the store-name text in the branch's own typography. `useSpan`
+ // keeps the standard header's <span> fallback identical.
+ const storeBrand = (textClassName: string, imgClassName: string, useSpan = false) =>
+   storeLogoImg ? (
+     <img src={storeLogoImg} alt={storeConfig.storeName} className={imgClassName} />
+   ) : useSpan ? (
+     <span className={textClassName}>{storeConfig.storeName}</span>
+   ) : (
+     <p className={textClassName} style={{ fontFamily: "'Playfair Display', serif" }}>
+       {storeConfig.storeName}
+     </p>
+   );
  // The Studio color-scheme choice travels with the order into
  // store_config.colorSchemeId — apply it here so the bought site looks
  // like the customized preview: accent via the --acc var (used by the
@@ -507,7 +539,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (cart.length === 0) return;
  playCashSound();
 
- const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+ const orderId = generateOrderId('ORD');
  const newOrder: TenantCustomerOrder = {
  id: orderId,
  tenantSubdomain: subdomain,
@@ -546,7 +578,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // can show its success state. COD is storefront quick-order UX, NOT
  // a new platform payment method (InstaPay / Vodafone Cash untouched).
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
- const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+ const orderId = generateOrderId('ORD');
  const newOrder: TenantCustomerOrder = {
  id: orderId,
  tenantSubdomain: subdomain,
@@ -1093,9 +1125,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Menu className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
- <p className="font-black text-lg sm:text-xl tracking-wide truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  {eo.headerTagline ? (
  <p className="text-[9px] font-bold tracking-[0.3em] opacity-80">{eo.headerTagline}</p>
  ) : null}
@@ -1178,9 +1208,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {isHeaderStandard && isEasyOrders && eoHeaderKind === 'pill' && (
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
  <div className="flex items-center gap-2 rounded-full border border-black/10 bg-white text-slate-900 shadow-sm px-3 py-2">
- <p className="font-black text-base truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-base truncate', 'h-8 w-8 rounded-full object-cover shrink-0')}
  {/* No category chips here: the categories axis already renders the
      single filterable category nav below the hero (tabs / pills /
      tiles / text-links / select / list, or the EO navRow for pills).
@@ -1237,9 +1265,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
  {/* Brand */}
  <div className="flex items-center gap-2">
- <span className="font-heading font-black text-xl sm:text-2xl tracking-tight">
- {storeConfig.storeName}
- </span>
+ {storeBrand('font-heading font-black text-xl sm:text-2xl tracking-tight', 'h-10 w-10 rounded-full object-cover shrink-0', true)}
  </div>
 
  {/* Search Bar */}
@@ -1320,9 +1346,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {(isHeaderMinimal || isHeaderTransparent) && (
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
  <div className="flex-1 min-w-0 text-center">
- <p className="font-black text-lg sm:text-xl tracking-wide truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
  {soundToggleBtn}
  <button
@@ -1344,9 +1368,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {isHeaderLogoOnly && (
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
  <div className="flex-1 min-w-0 text-center">
- <p className="font-black text-lg sm:text-xl tracking-wide truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
  {axes.cart !== 'bottom-nav' && (
  <>
@@ -1379,9 +1401,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Menu className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
- <p className="font-black text-lg sm:text-xl tracking-wide truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
  {axes.cart !== 'bottom-nav' && (
  <>
@@ -1465,9 +1485,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  !features?.bentoHero && axes.hero === 'banner' && activePage === 'home' && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
  <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
- {storeConfig.products[0] && (
- <img src={storeConfig.products[0].imageUrl} alt={storeConfig.storeName} className="w-full h-full object-cover" />
- )}
+ {storeBannerImg ? (
+ <img src={storeBannerImg} alt={storeConfig.storeName} className="w-full h-full object-cover" />
+ ) : null}
  <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4">
  <p className="font-black text-xl leading-tight">{storeConfig.storeName}</p>
  <p className="text-xs font-bold opacity-80 mt-0.5 line-clamp-1">{storeConfig.tagline}</p>
@@ -1490,9 +1510,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <header className="absolute inset-x-0 top-0 z-10 text-white">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
  <div className="flex-1 min-w-0 text-center">
- <p className="font-black text-lg sm:text-xl tracking-wide truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
+ {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
@@ -1573,7 +1591,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
- {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind === 'slider') || (axes.hero === 'full-bleed' && eoHeroKind === 'slider')) && eoHeroSlide && (
+ {/* EO slider hero: same condition as the Studio preview (eoHeroKind !== 'collectionCard') — per-axis hero overrides that normalize to 'slider' / 'full-bleed' ('countdown' / 'gradient') keep the image-led hero on templates whose eo.hero is 'none'; previously they rendered no hero at all live. */}
+ {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind !== 'collectionCard')) && eoHeroSlide && (
  <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
  <div className="reveal store-hero relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
  <img src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className={`w-full ${axes.hero === 'full-bleed' ? 'aspect-[4/3] sm:aspect-[21/9]' : 'aspect-[4/3] sm:aspect-[16/7]'} object-cover`} />
@@ -1600,7 +1619,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  <div className="absolute bottom-0 right-0 left-0 p-5 text-white space-y-2">
- <h1 className="text-2xl sm:text-3xl font-black leading-tight">{storeConfig.tagline}</h1>
+ <h1 className="text-2xl sm:text-3xl font-black leading-tight">{heroTitle}</h1>
  <p className="text-xs font-bold opacity-80">{eoHeroSlide.name} — {eoHeroSlide.price} {storeConfig.currency}</p>
  <button
  onClick={() => openProduct(eoHeroSlide)}
@@ -1632,7 +1651,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {templateMeta?.categoryBadge ?? storeConfig.niche}
  </span>
  <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
- {storeConfig.tagline}
+ {heroTitle}
  </h1>
  <p className="text-xs sm:text-sm text-white/70 leading-relaxed font-bold break-words">
  تصفّح {storeConfig.products.length} منتج في {storeConfig.categories.length} تصنيف — اطلب الآن واستلم خلال دقائق.
@@ -2725,7 +2744,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="flex flex-wrap items-center justify-center gap-2">
  <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-black/15 bg-white/70 text-xs font-black" logoClassName="w-4 h-4" />
  </div>
- <p className="text-[11px] font-bold opacity-70">جميع الحقوق محفوظة © 2026 {storeConfig.storeName}</p>
  </div>
  </footer>
  )}

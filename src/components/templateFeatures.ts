@@ -3085,9 +3085,13 @@ export const FARIQ_CONFIG: FariqConfig = {
 // 4,450 → 4,227 (4,227.5 → 4,227). The pair deal is component-owned
 // (no BundleRule kind covers it); the tenant order records
 // paymentMethod 'cash_on_delivery' with the prepaid choice + savings
-// in discountNote. Ribbon `count` is the concept size of the ribbon
-// (01=16, 02=18, 03=14; 16+18+14 already = the spec's 48, so art=12
-// is the curated gallery on top — see riwaq-data.txt). `matchNames`
+// in discountNote. Ribbon `count` is the REAL number of products in
+// the ribbon (explicit products + furniture-pool top-ups routed by
+// `matchNames`): lighting 5, ceramics 5, textiles 3, art 4 — 17 in
+// the ribbons + 3 unmatched pool pieces in the static grid = the 20
+// products. (The spec sheet's 16/18/14/12 concept sizes implied a
+// 60-SKU catalog the store does not stock; the copy now shows real
+// counts — fix 2026-12-10.) `matchNames`
 // routes pool top-up products (category 'الأثاث والديكور') into a
 // ribbon by name keyword; unmatched pool furniture lands in the
 // static grid. `direction` alternates the marquee per ribbon.
@@ -3100,7 +3104,8 @@ export interface RiwaqRibbon {
   index: string;
   titleAr: string;
   taglineAr: string;
-  /** Concept size of the ribbon (16 / 18 / 14 / 12). */
+  /** Real product count in the ribbon (lighting 5 / ceramics 5 /
+   *  textiles 3 / art 4 — explicit products + routed pool top-ups). */
   count: number;
   /** Explicit-product category for this ribbon. */
   category: string;
@@ -3140,7 +3145,7 @@ export const RIWAQ_CONFIG: RiwaqConfig = {
       index: '01',
       titleAr: 'إضاءة',
       taglineAr: 'مصابيح ونجف يرسم الضوء على الجدران',
-      count: 16,
+      count: 5,
       category: 'إضاءة',
       matchNames: ['مصباح'],
       durationSec: 42,
@@ -3152,7 +3157,7 @@ export const RIWAQ_CONFIG: RiwaqConfig = {
       index: '02',
       titleAr: 'سيراميك وأدوات مائدة',
       taglineAr: 'أوانٍ يدوية بطين دافئ وألوان ترابية',
-      count: 18,
+      count: 5,
       category: 'سيراميك',
       matchNames: ['مزهرية', 'أصيص'],
       durationSec: 52,
@@ -3164,7 +3169,7 @@ export const RIWAQ_CONFIG: RiwaqConfig = {
       index: '03',
       titleAr: 'منسوجات وسجاد',
       taglineAr: 'سجاد ووسائد منسوجة يدوياً بخيوط طبيعية',
-      count: 14,
+      count: 3,
       category: 'منسوجات',
       matchNames: [],
       durationSec: 46,
@@ -3176,7 +3181,7 @@ export const RIWAQ_CONFIG: RiwaqConfig = {
       index: '04',
       titleAr: 'قطع فنية',
       taglineAr: 'لوحات ومنحوتات بروح معمارية',
-      count: 12,
+      count: 4,
       category: 'فن',
       matchNames: ['منحوتة', 'لوحة'],
       durationSec: 56,

@@ -416,7 +416,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
           </div>
 
           {/* mini spec chips */}
-          <div className="mt-3 grid grid-cols-4 gap-1.5">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {miniStats.map((s) => (
               <div
                 key={s.label}

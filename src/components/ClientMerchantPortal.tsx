@@ -54,6 +54,7 @@ import {
  getVercelCliAddCommand,
 } from '../services/vercelDomainService';
 import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP, STUDIO_TEMPLATES, SizeGuideEditor } from './FullPageStoreStudio';
+import { LAYOUT_PRESETS, layoutPresetById, storeLayoutFor } from './studioData';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   loadTenantStore as loadTenantStoreFromDb,
@@ -80,7 +81,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  isDarkMode,
  onToggleDarkMode,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
  const [activeSubdomain, setActiveSubdomain] = useState<string | null>(null);
  const [currentStore, setCurrentStore] = useState<TenantStoreAccount | null>(null);
@@ -685,6 +686,31 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  };
 
+ // ---- Layout chooser (settings tab) ----
+ // The merchant picks one of the 42 Studio presets (LAYOUT_PRESETS in
+ // studioData.ts — imported, never duplicated). It is saved into
+ // storeConfig.layoutPreset via the same persistStores path as products
+ // and the size guide (Supabase upsert with merge, localStorage
+ // fallback). No schema change: layoutPreset already lives in
+ // store_config, and the live store (TenantLiveStore) resolves it with
+ // resolveStoreLayout(), so preview = bought store. layoutOverrides
+ // are cleared so the preset applies cleanly, exactly like the Studio
+ // chooser's selectLayoutPreset.
+ const [layoutSavedNote, setLayoutSavedNote] = useState(false);
+ const handleSelectLayoutPreset = (presetId: string) => {
+ if (!currentStore || !activeSubdomain) return;
+ playClick();
+ const updatedStore: TenantStoreAccount = {
+ ...currentStore,
+ storeConfig: { ...currentStore.storeConfig, layoutPreset: presetId, layoutOverrides: undefined },
+ };
+ setCurrentStore(updatedStore);
+ const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
+ void persistStores(updatedStores);
+ setLayoutSavedNote(true);
+ window.setTimeout(() => setLayoutSavedNote(false), 3000);
+ };
+
  // Change Customer Order Status
  const handleUpdateOrderStatus = async (
  orderId: string,
@@ -699,7 +725,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // The update goes to Supabase (anon may update status only — see
  // schema.sql). If it fails, revert the optimistic change so the
  // portal never shows a status the database does not have.
- const ok = await updateTenantOrderStatus(activeSubdomain, orderId, newStatus);
+ const ok = await updateTenantOrderStatus(activeSubdomain, orders.find((o) => o.id === orderId) ?? { id: orderId }, newStatus);
  if (!ok) {
  setOrders(previous);
  alert(t('portal.014'));
@@ -1591,6 +1617,20 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-[10px] font-bold opacity-70">{t('portal.102')}</span>
  )}
  </button>
+
+ <button
+ onClick={() => {
+ playClick();
+ setActiveTab('settings');
+ }}
+ className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border ${
+ activeTab === 'settings'
+ ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
+ : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
+ }`}
+ >
+ <span>{t('portal.167')}</span>
+ </button>
  </div>
 
  {/* Quick Actions per Tab */}
@@ -1720,7 +1760,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ? t('portal.041')
  : order.paymentMethod === 'instapay'
  ? t('portal.042')
- : t('studio.002')}
+ : t('portal.166')}
  </span>
  {order.notes && (
  <p className="text-[11px] text-zinc-400 italic">"{order.notes}"</p>
@@ -2025,6 +2065,63 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  </>
  )}
+ </div>
+ )}
+
+ {/* ======================================================== */}
+ {/* TAB 4: SETTINGS — storefront layout chooser */}
+ {/* ======================================================== */}
+ {activeTab === 'settings' && currentStore && (
+ <div className="space-y-4 animate-fadeIn">
+ <div
+ className={`p-5 rounded-2xl border-2 space-y-3 ${
+ isDarkMode
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ >
+ <div>
+ <h3 className="font-heading font-black text-base">{t('portal.168')}</h3>
+ <p className="text-xs opacity-70 mt-0.5 leading-relaxed">{t('portal.169')}</p>
+ </div>
+ {layoutSavedNote && (
+ <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+ {t('portal.170')}
+ </p>
+ )}
+ {(['classic', 'editorial', 'gallery', 'market', 'menu', 'lookbook'] as const).map((fam) => (
+ <div key={fam}>
+ <p className="text-xs font-black opacity-70 mb-1.5 capitalize">{fam}</p>
+ <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+ {LAYOUT_PRESETS.filter((p) => p.family === fam).map((p) => {
+ const activeLayoutId =
+ currentStore.storeConfig.layoutPreset && layoutPresetById(currentStore.storeConfig.layoutPreset)
+ ? currentStore.storeConfig.layoutPreset
+ : storeLayoutFor(currentStore.templateId);
+ const active = p.id === activeLayoutId;
+ return (
+ <button
+ key={p.id}
+ type="button"
+ onClick={() => handleSelectLayoutPreset(p.id)}
+ className={`w-full rounded-xl border-2 px-2.5 py-2.5 text-right transition-all ${
+ active
+ ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
+ : 'border-inherit/30 hover:border-[#D9722B]'
+ }`}
+ >
+ <span className="flex items-center gap-1.5 text-xs font-black">
+ {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+ <span className="truncate">{lang === 'ar' ? p.name : p.nameEn}</span>
+ </span>
+ <span className="block text-[10px] opacity-60 mt-1 leading-relaxed">{p.desc}</span>
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ ))}
+ </div>
  </div>
  )}
  </section>

@@ -11,7 +11,6 @@ import {
  RefreshCw,
  Sparkles,
  X,
- Plus,
  Search,
  Check,
  Sun,
@@ -42,7 +41,6 @@ import {
   isGoogleSdkReady,
 } from '../services/googleAuthService';
 import {
-  getAdminMasterPassword,
   setAdminMasterPassword,
   setDeviceAdminAuthenticated,
 } from './SecretAdminGateModal';
@@ -55,6 +53,7 @@ import {
   saveWebsiteOrdersLocal,
   updateWebsiteOrderStatus,
   deleteWebsiteOrder,
+  getFreshReceiptSignedUrl,
   loadTenantStores as loadTenantStoresFromDb,
   saveTenantStore,
   deleteTenantStore,
@@ -62,6 +61,7 @@ import {
 import { sendStoreActivatedEmail } from '../lib/emailNotifications';
 import logoSquareImg from '../assets/sketch-order-logo-square.png';
 import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
+import { TEMPLATE_TAGLINES_MAP } from './studioData';
 import { useLanguage } from '../i18n';
 
 interface OwnerAdminPageProps {
@@ -94,6 +94,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
 
   // Success banner auto-hide timer (resettable so a follow-up message —
   // e.g. the email result after an approval — is not cut off early).
@@ -102,6 +103,17 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     setActionSuccessMessage(message);
     if (successTimeoutRef.current) window.clearTimeout(successTimeoutRef.current);
     successTimeoutRef.current = window.setTimeout(() => setActionSuccessMessage(null), hideAfterMs);
+  };
+
+  // Error banner (mirrors showSuccess): surfaced when an admin action
+  // fails halfway — e.g. an approval whose store save failed after the
+  // order status was already written — so the admin sees the truth
+  // instead of a silent partial state.
+  const errorTimeoutRef = useRef<number | null>(null);
+  const showError = (message: string, hideAfterMs = 8000) => {
+    setActionErrorMessage(message);
+    if (errorTimeoutRef.current) window.clearTimeout(errorTimeoutRef.current);
+    errorTimeoutRef.current = window.setTimeout(() => setActionErrorMessage(null), hideAfterMs);
   };
 
   // Supabase admin sign-in (Phase 2). The admin panel reads website orders
@@ -123,24 +135,53 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  // Admin emails allowed into this panel. Any other Supabase user who
+  // somehow signs in here is signed straight back out — RLS is the
+  // real enforcement, this is the client-side gate so a non-admin
+  // account never sees the panel at all.
+  const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
+
   const handleSupabaseSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     setSbAuthBusy(true);
     setSbAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: sbAuthEmail.trim(),
       password: sbAuthPassword,
     });
     setSbAuthBusy(false);
     if (error) {
       setSbAuthError(t('admin.001'));
+      return;
+    }
+    const signedInEmail = (data.user?.email || '').toLowerCase().trim();
+    if (!ADMIN_EMAILS.includes(signedInEmail)) {
+      // Not an admin account: end the session immediately and deny access.
+      await supabase.auth.signOut();
+      setSbAuthError(t('gate.019', { email: signedInEmail, owner: ADMIN_EMAILS.join(' / ') }));
     }
   };
 
   const handleSupabaseSignOut = async () => {
     playClick();
     if (supabase) await supabase.auth.signOut();
+  };
+
+  // Receipt viewer: signed URLs expire after 1h, so mint a fresh one
+  // from the stored receipt path on every view. Local orders keep the
+  // receipt as a data URL (no path) — those open as-is.
+  const handleViewReceipt = async (order: ClientOrderRequest) => {
+    if (order.receiptPath) {
+      const fresh = await getFreshReceiptSignedUrl(order.receiptPath);
+      if (fresh) {
+        setSelectedReceiptUrl(fresh);
+        return;
+      }
+      // Signing failed (offline / storage error): fall through to the
+      // stored URL, which may still be inside its 1h window.
+    }
+    setSelectedReceiptUrl(order.receiptImageUrl || null);
   };
 
   // Vercel config & live state
@@ -485,7 +526,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // The Studio tagline the client wrote travels too — the old code
  // rebuilt it from the template description and silently dropped the
  // merchant's own tagline (same B6-approval-bug class as products).
- tagline: order.customStoreConfig?.tagline || templateMeta.description || t('admin.015'),
+ tagline: order.customStoreConfig?.tagline || TEMPLATE_TAGLINES_MAP[order.templateId] || order.brandName,
  // The Studio draft's niche travels too — the old hardcoded
  // 'fashion' broke clothing detection (size guide, etc.) for every
  // non-fashion store.
@@ -522,10 +563,18 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // The Studio accent (custom colour pick) travels; absent -> the
  // template's own accent.
  accentColor: order.customStoreConfig?.accentColor ?? templateMeta.accentColor,
+ // The Studio images the client uploaded (logo / hero / banner) travel
+ // the same way — the live store reads hero for its heroes and logo
+ // for the header brand slot, so without this stamp the merchant's
+ // images never reach the deployed store.
+ images: order.customStoreConfig?.images,
  customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
  currency: t('pricing.008'),
  whatsappNumber: order.whatsappNumber,
- governorate: t('order.031'),
+ // The governorate the client picked in the order form — never the
+ // hardcoded default. Falls back to the Studio config's value, then
+ // to Cairo, for orders placed before the field was recorded.
+ governorate: order.governorate || order.customStoreConfig?.governorate || t('order.031'),
  // The Studio section toggles travel too — the old code forced every
  // section on and silently dropped a section the merchant had switched
  // off in the Studio. (The live store does not gate on `sections` yet,
@@ -555,7 +604,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  if (isSupabaseConfigured && sbSession) {
  const statusSaved = await updateWebsiteOrderStatus(
- order.id,
+ order,
  'deployed_live',
  new Date().toISOString(),
  );
@@ -568,6 +617,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  detail: { subdomain: order.subdomain, brandName: order.brandName },
  })
  );
+ } else if (statusSaved && !storeSaved) {
+ // Split-brain guard: the order status was already written as
+ // deployed_live in Supabase but the tenant store failed to save
+ // there — the store would exist only in localStorage while the
+ // order claims to be live. Roll the order back to pending_review
+ // and do NOT mark it deployed anywhere, so the admin can retry
+ // the approval instead of shipping a half-live store.
+ await updateWebsiteOrderStatus(order, 'pending_review');
+ showError(t('admin.174', { name: order.brandName }));
+ return;
  } else {
  // Supabase failed mid-way: fall back to the local save so nothing is lost.
  saveOrders(updated);
@@ -605,7 +664,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  if (confirm(t('admin.016'))) {
  const updated = orders.filter((o) => o.id !== id);
  if (isSupabaseConfigured && sbSession) {
- const deleted = await deleteWebsiteOrder(id);
+ const target = orders.find((o) => o.id === id);
+ const deleted = await deleteWebsiteOrder(target ?? { id });
  if (!deleted) saveOrders(updated);
  else setOrders(updated);
  } else {
@@ -619,44 +679,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  if (confirm(t('admin.017'))) {
       // Phase 1: Demo reset is disabled. This clears real orders only.
       if (isSupabaseConfigured && sbSession) {
-        const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o.id)));
+        const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o)));
         if (results.every(Boolean)) setOrders([]);
         else saveOrders([]);
       } else {
         saveOrders([]);
       }
  }
- };
-
- const handleAddNewDemoOrder = () => {
- playCashSound();
-  // TODO Phase 2: Demo orders are disabled in Phase 1. Use real orders only.
-  console.warn('Demo orders are disabled in Phase 1.');
-  return;
- const demoId = `SK-${Math.floor(1000 + Math.random() * 9000)}`;
- const randomSub = `store-${Math.floor(100 + Math.random() * 900)}`;
- const newDemo: ClientOrderRequest = {
- id: demoId,
- createdAt: new Date().toLocaleString('ar-EG'),
- clientName: t('admin.018'),
- whatsappNumber: '01099887766',
- brandName: t('admin.019'),
- subdomain: randomSub,
- selectedPlan: 'pro',
- planName: t('order.008'),
- amount: 2400,
- templateId: 'restaurant-dscode',
- templateName: t('admin.020'),
- paymentMethod: 'instapay',
- transactionRef: `IP-${Math.floor(100000000 + Math.random() * 900000000)}`,
- receiptImageUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
- notes: t('admin.021'),
- status: 'pending_review',
- };
- const updated = [newDemo, ...orders];
- saveOrders(updated);
- setActionSuccessMessage(t('admin.154', { id: demoId }));
- setTimeout(() => setActionSuccessMessage(null), 3500);
  };
 
  // KPIs
@@ -782,14 +811,6 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
         <div className="border-t border-inherit/15">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2 overflow-x-auto scrollbar-none whitespace-nowrap">
             <button
-              onClick={handleAddNewDemoOrder}
-              className="shrink-0 px-3 py-1.5 rounded-lg bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t('admin.064')}</span>
-            </button>
-
-            <button
               onClick={handleCopySecretUrl}
               className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
             >
@@ -829,6 +850,21 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               <span>{actionSuccessMessage}</span>
             </div>
             <button onClick={() => setActionSuccessMessage(null)} className="p-1">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Error Banner Alert */}
+      {actionErrorMessage && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 animate-fadeIn">
+          <div className="p-3.5 rounded-2xl bg-red-600 text-white font-black text-sm flex items-center justify-between border-2 border-red-700 shadow-md">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <span>{actionErrorMessage}</span>
+            </div>
+            <button onClick={() => setActionErrorMessage(null)} className="p-1">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -1244,7 +1280,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <span className="text-slate-400 block mb-1">{t('admin.089')}</span>
  {order.receiptImageUrl ? (
  <button
- onClick={() => setSelectedReceiptUrl(order.receiptImageUrl || null)}
+ onClick={() => void handleViewReceipt(order)}
  className="flex items-center gap-2 p-1.5 rounded-xl border border-inherit/30 hover:border-[#D9722B] dark:border-[#D9722B]/60 transition-all bg-inherit group text-right"
  >
  <img
@@ -1825,7 +1861,6 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
                 placeholder={t('admin.059')}
                 className="w-full px-3 py-2 text-sm font-mono rounded-xl border bg-neutral-50 dark:bg-[#262626] border-slate-300 dark:border-[#333333]"
               />
-              <span className="text-[10px] text-slate-400 block mt-1">{t('admin.173', { password: getAdminMasterPassword() })}</span>
             </div>
             <div className="flex gap-2 justify-end pt-2">
               <button

@@ -47,6 +47,12 @@ create table if not exists public.website_orders (
 );
 create index if not exists website_orders_subdomain_idx on public.website_orders (subdomain);
 create index if not exists website_orders_status_idx on public.website_orders (status);
+-- display_id is the client-facing order number (SK-XXXXXX). It must be
+-- unique: the old 4-digit scheme collided, and update/delete used to
+-- match on display_id alone. Enforced by unique index (NULLs allowed,
+-- Postgres treats them as distinct) — see migration
+-- 20261210_order_display_id_unique.sql for the live-DB apply steps.
+create unique index if not exists website_orders_display_id_unique_idx on public.website_orders (display_id);
 
 -- The Studio draft config the client ordered with (template, products,
 -- accent, colorSchemeId) — added 2026-12-01 so approval can carry the
@@ -376,6 +382,36 @@ $$;
 revoke execute on function public.increment_store_counters(text, numeric) from public;
 grant execute on function public.increment_store_counters(text, numeric) to anon, authenticated;
 
+-- ---------- admin website-order status update (SECURITY DEFINER) ----------
+-- Added 2026-12-10 with the column-restricted UPDATE grant above: the
+-- admin panel approves/cancels website orders (status + approved_at),
+-- but the admin signs in as `authenticated` — the same role merchants
+-- hold — so no table UPDATE grant can let the admin update status
+-- without also letting every merchant do it. This function runs with
+-- the owner's rights (bypasses RLS and the column grant) and refuses
+-- anyone whose JWT email is not one of the two platform admin emails.
+-- updateWebsiteOrderStatus in src/lib/storePersistence.ts calls it;
+-- it falls back to a direct UPDATE until this migration is applied.
+create or replace function public.admin_update_website_order_status(p_order_id uuid, p_status text, p_approved_at timestamptz default null)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (auth.jwt() ->> 'email') not in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com') then
+    raise exception 'not admin';
+  end if;
+  update public.website_orders
+     set status = p_status,
+         approved_at = coalesce(p_approved_at, approved_at)
+   where id = p_order_id;
+  return found;
+end;
+$$;
+revoke execute on function public.admin_update_website_order_status(uuid, text, timestamptz) from public;
+grant execute on function public.admin_update_website_order_status(uuid, text, timestamptz) to authenticated;
+
 -- ---------- table grants (bug found 2026-11-30 by live test) ----------
 -- This Supabase project grants anon/authenticated only REFERENCES, TRIGGER
 -- and TRUNCATE on these tables by default, so the RLS policies above were
@@ -384,11 +420,24 @@ grant execute on function public.increment_store_counters(text, numeric) to anon
 -- privileges each role needs; the RLS policies still decide WHICH rows
 -- each role can touch. Safe to re-run: grants are idempotent.
 -- website_orders: anon inserts orders and attaches receipts; a signed-in
--- user ordering a website does the same as `authenticated`; admin does
--- everything (RLS: admin emails only).
+-- user ordering a website does the same as `authenticated`.
 grant insert on public.website_orders to anon;
 grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to anon;
-grant select, insert, update, delete on public.website_orders to authenticated;
+-- SECURITY FIX (2026-12-10): `authenticated` used to hold a BROAD UPDATE
+-- grant on website_orders, and the "authenticated can attach receipt"
+-- policy above is using(true) — so ANY signed-in merchant could rewrite
+-- ANY website order (status, amount, subdomain, ...), not just attach a
+-- receipt. Same column-restricted pattern as anon above: revoke the broad
+-- UPDATE, grant only the three receipt columns. The admin full-access
+-- POLICY above is untouched (RLS still gates rows to the two admin
+-- emails), but a grant is role-wide and the admin signs in as
+-- `authenticated` too — so the admin's own status updates (approve /
+-- cancel) can no longer go through a direct UPDATE. They go through the
+-- SECURITY DEFINER function `admin_update_website_order_status` below,
+-- which checks the caller's JWT email against the two admin emails.
+revoke update on public.website_orders from authenticated;
+grant select, insert, delete on public.website_orders to authenticated;
+grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to authenticated;
 -- tenant_stores: anon reads active stores (public storefront) ONLY —
 -- no anon UPDATE anymore (strict merchant auth). Authenticated
 -- owners/admins read/insert/update their own/all rows (RLS policies

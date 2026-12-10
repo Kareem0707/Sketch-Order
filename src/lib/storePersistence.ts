@@ -11,6 +11,12 @@
 // website orders, ORD-XXXX for tenant orders) are NOT uuids, so they are
 // stored in the `display_id` column while `id` stays the uuid primary key.
 import { supabase, isSupabaseConfigured } from './supabase';
+// Template catalog for the live-store product top-up (Task 3):
+// DEFAULT_PRODUCTS_MAP holds each template's REAL 20 products
+// (explicit + niche-pool top-up, deduped by image — built with the
+// 3-argument productsForTemplate). studioData does not import this
+// module, so there is no import cycle.
+import { DEFAULT_PRODUCTS_MAP } from '../components/studioData';
 import { sendNewOrderEmailToOwner } from './emailNotifications';
 import type {
   ClientOrderRequest,
@@ -111,6 +117,9 @@ export function websiteOrderRowToClientOrder(
 ): ClientOrderRequest {
   return {
     id: row.display_id || row.id,
+    // Keep the row uuid: update/delete match on it, never on the
+    // display id alone (2026-12-10 — 4-digit display ids collided).
+    uuid: row.id,
     createdAt: toLocaleString(row.created_at),
     clientName: row.client_name,
     customerEmail: row.customer_email ?? undefined,
@@ -131,6 +140,12 @@ export function websiteOrderRowToClientOrder(
     receiptImageUrl: receiptSignedUrl,
     receiptImageName: row.receipt_name ?? undefined,
     receiptUploadedAt: row.receipt_uploaded_at ?? undefined,
+    // Storage path (receipts/<uuid>/<file>) — the signed URL above
+    // expires after 1h, so the admin viewer mints a fresh one from this.
+    receiptPath: row.receipt_path ?? undefined,
+    // The client's picked governorate travels inside store_config
+    // (website_orders has no governorate column).
+    governorate: row.store_config?.governorate ?? undefined,
     notes: row.notes ?? undefined,
     status: row.status as ClientOrderRequest['status'],
     approvedAt: row.approved_at ? toLocaleString(row.approved_at) : undefined,
@@ -169,7 +184,12 @@ function clientOrderToWebsiteOrderRow(
     status: order.status,
     // The ordered Studio config — approval reads colorSchemeId out of it
     // and stamps it into the deployed store's store_config.
-    store_config: order.customStoreConfig ?? null,
+    // The client's picked governorate is merged into store_config too:
+    // website_orders has no governorate column, so this is how the value
+    // survives the Supabase round-trip (local orders keep it directly).
+    store_config: order.customStoreConfig
+      ? { ...order.customStoreConfig, governorate: order.governorate ?? order.customStoreConfig.governorate }
+      : null,
   };
 }
 
@@ -216,6 +236,9 @@ function tenantStoreAccountToRow(
 export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustomerOrder {
   return {
     id: row.display_id || row.id,
+    // Keep the row uuid: status updates match on it, never on the
+    // display id alone (2026-12-10 — 4-digit display ids collided).
+    uuid: row.id,
     tenantSubdomain: row.tenant_subdomain,
     createdAt: toLocaleString(row.created_at),
     customerName: row.customer_name,
@@ -380,6 +403,17 @@ export async function submitWebsiteOrder(
         // Best effort only; the local copy below is the safety net.
       }
     }
+    // The receipt is uploaded BEFORE the row is inserted, so an insert
+    // failure leaves the just-uploaded object orphaned in the private
+    // receipts bucket with no order pointing at it. Delete it so the
+    // bucket does not accumulate stray receipt images.
+    if (receiptPath) {
+      try {
+        await supabase.storage.from('receipts').remove([receiptPath]);
+      } catch {
+        // Best effort only; the local copy below is the safety net.
+      }
+    }
     saveWebsiteOrderLocal(order);
     return {
       savedTo: 'local',
@@ -416,20 +450,76 @@ export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
   }
 }
 
-/** Update an order's status in Supabase. Returns false when unconfigured or on error. */
+/** Mint a fresh signed URL for a receipt storage path. Receipt signed
+ * URLs expire after 1h, so the admin viewer calls this on view instead
+ * of trusting the URL stored at load time. Returns null when Supabase
+ * is unconfigured or the signing fails. */
+export async function getFreshReceiptSignedUrl(receiptPath: string): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data: signed, error } = await supabase.storage
+      .from('receipts')
+      .createSignedUrl(receiptPath, 3600);
+    if (error || !signed?.signedUrl) return null;
+    return signed.signedUrl;
+  } catch (err) {
+    console.error('Receipt signed URL refresh failed:', err);
+    return null;
+  }
+}
+
+/**
+ * Update an order's status in Supabase. Returns false when unconfigured or on error.
+ *
+ * Identity: match on the row uuid when the order carries one (every order
+ * loaded from Supabase does — see websiteOrderRowToClientOrder); the
+ * display id (SK-XXXXXX) is only a fallback for local-only orders that
+ * were never given a uuid. The old code matched on display_id alone and
+ * the 4-digit ids collided, so one order's approval could land on
+ * another order. The display_id unique index (migration
+ * 20261210_order_display_id_unique.sql) is the database backstop.
+ *
+ * Admin path: the admin signs in as `authenticated`, and since 2026-12-10
+ * that role holds only a receipt-columns UPDATE grant on website_orders
+ * (see supabase/schema.sql) — a direct status UPDATE is denied. Status
+ * updates go through the SECURITY DEFINER function
+ * `admin_update_website_order_status`, which checks the caller's JWT
+ * email against the two admin emails. Until that migration is applied to
+ * the live DB the RPC fails with PGRST202 (function not found) and we
+ * fall back to the direct update, which still works under the old broad
+ * grant — so either apply order (migration first, code second, or the
+ * reverse) keeps approvals working.
+ */
 export async function updateWebsiteOrderStatus(
-  displayId: string,
+  order: Pick<ClientOrderRequest, 'id' | 'uuid'>,
   status: ClientOrderRequest['status'],
   approvedAtIso?: string,
 ): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   try {
+    if (order.uuid) {
+      const { data: rpcOk, error: rpcError } = await supabase.rpc(
+        'admin_update_website_order_status',
+        {
+          p_order_id: order.uuid,
+          p_status: status,
+          p_approved_at: approvedAtIso ?? null,
+        },
+      );
+      if (!rpcError) return rpcOk === true;
+      // Function not yet created on the live DB (migration not applied):
+      // fall back to the direct update below. Any other RPC error (e.g.
+      // "not admin" from the function) is real — do not fall back.
+      const code = (rpcError as { code?: string }).code;
+      const message = (rpcError as { message?: string }).message ?? '';
+      if (code !== 'PGRST202' && !/does not exist/i.test(message)) throw rpcError;
+    }
     const patch: Record<string, unknown> = { status };
     if (approvedAtIso) patch.approved_at = approvedAtIso;
-    const { error } = await supabase
-      .from('website_orders')
-      .update(patch)
-      .eq('display_id', displayId);
+    const query = supabase.from('website_orders').update(patch);
+    const { error } = order.uuid
+      ? await query.eq('id', order.uuid)
+      : await query.eq('display_id', order.id);
     if (error) throw error;
     return true;
   } catch (err) {
@@ -438,14 +528,20 @@ export async function updateWebsiteOrderStatus(
   }
 }
 
-/** Delete a website order from Supabase. Returns false when unconfigured or on error. */
-export async function deleteWebsiteOrder(displayId: string): Promise<boolean> {
+/**
+ * Delete a website order from Supabase. Returns false when unconfigured or on error.
+ * Matches on the row uuid when known, display id only as a fallback
+ * (same collision note as updateWebsiteOrderStatus above).
+ */
+export async function deleteWebsiteOrder(
+  order: Pick<ClientOrderRequest, 'id' | 'uuid'>,
+): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   try {
-    const { error } = await supabase
-      .from('website_orders')
-      .delete()
-      .eq('display_id', displayId);
+    const query = supabase.from('website_orders').delete();
+    const { error } = order.uuid
+      ? await query.eq('id', order.uuid)
+      : await query.eq('display_id', order.id);
     if (error) throw error;
     return true;
   } catch (err) {
@@ -524,7 +620,8 @@ export async function loadTenantStore(
   subdomain: string,
 ): Promise<TenantStoreAccount | null> {
   if (!isSupabaseConfigured || !supabase) {
-    return readLocalStores()[subdomain] ?? null;
+    const local = readLocalStores()[subdomain] ?? null;
+    return local ? topUpStoreProducts(local) : null;
   }
   try {
     const { data, error } = await supabase
@@ -533,11 +630,68 @@ export async function loadTenantStore(
       .eq('subdomain', subdomain)
       .single();
     if (error) return null;
-    return tenantStoreRowToAccount(data as unknown as TenantStoreRow);
+    return topUpStoreProducts(tenantStoreRowToAccount(data as unknown as TenantStoreRow));
   } catch (err) {
     console.error('Supabase store load failed, falling back to localStorage:', err);
-    return readLocalStores()[subdomain] ?? null;
+    const local = readLocalStores()[subdomain] ?? null;
+    return local ? topUpStoreProducts(local) : null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Live-store product top-up (2026-12-10, Task 3)
+// ---------------------------------------------------------------------------
+// Stores approved before the template top-up existed went live with only
+// 4 products and stay at 4 until re-approved. The fix is a RUNTIME
+// top-up on the load path, in memory only: when a loaded store has fewer
+// than 20 products and its template exists, the missing slots are filled
+// from that template's REAL products (DEFAULT_PRODUCTS_MAP — explicit +
+// niche-pool top-up, deduped by image, built with the 3-argument
+// productsForTemplate; calling productsForTemplate with one argument
+// would return only the general-pool fill, so it is never called here).
+// Merchant-edited products are never overwritten or reordered — the fill
+// is appended after them. NOTHING is written back on load: the store row
+// in Supabase/localStorage is untouched. (A later explicit save — a
+// portal product edit, or the Studio autosave — merges the in-memory
+// top-up into the saved config via mergeStoreConfigs; that is a save,
+// not a silent load write, and it is the desired end state: 20
+// products.)
+const LIVE_STORE_PRODUCT_TARGET = 20;
+
+function topUpStoreProducts(store: TenantStoreAccount): TenantStoreAccount {
+  const existing = store.storeConfig?.products ?? [];
+  if (existing.length >= LIVE_STORE_PRODUCT_TARGET) return store;
+  const templateProducts = DEFAULT_PRODUCTS_MAP[store.templateId];
+  if (!templateProducts || templateProducts.length === 0) return store;
+  const seenImages = new Set(existing.map((p) => p.imageUrl));
+  const seenIds = new Set(existing.map((p) => p.id));
+  // Never resurrect a product the merchant deleted from the store.
+  const deleted = new Set(store.storeConfig?.deletedProductIds ?? []);
+  const fill: CustomProduct[] = [];
+  for (const candidate of templateProducts) {
+    if (existing.length + fill.length >= LIVE_STORE_PRODUCT_TARGET) break;
+    if (!candidate?.imageUrl) continue;
+    if (seenImages.has(candidate.imageUrl) || seenIds.has(candidate.id)) continue;
+    if (deleted.has(candidate.id)) continue;
+    seenImages.add(candidate.imageUrl);
+    seenIds.add(candidate.id);
+    fill.push(candidate);
+  }
+  if (fill.length === 0) return store;
+  // Union in the added products' categories so their filter pill exists
+  // (the live storefront filters products by p.category).
+  const categories = [...(store.storeConfig?.categories ?? [])];
+  for (const p of fill) {
+    if (p.category && !categories.includes(p.category)) categories.push(p.category);
+  }
+  return {
+    ...store,
+    storeConfig: {
+      ...store.storeConfig,
+      products: [...existing, ...fill],
+      categories,
+    },
+  };
 }
 
 /**
@@ -788,26 +942,35 @@ export async function submitTenantOrder(
   }
 }
 
-/** Update a tenant order's status. Falls back to localStorage on error. */
+/**
+ * Update a tenant order's status. Falls back to localStorage on error.
+ * Matches on the row uuid when the order carries one (every order loaded
+ * from Supabase does — see tenantOrderRowToCustomerOrder); the display id
+ * (ORD-XXXXXX) is only a fallback for local-only orders. Scoped to the
+ * store's subdomain as well, so a uuid can never touch another store's
+ * order even if it were somehow wrong.
+ */
 export async function updateTenantOrderStatus(
   subdomain: string,
-  displayId: string,
+  order: Pick<TenantCustomerOrder, 'id' | 'uuid'>,
   status: TenantCustomerOrder['status'],
 ): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) {
     const orders = readLocalTenantOrders(subdomain);
     writeLocalTenantOrders(
       subdomain,
-      orders.map((o) => (o.id === displayId ? { ...o, status } : o)),
+      orders.map((o) => (o.id === order.id ? { ...o, status } : o)),
     );
     return true;
   }
   try {
-    const { error } = await supabase
+    const query = supabase
       .from('tenant_orders')
       .update({ status })
-      .eq('display_id', displayId)
       .eq('tenant_subdomain', subdomain);
+    const { error } = order.uuid
+      ? await query.eq('id', order.uuid)
+      : await query.eq('display_id', order.id);
     if (error) throw error;
     return true;
   } catch (err) {
@@ -815,7 +978,7 @@ export async function updateTenantOrderStatus(
     const orders = readLocalTenantOrders(subdomain);
     writeLocalTenantOrders(
       subdomain,
-      orders.map((o) => (o.id === displayId ? { ...o, status } : o)),
+      orders.map((o) => (o.id === order.id ? { ...o, status } : o)),
     );
     return false;
   }

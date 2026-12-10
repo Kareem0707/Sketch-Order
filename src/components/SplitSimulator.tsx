@@ -180,7 +180,7 @@ export const SplitSimulator: React.FC = () => {
  </div>
 
  {/* Bottom Status */}
- <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-mono font-bold flex justify-between items-center text-[#0F0F0F] dark:text-slate-300 min-w-[320px]">
+ <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-mono font-bold flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-[#0F0F0F] dark:text-slate-300 min-w-0">
  <span>{t('simulator.036')}</span>
  <span>{t('simulator.037')}</span>
  </div>

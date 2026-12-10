@@ -18,6 +18,11 @@ interface SecretAdminGateModalProps {
 
 const STORAGE_ADMIN_AUTH = 'sketch_admin_authenticated';
 const STORAGE_ADMIN_EMAIL = 'sketch_admin_email';
+// Remembered-device expiry: a remembered admin session lasts 30 days,
+// then the gate comes back. Stored alongside the flag so a stale flag
+// can never grant access forever.
+const STORAGE_ADMIN_AUTH_EXPIRES = 'sketch_admin_auth_expires';
+const REMEMBER_DEVICE_DAYS = 30;
 
 export const AUTHORIZED_OWNER_EMAIL = 'kelshafie8743@gmail.com';
 
@@ -44,18 +49,44 @@ const GoogleGIcon = () => (
 
 export const isDeviceAdminAuthenticated = (): boolean => {
   try {
-    return localStorage.getItem(STORAGE_ADMIN_AUTH) === 'true';
+    if (localStorage.getItem(STORAGE_ADMIN_AUTH) !== 'true') return false;
+    // A remembered session expires after REMEMBER_DEVICE_DAYS. A flag
+    // written before expiry tracking existed has no timestamp, so it
+    // is treated as expired — the admin signs in once more and the new
+    // flag carries an expiry from then on.
+    const expiresRaw = localStorage.getItem(STORAGE_ADMIN_AUTH_EXPIRES);
+    const expiresAt = expiresRaw ? Number(expiresRaw) : NaN;
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+      localStorage.removeItem(STORAGE_ADMIN_AUTH);
+      localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
+      localStorage.removeItem(STORAGE_ADMIN_EMAIL);
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
 };
 
-export const setDeviceAdminAuthenticated = (auth: boolean): void => {
+export const setDeviceAdminAuthenticated = (auth: boolean, rememberDevice = true): void => {
   try {
     if (auth) {
-      localStorage.setItem(STORAGE_ADMIN_AUTH, 'true');
+      if (rememberDevice) {
+        localStorage.setItem(STORAGE_ADMIN_AUTH, 'true');
+        localStorage.setItem(
+          STORAGE_ADMIN_AUTH_EXPIRES,
+          String(Date.now() + REMEMBER_DEVICE_DAYS * 24 * 60 * 60 * 1000),
+        );
+      } else {
+        // Session-only sign-in: the current session proceeds via the
+        // modal's onSuccess callback, but nothing is persisted, so the
+        // gate comes back on the next visit.
+        localStorage.removeItem(STORAGE_ADMIN_AUTH);
+        localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
+      }
     } else {
       localStorage.removeItem(STORAGE_ADMIN_AUTH);
+      localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
       localStorage.removeItem(STORAGE_ADMIN_EMAIL);
     }
   } catch {}
@@ -111,7 +142,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
         playCashSound();
         setIsSuccess(true);
         setSuccessUser(`${profile.name} (${email})`);
-        setDeviceAdminAuthenticated(true);
+        // Honors the remember-device choice, like the password path:
+        // unchecked means this session only, no persisted flag.
+        setDeviceAdminAuthenticated(true, rememberDevice);
         localStorage.setItem(STORAGE_ADMIN_EMAIL, email);
 
         setTimeout(() => {
@@ -161,9 +194,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       setIsSuccess(true);
       setSuccessUser(t('gate.001'));
 
-      if (rememberDevice) {
-        setDeviceAdminAuthenticated(true);
-      }
+      // Session-only when rememberDevice is off: nothing is persisted
+      // and the gate returns on the next visit.
+      setDeviceAdminAuthenticated(true, rememberDevice);
 
       setTimeout(() => {
         onSuccess();
@@ -293,6 +326,16 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
 
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('gate.014')}{' '}<strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
                 </p>
+
+                <label className="flex items-center justify-center gap-2 cursor-pointer text-xs select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberDevice}
+                    onChange={(e) => setRememberDevice(e.target.checked)}
+                    className="w-4 h-4 accent-amber-500 rounded-md cursor-pointer"
+                  />
+                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
+                </label>
               </div>
             )}
 
