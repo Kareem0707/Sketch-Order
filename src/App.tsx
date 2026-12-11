@@ -19,7 +19,7 @@ import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
-import { setDockOverlayOpen } from './lib/dockOverlay';
+import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useLanguage } from './i18n';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
@@ -92,16 +92,12 @@ export const App: React.FC = () => {
   // Split dock (Worker F, 2026-12-10): while a fullscreen modal is open
   // the dock retracts so it never collides with checkout CTAs. The dock
   // counts open/close signals, so both modals can overlap safely.
-  // Cleanup balances the count if the page unmounts or navigates away
-  // while a modal is open, so the dock never stays retracted.
-  useEffect(() => {
-    setDockOverlayOpen(orderModalOpen);
-    return () => setDockOverlayOpen(false);
-  }, [orderModalOpen]);
-  useEffect(() => {
-    setDockOverlayOpen(isSecretGateOpen);
-    return () => setDockOverlayOpen(false);
-  }, [isSecretGateOpen]);
+  // useDockOverlaySignal (Worker 3, 2026-12-11) signals exactly once per
+  // transition and balances the count if the page unmounts or navigates
+  // away while a modal is open, so the dock never stays retracted — the
+  // old inline effect fired the close signal twice per close.
+  useDockOverlaySignal(orderModalOpen);
+  useDockOverlaySignal(isSecretGateOpen);
 
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
@@ -673,6 +669,10 @@ export const App: React.FC = () => {
           onOpenStudio={openFullStudio}
           onOpenStudioWithTemplate={openStudioWithTemplate}
           onOpenTemplates={openTemplatesShowcase}
+          isDarkMode={isDarkMode}
+          onOpenLiveStore={(tId) => {
+            openTenantLiveStore(tId);
+          }}
         />
 
         {/* Section: Core Guarantees & Features (3 Illustrations) */}

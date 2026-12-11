@@ -22,3 +22,31 @@ export function setDockOverlayOpen(open: boolean): void {
     // Ignore — the dock simply stays put if events can't dispatch.
   }
 }
+
+// React hook version of the signal (Worker 3, 2026-12-11).
+//
+// The old call-site pattern was
+//   useEffect(() => { setDockOverlayOpen(x); return () => setDockOverlayOpen(false); }, [x]);
+// which fires the close signal TWICE on every close (effect cleanup +
+// effect re-run with the new value), so with two overlays open the
+// dock's count dropped to 0 while one was still open and the dock
+// popped back over it. This hook signals exactly once per transition
+// (tracked with a ref) and still balances the count if the component
+// unmounts or navigates away while open.
+import { useEffect, useRef } from 'react';
+
+export function useDockOverlaySignal(open: boolean): void {
+  const signalledRef = useRef(false);
+  useEffect(() => {
+    if (signalledRef.current !== open) {
+      signalledRef.current = open;
+      setDockOverlayOpen(open);
+    }
+    return () => {
+      if (signalledRef.current) {
+        signalledRef.current = false;
+        setDockOverlayOpen(false);
+      }
+    };
+  }, [open]);
+}

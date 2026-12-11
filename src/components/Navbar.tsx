@@ -4,7 +4,6 @@ import {
   Menu,
   X,
   Grid,
-  ShieldCheck,
   Store,
   Sun,
   Moon,
@@ -20,7 +19,6 @@ import {
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick } from '../utils/soundEffects';
-import { isDeviceAdminAuthenticated, AUTHORIZED_OWNER_EMAIL } from './SecretAdminGateModal';
 import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
 import {
   ClientGoogleSignIn,
@@ -30,7 +28,7 @@ import {
 } from './ClientGoogleSignIn';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured } from '../lib/supabase';
 import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
@@ -52,28 +50,20 @@ interface MyStoreItem {
   brandName: string;
 }
 
-// The two accounts that own the platform: the Google gate account and
-// the Supabase admin-panel account (same list as PLATFORM_ADMIN_EMAILS
-// in ClientMerchantPortal.tsx).
-const ADMIN_EMAILS = [AUTHORIZED_OWNER_EMAIL.toLowerCase(), 'karimo07zsc@gmail.com'];
-const isAdminEmail = (email?: string | null): boolean =>
-  !!email && ADMIN_EMAILS.includes(email.trim().toLowerCase());
-
 /**
  * Account menu content — shared by the desktop avatar dropdown, the
  * mobile avatar dropdown and the mobile hamburger menu. Shows the
- * actually signed-in Google account (avatar + name + email), the admin
- * entry when signed in as admin, sign-out, and switch-account (which
- * goes through the real Google sign-in flow — never an invented
- * account). The panel/border around it is the caller's job.
+ * actually signed-in Google account (avatar + name + email), sign-out,
+ * and switch-account (which goes through the real Google sign-in flow
+ * — never an invented account). The panel/border around it is the
+ * caller's job. NOTE: deliberately no admin entry here — the admin
+ * panel is reachable only via the direct #secret-admin link.
  */
 const AccountMenuContent: React.FC<{
   profile: GoogleUserProfile;
-  isAdmin: boolean;
-  onOpenAdmin: () => void;
   onSignOut: () => void;
   onSwitchAccount: () => void;
-}> = ({ profile, isAdmin, onOpenAdmin, onSignOut, onSwitchAccount }) => {
+}> = ({ profile, onSignOut, onSwitchAccount }) => {
   const { t } = useLanguage();
   return (
     <div className="space-y-1.5">
@@ -95,19 +85,6 @@ const AccountMenuContent: React.FC<{
           <p className="text-[11px] font-bold opacity-60 truncate" dir="ltr">{profile.email}</p>
         </div>
       </div>
-
-      {isAdmin && (
-        <button
-          onClick={onOpenAdmin}
-          className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between gap-2 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>{t('nav.011')}</span>
-          </span>
-          <span className="text-[10px] bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full shrink-0">Admin</span>
-        </button>
-      )}
 
       <button
         onClick={onSwitchAccount}
@@ -134,72 +111,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenOrderModal,
   onOpenStudio: _onOpenStudio,
   onOpenTemplates,
-  onOpenOwnerAdmin,
+  onOpenOwnerAdmin: _onOpenOwnerAdmin,
   onOpenMerchantPortal,
   isDarkMode,
   onToggleDarkMode,
-  isAdminAuthenticated: propIsAdmin,
 }) => {
   const { t, lang, setLang } = useLanguage();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
-
-  // Listen for admin auth updates and storage events
-  useEffect(() => {
-    if (typeof propIsAdmin !== 'undefined') {
-      setIsAdminAuthenticated(propIsAdmin);
-    }
-  }, [propIsAdmin]);
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      setIsAdminAuthenticated(isDeviceAdminAuthenticated());
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
 
   // Signed-in client (Google, any account — no email restriction).
   const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
-
-  // Admin sign-in, checked live: the gate's device flag (set only
-  // after a verified Google sign-in as AUTHORIZED_OWNER_EMAIL or the
-  // master password, cleared on admin logout) OR a live admin identity
-  // right now — the admin Google account signed in as a client, or a
-  // live Supabase session for the admin panel. A regular visitor, or a
-  // client signed in with any other Google account, never sees the
-  // admin entry. (The gate still guards the panel itself when the
-  // entry is opened, so the badge is an entry point, not a bypass.)
-  const [supabaseAdminSession, setSupabaseAdminSession] = useState(false);
-  const isAdminSignedIn =
-    isAdminAuthenticated ||
-    supabaseAdminSession ||
-    isAdminEmail(clientProfile?.email);
-
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-    let cancelled = false;
-    const checkSession = async () => {
-      try {
-        const { data } = await client.auth.getSession();
-        if (!cancelled) setSupabaseAdminSession(isAdminEmail(data.session?.user?.email));
-      } catch {
-        if (!cancelled) setSupabaseAdminSession(false);
-      }
-    };
-    void checkSession();
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      setSupabaseAdminSession(isAdminEmail(session?.user?.email));
-    });
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   useEffect(() => {
     const refreshClient = () => setClientProfile(getStoredGoogleProfile());
@@ -370,13 +292,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     setClientProfile(null);
   };
 
-  const handleOpenAdminFromMenu = () => {
-    playClick();
-    setAccountMenuOpen(false);
-    setMobileMenuOpen(false);
-    onOpenOwnerAdmin();
-  };
-
   const handleNavClick = (id: string) => {
     playClick();
     setMobileMenuOpen(false);
@@ -397,7 +312,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Single-Row Clean Navigation Bar - Mobile First & Compact */}
-        <div className="flex items-center justify-between h-13 sm:h-15 gap-2">
+        <div className="flex items-center justify-between h-13 sm:h-15 gap-1.5 sm:gap-2">
           
           {/* 1. Official Brush Typography Logo */}
           <a
@@ -444,7 +359,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* 3. Action Buttons (Clean, Mobile-Optimized, No Overcrowding) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
             
             {/* Merchant Portal (Desktop/Tablet visible, inside drawer on mobile) */}
             <button
@@ -472,7 +387,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Client Google sign-in (any Google account) — desktop.
                 Signed out: the official Google button. Signed in: the
                 avatar alone — it opens the account menu (account
-                details + admin entry + switch account + sign-out). */}
+                details + switch account + sign-out). No admin entry
+                here: the admin panel is reachable only via the direct
+                #secret-admin link. */}
             <div className="hidden md:block relative" ref={accountMenuRef}>
               <ClientGoogleSignIn
                 avatarOnly
@@ -493,8 +410,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <AccountMenuContent
                       profile={clientProfile}
-                      isAdmin={isAdminSignedIn}
-                      onOpenAdmin={handleOpenAdminFromMenu}
                       onSignOut={handleAccountSignOut}
                       onSwitchAccount={handleSwitchAccount}
                     />
@@ -622,33 +537,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Owner Admin badge: ONLY visible when actually signed in
-                as admin (gate device flag, live admin Google account,
-                or live admin Supabase session — see isAdminSignedIn).
-                Opens #secret-admin via onOpenOwnerAdmin (the gate
-                still guards the panel itself). */}
-            {isAdminSignedIn && (
-              <button
-                onClick={() => {
-                  playClick();
-                  onOpenOwnerAdmin();
-                }}
-                className={`relative p-1.5 sm:p-2 sm:px-3 border-2 sketch-border-circle flex items-center justify-center gap-1.5 transition-all animate-in fade-in zoom-in-90 ${
-                  isDarkMode
-                    ? 'border-amber-500/80 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25'
-                    : 'border-amber-600 bg-amber-50 text-amber-700 hover:bg-amber-100 sketch-shadow-sm'
-                }`}
-                title={t('nav.010')}
-                aria-label={t('nav.011')}
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="hidden sm:inline text-[11px] font-black">Admin</span>
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-slate-900"></span>
-              </button>
-            )}
-
-            {/* Language switcher — globe + dropdown (same pattern as مواقعي) */}
-            <div className="relative" ref={langMenuRef}>
+            {/* Language switcher — globe + dropdown (same pattern as مواقعي).
+                Top bar from md up; below md it lives in the hamburger menu. */}
+            <div className="relative hidden md:block" ref={langMenuRef}>
               <button
                 onClick={() => {
                   playClick();
@@ -702,13 +593,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            {/* Sketch-Styled Theme Toggle Button */}
+            {/* Sketch-Styled Theme Toggle Button — top bar from md up;
+                below md it lives in the hamburger menu (same toggle). */}
             <button
               onClick={() => {
                 playClick();
                 onToggleDarkMode();
               }}
-              className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center transition-all hover:rotate-12 ${
+              className={`p-2 border-2 sketch-border-circle sketch-shadow-sm hidden md:flex items-center justify-center transition-all hover:rotate-12 ${
                 isDarkMode
                   ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
                   : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
@@ -725,18 +617,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 playClick();
                 onOpenOrderModal();
               }}
-              className="btn-sketch btn-sketch-primary text-xs sm:text-sm py-1.5 px-3 sm:px-4 whitespace-nowrap -rotate-1 active:scale-95"
+              className="btn-sketch btn-sketch-primary text-xs sm:text-sm py-1.5 px-3 sm:px-4 max-sm:px-2.5! whitespace-nowrap -rotate-1 active:scale-95"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span>{t('nav.032')}</span>
             </button>
 
             {/* Signed-in Google avatar (mobile top bar). Avatar alone —
-                tap opens the account menu (account details + admin
-                entry + switch account + sign-out). When signed out
-                there is no avatar; sign-in lives in the hamburger
-                menu. Avatar-only (28px) so the bar still fits at
-                390px. */}
+                tap opens the account menu (account details + switch
+                account + sign-out). When signed out there is no
+                avatar; sign-in lives in the hamburger menu.
+                Avatar-only (28px) so the bar still fits at 390px. */}
             {clientProfile && (
               <div className="md:hidden relative shrink-0" ref={mobileAccountMenuRef}>
                 <ClientGoogleSignIn
@@ -758,8 +649,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <AccountMenuContent
                         profile={clientProfile}
-                        isAdmin={isAdminSignedIn}
-                        onOpenAdmin={handleOpenAdminFromMenu}
                         onSignOut={handleAccountSignOut}
                         onSwitchAccount={handleSwitchAccount}
                       />
@@ -798,8 +687,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="py-1.5">
                   <AccountMenuContent
                     profile={clientProfile}
-                    isAdmin={isAdminSignedIn}
-                    onOpenAdmin={handleOpenAdminFromMenu}
                     onSignOut={handleAccountSignOut}
                     onSwitchAccount={handleSwitchAccount}
                   />
@@ -924,25 +811,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">{t('nav.038')}</span>
             </button>
 
-            {isAdminSignedIn && (
-              <button
-                onClick={() => {
-                  playClick();
-                  setMobileMenuOpen(false);
-                  onOpenOwnerAdmin();
-                }}
-                className="w-full text-right p-2.5 text-xs font-black bg-amber-500/15 text-amber-400 border border-amber-500/40 rounded-xl flex items-center justify-between"
-              >
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-amber-400" />
-                  <span>{t('nav.039')}</span>
-                </span>
-                <span className="text-[10px] bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">
-                  Admin
-                </span>
-              </button>
-            )}
-
             <div className="pt-2 border-t border-zinc-700/30 space-y-1">
               <button
                 onClick={() => {
@@ -959,6 +827,33 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>{isDarkMode ? t('nav.024') : t('nav.025')}</span>
                 </span>
               </button>
+              {/* Language — the globe lives in the top bar from md up;
+                  below md the switcher lives here instead. */}
+              <div className="w-full text-right p-2">
+                <p className="text-[11px] font-black opacity-60 pb-1.5 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5" />
+                  {t('nav.049')}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => {
+                        playClick();
+                        setLang(l.code);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-colors ${
+                        l.code === lang
+                          ? 'bg-[#D9722B] text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      {l.nativeName}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 onClick={() => handleNavClick('core-features')}
                 className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg"

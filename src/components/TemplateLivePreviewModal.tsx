@@ -19,6 +19,7 @@ import { templateDisplayName } from './studioData';
 import { MkIPhone, TemplateLiveStorefront, templateCardTheme } from './templateCardComposition';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { useLanguage } from '../i18n';
+import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
 
 interface TemplateLivePreviewModalProps {
@@ -43,18 +44,25 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = templateCardTheme(template);
 
-  // Esc closes; lock the page scroll underneath; focus the close button.
+  // Esc closes; focus the close button. Page-scroll locking goes
+  // through the shared reference-counted hook (Worker 3, 2026-12-11):
+  // the modal previously set document.body.style.overflow directly,
+  // which does NOT compose with the counted lock every other modal
+  // uses — if the two overlapped and the preview closed first, the
+  // counted unlock restored the 'hidden' the preview had left behind
+  // and the page stayed unscrollable with no modal open. The hook also
+  // locks <html>, which the direct lock never did, so on iOS Safari
+  // the page behind the preview can no longer scroll.
+  // The modal is mounted ONLY while open, so the lock is always active.
+  useBodyScrollLock(true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
     };
   }, [onClose]);
 

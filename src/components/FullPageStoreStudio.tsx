@@ -3435,9 +3435,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // available viewport height (typically ~0.75 on a laptop), and that
   // downscale is what made the preview pixelated: the browser
   // rasterizes the 390px subtree at the scaled size, so every glyph
-  // and image went soft. The preview images themselves were never the
-  // problem — they load the full `imageUrl` (Unsplash `?w=600`, ~3x
-  // the ~180px card width, ~1.5x the 390px hero), no thumbnails.
+  // and image went soft. That is not the whole story for images, though:
+  // `?w=600` is NOT ~1.5x the hero — on a DPR-3 phone the ~317 CSS px
+  // hero is ~951 device px, so a 600px source is upscaled ~1.6x (worse
+  // with the Ken Burns 1.08x zoom), and a pale low-contrast photo reads
+  // washed-out in the 16/7 strip whatever its resolution. Hero images
+  // that need to read on phones should be served wider (Sitra's is now
+  // w=1200) and carry subject matter across the full frame height.
   // A 1:1 phone is 844px tall, so on a short viewport it is taller
   // than the screen: that is handled by layout, not by shrinking —
   // the preview column is sticky with its own scroll (see below), the

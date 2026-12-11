@@ -30,8 +30,10 @@
 // templates, and جديد for the most recently added ones. "New" is the 22
 // ids from the two 2026-12-10 pushes (Batch 14 + the 14-template push) —
 // the only recency signal in the data; ids that no longer exist (dedup)
-// simply never match. No Pro pill is rendered: no template carries Pro
-// data, and inventing one would be fake.
+// simply never match. The set itself lives in templateCardComposition.tsx
+// (NEW_TEMPLATE_IDS, next to the shared TemplateMarketplaceCard). No Pro
+// pill is rendered: no template carries Pro data, and inventing one would
+// be fake.
 //
 // "الأكثر استخداماً" — no usage telemetry exists anywhere in the codebase
 // (no order counts per template are read client-side), so the pill is a
@@ -46,9 +48,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
-  ArrowUpLeft,
   Heart,
   Moon,
   Rocket,
@@ -58,26 +58,16 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { TEMPLATE_NICHES_MAP, templateDisplayName, type StudioTemplateMeta } from './studioData';
+import { TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
 import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './storeCategories';
-import { TemplateDesktopStage, TemplateMobileStage, templateCardTheme } from './templateCardComposition';
+import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard, templateCardTheme } from './templateCardComposition';
 import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
 import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
-import { setDockOverlayOpen } from '../lib/dockOverlay';
+import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
-
-// The 22 most recently added templates (2026-12-10): Batch 14
-// (Athar, Diya, Madar, Nawah, Port, Meter, Safo, Rashfa) + the
-// 14-template push (Mihwar, Nasaq, Kadr, Sabk, Fariq, Riwaq, Sarh, Nada,
-// Hal, Naseej, Chroma, Ard, Numo, VoltLab). See the tier note above.
-const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
-  'athar', 'diya', 'madar', 'nawah', 'port', 'meter', 'safo', 'rashfa',
-  'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh', 'nada',
-  'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
-]);
 
 interface TemplatesShowcasePageProps {
   onBackToHome: () => void;
@@ -118,16 +108,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // Split dock (Worker F, 2026-12-10): while the live preview modal or
   // the mobile search sheet is open the dock retracts so it never
   // collides with their CTAs (the dock counts open/close signals).
-  // Cleanup balances the count if the page unmounts or navigates away
-  // while one is open, so the dock never stays retracted.
-  useEffect(() => {
-    setDockOverlayOpen(previewTemplate != null);
-    return () => setDockOverlayOpen(false);
-  }, [previewTemplate]);
-  useEffect(() => {
-    setDockOverlayOpen(searchSheetOpen);
-    return () => setDockOverlayOpen(false);
-  }, [searchSheetOpen]);
+  // The signal hook fires exactly once per transition and balances the
+  // count if the page unmounts or navigates away while one is open, so
+  // the dock never stays retracted.
+  useDockOverlaySignal(previewTemplate != null);
+  useDockOverlaySignal(searchSheetOpen);
   // Item 8 — liked ids live in localStorage ('sketch-favorites') via the
   // shared hook, so likes survive reloads and match the hearts on the
   // home grid.
@@ -169,26 +154,6 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleMode]);
-
-  // Worker D 2026-12-10 — cursor tilt on template cards (desktop only).
-  // The pointer position over a card writes --rx / --ry (max ±2deg); the
-  // .fx-tilt-card rule turns them into a small rotateX/rotateY, so the
-  // card follows the cursor like a physical card being held. Touch
-  // pointers and prefers-reduced-motion are ignored — the card stays flat.
-  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const el = e.currentTarget;
-    const r = el.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--ry', `${(px * 4).toFixed(2)}deg`);
-    el.style.setProperty('--rx', `${(-py * 4).toFixed(2)}deg`);
-  };
-  const handleCardPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.style.setProperty('--rx', '0deg');
-    e.currentTarget.style.setProperty('--ry', '0deg');
-  };
 
   // Category filter built from the 20 store niches (Task 5): every template
   // resolves to exactly one niche via storeNicheForTemplate() (legacy niche
@@ -620,128 +585,20 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             )
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-              {filteredTemplates.map((tmpl, idx) => {
-                const isLiked = isFavorite(tmpl.id);
-                const theme = templateCardTheme(tmpl);
-                const isNew = NEW_TEMPLATE_IDS.has(tmpl.id);
-                const niche = nicheOf(tmpl);
-                return (
-                  <article
-                    key={tmpl.id}
-                    onPointerMove={handleCardPointerMove}
-                    onPointerLeave={handleCardPointerLeave}
-                    className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-[1.5px] hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
-                    style={{ animationDelay: `${Math.min(idx, 12) * 60}ms` }}
-                  >
-                    {/* Locked 16:10 preview stage. */}
-                    <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
-                      {previewMode === 'desktop' ? (
-                        <TemplateDesktopStage template={tmpl} />
-                      ) : (
-                        <TemplateMobileStage template={tmpl} />
-                      )}
-                      {/* Hover action capsule (fine pointers only — touch
-                          gets the always-visible thumb row below). */}
-                      <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
-                        <div className="marketplace-liquid-glass flex items-center gap-1.5 rounded-full p-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openPreview(tmpl)}
-                            className="fx-btn flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-black whitespace-nowrap text-[#141517] transition-colors hover:bg-black/5"
-                          >
-                            <ArrowUpLeft className="h-3.5 w-3.5" />
-                            <span>
-                              {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => useTemplate(tmpl)}
-                            className="fx-btn flex items-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2 text-[11px] font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C]"
-                          >
-                            <span>{t('gallery.useTemplate')}</span>
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Metadata footer — strictly below the stage, never
-                        overlaid on the artwork. */}
-                    <div className="flex flex-col gap-1 px-1 pt-3.5">
-                      <h3 className="truncate text-[15px] leading-snug font-black" dir="auto">
-                        {tmpl.name} — {templateDisplayName(tmpl.nameEn)}
-                      </h3>
-                      <p className="truncate text-xs font-bold" style={{ color: 'var(--mk-muted)' }}>
-                        {t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
-                      </p>
-                      <div className="flex items-center gap-2 pt-1.5">
-                        <div className="ms-auto flex items-center gap-2">
-                          {isNew ? (
-                            <span className="rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#C2410C] dark:text-[#FDBA74]">
-                              🔥 {t('gallery.tierNew')}
-                            </span>
-                          ) : (
-                            <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#0B7A55] dark:text-[#6EE7B7]">
-                              {t('gallery.tierFree')}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              playClick();
-                              toggleFavorite(tmpl.id);
-                            }}
-                            aria-pressed={isLiked}
-                            aria-label={t('showcase.004')}
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-transform hover:scale-110 active:scale-95 ${
-                              isDarkMode
-                                ? 'border-[#2A2A2A] bg-[#262626]'
-                                : 'border-[var(--mk-hairline)] bg-white'
-                            }`}
-                          >
-                            <Heart
-                              key={isLiked ? 'liked' : 'unliked'}
-                              className={`h-4 w-4 ${
-                                isLiked
-                                  ? 'mk-heart-pop fill-[#F97316] text-[#F97316]'
-                                  : 'text-slate-400'
-                              }`}
-                            />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Zone 6 — always-visible thumb-action row (touch). */}
-                      <div className="mk-thumb-actions grid grid-cols-2 gap-2 pt-2 lg:hidden">
-                        <button
-                          type="button"
-                          onClick={() => openPreview(tmpl)}
-                          className={`fx-btn flex items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-black active:scale-95 ${
-                            isDarkMode
-                              ? 'border-[#2A2A2A] bg-[#262626] text-white'
-                              : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
-                          }`}
-                        >
-                          <ArrowUpLeft className="h-4 w-4 text-[#F97316]" />
-                          <span>
-                            {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => useTemplate(tmpl)}
-                          className="fx-btn flex items-center justify-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2.5 text-xs font-black text-white active:scale-95"
-                        >
-                          <span>{t('gallery.useTemplate')}</span>
-                          <ArrowLeft className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {filteredTemplates.map((tmpl, idx) => (
+                <TemplateMarketplaceCard
+                  key={tmpl.id}
+                  template={tmpl}
+                  previewMode={previewMode}
+                  isFavorite={isFavorite(tmpl.id)}
+                  isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}
+                  isDarkMode={isDarkMode}
+                  animationDelayMs={Math.min(idx, 12) * 60}
+                  onPreview={openPreview}
+                  onUseTemplate={useTemplate}
+                  onToggleFavorite={toggleFavorite}
+                />
+              ))}
             </div>
           )}
         </section>

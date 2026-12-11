@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Hammer,
   Grid,
@@ -8,14 +8,16 @@ import {
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
-import { TemplateCardComposition } from './templateCardComposition';
+import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard } from './templateCardComposition';
+import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
+import type { StudioTemplateMeta } from './studioData';
 import { playClick } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
+import { setDockOverlayOpen } from '../lib/dockOverlay';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
-import { tplName } from '../i18n/templateText';
 
 interface HeroSectionProps {
   onOpenOrderModal: () => void;
@@ -23,6 +25,8 @@ interface HeroSectionProps {
   onOpenStudio: () => void;
   onOpenStudioWithTemplate: (templateId: TemplateId) => void;
   onOpenTemplates: () => void;
+  isDarkMode: boolean;
+  onOpenLiveStore: (templateId: TemplateId) => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
@@ -31,9 +35,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onOpenStudio,
   onOpenStudioWithTemplate,
   onOpenTemplates,
+  isDarkMode,
+  onOpenLiveStore,
 }) => {
   const { t } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
+
+  // Live preview modal (same one the gallery opens from a card's preview
+  // button). While it is open the dock retracts so it never collides
+  // with the modal's CTAs — same pattern as TemplatesShowcasePage.
+  const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
+  useEffect(() => {
+    setDockOverlayOpen(previewTemplate != null);
+    return () => setDockOverlayOpen(false);
+  }, [previewTemplate]);
 
   // Home grid: the first 6 templates only. The full catalogue lives on
   // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
@@ -135,13 +150,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         ) : null}
 
         {/* ======================================================== */}
-        {/* 3b. TEMPLATES GRID: angled collage cards (tilted desktop +
-            overlapping phone mockup), 1 per row on mobile */}
-        {/* Each card: the same dual-device collage as the templates page
-            + ONE small caption line underneath (template name only).
-            Clicking opens the Studio WITH that template loaded. */}
+        {/* 3b. TEMPLATES GRID: the SAME TemplateMarketplaceCard the
+            #/templates gallery renders (locked 16:10 stage, dual
+            iPhone frames in mobile mode, full footer + action rows),
+            so a home card and a gallery card of the same template are
+            visually identical. Home pins previewMode="mobile" — it has
+            no mode switcher, and mobile is the mode Kareem compared in
+            his screenshots (and the phone-first audience's view).
+            "استخدام القالب" opens the Studio WITH that template
+            loaded; the preview button opens the live preview modal,
+            exactly like the gallery. */}
         {/* ======================================================== */}
-        <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 sketch-shadow">
+        {/* The panel bleeds -mx-4 sm:-mx-5 (exactly its own p-4 sm:p-5)
+            so a home card is exactly as wide as a #/templates gallery
+            card at every width. Without the bleed the home card is
+            32–40px narrower and the checkout sheet's CTA + payment pills
+            fall below the locked 16:10 stage edge at 390px (measured
+            2026-12-11: home card 320px, CTA slack -9, pills -24/-28;
+            gallery card 358px, CTA +24, pills +5/+8). */}
+        <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
           <div className="flex items-center justify-between border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex items-center gap-2">
               <Grid className="w-4 h-4 text-[#D9722B]" />
@@ -151,35 +178,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
             {visibleTemplates.map((template) => (
-              <button
+              <TemplateMarketplaceCard
                 key={template.id}
-                onClick={() => {
+                template={template}
+                previewMode="mobile"
+                isFavorite={isFavorite(template.id)}
+                isNew={NEW_TEMPLATE_IDS.has(template.id)}
+                isDarkMode={isDarkMode}
+                onPreview={(tmpl) => {
                   playClick();
-                  onOpenStudioWithTemplate(template.id);
+                  setPreviewTemplate(tmpl);
                 }}
-                className="group text-right rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] hover:border-[#D9722B] bg-neutral-50 dark:bg-[#1C1C1C]/60 overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5 hover:shadow-[-4px_4px_0px_#0F0F0F] dark:hover:shadow-[-4px_4px_0px_#262626]"
-              >
-                {/* Angled collage (desktop + phone mockup), same as the templates page.
-                    No onPreviewClick here: the wrapping button already opens the
-                    Studio, so the collage click bubbles to it exactly once. */}
-                {/* Item 2 — solid black border + hard offset shadow on hover
-                    instead of the faint generic /15 border. */}
-                <TemplateCardComposition
-                  template={template}
-                  isFavorite={isFavorite(template.id)}
-                  onToggleFavorite={(id) => {
-                    playClick();
-                    toggleFavorite(id);
-                  }}
-                />
-                <div className="px-2.5 sm:px-3 py-2 flex items-center min-w-0">
-                  <span className="text-[11px] sm:text-xs font-black font-heading text-zinc-900 dark:text-white truncate min-w-0 flex-1 text-right group-hover:text-[#D9722B] transition-colors">
-                    {tplName(template, t)}
-                  </span>
-                </div>
-              </button>
+                onUseTemplate={(tmpl) => {
+                  playClick();
+                  onOpenStudioWithTemplate(tmpl.id);
+                }}
+                onToggleFavorite={toggleFavorite}
+              />
             ))}
           </div>
 
@@ -229,6 +246,24 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
       </div>
 
+      {/* Live preview modal — the same one the gallery opens from a
+          card's preview button (mounted only when opened). */}
+      {previewTemplate && (
+        <TemplateLivePreviewModal
+          template={previewTemplate}
+          initialMode="mobile"
+          isDarkMode={isDarkMode}
+          onClose={() => setPreviewTemplate(null)}
+          onUseTemplate={(id) => {
+            setPreviewTemplate(null);
+            onOpenStudioWithTemplate(id as TemplateId);
+          }}
+          onOpenLiveStore={(id) => {
+            setPreviewTemplate(null);
+            onOpenLiveStore(id as TemplateId);
+          }}
+        />
+      )}
     </section>
   );
 };

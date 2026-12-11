@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
-import { setDockOverlayOpen } from '../lib/dockOverlay';
+import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 
 interface CoreFeaturesSectionProps {
@@ -38,12 +38,10 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   useBodyScrollLock(!!selectedImageModal);
 
   // Split dock: while the image-enlargement modal is open the dock
-  // retracts so it never covers the modal. Cleanup balances the count
-  // if the page unmounts while the modal is open.
-  useEffect(() => {
-    setDockOverlayOpen(selectedImageModal != null);
-    return () => setDockOverlayOpen(false);
-  }, [selectedImageModal]);
+  // retracts so it never covers the modal. The signal hook fires exactly
+  // once per transition and balances the count if the page unmounts
+  // while the modal is open.
+  useDockOverlaySignal(selectedImageModal != null);
 
   // Esc closes the image-enlargement modal.
   useEffect(() => {

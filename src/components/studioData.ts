@@ -407,7 +407,16 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'أزياء محتشمة أنيقة — عبايات وفساتين واسعة وحجاب بألوان هادية وخامات مريحة، بأسعار تبدأ من 450 ج.م.',
     tag: 'محتشم',
-    previewImage: U('photo-1490481651871-ab68de25d43d'),
+    // Hero photo (2026-12-11, Worker 1 fix-batch): was the white-garments-
+    // on-white-wall rail photo (photo-1490481651871, ?w=600) — in the 16/7
+    // phone hero it rendered as a pale, empty, washed-out block (its
+    // subject sits low, so the visible band is near-blank wall) and 600px
+    // is soft on a DPR-3 phone (~951 device px + Ken Burns 1.08x zoom).
+    // Replacement is a VERIFIED (HEAD 200 + viewed 2026-12-11) folded-
+    // fabric still life: saturated solid colours, no people, no text or
+    // logos — every horizontal band of it is full of colour, so any crop
+    // band reads clearly. Served at w=1200 for DPR-3 (256 KB).
+    previewImage: 'https://images.unsplash.com/photo-1640746942093-cec8e647596d?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Amiri', 'Tajawal', serif",
     layout: 'easyOrders',
     eo: {

@@ -30,6 +30,8 @@
 
 import React from 'react';
 import {
+  ArrowLeft,
+  ArrowUpLeft,
   ArrowUpRight,
   BatteryFull,
   ChevronDown,
@@ -52,14 +54,18 @@ import type { StudioTemplateMeta, StoreLayout } from './studioData';
 import {
   DEFAULT_CATEGORIES_MAP,
   DEFAULT_PRODUCTS_MAP,
+  TEMPLATE_NICHES_MAP,
   buildFallbackProducts,
   layoutFamilyForPreset,
   resolveStoreLayout,
   storeLayoutFor,
   templateDisplayName,
 } from './studioData';
+import { storeNicheForTemplate } from './storeCategories';
+import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
+import { playClick } from '../utils/soundEffects';
 
 // ---------------------------------------------------------------------------
 // Colour helpers
@@ -1587,5 +1593,200 @@ export const TemplateLiveStorefront: React.FC<{
     >
       <MiniStorefront theme={theme} compact={compact} t={t} />
     </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// SHARED MARKETPLACE CARD (Worker 2, home-strip unification, 2026-12-11).
+//
+// The gallery card, extracted verbatim from TemplatesShowcasePage so the
+// home strip ("قوالب المتاجر الحية") and the #/templates gallery render
+// the SAME card from the SAME component — one source of truth, no copied
+// markup to drift apart again. Previously the home strip used the older
+// TemplateCardComposition angled collage (tilted desktop frame + one
+// overlapping phone, name-only caption, whole card a <button>), while the
+// gallery used the locked 16:10 stage + dual MkIPhone frames + full
+// footer + action rows — the mismatch Kareem's 2026-12-11 iPhone
+// screenshots caught. Both call sites now render this component; the
+// only per-site differences are the props: the gallery passes its live
+// previewMode + stagger delay, the home strip pins previewMode="mobile"
+// (it has no mode switcher; mobile is the mode Kareem compared, and the
+// phone-first audience's view) and no stagger.
+// ---------------------------------------------------------------------------
+
+// The 22 most recently added templates (2026-12-10): Batch 14
+// (Athar, Diya, Madar, Nawah, Port, Meter, Safo, Rashfa) + the
+// 14-template push (Mihwar, Nasaq, Kadr, Sabk, Fariq, Riwaq, Sarh, Nada,
+// Hal, Naseej, Chroma, Ard, Numo, VoltLab). See the tier note in
+// TemplatesShowcasePage: no tier/isPro field exists in StudioTemplateMeta,
+// so the pill is مجاني for all templates and جديد for these ids.
+export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'athar', 'diya', 'madar', 'nawah', 'port', 'meter', 'safo', 'rashfa',
+  'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh', 'nada',
+  'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
+]);
+
+export interface TemplateMarketplaceCardProps {
+  template: StudioTemplateMeta;
+  previewMode: PreviewMode;
+  isFavorite: boolean;
+  isNew: boolean;
+  isDarkMode: boolean;
+  /** Stagger for the site-reveal entrance (gallery only). */
+  animationDelayMs?: number;
+  onPreview: (template: StudioTemplateMeta) => void;
+  onUseTemplate: (template: StudioTemplateMeta) => void;
+  onToggleFavorite: (id: string) => void;
+}
+
+export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = ({
+  template,
+  previewMode,
+  isFavorite,
+  isNew,
+  isDarkMode,
+  animationDelayMs,
+  onPreview,
+  onUseTemplate,
+  onToggleFavorite,
+}) => {
+  const { t } = useLanguage();
+  const theme = templateCardTheme(template);
+  const niche = storeNicheForTemplate(TEMPLATE_NICHES_MAP[template.id], template.category, template.id);
+
+  // Cursor tilt on template cards (desktop only). The pointer position
+  // over a card writes --rx / --ry (max ±2deg); the .fx-tilt-card rule
+  // turns them into a small rotateX/rotateY, so the card follows the
+  // cursor like a physical card being held. Touch pointers and
+  // prefers-reduced-motion are ignored — the card stays flat.
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--ry', `${(px * 4).toFixed(2)}deg`);
+    el.style.setProperty('--rx', `${(-py * 4).toFixed(2)}deg`);
+  };
+  const handleCardPointerLeave = (e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.setProperty('--rx', '0deg');
+    e.currentTarget.style.setProperty('--ry', '0deg');
+  };
+
+  return (
+    <article
+      onPointerMove={handleCardPointerMove}
+      onPointerLeave={handleCardPointerLeave}
+      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-[1.5px] hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+      style={animationDelayMs !== undefined ? { animationDelay: `${animationDelayMs}ms` } : undefined}
+    >
+      {/* Locked 16:10 preview stage. */}
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
+        {previewMode === 'desktop' ? (
+          <TemplateDesktopStage template={template} />
+        ) : (
+          <TemplateMobileStage template={template} />
+        )}
+        {/* Hover action capsule (fine pointers only — touch
+            gets the always-visible thumb row below). */}
+        <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
+          <div className="marketplace-liquid-glass flex items-center gap-1.5 rounded-full p-1.5">
+            <button
+              type="button"
+              onClick={() => onPreview(template)}
+              className="fx-btn flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-black whitespace-nowrap text-[#141517] transition-colors hover:bg-black/5"
+            >
+              <ArrowUpLeft className="h-3.5 w-3.5" />
+              <span>
+                {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUseTemplate(template)}
+              className="fx-btn flex items-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2 text-[11px] font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C]"
+            >
+              <span>{t('gallery.useTemplate')}</span>
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Metadata footer — strictly below the stage, never
+          overlaid on the artwork. */}
+      <div className="flex flex-col gap-1 px-1 pt-3.5">
+        <h3 className="truncate text-[15px] leading-snug font-black" dir="auto">
+          {template.name} — {templateDisplayName(template.nameEn)}
+        </h3>
+        <p className="truncate text-xs font-bold" style={{ color: 'var(--mk-muted)' }}>
+          {t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
+        </p>
+        <div className="flex items-center gap-2 pt-1.5">
+          <div className="ms-auto flex items-center gap-2">
+            {isNew ? (
+              <span className="rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#C2410C] dark:text-[#FDBA74]">
+                🔥 {t('gallery.tierNew')}
+              </span>
+            ) : (
+              <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-black whitespace-nowrap text-[#0B7A55] dark:text-[#6EE7B7]">
+                {t('gallery.tierFree')}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                playClick();
+                onToggleFavorite(template.id);
+              }}
+              aria-pressed={isFavorite}
+              aria-label={t('showcase.004')}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-transform hover:scale-110 active:scale-95 ${
+                isDarkMode
+                  ? 'border-[#2A2A2A] bg-[#262626]'
+                  : 'border-[var(--mk-hairline)] bg-white'
+              }`}
+            >
+              <Heart
+                key={isFavorite ? 'liked' : 'unliked'}
+                className={`h-4 w-4 ${
+                  isFavorite
+                    ? 'mk-heart-pop fill-[#F97316] text-[#F97316]'
+                    : 'text-slate-400'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Zone 6 — always-visible thumb-action row (touch). */}
+        <div className="mk-thumb-actions grid grid-cols-2 gap-2 pt-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => onPreview(template)}
+            className={`fx-btn flex items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-black active:scale-95 ${
+              isDarkMode
+                ? 'border-[#2A2A2A] bg-[#262626] text-white'
+                : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
+            }`}
+          >
+            <ArrowUpLeft className="h-4 w-4 text-[#F97316]" />
+            <span>
+              {previewMode === 'desktop' ? t('gallery.livePreview') : t('gallery.mobilePreview')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onUseTemplate(template)}
+            className="fx-btn flex items-center justify-center gap-1.5 rounded-full bg-[#F97316] px-3 py-2.5 text-xs font-black text-white active:scale-95"
+          >
+            <span>{t('gallery.useTemplate')}</span>
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 };
