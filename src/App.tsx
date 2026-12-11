@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
+import { PageScrollBar } from './components/ScrollBar';
 import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
 import { OwnerAdminPage } from './components/OwnerAdminPage';
@@ -468,6 +469,11 @@ export const App: React.FC = () => {
           onSelectTab={handleSelectBottomTab}
         />
 
+        {/* Page scrollbar (right-edge progress thumb). Mounted once per
+            view branch — App has no single wrapper; branches are
+            exclusive, so exactly one instance is ever in the DOM. */}
+        <PageScrollBar />
+
         {/* Order modal must be mounted in this branch too: without it the
         "Order this template now" buttons only set state and nothing opens. */}
         <OrderModal
@@ -513,6 +519,9 @@ export const App: React.FC = () => {
           initialStoreConfig={activeCustomStore}
           initialPlan={selectedPlan}
         />
+
+        {/* Page scrollbar (right-edge progress thumb). */}
+        <PageScrollBar />
       </div>
     );
   }
@@ -582,14 +591,18 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'owner_admin') {
     return (
-      <OwnerAdminPage
-        onBackToHome={handleBackToHome}
-        onLogoutAdmin={handleLogoutAdmin}
-        onOpenStoreLive={(sub) => openTenantLiveStore(sub)}
-        onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={toggleDarkMode}
-      />
+      <>
+        <OwnerAdminPage
+          onBackToHome={handleBackToHome}
+          onLogoutAdmin={handleLogoutAdmin}
+          onOpenStoreLive={(sub) => openTenantLiveStore(sub)}
+          onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={toggleDarkMode}
+        />
+        {/* Page scrollbar (right-edge progress thumb). */}
+        <PageScrollBar />
+      </>
     );
   }
 
@@ -598,13 +611,17 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'merchant_portal') {
     return (
-      <ClientMerchantPortal
-        onBackToHome={handleBackToHome}
-        onOpenLiveStore={(sub) => openTenantLiveStore(sub)}
-        initialSubdomain={activeTenantSubdomain}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={toggleDarkMode}
-      />
+      <>
+        <ClientMerchantPortal
+          onBackToHome={handleBackToHome}
+          onOpenLiveStore={(sub) => openTenantLiveStore(sub)}
+          initialSubdomain={activeTenantSubdomain}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={toggleDarkMode}
+        />
+        {/* Page scrollbar (right-edge progress thumb). */}
+        <PageScrollBar />
+      </>
     );
   }
 
@@ -613,11 +630,15 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'tenant_live_store') {
     return (
-      <TenantLiveStore
-        subdomain={activeTenantSubdomain}
-        onBackToMerchantPortal={() => openMerchantPortal(activeTenantSubdomain)}
-        onBackToHome={handleBackToHome}
-      />
+      <>
+        <TenantLiveStore
+          subdomain={activeTenantSubdomain}
+          onBackToMerchantPortal={() => openMerchantPortal(activeTenantSubdomain)}
+          onBackToHome={handleBackToHome}
+        />
+        {/* Page scrollbar (right-edge progress thumb). */}
+        <PageScrollBar />
+      </>
     );
   }
 
@@ -837,6 +858,9 @@ export const App: React.FC = () => {
           replaces the old dark pill dock that used to render inside
           HeroSection. */}
       <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
+
+      {/* Page scrollbar (right-edge progress thumb). */}
+      <PageScrollBar />
     </div>
   );
 };

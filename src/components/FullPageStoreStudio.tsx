@@ -253,7 +253,8 @@ import {
 } from './studioColorSchemes';
 import { axisBase, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
-import { contrastTextOn } from './templateCardComposition';
+import { contrastTextOn, templateCardTheme } from './templateCardComposition';
+import { RealisticIPhone13Frame } from './RealisticIPhone13Frame';
 import { playCashSound, playCheckmark, playClick, playPaperFlip, playButtonPop, setSoundEnabled } from '../utils/soundEffects';
 import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
@@ -2492,7 +2493,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
           'trust' / 'newsletter') decides the plain line only. */}
           {rawAxes.footer === 'links-columns' && (
             <div className="reveal store-footer mx-3 mt-3 rounded-2xl border-2 border-black/15 p-4" style={{ backgroundColor: meta.cardBg }}>
-              <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 text-center">
                 <div className="space-y-1.5">
                   <p className="font-black text-xs">{config.storeName}</p>
                   <button type="button" onClick={() => { playClick(); onScreenChange('home'); }} className="block w-full text-[11px] font-bold opacity-70">{t('hero.003')}</button>
@@ -2505,7 +2506,6 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
                 </div>
                 <div className="space-y-1.5">
                   <p className="font-black text-xs">{t('studio.185', { number: '' }).replace(' — ', '')}</p>
-                  <p className="text-[11px] font-bold opacity-70" dir="ltr">{config.whatsappNumber}</p>
                   <p className="text-[11px] font-bold opacity-70">{config.governorate}</p>
                 </div>
               </div>
@@ -3427,31 +3427,40 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       : 1;
 
   // ---- iPhone 13 frame (mobile mode, Item D) ----
-  // True device size: 390×844 points, ~47px corner radius, a 10px
-  // bezel, the WIDE iPhone 13 notch (190px, speaker slot + front
-  // camera — NOT a Dynamic Island pill, which is iPhone 14 Pro) and
-  // home indicator. The phone renders 1:1 — NO `transform: scale()`
-  // downscale, ever. The old code scaled the whole phone to fit the
-  // available viewport height (typically ~0.75 on a laptop), and that
-  // downscale is what made the preview pixelated: the browser
-  // rasterizes the 390px subtree at the scaled size, so every glyph
-  // and image went soft. That is not the whole story for images, though:
-  // `?w=600` is NOT ~1.5x the hero — on a DPR-3 phone the ~317 CSS px
-  // hero is ~951 device px, so a 600px source is upscaled ~1.6x (worse
-  // with the Ken Burns 1.08x zoom), and a pale low-contrast photo reads
-  // washed-out in the 16/7 strip whatever its resolution. Hero images
-  // that need to read on phones should be served wider (Sitra's is now
-  // w=1200) and carry subject matter across the full frame height.
+  // True device size: 390×844 points. The phone renders 1:1 — NO
+  // `transform: scale()` downscale, ever (see the pixelation note that
+  // used to live here: the old code scaled the whole phone to fit the
+  // available viewport height, typically ~0.75 on a laptop, and the
+  // browser rasterized the 390px subtree at the scaled size, so every
+  // glyph and image went soft).
+  // The frame itself is the shared RealisticIPhone13Frame (Worker C2,
+  // 2026-12-11) — bezel + contained side buttons + 44px status bar
+  // (9:41) + wide notch + scrollable screen + home indicator — which
+  // replaced the hand-rolled frame that lived in the JSX below. Its
+  // 44px status bar replaces the old manual safe-area (paddingTop: 30
+  // on the scroll container), so there is no double gap. The old ±2px
+  // side buttons made the body 2px wider than the viewport
+  // (scrollWidth 392 vs 390); the frame's buttons are contained.
   // A 1:1 phone is 844px tall, so on a short viewport it is taller
   // than the screen: that is handled by layout, not by shrinking —
   // the preview column is sticky with its own scroll (see below), the
   // phone wrapper caps at 50vh with its own scroll below lg, and the
-  // storefront itself still scrolls inside the 824px screen
-  // (844 - 2×bezel). It is never shrunk.
+  // storefront itself still scrolls inside the frame's screen region.
+  // It is never shrunk.
+  // (Image note, kept: `?w=600` is NOT ~1.5x the hero — on a DPR-3
+  // phone the ~317 CSS px hero is ~951 device px, so a 600px source
+  // is upscaled ~1.6x, worse with the Ken Burns 1.08x zoom, and a pale
+  // low-contrast photo reads washed-out in the 16/7 strip whatever its
+  // resolution. Hero images that need to read on phones should be
+  // served wider — Sitra's is now w=1200 — and carry subject matter
+  // across the full frame height.)
   const PHONE_W = 390;
   const PHONE_H = 844;
-  const PHONE_BEZEL = 10;
-  const PHONE_SCREEN_H = PHONE_H - PHONE_BEZEL * 2;
+  // Screen inset of the shared frame inside the 390×844 box: the frame
+  // wrapper carries 5px of horizontal padding and the bezel 11px, so
+  // the screen starts 16px in from each side and 11px from the top
+  // and bottom. The layout chrome below is positioned against this
+  // inset so it lands flush on the screen, not over the bezel.
 
   const previewProps = {
     config: storeConfig,
@@ -3774,22 +3783,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </p>
           </div>
           {viewportMode === 'mobile' ? (
-            /* iPhone 13 device frame (Item D): a true 390×844 phone —
-            titanium body (rounded-[47px], 10px bezel, hard offset
-            shadow), the WIDE iPhone 13 notch anchored to the top of
-            the screen, home indicator, side buttons — rendered 1:1,
+            /* iPhone 13 device frame (Item D): the shared
+            RealisticIPhone13Frame at a true 390×844, rendered 1:1,
             never scaled (the old phoneScale downscale is what made
             the preview pixelated). The storefront scrolls inside the
-            824px screen at a true 390px width. The wrapper is exactly
-            the phone's real size and the phone is centred with
-            `mx-auto` (NOT flex justify-center: with justify-center a
-            horizontally overflowing child clips on the left and can't
-            be scrolled to; auto margins keep it reachable). Below lg
-            the wrapper caps at 50vh with its own vertical scroll, so
-            the phone bottom stays reachable on small screens; at lg+
-            the sticky column itself scrolls. The cart chrome renders
-            INSIDE the phone box so it sits on the screen, not the
-            bezel. */
+            frame's screen region. The wrapper is exactly the phone's
+            real size and the phone is centred with `mx-auto` (NOT flex
+            justify-center: with justify-center a horizontally
+            overflowing child clips on the left and can't be scrolled
+            to; auto margins keep it reachable). Below lg the wrapper
+            caps at 50vh with its own vertical scroll, so the phone
+            bottom stays reachable on small screens; at lg+ the sticky
+            column itself scrolls. The cart chrome renders INSIDE the
+            phone box so it sits on the screen, not the bezel. */
             <div
               dir="ltr"
               className="w-full overflow-x-auto overflow-y-auto max-lg:max-h-[50vh] relative"
@@ -3800,53 +3806,42 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   className="relative"
                   style={{ width: PHONE_W, height: PHONE_H }}
                 >
-                  {/* Side buttons (decorative): mute + volume left, power right. */}
-                  <div aria-hidden="true" className="absolute -left-[2px] top-[120px] h-6 w-[3px] rounded-full bg-[#4a4a4e]" />
-                  <div aria-hidden="true" className="absolute -left-[2px] top-[160px] h-10 w-[3px] rounded-full bg-[#4a4a4e]" />
-                  <div aria-hidden="true" className="absolute -left-[2px] top-[212px] h-10 w-[3px] rounded-full bg-[#4a4a4e]" />
-                  <div aria-hidden="true" className="absolute -right-[2px] top-[170px] h-14 w-[3px] rounded-full bg-[#4a4a4e]" />
-                  {/* Body: titanium edge + bezel + hard offset shadow. */}
-                  <div className="absolute inset-0 rounded-[47px] border-2 border-black bg-[#262628] p-[10px] shadow-[6px_6px_0_rgba(15,15,15,0.9)]">
-                    <div className="relative h-full w-full overflow-hidden rounded-[37px] bg-white">
-                      <div className="overflow-y-auto" style={{ height: PHONE_SCREEN_H, paddingTop: 30 }}>
-                        <StorefrontPreview {...previewProps} idPrefix="studio" />
-                      </div>
-                      {/* iPhone 13 notch: the WIDE notch (190px across
-                      the top edge, rounded bottom corners) with the
-                      earpiece speaker slot and the front-camera lens,
-                      anchored to the top of the screen — the old
-                      floating Dynamic Island pill was iPhone 14 Pro
-                      and looked detached from the frame. */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute left-1/2 top-0 z-20 h-[30px] w-[190px] -translate-x-1/2 rounded-b-[16px] bg-black"
-                      >
-                        {/* Earpiece speaker slot. */}
-                        <div aria-hidden="true" className="absolute left-1/2 top-[9px] h-[5px] w-[52px] -translate-x-1/2 rounded-full bg-[#2e2e31]" />
-                        {/* Front camera lens (right side of the notch,
-                        like the real iPhone 13), with a faint glint. */}
-                        <div aria-hidden="true" className="absolute right-[26px] top-[11px] h-[11px] w-[11px] rounded-full bg-[#101014] ring-1 ring-white/10">
-                          <div aria-hidden="true" className="absolute left-[3px] top-[3px] h-[3px] w-[3px] rounded-full bg-[#3a4a6b]" />
-                        </div>
-                      </div>
-                      {/* Home indicator (difference blend: dark on light
-                      content, light on dark content). */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute bottom-[7px] left-1/2 z-20 h-[5px] w-[120px] -translate-x-1/2 rounded-full bg-white mix-blend-difference"
-                      />
-                    </div>
-                  </div>
+                  {/* iPhone 13 frame (Worker C2, 2026-12-11): the shared
+                  RealisticIPhone13Frame owns the bezel + side buttons +
+                  44px status bar (9:41) + wide notch + scrollable screen
+                  + home indicator, replacing the hand-rolled frame that
+                  lived here. Its 44px status bar replaces the old manual
+                  safe-area (paddingTop: 30 on the scroll container), so
+                  there is no double gap — the storefront is the frame's
+                  children and scrolls inside its screen region. The old
+                  ±2px side buttons made the body 2px wider than the
+                  viewport (scrollWidth 392 vs 390); the frame's buttons
+                  are contained. The frame is sized explicitly (390×844,
+                  same as this relative box) — NOT via `absolute inset-0`:
+                  the frame's own root carries `relative`, which wins
+                  over an `absolute` className in the cascade and would
+                  leave the frame content-height (3013px, no internal
+                  scroll). isDarkTop mirrors the template theme, the way
+                  the gallery's MkIPhone statusDark did. */}
+                  <RealisticIPhone13Frame
+                    className="h-[844px] w-[390px]"
+                    isDarkTop={templateCardTheme(previewMeta).dark}
+                  >
+                    <StorefrontPreview {...previewProps} idPrefix="studio" />
+                  </RealisticIPhone13Frame>
                   {/* Layout chrome, on the screen: bottom nav hugs the
                   screen bottom (above the home indicator), the floating
                   button floats 24px above it, the drawer tab sits on
-                  the screen's right edge, vertically centred. */}
+                  the screen's right edge, vertically centred. All three
+                  sit at the frame's 16px screen inset (see
+                  PHONE_W/PHONE_H above), so they land flush on the
+                  screen instead of overhanging the bezel. */}
                   {previewCartBase === 'bottom-nav' ? (
-                    <div className="absolute bottom-[10px] left-[10px] z-10" style={{ width: PHONE_W - PHONE_BEZEL * 2 }}>
+                    <div className="absolute bottom-[11px] left-[16px] z-10" style={{ width: PHONE_W - 32 }}>
                       <PreviewChrome {...previewChromeProps} />
                     </div>
                   ) : previewCartBase === 'floating' ? (
-                    <div className="absolute bottom-[34px] left-[10px] z-10 pointer-events-none" style={{ width: PHONE_W - PHONE_BEZEL * 2 }}>
+                    <div className="absolute bottom-[35px] left-[16px] z-10 pointer-events-none" style={{ width: PHONE_W - 32 }}>
                       <div className="flex justify-end pr-6">
                         <div className="pointer-events-auto">
                           <PreviewChrome {...previewChromeProps} />
@@ -3854,7 +3849,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       </div>
                     </div>
                   ) : previewAxes.cart === 'drawer' ? (
-                    <div className="absolute right-[10px] top-1/2 z-10 -translate-y-1/2">
+                    <div className="absolute right-[16px] top-1/2 z-10 -translate-y-1/2">
                       <PreviewChrome {...previewChromeProps} />
                     </div>
                   ) : null}

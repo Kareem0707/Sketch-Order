@@ -7704,7 +7704,12 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
     },
     {
       id: 'ultras-4',
-      name: 'تيشيرت قطن بطبعة جرافيك',
+      // C4 (2026-12-11): was 'تيشيرت قطن بطبعة جرافيك', duplicating the
+      // fashion-pool entry of the same name (pool-fashion-0) in this
+      // template — renamed to match its photo (black tee, skeleton
+      // peace-sign print). The pool entry keeps the generic name: it is
+      // used by 25 fashion templates.
+      name: 'تيشيرت قطن أسود بطبعة جرافيك',
       price: 480,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن بطبعة جرافيك وألوان هادئة أنيقة.',

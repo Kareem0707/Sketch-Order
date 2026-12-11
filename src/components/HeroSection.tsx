@@ -9,6 +9,7 @@ import {
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
 import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard } from './templateCardComposition';
+import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
@@ -49,6 +50,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     setDockOverlayOpen(previewTemplate != null);
     return () => setDockOverlayOpen(false);
   }, [previewTemplate]);
+
+  // Home strip preview mode (ديسكتوب | موبايل), switched by the
+  // ModeSwitcher beside the "قوالب المتاجر الحية" heading — the same
+  // capsule the #/templates gallery uses. Default mobile: it is the
+  // mode Kareem compared in his screenshots (and the phone-first
+  // audience's view). Local state, like the gallery's own.
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('mobile');
+  const changeMode = (next: PreviewMode) => {
+    setPreviewMode(next);
+    try {
+      navigator.vibrate?.(10);
+    } catch {
+      // Ignore — vibration is a nicety, never a failure.
+    }
+  };
 
   // Home grid: the first 6 templates only. The full catalogue lives on
   // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
@@ -154,10 +170,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             #/templates gallery renders (locked 16:10 stage, dual
             iPhone frames in mobile mode, full footer + action rows),
             so a home card and a gallery card of the same template are
-            visually identical. Home pins previewMode="mobile" — it has
-            no mode switcher, and mobile is the mode Kareem compared in
-            his screenshots (and the phone-first audience's view).
-            "استخدام القالب" opens the Studio WITH that template
+            visually identical. The ModeSwitcher beside the heading
+            (same capsule as the gallery) flips the home cards between
+            ديسكتوب and موبايل; it defaults to mobile — the mode Kareem
+            compared in his screenshots (and the phone-first audience's
+            view). "استخدام القالب" opens the Studio WITH that template
             loaded; the preview button opens the live preview modal,
             exactly like the gallery. */}
         {/* ======================================================== */}
@@ -169,10 +186,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             2026-12-11: home card 320px, CTA slack -9, pills -24/-28;
             gallery card 358px, CTA +24, pills +5/+8). */}
         <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
-          <div className="flex items-center justify-between border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Grid className="w-4 h-4 text-[#D9722B]" />
               <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">{t('hero.014')}</h3>
+              {/* Mode switcher beside the heading — same ModeSwitcher
+                  capsule as the #/templates gallery (icons only below
+                  sm). Flips the home cards between ديسكتوب / موبايل. */}
+              <ModeSwitcher
+                mode={previewMode}
+                onChange={changeMode}
+                desktopLabel={t('gallery.modeDesktop')}
+                mobileLabel={t('gallery.modeMobile')}
+                isDarkMode={isDarkMode}
+              />
             </div>
             {/* Item 2 — count pill in the brand orange, not generic green. */}
             <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
@@ -183,7 +210,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <TemplateMarketplaceCard
                 key={template.id}
                 template={template}
-                previewMode="mobile"
+                previewMode={previewMode}
                 isFavorite={isFavorite(template.id)}
                 isNew={NEW_TEMPLATE_IDS.has(template.id)}
                 isDarkMode={isDarkMode}

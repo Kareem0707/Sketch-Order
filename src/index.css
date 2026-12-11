@@ -559,6 +559,143 @@ html.dark .comic-dots {
   scrollbar-width: none !important;
 }
 
+/* ============================================================
+   PAGE SCROLLBAR (Sketch Order, 2026-12-11 — Kareem: a scroll bar
+   on the right edge to make long scrolling easier, styled to match
+   the site). Two parts that complement each other:
+   1. Styled native page scrollbar — the no-JS fallback. The
+      suppression above hides every scrollbar by default; these
+      html-scoped rules beat it (higher specificity + !important) so
+      ONLY the page bar comes back: slim (10px), rounded, brand
+      orange. Inner scrollers (modal overlays, pill rows,
+      .studio-panel-scroll, .no-scrollbar) keep their own rules and
+      stay bar-less.
+   2. Custom scroll-progress thumb (PageScrollBar.tsx) — slim, fixed
+      to the physical right edge (right, not inset-inline-end: it
+      stays on the right in RTL and LTR). While it is mounted it adds
+      `sk-custom-scroll` to <html>, which hides the native bar again,
+      so only one scrollbar is ever visible.
+   ============================================================ */
+html {
+  scrollbar-width: thin !important;
+  scrollbar-color: #d9722b transparent !important;
+}
+html::-webkit-scrollbar {
+  display: block !important;
+  width: 10px !important;
+  height: 10px !important;
+}
+html::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+html::-webkit-scrollbar-thumb {
+  background: #d9722b !important;
+  border-radius: 999px !important;
+  border: 2px solid transparent !important;
+  background-clip: padding-box !important;
+}
+html::-webkit-scrollbar-thumb:hover {
+  background: #f97316 !important;
+}
+html::-webkit-scrollbar-thumb:active {
+  background: #ea580c !important;
+}
+html.dark {
+  scrollbar-color: #e88b4d transparent !important;
+}
+html.dark::-webkit-scrollbar-thumb {
+  background: #d9722b !important;
+}
+html.dark::-webkit-scrollbar-thumb:hover {
+  background: #e88b4d !important;
+}
+/* Custom thumb mounted → it replaces the native bar. */
+html.sk-custom-scroll {
+  scrollbar-width: none !important;
+}
+html.sk-custom-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Custom page-scroll thumb (PageScrollBar.tsx). Track: fixed right
+   edge, 12px hit area, thumb 6px visual centred in it. top 76px
+   clears the sticky navbar (~64px); bottom 120px clears the split
+   dock (76px) and the mobile thumb dock (up to ~108px with the iPhone
+   home-indicator safe area). z-index 30 sits below the navbar (40),
+   the dock (50) and every modal backdrop (50+). */
+.sk-page-scroll {
+  position: fixed;
+  top: 76px;
+  bottom: 120px;
+  right: 4px;
+  width: 12px;
+  z-index: 30;
+  /* Touch: only the thumb grabs — taps pass through the empty track
+     so it can never block taps on cards at the page edge. */
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  /* Desktop: the whole track is clickable — click jumps to position. */
+  .sk-page-scroll {
+    pointer-events: auto;
+  }
+}
+.sk-page-scroll-thumb {
+  width: 6px;
+  margin-inline: auto;
+  /* Height + translateY are set from JS (live scroll geometry). */
+  border-radius: 999px;
+  background: #d9722b;
+  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.25);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.2s ease, background-color 0.2s ease, width 0.2s ease;
+}
+.sk-page-scroll-thumb:hover {
+  background: #f97316;
+}
+.sk-page-scroll-thumb:active {
+  cursor: grabbing;
+  background: #ea580c;
+}
+.sk-page-scroll-thumb:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+html.dark .sk-page-scroll-thumb {
+  background: #d9722b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+html.dark .sk-page-scroll-thumb:hover {
+  background: #e88b4d;
+}
+/* States toggled from JS (zero React re-renders). */
+.sk-page-scroll.sk-scroll-idle {
+  opacity: 0.45;
+}
+.sk-page-scroll.sk-scroll-hidden {
+  opacity: 0;
+  pointer-events: none !important;
+}
+.sk-page-scroll.sk-scroll-dragging {
+  opacity: 1;
+}
+.sk-page-scroll.sk-scroll-dragging .sk-page-scroll-thumb {
+  width: 8px;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-page-scroll,
+  .sk-page-scroll-thumb {
+    transition: none;
+  }
+}
+
 /* SVG Line Drawing Keyframes */
 @keyframes svg-draw {
   from {

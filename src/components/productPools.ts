@@ -126,7 +126,11 @@ const POOL_ELECTRONICS: PoolEntry[] = [
   e('موبايل آيفون', 14900, 'photo-1510557880182-3d4d3cba35a5'),
   e('موبايلان ذكيان', 18500, 'photo-1546054454-aa26e2b734c7'),
   e('سماعات إيربودز', 3200, 'photo-1572569511254-d8f925fe2cbb'),
-  e('موبايل آيفون', 13500, 'photo-1580910051074-3eb694886505'),
+  // C4 (2026-12-11): the three iPhone pool entries used to share the name
+  // 'موبايل آيفون', duplicating the product name in 11 electronics
+  // templates — each now carries its own name (photo verified: white
+  // handset / dark-blue back). Keep the three names distinct.
+  e('موبايل آيفون — أبيض', 13500, 'photo-1580910051074-3eb694886505'),
   e('سماعات سلكية', 450, 'photo-1583394838336-acd977736f90'),
   e('موبايل ذكي', 9800, 'photo-1585060544812-6b45742d762f'),
   e('سماعات رأس احترافية', 2400, 'photo-1585298723682-7115561c51b7'),
@@ -134,7 +138,7 @@ const POOL_ELECTRONICS: PoolEntry[] = [
   e('سماعة بلوتوث JBL', 2800, 'photo-1598327105666-5b89351aff97'),
   e('كارت شاشة للألعاب', 12500, 'photo-1601784551446-20c9e07cdbdb'),
   e('موبايل آيفون برو', 18500, 'photo-1608043152269-423dbba4e7e1'),
-  e('موبايل آيفون', 15900, 'photo-1616348436168-de43ad0db179'),
+  e('موبايل آيفون — أزرق داكن', 15900, 'photo-1616348436168-de43ad0db179'),
 ];
 
 // ---------------------------------------------------------------------------
@@ -365,7 +369,10 @@ const POOL_JEWELRY: PoolEntry[] = [
   e('سوار ذهب', 2800, 'photo-1602173574767-37ac01994b2a'),
   e('بروش زهرة', 1450, 'photo-1602751584552-8ba73aad10e1'),
   e('خواتم حجر', 1650, 'photo-1608042314453-ae338d80c427'),
-  e('سوار ذهب', 3100, 'photo-1611591437281-460bfbe1220a'),
+  // C4 (2026-12-11): was 'سوار ذهب', duplicating pool entry idx 13 in
+  // chilso-jewelers + wamjewelry-ui8 — renamed to match its photo
+  // (gold bangle studded with stones). Keep the two bracelet names distinct.
+  e('سوار ذهب مرصع بالألماس', 3100, 'photo-1611591437281-460bfbe1220a'),
   e('حلق ذهب', 1250, 'photo-1617038260897-41a1f14a8ca0'),
   e('ساعة ذكية', 2600, 'photo-1546868871-7041f2a55e12'),
   e('ساعة ذكية بيضاء', 1800, 'photo-1523275335684-37898b6baf30'),
@@ -471,7 +478,11 @@ const POOL_HANDMADE: PoolEntry[] = [
   e('مزهرية زجاج', 320, 'photo-1602928321679-560bb453f190'),
   e('خاتم ذهب يدوي', 850, 'photo-1606800052052-a08af7148866'),
   e('طقم ألوان وفرش رسم', 220, 'photo-1513364776144-60967b0f800f'),
-  e('مزهرية سيراميك يدوية', 320, 'photo-1584589167171-541ce45f1eea'),
+  // C4 (2026-12-11): was 'مزهرية سيراميك يدوية', duplicating the explicit
+  // hc-3 in handmade-craft — renamed to match its photo (wooden vases
+  // with a green plant). Used by sanaa-handmade, ceramic-pottery,
+  // handmade-craft only.
+  e('مزهرية خشبية مع نبتة خضراء', 320, 'photo-1584589167171-541ce45f1eea'),
   e('خاتم حجر يدوي', 450, 'photo-1608042314453-ae338d80c427'),
 ];
 

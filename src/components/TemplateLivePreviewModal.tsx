@@ -10,13 +10,24 @@
 // live store stays one click away via onOpenLiveStore, because the
 // full StorefrontPreview is module-private to FullPageStoreStudio and
 // that file is off-limits to this worker. In mobile mode the 390px live
-// render sits in the full CSS iPhone 13 bezel (MkIPhone).
+// render sits in the shared RealisticIPhone13Frame (bezel + 44px status
+// bar + scrollable screen + home indicator).
+//
+// SHELL STRETCH (Worker C2, 2026-12-11): the desktop body used to strand
+// the storefront at its ~339px content height inside an 801px modal body
+// (52% white void below). The wrapper chain is now min-h-full flex-col
+// all the way down — scroll viewport flex-1 min-h-0, inner wrapper
+// min-h-full, storefront wrapper flex-1 — so the mini storefront
+// (itself flex min-h-full with a flex-1 products section) fills 100%
+// of the modal height; its own page background covers the area instead
+// of the modal's white. No max-w cap strands the content anymore.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioData';
-import { MkIPhone, TemplateLiveStorefront, templateCardTheme } from './templateCardComposition';
+import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
+import { RealisticIPhone13Frame } from './RealisticIPhone13Frame';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
@@ -71,7 +82,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`${template.name} — ${templateDisplayName(template.nameEn)}`}
+      aria-label={formatTemplateDisplayTitle(template.name, template.nameEn)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -88,7 +99,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           }`}
         >
           <p className="min-w-0 flex-1 truncate text-sm font-black sm:text-base" dir="auto">
-            {template.name} — {templateDisplayName(template.nameEn)}
+            {formatTemplateDisplayTitle(template.name, template.nameEn)}
           </p>
           <ModeSwitcher
             mode={mode}
@@ -143,13 +154,17 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           </button>
         </div>
 
-        {/* Body: the live render, desktop-width or in the iPhone bezel. */}
+        {/* Body: the live render, desktop-width or in the iPhone frame.
+            Desktop: the scroll viewport is flex-1 min-h-0 and the inner
+            wrapper is min-h-full flex-col, so the storefront wrapper
+            (flex-1) stretches the mini storefront to 100% of the modal
+            height — no void below it. The browser chrome is shrink-0. */}
         {mode === 'desktop' ? (
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-[1280px]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className="mx-auto flex min-h-full w-full flex-col">
               {/* Browser chrome above the live storefront. */}
               <div
-                className="flex items-center gap-2 border-b px-3 py-2"
+                className="flex shrink-0 items-center gap-2 border-b px-3 py-2"
                 style={{ backgroundColor: theme.cardBg }}
                 dir="ltr"
               >
@@ -161,17 +176,22 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                 </span>
                 <span className="font-mono text-[11px] font-bold text-slate-400">1440px</span>
               </div>
-              <TemplateLiveStorefront template={template} />
+              <div className="flex min-h-0 flex-1 flex-col">
+                <TemplateLiveStorefront template={template} />
+              </div>
             </div>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto py-4">
             <div className="flex w-full min-w-0 shrink-0 flex-col items-center gap-3">
-              <MkIPhone className="w-[390px] max-w-full" statusDark={theme.dark}>
-                <div className="h-full overflow-y-auto">
-                  <TemplateLiveStorefront template={template} />
-                </div>
-              </MkIPhone>
+              {/* The frame owns the bezel + 44px status bar + scrollable
+                  screen area + home indicator; the mini storefront is
+                  its children and scrolls inside the screen region.
+                  isDarkTop mirrors the old MkIPhone statusDark: the
+                  template's dark theme gets white status icons. */}
+              <RealisticIPhone13Frame className="h-[844px] w-[390px] max-w-full shrink-0" isDarkTop={theme.dark}>
+                <TemplateLiveStorefront template={template} />
+              </RealisticIPhone13Frame>
               {/* Thumb action on small screens (the top-bar use-now button
                   hides below sm). */}
               <button

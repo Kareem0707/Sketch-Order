@@ -128,8 +128,20 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                   idx === 0 ? 'sketch-border-1' : idx === 1 ? 'sketch-border-2' : 'sketch-border-3'
                 }`}
               >
-                {/* Card Top Artwork (Compact Height Image) */}
-                <div className="relative group bg-neutral-100 dark:bg-[#262626]/80 border-b-2 sm:border-b-3 border-[#0F0F0F] dark:border-[#333333] h-36 sm:h-40 md:h-44 overflow-hidden cursor-pointer">
+                {/* Card Top Artwork — aspect-[5/4] so ~80%+ of every
+                    illustration stays visible, cropped from the BOTTOM
+                    only (object-top below). Cover math, verified
+                    2026-12-11: the two 2400x1792 (4:3) images show
+                    100% of their height and 93% of their width; the
+                    square 2048x2048 support image shows exactly 80% of
+                    its height. The old h-36/40/44 strip showed only
+                    61% (4:3) / 45% (square) of the height at desktop —
+                    "almost half the picture" in Kareem's screenshot.
+                    aspect 15/14 was rejected: it would cut 10% off
+                    EACH SIDE of the 4:3 illustrations (clipping the
+                    "0% FEES" badge and edge shields). Do not go back
+                    to a short fixed height here. */}
+                <div className="relative group bg-neutral-100 dark:bg-[#262626]/80 border-b-2 sm:border-b-3 border-[#0F0F0F] dark:border-[#333333] aspect-[5/4] overflow-hidden cursor-pointer">
                   <img
                     src={feature.image}
                     alt={feature.title}

@@ -63,6 +63,7 @@ import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './st
 import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard, templateCardTheme } from './templateCardComposition';
 import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
 import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
+import { interleaveTemplatesForDiversity } from '../utils/interleave-templates';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
@@ -170,7 +171,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     () =>
       STUDIO_TEMPLATES.map((tmpl) => {
         const niche = nicheOf(tmpl);
-        const family = templateCardTheme(tmpl).family;
+        // One theme resolution per template: family + dark drive both the
+        // search haystack (family label) and the default-order interleave
+        // (family fallback + stage theme) below.
+        const theme = templateCardTheme(tmpl);
+        const family = theme.family;
         const haystack = [
           tmpl.name,
           tmpl.nameEn,
@@ -186,7 +191,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         ]
           .join(' ')
           .toLowerCase();
-        return { tmpl, niche, family, haystack };
+        return { tmpl, niche, family, dark: theme.dark, haystack };
       }),
     // nicheOf is a stable local helper; t changes with the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,11 +268,25 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         if (q !== '' && !haystack.includes(q)) return false;
         return true;
       })
-      .map(({ tmpl, niche }) => ({ tmpl, niche }));
+      .map(({ tmpl, niche, family, dark }) => ({ tmpl, niche, family, dark }));
     // Most-used sorts largest niche first (stable: catalog order inside
     // a niche is kept).
     if (selectedCategoryFilter === 'most-used') {
       out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
+    }
+    // Default "الكل" ONLY: interleave for grid diversity (no two
+    // horizontally adjacent cards share an archetype or a stage theme;
+    // see src/utils/interleave-templates.ts). Filtered views, search,
+    // favorites and "الأكثر استخداماً" keep their own order.
+    if (selectedCategoryFilter === 'all' && !favoritesOnly && q === '') {
+      return interleaveTemplatesForDiversity(
+        out.map(({ tmpl, family, dark }) => ({
+          id: tmpl.id,
+          family,
+          stageTheme: dark ? ('dark' as const) : ('light' as const),
+          tmpl,
+        })),
+      ).map((entry) => entry.tmpl);
     }
     return out.map(({ tmpl }) => tmpl);
   }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery]);

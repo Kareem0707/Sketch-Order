@@ -20,7 +20,6 @@ import {
  ChevronLeft,
  ChevronRight,
  ChevronDown,
- ChevronUp,
  Volume2,
  VolumeX,
  Flame,
@@ -47,6 +46,7 @@ import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { contrastTextOn } from './templateCardComposition';
 import { PaymentMethodChips } from './PaymentMethodLogos';
 import { StoreProductPage } from './StoreProductPage';
+import { StorefrontFooter } from './StorefrontFooter';
 import {
   applyBundlePricing,
   getTemplateFeatures,
@@ -2743,7 +2743,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      compact footer below live in one wrapper gated on sections.footer,
      so the toggle hides the whole footer. */}
  {isSectionOn(storeConfig, 'footer') && (
- <div style={{ order: 80 }}>
+ <div
+ style={{
+ order: 80,
+ // --store-* theme tokens for the unified footer (TenantLiveStore never
+ // defined them before — the footer reads them with light fallbacks, so
+ // a preview without these vars still renders). Dark-modern default
+ // (#1E293B card) matches the old compact footer's look.
+ '--store-bg': liveCardBg ?? (isDarkTemplate ? '#1E293B' : '#FFFFFF'),
+ '--store-surface-elevated': isDarkTemplate ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+ '--store-border': isDarkTemplate ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)',
+ '--store-text-primary': liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111'),
+ '--store-text-muted': isDarkTemplate ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
+ } as React.CSSProperties}
+ >
  {axes.footer === 'newsletter' && isSectionOn(storeConfig, 'newsletter') && (
  <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10 text-center space-y-4">
  <h3 className="text-xl sm:text-2xl font-black">{eo.newsletterTitle ?? 'Subscribe to get 10% OFF'}</h3>
@@ -2831,7 +2844,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  'newsletter') decides the plain line only. */}
  {rawAxes.footer === 'links-columns' && (
  <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10">
- <div className="grid grid-cols-3 gap-4 text-center">
+ <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 text-center">
  <div className="space-y-1.5">
  <p className="font-black text-sm">{storeConfig.storeName}</p>
  <button type="button" onClick={() => { playClick(); setActivePage('home'); }} className="block w-full text-xs font-bold opacity-70">الرئيسية</button>
@@ -2844,7 +2857,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  <div className="space-y-1.5">
  <p className="font-black text-sm">تواصل واتساب</p>
- <p className="text-xs font-bold opacity-70" dir="ltr">{contactPhone}</p>
  <p className="text-xs font-bold opacity-70">{storeConfig.governorate}</p>
  </div>
  </div>
@@ -2915,20 +2927,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
- {/* 8. COMPACT ELECTROLO-STYLE FOOTER (on every live store, B1) —
- compact (60% height): newsletter + link groups (Pages / Shop /
- Contact Us) + payment badges + social icons + policy links +
- back-to-top, ending in a plain left-aligned "Powered by Sketch Order"
- line that links to the platform (not a pill). Merchant phone + rights
- line are kept inside it. The footer-axis blocks above stay as the
- preset's own flavour; their newsletter form is not repeated here. */}
- <footer
- className={`reveal store-footer border-t py-4 px-4 ${
- isDarkTemplate ? 'border-slate-800 text-slate-300' : 'border-slate-200 text-slate-600'
- }`}
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
- >
- <div className="max-w-7xl mx-auto space-y-3">
+ {/* 8. UNIFIED FOOTER (on every live store, B1) — the wordmark +
+ newsletter blocks below are the preset's own flavour (their form is
+ not repeated in StorefrontFooter); the footer itself is the 4-band
+ StorefrontFooter: brand/contact + link grid + payment capsules +
+ legal with in-row back-to-top. Phone appears once (WhatsApp pill);
+ no white pills, no neon green, no underlines; Powered by stays a
+ plain link (not a pill). */}
  {axes.footer === 'wordmark' && (
  <p className="font-black text-3xl sm:text-5xl tracking-wide leading-tight text-center">{storeConfig.storeName}</p>
  )}
@@ -2956,100 +2961,23 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  </div>
  )}
- <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-right">
- <div className="space-y-1">
- <p className="font-black text-xs">الصفحات</p>
- {STORE_PAGES.map(([page, label]) => (
- <button
- key={page}
- type="button"
- onClick={() => { playClick(); setActivePage(page); window.scrollTo({ top: 0 }); }}
- className="block text-[11px] font-bold opacity-70 hover:opacity-100"
- >
- {label}
- </button>
- ))}
- </div>
- <div className="space-y-1">
- <p className="font-black text-xs">تسوّق</p>
- {storeConfig.categories.filter((c) => c !== 'الكل').slice(0, 4).map((c) => (
- <button
- key={c}
- type="button"
- onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className="block text-[11px] font-bold opacity-70 hover:opacity-100"
- >
- {c}
- </button>
- ))}
- </div>
- <div className="space-y-1 col-span-2 sm:col-span-1">
- <p className="font-black text-xs">تواصل معنا</p>
- {contactPhone && (
- <a href={`tel:${contactPhone}`} className="block text-[11px] font-bold opacity-70 hover:opacity-100" dir="ltr">{contactPhone}</a>
- )}
- {waDigits ? (
- <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noreferrer" className="block text-[11px] font-bold opacity-70 hover:opacity-100">واتساب</a>
- ) : null}
- <p className="text-[11px] font-bold opacity-70">{storeConfig.governorate}</p>
- </div>
- </div>
- <div className="flex flex-wrap items-center justify-center gap-1.5">
- <PaymentMethodChips />
- </div>
- <div className="flex items-center justify-center gap-2">
- <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="فيسبوك" className="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
- <FacebookIcon className="w-4 h-4" />
- </a>
- <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="انستجرام" className="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center">
- <InstagramIcon className="w-4 h-4" />
- </a>
- {waDigits ? (
- <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noreferrer" aria-label="واتساب" className="h-8 px-3 rounded-full bg-[#25D366] text-white text-[11px] font-black flex items-center">WhatsApp</a>
- ) : null}
- </div>
- <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-black">
- <a href="#/privacy" className="underline underline-offset-2 opacity-80 hover:opacity-100">الشحن والتوصيل</a>
- <a href="#/privacy" className="underline underline-offset-2 opacity-80 hover:opacity-100">الاستبدال والاسترجاع</a>
- <a href="#/privacy" className="underline underline-offset-2 opacity-80 hover:opacity-100">الشروط والأحكام</a>
- <a href="#/privacy" className="underline underline-offset-2 opacity-80 hover:opacity-100">سياسة الخصوصية</a>
- </div>
- <div className="flex items-center justify-between gap-2 border-t border-inherit/15 pt-2">
- <p className="text-[11px] font-bold opacity-70">جميع الحقوق محفوظة © 2026 {storeConfig.storeName}</p>
- <button
- type="button"
- onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
- className="w-8 h-8 rounded-full bg-slate-950 text-white flex items-center justify-center shrink-0"
- aria-label="العودة للأعلى"
- >
- <ChevronUp className="w-4 h-4" />
- </button>
- </div>
- <div className="text-center">
- <p dir="ltr" className="text-left text-[11px] font-bold opacity-70">
- <a
- href="https://sketchorder.vercel.app"
- target="_blank"
- rel="noreferrer"
- className="underline underline-offset-2 hover:opacity-100"
- >
- Powered by Sketch Order
- </a>
- </p>
- <p className="text-[11px] font-bold opacity-70 mt-1.5 leading-relaxed">
- صُنع بواسطة سكتش أوردر —{' '}
- <a
- href="https://sketchorder.vercel.app"
- target="_blank"
- rel="noreferrer"
- className="underline underline-offset-2 hover:text-[var(--acc,#D9722B)]"
- >
- أنشئ متجرك الخاص في دقائق
- </a>
- </p>
- </div>
- </div>
- </footer>
+ {/* Unified 4-band footer (StorefrontFooter): brand/contact, link grid,
+     payment capsules, legal + in-row back-to-top. The wordmark + newsletter
+     blocks above are the preset's own flavour and stay as-is. */}
+ <StorefrontFooter
+ storeName={storeConfig.storeName}
+ tagline={storeConfig.tagline}
+ whatsappNumber={contactPhone}
+ governorate={storeConfig.governorate}
+ onNavigate={(page) => {
+ playClick();
+ // 'bestSellers' has no dedicated page: the products page is where
+ // best sellers are browsed (its best-sellers section lives on home).
+ setActivePage(page === 'bestSellers' ? 'products' : page);
+ window.scrollTo({ top: 0 });
+ }}
+ onBackToTop={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+ />
  </div>
  )}
 
