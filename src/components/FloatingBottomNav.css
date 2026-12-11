@@ -57,8 +57,18 @@
     0 2px 8px rgba(15, 15, 15, 0.08);
 }
 
-/* ================= Desktop (>=1024px): SPLIT two-capsule dock ================= */
+/* ================= Dock visibility by viewport =================
+   Base state: BOTH docks hidden. Each dock is shown ONLY inside its
+   own width query — never set `display` on .dock-desktop or
+   .dock-mobile in a base rule: a later base rule has the same
+   specificity as the media-query rule and wins by source order, so
+   both docks rendered at once on desktop (Defect 1, 2026-12-11:
+   mobile thumb bar overlapped the split dock at 1920px). */
 .dock-desktop {
+  display: none;
+}
+
+.dock-mobile {
   display: none;
 }
 
@@ -69,9 +79,11 @@
     gap: 10px;
     margin-bottom: 20px;
   }
+}
 
+@media (max-width: 1023px) {
   .dock-mobile {
-    display: none;
+    display: grid;
   }
 }
 
@@ -392,9 +404,10 @@
   }
 }
 
-/* ================= Mobile (<1024px): thumb dock + centre FAB ================= */
+/* ================= Mobile (<1024px): thumb dock + centre FAB =================
+   Layout only — `display` is controlled by the visibility block at the
+   top of this file (none by default, grid below 1024px). */
 .dock-mobile {
-  display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: stretch;
   width: calc(100% - 24px);

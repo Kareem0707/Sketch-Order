@@ -1363,40 +1363,54 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 // proportions as the Studio's 1:1 frame (190px notch on a 390px phone).
 // ---------------------------------------------------------------------------
 
-/** Pure-CSS iPhone 13 frame. Children fill the screen (absolute inset-0). */
+/** Pure-CSS iPhone 13 frame. Children fill the screen (absolute inset-0).
+ *
+ * The WRAPPER owns `container-type: inline-size` — NOT the frame itself.
+ * Container query units on an element resolve against its nearest ANCESTOR
+ * container: an element can never be its own query container. When the
+ * frame carried both the container and its own cqw padding / radius /
+ * shadow, those resolved against the viewport (1cqw = 19.2px at 1920px),
+ * so the frame's padding ballooned to ~50px a side and crushed the screen
+ * to a ~29px sliver — the "black arches + thin white strip" gallery bug.
+ * The wrapper is exactly the phone width, so every cqw value below now
+ * resolves against the phone itself at any size (129px card phones and
+ * the 390px modal phone alike). `className` (e.g. the modal's w-[390px])
+ * goes on the wrapper, which is the sized box. */
 export const MkIPhone: React.FC<{
   children: React.ReactNode;
   className?: string;
   /** Dark storefront content -> white status text/icons. */
   statusDark?: boolean;
 }> = ({ children, className, statusDark }) => (
-  <div className={`mk-iphone ${className ?? ''}`}>
-    {/* Side buttons (decorative): mute + volume left, power right. */}
-    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '14.2%', height: '2.8%' }} />
-    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '19%', height: '4.7%' }} />
-    <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '25.1%', height: '4.7%' }} />
-    <div aria-hidden="true" className="mk-iphone-btn" style={{ right: '-0.5cqw', top: '20.1%', height: '6.6%' }} />
-    <div className="mk-iphone-screen">
-      <div className="absolute inset-0 flex flex-col overflow-hidden">{children}</div>
-      {/* Status bar: 9:41 + signal/wifi/battery, split around the notch. */}
-      <div
-        className="mk-iphone-status"
-        dir="ltr"
-        style={{ color: statusDark ? '#FFFFFF' : '#111111' }}
-      >
-        <span>9:41</span>
-        <span className="flex items-center gap-[1cqw]">
-          <Signal strokeWidth={2.5} />
-          <Wifi strokeWidth={2.5} />
-          <BatteryFull strokeWidth={1.5} />
-        </span>
+  <div className={`mk-iphone-wrap ${className ?? ''}`}>
+    <div className="mk-iphone">
+      {/* Side buttons (decorative): mute + volume left, power right. */}
+      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '14.2%', height: '2.8%' }} />
+      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '19%', height: '4.7%' }} />
+      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '25.1%', height: '4.7%' }} />
+      <div aria-hidden="true" className="mk-iphone-btn" style={{ right: '-0.5cqw', top: '20.1%', height: '6.6%' }} />
+      <div className="mk-iphone-screen">
+        <div className="absolute inset-0 flex flex-col overflow-hidden">{children}</div>
+        {/* Status bar: 9:41 + signal/wifi/battery, split around the notch. */}
+        <div
+          className="mk-iphone-status"
+          dir="ltr"
+          style={{ color: statusDark ? '#FFFFFF' : '#111111' }}
+        >
+          <span>9:41</span>
+          <span className="flex items-center gap-[1cqw]">
+            <Signal strokeWidth={2.5} />
+            <Wifi strokeWidth={2.5} />
+            <BatteryFull strokeWidth={1.5} />
+          </span>
+        </div>
+        {/* iPhone 13 notch: wide, with earpiece slot + front camera lens. */}
+        <div aria-hidden="true" className="mk-iphone-notch">
+          <div aria-hidden="true" className="mk-iphone-earpiece" />
+          <div aria-hidden="true" className="mk-iphone-camera" />
+        </div>
+        <div aria-hidden="true" className="mk-iphone-home" />
       </div>
-      {/* iPhone 13 notch: wide, with earpiece slot + front camera lens. */}
-      <div aria-hidden="true" className="mk-iphone-notch">
-        <div aria-hidden="true" className="mk-iphone-earpiece" />
-        <div aria-hidden="true" className="mk-iphone-camera" />
-      </div>
-      <div aria-hidden="true" className="mk-iphone-home" />
     </div>
   </div>
 );
@@ -1407,6 +1421,14 @@ export const MkIPhone: React.FC<{
  * payment methods (InstaPay / Vodafone Cash, same pair MiniFooter's
  * payment variant shows). Labels are Arabic demo-store content, like the
  * mockup's other store copy — client store content is not translated.
+ *
+ * VERTICAL BUDGET: the phone is taller than the 16:10 stage, so the
+ * stage's bottom edge cuts the sheet ~207px into the screen at desktop
+ * card widths and ~185px at a 390px viewport (the sheet phone also sits
+ * 14px lower). The rhythm below is deliberately tight — 16px thumbs,
+ * 2px gaps, tight leading — so the title, both products, totals, the
+ * confirm CTA *and* the payment pills all clear that cut at both
+ * widths. Loosen any of these and the CTA/pills slide under the edge.
  */
 const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   const items = [theme.products[0], theme.products[1 % theme.products.length]];
@@ -1417,54 +1439,54 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
       style={{ backgroundColor: theme.bgPage, color: theme.textColor }}
     >
       <div
-        className="flex shrink-0 items-center justify-between px-2.5 pt-2 pb-1.5"
+        className="flex shrink-0 items-center justify-between px-2.5 pt-1 pb-0.5"
         style={{ backgroundColor: theme.cardBg }}
       >
         <span className="truncate font-heading text-[10px] font-black">{theme.storeName}</span>
         <X className="h-3 w-3 shrink-0 opacity-60" />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 py-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 px-2.5 py-1">
         <div className="shrink-0">
-          <div className="text-[11px] font-black">إتمام الطلب</div>
-          <div className="text-[7px] font-bold opacity-60">الدفع عند الاستلام</div>
+          <div className="text-[11px] font-black leading-tight">إتمام الطلب</div>
+          <div className="text-[7px] font-bold leading-tight opacity-60">الدفع عند الاستلام</div>
         </div>
         {items.map((p) => (
           <div
             key={p.id}
-            className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-1"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-0.5"
             style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
           >
             <img
               src={theme.previewImage}
               alt={p.name}
-              className="h-6 w-6 shrink-0 rounded-md object-cover"
+              className="h-4 w-4 shrink-0 rounded-md object-cover"
               loading="lazy"
             />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[7px] font-bold">{p.name}</div>
-              <div className="text-[6px] opacity-60">×1</div>
+              <div className="truncate text-[7px] leading-tight font-bold">{p.name}</div>
+              <div className="text-[6px] leading-tight opacity-60">×1</div>
             </div>
             <span className="shrink-0 font-mono text-[7px] font-black" style={{ color: theme.accent }}>
               {formatPrice(p)}
             </span>
           </div>
         ))}
-        <div className="mt-0.5 flex shrink-0 flex-col gap-0.5 border-t pt-1.5" style={{ borderColor: withAlpha(theme.textColor, 0.12) }}>
-          <div className="flex items-center justify-between text-[7px] font-bold opacity-70">
+        <div className="flex shrink-0 flex-col gap-0 border-t pt-1" style={{ borderColor: withAlpha(theme.textColor, 0.12) }}>
+          <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>المجموع الفرعي</span>
             <span className="font-mono">{subtotal} ج.م</span>
           </div>
-          <div className="flex items-center justify-between text-[7px] font-bold opacity-70">
+          <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>التوصيل</span>
             <span>مجاني</span>
           </div>
-          <div className="flex items-center justify-between text-[8px] font-black">
+          <div className="flex items-center justify-between text-[8px] font-black leading-tight">
             <span>الإجمالي</span>
             <span className="font-mono" style={{ color: theme.accent }}>{subtotal} ج.م</span>
           </div>
         </div>
         <span
-          className="mt-0.5 flex shrink-0 items-center justify-center rounded-full py-1.5 text-[8px] font-black"
+          className="flex shrink-0 items-center justify-center rounded-full py-1 text-center text-[8px] font-black leading-tight"
           style={{ backgroundColor: theme.accent, color: theme.onAccent }}
         >
           تأكيد الطلب — الدفع عند الاستلام
@@ -1473,7 +1495,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
           {['InstaPay', 'Vodafone Cash'].map((m) => (
             <span
               key={m}
-              className="rounded-full border px-1.5 py-0.5 text-[6px] font-black"
+              className="rounded-full border px-1.5 py-0 text-[6px] font-black leading-tight"
               style={{ borderColor: withAlpha(theme.textColor, 0.2) }}
               dir="ltr"
             >
