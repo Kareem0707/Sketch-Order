@@ -301,32 +301,99 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           <span className="truncate">{announcement}</span>
         </div>
       )}
-      {/* Desktop: full 3-zone navbar — never a lonely hamburger. */}
-      <div
-        className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
-        style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
-      >
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6">
-          <div className="flex shrink-0 items-center">{brand('desktop')}</div>
-          <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
-          <div className="flex shrink-0 items-center gap-2">
-            {searchTrigger('desktop')}
-            {cartPill('desktop')}
-            {whatsappUrl && (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="WhatsApp"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                style={{ color: barText, opacity: 0.85 }}
-              >
-                <MessageCircle className="h-5 w-5" />
-              </a>
-            )}
+      {/* Desktop: full navbar — never a lonely hamburger. The four
+          presets are structurally distinct at desktop widths (the card
+          canvas, modal and live store all share this, so the miniature
+          stays faithful):
+          - ecommerce-search: split tech/sport bar — brand | nav links |
+            search trigger + cart pill, full-bleed with a hairline.
+          - editorial-centered: centered brand — nav at the start side,
+            brand dead-centre, actions at the end side.
+          - luxury-transparent: centered luxury — same centred grid on
+            the dark glass bar.
+          - minimal-glass: floating glass pill — an inset rounded-full
+            capsule inside the same 72px sticky slot (header height is
+            unchanged, so sticky/tab offsets measured from the rendered
+            header do not move). */}
+      {preset === 'minimal-glass' ? (
+        <div className={`${desktopShow} ${stickyCls} h-[72px] items-center px-4`}>
+          <div
+            className="mx-auto flex h-14 w-full max-w-7xl items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
+            style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.10)' }}
+          >
+            <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+            <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {searchTrigger('desktop')}
+              {cartPill('desktop')}
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="WhatsApp"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: barText, opacity: 0.85 }}
+                >
+                  <MessageCircle className="h-5 w-5" />
+                </a>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      ) : preset === 'editorial-centered' || preset === 'luxury-transparent' ? (
+        <div
+          className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
+          style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
+        >
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-6">
+            <div className="flex min-w-0 items-center justify-start">{navLinks(4)}</div>
+            <div className="flex shrink-0 items-center justify-center">{brand('desktop')}</div>
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {searchTrigger('desktop')}
+              {cartPill('desktop')}
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="WhatsApp"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: barText, opacity: 0.85 }}
+                >
+                  <MessageCircle className="h-5 w-5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
+          style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}
+        >
+          <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6">
+            <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+            <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {searchTrigger('desktop')}
+              {cartPill('desktop')}
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="WhatsApp"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{ color: barText, opacity: 0.85 }}
+                >
+                  <MessageCircle className="h-5 w-5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {/* Mobile: 54px bar — menu trigger + brand | search + cart pill. */}
       <div
         className={`${mobileShow} ${stickyCls} h-[54px] items-center justify-between gap-2 border-b px-3.5`}

@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ShoppingBag,
-  Menu,
-  Grid,
   Store,
   Sun,
   Moon,
@@ -14,9 +12,9 @@ import {
   LayoutDashboard,
   Globe,
   ShieldCheck,
+  CircleUserRound,
 } from 'lucide-react';
-import { HandDrawnDivider } from './common/HandDrawnDivider';
-import { AccountMenuContent, MobileMenuDrawer } from './MobileMenuDrawer';
+import { AccountMenuContent } from './MobileMenuDrawer';
 import { playClick } from '../utils/soundEffects';
 import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
 import {
@@ -36,6 +34,9 @@ import { useLanguage, LANGUAGES } from '../i18n';
 interface NavbarProps {
   onOpenOrderModal: () => void;
   onOpenStudio: () => void;
+  // Kept in the interface (App passes it) even though the cleaned-up
+  // header no longer renders a templates link — templates live in the
+  // floating bottom dock + the home gallery. No App.tsx edit needed.
   onOpenTemplates: () => void;
   onOpenOwnerAdmin: () => void;
   onOpenMerchantPortal: (subdomain?: string) => void;
@@ -49,10 +50,33 @@ interface MyStoreItem {
   brandName: string;
 }
 
+// Header cleanup (2026-12-12): ONE calm responsive row, two balanced
+// ends, zero middle clutter. Removed from the header DOM: قوالب
+// المتاجر, بوابة التاجر, المميزات والضمان, الباقات والأسعار, the
+// hamburger + slide-over drawer, and every thick comic border /
+// offset shadow. Access mapping for everything removed/moved:
+//   templates      -> floating bottom dock tab + home gallery
+//   merchant portal-> dock حسابي/portal tab + مواقعي per-store portal
+//                     button + control-panel icon/row below
+//   features       -> home section (scroll); pricing -> footer link
+//                     #pricing-plans + home section
+//   Google sign-in -> account icon button (signed out) opens a panel
+//                     with the official Google button; also inside
+//                     the مواقعي dropdown (unchanged)
+//   account menu   -> avatar Tier A circle (signed in)
+//   admin          -> desktop shield (gated, unchanged) + account-menu
+//                     admin row (the mobile path)
+//   control panel  -> desktop icon (signed in) + account-menu row on
+//                     mobile + مواقعي per-store buttons
+//   theme/language -> icon/pill in the utility group at every width
+// No mascot system exists in Navbar, so no mascot trigger was added.
+// The squiggly HandDrawnDivider was dropped from the header: the
+// shell is exactly 64px desktop / 56px mobile including the 1px
+// hairline border-b (row 63px/55px + border).
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenOrderModal,
   onOpenStudio: _onOpenStudio,
-  onOpenTemplates,
+  onOpenTemplates: _onOpenTemplates,
   onOpenOwnerAdmin,
   onOpenMerchantPortal,
   isDarkMode,
@@ -61,14 +85,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { t, lang, setLang } = useLanguage();
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   // Signed-in client (Google, any account — no email restriction).
   const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
 
-  // Admin entry gating — the entry (top-bar shield, account-menu row,
-  // hamburger row) shows ONLY when the visitor is the admin, via either
-  // signal: (a) the live signed-in Google account is an admin email
+  // Admin entry gating — the entry (desktop shield, account-menu row)
+  // shows ONLY when the visitor is the admin, via either signal:
+  // (a) the live signed-in Google account is an admin email
   // (kelshafie8743 / karimo07zsc — the moment Kareem signs in with his
   // admin Google account the entry appears), or (b) this device already
   // passed the #secret-admin gate (remembered session, via the
@@ -87,7 +109,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleOpenAdminFromMenu = () => {
     playClick();
     setAccountMenuOpen(false);
-    setMobileMenuOpen(false);
     onOpenOwnerAdmin();
   };
 
@@ -111,17 +132,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
 
-  const headerRef = useRef<HTMLElement | null>(null);
   const mySitesRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Close the "مواقعي" dropdown / account menu / mobile menu on
-  // outside click or Escape.
-  // (The dropdown's fixed backdrop alone does not cover the page: the
+  // Close the dropdowns on outside click or Escape.
+  // (A dropdown's fixed backdrop alone does not cover the page: the
   // header's backdrop-blur makes fixed descendants relative to the header.)
   useEffect(() => {
-    if (!mySitesOpen && !mobileMenuOpen && !langMenuOpen && !accountMenuOpen) return;
+    if (!mySitesOpen && !langMenuOpen && !accountMenuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
@@ -134,23 +153,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (accountMenuOpen && !accountMenuRef.current?.contains(target)) {
         setAccountMenuOpen(false);
       }
-      // The mobile drawer lives OUTSIDE the header (sibling): clicks
-      // inside its panel must not close it — only the backdrop, the
-      // drawer's own close button, Escape, or the trigger toggle do.
-      if (
-        mobileMenuOpen &&
-        headerRef.current &&
-        !headerRef.current.contains(target) &&
-        !(target as HTMLElement).closest?.('[data-mobile-menu-drawer]')
-      ) {
-        setMobileMenuOpen(false);
-      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMySitesOpen(false);
         setLangMenuOpen(false);
-        setMobileMenuOpen(false);
         setAccountMenuOpen(false);
       }
     };
@@ -160,7 +167,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [mySitesOpen, mobileMenuOpen, langMenuOpen, accountMenuOpen]);
+  }, [mySitesOpen, langMenuOpen, accountMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -226,15 +233,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleOpenStorePortal = (subdomain: string) => {
     playClick();
     setMySitesOpen(false);
-    setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
     onOpenMerchantPortal(subdomain);
   };
 
-  // Control-panel icon (shows the moment the client signs in with
+  // Control-panel entry (shows the moment the client signs in with
   // Google): one store -> straight to its portal; several stores (or
   // none yet) -> open the مواقعي dropdown to pick a store / order one.
+  // Desktop: Tier A icon in the utility group. Mobile: account-menu
+  // row (same handler) — the 390px bar has no room for a second icon.
   const handleDashboardClick = () => {
     playClick();
+    setAccountMenuOpen(false);
     if (myStores.length === 1) {
       handleOpenStorePortal(myStores[0].subdomain);
     } else {
@@ -246,11 +256,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   // through the shared Google sign-out helper (Supabase session +
   // stored profile + event); switch additionally revokes the old
   // account's grant so Google shows the account chooser, and the
-  // navbar then shows the official Google button again.
+  // navbar then shows the account icon again.
   const handleAccountSignOut = () => {
     playClick();
     setAccountMenuOpen(false);
-    setMobileMenuOpen(false);
     signOutClientGoogleAccount();
     setClientProfile(null);
   };
@@ -259,394 +268,46 @@ export const Navbar: React.FC<NavbarProps> = ({
     playClick();
     const email = clientProfile?.email;
     setAccountMenuOpen(false);
-    setMobileMenuOpen(false);
     switchClientGoogleAccount(email);
     setClientProfile(null);
   };
 
-  const handleNavClick = (id: string) => {
-    playClick();
-    setMobileMenuOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  // ---- Unified header control system (2026-12-12) ----
+  // Every control: h-[34px] mobile / h-[38px] desktop, rounded-full,
+  // text-[13px] font-semibold, icons 15px stroke 1.75, hairline
+  // borders only — zero comic 2px borders / offset shadows.
+  const tierA = `h-[34px] lg:h-[38px] rounded-full text-[13px] font-semibold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] border ${
+    isDarkMode
+      ? 'bg-[#1C1C1C]/90 hover:bg-[#262626] text-white border-[#262626] hover:border-[#3A3A3A]'
+      : 'bg-white/90 hover:bg-white text-[#141517] border-[#E6E3DC] hover:border-[#CBC7BE] shadow-[0_1px_2px_rgba(20,21,23,0.04)]'
+  }`;
+  const tierAIcon = `${tierA} w-[34px] lg:w-[38px] shrink-0`;
+  const tierB = `h-[34px] lg:h-[38px] px-3.5 lg:px-4 rounded-full text-[12px] lg:text-[13px] font-bold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
+    isDarkMode
+      ? 'bg-[#FAF9F6] hover:bg-white text-[#141517] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.5)]'
+      : 'bg-[#141517] hover:bg-[#26282E] text-white shadow-[0_6px_16px_-6px_rgba(20,21,23,0.35)]'
+  }`;
+  const panel = `absolute top-full mt-2 end-0 z-50 max-w-[90vw] rounded-2xl border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
+    isDarkMode
+      ? 'bg-[#18181B] border-[#262626] text-white'
+      : 'bg-white border-[#E6E3DC] text-[#141517]'
+  }`;
+  const countPill = `min-w-[20px] h-[20px] px-1 rounded-full text-[11px] font-bold tabular-nums flex items-center justify-center ${
+    isDarkMode ? 'bg-[#F97316]/15 text-[#FB923C]' : 'bg-[#F97316]/12 text-[#EA580C]'
+  }`;
+  const langShort = lang === 'ar' ? 'ع' : lang.toUpperCase();
 
-  // Module 6 — the drawer lives outside <header> (fragment sibling):
-  // the header's backdrop-blur would break the drawer's fixed
-  // positioning if it were a descendant.
   return (
-    <>
     <header
-      ref={headerRef}
-      className={`sticky top-0 z-40 select-none border-b transition-colors duration-200 ${
+      className={`sticky top-0 z-40 select-none border-b backdrop-blur-xl transition-colors duration-200 ${
         isDarkMode
-          ? 'bg-[#111111]/92 lg:bg-[#111111]/95 border-[#262626] text-white shadow-md'
-          : 'bg-[#FAF9F6]/92 lg:bg-[#FAF8F5]/95 border-[#E6E3DC] lg:border-[#0F0F0F]/15 text-[#0F0F0F] shadow-xs'
-      } backdrop-blur-md`}
+          ? 'bg-[#111111]/85 border-[#262626] text-white'
+          : 'bg-[#FAF9F6]/85 border-[#E6E3DC] text-[#141517]'
+      }`}
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        {/* Desktop row — lg+ ONLY, byte-identical to the old single row
-            at lg (h-15, gap-2, same children). Below lg the mobile
-            58px row below renders instead. */}
-        <div className="hidden lg:flex items-center justify-between h-15 gap-2">
-          
-          {/* 1. Official Brush Typography Logo */}
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              playClick();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="flex items-center gap-1.5 group shrink-0 focus:outline-hidden"
-            title={t('nav.001')}
-          >
-            <img
-              src={isDarkMode ? brushLogoWhite : brushLogoBlack}
-              alt="SKETCH ORDER"
-              className="h-8 sm:h-10 md:h-11 object-contain transition-transform group-hover:scale-105"
-            />
-          </a>
-
-          {/* 2. Desktop Navigation Links (Clean & Streamlined) */}
-          <nav className="hidden lg:flex items-center gap-3.5 text-xs font-bold">
-            {/* Dedicated Templates Showcase Link */}
-            <button
-              onClick={() => {
-                playClick();
-                if (onOpenTemplates) onOpenTemplates();
-              }}
-              className="font-black px-3.5 py-1.5 border-2 border-[#D9722B] dark:border-[#D9722B]/60 sketch-border-tag bg-[#D9722B]/10 hover:bg-[#D9722B] text-[#D9722B] dark:text-[#E88B4D] hover:text-white transition-all flex items-center gap-1.5 sketch-shadow-sm -rotate-1 active:scale-95"
-              title={t('nav.002')}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span>{t('app.029')}</span>
-            </button>
-
-            <button
-              onClick={() => handleNavClick('core-features')}
-              className="hover:underline underline-offset-4 transition-all text-zinc-700 dark:text-zinc-300 hover:text-[#D9722B] dark:hover:text-[#E88B4D]"
-            >{t('nav.026')}</button>
-
-            <button
-              onClick={() => handleNavClick('pricing-plans')}
-              className="font-black hover:underline underline-offset-4 transition-all text-[#D9722B] dark:text-[#E88B4D]"
-            >{t('nav.027')}</button>
-          </nav>
-
-          {/* 3. Action Buttons (Clean, Mobile-Optimized, No Overcrowding) */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
-            
-            {/* Merchant Portal (Desktop/Tablet visible, inside drawer on mobile) */}
-            <button
-              onClick={() => {
-                playClick();
-                onOpenMerchantPortal();
-              }}
-              className={`hidden md:flex relative p-2 sm:px-3 sm:py-1.5 border-2 sketch-border-2 items-center gap-1.5 text-xs font-black transition-all ${
-                isDarkMode
-                  ? 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-[#D9722B] hover:text-zinc-100'
-                  : 'border-[#0F0F0F] bg-white text-[#0F0F0F] hover:bg-neutral-50 sketch-shadow-sm'
-              }`}
-              title={t('nav.003')}
-            >
-              <Store className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
-              <span>{t('nav.028')}</span>
-              {myStores.length > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D9722B] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#D9722B]"></span>
-                </span>
-              )}
-            </button>
-
-            {/* Client Google sign-in (any Google account) — desktop.
-                Signed out: the official Google button. Signed in: the
-                avatar alone — it opens the account menu (account
-                details + admin row when the account is an admin +
-                switch account + sign-out). */}
-            <div className="hidden md:block relative" ref={accountMenuRef}>
-              <ClientGoogleSignIn
-                avatarOnly
-                menuOpen={accountMenuOpen}
-                onAvatarClick={() => {
-                  playClick();
-                  setAccountMenuOpen((prev) => !prev);
-                }}
-                onAuthChange={setClientProfile}
-              />
-              {accountMenuOpen && clientProfile && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
-                  <div
-                    className={`absolute top-full mt-2 end-0 z-50 w-72 max-w-[90vw] rounded-xl border-2 p-2 shadow-xl ${
-                      isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
-                    }`}
-                  >
-                    <AccountMenuContent
-                      profile={clientProfile}
-                      isAdmin={isAdminSignedIn}
-                      onOpenAdmin={handleOpenAdminFromMenu}
-                      onSignOut={handleAccountSignOut}
-                      onSwitchAccount={handleSwitchAccount}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* مواقعي — dropdown listing every store the client owns.
-                Appears for a signed-in client even with 0 stores (empty
-                state + order CTA), so the client always finds their sites. */}
-            <div className="hidden md:block relative" ref={mySitesRef}>
-                <button
-                  onClick={() => {
-                    playClick();
-                    setMySitesOpen((prev) => !prev);
-                  }}
-                  className="relative p-2 sm:px-3 sm:py-1.5 border-2 sketch-border-2 items-center gap-1.5 text-xs font-black transition-all bg-[#D9722B] text-white border-[#D9722B] hover:bg-[#C25E1D] flex"
-                  title={t('nav.004')}
-                  aria-label={t('nav.005')}
-                  aria-expanded={mySitesOpen}
-                >
-                  <Store className="w-3.5 h-3.5" />
-                  <span>{t('nav.005')}</span>
-                  <span className="min-w-4 h-4 px-1 rounded-full bg-white text-[#D9722B] text-[10px] font-black flex items-center justify-center">
-                    {myStores.length}
-                  </span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${mySitesOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {mySitesOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
-                    <div
-                      className={`absolute top-full mt-2 start-0 z-50 w-72 max-w-[90vw] max-h-96 overflow-y-auto rounded-xl border-2 p-2 space-y-1.5 shadow-xl ${
-                        isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
-                      }`}
-                    >
-                      <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
-                        {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
-                      </p>
-                      {!clientProfile && (
-                        <div className="px-2 py-3 text-center space-y-2">
-                          <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
-                          <div className="flex justify-center py-1">
-                            <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
-                          </div>
-                        </div>
-                      )}
-                      {clientProfile && myStores.length === 0 && (
-                        <div className="px-2 py-3 text-center space-y-2">
-                          <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.030')}</p>
-                          <button
-                            onClick={() => {
-                              playClick();
-                              setMySitesOpen(false);
-                              onOpenOrderModal();
-                            }}
-                            className="w-full py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black transition-colors"
-                          >{t('nav.031')}</button>
-                        </div>
-                      )}
-                      {myStores.map((store) => (
-                        <div
-                          key={store.subdomain}
-                          className={`flex items-center gap-2 p-2 rounded-lg border ${
-                            isDarkMode ? 'border-zinc-700 bg-zinc-900/60' : 'border-zinc-200 bg-zinc-50'
-                          }`}
-                        >
-                          <div className="flex-1 min-w-0 text-right">
-                            <p className="text-xs font-black truncate">{store.brandName}</p>
-                            <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
-                              {getStoreLink(store.subdomain)}
-                            </p>
-                          </div>
-                          <button
-                            onClick={() => handleOpenStore(store.subdomain)}
-                            className="p-1.5 rounded-lg border-2 border-[#D9722B] text-[#D9722B] hover:bg-[#D9722B]/10 shrink-0"
-                            title={t('nav.006')}
-                            aria-label={t('nav.043', { name: store.brandName })}
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleCopyStoreLink(store.subdomain)}
-                            className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
-                            title={t('nav.007')}
-                            aria-label={t('nav.044', { name: store.brandName })}
-                          >
-                            {copiedSubdomain === store.subdomain ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            onClick={() => handleOpenStorePortal(store.subdomain)}
-                            className="p-1.5 rounded-lg bg-[#D9722B] text-white hover:bg-[#C25E1D] shrink-0"
-                            title={t('nav.008')}
-                            aria-label={t('nav.045', { name: store.brandName })}
-                          >
-                            <KeyRound className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-            </div>
-
-            {/* Control-panel icon — appears the moment the client signs
-                in with Google, next to the avatar / مواقعي. */}
-            {clientProfile && (
-              <button
-                onClick={handleDashboardClick}
-                className={`hidden md:flex p-1.5 sm:p-2 border-2 sketch-border-circle items-center justify-center transition-all ${
-                  isDarkMode
-                    ? 'border-zinc-700 bg-zinc-900 text-[#E88B4D] hover:bg-zinc-800'
-                    : 'border-[#0F0F0F] bg-white text-[#D9722B] hover:bg-neutral-50 sketch-shadow-sm'
-                }`}
-                title={t('nav.009')}
-                aria-label={t('nav.009')}
-              >
-                <LayoutDashboard className="w-4 h-4" />
-              </button>
-            )}
-
-            {/* Admin entry — amber shield. Visible ONLY when the visitor
-                is the admin: the signed-in Google account is an admin
-                email (kelshafie8743 / karimo07zsc), or this device
-                passed the #secret-admin gate. (Module 6) Desktop bar
-                only — on mobile it lives in the slide-over drawer, so
-                the 58px header keeps just CTA + menu trigger. Opens
-                the panel via the existing gate flow; never auto-opens
-                on sign-in. */}
-            {isAdminSignedIn && (
-              <button
-                onClick={() => {
-                  playClick();
-                  onOpenOwnerAdmin();
-                }}
-                className={`flex p-1.5 sm:p-2 border-2 sketch-border-circle items-center justify-center transition-all ${
-                  isDarkMode
-                    ? 'border-amber-400/60 bg-amber-400/10 text-amber-400 hover:bg-amber-400/20'
-                    : 'border-[#D9722B] bg-amber-50 text-[#D9722B] hover:bg-amber-100 sketch-shadow-sm'
-                }`}
-                title={t('nav.010')}
-                aria-label={t('nav.010')}
-              >
-                <ShieldCheck className="w-4 h-4" />
-              </button>
-            )}
-
-            {/* Language switcher — globe + dropdown (same pattern as مواقعي).
-                Top bar from md up; below md it lives in the hamburger menu. */}
-            <div className="relative hidden md:block" ref={langMenuRef}>
-              <button
-                onClick={() => {
-                  playClick();
-                  setLangMenuOpen((prev) => !prev);
-                }}
-                className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center gap-1 transition-all ${
-                  isDarkMode
-                    ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
-                    : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
-                }`}
-                title={t('nav.049')}
-                aria-label={t('nav.050')}
-                aria-expanded={langMenuOpen}
-              >
-                <Globe className="w-4 h-4" />
-                <span className="hidden sm:inline text-[11px] font-black">
-                  {LANGUAGES.find((l) => l.code === lang)?.nativeName}
-                </span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {langMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
-                  <div
-                    className={`absolute top-full mt-2 start-0 z-50 w-48 rounded-xl border-2 p-1.5 space-y-0.5 shadow-xl ${
-                      isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
-                    }`}
-                  >
-                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">{t('nav.049')}</p>
-                    {LANGUAGES.map((l) => (
-                      <button
-                        key={l.code}
-                        onClick={() => {
-                          playClick();
-                          setLang(l.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={`w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
-                          l.code === lang
-                            ? 'bg-[#D9722B]/15 text-[#D9722B] dark:text-[#E88B4D]'
-                            : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                        }`}
-                      >
-                        <span>{l.nativeName}</span>
-                        {l.code === lang && <Check className="w-4 h-4" />}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Sketch-Styled Theme Toggle Button — top bar from md up;
-                below md it lives in the hamburger menu (same toggle). */}
-            <button
-              onClick={() => {
-                playClick();
-                onToggleDarkMode();
-              }}
-              className={`p-2 border-2 sketch-border-circle sketch-shadow-sm hidden md:flex items-center justify-center transition-all hover:rotate-12 ${
-                isDarkMode
-                  ? 'border-[#3A3A3A] bg-[#1C1C1C] text-amber-400'
-                  : 'border-[#0F0F0F] bg-white text-[#0F0F0F]'
-              }`}
-              title={isDarkMode ? t('nav.012') : t('nav.013')}
-              aria-label={t('nav.014')}
-            >
-              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
-            </button>
-
-            {/* Main Order CTA Button */}
-            <button
-              onClick={() => {
-                playClick();
-                onOpenOrderModal();
-              }}
-              className="btn-sketch btn-sketch-primary text-xs sm:text-sm py-1.5 px-3 sm:px-4 max-sm:px-2.5! whitespace-nowrap -rotate-1 active:scale-95"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>{t('nav.032')}</span>
-            </button>
-
-            {/* (Module 6) The signed-in avatar and the hamburger used to
-                live here in the mobile bar — both moved out: the
-                avatar/sign-in now lives in the slide-over drawer, and
-                the mobile row below has its own 36×36 menu trigger.
-                The desktop row keeps only lg-visible controls. */}
-          </div>
-        </div>
-
-        {/* (Module 6) The old inline dropdown lived here; its content
-            moved verbatim into <MobileMenuDrawer /> (sibling below). */}
-      </div>
-
-      {/* Module 6 — mobile 58px header (<lg only). Symmetrical two-sided
-          bar: right = brush wordmark (h-7), left = ONLY the compact CTA
-          pill + the 36x36 menu trigger. Everything else (language,
-          portal, account, admin, links) lives in the drawer.
-          Row is h-[57px] because the header's 1px border-b sits on top
-          of it — measured bar height is exactly 58px. */}
-      <div className="flex lg:hidden items-center justify-between h-[57px] px-4 gap-3">
+      {/* Row 55px/63px + 1px border-b = 56px mobile / 64px desktop. */}
+      <div className="max-w-7xl mx-auto px-3.5 md:px-6 h-[55px] lg:h-[63px] flex items-center justify-between gap-4">
+        {/* Start: brush logo -> home */}
         <a
           href="#"
           onClick={(e) => {
@@ -660,66 +321,299 @@ export const Navbar: React.FC<NavbarProps> = ({
           <img
             src={isDarkMode ? brushLogoWhite : brushLogoBlack}
             alt="SKETCH ORDER"
-            className="h-7 w-auto object-contain transition-transform group-hover:scale-105"
+            className="h-7 lg:h-8 w-auto object-contain transition-transform group-hover:scale-105"
           />
         </a>
-        <div className="flex items-center gap-3 shrink-0">
+
+        {/* End: one calm utility group + one charcoal CTA */}
+        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0 min-w-0">
+          {/* مواقعي — dropdown listing every store the client owns.
+              Mobile: icon + count pill. Desktop: label + count pill.
+              Count logic + dropdown content unchanged. */}
+          <div className="relative" ref={mySitesRef}>
+            <button
+              onClick={() => {
+                playClick();
+                setLangMenuOpen(false);
+                setAccountMenuOpen(false);
+                setMySitesOpen((prev) => !prev);
+              }}
+              className={`${tierA} px-2.5 lg:px-3.5`}
+              title={t('nav.004')}
+              aria-label={t('nav.005')}
+              aria-expanded={mySitesOpen}
+            >
+              <Store className="w-[15px] h-[15px]" strokeWidth={1.75} />
+              <span className="hidden lg:inline">{t('nav.005')}</span>
+              <span className={countPill}>{myStores.length}</span>
+              <ChevronDown
+                className={`hidden lg:block w-3.5 h-3.5 transition-transform ${mySitesOpen ? 'rotate-180' : ''}`}
+                strokeWidth={1.75}
+              />
+            </button>
+
+            {mySitesOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
+                <div className={`${panel} w-72 max-h-96 overflow-y-auto space-y-1.5`}>
+                  <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
+                    {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
+                  </p>
+                  {!clientProfile && (
+                    <div className="px-2 py-3 text-center space-y-2">
+                      <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
+                      <div className="flex justify-center py-1">
+                        <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
+                      </div>
+                    </div>
+                  )}
+                  {clientProfile && myStores.length === 0 && (
+                    <div className="px-2 py-3 text-center space-y-2">
+                      <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.030')}</p>
+                      <button
+                        onClick={() => {
+                          playClick();
+                          setMySitesOpen(false);
+                          onOpenOrderModal();
+                        }}
+                        className="w-full py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black transition-colors"
+                      >{t('nav.031')}</button>
+                    </div>
+                  )}
+                  {myStores.map((store) => (
+                    <div
+                      key={store.subdomain}
+                      className={`flex items-center gap-2 p-2 rounded-lg border ${
+                        isDarkMode ? 'border-zinc-700 bg-zinc-900/60' : 'border-zinc-200 bg-zinc-50'
+                      }`}
+                    >
+                      <div className="flex-1 min-w-0 text-right">
+                        <p className="text-xs font-black truncate">{store.brandName}</p>
+                        <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
+                          {getStoreLink(store.subdomain)}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleOpenStore(store.subdomain)}
+                        className="p-1.5 rounded-lg border-2 border-[#D9722B] text-[#D9722B] hover:bg-[#D9722B]/10 shrink-0"
+                        title={t('nav.006')}
+                        aria-label={t('nav.043', { name: store.brandName })}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleCopyStoreLink(store.subdomain)}
+                        className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
+                        title={t('nav.007')}
+                        aria-label={t('nav.044', { name: store.brandName })}
+                      >
+                        {copiedSubdomain === store.subdomain ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => handleOpenStorePortal(store.subdomain)}
+                        className="p-1.5 rounded-lg bg-[#D9722B] text-white hover:bg-[#C25E1D] shrink-0"
+                        title={t('nav.008')}
+                        aria-label={t('nav.045', { name: store.brandName })}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Control-panel icon — desktop, signed-in only. Mobile path
+              is the account-menu row (same handler). */}
+          {clientProfile && (
+            <button
+              onClick={handleDashboardClick}
+              className={`${tierAIcon} hidden lg:flex`}
+              title={t('nav.009')}
+              aria-label={t('nav.009')}
+            >
+              <LayoutDashboard className="w-[15px] h-[15px]" strokeWidth={1.75} />
+            </button>
+          )}
+
+          {/* Admin entry — desktop shield, Tier A. Visible ONLY when
+              the visitor is the admin (admin Google email, or this
+              device passed the #secret-admin gate) — gating unchanged.
+              Mobile path is the account-menu admin row. */}
+          {isAdminSignedIn && (
+            <button
+              onClick={() => {
+                playClick();
+                onOpenOwnerAdmin();
+              }}
+              className={`${tierAIcon} hidden lg:flex ${
+                isDarkMode ? 'text-amber-400' : 'text-[#D9722B]'
+              }`}
+              title={t('nav.010')}
+              aria-label={t('nav.010')}
+            >
+              <ShieldCheck className="w-[15px] h-[15px]" strokeWidth={1.75} />
+            </button>
+          )}
+
+          {/* Language pill — globe + native label (desktop) / short
+              label (mobile) + chevron; dropdown keeps all 5 languages. */}
+          <div className="relative" ref={langMenuRef}>
+            <button
+              onClick={() => {
+                playClick();
+                setMySitesOpen(false);
+                setAccountMenuOpen(false);
+                setLangMenuOpen((prev) => !prev);
+              }}
+              className={`${tierA} px-2.5 lg:px-3.5`}
+              title={t('nav.049')}
+              aria-label={t('nav.050')}
+              aria-expanded={langMenuOpen}
+            >
+              <Globe className="w-[15px] h-[15px]" strokeWidth={1.75} />
+              <span className="lg:hidden">{langShort}</span>
+              <span className="hidden lg:inline">
+                {LANGUAGES.find((l) => l.code === lang)?.nativeName}
+              </span>
+              <ChevronDown
+                className={`hidden lg:block w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`}
+                strokeWidth={1.75}
+              />
+            </button>
+
+            {langMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
+                <div className={`${panel} w-48 space-y-0.5`}>
+                  <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">{t('nav.049')}</p>
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => {
+                        playClick();
+                        setLang(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
+                        l.code === lang
+                          ? 'bg-[#D9722B]/15 text-[#D9722B] dark:text-[#E88B4D]'
+                          : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <span>{l.nativeName}</span>
+                      {l.code === lang && <Check className="w-4 h-4" />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Theme toggle — Tier A circle at every width. */}
+          <button
+            onClick={() => {
+              playClick();
+              onToggleDarkMode();
+            }}
+            className={tierAIcon}
+            title={isDarkMode ? t('nav.012') : t('nav.013')}
+            aria-label={t('nav.014')}
+          >
+            {isDarkMode ? (
+              <Sun className="w-[15px] h-[15px] text-amber-400" strokeWidth={1.75} />
+            ) : (
+              <Moon className="w-[15px] h-[15px]" strokeWidth={1.75} />
+            )}
+          </button>
+
+          {/* Account — signed in: avatar Tier A circle opening the
+              account menu (details + admin row when admin + control
+              panel row on mobile + switch + sign-out). Signed out:
+              account icon opening a panel with the official Google
+              sign-in button. Reachable at every width. */}
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setMySitesOpen(false);
+                setLangMenuOpen(false);
+                setAccountMenuOpen((prev) => !prev);
+              }}
+              className={`${tierAIcon} overflow-hidden`}
+              title={clientProfile ? t('nav.046', { name: clientProfile.name }) : t('nav.018')}
+              aria-label={t('nav.018')}
+              aria-expanded={accountMenuOpen}
+              aria-haspopup="menu"
+            >
+              {clientProfile ? (
+                clientProfile.picture ? (
+                  <img
+                    src={clientProfile.picture}
+                    alt={clientProfile.name}
+                    className="w-full h-full rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="w-full h-full rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+                    {clientProfile.name.charAt(0)}
+                  </span>
+                )
+              ) : (
+                <CircleUserRound className="w-[15px] h-[15px]" strokeWidth={1.75} />
+              )}
+            </button>
+
+            {accountMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
+                <div className={`${panel} w-72`}>
+                  {clientProfile ? (
+                    <AccountMenuContent
+                      profile={clientProfile}
+                      isAdmin={isAdminSignedIn}
+                      onOpenAdmin={handleOpenAdminFromMenu}
+                      onOpenDashboard={handleDashboardClick}
+                      onSignOut={handleAccountSignOut}
+                      onSwitchAccount={handleSwitchAccount}
+                    />
+                  ) : (
+                    <div className="px-2 py-2 text-center space-y-2">
+                      <p className="text-[11px] font-black opacity-60">{t('nav.018')}</p>
+                      <div className="flex justify-center py-1">
+                        <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          <span
+            aria-hidden="true"
+            className={`hidden lg:block h-5 w-px ${isDarkMode ? 'bg-[#262626]' : 'bg-[#E6E3DC]'}`}
+          />
+
+          {/* Primary CTA — solid charcoal pill (light pill in dark). */}
           <button
             onClick={() => {
               playClick();
               onOpenOrderModal();
             }}
-            className={`h-9 px-3.5 rounded-full text-[12px] font-black whitespace-nowrap flex items-center justify-center active:scale-95 transition-transform ${
-              isDarkMode ? 'bg-[#FAF9F6] text-[#141517]' : 'bg-[#141517] text-white'
-            }`}
+            className={tierB}
           >
-            {t('nav.032')}
-          </button>
-          <button
-            onClick={() => {
-              playClick();
-              setMobileMenuOpen((prev) => !prev);
-            }}
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 active:scale-95 transition-all ${
-              isDarkMode
-                ? 'border-[#262626] bg-[#1C1C1C] text-white'
-                : 'border-[#E6E3DC] bg-white text-[#141517]'
-            }`}
-            aria-label={t('nav.019')}
-            aria-expanded={mobileMenuOpen}
-          >
-            <Menu className="w-5 h-5" />
+            <ShoppingBag className="hidden lg:block w-[15px] h-[15px]" strokeWidth={1.75} />
+            <span>{t('nav.032')}</span>
           </button>
         </div>
       </div>
-
-      {/* Squiggly divider — desktop only now. It used to sit inside the
-          sticky header on mobile too, adding ~41px to the 93px bar. */}
-      <div className="hidden lg:block">
-        <HandDrawnDivider variant="squiggly" height={8} className="my-0" />
-      </div>
     </header>
-
-    <MobileMenuDrawer
-      open={mobileMenuOpen}
-      onClose={() => setMobileMenuOpen(false)}
-      isDarkMode={isDarkMode}
-      onToggleDarkMode={onToggleDarkMode}
-      clientProfile={clientProfile}
-      isAdminSignedIn={isAdminSignedIn}
-      myStores={myStores}
-      getStoreLink={getStoreLink}
-      onOpenAdmin={handleOpenAdminFromMenu}
-      onSignOut={handleAccountSignOut}
-      onSwitchAccount={handleSwitchAccount}
-      onAuthChange={setClientProfile}
-      onOpenTemplates={onOpenTemplates}
-      onOpenMerchantPortal={() => onOpenMerchantPortal()}
-      onOpenOrderModal={onOpenOrderModal}
-      onNavClick={handleNavClick}
-      onOpenStore={handleOpenStore}
-      onOpenStorePortal={handleOpenStorePortal}
-    />
-    </>
   );
 };

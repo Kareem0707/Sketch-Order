@@ -1378,15 +1378,33 @@ html.dark .marketplace-liquid-glass {
   pointer-events: none;
 }
 
-/* --- Desktop stage: gentle auto-scroll on hover -------------------------
-   The inner render is 145% of the stage height; hovering the card
-   translates it up 31% of its own height (== the full 45% overflow),
-   over ~4s, and it springs back on leave. Fine pointers only. */
-.mk-stage-scroll { height: 145%; transition: transform 1.1s var(--fx-spring); }
+/* --- Desktop card: scaled 1280px canvas hover pan ----------------------
+   ScaledDesktopPreview renders the storefront on a true 1280px canvas
+   downscaled by transform: scale() on the OUTER div; this INNER child
+   owns the pan translateY so scale and pan never conflict. Hovering
+   the card pans down to --mk-pan (measured content overflow, virtual
+   px) over ~3.4s ease-in-out, revealing the product grid / footer,
+   and glides back on leave. Fine pointers only; will-change is
+   hover-only so 12+ idle cards hold no extra layers. */
+.mk-desktop-pan { transition: transform 1.1s var(--fx-spring); }
+/* No backdrop-blur inside the scaled canvas: the header/cart glass blur
+   is invisible at 0.285 scale but was the dominant scroll-raster cost
+   with 12+ cards (headless median frame 100ms → 33ms without it,
+   16.7ms combined with content-visibility on the card article —
+   research/desktop-card-scaler-2026-12-12/paint-variants.mjs). The
+   glass surfaces keep their translucent backgrounds. */
+.mk-desktop-pan * {
+  /* Order matters: the CSS compiler dedupes the pair keeping the LAST
+     declaration — standard property last, or Chrome keeps the inline
+     blur(20px) (measured: computed backdrop-filter stayed blur). */
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 @media (hover: hover) and (pointer: fine) {
-  .group:hover .mk-stage-scroll {
-    transform: translateY(-31%);
-    transition: transform 4s cubic-bezier(0.65, 0, 0.35, 1);
+  .group:hover .mk-desktop-pan {
+    transform: translateY(var(--mk-pan, 0px));
+    transition: transform 3.4s cubic-bezier(0.65, 0, 0.35, 1);
+    will-change: transform;
   }
 }
 
@@ -1421,130 +1439,44 @@ html.dark .marketplace-liquid-glass {
   .mk-thumb-actions { display: grid !important; }
 }
 
-/* --- Dual-phone counter-float (mobile mode) ------------------------------
-   Right phone (home) rises; left phone (checkout sheet) rises to meet
-   it; the gap between them widens 4px. Fine pointers only. */
-.mk-phones { transition: column-gap 0.5s var(--fx-spring); }
-.mk-phone { transition: transform 0.5s var(--fx-spring); }
-.mk-phone-home { transform: translateY(0); }
-.mk-phone-sheet { transform: translateY(14px); }
-@media (hover: hover) and (pointer: fine) {
-  .group:hover .mk-phone-home { transform: translateY(-6px) scale(1.02); }
-  .group:hover .mk-phone-sheet { transform: translateY(4px) scale(1.02); }
-  .group:hover .mk-phones { column-gap: 12px; }
-}
-
-/* --- Pure-CSS iPhone 13 frame --------------------------------------------
-   Sizing is in cqw (1% of the phone's own width), so one component is
-   exact at every size — the 390px modal phone and the ~140px card
-   phones share the proportions of the Studio's 1:1 frame (190px wide
-   notch, earpiece slot, front camera, 9:41 status bar, home indicator).
-   The query container is the .mk-iphone-wrap ABOVE the frame (see
-   MkIPhone): an element's own cqw padding / radius / shadow can never
-   resolve against itself — they fall back to the viewport — so the
-   frame keeps container-type too, but only as the container for its
-   descendants; its own box resolves against the wrapper. */
-.mk-iphone-wrap {
-  /* No width here on purpose: the wrapper fills its parent (the stage
-     .mk-phone, or the modal's w-[390px] className). An unlayered width
-     would override the modal's Tailwind w-[390px]. */
-  container-type: inline-size;
-}
-.mk-iphone {
-  container-type: inline-size;
-  position: relative;
-  aspect-ratio: 9 / 19.3;
-  border-radius: 12cqw;
-  background: #262628;
-  padding: 2.6cqw;
-  box-shadow:
-    0 4cqw 8cqw -2cqw rgba(0, 0, 0, 0.45),
-    0 1cqw 2cqw rgba(0, 0, 0, 0.25);
-}
-.mk-iphone-screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
+/* --- Gallery dual-phone 3D choreography (mobile mode) -------------------
+   Realistic3DIPhoneFrame card-mini phones in TemplateMobileStage. The
+   stage row owns perspective:1100px; these wrappers carry the pose
+   (the frame's own perspectiveAngle stays flat — no double rotation).
+   Settled geometry: 43% + 43% phones, 2% gap, 88% span, +16px stagger
+   on the left phone, ~32%/~37% bottom crop. Right phone (home,
+   foreground, z-20) turns its left edge toward the viewer; left phone
+   mirrors it. Fine-pointer hover glides both front-facing with a
+   metallic sheen sweep (transform/opacity only, static shadows);
+   touch keeps the static pose. */
+.mk-phone3d { transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1); }
+.mk-phone3d-home { transform: rotateY(-6deg) rotateX(2deg) translateZ(16px); }
+.mk-phone3d-sheet { transform: rotateY(6deg) rotateX(2deg) translateY(16px); }
+/* Metallic sheen sweep overlay, clipped to the chassis box (1.3cqw
+   gutter inset; radius matches the 12.7cqw chassis corner). */
+.mk-phone3d-sheen {
+  position: absolute;
+  inset: 0.6% 1.3%;
+  border-radius: 12.7% / 5.9%;
   overflow: hidden;
-  border-radius: 9.4cqw;
-  background: #FFFFFF;
-}
-.mk-iphone-notch {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 48.7cqw;
-  height: 7.7cqw;
-  background: #000000;
-  border-radius: 0 0 4.2cqw 4.2cqw;
-  z-index: 20;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
 }
-.mk-iphone-earpiece {
-  position: absolute;
-  left: 50%;
-  top: 2.4cqw;
-  transform: translateX(-50%);
-  width: 13.3cqw;
-  height: 1.3cqw;
-  border-radius: 999px;
-  background: #2E2E31;
-}
-.mk-iphone-camera {
-  position: absolute;
-  right: 6.7cqw;
-  top: 2.8cqw;
-  width: 2.8cqw;
-  height: 2.8cqw;
-  border-radius: 50%;
-  background: #101014;
-  box-shadow: inset 0 0 0 0.4cqw rgba(255, 255, 255, 0.12);
-}
-.mk-iphone-camera::after {
+.mk-phone3d-sheen::before {
   content: "";
   position: absolute;
-  left: 0.8cqw;
-  top: 0.8cqw;
-  width: 0.9cqw;
-  height: 0.9cqw;
-  border-radius: 50%;
-  background: #3A4A6B;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.22) 48%, rgba(255, 255, 255, 0.05) 56%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.mk-iphone-status {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.9cqw 6cqw 0;
-  font-size: 3.4cqw;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-.mk-iphone-status svg { width: 3.6cqw; height: 3.6cqw; }
-.mk-iphone-home {
-  position: absolute;
-  bottom: 1.8cqw;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 30.8cqw;
-  height: 1.3cqw;
-  border-radius: 999px;
-  background: #FFFFFF;
-  mix-blend-mode: difference;
-  z-index: 20;
-  pointer-events: none;
-}
-.mk-iphone-btn {
-  position: absolute;
-  width: 0.8cqw;
-  border-radius: 999px;
-  background: #4A4A4E;
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .mk-phone3d { will-change: transform; }
+  .group:hover .mk-phone3d-home { transform: rotateY(0deg) rotateX(0deg) translateY(-6px) translateZ(16px); }
+  .group:hover .mk-phone3d-sheet { transform: rotateY(0deg) rotateX(0deg) translateY(2px); }
+  .group:hover .mk-phone3d-sheen { opacity: 1; }
+  .group:hover .mk-phone3d-sheen::before { transform: translateX(120%); }
 }
 
 /* --- Favorite heart pop --------------------------------------------------- */
@@ -1556,14 +1488,16 @@ html.dark .marketplace-liquid-glass {
 .mk-heart-pop { animation: mk-heart-pop 0.45s var(--fx-spring); }
 
 @media (prefers-reduced-motion: reduce) {
-  .mk-stage-scroll,
-  .mk-phone,
-  .mk-phones,
+  .mk-desktop-pan,
+  .mk-phone3d,
   .mk-action-capsule,
   .mk-sliding-pill { transition: none !important; }
-  .group:hover .mk-stage-scroll,
-  .group:hover .mk-phone-home,
-  .group:hover .mk-phone-sheet { transform: none; }
-  .group:hover .mk-phones { column-gap: 8px; }
+  .group:hover .mk-desktop-pan { transform: none; }
+  /* 3D phones flat, stagger kept for the settled crop, no hover glide. */
+  .mk-phone3d-home,
+  .group:hover .mk-phone3d-home { transform: none; }
+  .mk-phone3d-sheet,
+  .group:hover .mk-phone3d-sheet { transform: translateY(16px); }
+  .mk-phone3d-sheen { display: none; }
   .mk-heart-pop { animation: none; }
 }

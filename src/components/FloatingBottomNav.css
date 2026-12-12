@@ -24,6 +24,46 @@
     opacity 0.2s var(--fx-ease-out);
 }
 
+/* Backdrop scrim (2026-12-12): page content scrolling behind the split
+   dock used to peek through the gap under/between the capsules as a
+   hard-edged strip (the full-width orange "تصفح كل القوالب" browse
+   bar + its promo line under the dock in Kareem's desktop screenshot).
+   A soft page-colour gradient behind the capsules fades content out
+   as it passes under the dock instead. Pointer-events none, painted
+   behind the capsules (z-index -1 inside the dock's stacking
+   context), height covers the 56px capsules + 20px bottom margin +
+   fade headroom. Dock/footer clearances are unchanged — this is
+   paint only, no layout. */
+.dock::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 112px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 255, 255, 0.93) 45%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+html.dark .dock::before {
+  background: linear-gradient(
+    to top,
+    rgba(17, 17, 17, 0.98) 0%,
+    rgba(17, 17, 17, 0.93) 45%,
+    rgba(17, 17, 17, 0) 100%
+  );
+}
+@media (max-width: 1023px) {
+  /* Mobile thumb dock is taller (safe-area included) — taller scrim. */
+  .dock::before {
+    height: 140px;
+  }
+}
+
 /* Smart scroll: fast scroll down nudges the dock down a touch — it
    NEVER fully hides. Scroll up restores it instantly (JS toggles the
    class; see FloatingBottomNav.tsx). */

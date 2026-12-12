@@ -19,6 +19,7 @@ import { Drawer } from 'vaul';
 import NumberFlow from '@number-flow/react';
 import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
+import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { prepaidPrice } from '../templateFeatures';
 
 type PayMethod = 'cod' | 'instapay' | 'vodafone';
@@ -28,6 +29,29 @@ const PAY_METHODS: { id: PayMethod; label: string; hint: string; icon: React.Rea
   { id: 'instapay', label: 'إنستاباي', hint: 'خصم 5% — الدفع المسبق', icon: <Zap className="h-5 w-5" /> },
   { id: 'vodafone', label: 'فودافون كاش', hint: 'خصم 5% — الدفع المسبق', icon: <Smartphone className="h-5 w-5" /> },
 ];
+
+
+/** Accent adjusted toward the sheet ink until it clears 4.5:1 on the
+ *  sheet background (price text): the raw accent can sit at ~3.3:1 on
+ *  cardBg (Sketch orange on white, CineHome red on near-black). The
+ *  template's own accent is untouched — only this sheet's price ink
+ *  darkens/lightens, hue preserved. */
+function readableAccentOn(accent: string, bg: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(accent.trim());
+  if (!m) return accent;
+  const n = parseInt(m[1], 16);
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const target = contrastTextOn(bg) === '#FFFFFF' ? 255 : 0;
+  const bgLum = hexLuminance(bg);
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const mixed = rgb.map((v) => Math.round(v + (target - v) * t));
+    const hex = '#' + mixed.map((v) => v.toString(16).padStart(2, '0')).join('');
+    const lum = hexLuminance(hex);
+    const ratio = (Math.max(lum, bgLum) + 0.05) / (Math.min(lum, bgLum) + 0.05);
+    if (ratio >= 4.5) return hex;
+  }
+  return contrastTextOn(bg);
+}
 
 export const CartCheckoutSheet: React.FC = () => {
   const demo = useDemoStore();
@@ -44,7 +68,14 @@ export const CartCheckoutSheet: React.FC = () => {
   const accent = theme?.accent ?? '#F97316';
   const onAccent = theme?.onAccent ?? '#FFFFFF';
   const cardBg = theme?.cardBg ?? '#FFFFFF';
-  const textColor = theme?.textColor ?? '#141517';
+  // Sheet ink derives from the cardBg contrast (live-check fix
+  // 2026-12-12): theme.textColor + opacity-70/60 secondaries rendered
+  // pale grey on the sheet. contrastTextOn picks white / near-black by
+  // WCAG ratio, so light and dark templates both clear 4.5:1.
+  const textColor = contrastTextOn(cardBg);
+  const inkRgb = textColor === '#FFFFFF' ? '255,255,255' : '0,0,0';
+  const ink = (a: number) => `rgba(${inkRgb},${a})`;
+  const priceColor = readableAccentOn(accent, cardBg);
 
   const prepaid = method !== 'cod';
   const total = prepaid ? prepaidPrice(subtotal, 5) : subtotal;
@@ -72,13 +103,13 @@ export const CartCheckoutSheet: React.FC = () => {
   return (
     <Drawer.Root open={open} onOpenChange={(o) => demo?.setCartOpen(o)}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-[90] 0 backdrop-blur-[2px]" />
         <Drawer.Content
           className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
           style={{ backgroundColor: cardBg, color: textColor }}
           aria-label="سلة المشتريات وإتمام الطلب"
         >
-          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/20" />
+          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />
           <Drawer.Title className="sr-only">سلة المشتريات وإتمام الطلب</Drawer.Title>
           <Drawer.Description className="sr-only">
             مراجعة منتجات السلة واختيار طريقة الدفع وإتمام طلب تجريبي — محاكاة فقط، لا يتم إرسال أي طلب حقيقي.
@@ -92,7 +123,7 @@ export const CartCheckoutSheet: React.FC = () => {
                 type="button"
                 onClick={() => demo?.setCartOpen(false)}
                 aria-label="إغلاق"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -101,12 +132,12 @@ export const CartCheckoutSheet: React.FC = () => {
             {lines.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <p className="text-sm font-black opacity-70">سلتك فارغة</p>
-                <p className="text-xs font-bold opacity-50">أضف منتجات من المتجر لتجربة إتمام الطلب.</p>
+                <p className="text-xs font-bold opacity-70">أضف منتجات من المتجر لتجربة إتمام الطلب.</p>
                 <button
                   type="button"
                   onClick={() => demo?.setCartOpen(false)}
-                  className="mt-2 h-11 rounded-full px-5 text-sm font-black text-white"
-                  style={{ backgroundColor: accent }}
+                  className="mt-2 h-11 rounded-full px-5 text-sm font-black"
+                  style={{ backgroundColor: accent, color: onAccent }}
                 >
                   تصفح المنتجات
                 </button>
@@ -119,7 +150,7 @@ export const CartCheckoutSheet: React.FC = () => {
                     <div
                       key={l.key}
                       className="flex items-center gap-3 rounded-2xl border p-2"
-                      style={{ borderColor: 'rgba(0,0,0,0.1)' }}
+                      style={{ borderColor: ink(0.1) }}
                       data-cart-line
                     >
                       <img
@@ -129,15 +160,15 @@ export const CartCheckoutSheet: React.FC = () => {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-black">{l.product.name}</p>
-                        <p className="mt-0.5 text-[11px] font-bold opacity-60">
+                        <p className="mt-0.5 text-[11px] font-bold opacity-70">
                           {l.size}
                           {l.color ? ` • ${l.color}` : ''}
                         </p>
-                        <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: accent }} dir="ltr">
+                        <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
                           {l.product.price} ج.م
                         </p>
                       </div>
-                      <span className="flex shrink-0 items-center gap-0.5 rounded-full border px-0.5" style={{ borderColor: 'rgba(0,0,0,0.15)' }}>
+                      <span className="flex shrink-0 items-center gap-0.5 rounded-full border px-0.5" style={{ borderColor: ink(0.15) }}>
                         <button
                           type="button"
                           aria-label="تقليل الكمية"
@@ -160,9 +191,9 @@ export const CartCheckoutSheet: React.FC = () => {
                         type="button"
                         aria-label={`حذف ${l.product.name}`}
                         onClick={() => demo?.removeItem(l.key)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/5"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
                       >
-                        <Trash2 className="h-4 w-4 opacity-60" />
+                        <Trash2 className="h-4 w-4 opacity-70" />
                       </button>
                     </div>
                   ))}
@@ -170,7 +201,7 @@ export const CartCheckoutSheet: React.FC = () => {
 
                 {/* Payment methods. */}
                 <div>
-                  <p className="mb-2 text-xs font-black opacity-60">طريقة الدفع</p>
+                  <p className="mb-2 text-xs font-black opacity-70">طريقة الدفع</p>
                   <div className="flex flex-col gap-2" role="radiogroup" aria-label="طريقة الدفع">
                     {PAY_METHODS.map((m) => {
                       const active = method === m.id;
@@ -184,26 +215,26 @@ export const CartCheckoutSheet: React.FC = () => {
                           className="flex items-center gap-3 rounded-2xl border-2 p-3 text-start transition-colors"
                           style={
                             active
-                              ? { borderColor: accent, backgroundColor: 'rgba(0,0,0,0.03)' }
-                              : { borderColor: 'rgba(0,0,0,0.12)', backgroundColor: 'transparent' }
+                              ? { borderColor: accent, backgroundColor: ink(0.03) }
+                              : { borderColor: ink(0.12), backgroundColor: 'transparent' }
                           }
                           data-pay-method={m.id}
                         >
                           <span
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                            style={{ backgroundColor: active ? accent : 'rgba(0,0,0,0.06)', color: active ? onAccent : textColor }}
+                            style={{ backgroundColor: active ? accent : ink(0.06), color: active ? onAccent : textColor }}
                           >
                             {m.icon}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-black">{m.label}</span>
-                            <span className="block text-[11px] font-bold opacity-60">{m.hint}</span>
+                            <span className="block text-[11px] font-bold opacity-70">{m.hint}</span>
                           </span>
                           <span
                             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
-                            style={{ borderColor: active ? accent : 'rgba(0,0,0,0.25)', backgroundColor: active ? accent : 'transparent' }}
+                            style={{ borderColor: active ? accent : ink(0.25), backgroundColor: active ? accent : 'transparent' }}
                           >
-                            {active && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                            {active && <Check className="h-3.5 w-3.5" strokeWidth={3} style={{ color: onAccent }} />}
                           </span>
                         </button>
                       );
@@ -212,7 +243,7 @@ export const CartCheckoutSheet: React.FC = () => {
                 </div>
 
                 {/* Totals. */}
-                <div className="flex flex-col gap-1.5 rounded-2xl bg-black/[0.04] p-3 text-sm font-bold">
+                <div className="flex flex-col gap-1.5 rounded-2xl p-3 text-sm font-bold" style={{ backgroundColor: ink(0.05) }}>
                   <span className="flex items-center justify-between">
                     <span className="opacity-70">المجموع الفرعي</span>
                     <span className="tabular-nums" dir="ltr">
@@ -220,14 +251,14 @@ export const CartCheckoutSheet: React.FC = () => {
                     </span>
                   </span>
                   {prepaid && saving > 0 && (
-                    <span className="flex items-center justify-between text-emerald-600">
+                    <span className={`flex items-center justify-between ${textColor === '#FFFFFF' ? 'text-emerald-400' : 'text-emerald-700'}`}>
                       <span>خصم الدفع المسبق −5%</span>
                       <span className="tabular-nums" dir="ltr">
                         −<NumberFlow value={saving} locales="en-US" format={{ useGrouping: true }} /> ج.م
                       </span>
                     </span>
                   )}
-                  <span className="mt-1 flex items-center justify-between border-t pt-2 text-base font-black" style={{ borderColor: 'rgba(0,0,0,0.1)' }}>
+                  <span className="mt-1 flex items-center justify-between border-t pt-2 text-base font-black" style={{ borderColor: ink(0.1) }}>
                     <span>الإجمالي</span>
                     <span className="tabular-nums" dir="ltr" data-cart-total>
                       <NumberFlow value={total} locales="en-US" format={{ useGrouping: true }} /> ج.م
@@ -243,8 +274,8 @@ export const CartCheckoutSheet: React.FC = () => {
                     onChange={(e) => setName(e.target.value)}
                     placeholder="الاسم بالكامل"
                     aria-label="الاسم بالكامل"
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
-                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    style={{ borderColor: ink(0.18) }}
                     data-demo-field="name"
                   />
                   <input
@@ -254,8 +285,8 @@ export const CartCheckoutSheet: React.FC = () => {
                     placeholder="رقم الموبايل"
                     aria-label="رقم الموبايل"
                     dir="ltr"
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
-                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    style={{ borderColor: ink(0.18) }}
                     data-demo-field="phone"
                   />
                   <input
@@ -264,26 +295,26 @@ export const CartCheckoutSheet: React.FC = () => {
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="العنوان (اختياري)"
                     aria-label="العنوان"
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
-                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    style={{ borderColor: ink(0.18) }}
                     data-demo-field="address"
                   />
                 </div>
                 {error && (
-                  <p className="text-center text-xs font-black text-red-600" role="alert">
+                  <p className={`text-center text-xs font-black ${textColor === '#FFFFFF' ? 'text-red-300' : 'text-red-700'}`} role="alert">
                     {error}
                   </p>
                 )}
                 <button
                   type="button"
                   onClick={submitDemo}
-                  className="flex h-[52px] items-center justify-center gap-2 rounded-full text-sm font-black text-white shadow-lg"
-                  style={{ backgroundColor: accent }}
+                  className="flex h-[52px] items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg"
+                  style={{ backgroundColor: accent, color: onAccent }}
                   data-demo-submit
                 >
                   تأكيد الطلب التجريبي — <span dir="ltr">{total} ج.م</span>
                 </button>
-                <p className="text-center text-[11px] leading-relaxed font-bold opacity-50">
+                <p className="text-center text-[11px] leading-relaxed font-bold opacity-70">
                   محاكاة فقط — لن يتم إرسال أي طلب حقيقي أو خصم أي مبلغ.
                 </p>
               </>

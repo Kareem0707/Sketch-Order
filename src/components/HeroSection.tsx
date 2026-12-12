@@ -4,7 +4,6 @@ import {
   Grid,
   ArrowLeft,
   ShoppingBag,
-  Sparkles,
 } from 'lucide-react';
 import { StickmanDoodle } from './common/StickmanDoodle';
 import { ComicSpeechBubble } from './common/ComicSpeechBubble';
@@ -243,10 +242,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <span>{t('hero.015')}</span>
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
-            <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400 pt-1">
-              <Sparkles className="w-3 h-3 text-[#D9722B]" />
-              <span>{t('hero.016')}</span>
-            </div>
+            {/* The hero.016 promo line ("دفع لمرة واحدة • 0% عمولة •
+                لينكك الخاص") that sat under this button was removed
+                2026-12-12: with the full-width orange browse bar it
+                formed the strip that peeked out from behind the split
+                dock while scrolling. The same points stay in the
+                metrics row below (0% commission etc.), and the dock
+                now carries a backdrop scrim (FloatingBottomNav.css)
+                so content fades cleanly under it. */}
           </div>
         </div>
 

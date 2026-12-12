@@ -14,6 +14,7 @@ import { Drawer } from 'vaul';
 import { motion } from 'motion/react';
 import { Check, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
+import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 
 type AngleId = 'main' | 'detail' | 'context';
 
@@ -27,6 +28,29 @@ const ANGLES: { id: AngleId; label: string }[] = [
  *  S–XL, everything else is one-size. */
 function defaultSizes(templateCategory: string): string[] {
   return templateCategory === 'fashion' ? ['S', 'M', 'L', 'XL'] : ['قياسي'];
+}
+
+
+/** Accent adjusted toward the sheet ink until it clears 4.5:1 on the
+ *  sheet background (price text): the raw accent can sit at ~3.3:1 on
+ *  cardBg (Sketch orange on white, CineHome red on near-black). The
+ *  template's own accent is untouched — only this sheet's price ink
+ *  darkens/lightens, hue preserved. */
+function readableAccentOn(accent: string, bg: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(accent.trim());
+  if (!m) return accent;
+  const n = parseInt(m[1], 16);
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const target = contrastTextOn(bg) === '#FFFFFF' ? 255 : 0;
+  const bgLum = hexLuminance(bg);
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const mixed = rgb.map((v) => Math.round(v + (target - v) * t));
+    const hex = '#' + mixed.map((v) => v.toString(16).padStart(2, '0')).join('');
+    const lum = hexLuminance(hex);
+    const ratio = (Math.max(lum, bgLum) + 0.05) / (Math.min(lum, bgLum) + 0.05);
+    if (ratio >= 4.5) return hex;
+  }
+  return contrastTextOn(bg);
 }
 
 export const QuickViewDrawer: React.FC = () => {
@@ -61,18 +85,25 @@ export const QuickViewDrawer: React.FC = () => {
   const accent = theme?.accent ?? '#F97316';
   const onAccent = theme?.onAccent ?? '#FFFFFF';
   const cardBg = theme?.cardBg ?? '#FFFFFF';
-  const textColor = theme?.textColor ?? '#141517';
+  // Sheet ink derives from the cardBg contrast (live-check fix
+  // 2026-12-12): theme.textColor + opacity-70/60 secondaries rendered
+  // pale grey on the sheet. contrastTextOn picks white / near-black by
+  // WCAG ratio, so light and dark templates both clear 4.5:1.
+  const textColor = contrastTextOn(cardBg);
+  const inkRgb = textColor === '#FFFFFF' ? '255,255,255' : '0,0,0';
+  const ink = (a: number) => `rgba(${inkRgb},${a})`;
+  const priceColor = readableAccentOn(accent, cardBg);
 
   return (
     <Drawer.Root open={open} onOpenChange={(o) => !o && demo?.setQuickView(null)}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-[90] 0 backdrop-blur-[2px]" />
         <Drawer.Content
           className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
           style={{ backgroundColor: cardBg, color: textColor }}
           aria-label={product ? `عرض سريع — ${product.name}` : 'عرض سريع'}
         >
-          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/20" />
+          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />
           <Drawer.Title className="sr-only">{product?.name ?? 'عرض سريع'}</Drawer.Title>
           <Drawer.Description className="sr-only">
             تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.
@@ -82,20 +113,20 @@ export const QuickViewDrawer: React.FC = () => {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-lg leading-snug font-black">{product.name}</p>
-                  <p className="mt-0.5 text-xs font-bold opacity-60">{product.category}</p>
+                  <p className="mt-0.5 text-xs font-bold opacity-70">{product.category}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => demo?.setQuickView(null)}
                   aria-label="إغلاق"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
               {/* Angle switcher: main photo / zoomed detail / in-store context. */}
-              <div className="relative overflow-hidden rounded-2xl bg-black/5">
+              <div className="relative overflow-hidden rounded-2xl" style={{ backgroundColor: ink(0.06) }}>
                 <motion.div
                   key={angle}
                   initial={{ opacity: 0.4 }}
@@ -135,7 +166,7 @@ export const QuickViewDrawer: React.FC = () => {
                     style={
                       angle === a.id
                         ? { backgroundColor: accent, color: onAccent }
-                        : { backgroundColor: 'rgba(0,0,0,0.06)', color: textColor }
+                        : { backgroundColor: ink(0.06), color: textColor }
                     }
                   >
                     {a.label}
@@ -146,11 +177,11 @@ export const QuickViewDrawer: React.FC = () => {
               {/* Price + rating. */}
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-baseline gap-2">
-                  <span className="text-xl font-black tabular-nums" style={{ color: accent }} dir="ltr">
+                  <span className="text-xl font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
                     {product.price} ج.م
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-sm font-bold text-black/40 line-through" dir="ltr">
+                    <span className="text-sm font-bold opacity-70 line-through" dir="ltr">
                       {product.originalPrice} ج.م
                     </span>
                   )}
@@ -160,7 +191,7 @@ export const QuickViewDrawer: React.FC = () => {
                     <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                     {product.rating.toFixed(1)}
                     {product.reviewsCount ? (
-                      <span className="text-xs font-bold opacity-50">({product.reviewsCount})</span>
+                      <span className="text-xs font-bold opacity-70">({product.reviewsCount})</span>
                     ) : null}
                   </span>
                 ) : null}
@@ -169,7 +200,7 @@ export const QuickViewDrawer: React.FC = () => {
 
               {/* Size selector. */}
               <div>
-                <p className="mb-2 text-xs font-black opacity-60">المقاس</p>
+                <p className="mb-2 text-xs font-black opacity-70">المقاس</p>
                 <div className="flex flex-wrap gap-1.5">
                   {sizes.map((s) => (
                     <button
@@ -181,7 +212,7 @@ export const QuickViewDrawer: React.FC = () => {
                       style={
                         size === s
                           ? { backgroundColor: accent, color: onAccent, borderColor: 'transparent' }
-                          : { backgroundColor: 'transparent', color: textColor, borderColor: 'rgba(0,0,0,0.18)' }
+                          : { backgroundColor: 'transparent', color: textColor, borderColor: ink(0.18) }
                       }
                     >
                       {s}
@@ -193,7 +224,7 @@ export const QuickViewDrawer: React.FC = () => {
               {/* Colour selector (only when the product ships colours). */}
               {colors.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-black opacity-60">اللون{color ? ` — ${color}` : ''}</p>
+                  <p className="mb-2 text-xs font-black opacity-70">اللون{color ? ` — ${color}` : ''}</p>
                   <div className="flex flex-wrap gap-2">
                     {colors.map((c) => (
                       <button
@@ -205,7 +236,7 @@ export const QuickViewDrawer: React.FC = () => {
                         className="h-9 w-9 rounded-full border-2 transition-transform"
                         style={{
                           backgroundColor: c.hex,
-                          borderColor: color === c.name ? accent : 'rgba(0,0,0,0.15)',
+                          borderColor: color === c.name ? accent : ink(0.15),
                           transform: color === c.name ? 'scale(1.15)' : undefined,
                         }}
                       />
@@ -216,7 +247,7 @@ export const QuickViewDrawer: React.FC = () => {
 
               {/* Qty + add to cart. */}
               <div className="flex items-stretch gap-2">
-                <span className="flex items-center gap-1 rounded-full border px-1" style={{ borderColor: 'rgba(0,0,0,0.15)' }}>
+                <span className="flex items-center gap-1 rounded-full border px-1" style={{ borderColor: ink(0.15) }}>
                   <button
                     type="button"
                     aria-label="تقليل الكمية"
@@ -243,7 +274,7 @@ export const QuickViewDrawer: React.FC = () => {
                     setAdded(true);
                   }}
                   className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg"
-                  style={{ backgroundColor: added ? '#16A34A' : accent, color: '#FFFFFF' }}
+                  style={{ backgroundColor: added ? '#16A34A' : accent, color: added ? contrastTextOn('#16A34A') : onAccent }}
                   data-qv-add
                 >
                   {added ? (

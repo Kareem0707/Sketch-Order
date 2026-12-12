@@ -2184,4 +2184,11 @@ export const fr: LocaleDict = {
   "gallery.modalUseNow": "Utiliser ce modèle",
   "gallery.modalClose": "Fermer",
   "gallery.searchTitle": "Rechercher des modèles",
+  // 3D iPhone frame controls (Worker C, 2026-12-12) — modal + Studio finish switcher / tilt toggle.
+  "gallery.phoneFinish": "Finition du téléphone",
+  "gallery.phoneFinishGraphite": "Titane graphite",
+  "gallery.phoneFinishNatural": "Titane naturel",
+  "gallery.phoneFinishSilver": "Argent",
+  "gallery.phoneFinishMidnight": "Minuit profond",
+  "gallery.phoneTilt3d": "Inclinaison 3D",
 };

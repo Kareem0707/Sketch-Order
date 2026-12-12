@@ -249,7 +249,11 @@ import {
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
 import { contrastTextOn, templateCardTheme } from './templateCardComposition';
-import { RealisticIPhone13Frame } from './RealisticIPhone13Frame';
+import {
+  Realistic3DIPhoneFrame,
+  IPHONE_FINISHES,
+  type IPhoneFinish,
+} from './hardware/Realistic3DIPhoneFrame';
 import { playCashSound, playCheckmark, playClick, playPaperFlip, playButtonPop, setSoundEnabled } from '../utils/soundEffects';
 import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
@@ -436,6 +440,22 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
 
 const textInputCls =
   'w-full rounded-xl border-2 border-black/60 bg-white px-3 py-2 text-sm font-bold text-[#0F0F0F] placeholder:text-zinc-400 focus:outline-none focus:border-[#D9722B]';
+
+/** 3D phone finish switcher presentation (preview column header):
+ *  i18n label + chassis-swatch dot per finish (switcher set is
+ *  IPHONE_FINISHES' first three; same maps as the preview modal). */
+const PHONE_FINISH_LABEL_KEYS: Record<IPhoneFinish, string> = {
+  'graphite-titanium': 'gallery.phoneFinishGraphite',
+  'natural-titanium': 'gallery.phoneFinishNatural',
+  'silver-steel': 'gallery.phoneFinishSilver',
+  'deep-midnight': 'gallery.phoneFinishMidnight',
+};
+const PHONE_FINISH_DOTS: Record<IPhoneFinish, string> = {
+  'graphite-titanium': 'linear-gradient(135deg, #6a6f7a, #17191e)',
+  'natural-titanium': 'linear-gradient(135deg, #e2ddd5, #868076)',
+  'silver-steel': 'linear-gradient(135deg, #ffffff, #9297a0)',
+  'deep-midnight': 'linear-gradient(135deg, #4a5a78, #0b101e)',
+};
 
 const Panel: React.FC<{
   title: string;
@@ -653,7 +673,7 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = ({
   // preview instance, like TenantLiveStore's eoSubscribed).
   const [studioNewsletterSubscribed, setStudioNewsletterSubscribed] = useState(false);
   // Scroll container for the signature footer's back-to-top: the
-  // RealisticIPhone13Frame owns its scrollable screen div and exposes
+  // Realistic3DIPhoneFrame owns its scrollable screen div and exposes
   // no ref, so resolve the nearest scrollable ancestor of the preview
   // root after every render — the frame's screen div (mobile phone),
   // the fixed-height overflow div (tablet/desktop), or the fullscreen
@@ -2951,6 +2971,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Studio chrome theme: LIGHT by default to match the website.
   const [studioDark, setStudioDark] = useState<boolean>(false);
   const [viewportMode, setViewportMode] = useState<ViewportMode>('mobile');
+  // 3D phone hardware controls (mobile preview): chassis finish +
+  // pointer tilt, driven from the preview column header. Studio-local
+  // preview chrome only — never written into the store config/draft.
+  const [phoneFinish, setPhoneFinish] = useState<IPhoneFinish>('graphite-titanium');
+  const [phoneTilt, setPhoneTilt] = useState(true);
   const [livePreview, setLivePreview] = useState<boolean>(false);
 
   // Preview column width (measured): the frame is rendered at the true
@@ -3390,10 +3415,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // available viewport height, typically ~0.75 on a laptop, and the
   // browser rasterized the 390px subtree at the scaled size, so every
   // glyph and image went soft).
-  // The frame itself is the shared RealisticIPhone13Frame (Worker C2,
-  // 2026-12-11) — bezel + contained side buttons + 44px status bar
-  // (9:41) + wide notch + scrollable screen + home indicator — which
-  // replaced the hand-rolled frame that lived in the JSX below. Its
+  // The frame itself is the shared Realistic3DIPhoneFrame (variant
+  // "studio", Worker C 2026-12-12) — machined chassis + bezel +
+  // contained side buttons + 44px status bar (9:41) + notch +
+  // scrollable screen + home indicator + pointer tilt/glare. Its
   // 44px status bar replaces the old manual safe-area (paddingTop: 30
   // on the scroll container), so there is no double gap. The old ±2px
   // side buttons made the body 2px wider than the viewport
@@ -3413,11 +3438,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // across the full frame height.)
   const PHONE_W = 390;
   const PHONE_H = 844;
-  // Screen inset of the shared frame inside the 390×844 box: the frame
-  // wrapper carries 5px of horizontal padding and the bezel 11px, so
-  // the screen starts 16px in from each side and 11px from the top
-  // and bottom. The layout chrome below is positioned against this
-  // inset so it lands flush on the screen, not over the bezel.
+  // Screen inset of the shared frame inside the 390×844 box: 5px
+  // gutter + 3px chassis + 8px bezel, so the screen starts exactly
+  // 16px in from each side and 11px (3+8) from the top and bottom.
+  // The layout chrome below is positioned against this inset so it
+  // lands flush on the screen, not over the bezel.
 
   const previewProps = {
     config: storeConfig,
@@ -3728,15 +3753,85 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             overlapping screens. The phone is centred in the stretched
             track instead. */}
         <div ref={previewColRef} className={`${viewportMode === 'desktop' ? 'order-1 lg:order-1' : 'order-1 lg:order-2'} flex-1 min-w-0 w-full max-sm:w-[calc(100%+24px)] max-sm:translate-x-3 max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:bg-[#FAF8F5] max-lg:dark:bg-[#111111] max-lg:pb-2 max-lg:border-b-2 max-lg:border-black/10 lg:sticky lg:top-14 lg:self-start lg:z-20 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto`}>
-          <div className="flex items-center justify-between mb-1 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-1 px-1">
             <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
+            {viewportMode === 'mobile' && (
+              <div data-phone-controls className="flex shrink-0 items-center gap-1.5">
+                {/* Finish switcher: swatch dots always, text labels
+                    from 2xl up (preview track is wide enough there),
+                    tooltip/aria below that. */}
+                <div
+                  role="group"
+                  aria-label={t('gallery.phoneFinish')}
+                  className={`flex h-9 shrink-0 items-center gap-0.5 rounded-full border p-0.5 ${
+                    dark ? 'border-zinc-700 bg-zinc-900' : 'border-black/15 bg-white'
+                  }`}
+                >
+                  {IPHONE_FINISHES.slice(0, 3).map((finish) => {
+                    const isActive = finish.id === phoneFinish;
+                    return (
+                      <button
+                        key={finish.id}
+                        type="button"
+                        data-phone-finish={finish.id}
+                        aria-pressed={isActive}
+                        aria-label={t(PHONE_FINISH_LABEL_KEYS[finish.id])}
+                        title={t(PHONE_FINISH_LABEL_KEYS[finish.id])}
+                        onClick={() => {
+                          playClick();
+                          setPhoneFinish(finish.id);
+                        }}
+                        className={`fx-btn flex h-7 items-center gap-1.5 rounded-full px-2 text-[11px] font-black whitespace-nowrap transition-colors ${
+                          isActive
+                            ? dark
+                              ? 'bg-white text-[#141517]'
+                              : 'bg-[#141517] text-white'
+                            : dark
+                              ? 'text-zinc-300 hover:text-white'
+                              : 'text-zinc-600 hover:text-[#141517]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
+                          style={{ background: PHONE_FINISH_DOTS[finish.id] }}
+                        />
+                        <span className="hidden 2xl:inline">{t(PHONE_FINISH_LABEL_KEYS[finish.id])}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  data-phone-tilt
+                  aria-pressed={phoneTilt}
+                  aria-label={t('gallery.phoneTilt3d')}
+                  title={t('gallery.phoneTilt3d')}
+                  onClick={() => {
+                    playClick();
+                    setPhoneTilt((v) => !v);
+                  }}
+                  className={`fx-btn h-9 shrink-0 rounded-full border px-2.5 text-xs font-black transition-colors ${
+                    phoneTilt
+                      ? dark
+                        ? 'border-white bg-white text-[#141517]'
+                        : 'border-[#141517] bg-[#141517] text-white'
+                      : dark
+                        ? 'border-zinc-700 text-zinc-300 hover:border-[#F97316] hover:text-[#F97316]'
+                        : 'border-black/15 bg-white text-zinc-600 hover:border-[#F97316] hover:text-[#F97316]'
+                  }`}
+                >
+                  3D
+                </button>
+              </div>
+            )}
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
           {viewportMode === 'mobile' ? (
-            /* iPhone 13 device frame (Item D): the shared
-            RealisticIPhone13Frame at a true 390×844, rendered 1:1,
+            /* iPhone device frame (Item D): the shared
+            Realistic3DIPhoneFrame at a true 390×844, rendered 1:1,
             never scaled (the old phoneScale downscale is what made
             the preview pixelated). The storefront scrolls inside the
             frame's screen region. The wrapper is exactly the phone's
@@ -3751,18 +3846,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <div
               dir="ltr"
               className="w-full overflow-x-auto overflow-y-auto max-lg:max-h-[50vh] relative"
-              style={{ height: PHONE_H }}
+              // +20px: the 3D frame's ambient floor glow paints 16px
+              // below the 390×844 box; this scroll wrapper would clip
+              // it flat at exactly PHONE_H. The phone box itself (and
+              // the PreviewChromeNew overlay anchored to it) is
+              // unchanged — the extra strip is paint room only.
+              style={{ height: PHONE_H + 20 }}
             >
               <div dir="rtl" className="relative mx-auto shrink-0" style={{ width: PHONE_W, height: PHONE_H }}>
                 <div
                   className="relative"
                   style={{ width: PHONE_W, height: PHONE_H }}
                 >
-                  {/* iPhone 13 frame (Worker C2, 2026-12-11): the shared
-                  RealisticIPhone13Frame owns the bezel + side buttons +
-                  44px status bar (9:41) + wide notch + scrollable screen
-                  + home indicator, replacing the hand-rolled frame that
-                  lived here. Its 44px status bar replaces the old manual
+                  {/* 3D iPhone frame (Worker C, 2026-12-12): the shared
+                  Realistic3DIPhoneFrame (variant "studio") owns the
+                  chassis + bezel + side buttons + 44px status bar
+                  (9:41) + notch + scrollable screen + home indicator.
+                  Its 44px status bar replaces the old manual
                   safe-area (paddingTop: 30 on the scroll container), so
                   there is no double gap — the storefront is the frame's
                   children and scrolls inside its screen region. The old
@@ -3773,14 +3873,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   the frame's own root carries `relative`, which wins
                   over an `absolute` className in the cascade and would
                   leave the frame content-height (3013px, no internal
-                  scroll). isDarkTop mirrors the template theme, the way
-                  the gallery's MkIPhone statusDark did. */}
-                  <RealisticIPhone13Frame
+                  scroll). statusBarTheme mirrors the template theme,
+                  the way the old isDarkTop did. */}
+                  {/* No liveNotification trigger exists in Studio (the
+                      old frame's prop was never wired here either), so
+                      the toast stays unwired. */}
+                  <Realistic3DIPhoneFrame
+                    variant="studio"
+                    finish={phoneFinish}
+                    enable3DTilt={phoneTilt}
+                    statusBarTheme={templateCardTheme(previewMeta).dark ? 'dark' : 'light'}
                     className="h-[844px] w-[390px]"
-                    isDarkTop={templateCardTheme(previewMeta).dark}
                   >
                     <StorefrontPreview {...previewProps} idPrefix="studio" />
-                  </RealisticIPhone13Frame>
+                  </Realistic3DIPhoneFrame>
                   {/* Phase 5 Modules 1+2 chrome, on the screen: one
                   chrome per cart axis (bottom-bar style or floating
                   pill — PreviewChromeNew decides). The wrapper hugs

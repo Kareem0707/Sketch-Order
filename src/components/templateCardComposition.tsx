@@ -24,13 +24,13 @@
 // no scaling (the 390px `transform: scale()` version never painted live —
 // pure white on every card despite the content being in the DOM; reworked
 // 2026-12-06 to mirror the desktop frame's proven `absolute inset-0`
-// structure). Safe-area: MkIPhone-hosted phone content (MiniStorefront
+// structure). Safe-area: card-mini-hosted phone content (MiniStorefront
 // with the safeArea prop, checkout sheet, Phone 2 archetype sheets)
 // starts with an 11.3cqw (~44px @390) spacer painted in the store's
 // bgPage, so the 9:41 status bar + notch overlay empty space and the
-// store header never sits under the notch (MkIPhone itself is
-// theme-agnostic, so the theme-aware children own the spacer's colour
-// — see the MkIPhone contract note below). The modal does NOT get the
+// store header never sits under the notch (the frame itself is
+// theme-agnostic, so the theme-aware children own the spacer's colour).
+// The modal does NOT get the
 // spacer: its RealisticIPhone13Frame already owns a dedicated 44px
 // status-bar row.
 // Phone 2 (gallery left phone): no longer a cloned checkout sheet — one
@@ -47,18 +47,18 @@
 // scaling, no new libraries; hover motion is transform-only and disabled
 // under prefers-reduced-motion.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpLeft,
   ArrowUpRight,
-  BatteryFull,
   Check,
   CheckCircle2,
   ChevronDown,
   Heart,
   House,
   LayoutGrid,
+  Lock,
   Mail,
   Menu,
   Phone,
@@ -66,12 +66,10 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Signal,
   Star,
   Timer,
   Truck,
   User,
-  Wifi,
   X,
   Zap,
 } from 'lucide-react';
@@ -101,6 +99,7 @@ import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { motion, useAnimationControls } from 'motion/react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
+import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 
 // ---------------------------------------------------------------------------
 // Colour helpers
@@ -214,22 +213,17 @@ export function thumbAspect(theme: TemplateCardTheme): string {
 }
 
 /**
- * Root Fix 4 — footer display title (exact logic): strip any "(...)"
- * suffix from the Arabic name, trim; if the clean Arabic name is empty
- * or equals the clean English display name (case-insensitive) return the
- * English name; else "Arabic — English" ("كوانت — Quant", never
- * "كوانت (Quant) — Quant").
+ * Template display title — English one-word ONLY, everywhere, no
+ * exceptions (Kareem 2026-12-12: "واسماء التيمبليت كلها تكون انجليزي
+ * فقط"; this REVOKES the old bilingual "Arabic — English" footer
+ * exception). The Arabic meta.name stays in the data as a hidden
+ * search keyword only and is never rendered as a template name.
+ * The nameAr parameter is kept so existing callers keep compiling;
+ * it is deliberately ignored. Without a nameEn there is no English
+ * name to show, so the title is empty rather than Arabic.
  */
-export function formatTemplateDisplayTitle(nameAr: string, nameEn?: string): string {
-  const cleanAr = nameAr
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cleanEn = nameEn ? templateDisplayName(nameEn) : '';
-  if (!cleanAr || !cleanEn || cleanAr.toLowerCase() === cleanEn.toLowerCase()) {
-    return cleanEn || cleanAr;
-  }
-  return `${cleanAr} — ${cleanEn}`;
+export function formatTemplateDisplayTitle(_nameAr: string, nameEn?: string): string {
+  return nameEn ? templateDisplayName(nameEn) : '';
 }
 
 /** Notch safe-area height: 44px on a 390px phone, in container units so
@@ -395,8 +389,8 @@ const AccentChip: React.FC<{ theme: TemplateCardTheme; children: React.ReactNode
  * and the alt text is clipped instead of breaking the layout. The same
  * applies to the Phone 2 sheet images below. `stage` (desktop-stage
  * window only): the thumb fills a cqw-height box instead — the stage's
- * 145% scroll window cannot hold aspect-locked thumbs at desktop widths
- * without pushing the footer out of the window permanently (see
+ * scaled-canvas window cannot hold aspect-locked thumbs at desktop
+ * widths without pushing the footer out of the pan range (see
  * MiniProducts). `extraClassName` gates the wide-count extras
  * (`hidden @[22rem]:flex`): they show only in phone-width containers
  * (≥22rem), so card phones keep the narrow count. */
@@ -509,16 +503,16 @@ interface MiniProps {
   t: TFunction;
   /**
    * Desktop-stage window (TemplateDesktopStage only): the 16/10 stage
-   * with its 145% hover-scroll window is height-constrained, so the hero
+   * scaled 1280px canvas is height-constrained, so the hero
    * is shorter and product thumbs fit the window (see MiniHero /
    * MiniProducts). The modal and the phones are NOT stage windows — they
    * get the full contract (generous hero, aspect-locked thumbs).
    */
   stage?: boolean;
   /**
-   * Notch safe-area (MkIPhone-hosted content ONLY): renders the 11.3cqw
+   * Notch safe-area (card-mini-hosted content ONLY): renders the 11.3cqw
    * spacer above the header. Pass it only where the frame's status bar
-   * + notch OVERLAY the content — i.e. inside MkIPhone (gallery
+   * + notch OVERLAY the content — i.e. inside the card-mini frame (gallery
    * phones). Do NOT pass it for TemplateLiveStorefront: the modal's
    * RealisticIPhone13Frame owns a dedicated 44px status-bar row above
    * its scrollable screen, so a spacer there would double the band.
@@ -798,7 +792,12 @@ const InteractiveProductRow: React.FC<{
   theme: TemplateCardTheme;
   product: CustomProduct;
   menu?: boolean;
-}> = ({ theme, product, menu }) => {
+  /** Fill mode (modal mobile): rows share the free phone height, exactly
+   *  like the static rows case — without this a one-product filter left
+   *  the stretched container as a ~480px void under the single row
+   *  (CineHome, live check 2026-12-12). */
+  fill?: boolean;
+}> = ({ theme, product, menu, fill }) => {
   const demo = useDemoStore();
   return (
     <div
@@ -811,7 +810,7 @@ const InteractiveProductRow: React.FC<{
           demo?.setQuickView(product);
         }
       }}
-      className="flex cursor-pointer items-center gap-2 border-b py-1 last:border-b-0"
+      className={`flex cursor-pointer items-center gap-2 border-b py-1 last:border-b-0 ${fill ? 'flex-1' : ''}`}
       style={{ borderColor: withAlpha(theme.textColor, 0.12) }}
       data-demo-product={product.id}
       aria-label={product.name}
@@ -1097,14 +1096,14 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
       return (
         <>
           <div ref={animParent} className={`grid grid-cols-2 @[64rem]:hidden ${fill ? 'items-stretch' : 'items-start'} ${gap} ${fillGrid}`}>
-            <div className={`flex flex-col ${gap}`}>
+            <div className={`flex flex-col ${gap} ${fill ? 'h-full' : ''}`}>
               {col0.map((p) => (
-                <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
+                <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} extraClassName={fill ? 'flex-1' : undefined} />
               ))}
             </div>
-            <div className={`flex flex-col ${gap}`}>
+            <div className={`flex flex-col ${gap} ${fill ? 'h-full' : ''}`}>
               {col1.map((p) => (
-                <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
+                <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} extraClassName={fill ? 'flex-1' : undefined} />
               ))}
             </div>
           </div>
@@ -1134,7 +1133,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
       return (
         <div ref={animParent} className={`flex flex-col ${gap} ${fillRows}`}>
           {prods.map((p) => (
-            <InteractiveProductRow key={p.id} theme={theme} product={p} menu={menu} />
+            <InteractiveProductRow key={p.id} theme={theme} product={p} menu={menu} fill={fill} />
           ))}
         </div>
       );
@@ -1273,7 +1272,7 @@ const InteractiveFeatureCard: React.FC<{
             demo?.addItem(p0, { size: p0.sizes?.[0] ?? 'قياسي' });
             markAdded();
           }}
-          className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-sm"
+          className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
           style={{ backgroundColor: added ? '#16A34A' : theme.accent, color: theme.onAccent }}
         >
           {added ? '✓ أُضيف' : t('mockup.003')}
@@ -1301,7 +1300,13 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
   // 'none', which already falls back to 'minimal'.
   if (!compact) {
     const headerAxis = axes.header === 'transparent' && axes.hero === 'none' ? 'minimal' : axes.header;
-    if (headerAxis === 'transparent') return null;
+    // 'transparent' overlays the hero below 64rem (MiniHero's overlayHead);
+    // at desktop container widths (>=64rem — the modal, the demo route and
+    // the scaled 1280px card canvas) it renders the real luxury-transparent
+    // navbar instead, so a desktop preview never lacks nav links / cart.
+    // The wrapper hides it below 64rem where the overlay already carries
+    // the name + bag, so phone renders are unchanged.
+    const transparentDesktopOnly = headerAxis === 'transparent';
     const live = interactive && demo;
     // Phase 5 Module 5A sticky fix (5B residual): the inner bars are
     // `position: sticky`, but StorefrontHeader's [data-header-preset]
@@ -1374,10 +1379,16 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
     // the keyframes settle at scale 1, so sticky is unaffected.
     if (live) {
       return (
-        <BouncePulse trigger={demo.addedAt} className="sticky top-0 z-40 shrink-0">
+        <BouncePulse
+          trigger={demo.addedAt}
+          className={`sticky top-0 z-40 shrink-0 ${transparentDesktopOnly ? 'hidden @[64rem]:block' : ''}`}
+        >
           {headerEl}
         </BouncePulse>
       );
+    }
+    if (transparentDesktopOnly) {
+      return <div className="sticky top-0 z-40 hidden shrink-0 @[64rem]:block">{headerEl}</div>;
     }
     return headerEl;
   }
@@ -1519,7 +1530,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
  * root (the @container), so the hero scales with the render width at any
  * viewport: ~117px on a 390px phone, 320px max on a 1280px modal.
  * `stage` (desktop-stage window) keeps a shorter hero so the footer
- * survives the stage's 145% scroll window. */
+ * survives the scaled canvas's pan window. */
 const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }) => {
   const { axes } = theme;
   const demo = useDemoStore();
@@ -1532,10 +1543,12 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
       decoding="async"
     />
   );
-  // Transparent header overlays the hero (white store name + bag on the image).
+  // Transparent header overlays the hero (white store name + bag on the
+  // image) below 64rem; at desktop widths MiniHeader renders the real
+  // luxury-transparent navbar instead, so the overlay hides there.
   const overlayHead =
     axes.header === 'transparent' ? (
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2 @[40rem]:p-2.5">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2 @[40rem]:p-2.5 @[64rem]:hidden">
         <span className="truncate font-heading text-[11px] font-black tracking-wide text-white drop-shadow @[40rem]:text-[13px]">
           {theme.storeName}
         </span>
@@ -1559,14 +1572,14 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
     <button
       type="button"
       onClick={() => scrollDemoTo('products')}
-      className="mt-3 hidden h-12 items-center rounded-full px-7 text-sm font-black whitespace-nowrap @[64rem]:inline-flex"
+      className="mt-3 hidden h-12 items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
       style={{ backgroundColor: theme.accent, color: theme.onAccent }}
     >
       {t('mockup.003')}
     </button>
   ) : (
     <span
-      className="mt-3 hidden h-12 items-center rounded-full px-7 text-sm font-black whitespace-nowrap @[64rem]:inline-flex"
+      className="mt-3 hidden h-12 items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
       style={{ backgroundColor: theme.accent, color: theme.onAccent }}
     >
       {t('mockup.003')}
@@ -1636,14 +1649,14 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
             <button
               type="button"
               onClick={() => scrollDemoTo('products')}
-              className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[34px] @[22rem]:px-4 @[22rem]:py-0 @[22rem]:text-[11.5px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-sm"
+              className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[34px] @[22rem]:px-4 @[22rem]:py-0 @[22rem]:text-[11.5px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accent, color: theme.onAccent }}
             >
               {t('mockup.003')}
             </button>
           ) : (
             <span
-              className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[34px] @[22rem]:px-4 @[22rem]:py-0 @[22rem]:text-[11.5px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-sm"
+              className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[34px] @[22rem]:px-4 @[22rem]:py-0 @[22rem]:text-[11.5px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accent, color: theme.onAccent }}
             >
               {t('mockup.003')}
@@ -1970,9 +1983,9 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
  * the wide count hidden there and the phone showed only 2 products
  * (measured 2026-12-11: void 278–474px in the modal phone).
  * `stage` (desktop-stage window only): thumbs fit a cqw-height box and
- * the hero is shorter (see MiniHero) — the stage's 145% scroll window
+ * the hero is shorter (see MiniHero) — the scaled canvas's pan window
  * cannot hold aspect-locked thumbs at desktop widths without pushing
- * the footer out of the window permanently. */
+ * the footer out of the pan range. */
 const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, interactive }) => {
   const { axes } = theme;
   const demo = useDemoStore();
@@ -2069,7 +2082,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
               )}
             </div>
             <span
-              className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-sm"
+              className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accent, color: theme.onAccent }}
             >
               {t('mockup.003')}
@@ -2517,7 +2530,7 @@ const MiniFooter: React.FC<MiniProps> = ({ theme }) => {
  * mini components became an @[40rem] container query and every cqw size
  * below resolves against this root's width — a 390px phone renders the
  * same at a 1440 viewport as at a 390 viewport. When safeArea is set
- * (MkIPhone-hosted gallery phones) the storefront starts with the notch
+ * (card-mini gallery phones) the storefront starts with the notch
  * safe-area spacer, so the 9:41 status bar + notch overlay empty bgPage
  * and the header never sits under the notch; the modal never sets it
  * because RealisticIPhone13Frame owns its own 44px status-bar row. The
@@ -2737,105 +2750,18 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 // MiniStorefront is re-exposed in three stage shapes, all driven by the
 // template's real layout axes + real demo products (no screenshots, no
 // new images, no full StorefrontPreview mount per card):
-//   - TemplateDesktopStage: full-bleed desktop render, 145% tall so the
-//     card hovers auto-scroll it (see .mk-stage-scroll in index.css).
-//   - TemplateMobileStage: palette-tinted stage with TWO pure-CSS
-//     iPhone 13 frames — home (compact MiniStorefront) + checkout sheet.
+//   - TemplateDesktopStage: ScaledDesktopPreview — the real storefront
+//     on a 1280px canvas downscaled into the stage, hover-panning the
+//     inner child (see .mk-desktop-pan in index.css).
+//   - TemplateMobileStage: palette-tinted stage with TWO realistic 3D
+//     iPhone frames — home (compact MiniStorefront) + Phone 2 sheet.
 //   - TemplateLiveStorefront: the bare mini storefront at full size,
 //     for the preview modal (mounted only when opened).
-// MkIPhone is the shared iPhone 13 frame (notch + 9:41 status bar +
-// home indicator), sized in cqw so it is exact at any width — Phase 3:
-// slim 4px bezel, compact 126px notch on a 390px phone, 38px status bar.
+// The gallery phones use Realistic3DIPhoneFrame variant="card-mini"
+// (hardware/): cqw-sized machined chassis + notch + 9:41 status bar
+// overlaying the children's 11.3cqw safe-area spacer.
 // ---------------------------------------------------------------------------
 
-/** Pure-CSS iPhone 13 frame. Children fill the screen (absolute inset-0).
- *
- * The WRAPPER owns `container-type: inline-size` — NOT the frame itself.
- * Container query units on an element resolve against its nearest ANCESTOR
- * container: an element can never be its own query container. When the
- * frame carried both the container and its own cqw padding / radius /
- * shadow, those resolved against the viewport (1cqw = 19.2px at 1920px),
- * so the frame's padding ballooned to ~50px a side and crushed the screen
- * to a ~29px sliver — the "black arches + thin white strip" gallery bug.
- * The wrapper is exactly the phone width, so every cqw value below now
- * resolves against the phone itself at any size (129px card phones and
- * the 390px modal phone alike). `className` (e.g. the modal's w-[390px])
- * goes on the wrapper, which is the sized box.
- *
- * NOTCH SAFE-AREA (unified renderer, C1): the 9:41 status bar and the
- * notch are absolutely positioned OVER the screen top — children used to
- * start at y=0, so a centred store name sat entirely under the opaque
- * notch (CineHome @390: 62×18px of name hidden). The frame itself is
- * theme-agnostic and cannot paint the safe-area in the store's colour,
- * so every MkIPhone child owns it: MiniStorefront (safeArea prop) and
- * the Phone 2 archetype sheets / checkout sheet start with an 11.3cqw
- * (~44px @390) spacer in the store's bgPage (SAFE_AREA_H). The status
- * bar + notch overlay that empty band; the store header sits below it.
- * (The modal's RealisticIPhone13Frame is different: it owns a dedicated
- * 44px status-bar row above its scrollable screen, so TemplateLiveStorefront
- * never passes safeArea.) */
-/**
- * Pure-CSS iPhone 13 frame — Phase 3 crop-to-fill cover (gallery stage
- * ONLY; the modal uses RealisticIPhone13Frame). Slim 4px bezel
- * (#121316, rounded 22px, inner 18px, white/15 ring), compact virtual
- * notch 126×24px @390 inside a clean 38px status bar, ambient elevation
- * shadow so white-background phones separate from light stages. Sizes
- * are cqw against the wrapper (the query container above the frame).
- */
-export const MkIPhone: React.FC<{
-  children: React.ReactNode;
-  className?: string;
-  /** Dark storefront content -> white status text/icons. */
-  statusDark?: boolean;
-}> = ({ children, className, statusDark }) => (
-  <div className={`mk-iphone-wrap ${className ?? ''}`}>
-    <div
-      className="mk-iphone"
-      style={{
-        padding: '1cqw',
-        borderRadius: '5.6cqw',
-        background: '#121316',
-        boxShadow:
-          '0 0 0 1px rgba(255,255,255,0.15), 0 14px 30px -10px rgba(15,23,42,0.22)',
-      }}
-    >
-      {/* Side buttons (decorative): mute + volume left, power right. */}
-      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '14.2%', height: '2.8%' }} />
-      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '19%', height: '4.7%' }} />
-      <div aria-hidden="true" className="mk-iphone-btn" style={{ left: '-0.5cqw', top: '25.1%', height: '4.7%' }} />
-      <div aria-hidden="true" className="mk-iphone-btn" style={{ right: '-0.5cqw', top: '20.1%', height: '6.6%' }} />
-      <div className="mk-iphone-screen" style={{ borderRadius: '4.6cqw' }}>
-        <div className="absolute inset-0 flex flex-col overflow-hidden">{children}</div>
-        {/* Status bar: 9:41 + signal/wifi/battery, split around the notch.
-            38px @390 (9.7cqw), vertically centred. */}
-        <div
-          className="mk-iphone-status"
-          dir="ltr"
-          style={{
-            color: statusDark ? '#FFFFFF' : '#111111',
-            height: '9.7cqw',
-            alignItems: 'center',
-            padding: '0 6cqw',
-          }}
-        >
-          <span>9:41</span>
-          <span className="flex items-center gap-[1cqw]">
-            <Signal strokeWidth={2.5} />
-            <Wifi strokeWidth={2.5} />
-            <BatteryFull strokeWidth={1.5} />
-          </span>
-        </div>
-        {/* Compact virtual notch: 126×24px @390 (32.3×6.2cqw), with
-            earpiece slot + front camera lens. */}
-        <div aria-hidden="true" className="mk-iphone-notch" style={{ width: '32.3cqw', height: '6.2cqw' }}>
-          <div aria-hidden="true" className="mk-iphone-earpiece" />
-          <div aria-hidden="true" className="mk-iphone-camera" />
-        </div>
-        <div aria-hidden="true" className="mk-iphone-home" />
-      </div>
-    </div>
-  </div>
-);
 
 /**
  * Miniature checkout sheet: the template's REAL first two demo products
@@ -3424,28 +3350,192 @@ const Phone2Sheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
 };
 
 /**
- * Desktop stage: full-bleed live desktop storefront (browser chrome +
- * the real mini storefront), 145% tall inside the 16/10 stage so the
- * card hover auto-scrolls it — see .mk-stage-scroll in index.css.
- * `stage` keeps the render inside the 145% window (shorter hero,
- * height-fitting thumbs) — the full contract would push the footer out
- * of the window permanently.
+ * ScaledDesktopPreview (2026-12-12, desktop-card zoom fix).
+ *
+ * The desktop card used to render MiniStorefront raw inside the ~360px
+ * 16/10 stage. MiniStorefront is container-driven, so at 360px it took
+ * its MOBILE branch: hamburger bar, the "سلة التسوق [2]" pill eating
+ * ~37% of the navbar, clipped store names ("...base"), cramped hero,
+ * first product row below the fold — a zoomed phone layout labelled
+ * "desktop". The card now renders the SAME MiniStorefront (same axes,
+ * same Phase 5 header presets, same theme/products — no parallel
+ * renderer, so the miniature stays faithful to the modal's live
+ * storefront) on a true 1280px virtual desktop canvas, downscaled into
+ * the stage with transform: scale(stageWidth / 1280) ≈ 0.281. At a
+ * 1280px container every @[64rem] desktop rule fires exactly as in the
+ * 1352px modal: 72px 3-zone navbar with horizontal nav links (zero
+ * hamburgers), h1 48px, CTA h-12 px-7 15px, 4-col product grid,
+ * titles 15px / prices 16px tabular — then the whole canvas shrinks
+ * proportionally, like a real desktop screenshot in a card.
+ *
+ * Chrome strip: h-[22px] at REAL card scale (never scaled) — traffic
+ * dots + an honest URL pill (sketchorder.vercel.app/#/demo/<id>, the
+ * template's real demo route; sketchorder.com is NOT Kareem's domain
+ * and is never rendered).
+ *
+ * Hover pan: the scale lives on the OUTER canvas div, the pan
+ * translateY on an INNER child (.mk-desktop-pan, index.css) so the two
+ * transforms never conflict. Fine pointers only, ~3.4s ease-in-out
+ * down to --mk-pan (revealing the product grid / footer), glide back
+ * on leave; prefers-reduced-motion: no pan. The pan distance is the
+ * measured content height clamped to [visible, visible + 680] virtual
+ * px, so a short storefront (hero 'none' + rows) pans only as far as
+ * its footer and a tall one pans the full 680.
+ *
+ * White-frame history: a 390px transform-scale phone once never
+ * painted live (see the phone-frame note at the top of this file).
+ * This canvas is a different structure — the scaled element is a
+ * plain block with an explicit 1280px width inside an overflow-hidden
+ * viewport, measured by ResizeObserver before paint
+ * (useLayoutEffect), no IntersectionObserver / lazy reveal gating —
+ * and it is probe-verified painting headless at card sizes
+ * (research/desktop-card-scaler-2026-12-12/: stage pixel sampling,
+ * 12+ cards, scroll paint cost). will-change is hover-only (CSS).
  */
-export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
+const DESKTOP_CANVAS_W = 1280;
+const DESKTOP_CHROME_H = 22;
+const DESKTOP_PAN_MAX = 680;
+
+export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const panRef = useRef<HTMLDivElement>(null);
+  // 360×225 is the typical card stage; the layout effect below measures
+  // the real stage synchronously before first paint.
+  const [stageSize, setStageSize] = useState({ w: 360, h: 225 });
+  const [naturalH, setNaturalH] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setStageSize((prev) =>
+          Math.abs(prev.w - r.width) > 0.5 || Math.abs(prev.h - r.height) > 0.5
+            ? { w: r.width, h: r.height }
+            : prev,
+        );
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Natural (unclipped) content height at 1280px, so the canvas is
+  // exactly as tall as the storefront needs: the products wrapper is
+  // measured by its content (it grows to pin the footer when the
+  // canvas is taller than the content — scrollable mode), every other
+  // section by its own height, plus vertical margins (offer/trust
+  // strips). Re-measured on root resize (font/image settle).
+  useLayoutEffect(() => {
+    const root = panRef.current?.firstElementChild as HTMLElement | null;
+    if (!root) return;
+    const measure = () => {
+      let total = 0;
+      for (const child of Array.from(root.children) as HTMLElement[]) {
+        if (child.offsetHeight === 0) continue; // e.g. bottom bar hidden @64rem
+        const cs = getComputedStyle(child);
+        total += (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        if (child.hasAttribute('data-mini-products')) {
+          const inner = Math.max(
+            0,
+            ...Array.from(child.children).map((c) => (c as HTMLElement).offsetHeight),
+          );
+          total += inner + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        } else {
+          total += child.offsetHeight;
+        }
+      }
+      if (total > 0) {
+        setNaturalH((prev) => (prev === null || Math.abs(prev - total) > 4 ? total : prev));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [template.id]);
+
+  const scale = stageSize.w / DESKTOP_CANVAS_W;
+  const visibleH = Math.max(0, (stageSize.h - DESKTOP_CHROME_H) / scale);
+  const canvasH = Math.min(
+    Math.max(naturalH ?? visibleH + DESKTOP_PAN_MAX, visibleH),
+    visibleH + DESKTOP_PAN_MAX,
+  );
+  const pan = Math.max(0, canvasH - visibleH);
+
   return (
     <div
-      className="absolute inset-0 overflow-hidden"
-      style={{ backgroundColor: theme.bgPage }}
+      ref={stageRef}
+      data-desktop-stage
+      className="absolute inset-0 flex flex-col overflow-hidden"
+      style={
+        {
+          backgroundColor: theme.bgPage,
+          '--mk-scale': scale.toFixed(4),
+          '--mk-pan': `-${pan.toFixed(1)}px`,
+        } as React.CSSProperties
+      }
     >
-      <div className="mk-stage-scroll @container flex flex-col">
-        <DotsBar bg={theme.cardBg} />
-        <MiniStorefront theme={theme} compact={false} t={t} stage />
+      {/* Browser chrome at real card scale — dots + honest URL pill. */}
+      <div
+        data-browser-chrome
+        className="flex h-[22px] shrink-0 items-center gap-2 border-b border-black/10 px-2.5"
+        style={{ backgroundColor: theme.cardBg }}
+        dir="ltr"
+      >
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-red-400" />
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+        </span>
+        <span
+          data-browser-url
+          className="flex h-[15px] min-w-0 flex-1 items-center justify-center gap-1 truncate rounded-full px-2 font-mono text-[8px] font-bold whitespace-nowrap"
+          style={{ backgroundColor: withAlpha(theme.textColor, 0.07), color: theme.textColor }}
+        >
+          <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" />
+          <span className="truncate">sketchorder.vercel.app/#/demo/{template.id}</span>
+        </span>
+        <span className="w-[42px] shrink-0" aria-hidden="true" />
+      </div>
+      {/* Scaled viewport: 1280px canvas (outer, scale) → pan (inner,
+          translateY) → the real MiniStorefront in stage mode (shorter
+          hero / height-fitting thumbs, so hero + first product row are
+          visible at rest inside the ~722 virtual px viewport). */}
+      <div className="relative flex-1 overflow-hidden">
+        <div
+          data-scaled-canvas
+          className="absolute top-0 left-0"
+          style={{
+            width: DESKTOP_CANVAS_W,
+            height: canvasH,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          <div
+            ref={panRef}
+            data-desktop-pan
+            className="mk-desktop-pan flex flex-col"
+            style={{ height: canvasH }}
+          >
+            <MiniStorefront theme={theme} compact={false} t={t} stage scrollable />
+          </div>
+        </div>
       </div>
     </div>
   );
 };
+
+/** Desktop stage = the scaled 1280px desktop preview (see above). */
+export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => (
+  <ScaledDesktopPreview template={template} />
+);
 
 /**
  * Mobile stage: the stage cross-tints to the template's own palette
@@ -3459,15 +3549,22 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = 
  *
  * CROP-TO-FILL (Phase 3 — this SUPERSEDES the C1 "phones must fit the
  * stage" note; Kareem explicitly wants the Apple/Framer/Mobbin look):
- * each phone is 43% of the stage width (84% + gap, ~6% total side
- * margins), anchored wide — right phone translate-y-0, left phone
- * translate-y-4 (+16px stagger); the bottom ~22–32% extends past the
- * stage's overflow-hidden bottom edge and is blended by a 26px
- * edge-fade gradient. Hover: right -translate-y-2, left translate-y-1.5
- * (pure Tailwind translate — the old .mk-phone-home/.mk-phone-sheet
- * classes in index.css are no longer applied here, so no double
- * transform). Measured crop is reported in the Phase 3 verification
- * (phone aspect 9/19.3 makes 43% width crop ~32% of phone height).
+ * each phone is 43% of the stage width (88% span incl. the 2% gap,
+ * ~6% side margins — SETTLED geometry, Kareem delegated 2026-12-12;
+ * the 3D spec's 44%/42% widths must not regress it), right phone
+ * (home, foreground) flush to the stage top, left phone staggered
+ * +16px; the bottom ~32%/~37% extends past the stage's
+ * overflow-hidden bottom edge, blended by a 26px edge-fade gradient.
+ *
+ * 3D CHOREOGRAPHY (2026-12-12, .mk-phone3d-* in index.css): the stage
+ * row owns perspective:1100px; the WRAPPERS carry the pose — right
+ * rotateY(-6deg) rotateX(2deg) translateZ(16px) z-20, left
+ * rotateY(6deg) rotateX(2deg) translateY(16px) z-10 — so the frame's
+ * own perspectiveAngle stays flat (no double rotation). Fine-pointer
+ * hover glides both front-facing (360ms) with a metallic sheen sweep;
+ * touch keeps the static ±6deg pose; prefers-reduced-motion is flat.
+ * DOM order is home first = RTL start = visual right, higher and in
+ * front, matching the spec intent.
  */
 export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
   const { t } = useLanguage();
@@ -3489,23 +3586,36 @@ export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta }> = (
             : 'radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,0.03) 100%)',
         }}
       />
-      <div className="absolute inset-x-0 top-0 flex items-start justify-center gap-[2%]">
-        <div className="w-[43%] translate-y-0 transition-transform duration-300 group-hover:-translate-y-2">
-          <MkIPhone statusDark={theme.dark}>
+      <div
+        className="absolute inset-x-0 top-0 flex items-start justify-center gap-[2%]"
+        style={{ perspective: '1100px' }}
+      >
+        <div className="mk-phone3d mk-phone3d-home relative z-20 w-[43%]">
+          <Realistic3DIPhoneFrame
+            variant="card-mini"
+            statusBarTheme={theme.dark ? 'dark' : 'light'}
+            statusBarBg={theme.bgPage}
+          >
             <MiniStorefront theme={theme} compact t={t} safeArea />
-          </MkIPhone>
+          </Realistic3DIPhoneFrame>
+          <span aria-hidden="true" className="mk-phone3d-sheen" />
         </div>
-        <div className="w-[43%] translate-y-4 transition-transform duration-300 group-hover:translate-y-1.5">
-          <MkIPhone statusDark={theme.dark}>
+        <div className="mk-phone3d mk-phone3d-sheet relative z-10 w-[43%]">
+          <Realistic3DIPhoneFrame
+            variant="card-mini"
+            statusBarTheme={theme.dark ? 'dark' : 'light'}
+            statusBarBg={theme.bgPage}
+          >
             <Phone2Sheet theme={theme} />
-          </MkIPhone>
+          </Realistic3DIPhoneFrame>
+          <span aria-hidden="true" className="mk-phone3d-sheen" />
         </div>
       </div>
       {/* Bottom 26px edge-blend: stage tint -> transparent, so the
           cropped phone bottoms fade into the stage instead of slicing. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[26px]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[26px]"
         style={{ background: `linear-gradient(to top, ${theme.bgPage}, transparent)` }}
       />
     </div>
@@ -3559,7 +3669,7 @@ export const TemplateLiveStorefront: React.FC<{
 // markup to drift apart again. Previously the home strip used the older
 // TemplateCardComposition angled collage (tilted desktop frame + one
 // overlapping phone, name-only caption, whole card a <button>), while the
-// gallery used the locked 16:10 stage + dual MkIPhone frames + full
+// gallery used the locked 16:10 stage + dual iPhone frames + full
 // footer + action rows — the mismatch Kareem's 2026-12-11 iPhone
 // screenshots caught. Both call sites now render this component; the
 // only per-site differences are the props: the gallery passes its live
@@ -3692,7 +3802,14 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
     <article
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
-      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-[1.5px] hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+      // content-visibility: the gallery mounts 143 cards, each desktop
+      // stage a scaled 1280px canvas — skipping offscreen card rendering
+      // is what keeps gallery scroll at the pre-scaler frame rate
+      // (measured: median frame 100ms → 16.7ms with this + no
+      // backdrop-blur inside the canvas). contain-intrinsic-size auto
+      // remembers each card's real height after first render; 320px is
+      // the initial estimate (desktop card ≈300px, phone ≈327px).
+      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_320px] hover:-translate-y-1 hover:border-[1.5px] hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
       style={animationDelayMs !== undefined ? { animationDelay: `${animationDelayMs}ms` } : undefined}
     >
       {/* Locked 16:10 preview stage. */}
@@ -3728,15 +3845,19 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
         </div>
       </div>
 
-      {/* Metadata footer — ONE row (Phase 3): title + subtitle on the
-          RTL-start side, TierBadge + heart vertically centered on the
-          RTL-end side of the SAME row — never a second row. */}
-      <div className="flex items-center justify-between gap-3 px-1 pt-3.5">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] leading-snug font-black" dir="auto">
+      {/* Metadata footer — ONE single line (2026-12-12): English
+          one-word title + niche/family subtitle inline on the same
+          baseline at the RTL-start side (subtitle truncates first),
+          TierBadge + heart vertically centered at the RTL-end side.
+          The old stacked title-over-subtitle read as two lines and
+          made the footer 52.6px tall; this is one ~32px row that
+          never wraps. */}
+      <div data-card-footer className="flex items-center justify-between gap-3 px-1 pt-3">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h3 className="shrink-0 text-[15px] leading-snug font-black whitespace-nowrap" dir="auto">
             {formatTemplateDisplayTitle(template.name, template.nameEn)}
           </h3>
-          <p className="truncate text-[12px] font-bold" style={{ color: 'var(--mk-muted)' }}>
+          <p className="min-w-0 truncate text-[12px] font-bold" style={{ color: 'var(--mk-muted)' }}>
             {t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
           </p>
         </div>

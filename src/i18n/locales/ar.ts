@@ -2186,4 +2186,11 @@ export const ar: LocaleDict = {
   "gallery.modalUseNow": "استخدام القالب الآن",
   "gallery.modalClose": "إغلاق",
   "gallery.searchTitle": "بحث في القوالب",
+  // 3D iPhone frame controls (Worker C, 2026-12-12) — modal + Studio finish switcher / tilt toggle.
+  "gallery.phoneFinish": "لون الهاتف",
+  "gallery.phoneFinishGraphite": "جرافيت تيتانيوم",
+  "gallery.phoneFinishNatural": "تيتانيوم طبيعي",
+  "gallery.phoneFinishSilver": "فضي",
+  "gallery.phoneFinishMidnight": "منتصف الليل",
+  "gallery.phoneTilt3d": "إمالة ثلاثية الأبعاد",
 };

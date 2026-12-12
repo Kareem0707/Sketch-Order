@@ -1,0 +1,621 @@
+/* Sketch Order — Realistic 3D iPhone frame hardware layers.
+ *
+ * Pure CSS, no Tailwind @apply. Class prefix `ip3d-` avoids collisions.
+ * The React component (Realistic3DIPhoneFrame.tsx) owns layout via
+ * Tailwind utilities; everything that makes the phone read as machined
+ * metal + glass lives here: finish shaders (CSS vars per finish class),
+ * chassis extrusion shadows, sculpted side buttons, antenna bands,
+ * inset glass bezel, notch / speaker / sapphire lens, glass sheen +
+ * pointer-tracked glare, live-notification toast, ambient floor glow,
+ * and prefers-reduced-motion overrides.
+ *
+ * Two scales share these classes:
+ *   full (studio / modal-hero): caller box 390x844, px geometry.
+ *   mini (card-mini):           cqw geometry against the wrapper query
+ *                               container (`.ip3d-mini` owns
+ *                               container-type: inline-size; an element
+ *                               can never be its own query container).
+ *
+ * GEOMETRY (hard contracts, do not drift):
+ *   full: 5px gutter (buttons contained) + 3px chassis + 8px bezel
+ *         = screen inset exactly 16px, screen width 358px.
+ *         Radii: chassis 48px -> bezel 45px -> screen 37px (concentric).
+ *   mini: 1.3cqw gutter + 1.1cqw chassis + 2.2cqw bezel.
+ *         Radii: chassis 12.7cqw -> bezel 11.6cqw -> screen 9.4cqw
+ *         (concentric; screen radius matches MkIPhone's 9.4cqw).
+ */
+
+/* ------------------------------------------------------------------ */
+/* Finish shaders                                                      */
+/* ------------------------------------------------------------------ */
+
+.ip3d-finish-graphite-titanium {
+  --ip3d-chassis: linear-gradient(138deg, #6a6f7a 0%, #2c2f36 18%, #17191e 36%, #5b606b 52%, #1d2026 74%, #4b505a 92%, #23262c 100%);
+  --ip3d-button: linear-gradient(180deg, #6e737d, #22242a 40%, #555963 85%, #16181c);
+  --ip3d-extrusion: #1e2026;
+  --ip3d-antenna: rgba(0, 0, 0, 0.45);
+}
+
+.ip3d-finish-natural-titanium {
+  --ip3d-chassis: linear-gradient(138deg, #e2ddd5 0%, #a9a297 20%, #868076 38%, #d8d2c8 55%, #8f897f 78%, #c9c3b9 100%);
+  --ip3d-button: linear-gradient(180deg, #cfc8bc, #8a8378 40%, #bdb5a8 85%, #7a7468);
+  --ip3d-extrusion: #6e675c;
+  --ip3d-antenna: rgba(60, 54, 44, 0.45);
+}
+
+.ip3d-finish-silver-steel {
+  --ip3d-chassis: linear-gradient(138deg, #ffffff 0%, #c5c8ce 22%, #9297a0 42%, #f1f3f6 58%, #a5aab3 82%, #e5e7eb 100%);
+  --ip3d-button: linear-gradient(180deg, #f4f6f8, #9aa0a9 40%, #d6dae0 85%, #878d97);
+  --ip3d-extrusion: #7e848e;
+  --ip3d-antenna: rgba(70, 76, 86, 0.45);
+}
+
+/* Derived from the graphite stop structure, shifted deep blue-black. */
+.ip3d-finish-deep-midnight {
+  --ip3d-chassis: linear-gradient(138deg, #4a5a78 0%, #1b2438 18%, #0b101e 36%, #3d4e6e 52%, #121a2c 74%, #2e3e5c 92%, #0e1524 100%);
+  --ip3d-button: linear-gradient(180deg, #46587a, #141e33 40%, #33455f 85%, #0c1424);
+  --ip3d-extrusion: #0a0f1a;
+  --ip3d-antenna: rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------------------------------------------ */
+/* Root / tilt layer                                                   */
+/* ------------------------------------------------------------------ */
+
+.ip3d-root {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Perspective lives on the parent wrapper; the tilt layer rotates. */
+.ip3d-full {
+  perspective: 1200px;
+}
+
+.ip3d-mini {
+  container-type: inline-size;
+  aspect-ratio: 9 / 19.3;
+  perspective: 900px;
+}
+
+.ip3d-tilt {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+/* card-mini base angles (gallery hover choreography is the caller's
+   wrapper job; this is only the resting 3D pose). */
+.ip3d-angle-flat {
+  transform: rotateY(0deg) rotateX(0deg);
+}
+.ip3d-angle-slight-left {
+  transform: rotateY(-6deg) rotateX(2deg);
+}
+.ip3d-angle-slight-right {
+  transform: rotateY(6deg) rotateX(2deg);
+}
+
+/* Ambient floor glow under full-scale phones. Paint-only: absolute,
+   pointer-events-none, never shifts layout. */
+.ip3d-full::before {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -16px;
+  height: 60px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.18), transparent 70%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Layer 1 — machined metallic chassis + extrusion                     */
+/* ------------------------------------------------------------------ */
+
+.ip3d-chassis {
+  position: relative;
+  height: 100%;
+  border-radius: 48px;
+  padding: 3px;
+  /* Directional light wash (top-left) + side falloff over the finish
+     shader, so the 3px metal ring separates from the black bezel. */
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 16%, rgba(0, 0, 0, 0) 84%, rgba(0, 0, 0, 0.38) 100%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 32%, rgba(0, 0, 0, 0) 68%, rgba(0, 0, 0, 0.28) 100%),
+    var(--ip3d-chassis);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.7),
+    2px 3px 0 0 var(--ip3d-extrusion),
+    3px 4.5px 0 0 rgba(255, 255, 255, 0.14),
+    0 10px 20px -6px rgba(0, 0, 0, 0.48),
+    0 30px 60px -18px rgba(0, 0, 0, 0.42);
+}
+
+.ip3d-mini .ip3d-chassis {
+  border-radius: 12.7cqw;
+  padding: 1.1cqw;
+  box-shadow:
+    inset 0 0.25cqw 0.25cqw rgba(255, 255, 255, 0.55),
+    inset 0 -0.25cqw 0.4cqw rgba(0, 0, 0, 0.7),
+    0.5cqw 0.75cqw 0 0 var(--ip3d-extrusion),
+    0.75cqw 1.15cqw 0 0 rgba(255, 255, 255, 0.14),
+    0 2.6cqw 5cqw -1.5cqw rgba(0, 0, 0, 0.48),
+    0 7.7cqw 15cqw -4.6cqw rgba(0, 0, 0, 0.42);
+}
+
+/* Antenna bands: matte breaks in the metal near the four corners.
+   Width matches the chassis ring so the break reads as a cut in the
+   frame, never as a sticker on the bezel. */
+.ip3d-antenna {
+  position: absolute;
+  z-index: 6;
+  width: 3px;
+  height: 3px;
+  background: var(--ip3d-antenna);
+  pointer-events: none;
+}
+
+.ip3d-mini .ip3d-antenna {
+  width: 1.1cqw;
+  height: 0.8cqw;
+}
+
+/* ------------------------------------------------------------------ */
+/* Layer 2 — sculpted side buttons (contained in the gutter)           */
+/* ------------------------------------------------------------------ */
+
+.ip3d-btn {
+  position: absolute;
+  z-index: 5;
+  width: 3.5px;
+  background: var(--ip3d-button);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.ip3d-btn--left {
+  left: 2px;
+  border-radius: 3px 1px 1px 3px;
+}
+
+.ip3d-btn--right {
+  right: 2px;
+  border-radius: 1px 3px 3px 1px;
+}
+
+.ip3d-mini .ip3d-btn {
+  width: 0.9cqw;
+  box-shadow:
+    inset 0 0.25cqw 0 rgba(255, 255, 255, 0.35),
+    inset 0 -0.25cqw 0 rgba(0, 0, 0, 0.5),
+    0 0.25cqw 0.5cqw rgba(0, 0, 0, 0.35);
+}
+
+.ip3d-mini .ip3d-btn--left {
+  left: 0.55cqw;
+  border-radius: 0.8cqw 0.25cqw 0.25cqw 0.8cqw;
+}
+
+.ip3d-mini .ip3d-btn--right {
+  right: 0.55cqw;
+  border-radius: 0.25cqw 0.8cqw 0.8cqw 0.25cqw;
+}
+
+/* ------------------------------------------------------------------ */
+/* Layer 3 — deep inset black glass bezel                              */
+/* ------------------------------------------------------------------ */
+
+.ip3d-bezel {
+  position: relative;
+  height: 100%;
+  border-radius: 45px;
+  padding: 8px;
+  background: #060709;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.13),
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.ip3d-mini .ip3d-bezel {
+  border-radius: 11.6cqw;
+  padding: 2.2cqw;
+  box-shadow:
+    inset 0 0 0 0.25cqw rgba(255, 255, 255, 0.09),
+    inset 0 0.5cqw 1.5cqw rgba(0, 0, 0, 0.95),
+    0 0 0 0.25cqw rgba(0, 0, 0, 0.6);
+}
+
+/* Screen glass. Full-scale is a flex column (status row / scrollable
+   content / home row); mini children fill it absolutely. */
+.ip3d-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 37px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.ip3d-mini .ip3d-screen {
+  border-radius: 9.4cqw;
+  box-shadow: 0 0 0 0.25cqw rgba(255, 255, 255, 0.05);
+}
+
+/* ------------------------------------------------------------------ */
+/* Layer 4 — notch, speaker grille, sapphire lens                      */
+/* ------------------------------------------------------------------ */
+
+.ip3d-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  width: 138px;
+  height: 27px;
+  border-radius: 0 0 18px 18px;
+  background: #060709;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ip3d-mini .ip3d-notch {
+  width: 35.4cqw;
+  height: 6.9cqw;
+  border-radius: 0 0 4.6cqw 4.6cqw;
+  gap: 2cqw;
+}
+
+/* Concave top-corner fillets fusing the notch into the bezel. */
+.ip3d-notch-fillet {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.ip3d-notch-fillet--left {
+  left: -10px;
+}
+
+.ip3d-notch-fillet--right {
+  right: -10px;
+  transform: scaleX(-1);
+}
+
+.ip3d-mini .ip3d-notch-fillet {
+  width: 2.6cqw;
+  height: 2.6cqw;
+}
+
+.ip3d-mini .ip3d-notch-fillet--left {
+  left: -2.6cqw;
+}
+
+.ip3d-mini .ip3d-notch-fillet--right {
+  right: -2.6cqw;
+}
+
+/* Recessed speaker grille. */
+.ip3d-speaker {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: #1c1e23;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.ip3d-mini .ip3d-speaker {
+  width: 11.3cqw;
+  height: 1cqw;
+  box-shadow:
+    inset 0 0.25cqw 0.5cqw rgba(0, 0, 0, 0.9),
+    0 0 0 0.25cqw rgba(255, 255, 255, 0.06);
+}
+
+/* Sapphire front-camera lens: gunmetal ring, blue core, white glint. */
+.ip3d-lens {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #5b8def 0%, #1e2e5c 38%, #070a14 75%);
+  box-shadow:
+    0 0 0 1.5px #2a2d33,
+    inset 0 0 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.ip3d-lens::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  left: 26%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.ip3d-mini .ip3d-lens {
+  width: 2.3cqw;
+  height: 2.3cqw;
+  box-shadow:
+    0 0 0 0.4cqw #2a2d33,
+    inset 0 0 0.5cqw rgba(0, 0, 0, 0.8);
+}
+
+.ip3d-mini .ip3d-lens::after {
+  width: 0.5cqw;
+  height: 0.5cqw;
+}
+
+/* ------------------------------------------------------------------ */
+/* Status bar (IPhoneStatusBar.tsx)                                    */
+/* ------------------------------------------------------------------ */
+
+.ip3d-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0 24px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ip3d-status-left,
+.ip3d-status-right {
+  display: flex;
+  align-items: center;
+}
+
+.ip3d-status-left {
+  gap: 4px;
+}
+
+.ip3d-status-right {
+  gap: 6px;
+}
+
+.ip3d-status .ip3d-ico-arrow {
+  width: 9px;
+  height: 9px;
+}
+
+.ip3d-status .ip3d-ico-signal {
+  width: 15px;
+  height: 11px;
+}
+
+.ip3d-status .ip3d-5g {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ip3d-status .ip3d-ico-battery {
+  width: 25px;
+  height: 12px;
+}
+
+/* Mini scale: every size in cqw (44px status row = 11.3cqw @390). */
+.ip3d-status--mini {
+  padding: 0 6.15cqw;
+  font-size: 3.46cqw;
+}
+
+.ip3d-status--mini .ip3d-status-left {
+  gap: 1cqw;
+}
+
+.ip3d-status--mini .ip3d-status-right {
+  gap: 1.5cqw;
+}
+
+.ip3d-status--mini .ip3d-ico-arrow {
+  width: 2.3cqw;
+  height: 2.3cqw;
+}
+
+.ip3d-status--mini .ip3d-ico-signal {
+  width: 3.85cqw;
+  height: 2.8cqw;
+}
+
+.ip3d-status--mini .ip3d-5g {
+  font-size: 2.56cqw;
+}
+
+.ip3d-status--mini .ip3d-ico-battery {
+  width: 6.4cqw;
+  height: 3.1cqw;
+}
+
+/* Home indicator pill (contrast-aware via modifier). */
+.ip3d-home-pill {
+  width: 128px;
+  height: 4.5px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.ip3d-home-pill--on-light {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.ip3d-home-pill--on-dark {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.ip3d-mini .ip3d-home-pill {
+  width: 32.8cqw;
+  height: 1.15cqw;
+}
+
+/* ------------------------------------------------------------------ */
+/* Layer 5 — glass reflection: static sheen + dynamic glare            */
+/* ------------------------------------------------------------------ */
+
+.ip3d-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    122deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 22%,
+    transparent 42%,
+    transparent 76%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+}
+
+/* Pointer-tracked glint, fine pointers only. --glare-x/--glare-y are
+   set from JS via DOM ref (zero React re-renders). Opacity capped by
+   the 0.16 alpha stop. */
+@media (hover: hover) and (pointer: fine) {
+  .ip3d-glare {
+    background:
+      radial-gradient(
+        circle 220px at var(--glare-x, 30%) var(--glare-y, 20%),
+        rgba(255, 255, 255, 0.16),
+        transparent 70%
+      ),
+      linear-gradient(
+        122deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0.04) 22%,
+        transparent 42%,
+        transparent 76%,
+        rgba(255, 255, 255, 0.05) 100%
+      );
+  }
+
+  .ip3d-mini .ip3d-glare {
+    background:
+      radial-gradient(
+        circle 56cqw at var(--glare-x, 30%) var(--glare-y, 20%),
+        rgba(255, 255, 255, 0.16),
+        transparent 70%
+      ),
+      linear-gradient(
+        122deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0.04) 22%,
+        transparent 42%,
+        transparent 76%,
+        rgba(255, 255, 255, 0.05) 100%
+      );
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Live-notification toast (full-scale variants)                       */
+/* ------------------------------------------------------------------ */
+
+.ip3d-toast {
+  position: absolute;
+  top: 50px;
+  left: 12px;
+  right: 12px;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-12px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ip3d-toast--shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ip3d-toast-card {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  padding: 10px 14px;
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.ip3d-toast-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ip3d-toast-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ip3d-toast-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.ip3d-toast-body {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: rotation locked flat, dynamic glare off, toast      */
+/* snaps. Static chassis / sheen / shadows are preserved.              */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .ip3d-angle-slight-left,
+  .ip3d-angle-slight-right {
+    transform: rotateY(0deg) rotateX(0deg);
+  }
+
+  .ip3d-glare,
+  .ip3d-mini .ip3d-glare {
+    background: linear-gradient(
+      122deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 22%,
+      transparent 42%,
+      transparent 76%,
+      rgba(255, 255, 255, 0.05) 100%
+    );
+  }
+
+  .ip3d-toast {
+    transition: none;
+  }
+}
