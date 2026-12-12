@@ -292,34 +292,87 @@ const FooterDiagram: React.FC<{ value: LayoutAxes['footer']; s: Scale; accent: s
 };
 
 const CartDiagram: React.FC<{ value: LayoutAxes['cart']; accent: string }> = ({ value, accent }) => {
+  // Phase 5 Module 1: every cart value has its OWN wireframe — the
+  // audit found 'floating'/'floating-pill' (and 'sticky-bar' /
+  // 'mini-bar' / 'checkout-bar') sharing one diagram, so the two tiles
+  // were indistinguishable in every respect. Each case below draws the
+  // BottomBarSystem style that value renders (see
+  // BOTTOM_BAR_STYLE_FOR_CART).
   switch (value) {
     case 'floating':
-    case 'floating-pill':
+      // FloatingStoreCart pill (Module 2): a single dot, bottom-end.
       return <span className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full shadow" style={{ backgroundColor: accent }} aria-hidden="true" />;
+    case 'floating-pill':
+      // split-dynamic-island: wide nav capsule + detached accent cart capsule.
+      return (
+        <div className="flex h-[10px] items-center gap-1">
+          <span className="h-full flex-1 rounded-full bg-slate-300" />
+          <span className="h-full w-8 rounded-full shadow" style={{ backgroundColor: accent }} />
+        </div>
+      );
     case 'center-fab':
+      // center-fab-dock: raised centre cart button.
       return <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full shadow" style={{ backgroundColor: accent }} aria-hidden="true" />;
     case 'drawer':
-      return <span className="absolute top-1/2 -translate-y-1/2 right-0 w-[5px] h-6 rounded-l bg-slate-500" aria-hidden="true" />;
-    case 'bottom-nav':
+      // curved-cradle-dock: full-width bar with a centre dip + cart dot.
       return (
-        <div className="w-full h-[10px] rounded-[3px] bg-slate-300 flex items-center justify-around px-1">
+        <div className="relative h-[12px] w-full rounded-[3px] bg-slate-300">
+          <span className="absolute left-1/2 top-0 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow" style={{ backgroundColor: accent }} />
+        </div>
+      );
+    case 'bottom-nav':
+      // apple-liquid-glass: detached frosted pill with 4 tab dots.
+      return (
+        <div className="mx-auto flex h-[10px] w-4/5 items-center justify-around rounded-full bg-slate-300 px-1">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="w-2 h-2 rounded-[2px] bg-slate-500/70" />
           ))}
         </div>
       );
     case 'sticky-bar':
-    case 'mini-bar':
-    case 'checkout-bar':
+      // checkout-command-bar: full-width dock, dominant accent CTA.
       return (
-        <div className="w-full h-[10px] rounded-[3px] bg-slate-800 flex items-center justify-between px-1.5">
-          <span className="w-6 h-[3px] rounded-full bg-white/70" />
-          <span className="w-4 h-[4px] rounded-full" style={{ backgroundColor: accent }} />
+        <div className="flex h-[10px] w-full items-center justify-between rounded-[3px] bg-slate-200 px-1.5">
+          <span className="h-[3px] w-3 rounded-full bg-slate-400/80" />
+          <span className="h-[6px] w-10 rounded-full" style={{ backgroundColor: accent }} />
+        </div>
+      );
+    case 'mini-bar':
+      // minimal-gesture-strip: compact centred pill, icons only.
+      return (
+        <div className="flex w-full items-center justify-center">
+          <span className="flex h-[10px] w-16 items-center justify-center gap-[3px] rounded-full bg-slate-300">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="h-1.5 w-1.5 rounded-full bg-slate-500/70" />
+            ))}
+          </span>
+        </div>
+      );
+    case 'checkout-bar':
+      // dark-obsidian-pill: dark pill, white micro-dots.
+      return (
+        <div className="flex h-[10px] w-full items-center justify-around rounded-full bg-slate-800 px-2">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="h-1.5 w-1.5 rounded-full bg-white/70" />
+          ))}
         </div>
       );
     case 'top-bar':
-      return <div className="w-full h-[6px] rounded-[2px] bg-slate-800 flex items-center justify-center"><span className="w-8 h-[2px] rounded-full bg-white/70" /></div>;
+      // editorial-ink-rule: flush bar, hairline top rule + accent underline.
+      return (
+        <div className="flex h-[10px] w-full items-start justify-center border-t-2 border-slate-500 bg-slate-100">
+          <span className="h-[2px] w-6 rounded-full" style={{ backgroundColor: accent }} />
+        </div>
+      );
     case 'header-only':
+      // frosted-edge-sheet: edge-to-edge translucent bar with sheen.
+      return (
+        <div className="flex h-[10px] w-full items-center justify-around rounded-[2px] border-t border-white bg-slate-200/90 px-1">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="h-2 w-2 rounded-[2px] bg-slate-400/70" />
+          ))}
+        </div>
+      );
     default:
       return null;
   }
@@ -338,23 +391,25 @@ export const LayoutWireframe: React.FC<{
   className?: string;
 }> = ({ axes, accent = '#D9722B', compact = false, className = '' }) => {
   const s = compact ? MINI : FULL;
-  const topBar = axes.cart === 'top-bar';
   return (
     <div
       aria-hidden="true"
       className={`relative w-full rounded-lg border border-black/15 bg-white overflow-hidden flex flex-col p-[3px] ${className}`}
       style={{ gap: s.gap }}
     >
-      {topBar && <CartDiagram value={axes.cart} accent={accent} />}
       <HeaderDiagram value={axes.header} s={s} />
       <HeroDiagram value={axes.hero} s={s} />
       <CategoriesDiagram value={axes.categories} s={s} accent={accent} />
       <ProductsDiagram value={axes.products} s={s} />
       <FooterDiagram value={axes.footer} s={s} accent={accent} />
-      {(axes.cart === 'sticky-bar' || axes.cart === 'mini-bar' || axes.cart === 'checkout-bar' || axes.cart === 'bottom-nav') && (
+      {/* Phase 5 Module 1: every cart value renders its bottom chrome
+          in-flow at the bottom (top-bar / drawer / header-only included
+          — they are bottom-bar styles now, see BottomBarSystem); only
+          the floating pill and the centre FAB stay absolute overlays. */}
+      {(axes.cart === 'floating' || axes.cart === 'center-fab') && (
         <CartDiagram value={axes.cart} accent={accent} />
       )}
-      {(axes.cart === 'floating' || axes.cart === 'floating-pill' || axes.cart === 'center-fab' || axes.cart === 'drawer') && (
+      {axes.cart !== 'floating' && axes.cart !== 'center-fab' && (
         <CartDiagram value={axes.cart} accent={accent} />
       )}
     </div>

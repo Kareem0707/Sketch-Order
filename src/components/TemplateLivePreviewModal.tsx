@@ -28,6 +28,9 @@ import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioData';
 import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
 import { RealisticIPhone13Frame } from './RealisticIPhone13Frame';
+import { StoreCartProvider, useDemoStore } from './storefront/DemoStoreContext';
+import { QuickViewDrawer } from './storefront/QuickViewDrawer';
+import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
@@ -42,18 +45,67 @@ interface TemplateLivePreviewModalProps {
   onOpenLiveStore: (templateId: string) => void;
 }
 
+/** Demo toast (Module 4): the checkout-simulation result, shown inside
+ *  the modal overlay. Rendered only while the provider holds a toast. */
+const DemoToast: React.FC = () => {
+  const demo = useDemoStore();
+  if (!demo?.toast) return null;
+  return (
+    <div
+      role="status"
+      className="absolute bottom-5 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-[#16A34A] px-5 py-3 text-sm font-black whitespace-nowrap text-white shadow-2xl"
+      data-demo-toast
+    >
+      {demo.toast}
+    </div>
+  );
+};
+
 export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> = ({
   template,
   initialMode,
   isDarkMode,
   onClose,
   onUseTemplate,
-  onOpenLiveStore,
 }) => {
   const { t } = useLanguage();
   const [mode, setMode] = useState<PreviewMode>(initialMode);
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = templateCardTheme(template);
+
+  // MOBILE PHONE FIT (Worker A, 2026-12-11 — live failure: the 390×844
+  // phone is taller than the 92dvh modal body, so its bottom + home
+  // indicator were cut off by the modal edge). The phone is rendered at
+  // its true 390×844 size inside a sized wrapper and transform-scaled
+  // to fit the measured modal-body box (width AND height, thumb button
+  // included on small screens where it shows). The scale is measured,
+  // never guessed: ResizeObserver + window resize re-measure, so a
+  // 1440×900 viewport (~0.88) and a 390×844 phone viewport (~0.76)
+  // both show the whole phone. The frame's own screen still scrolls
+  // internally for storefronts taller than the screen.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const thumbButtonRef = useRef<HTMLButtonElement>(null);
+  const [phoneScale, setPhoneScale] = useState(1);
+  useEffect(() => {
+    if (mode !== 'mobile') return;
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () => {
+      const btnH = thumbButtonRef.current?.offsetHeight ?? 0; // 0 when sm:hidden
+      const availH = body.clientHeight - 32 - (btnH > 0 ? btnH + 12 : 0);
+      const availW = body.clientWidth - 8;
+      const s = Math.min(1, availW / 400, availH / 844);
+      setPhoneScale(Number.isFinite(s) && s > 0 ? s : 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(body);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [mode]);
 
   // Esc closes; focus the close button. Page-scroll locking goes
   // through the shared reference-counted hook (Worker 3, 2026-12-11):
@@ -77,7 +129,12 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
     };
   }, [onClose]);
 
+  // MODULE 5B: the ↗ button goes STRICTLY to the demo route
+  // (#/demo/<template id>) — never #/store/…, which 404s for template
+  // ids. The onOpenLiveStore prop stays in the interface (call sites
+  // pass it) but is no longer read here.
   return (
+    <StoreCartProvider theme={theme}>
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
@@ -123,7 +180,8 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             type="button"
             onClick={() => {
               playClick();
-              onOpenLiveStore(template.id);
+              // MODULE 5B: ↗ opens the dedicated demo route, not #/store/…
+              window.location.hash = `#/demo/${template.id}`;
             }}
             title={t('showcase.019')}
             aria-label={t('showcase.019')}
@@ -177,24 +235,48 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                 <span className="font-mono text-[11px] font-bold text-slate-400">1440px</span>
               </div>
               <div className="flex min-h-0 flex-1 flex-col">
-                <TemplateLiveStorefront template={template} />
+                <TemplateLiveStorefront template={template} interactive />
               </div>
             </div>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto py-4">
+          <div ref={bodyRef} className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto py-4">
             <div className="flex w-full min-w-0 shrink-0 flex-col items-center gap-3">
-              {/* The frame owns the bezel + 44px status bar + scrollable
-                  screen area + home indicator; the mini storefront is
-                  its children and scrolls inside the screen region.
-                  isDarkTop mirrors the old MkIPhone statusDark: the
-                  template's dark theme gets white status icons. */}
-              <RealisticIPhone13Frame className="h-[844px] w-[390px] max-w-full shrink-0" isDarkTop={theme.dark}>
-                <TemplateLiveStorefront template={template} />
-              </RealisticIPhone13Frame>
+              {/* Scale-to-fit wrapper (Worker A, 2026-12-11): the outer
+                  div is exactly the scaled phone box, the inner div is
+                  the true 390×844 phone scaled down from its top-left
+                  corner — the whole phone (rim + home indicator) fits
+                  the modal body at any viewport, no modal scrolling. */}
+              <div
+                className="shrink-0"
+                // dir="ltr": the inner 390px div overflows this scaled
+                // wrapper; in the app's RTL context that overflow aligns
+                // RIGHT, shifting the phone ~100px left and clipping the
+                // 9:41/status bar (measured 2026-12-11: frame x=-50 at a
+                // 390 viewport). LTR aligns it left so the scaled phone
+                // starts exactly at the wrapper's left edge. The inner
+                // div itself carries no dir, so the storefront inside
+                // still inherits the page direction as before.
+                dir="ltr"
+                style={{ width: 390 * phoneScale, height: 844 * phoneScale }}
+              >
+                <div
+                  style={{
+                    width: 390,
+                    height: 844,
+                    transform: `scale(${phoneScale})`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  <RealisticIPhone13Frame className="h-[844px] w-[390px] max-w-full shrink-0" isDarkTop={theme.dark}>
+                    <TemplateLiveStorefront template={template} fill interactive />
+                  </RealisticIPhone13Frame>
+                </div>
+              </div>
               {/* Thumb action on small screens (the top-bar use-now button
                   hides below sm). */}
               <button
+                ref={thumbButtonRef}
                 type="button"
                 onClick={() => {
                   playClick();
@@ -209,6 +291,10 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           </div>
         )}
       </div>
+      <QuickViewDrawer />
+      <CartCheckoutSheet />
+      <DemoToast />
     </div>
+    </StoreCartProvider>
   );
 };

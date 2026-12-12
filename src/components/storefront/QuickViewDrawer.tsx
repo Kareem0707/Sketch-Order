@@ -1,0 +1,268 @@
+// ---------------------------------------------------------------------------
+// QuickViewDrawer — Phase 5 Module 4: the interactive product quick-view.
+//
+// A vaul bottom sheet (shared under storefront/ so the live store can
+// reuse it later; wired in the preview modal only for this step). Angle
+// switcher (المنتج / تفاصيل / في المتجر), size + colour variant
+// selectors, quantity stepper, and 'أضف للسلة' which morphs to
+// '✓ أُضيف'. Everything is local demo state — adding here only touches
+// the modal's StoreCartProvider, never any real order path.
+// ---------------------------------------------------------------------------
+
+import React, { useEffect, useState } from 'react';
+import { Drawer } from 'vaul';
+import { motion } from 'motion/react';
+import { Check, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
+import { useDemoStore } from './DemoStoreContext';
+
+type AngleId = 'main' | 'detail' | 'context';
+
+const ANGLES: { id: AngleId; label: string }[] = [
+  { id: 'main', label: 'المنتج' },
+  { id: 'detail', label: 'تفاصيل' },
+  { id: 'context', label: 'في المتجر' },
+];
+
+/** Default sizes when the product ships none: clothing templates get
+ *  S–XL, everything else is one-size. */
+function defaultSizes(templateCategory: string): string[] {
+  return templateCategory === 'fashion' ? ['S', 'M', 'L', 'XL'] : ['قياسي'];
+}
+
+export const QuickViewDrawer: React.FC = () => {
+  const demo = useDemoStore();
+  const product = demo?.quickView ?? null;
+  const theme = demo?.theme;
+  const [angle, setAngle] = useState<AngleId>('main');
+  const [size, setSize] = useState<string>('');
+  const [color, setColor] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+
+  // Reset the selectors whenever a different product opens.
+  useEffect(() => {
+    if (!product || !theme) return;
+    setAngle('main');
+    setSize((product.sizes && product.sizes[0]) || defaultSizes(theme.template.category)[0]);
+    setColor(product.colors?.[0]?.name ?? null);
+    setQty(1);
+    setAdded(false);
+  }, [product, theme]);
+
+  useEffect(() => {
+    if (!added) return;
+    const id = window.setTimeout(() => setAdded(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [added]);
+
+  const open = !!product;
+  const sizes = product?.sizes ?? (theme ? defaultSizes(theme.template.category) : ['قياسي']);
+  const colors = product?.colors ?? [];
+  const accent = theme?.accent ?? '#F97316';
+  const onAccent = theme?.onAccent ?? '#FFFFFF';
+  const cardBg = theme?.cardBg ?? '#FFFFFF';
+  const textColor = theme?.textColor ?? '#141517';
+
+  return (
+    <Drawer.Root open={open} onOpenChange={(o) => !o && demo?.setQuickView(null)}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px]" />
+        <Drawer.Content
+          className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
+          style={{ backgroundColor: cardBg, color: textColor }}
+          aria-label={product ? `عرض سريع — ${product.name}` : 'عرض سريع'}
+        >
+          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/20" />
+          <Drawer.Title className="sr-only">{product?.name ?? 'عرض سريع'}</Drawer.Title>
+          <Drawer.Description className="sr-only">
+            تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.
+          </Drawer.Description>
+          {product && (
+            <div className="flex flex-col gap-4 p-4 pb-6 sm:p-5" data-quick-view>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-lg leading-snug font-black">{product.name}</p>
+                  <p className="mt-0.5 text-xs font-bold opacity-60">{product.category}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => demo?.setQuickView(null)}
+                  aria-label="إغلاق"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Angle switcher: main photo / zoomed detail / in-store context. */}
+              <div className="relative overflow-hidden rounded-2xl bg-black/5">
+                <motion.div
+                  key={angle}
+                  initial={{ opacity: 0.4 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.25 }}
+                  className="aspect-[4/3] w-full overflow-hidden"
+                >
+                  {angle === 'context' && theme ? (
+                    <img src={theme.previewImage} alt="في المتجر" className="h-full w-full object-cover" />
+                  ) : (
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className={`h-full w-full object-cover ${angle === 'detail' ? 'scale-[1.9]' : ''}`}
+                      style={angle === 'detail' ? { objectPosition: 'center 30%' } : undefined}
+                    />
+                  )}
+                </motion.div>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <span
+                    className="absolute top-3 start-3 rounded-full px-2.5 py-1 text-[11px] font-black"
+                    style={{ backgroundColor: accent, color: onAccent }}
+                  >
+                    خصم {Math.round((1 - product.price / product.originalPrice) * 100)}%
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-1.5" role="tablist" aria-label="زوايا العرض">
+                {ANGLES.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={angle === a.id}
+                    onClick={() => setAngle(a.id)}
+                    className="h-9 flex-1 rounded-full text-xs font-black transition-colors"
+                    style={
+                      angle === a.id
+                        ? { backgroundColor: accent, color: onAccent }
+                        : { backgroundColor: 'rgba(0,0,0,0.06)', color: textColor }
+                    }
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Price + rating. */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-baseline gap-2">
+                  <span className="text-xl font-black tabular-nums" style={{ color: accent }} dir="ltr">
+                    {product.price} ج.م
+                  </span>
+                  {product.originalPrice && product.originalPrice > product.price && (
+                    <span className="text-sm font-bold text-black/40 line-through" dir="ltr">
+                      {product.originalPrice} ج.م
+                    </span>
+                  )}
+                </span>
+                {product.rating ? (
+                  <span className="flex items-center gap-1 text-sm font-black">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                    {product.rating.toFixed(1)}
+                    {product.reviewsCount ? (
+                      <span className="text-xs font-bold opacity-50">({product.reviewsCount})</span>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+              {product.description && <p className="text-sm leading-relaxed opacity-75">{product.description}</p>}
+
+              {/* Size selector. */}
+              <div>
+                <p className="mb-2 text-xs font-black opacity-60">المقاس</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {sizes.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={size === s}
+                      onClick={() => setSize(s)}
+                      className="h-10 min-w-11 rounded-xl border-2 px-3 text-sm font-black transition-colors"
+                      style={
+                        size === s
+                          ? { backgroundColor: accent, color: onAccent, borderColor: 'transparent' }
+                          : { backgroundColor: 'transparent', color: textColor, borderColor: 'rgba(0,0,0,0.18)' }
+                      }
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Colour selector (only when the product ships colours). */}
+              {colors.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-black opacity-60">اللون{color ? ` — ${color}` : ''}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {colors.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        aria-label={c.name}
+                        aria-pressed={color === c.name}
+                        onClick={() => setColor(c.name)}
+                        className="h-9 w-9 rounded-full border-2 transition-transform"
+                        style={{
+                          backgroundColor: c.hex,
+                          borderColor: color === c.name ? accent : 'rgba(0,0,0,0.15)',
+                          transform: color === c.name ? 'scale(1.15)' : undefined,
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Qty + add to cart. */}
+              <div className="flex items-stretch gap-2">
+                <span className="flex items-center gap-1 rounded-full border px-1" style={{ borderColor: 'rgba(0,0,0,0.15)' }}>
+                  <button
+                    type="button"
+                    aria-label="تقليل الكمية"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-6 text-center text-sm font-black tabular-nums" data-qv-qty>{qty}</span>
+                  <button
+                    type="button"
+                    aria-label="زيادة الكمية"
+                    onClick={() => setQty((q) => Math.min(9, q + 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </span>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => {
+                    demo?.addItem(product, { size, color, qty });
+                    setAdded(true);
+                  }}
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg"
+                  style={{ backgroundColor: added ? '#16A34A' : accent, color: '#FFFFFF' }}
+                  data-qv-add
+                >
+                  {added ? (
+                    <>
+                      <Check className="h-5 w-5" />
+                      ✓ أُضيف إلى السلة
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="h-5 w-5" />
+                      أضف للسلة
+                    </>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+          )}
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+};

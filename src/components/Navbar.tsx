@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   ShoppingBag,
   Menu,
-  X,
   Grid,
   Store,
   Sun,
@@ -14,11 +13,10 @@ import {
   ChevronDown,
   LayoutDashboard,
   Globe,
-  LogOut,
-  ArrowLeftRight,
   ShieldCheck,
 } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
+import { AccountMenuContent, MobileMenuDrawer } from './MobileMenuDrawer';
 import { playClick } from '../utils/soundEffects';
 import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
 import {
@@ -50,77 +48,6 @@ interface MyStoreItem {
   subdomain: string;
   brandName: string;
 }
-
-/**
- * Account menu content — shared by the desktop avatar dropdown, the
- * mobile avatar dropdown and the mobile hamburger menu. Shows the
- * actually signed-in Google account (avatar + name + email), sign-out,
- * and switch-account (which goes through the real Google sign-in flow
- * — never an invented account). The admin row appears ONLY when
- * isAdmin is true (admin Google account, or this device passed the
- * #secret-admin gate) — a signed-out visitor or a non-admin account
- * never sees it. The panel/border around it is the caller's job.
- */
-const AccountMenuContent: React.FC<{
-  profile: GoogleUserProfile;
-  isAdmin: boolean;
-  onOpenAdmin: () => void;
-  onSignOut: () => void;
-  onSwitchAccount: () => void;
-}> = ({ profile, isAdmin, onOpenAdmin, onSignOut, onSwitchAccount }) => {
-  const { t } = useLanguage();
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2 border-b border-zinc-200 dark:border-zinc-700">
-        {profile.picture ? (
-          <img
-            src={profile.picture}
-            alt={profile.name}
-            className="w-10 h-10 rounded-full border-2 border-[#D9722B] object-cover shrink-0"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <span className="w-10 h-10 rounded-full bg-[#D9722B] text-white text-sm font-black flex items-center justify-center shrink-0">
-            {profile.name.charAt(0)}
-          </span>
-        )}
-        <div className="min-w-0">
-          <p className="text-sm font-black truncate">{profile.name}</p>
-          <p className="text-[11px] font-bold opacity-60 truncate" dir="ltr">{profile.email}</p>
-        </div>
-      </div>
-
-      {isAdmin && (
-        <button
-          onClick={onOpenAdmin}
-          className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
-          title={t('nav.010')}
-        >
-          <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span className="flex-1">{t('nav.011')}</span>
-        </button>
-      )}
-
-      <button
-        onClick={onSwitchAccount}
-        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-        title={t('nav.053')}
-      >
-        <ArrowLeftRight className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
-        <span className="flex-1">{t('nav.052')}</span>
-      </button>
-
-      <button
-        onClick={onSignOut}
-        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-red-500 hover:bg-red-500/10 transition-colors"
-        title={t('nav.051')}
-      >
-        <LogOut className="w-4 h-4 shrink-0" />
-        <span>{t('nav.051')}</span>
-      </button>
-    </div>
-  );
-};
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenOrderModal,
@@ -188,7 +115,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const mySitesRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
-  const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Close the "مواقعي" dropdown / account menu / mobile menu on
   // outside click or Escape.
@@ -205,13 +131,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(target)) {
         setLangMenuOpen(false);
       }
-      if (
-        accountMenuOpen &&
-        !(accountMenuRef.current?.contains(target) || mobileAccountMenuRef.current?.contains(target))
-      ) {
+      if (accountMenuOpen && !accountMenuRef.current?.contains(target)) {
         setAccountMenuOpen(false);
       }
-      if (mobileMenuOpen && headerRef.current && !headerRef.current.contains(target)) {
+      // The mobile drawer lives OUTSIDE the header (sibling): clicks
+      // inside its panel must not close it — only the backdrop, the
+      // drawer's own close button, Escape, or the trigger toggle do.
+      if (
+        mobileMenuOpen &&
+        headerRef.current &&
+        !headerRef.current.contains(target) &&
+        !(target as HTMLElement).closest?.('[data-mobile-menu-drawer]')
+      ) {
         setMobileMenuOpen(false);
       }
     };
@@ -342,18 +273,24 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
+  // Module 6 — the drawer lives outside <header> (fragment sibling):
+  // the header's backdrop-blur would break the drawer's fixed
+  // positioning if it were a descendant.
   return (
+    <>
     <header
       ref={headerRef}
       className={`sticky top-0 z-40 select-none border-b transition-colors duration-200 ${
         isDarkMode
-          ? 'bg-[#111111]/95 border-[#262626] text-white shadow-md'
-          : 'bg-[#FAF8F5]/95 border-[#0F0F0F]/15 text-[#0F0F0F] shadow-xs'
+          ? 'bg-[#111111]/92 lg:bg-[#111111]/95 border-[#262626] text-white shadow-md'
+          : 'bg-[#FAF9F6]/92 lg:bg-[#FAF8F5]/95 border-[#E6E3DC] lg:border-[#0F0F0F]/15 text-[#0F0F0F] shadow-xs'
       } backdrop-blur-md`}
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        {/* Single-Row Clean Navigation Bar - Mobile First & Compact */}
-        <div className="flex items-center justify-between h-13 sm:h-15 gap-1.5 sm:gap-2">
+        {/* Desktop row — lg+ ONLY, byte-identical to the old single row
+            at lg (h-15, gap-2, same children). Below lg the mobile
+            58px row below renders instead. */}
+        <div className="hidden lg:flex items-center justify-between h-15 gap-2">
           
           {/* 1. Official Brush Typography Logo */}
           <a
@@ -582,11 +519,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Admin entry — amber shield. Visible ONLY when the visitor
                 is the admin: the signed-in Google account is an admin
                 email (kelshafie8743 / karimo07zsc), or this device
-                passed the #secret-admin gate. Shown at every width
-                (the original shield was in the top bar on Kareem's
-                phone too); at 390px the bar still fits — logo + CTA +
-                avatar + shield + hamburger ≈ 290px. Opens the panel
-                via the existing gate flow; never auto-opens on sign-in. */}
+                passed the #secret-admin gate. (Module 6) Desktop bar
+                only — on mobile it lives in the slide-over drawer, so
+                the 58px header keeps just CTA + menu trigger. Opens
+                the panel via the existing gate flow; never auto-opens
+                on sign-in. */}
             {isAdminSignedIn && (
               <button
                 onClick={() => {
@@ -691,275 +628,98 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>{t('nav.032')}</span>
             </button>
 
-            {/* Signed-in Google avatar (mobile top bar). Avatar alone —
-                tap opens the account menu (account details + switch
-                account + sign-out). When signed out there is no
-                avatar; sign-in lives in the hamburger menu.
-                Avatar-only (28px) so the bar still fits at 390px. */}
-            {clientProfile && (
-              <div className="md:hidden relative shrink-0" ref={mobileAccountMenuRef}>
-                <ClientGoogleSignIn
-                  avatarOnly
-                  menuOpen={accountMenuOpen}
-                  onAvatarClick={() => {
-                    playClick();
-                    setAccountMenuOpen((prev) => !prev);
-                  }}
-                  onAuthChange={setClientProfile}
-                />
-                {accountMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
-                    <div
-                      className={`absolute top-full mt-2 end-0 z-50 w-72 max-w-[90vw] rounded-xl border-2 p-2 shadow-xl ${
-                        isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
-                      }`}
-                    >
-                      <AccountMenuContent
-                        profile={clientProfile}
-                        isAdmin={isAdminSignedIn}
-                        onOpenAdmin={handleOpenAdminFromMenu}
-                        onSignOut={handleAccountSignOut}
-                        onSwitchAccount={handleSwitchAccount}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Mobile Menu Hamburger Button */}
-            <button
-              onClick={() => {
-                playClick();
-                setMobileMenuOpen(!mobileMenuOpen);
-              }}
-              className={`lg:hidden p-1.5 sm:p-2 border-2 sketch-border-1 transition-all ${
-                isDarkMode ? 'border-zinc-700 bg-zinc-900 text-white' : 'border-[#0F0F0F] bg-white text-[#0F0F0F] sketch-shadow-sm'
-              }`}
-              aria-label={t('nav.019')}
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
-            </button>
+            {/* (Module 6) The signed-in avatar and the hamburger used to
+                live here in the mobile bar — both moved out: the
+                avatar/sign-in now lives in the slide-over drawer, and
+                the mobile row below has its own 36×36 menu trigger.
+                The desktop row keeps only lg-visible controls. */}
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu (Clean, Warm Dark Mode, Fast Actions) */}
-        {mobileMenuOpen && (
-          <div
-            className={`lg:hidden border-2 py-3 px-3 space-y-2 sketch-border-2 my-2 sketch-shadow transition-colors ${
-              isDarkMode ? 'bg-[#18181B] border-zinc-700 text-white' : 'bg-white border-[#0F0F0F] text-[#0F0F0F]'
-            }`}
-          >
-            <div className={`rounded-xl border p-2 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
-              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">{t('nav.018')}</p>
-              {clientProfile ? (
-                <div className="py-1.5">
-                  <AccountMenuContent
-                    profile={clientProfile}
-                    isAdmin={isAdminSignedIn}
-                    onOpenAdmin={handleOpenAdminFromMenu}
-                    onSignOut={handleAccountSignOut}
-                    onSwitchAccount={handleSwitchAccount}
-                  />
-                </div>
-              ) : (
-                <div className="py-1.5">
-                  <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
-                </div>
-              )}
-            </div>
-
-            <div className={`rounded-xl border p-2 space-y-1.5 ${isDarkMode ? 'bg-zinc-900/60 border-zinc-700' : 'bg-zinc-50 border-zinc-200'}`}>
-              <p className="px-1 pt-0.5 text-[11px] font-black opacity-60">{t('nav.047', { count: myStores.length })}</p>
-              {!clientProfile && (
-                <div className="px-1 py-2 text-center space-y-2">
-                  <p className="text-[11px] font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
-                  <div className="flex justify-center py-1">
-                    <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
-                  </div>
-                </div>
-              )}
-              {clientProfile && myStores.length === 0 && (
-                <p className="px-1 py-2 text-[11px] font-bold opacity-70 leading-relaxed text-center">{t('nav.033')}</p>
-              )}
-                {myStores.map((store) => (
-                  <div
-                    key={store.subdomain}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700"
-                  >
-                    <div className="flex-1 min-w-0 text-right">
-                      <p className="text-xs font-black truncate">{store.brandName}</p>
-                      <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
-                        {getStoreLink(store.subdomain)}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        playClick();
-                        setMobileMenuOpen(false);
-                        handleOpenStore(store.subdomain);
-                      }}
-                      className="p-2 rounded-lg border-2 border-[#D9722B] text-[#D9722B] shrink-0"
-                      title={t('nav.020')}
-                      aria-label={t('nav.043', { name: store.brandName })}
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleOpenStorePortal(store.subdomain)}
-                      className="p-2 rounded-lg bg-[#D9722B] text-white shrink-0"
-                      title={t('nav.021')}
-                      aria-label={t('nav.045', { name: store.brandName })}
-                    >
-                      <KeyRound className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-            </div>
-
-            {/* Control-panel entry — same as the top-bar icon: one store
-                -> its portal; no store -> order; several -> the مواقعي list
-                above has a portal button per store. */}
-            {clientProfile && (
-              <button
-                onClick={() => {
-                  playClick();
-                  if (myStores.length === 1) {
-                    setMobileMenuOpen(false);
-                    handleOpenStorePortal(myStores[0].subdomain);
-                  } else if (myStores.length === 0) {
-                    setMobileMenuOpen(false);
-                    onOpenOrderModal();
-                  }
-                }}
-                className={`w-full text-right p-2.5 text-xs font-black border rounded-xl flex items-center justify-between ${
-                  isDarkMode
-                    ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
-                    : 'bg-zinc-50 text-zinc-800 border-zinc-300'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <LayoutDashboard className="w-4 h-4 text-[#D9722B]" />
-                  <span>{t('nav.034')}</span>
-                </span>
-                <span className="text-[10px] bg-[#D9722B]/15 text-[#D9722B] px-2 py-0.5 rounded-full font-bold">
-                  {myStores.length === 1 ? t('nav.022') : myStores.length > 1 ? t('nav.048', { count: myStores.length }) : t('nav.023')}
-                </span>
-              </button>
-            )}
-
-            {/* Admin entry (hamburger) — same gate as the top-bar shield
-                and the account-menu row: admin Google account, or this
-                device passed the #secret-admin gate. */}
-            {isAdminSignedIn && (
-              <button
-                onClick={handleOpenAdminFromMenu}
-                className={`w-full text-right p-2.5 text-xs font-black border rounded-xl flex items-center justify-between ${
-                  isDarkMode
-                    ? 'bg-amber-400/10 text-amber-300 border-amber-400/40'
-                    : 'bg-amber-50 text-amber-700 border-amber-300'
-                }`}
-                title={t('nav.010')}
-              >
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#D9722B]" />
-                  <span>{t('nav.011')}</span>
-                </span>
-              </button>
-            )}
-
-            <button
-              onClick={() => {
-                playClick();
-                setMobileMenuOpen(false);
-                onOpenTemplates();
-              }}
-              className="w-full text-right p-3 text-xs font-black bg-[#D9722B] text-white flex items-center justify-between rounded-xl shadow-xs"
-            >
-              <span className="flex items-center gap-2">
-                <Grid className="w-4 h-4" />
-                <span>{t('nav.035')}</span>
-              </span>
-              <span className="text-[10px] bg-black/40 text-white px-2 py-0.5 rounded-full font-bold">{t('nav.036')}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                playClick();
-                setMobileMenuOpen(false);
-                onOpenMerchantPortal();
-              }}
-              className={`w-full text-right p-2.5 text-xs font-black border rounded-xl flex items-center justify-between ${
-                isDarkMode
-                  ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
-                  : 'bg-zinc-50 text-zinc-800 border-zinc-300'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <Store className="w-4 h-4 text-[#D9722B]" />
-                <span>{t('nav.037')}</span>
-              </span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">{t('nav.038')}</span>
-            </button>
-
-            <div className="pt-2 border-t border-zinc-700/30 space-y-1">
-              <button
-                onClick={() => {
-                  playClick();
-                  onToggleDarkMode();
-                }}
-                className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg flex items-center justify-between"
-                aria-label={t('nav.014')}
-              >
-                <span className="flex items-center gap-2">
-                  <span className={`w-8 h-8 shrink-0 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center ${isDarkMode ? 'border-[#3A3A3A] bg-[#1C1C1C]' : 'border-[#0F0F0F] bg-white'}`}>
-                    {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
-                  </span>
-                  <span>{isDarkMode ? t('nav.024') : t('nav.025')}</span>
-                </span>
-              </button>
-              {/* Language — the globe lives in the top bar from md up;
-                  below md the switcher lives here instead. */}
-              <div className="w-full text-right p-2">
-                <p className="text-[11px] font-black opacity-60 pb-1.5 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5" />
-                  {t('nav.049')}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {LANGUAGES.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => {
-                        playClick();
-                        setLang(l.code);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black transition-colors ${
-                        l.code === lang
-                          ? 'bg-[#D9722B] text-white'
-                          : 'bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-                      }`}
-                    >
-                      {l.nativeName}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <button
-                onClick={() => handleNavClick('core-features')}
-                className="w-full text-right p-2 text-xs font-bold hover:bg-neutral-500/10 rounded-lg"
-              >{t('nav.040')}</button>
-              <button
-                onClick={() => handleNavClick('pricing-plans')}
-                className="w-full text-right p-2 text-xs font-black text-[#D9722B] dark:text-[#E88B4D] hover:bg-neutral-500/10 rounded-lg"
-              >{t('nav.041')}</button>
-            </div>
-          </div>
-        )}
+        {/* (Module 6) The old inline dropdown lived here; its content
+            moved verbatim into <MobileMenuDrawer /> (sibling below). */}
       </div>
 
-      <HandDrawnDivider variant="squiggly" height={8} className="my-0" />
+      {/* Module 6 — mobile 58px header (<lg only). Symmetrical two-sided
+          bar: right = brush wordmark (h-7), left = ONLY the compact CTA
+          pill + the 36x36 menu trigger. Everything else (language,
+          portal, account, admin, links) lives in the drawer.
+          Row is h-[57px] because the header's 1px border-b sits on top
+          of it — measured bar height is exactly 58px. */}
+      <div className="flex lg:hidden items-center justify-between h-[57px] px-4 gap-3">
+        <a
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            playClick();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="flex items-center group shrink-0 focus:outline-hidden"
+          title={t('nav.001')}
+        >
+          <img
+            src={isDarkMode ? brushLogoWhite : brushLogoBlack}
+            alt="SKETCH ORDER"
+            className="h-7 w-auto object-contain transition-transform group-hover:scale-105"
+          />
+        </a>
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            onClick={() => {
+              playClick();
+              onOpenOrderModal();
+            }}
+            className={`h-9 px-3.5 rounded-full text-[12px] font-black whitespace-nowrap flex items-center justify-center active:scale-95 transition-transform ${
+              isDarkMode ? 'bg-[#FAF9F6] text-[#141517]' : 'bg-[#141517] text-white'
+            }`}
+          >
+            {t('nav.032')}
+          </button>
+          <button
+            onClick={() => {
+              playClick();
+              setMobileMenuOpen((prev) => !prev);
+            }}
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 active:scale-95 transition-all ${
+              isDarkMode
+                ? 'border-[#262626] bg-[#1C1C1C] text-white'
+                : 'border-[#E6E3DC] bg-white text-[#141517]'
+            }`}
+            aria-label={t('nav.019')}
+            aria-expanded={mobileMenuOpen}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Squiggly divider — desktop only now. It used to sit inside the
+          sticky header on mobile too, adding ~41px to the 93px bar. */}
+      <div className="hidden lg:block">
+        <HandDrawnDivider variant="squiggly" height={8} className="my-0" />
+      </div>
     </header>
+
+    <MobileMenuDrawer
+      open={mobileMenuOpen}
+      onClose={() => setMobileMenuOpen(false)}
+      isDarkMode={isDarkMode}
+      onToggleDarkMode={onToggleDarkMode}
+      clientProfile={clientProfile}
+      isAdminSignedIn={isAdminSignedIn}
+      myStores={myStores}
+      getStoreLink={getStoreLink}
+      onOpenAdmin={handleOpenAdminFromMenu}
+      onSignOut={handleAccountSignOut}
+      onSwitchAccount={handleSwitchAccount}
+      onAuthChange={setClientProfile}
+      onOpenTemplates={onOpenTemplates}
+      onOpenMerchantPortal={() => onOpenMerchantPortal()}
+      onOpenOrderModal={onOpenOrderModal}
+      onNavClick={handleNavClick}
+      onOpenStore={handleOpenStore}
+      onOpenStorePortal={handleOpenStorePortal}
+    />
+    </>
   );
 };

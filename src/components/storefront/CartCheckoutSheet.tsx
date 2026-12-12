@@ -1,0 +1,296 @@
+// ---------------------------------------------------------------------------
+// CartCheckoutSheet — Phase 5 Module 4: the cart + flexible checkout sheet.
+//
+// A vaul bottom sheet (shared under storefront/ so the live store can
+// reuse it later; wired in the preview modal only for this step).
+// Cart lines with quantity steppers, payment choice (COD vs InstaPay /
+// Vodafone Cash −5% via the real prepaidPrice() helper — the discount IS
+// real in checkout), name/phone/address, and a demo submit.
+//
+// DEMO SAFETY — this sheet is a SIMULATION ONLY: it never writes a real
+// order to Supabase, never sends EmailJS, never charges anyone. Submitting
+// shows the 'محاكاة طلب تجريبي ناجحة ✓' toast and clears the LOCAL demo
+// cart. This file imports nothing from storePersistence, supabase or
+// emailjs — keep it that way.
+// ---------------------------------------------------------------------------
+
+import React, { useState } from 'react';
+import { Drawer } from 'vaul';
+import NumberFlow from '@number-flow/react';
+import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide-react';
+import { useDemoStore } from './DemoStoreContext';
+import { prepaidPrice } from '../templateFeatures';
+
+type PayMethod = 'cod' | 'instapay' | 'vodafone';
+
+const PAY_METHODS: { id: PayMethod; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: 'cod', label: 'الدفع عند الاستلام', hint: 'ادفع كاش لما يوصلك الطلب', icon: <Banknote className="h-5 w-5" /> },
+  { id: 'instapay', label: 'إنستاباي', hint: 'خصم 5% — الدفع المسبق', icon: <Zap className="h-5 w-5" /> },
+  { id: 'vodafone', label: 'فودافون كاش', hint: 'خصم 5% — الدفع المسبق', icon: <Smartphone className="h-5 w-5" /> },
+];
+
+export const CartCheckoutSheet: React.FC = () => {
+  const demo = useDemoStore();
+  const [method, setMethod] = useState<PayMethod>('cod');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const open = demo?.cartOpen ?? false;
+  const lines = demo?.lines ?? [];
+  const subtotal = demo?.subtotal ?? 0;
+  const theme = demo?.theme;
+  const accent = theme?.accent ?? '#F97316';
+  const onAccent = theme?.onAccent ?? '#FFFFFF';
+  const cardBg = theme?.cardBg ?? '#FFFFFF';
+  const textColor = theme?.textColor ?? '#141517';
+
+  const prepaid = method !== 'cod';
+  const total = prepaid ? prepaidPrice(subtotal, 5) : subtotal;
+  const saving = prepaid ? subtotal - total : 0;
+
+  const submitDemo = () => {
+    if (lines.length === 0) {
+      setError('سلتك فارغة — أضف منتجات أولاً.');
+      return;
+    }
+    if (name.trim() === '' || phone.trim() === '') {
+      setError('من فضلك اكتب الاسم ورقم الموبايل لإتمام المحاكاة.');
+      return;
+    }
+    setError(null);
+    demo?.clearCart();
+    demo?.setCartOpen(false);
+    demo?.showToast('محاكاة طلب تجريبي ناجحة ✓');
+    setName('');
+    setPhone('');
+    setAddress('');
+    setMethod('cod');
+  };
+
+  return (
+    <Drawer.Root open={open} onOpenChange={(o) => demo?.setCartOpen(o)}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px]" />
+        <Drawer.Content
+          className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
+          style={{ backgroundColor: cardBg, color: textColor }}
+          aria-label="سلة المشتريات وإتمام الطلب"
+        >
+          <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-black/20" />
+          <Drawer.Title className="sr-only">سلة المشتريات وإتمام الطلب</Drawer.Title>
+          <Drawer.Description className="sr-only">
+            مراجعة منتجات السلة واختيار طريقة الدفع وإتمام طلب تجريبي — محاكاة فقط، لا يتم إرسال أي طلب حقيقي.
+          </Drawer.Description>
+          <div className="flex flex-col gap-4 p-4 pb-6 sm:p-5" data-cart-sheet>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-lg font-black">
+                سلة مشترياتك{demo && demo.count > 0 ? ` (${demo.count})` : ''}
+              </p>
+              <button
+                type="button"
+                onClick={() => demo?.setCartOpen(false)}
+                aria-label="إغلاق"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {lines.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-8 text-center">
+                <p className="text-sm font-black opacity-70">سلتك فارغة</p>
+                <p className="text-xs font-bold opacity-50">أضف منتجات من المتجر لتجربة إتمام الطلب.</p>
+                <button
+                  type="button"
+                  onClick={() => demo?.setCartOpen(false)}
+                  className="mt-2 h-11 rounded-full px-5 text-sm font-black text-white"
+                  style={{ backgroundColor: accent }}
+                >
+                  تصفح المنتجات
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Lines. */}
+                <div className="flex flex-col gap-2" data-cart-lines>
+                  {lines.map((l) => (
+                    <div
+                      key={l.key}
+                      className="flex items-center gap-3 rounded-2xl border p-2"
+                      style={{ borderColor: 'rgba(0,0,0,0.1)' }}
+                      data-cart-line
+                    >
+                      <img
+                        src={l.product.imageUrl}
+                        alt={l.product.name}
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-black">{l.product.name}</p>
+                        <p className="mt-0.5 text-[11px] font-bold opacity-60">
+                          {l.size}
+                          {l.color ? ` • ${l.color}` : ''}
+                        </p>
+                        <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: accent }} dir="ltr">
+                          {l.product.price} ج.م
+                        </p>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-0.5 rounded-full border px-0.5" style={{ borderColor: 'rgba(0,0,0,0.15)' }}>
+                        <button
+                          type="button"
+                          aria-label="تقليل الكمية"
+                          onClick={() => demo?.updateQty(l.key, -1)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-5 text-center text-sm font-black tabular-nums">{l.qty}</span>
+                        <button
+                          type="button"
+                          aria-label="زيادة الكمية"
+                          onClick={() => demo?.updateQty(l.key, 1)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`حذف ${l.product.name}`}
+                        onClick={() => demo?.removeItem(l.key)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/5"
+                      >
+                        <Trash2 className="h-4 w-4 opacity-60" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Payment methods. */}
+                <div>
+                  <p className="mb-2 text-xs font-black opacity-60">طريقة الدفع</p>
+                  <div className="flex flex-col gap-2" role="radiogroup" aria-label="طريقة الدفع">
+                    {PAY_METHODS.map((m) => {
+                      const active = method === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setMethod(m.id)}
+                          className="flex items-center gap-3 rounded-2xl border-2 p-3 text-start transition-colors"
+                          style={
+                            active
+                              ? { borderColor: accent, backgroundColor: 'rgba(0,0,0,0.03)' }
+                              : { borderColor: 'rgba(0,0,0,0.12)', backgroundColor: 'transparent' }
+                          }
+                          data-pay-method={m.id}
+                        >
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                            style={{ backgroundColor: active ? accent : 'rgba(0,0,0,0.06)', color: active ? onAccent : textColor }}
+                          >
+                            {m.icon}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-black">{m.label}</span>
+                            <span className="block text-[11px] font-bold opacity-60">{m.hint}</span>
+                          </span>
+                          <span
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
+                            style={{ borderColor: active ? accent : 'rgba(0,0,0,0.25)', backgroundColor: active ? accent : 'transparent' }}
+                          >
+                            {active && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Totals. */}
+                <div className="flex flex-col gap-1.5 rounded-2xl bg-black/[0.04] p-3 text-sm font-bold">
+                  <span className="flex items-center justify-between">
+                    <span className="opacity-70">المجموع الفرعي</span>
+                    <span className="tabular-nums" dir="ltr">
+                      <NumberFlow value={subtotal} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                    </span>
+                  </span>
+                  {prepaid && saving > 0 && (
+                    <span className="flex items-center justify-between text-emerald-600">
+                      <span>خصم الدفع المسبق −5%</span>
+                      <span className="tabular-nums" dir="ltr">
+                        −<NumberFlow value={saving} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                      </span>
+                    </span>
+                  )}
+                  <span className="mt-1 flex items-center justify-between border-t pt-2 text-base font-black" style={{ borderColor: 'rgba(0,0,0,0.1)' }}>
+                    <span>الإجمالي</span>
+                    <span className="tabular-nums" dir="ltr" data-cart-total>
+                      <NumberFlow value={total} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                    </span>
+                  </span>
+                </div>
+
+                {/* Customer fields (demo only). */}
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="الاسم بالكامل"
+                    aria-label="الاسم بالكامل"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
+                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    data-demo-field="name"
+                  />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="رقم الموبايل"
+                    aria-label="رقم الموبايل"
+                    dir="ltr"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
+                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    data-demo-field="phone"
+                  />
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="العنوان (اختياري)"
+                    aria-label="العنوان"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-40"
+                    style={{ borderColor: 'rgba(0,0,0,0.18)' }}
+                    data-demo-field="address"
+                  />
+                </div>
+                {error && (
+                  <p className="text-center text-xs font-black text-red-600" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={submitDemo}
+                  className="flex h-[52px] items-center justify-center gap-2 rounded-full text-sm font-black text-white shadow-lg"
+                  style={{ backgroundColor: accent }}
+                  data-demo-submit
+                >
+                  تأكيد الطلب التجريبي — <span dir="ltr">{total} ج.م</span>
+                </button>
+                <p className="text-center text-[11px] leading-relaxed font-bold opacity-50">
+                  محاكاة فقط — لن يتم إرسال أي طلب حقيقي أو خصم أي مبلغ.
+                </p>
+              </>
+            )}
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+};

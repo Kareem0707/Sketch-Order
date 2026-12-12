@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
  ShoppingBag,
  ArrowRight,
@@ -23,6 +23,10 @@ import {
  Volume2,
  VolumeX,
  Flame,
+ Truck,
+ ShieldCheck,
+ Banknote,
+ BadgePercent,
 } from 'lucide-react';
 import type {
  TenantStoreAccount,
@@ -43,10 +47,16 @@ import type { EasyOrdersOptions } from './studioData';
 import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, TEMPLATE_TAGLINES_MAP } from './studioData';
 import { getColorScheme } from './studioColorSchemes';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
+import {
+  bottomBarStyleForCart,
+  isBottomBarCart,
+  StorefrontBottomBar,
+  type BottomBarTab,
+} from './storefront/BottomBarSystem';
+import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { contrastTextOn } from './templateCardComposition';
-import { PaymentMethodChips } from './PaymentMethodLogos';
 import { StoreProductPage } from './StoreProductPage';
-import { StorefrontFooter } from './StorefrontFooter';
+import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import {
   applyBundlePricing,
   getTemplateFeatures,
@@ -94,24 +104,8 @@ import { RiwaqRibbons } from './storefront/RiwaqRibbons';
 import { SarhConfigurator } from './storefront/SarhConfigurator';
 
 // Easy-orders shared constants (data, not per-template copy):
-// - Payment badges are InstaPay + Vodafone Cash logo chips
-//   (PaymentMethodChips — inline SVG, never hotlinked).
 // Benefit-strip icons, paired with eo.benefits labels by index.
 const EO_BENEFIT_ICONS = [Eye, Feather, Sun, Sparkles] as const;
-
-// Brand icons as inline SVG (lucide-react v1.x removed brand icons).
-const FacebookIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-    <path d="M13.5 21.5v-7.2h2.4l.4-2.9h-2.8V9.5c0-.8.3-1.4 1.5-1.4h1.4V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8v2.9h2.5v7.2h3z" />
-  </svg>
-);
-const InstagramIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="5" />
-    <circle cx="12" cy="12" r="4" />
-    <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
-  </svg>
-);
 
 
 interface TenantLiveStoreProps {
@@ -179,6 +173,32 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // dedicated view, not an overlay, so it scrolls on its own and is not
  // part of the lock.
  useBodyScrollLock(isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen);
+ // Phase 5 Module 3 sticky restore — the <body> tag in index.html
+ // carries Tailwind's `overflow-x-hidden` class, which makes the body a
+ // scroll container (computed overflow hidden/auto) so NO viewport-level
+ // `position: sticky` inside it ever engages: the live header + tabs
+ // scroll away (headless-verified 2026-12-11: header y=-759 at
+ // scrollY=800, tabs y=-173). The index.css `overflow-x: clip` guard
+ // cannot win over the body class, and index.css/index.html are outside
+ // this step's files — the platform-wide fix is removing that class
+ // from the body tag (see the step report). Until then, this effect
+ // sets the body's overflow inline to `clip visible` while a live
+ // store is mounted (verified: body computes clip/visible, header
+ // sticks at y=0, tabs at top:liveHeaderH, horizontal scrolling stays
+ // clipped, scrollWidth == innerWidth at 390/1440/1920). It is
+ // declared AFTER the scroll lock above so it re-applies after the
+ // lock's unlock on every overlay open/close; while an overlay is open
+ // it yields to the lock (hidden) and does not fight it. Cleanup
+ // restores the body's previous inline overflow.
+ const overlaysOpen = isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen;
+ useEffect(() => {
+   if (overlaysOpen) return;
+   const prev = document.body.style.overflow;
+   document.body.style.overflow = 'clip visible';
+   return () => {
+     document.body.style.overflow = prev;
+   };
+ }, [overlaysOpen]);
  const [eoFaqOpen, setEoFaqOpen] = useState<string | null>(null);
  const [eoBeforeAfter, setEoBeforeAfter] = useState(50);
  const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
@@ -297,6 +317,25 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // re-observed when the page or catalog changes. No-ops while loading
  // (the root div is not mounted yet), then observes on the loaded render.
  useRevealOnScroll(tenantRootRef, [activePage, store?.storeConfig.products.length]);
+ // Phase 5 Module 3 header-height measurement — these hooks MUST stay
+ // above the early returns too (same b858ae1 rule as above): the header
+ // is only mounted on the loaded render, so the effect no-ops while
+ // loading (ref null) and measures once the store loads — deps are
+ // [activePage, store] because the live store's axes never change after
+ // load, and the ResizeObserver re-measures on any height change.
+ const liveHeaderRef = useRef<HTMLElement | null>(null);
+ const [liveHeaderH, setLiveHeaderH] = useState(64);
+ useLayoutEffect(() => {
+   const el = liveHeaderRef.current;
+   if (!el) return;
+   const measure = () => {
+     if (el.offsetHeight > 0) setLiveHeaderH(el.offsetHeight);
+   };
+   measure();
+   const ro = new ResizeObserver(measure);
+   ro.observe(el);
+   return () => ro.disconnect();
+ }, [activePage, store]);
 
  if (storeNotFound) {
  return (
@@ -441,6 +480,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // lookbook pattern: white text needs the dark image behind it). With
  // any other hero it renders as a plain bar above the hero.
  const showOverlayHeader = isHeaderTransparent && activePage === 'home' && axes.hero === 'dark';
+ // Phase 5 Module 3 sticky contract — the header is ALWAYS sticky now
+ // (the old `tabs` -> `relative` made it scroll away while the tabs
+ // stuck alone at the top, audit §2b); the tabs row sticks BELOW it at
+ // the header's measured height (mobile rows 54px, desktop navbar
+ // 72px, eo headers taller — measured, not hardcoded). When the header
+ // is the transparent overlay it does not render at all, so the tabs
+ // stick at top-0 and carry the brand (see the tabs row below).
  const isProductsRows = axes.products === 'rows';
  const isProductsMenuList = axes.products === 'menu-list';
  const isProductsLargeCards = axes.products === 'large-cards';
@@ -1132,7 +1178,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {showOverlayHeader ? null : (
  <header
- className={`store-header ${axes.categories === 'tabs' ? 'relative' : 'sticky'} top-0 z-30 border-b backdrop-blur-md transition-colors ${
+ ref={liveHeaderRef}
+ className={`store-header sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
  eoHeaderAccent
  ? 'border-transparent text-[var(--on-acc,#FFFFFF)]'
  : isDarkTemplate
@@ -1371,7 +1418,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      pages (lookbook plain header): centred store name + cart button.
      The pages nav for these lives in the underline row above <main>. */}
  {(isHeaderMinimal || isHeaderTransparent) && (
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 flex h-[54px] items-center gap-3 lg:hidden">
  <div className="flex-1 min-w-0 text-center">
  {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
@@ -1393,7 +1440,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Header axis 'logo-only' (market): centred store name, no nav links.
      The cart button shows unless the bottom nav already holds it. */}
  {isHeaderLogoOnly && (
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 flex h-[54px] items-center gap-3 lg:hidden">
  <div className="flex-1 min-w-0 text-center">
  {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
  </div>
@@ -1419,7 +1466,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Header axis 'hamburger' (gallery): menu button holds the page
      links (dropdown below); cart button unless the bottom nav holds it. */}
  {isHeaderHamburger && (
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 flex h-[54px] items-center gap-3 lg:hidden">
  <button
  onClick={() => { playClick(); setEoMenuOpen((v) => !v); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
@@ -1504,20 +1551,111 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </nav>
  )}
 
+ {/* Phase 5 Module 3 — desktop navbar for the NON-standard headers
+     (minimal / transparent / logo-only / hamburger): on desktop the
+     mobile 54px rows above hide (lg:hidden) and this full 72px 3-zone
+     navbar takes over — brand | real nav links + top 3 categories |
+     search + cart pill + WhatsApp — so a desktop live store NEVER
+     shows a lonely hamburger (Sketch's gallery-6 header is
+     'hamburger'). Standard headers keep their own eo/desktop rows
+     above and render nothing here. */}
+ {!isHeaderStandard && (
+ <div className="hidden h-[72px] items-center border-t border-inherit/20 lg:flex">
+ <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6">
+ <div className="flex shrink-0 items-center">
+ {storeBrand('font-heading font-black text-xl tracking-tight', 'h-10 w-10 rounded-full object-cover shrink-0', true)}
+ </div>
+ <div className="flex min-w-0 flex-1 items-center justify-center gap-5">
+ {STORE_PAGES.map(([page, label]) => (
+ <button
+ key={page}
+ onClick={() => { playClick(); setActivePage(page); }}
+ className={`relative shrink-0 whitespace-nowrap text-sm font-semibold ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-80 hover:opacity-100'}`}
+ >
+ {label}
+ {activePage === page && (
+ <span className="absolute -bottom-1.5 start-0 h-[2.5px] w-full rounded-full bg-[var(--acc,#D9722B)]" />
+ )}
+ </button>
+ ))}
+ {storeConfig.categories.filter((c) => c !== 'الكل').slice(0, 3).map((c) => (
+ <button
+ key={c}
+ onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); }}
+ className={`hidden shrink-0 whitespace-nowrap text-sm font-semibold xl:block ${selectedCategory === c && activePage === 'products' ? 'text-[var(--acc,#D9722B)]' : 'opacity-80 hover:opacity-100'}`}
+ >
+ {c}
+ </button>
+ ))}
+ </div>
+ <div className="flex shrink-0 items-center gap-2">
+ <div className="relative hidden items-center md:flex">
+ <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-40" />
+ <input
+ type="text"
+ placeholder="ابحث عن أي منتج..."
+ value={searchQuery}
+ onChange={(e) => setSearchQuery(e.target.value)}
+ className={`w-full max-w-[240px] rounded-full border py-2 pe-4 ps-10 text-xs font-bold outline-none transition-colors ${
+ isDarkTemplate
+ ? 'border-slate-700 bg-slate-900 text-white focus:border-[var(--acc,#D9722B)]'
+ : 'border-slate-300 bg-slate-100 text-slate-900 focus:border-[var(--acc,#D9722B)]'
+ }`}
+ />
+ </div>
+ {soundToggleBtn}
+ <button
+ onClick={() => { playClick(); setIsCartOpen(true); }}
+ className="relative flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-black text-[var(--on-acc,#FFFFFF)] shadow-sm transition-transform active:scale-95"
+ style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+ >
+ <ShoppingBag className="h-5 w-5" />
+ <span>السلة</span>
+ {cart.length > 0 && (
+ <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1 text-[11px] font-bold text-white">
+ {cartCount}
+ </span>
+ )}
+ {cart.length > 0 && (
+ <span className="whitespace-nowrap text-[12px] font-black tabular-nums" dir="ltr">
+ {grandTotal} {storeConfig.currency}
+ </span>
+ )}
+ </button>
+ <a
+ href={`https://wa.me/${waDigits}`}
+ target="_blank"
+ rel="noreferrer"
+ aria-label="WhatsApp"
+ className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full opacity-85 hover:opacity-100"
+ >
+ <MessageCircle className="h-5 w-5" />
+ </a>
+ </div>
+ </div>
+ </div>
+ )}
+
  </header>
  )}
 
 
  { /* Teko bento hero replaces every default hero (see feature sections below). */
  !features?.bentoHero && axes.hero === 'banner' && activePage === 'home' && isSectionOn(storeConfig, 'heroBanner') && (
- <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4" style={{ order: liveOrderOf('heroBanner') }}>
- <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6" style={{ order: liveOrderOf('heroBanner') }}>
+ <div className="reveal store-hero relative rounded-2xl lg:rounded-[24px] overflow-hidden h-28 lg:h-[460px]">
  {storeBannerImg ? (
  <img src={storeBannerImg} alt={storeConfig.storeName} className="w-full h-full object-cover" />
  ) : null}
- <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4">
- <p className="font-black text-xl leading-tight">{storeConfig.storeName}</p>
- <p className="text-xs font-bold opacity-80 mt-0.5 line-clamp-1">{storeConfig.tagline}</p>
+ <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4 lg:px-8">
+ <p className="font-black text-xl lg:text-4xl xl:text-5xl leading-tight lg:leading-[1.15]">{storeConfig.storeName}</p>
+ <p className="text-xs lg:text-lg font-bold opacity-80 mt-0.5 lg:mt-2 line-clamp-1 lg:line-clamp-2 lg:max-w-xl">{storeConfig.tagline}</p>
+ <button
+ onClick={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ className="mt-3 hidden h-12 items-center rounded-full bg-white px-7 text-sm font-black text-slate-900 shadow-lg transition-transform active:scale-95 lg:inline-flex"
+ >
+ تسوق المجموعة الآن
+ </button>
  </div>
  </div>
  </section>
@@ -1573,14 +1711,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      image-led header (same shape as the 'banner' hero) so the top always
      shows the store's imagery. */}
  {!features?.bentoHero && axes.hero === 'none' && activePage === 'home' && isSectionOn(storeConfig, 'heroBanner') && (
- <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4" style={{ order: liveOrderOf('heroBanner') }}>
- <div className="reveal store-hero relative rounded-2xl overflow-hidden h-28">
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6" style={{ order: liveOrderOf('heroBanner') }}>
+ <div className="reveal store-hero relative rounded-2xl lg:rounded-[24px] overflow-hidden h-28 lg:h-[460px]">
  {collectionHeroImg ? (
  <img src={collectionHeroImg} alt={storeConfig.storeName} className="w-full h-full object-cover" />
  ) : null}
- <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4">
- <p className="font-black text-xl leading-tight">{storeConfig.storeName}</p>
- <p className="text-xs font-bold opacity-80 mt-0.5 line-clamp-1">{storeConfig.tagline}</p>
+ <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white text-center px-4 lg:px-8">
+ <p className="font-black text-xl lg:text-4xl xl:text-5xl leading-tight lg:leading-[1.15]">{storeConfig.storeName}</p>
+ <p className="text-xs lg:text-lg font-bold opacity-80 mt-0.5 lg:mt-2 line-clamp-1 lg:line-clamp-2 lg:max-w-xl">{storeConfig.tagline}</p>
+ <button
+ onClick={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ className="mt-3 hidden h-12 items-center rounded-full bg-white px-7 text-sm font-black text-slate-900 shadow-lg transition-transform active:scale-95 lg:inline-flex"
+ >
+ تسوق المجموعة الآن
+ </button>
  </div>
  </div>
  </section>
@@ -1598,7 +1742,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {collectionHeroImg ? (
  <img src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] object-cover rounded-2xl" />
  ) : null}
- <p className="font-black text-2xl sm:text-4xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+ <p className="font-black text-2xl sm:text-4xl lg:text-5xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
  {storeConfig.storeName}
  </p>
  {eo.headerTagline ? (
@@ -1646,11 +1790,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  <div className="absolute bottom-0 right-0 left-0 p-5 text-white space-y-2">
- <h1 className="text-2xl sm:text-3xl font-black leading-tight">{heroTitle}</h1>
- <p className="text-xs font-bold opacity-80">{eoHeroSlide.name} — {eoHeroSlide.price} {storeConfig.currency}</p>
+ <h1 className="text-2xl sm:text-3xl lg:text-5xl font-black leading-tight lg:leading-[1.15]">{heroTitle}</h1>
+ <p className="text-xs lg:text-lg font-bold opacity-80">{eoHeroSlide.name} — {eoHeroSlide.price} {storeConfig.currency}</p>
  <button
  onClick={() => openProduct(eoHeroSlide)}
- className="inline-flex px-6 py-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95"
+ className="inline-flex px-6 py-3 lg:h-12 lg:px-7 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95"
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  >
  {eoBuyLabel}
@@ -1668,7 +1812,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  copy. The badge and the line under the title are real store data
  (template category + product/category counts). */}
  <div
- className={`reveal store-hero relative rounded-3xl p-5 sm:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px]' : ''} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
+ className={`reveal store-hero relative rounded-3xl p-5 sm:p-12 lg:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px] lg:min-h-[520px]' : 'lg:min-h-[460px]'} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
  >
  <div className="max-w-xl space-y-4 text-right min-w-0">
  <span
@@ -1680,7 +1824,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
  {heroTitle}
  </h1>
- <p className="text-xs sm:text-sm text-white/70 leading-relaxed font-bold break-words">
+ <p className="text-xs sm:text-sm lg:text-lg text-white/70 leading-relaxed font-bold break-words">
  تصفّح {storeConfig.products.length} منتج في {storeConfig.categories.length} تصنيف — اطلب الآن واستلم خلال دقائق.
  </p>
  <div className="pt-2">
@@ -1689,7 +1833,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const el = document.getElementById('products-section');
  if (el) el.scrollIntoView({ behavior: 'smooth' });
  }}
- className="px-6 py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
+ className="px-6 py-3 lg:h-12 lg:px-7 lg:text-sm rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
  >
  <span>تسوق المجموعة الآن</span>
  <ArrowRight className="w-4 h-4 -scale-x-100" />
@@ -1698,7 +1842,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  {storeConfig.products[0] && (
- <div className="relative w-48 h-48 sm:w-64 sm:h-64 shrink-0 rotate-2">
+ <div className="relative w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 shrink-0 rotate-2">
  <span aria-hidden="true" className="sketch-tape absolute -top-2 left-1/2 -translate-x-1/2 z-10" />
  <div className="w-full h-full rounded-3xl overflow-hidden border-2 border-white/20 shadow-2xl">
  <img
@@ -1716,9 +1860,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Underline pages nav for header variants without their own nav
      row (minimal / transparent / logo-only without a bottom nav).
      The standard header carries its pill nav; hamburger uses its
-     dropdown; logo-only + bottom-nav uses the bottom tabs. */}
+     dropdown; logo-only + bottom-nav uses the bottom tabs.
+     Mobile-only (lg:hidden): on desktop the Phase 5 navbar row in
+     the header carries the nav links. */}
  {(isHeaderMinimal || isHeaderTransparent || (isHeaderLogoOnly && axes.cart !== 'bottom-nav')) && (
- <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex items-center justify-center gap-6" style={{ order: 15 }}>
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex items-center justify-center gap-6 lg:hidden" style={{ order: 15 }}>
  {STORE_PAGES.map(([page, label]) => (
  <button
  key={page}
@@ -1733,10 +1879,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {axes.categories === 'tabs' && (activePage === 'home' || activePage === 'products') && isSectionOn(storeConfig, 'categoriesBar') && (
  <div
- className="store-categories sticky top-0 z-20 border-b"
- style={{ ...(liveCardBg ? { backgroundColor: liveCardBg } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }), order: liveOrderOf('categoriesBar') }}
+ className="store-categories sticky z-20 border-b"
+ style={{ ...(liveCardBg ? { backgroundColor: liveCardBg } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }), order: liveOrderOf('categoriesBar'), top: showOverlayHeader ? 0 : liveHeaderH }}
  >
  <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
+ {showOverlayHeader && (
+ <span className="shrink-0 truncate text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}>{storeConfig.storeName}</span>
+ )}
  {storeConfig.categories.map((cat) => (
  <button
  key={cat}
@@ -1751,15 +1900,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {axes.categories === 'tiles' && activePage === 'home' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && isSectionOn(storeConfig, 'categoriesBar') && (
- <section className="store-categories max-w-7xl mx-auto px-4 sm:px-6 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
- <div className="grid grid-cols-2 gap-3 sm:gap-4">
+ <section className="store-categories max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
+ <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
  {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
  const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
  return (
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className="relative rounded-2xl overflow-hidden aspect-[4/3] group text-right"
+ className="relative rounded-2xl overflow-hidden aspect-[4/3] lg:aspect-[16/10] group text-right"
  >
  {img ? <img src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-3">
@@ -1780,8 +1929,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {/* Easy-orders home sections: category tiles + countdown */}
  {activePage === 'home' && axes.categories === 'tiles' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && isSectionOn(storeConfig, 'categoriesBar') && (
- <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
- <div className={eo.categoryTiles === 'circles' ? 'flex gap-4 overflow-x-auto pb-1' : 'grid grid-cols-3 gap-3'}>
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
+ <div className={eo.categoryTiles === 'circles' ? 'flex gap-4 overflow-x-auto pb-1' : 'grid grid-cols-3 lg:grid-cols-4 gap-3 lg:gap-6'}>
  {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
  const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
  return eo.categoryTiles === 'circles' ? (
@@ -1799,11 +1948,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className="relative rounded-2xl overflow-hidden aspect-[4/3] group"
+ className="relative rounded-2xl overflow-hidden aspect-[4/3] lg:aspect-[16/10] group"
  >
  {img ? <img src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-3">
- <span className="text-white font-black text-sm">{c}</span>
+ <span className="text-white font-black text-sm lg:text-base">{c}</span>
  </span>
  </button>
  );
@@ -2212,7 +2361,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  )}
- <p className="font-black text-base pt-0.5">
+ <p className="font-black text-base lg:text-[16px] tabular-nums pt-0.5">
  {discount > 0 ? (
  <span className="text-[#C0392B]">{prod.price} {storeConfig.currency}</span>
  ) : (
@@ -2265,7 +2414,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  {/* Image Container */}
- <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[4/3]' : 'aspect-square sm:h-64 md:h-72'} bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center`}>
+ <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[4/3]' : 'aspect-square lg:aspect-[4/5] lg:h-auto'} bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center`}>
  {prod.badge && (
  <span className="absolute top-3 right-3 text-[10px] font-black bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white px-2.5 py-0.5 rounded-full z-10 shadow-xs">
  {prod.badge}
@@ -2300,7 +2449,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <span>{prod.rating || 4.8}</span>
  </div>
 
- <h3 className="font-heading font-black text-sm sm:text-base line-clamp-1 leading-tight">
+ <h3 className="font-heading font-black text-sm sm:text-base lg:text-[15px] line-clamp-1 lg:line-clamp-2 leading-tight">
  {prod.name}
  </h3>
  <p className="text-[11px] opacity-60 line-clamp-1 mt-0.5">
@@ -2330,7 +2479,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Price & Add to Cart button */}
  <div className="pt-2 border-t border-inherit/20 flex items-baseline justify-between">
  <div>
- <span className="text-base sm:text-lg font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
+ <span className="text-base sm:text-lg lg:text-[16px] font-black font-mono tabular-nums text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
  {prod.price} {storeConfig.currency}
  </span>
  {prod.originalPrice && (
@@ -2363,6 +2512,31 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </>
  )}
  </main>
+ )}
+ {/* Phase 5 Module 5A desktop trust bar (desktop-only — mobile keeps
+     its existing benefits/trust sections byte-identical): COD +
+     InstaPay / Vodafone Cash −5% prepaid (real: prepaidPrice() is 5%
+     off vs COD) + fast delivery. Desktop flex only (hidden lg:flex). */}
+ {activePage === 'home' && (
+ <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 hidden lg:block" style={{ order: liveOrderOf('benefits') }}>
+ <div
+ className="rounded-[24px] border px-6 py-4 hidden lg:grid grid-cols-4 gap-4"
+ style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ data-desktop-trust-bar
+ >
+ {[
+ { Icon: Banknote, label: 'الدفع عند الاستلام' },
+ { Icon: BadgePercent, label: 'خصم 5% على الدفع المسبق' },
+ { Icon: ShieldCheck, label: 'إنستاباي وفودافون كاش' },
+ { Icon: Truck, label: 'توصيل سريع خلال 24-48 ساعة' },
+ ].map(({ Icon, label }) => (
+ <span key={label} className="flex items-center justify-center gap-2 text-center text-sm font-black">
+ <Icon className="h-5 w-5 shrink-0" style={{ color: 'var(--acc, #D9722B)' }} />
+ {label}
+ </span>
+ ))}
+ </div>
+ </section>
  )}
  {/* Flash sale (home only): the discounted-products strip the Studio
      preview shows. Gated on sections.flashSale; hidden when the store
@@ -2739,236 +2913,65 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  )}
 
- {/* Footer (pinned slot 80): every footer-axis variant block + the
-     compact footer below live in one wrapper gated on sections.footer,
-     so the toggle hides the whole footer. */}
+ {/* Footer (pinned slot 80): ONE footer only — the Phase 4 signature
+     footer <SketchSignatureFooter variant="storefront"> below. The old
+     preset-flavour variant blocks (newsletter / trust / links-columns /
+     social / payment / big-cta / contact / wordmark) were deleted
+     2026-12-11 (footer fix, worker B): they rendered ABOVE the new
+     footer on old stored configs and duplicated the store name/
+     description up to 3x, with underlined policy links and hardcoded
+     bg-white payment chips. No footer-axis value renders anything here
+     any more — the axis is intentionally ignored, so every one of the
+     42 presets (newsletter 7 / trust 14 / wordmark 9 / minimal 12) and
+     every customizer override (links-columns / social / payment /
+     big-cta / contact / dark) gets exactly the same single footer. The
+     newsletter signup form survives as a strip INSIDE the footer
+     (showNewsletter), gated on the newsletter section exactly like
+     before. The seal capsule in Band 4 replaces the old plain-line
+     Powered-by (Phase 4, ADAPTATION 4). */}
  {isSectionOn(storeConfig, 'footer') && (
  <div
  style={{
  order: 80,
- // --store-* theme tokens for the unified footer (TenantLiveStore never
- // defined them before — the footer reads them with light fallbacks, so
- // a preview without these vars still renders). Dark-modern default
- // (#1E293B card) matches the old compact footer's look.
- '--store-bg': liveCardBg ?? (isDarkTemplate ? '#1E293B' : '#FFFFFF'),
- '--store-surface-elevated': isDarkTemplate ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
- '--store-border': isDarkTemplate ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)',
- '--store-text-primary': liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111'),
- '--store-text-muted': isDarkTemplate ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
+ // --ft-* theme tokens for the signature footer (Phase 4 replaces the
+ // --store-* tokens worker B set here — the footer reads --ft-* with
+ // light fallbacks, so a preview without these vars still renders).
+ // Dark-modern default (#1E293B card) matches the old compact
+ // footer's look.
+ '--ft-bg': liveCardBg ?? (isDarkTemplate ? '#1E293B' : '#FFFFFF'),
+ '--ft-surface': isDarkTemplate ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+ '--ft-border': isDarkTemplate ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)',
+ '--ft-text': liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111'),
+ '--ft-muted': isDarkTemplate ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
+ '--ft-accent': liveAccent,
+ '--ft-brand-orange': '#F97316',
+ '--ft-dock-clearance': '92px',
  } as React.CSSProperties}
  >
- {axes.footer === 'newsletter' && isSectionOn(storeConfig, 'newsletter') && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10 text-center space-y-4">
- <h3 className="text-xl sm:text-2xl font-black">{eo.newsletterTitle ?? 'Subscribe to get 10% OFF'}</h3>
- <p className="text-xs font-bold opacity-60">{eo.newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}</p>
- {eoSubscribed ? (
- <p className="text-sm font-black">تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓</p>
- ) : (
- <form
- onSubmit={(e) => { e.preventDefault(); setEoSubscribed(true); }}
- className="max-w-md mx-auto flex items-center gap-2"
- >
- <input
- type="email"
- required
- placeholder="Email"
- dir="ltr"
- className="flex-1 min-w-0 px-4 py-3 rounded-full border border-slate-300 bg-white text-sm font-bold outline-none focus:border-slate-900"
- />
- <button type="submit" className="px-5 py-3 rounded-full bg-slate-950 text-white font-black text-xs">
- اشترك
- </button>
- </form>
- )}
- <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
- <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black" logoClassName="w-4 h-4" />
- </div>
- </section>
- )}
-
- {axes.footer === 'trust' && (
- <footer className="reveal store-footer mt-10 text-slate-900" style={{ backgroundColor: eo.trustFooterBg ?? '#C9B8A3' }}>
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-5 text-center">
- <p className="font-black text-xl" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
- </p>
- <div className="flex items-center justify-center gap-3">
- <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="فيسبوك" className="w-10 h-10 rounded-full bg-white/70 flex items-center justify-center">
- <FacebookIcon className="w-5 h-5" />
- </a>
- <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="انستجرام" className="w-10 h-10 rounded-full bg-white/70 flex items-center justify-center">
- <InstagramIcon className="w-5 h-5" />
- </a>
- </div>
- <p className="text-xs font-bold opacity-70">خدمة العملاء: يومياً من 10 صباحاً لـ 10 مساءً</p>
- <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-black">
- <a href="#/privacy" className="underline underline-offset-2">سياسة الخصوصية</a>
- <a href="#/privacy" className="underline underline-offset-2">الشروط والأحكام</a>
- <a href="#/privacy" className="underline underline-offset-2">الشحن والتوصيل</a>
- <a href="#/privacy" className="underline underline-offset-2">الاستبدال والاسترجاع</a>
- </div>
- {isSectionOn(storeConfig, 'newsletter') && (
- <div className="space-y-2">
- <h3 className="font-black text-base">{eo.newsletterTitle ?? 'اشترك في بريدنا الإلكتروني'}</h3>
- <p className="text-xs font-bold opacity-60">{eo.newsletterSubtitle ?? 'اشترك ليصلك كل جديد والعروض والخصومات'}</p>
- {eoSubscribed ? (
- <p className="text-sm font-black">تم الاشتراك بنجاح ✓</p>
- ) : (
- <form
- onSubmit={(e) => { e.preventDefault(); setEoSubscribed(true); }}
- className="max-w-md mx-auto flex items-center gap-2"
- >
- <input
- type="email"
- required
- placeholder="Email"
- dir="ltr"
- className="flex-1 min-w-0 px-4 py-3 rounded-full border border-slate-300 bg-white text-sm font-bold outline-none focus:border-slate-900"
- />
- <button type="submit" className="px-5 py-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- اشترك
- </button>
- </form>
- )}
- </div>
- )}
- <div className="flex flex-wrap items-center justify-center gap-2">
- <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-black/15 bg-white/70 text-xs font-black" logoClassName="w-4 h-4" />
- </div>
- </div>
- </footer>
- )}
-
- {/* New footer variants (sectionVariants): each renders its own block
- above the powered-by footer; their base ('minimal' / 'trust' /
- 'newsletter') decides the plain line only. */}
- {rawAxes.footer === 'links-columns' && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10">
- <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 text-center">
- <div className="space-y-1.5">
- <p className="font-black text-sm">{storeConfig.storeName}</p>
- <button type="button" onClick={() => { playClick(); setActivePage('home'); }} className="block w-full text-xs font-bold opacity-70">الرئيسية</button>
- <button type="button" onClick={() => { playClick(); setActivePage('products'); }} className="block w-full text-xs font-bold opacity-70">المنتجات</button>
- </div>
- <div className="space-y-1.5">
- <p className="font-black text-sm">العروض</p>
- <button type="button" onClick={() => { playClick(); setActivePage('offers'); }} className="block w-full text-xs font-bold opacity-70">العروض</button>
- <button type="button" onClick={() => { playClick(); setActivePage('about'); }} className="block w-full text-xs font-bold opacity-70">عن المتجر</button>
- </div>
- <div className="space-y-1.5">
- <p className="font-black text-sm">تواصل واتساب</p>
- <p className="text-xs font-bold opacity-70">{storeConfig.governorate}</p>
- </div>
- </div>
- </section>
- )}
- {rawAxes.footer === 'social' && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10 text-center space-y-3">
- <p className="font-black text-xl">{storeConfig.storeName}</p>
- <p className="text-xs font-bold opacity-60">خدمة العملاء: يومياً من 10 صباحاً لـ 10 مساءً</p>
- <div className="flex items-center justify-center gap-3">
- <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" aria-label="فيسبوك" className="w-10 h-10 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- <FacebookIcon className="w-5 h-5" />
- </a>
- <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="انستجرام" className="w-10 h-10 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- <InstagramIcon className="w-5 h-5" />
- </a>
- {waDigits ? (
- <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noreferrer" aria-label="واتساب" className="h-10 px-4 rounded-full bg-[#25D366] text-white text-xs font-black flex items-center">WhatsApp</a>
- ) : null}
- </div>
- </section>
- )}
- {rawAxes.footer === 'payment' && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10 text-center space-y-3">
- <h3 className="text-xl sm:text-2xl font-black">اشترك واحصل على خصم 10%</h3>
- <p className="text-xs font-bold opacity-60">اشترك في نشرتنا ليصلك كل جديد وعروض حصرية.</p>
- <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
- <PaymentMethodChips chipClassName="px-3 py-1.5 rounded-full border border-slate-300 bg-white text-xs font-black" logoClassName="w-4 h-4" />
- </div>
- <p className="text-xs font-bold opacity-60">خدمة العملاء: يومياً من 10 صباحاً لـ 10 مساءً</p>
- </section>
- )}
- {rawAxes.footer === 'big-cta' && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10">
- <div className="rounded-3xl p-8 text-center space-y-3 text-[var(--on-acc,#FFFFFF)]" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- <p className="font-black text-2xl leading-tight">{storeConfig.storeName}</p>
- <p className="text-xs font-bold opacity-90">{storeConfig.tagline}</p>
- <button
- type="button"
- onClick={() => { playClick(); setActivePage('products'); }}
- className="mt-1 px-6 py-2.5 rounded-full bg-white font-black text-xs"
- style={{ color: 'var(--acc, #D9722B)' }}
- >
- تسوق الآن
- </button>
- </div>
- </section>
- )}
- {rawAxes.footer === 'contact' && (
- <section className="reveal store-footer max-w-7xl mx-auto px-4 sm:px-6 py-10 text-center space-y-2">
- <p className="font-black text-xl">{storeConfig.storeName}</p>
- <p className="text-xs font-bold opacity-70">تواصل مع {storeConfig.storeName}:</p>
- {contactPhone && (
- <p className="text-sm font-black" dir="ltr">{contactPhone}</p>
- )}
- <p className="text-xs font-bold opacity-70">{storeConfig.governorate}</p>
- {waDigits ? (
- <a
- href={`https://wa.me/${waDigits}`}
- target="_blank"
- rel="noreferrer"
- className="inline-block px-5 py-2.5 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- >
- تواصل واتساب
- </a>
- ) : null}
- </section>
- )}
-
- {/* 8. UNIFIED FOOTER (on every live store, B1) — the wordmark +
- newsletter blocks below are the preset's own flavour (their form is
- not repeated in StorefrontFooter); the footer itself is the 4-band
- StorefrontFooter: brand/contact + link grid + payment capsules +
- legal with in-row back-to-top. Phone appears once (WhatsApp pill);
- no white pills, no neon green, no underlines; Powered by stays a
- plain link (not a pill). */}
- {axes.footer === 'wordmark' && (
- <p className="font-black text-3xl sm:text-5xl tracking-wide leading-tight text-center">{storeConfig.storeName}</p>
- )}
- {axes.footer !== 'newsletter' && axes.footer !== 'trust' && isSectionOn(storeConfig, 'newsletter') && (
- <div className="text-center space-y-1.5">
- <p className="font-black text-sm" style={{ color: 'var(--acc, #D9722B)' }}>اشترك واحصل على خصم 10%</p>
- {eoSubscribed ? (
- <p className="text-xs font-black">تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓</p>
- ) : (
- <form
- onSubmit={(e) => { e.preventDefault(); setEoSubscribed(true); }}
- className="max-w-sm mx-auto flex items-center gap-2"
- >
- <input
- type="email"
- required
- placeholder="Email"
- dir="ltr"
- className="flex-1 min-w-0 px-3 py-2 rounded-full border border-slate-300 bg-white text-xs font-bold outline-none focus:border-slate-900"
- />
- <button type="submit" className="px-4 py-2 rounded-full bg-slate-950 text-white font-black text-xs shrink-0">
- اشترك
- </button>
- </form>
- )}
- </div>
- )}
- {/* Unified 4-band footer (StorefrontFooter): brand/contact, link grid,
-     payment capsules, legal + in-row back-to-top. The wordmark + newsletter
-     blocks above are the preset's own flavour and stay as-is. */}
- <StorefrontFooter
+ {/* Signature footer (variant="storefront"): drafting seam + brand/
+     contact, link grid + trust, payment capsules, legal + seal +
+     in-row back-to-top. Phone appears once (WhatsApp pill); no white
+     pills, no neon green, no underlines; the InstaPay -5% micro-tag
+     stays OFF (no instapayDiscountPct — no such offer exists in code).
+     hasFloatingBottomDock is true whenever a Module 1 bottom bar
+     renders (any cart axis except 'floating' with the floating pill),
+     so Band 4 + seal stay fully visible and tappable above it. */}
+ <SketchSignatureFooter
+ variant="storefront"
+ themeMode={isDarkTemplate ? 'dark' : 'light'}
+ storeSlug={subdomain}
  storeName={storeConfig.storeName}
- tagline={storeConfig.tagline}
+ logoUrl={storeLogoImg}
+ taglineAr={storeConfig.tagline}
  whatsappNumber={contactPhone}
- governorate={storeConfig.governorate}
+ paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
+ signatureMode="standard"
+ hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
+ showNewsletter={isSectionOn(storeConfig, 'newsletter')}
+ newsletterTitle={eo.newsletterTitle ?? 'اشترك واحصل على خصم 10%'}
+ newsletterSubtitle={eo.newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
+ newsletterSubscribed={eoSubscribed}
+ onNewsletterSubscribe={() => setEoSubscribed(true)}
  onNavigate={(page) => {
  playClick();
  // 'bestSellers' has no dedicated page: the products page is where
@@ -3095,103 +3098,100 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {/* Floating cart button (cart axis 'floating'): deliberately small
-     (w-11) with generous margins (bottom-6 right-6) so it floats clear
-     of the corner instead of sticking to it. The center-fab variant
-     re-centres it via .sv-cart-center-fab (margin-left -1.375rem =
-     half of w-11) in index.css. */}
- {axes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart') && (
- <button
- key={cart.length}
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="store-cart-fab shake-once fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full text-[var(--on-acc,#FFFFFF)] shadow-xl flex items-center justify-center transition-transform active:scale-90"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- aria-label="السلة"
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-1 -left-1 min-w-6 h-6 px-1.5 rounded-full bg-slate-950 text-white text-xs font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- )}
- {/* Cart variant 'drawer': a vertical side-edge tab that opens the cart.
- (Its base is 'header-only', so no floating button renders with it.) */}
- {rawAxes.cart === 'drawer' && isSectionOn(storeConfig, 'floatingCart') && (
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="store-cart-fab fixed top-1/2 -translate-y-1/2 right-0 z-40 px-2 py-3 rounded-l-2xl text-[var(--on-acc,#FFFFFF)] shadow-xl flex flex-col items-center gap-1"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- aria-label="السلة"
- >
- <ShoppingBag className="w-5 h-5" />
- <span className="text-[10px] font-black" style={{ writingMode: 'vertical-rl' }}>السلة</span>
- {cart.length > 0 && (
- <span className="min-w-5 h-5 px-1 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- )}
- {/* Cart axis 'bottom-nav': the page tabs live here (all four pages,
-     including about — previously unreachable in bottom-nav stores),
-     plus the cart tab. */}
- {axes.cart === 'bottom-nav' && (
- <>
- <nav className="store-cart fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white text-slate-900 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
- <div className="max-w-7xl mx-auto grid grid-cols-5">
- {([
- ['home', 'الرئيسية'],
- ['offers', 'العروض'],
- ['products', 'المنتجات'],
- ['about', 'عن المتجر'],
- ] as const).map(([page, label]) => (
- <button
- key={page}
- onClick={() => { playClick(); setActivePage(page); }}
- className={`py-3 text-xs font-black ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-70'}`}
- >
- {label}
- </button>
- ))}
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative py-3 text-xs font-black opacity-70"
- >
- السلة
- {cart.length > 0 && (
- <span className="absolute top-1 left-1/2 -translate-x-4 min-w-5 h-5 px-1 rounded-full bg-[var(--acc,#D9722B)] text-white text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- </nav>
- <div className="h-16" aria-hidden="true" style={{ order: 90 }} />
- </>
- )}
- {/* Cart axis 'sticky-bar' without the easy-orders buy bar: bottom
-     bar with the live total + view-order button (was the menu bar).
-     Suppressed when the feature sticky buy bar above is showing. */}
- {axes.cart === 'sticky-bar' && !(isEasyOrders && (eo.stickyBuyBar ?? false)) && !features?.stickyBuyBar && isSectionOn(storeConfig, 'floatingCart') && cart.length > 0 && (
- <>
- <div key={cart.length} className="store-cart slide-up-in fixed bottom-0 inset-x-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] text-slate-900">
- <div className="flex-1 min-w-0">
- <p className="text-xs font-bold opacity-60">الإجمالي</p>
- <p className="text-base font-black">{grandTotal} {storeConfig.currency}</p>
- </div>
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="px-6 py-2.5 rounded-full text-white font-black text-xs shadow-md transition-transform active:scale-95"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- >
- عرض الطلب ({cartCount})
- </button>
- </div>
- <div className="h-16" aria-hidden="true" style={{ order: 90 }} />
- </>
- )}
+ {/* Phase 5 Modules 1+2 chrome — one chrome per (raw) cart axis
+     (see BOTTOM_BAR_STYLE_FOR_CART): the 10 values render the 10
+     bottom-bar styles, except 'floating', which renders the Module 2
+     morphing <FloatingStoreCart /> pill while the floating-cart section
+     is on (and the morphing-pill-tabs bar when it is off). The pill
+     NEVER renders while a bottom bar is active — structural (one axis
+     picks one chrome) and enforced by the `hidden` prop. Bars hide on
+     desktop (lg:hidden, inside StorefrontBottomBar); the pill stays
+     visible at all widths, like the old floating button. Clearance is
+     the h-[96px] spacer (order 90) so the last row + footer scroll
+     fully above the chrome — the old h-16 spacers covered bottom-nav /
+     sticky-bar only and the floating pill had 16px, so it covered
+     titles (audit §7). The sticky buy bars (eo / feature) ARE the
+     bottom chrome when they render, so this block returns null then —
+     the eo buy bar keeps its own h-16 spacer above. The
+     checkout-command-bar (sticky-bar) shows only with items in the
+     cart and only while the floating-cart section is on, like the old
+     sticky bar. The old side-edge drawer tab is retired: the
+     curved-cradle-dock's 48px cart button is the cart entry. */}
+ {(() => {
+   const showFloating = isSectionOn(storeConfig, 'floatingCart');
+   const eoBuyBar = isEasyOrders && axes.cart === 'sticky-bar' && (eo.stickyBuyBar ?? false) && showFloating;
+   const featureBuyBar =
+     !!features?.stickyBuyBar && showFloating && !(isEasyOrders && (eo.stickyBuyBar ?? false)) &&
+     axes.cart !== 'bottom-nav' && !!eoHeroProduct;
+   if (eoBuyBar || featureBuyBar) return null;
+   const tabs: BottomBarTab[] = [
+     { id: 'home', label: 'الرئيسية', icon: 'home' },
+     { id: 'offers', label: 'العروض', icon: 'offers' },
+     { id: 'products', label: 'المنتجات', icon: 'grid' },
+     { id: 'about', label: 'عن المتجر', icon: 'about' },
+   ];
+   const openCart = () => { playClick(); setIsCartOpen(true); };
+   const barCardBg = liveCardBg ?? (isDarkTemplate ? '#090D16' : '#FFFFFF');
+   const barTextColor = liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111');
+   if (rawAxes.cart === 'floating' && showFloating) {
+     return (
+       <>
+         {/* The pill sits on the END side (left in RTL, `end-4`) — the
+         same side as the Studio preview (PreviewChromeNew's
+         `justify-end`), so what the merchant sees is what the customer
+         gets. (The START side was tried first: it covered the first
+         product's title at scroll 0 by 125x19px on the Sketch live
+         store. The end side does NOT fully clear it either — the wide
+         pill still covers the left column's title at scroll 0 by
+         135x31px, empty badge by 29x35px of glyphs — because the first
+         row sits at the viewport bottom at scroll 0 in both grids;
+         scrolling ~30px reveals the title fully, and the last row
+         scrolls fully above the pill via the pb clearance. The Studio
+         Ferrari case is the same: the 48px badge overlaps the Ferrari
+         title BLOCK by 48x19px at scroll 0 — see the step report for
+         the text-level numbers. The brief allows `end-4` per setting.) */}
+         <div className="fixed bottom-5 end-4 z-40">
+           <FloatingStoreCart
+             cartCount={cartCount}
+             cartTotal={grandTotal}
+             currency={storeConfig.currency}
+             onOpenCart={openCart}
+             accent={liveAccent}
+             onAccent={liveOnAcc}
+             hidden={isBottomBarCart(rawAxes.cart, showFloating)}
+           />
+         </div>
+         <div className="h-24" aria-hidden="true" style={{ order: 90 }} />
+       </>
+     );
+   }
+   if (rawAxes.cart === 'sticky-bar' && (!showFloating || cart.length === 0)) return null;
+   return (
+     <>
+       <div className="fixed bottom-0 inset-x-0 z-40">
+         <StorefrontBottomBar
+           styleId={bottomBarStyleForCart(rawAxes.cart)}
+           mode="viewport"
+           tabs={tabs}
+           activeTab={isCartOpen ? 'cart' : activePage}
+           onNavigate={(id) => { playClick(); setActivePage(id as 'home' | 'offers' | 'products' | 'about'); }}
+           cartCount={cartCount}
+           cartTotal={grandTotal}
+           currency={storeConfig.currency}
+           onOpenCart={openCart}
+           onCheckout={openCart}
+           accent={liveAccent}
+           onAccent={liveOnAcc}
+           cardBg={barCardBg}
+           textColor={barTextColor}
+           dark={isDarkTemplate}
+           whatsappUrl={`https://wa.me/${waDigits}`}
+         />
+       </div>
+       <div className="h-[96px]" aria-hidden="true" style={{ order: 90 }} />
+     </>
+   );
+ })()}
 
  {/* Compare tray (live store only) */}
  {isEasyOrders && (eo.compare ?? false) && compareIds.length > 0 && !isCompareOpen && (

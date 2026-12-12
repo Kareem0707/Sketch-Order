@@ -15,6 +15,10 @@ import { FaqSection } from './components/FaqSection';
 import { CoreFeaturesSection } from './components/CoreFeaturesSection';
 import { Footer } from './components/Footer';
 import { OrderModal } from './components/OrderModal';
+import { DemoStorefront } from './components/DemoStorefront';
+import { findTemplateBySlug } from './lib/templateLookup';
+import { loadTenantStore } from './lib/storePersistence';
+import { buildInitialStoreConfig, type StudioTemplateMeta } from './components/studioData';
 import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthenticated } from './components/SecretAdminGateModal';
 import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
 import type { CustomStoreConfig, TemplateId } from './types';
@@ -45,7 +49,8 @@ type ViewMode =
   | 'privacy'
   | 'owner_admin'
   | 'merchant_portal'
-  | 'tenant_live_store';
+  | 'tenant_live_store'
+  | 'demo_store';
 
 export const App: React.FC = () => {
   const { t, lang } = useLanguage();
@@ -57,6 +62,15 @@ export const App: React.FC = () => {
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
   const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('kaira');
+  // Module 5B demo route (#/demo/:templateSlug): the raw slug from the
+  // URL + the template it resolves to (null = unknown slug -> not-found).
+  const [activeDemoSlug, setActiveDemoSlug] = useState<string>('');
+  const [activeDemoTemplate, setActiveDemoTemplate] = useState<StudioTemplateMeta | null>(null);
+  // Module 5B #/store smart fallback: DB first, then the template
+  // catalog, then not-found. Resolved by the effect below whenever the
+  // tenant_live_store view (re)opens for a subdomain.
+  const [storeRouteStatus, setStoreRouteStatus] = useState<'checking' | 'live' | 'demo' | 'not-found'>('checking');
+  const [storeRouteTemplate, setStoreRouteTemplate] = useState<StudioTemplateMeta | null>(null);
   // Item 8 + 10 — favorites filter on the templates page, driven by the
   // '#/templates/favorites' hash so the bottom nav's احببته tab, the
   // templates page chip and a reloaded URL all agree.
@@ -135,6 +149,30 @@ export const App: React.FC = () => {
       if (detectedStoreSubdomain) {
         setActiveTenantSubdomain(detectedStoreSubdomain);
         setViewMode('tenant_live_store');
+        return;
+      }
+
+      // 1b. Demo storefront route: #/demo/:templateSlug (Module 5B).
+      // Lookup is by slug OR id, case-insensitive, normalizing
+      // spaces/hyphens ('sketch-order' <-> 'sketch') — see
+      // findTemplateBySlug. An unknown slug still enters the demo view
+      // so it can render its not-found state (never home, never blank).
+      if (cleanHash.startsWith('#/demo/')) {
+        const rawSlug = rawHash.slice(7).split('/')[0].split('?')[0].trim();
+        let slug = rawSlug;
+        try {
+          slug = decodeURIComponent(rawSlug);
+        } catch {}
+        setActiveDemoSlug(slug);
+        setActiveDemoTemplate(findTemplateBySlug(slug) ?? null);
+        setViewMode('demo_store');
+        return;
+      }
+
+      // Bare #/demo with no slug: browse the catalog instead.
+      if (cleanHash === '#/demo' || cleanHash === '#demo') {
+        setTemplatesFavoritesOnly(false);
+        setViewMode('templates');
         return;
       }
 
@@ -219,7 +257,7 @@ export const App: React.FC = () => {
       if (cleanHash === '' || cleanHash === '#' || cleanHash === '#/' || cleanHash === '#home') {
         // Only reset if currently showing a routed full-page view
         setViewMode((current) => {
-          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'owner_admin') {
+          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'owner_admin' || current === 'demo_store') {
             return 'home';
           }
           return current;
@@ -235,6 +273,45 @@ export const App: React.FC = () => {
       window.removeEventListener('popstate', handleUrlRouteCheck);
     };
   }, []);
+
+  // Module 5B — #/store/:slug smart fallback (DB FIRST, then the template
+  // catalog, then not-found). TenantLiveStore is NOT edited: App resolves
+  // the slug before mounting anything, and only mounts the live store
+  // when the DB actually holds an activated store for it — so a template
+  // id like 'sketch-order' renders the interactive demo instead of
+  // 'المتجر غير موجود'. Real activated stores are untouched: a DB hit
+  // always wins over a same-named template. (Cost: one extra
+  // loadTenantStore round-trip before TenantLiveStore does its own load;
+  // both show the same spinner copy while resolving.)
+  useEffect(() => {
+    if (viewMode !== 'tenant_live_store') return;
+    const sub = activeTenantSubdomain;
+    let cancelled = false;
+    setStoreRouteStatus('checking');
+    setStoreRouteTemplate(null);
+    const resolveFallback = () => {
+      const tmpl = findTemplateBySlug(sub);
+      if (tmpl) {
+        setStoreRouteTemplate(tmpl);
+        setStoreRouteStatus('demo');
+      } else {
+        setStoreRouteStatus('not-found');
+      }
+    };
+    loadTenantStore(sub)
+      .then((found) => {
+        if (cancelled) return;
+        if (found) setStoreRouteStatus('live');
+        else resolveFallback();
+      })
+      .catch(() => {
+        if (cancelled) return;
+        resolveFallback();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, activeTenantSubdomain]);
 
   // A routed view change (e.g. the footer privacy link #/privacy) must
   // land at the top of the page — previously the scroll position stayed
@@ -627,8 +704,41 @@ export const App: React.FC = () => {
 
   // ==========================================================
   // 5. TENANT LIVE STOREFRONT (المتجر المستقل الفعلي للزبائن)
+  // Module 5B: while the slug resolves, show the same loading copy
+  // TenantLiveStore shows; a template slug renders the interactive
+  // demo instead of 'المتجر غير موجود'; only a slug matching neither
+  // an activated store NOR a template reaches TenantLiveStore's own
+  // not-found state.
   // ==========================================================
   if (viewMode === 'tenant_live_store') {
+    if (storeRouteStatus === 'demo' && storeRouteTemplate) {
+      return (
+        <>
+          <DemoStorefront
+            template={storeRouteTemplate}
+            onEditInStudio={(tId) => openStudioWithTemplate(tId)}
+            onOwnTemplate={(tId) => handleBuyCustomStore(buildInitialStoreConfig(tId))}
+          />
+          <OrderModal
+            isOpen={orderModalOpen}
+            onClose={() => setOrderModalOpen(false)}
+            preselectedFeatures={preselectedFeatures}
+            initialStoreConfig={activeCustomStore}
+            initialPlan={selectedPlan}
+          />
+        </>
+      );
+    }
+    if (storeRouteStatus === 'checking') {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
+          <div className="text-center space-y-3">
+            <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="font-bold">جاري تحميل المتجر المستقل...</p>
+          </div>
+        </div>
+      );
+    }
     return (
       <>
         <TenantLiveStore
@@ -643,17 +753,78 @@ export const App: React.FC = () => {
   }
 
   // ==========================================================
+  // 5b. DEMO STOREFRONT (Module 5B — #/demo/:templateSlug)
+  // Full-page interactive demo of a catalog template + the floating
+  // preview bar. Unknown slug -> a real not-found state, never home,
+  // never a blank page.
+  // ==========================================================
+  if (viewMode === 'demo_store') {
+    if (!activeDemoTemplate) {
+      return (
+        <div
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+          className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6"
+        >
+          <div className="text-center space-y-4 max-w-md">
+            <p className="text-5xl font-black">{t('demo.004')}</p>
+            <p className="font-bold text-slate-300">{t('demo.005', { slug: activeDemoSlug })}</p>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                onClick={() => {
+                  playClick();
+                  handleBackToHome();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] font-black text-xs"
+              >
+                {t('demo.007')}
+              </button>
+              <button
+                onClick={() => {
+                  playClick();
+                  openTemplatesShowcase();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs"
+              >
+                {t('demo.006')}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <>
+        <DemoStorefront
+          template={activeDemoTemplate}
+          onEditInStudio={(tId) => openStudioWithTemplate(tId)}
+          onOwnTemplate={(tId) => handleBuyCustomStore(buildInitialStoreConfig(tId))}
+        />
+
+        {/* Order modal must be mounted in this branch too: the preview
+            bar's 'امتلك هذا القالب' button only sets state otherwise. */}
+        <OrderModal
+          isOpen={orderModalOpen}
+          onClose={() => setOrderModalOpen(false)}
+          preselectedFeatures={preselectedFeatures}
+          initialStoreConfig={activeCustomStore}
+          initialPlan={selectedPlan}
+        />
+      </>
+    );
+  }
+
+  // ==========================================================
   // 6. STANDARD SKETCH ORDER HOME LANDING PAGE
   // ==========================================================
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      // Item 10 + Item E — bottom clearance on ALL sizes so the footer
-      // is never hidden behind the fixed floating nav (74px bar + 16px
-      // offset). The old `md:pb-0` reset removed the clearance on
-      // desktop, exactly when the nav was also hidden; now the nav
-      // renders everywhere, so the padding must too.
-      className={`fx-ambient-bg min-h-screen pb-32 transition-colors duration-200 ${
+      // Module 6 — NO bottom padding here anymore. The footer carries
+      // the single-source clearance (88px mobile / 104px md+); the old
+      // pb-32 on this root + pb-32 in the footer stacked to 256px of
+      // dead void below the copyright row. The floating dock still
+      // renders on every size, and the footer clearance covers it.
+      className={`fx-ambient-bg min-h-screen transition-colors duration-200 ${
         isDarkMode
           ? 'bg-[#111111] text-[#F8FAFC]'
           : 'bg-white text-[#0F0F0F]'

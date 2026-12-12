@@ -20,8 +20,16 @@ export const Footer: React.FC<FooterProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Module 6 — SINGLE-SOURCE bottom clearance: the footer carries ALL
+  // of it (88px mobile / 104px md+, + safe-area), so the copyright +
+  // back-to-top end ~20px above the floating dock with zero dead void.
+  // The old pb-32 here + pb-32 on the App root stacked to 256px of
+  // blank. Do NOT add clearance anywhere else on this path (no root
+  // padding, no spacer below the button). Phase 4's platform
+  // signature-footer variant was never wired, so this clearance
+  // assumes no seal.
   return (
-    <footer className="bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-12 pb-32 paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
+    <footer className="bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-8 md:pt-12 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-[104px] paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid: two columns even on mobile — text right, sections left */}
@@ -84,7 +92,9 @@ export const Footer: React.FC<FooterProps> = ({
 
         </div>
 
-        <HandDrawnDivider variant="pencil" height={4} className="my-6 opacity-30" />
+        {/* Module 6: divider margin collapsed (was my-6) — the grid's
+            own mb-8/md:mb-12 already spaces it from above. */}
+        <HandDrawnDivider variant="pencil" height={4} className="my-0 opacity-30" />
 
         {/* Bottom Bar: Copyright & Back to Top */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">

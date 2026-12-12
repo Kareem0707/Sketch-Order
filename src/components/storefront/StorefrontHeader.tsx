@@ -1,0 +1,436 @@
+// ---------------------------------------------------------------------------
+// StorefrontHeader — Phase 5 Module 3: the storefront top header system.
+//
+// Four selectable presets (headerPresetForAxis maps the 10 header-axis
+// values onto them):
+//   minimal-glass       <- minimal, compact, hamburger
+//   editorial-centered  <- centered, logo-only
+//   ecommerce-search    <- standard, split-nav, announcement
+//   luxury-transparent  <- transparent, dark-bar (dark glass; the mini's
+//                          transparent hero overlay already carries the
+//                          store name over the image, so MiniHeader keeps
+//                          returning null for transparent — see
+//                          templateCardComposition.tsx)
+//
+// Desktop (>=1024px viewport, or >=64rem @container width in the mini):
+// h-[72px], sticky top-0 z-40, NEVER a lonely mobile hamburger — a full
+// 3-zone navbar (brand | real nav links الرئيسية/المنتجات/العروض + top 3
+// categories | search trigger 'ابحث في المتجر... ⌘K' + cart pill
+// 'السلة [2]' + optional WhatsApp icon). An optional slim announcement
+// bar (h-9) sits in normal flow ABOVE the navbar, zero overlap.
+// Mobile (<1024px / <64rem container): h-[54px], sticky top-0 z-40,
+// px-3.5, bg --store-nav-bg/92 blur-xl border-b; menu trigger 36px +
+// logo/name text-[15px] extrabold truncate max-w-[165px] on one side,
+// 36px search icon + compact cart pill (🛍 2, live badge) on the other.
+// The category pills strip lives BELOW the hero, never flush against
+// the status bar — see StorefrontCategoryStrip (used by the live store's
+// pills axis) and the tabs sticky contract in FullPageStoreStudio /
+// TenantLiveStore (header sticky + tabs sticky-below-header, measured
+// from the rendered header; transparent headers let the tabs carry the
+// brand instead).
+//
+// mode 'viewport' uses lg: breakpoints (live store); mode 'container'
+// uses @[64rem] container queries (mini storefront, whose root is a
+// @container — a 390px phone renders the same at a 1440 viewport as
+// at a 390 viewport). No new CSS: 100% --store-* theme-adaptive via
+// props. Live cart counts use @number-flow/react.
+// ---------------------------------------------------------------------------
+
+import React from 'react';
+import NumberFlow from '@number-flow/react';
+import { Menu, MessageCircle, Search, ShoppingBag } from 'lucide-react';
+import { useLanguage } from '../../i18n';
+import type { HeaderAxis } from '../../types';
+
+/** #rrggbb -> rgba() with the given alpha (falls back to the raw value
+ *  for non-hex colours). Local copy — do NOT import withAlpha from
+ *  templateCardComposition here, it would be a circular import
+ *  (that file imports this header). */
+const hexA = (hex: string, alpha: number): string => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+};
+
+export type StorefrontHeaderPreset =
+  | 'minimal-glass'
+  | 'editorial-centered'
+  | 'ecommerce-search'
+  | 'luxury-transparent';
+
+export function headerPresetForAxis(header: HeaderAxis): StorefrontHeaderPreset {
+  switch (header) {
+    case 'centered':
+    case 'logo-only':
+      return 'editorial-centered';
+    case 'standard':
+    case 'split-nav':
+    case 'announcement':
+      return 'ecommerce-search';
+    case 'transparent':
+    case 'dark-bar':
+      return 'luxury-transparent';
+    case 'minimal':
+    case 'compact':
+    case 'hamburger':
+    default:
+      return 'minimal-glass';
+  }
+}
+
+export interface StorefrontHeaderProps {
+  preset: StorefrontHeaderPreset;
+  /** 'viewport' = lg: breakpoints (live store); 'container' = @[64rem]
+   *  container queries (mini storefront). */
+  mode?: 'viewport' | 'container';
+  storeName: string;
+  tagline?: string;
+  logoUrl?: string | null;
+  categories: string[];
+  activeCategory?: string;
+  navItems: { id: string; label: string }[];
+  activeNav?: string;
+  onNavigate?: (id: string) => void;
+  onCategory?: (c: string) => void;
+  onOpenCart?: () => void;
+  onSearch?: () => void;
+  onMenu?: () => void;
+  cartCount: number;
+  cartTotal?: number;
+  currency?: string;
+  /** Slim announcement bar above the navbar (normal flow, h-9). */
+  announcement?: string | null;
+  whatsappUrl?: string | null;
+  accent: string;
+  onAccent: string;
+  cardBg: string;
+  textColor: string;
+  sticky?: boolean;
+  className?: string;
+}
+
+const buzz = () => {
+  try {
+    navigator.vibrate?.(10);
+  } catch {
+    /* haptics unavailable — ignore */
+  }
+};
+
+export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
+  preset,
+  mode = 'viewport',
+  storeName,
+  tagline,
+  logoUrl,
+  categories,
+  activeCategory,
+  navItems,
+  activeNav,
+  onNavigate,
+  onCategory,
+  onOpenCart,
+  onSearch,
+  onMenu,
+  cartCount,
+  cartTotal,
+  currency = 'ج.م',
+  announcement,
+  whatsappUrl,
+  accent,
+  onAccent,
+  cardBg,
+  textColor,
+  sticky = true,
+  className = '',
+}) => {
+  const { t } = useLanguage();
+  const desktopShow = mode === 'viewport' ? 'hidden lg:flex' : 'hidden @[64rem]:flex';
+  const mobileShow = mode === 'viewport' ? 'flex lg:hidden' : 'flex @[64rem]:hidden';
+  const stickyCls = sticky ? 'sticky top-0 z-40' : 'relative z-40';
+  const isDarkPreset = preset === 'luxury-transparent';
+  // Luxury-transparent is a dark glass bar (white text); every other
+  // preset rides the store's own card bg at 92% + blur.
+  const barText = isDarkPreset ? '#FFFFFF' : textColor;
+  const barStyle: React.CSSProperties = isDarkPreset
+    ? { backgroundColor: 'rgba(17,17,17,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: '#FFFFFF' }
+    : { backgroundColor: hexA(cardBg, 0.92), backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: textColor };
+  const brand = (size: 'mobile' | 'desktop') => (
+    <span className="flex min-w-0 items-center gap-2">
+      {logoUrl ? (
+        <img
+          src={logoUrl}
+          alt=""
+          className={`${size === 'mobile' ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 rounded-full border object-cover`}
+          style={{ borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }}
+        />
+      ) : (
+        <span
+          className={`${size === 'mobile' ? 'h-8 w-8 text-[13px]' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-full font-black`}
+          style={{ backgroundColor: accent, color: onAccent }}
+        >
+          {storeName.trim().charAt(0) || '•'}
+        </span>
+      )}
+      <span className="min-w-0">
+        <span
+          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'max-w-[165px] text-[15px]' : 'text-xl'}`}
+          style={{ color: barText }}
+        >
+          {storeName}
+        </span>
+        {size === 'desktop' && tagline && (
+          <span className="block truncate text-[11px] font-bold opacity-60" style={{ color: barText }}>
+            {tagline}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+  const navLinks = (count?: number) => {
+    const pages = navItems.slice(0, 3);
+    const cats = categories.filter((c) => c !== 'الكل').slice(0, 3);
+    const items: { id: string; label: string; kind: 'page' | 'cat' }[] = [
+      ...pages.map((p) => ({ ...p, kind: 'page' as const })),
+      ...cats.map((c) => ({ id: `cat:${c}`, label: c, kind: 'cat' as const })),
+    ].slice(0, count ?? 6);
+    return (
+      <span className="flex min-w-0 items-center justify-center gap-5">
+        {items.map((it) => {
+          const active = it.kind === 'page' ? activeNav === it.id : activeCategory === it.label;
+          return (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => {
+                buzz();
+                if (it.kind === 'page') onNavigate?.(it.id);
+                else onCategory?.(it.label);
+              }}
+              aria-current={active ? 'page' : undefined}
+              className="relative shrink-0 whitespace-nowrap text-sm font-semibold"
+              style={{ color: active ? accent : barText, opacity: active ? 1 : 0.8 }}
+            >
+              {it.label}
+              {active && (
+                <span
+                  className="absolute -bottom-1.5 start-0 h-[2.5px] w-full rounded-full"
+                  style={{ backgroundColor: accent }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </span>
+    );
+  };
+  const searchTrigger = (size: 'mobile' | 'desktop') =>
+    size === 'desktop' && preset === 'ecommerce-search' ? (
+      <button
+        type="button"
+        onClick={() => {
+          buzz();
+          onSearch?.();
+        }}
+        className="flex h-10 w-full max-w-[240px] items-center gap-2 rounded-full border px-3.5 text-xs font-bold"
+        style={{
+          borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)',
+          color: barText,
+          backgroundColor: isDarkPreset ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)',
+        }}
+      >
+        <Search className="h-4 w-4 shrink-0 opacity-60" />
+        <span className="flex-1 truncate text-start opacity-70">{t('storefrontHeader.search')}</span>
+        <kbd
+          className="shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-black"
+          style={{ borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }}
+          dir="ltr"
+        >
+          ⌘K
+        </kbd>
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          buzz();
+          onSearch?.();
+        }}
+        aria-label={t('storefrontHeader.search')}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+        style={{ color: barText, opacity: 0.85 }}
+      >
+        <Search className="h-5 w-5" strokeWidth={1.75} />
+      </button>
+    );
+  const cartPill = (size: 'mobile' | 'desktop') => (
+    <button
+      type="button"
+      onClick={() => {
+        buzz();
+        onOpenCart?.();
+      }}
+      aria-label={t('studio.027')}
+      className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full font-black ${
+        size === 'mobile' ? 'h-9 px-3 text-[12px]' : 'h-10 px-4 text-[13px]'
+      }`}
+      style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 4px 14px rgba(0,0,0,0.18)' }}
+    >
+      <ShoppingBag className={size === 'mobile' ? 'h-4 w-4' : 'h-5 w-5'} />
+      <span>{t('studio.027')}</span>
+      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
+        <NumberFlow value={cartCount} />
+      </span>
+      {size === 'desktop' && cartTotal !== undefined && (
+        <span className="whitespace-nowrap text-[12px] font-black tabular-nums" dir="ltr">
+          <NumberFlow value={cartTotal} locales="en-US" format={{ useGrouping: true }} />
+          {` ${currency}`}
+        </span>
+      )}
+    </button>
+  );
+
+  return (
+    <div className={className} data-header-preset={preset}>
+      {announcement && (
+        <div
+          className="flex h-9 items-center justify-center px-3 text-center text-[11px] font-black"
+          style={{ backgroundColor: accent, color: onAccent }}
+        >
+          <span className="truncate">{announcement}</span>
+        </div>
+      )}
+      {/* Desktop: full 3-zone navbar — never a lonely hamburger. */}
+      <div
+        className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
+        style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
+      >
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6">
+          <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+          <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            {searchTrigger('desktop')}
+            {cartPill('desktop')}
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="WhatsApp"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                style={{ color: barText, opacity: 0.85 }}
+              >
+                <MessageCircle className="h-5 w-5" />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+      {/* Mobile: 54px bar — menu trigger + brand | search + cart pill. */}
+      <div
+        className={`${mobileShow} ${stickyCls} h-[54px] items-center justify-between gap-2 border-b px-3.5`}
+        style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
+      >
+        {preset === 'editorial-centered' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                buzz();
+                onMenu?.();
+              }}
+              aria-label={t('storeLayout.menu')}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              style={{ color: barText }}
+            >
+              <Menu className="h-5 w-5" strokeWidth={2} />
+            </button>
+            <div className="flex min-w-0 flex-1 items-center justify-center">{brand('mobile')}</div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {searchTrigger('mobile')}
+              {cartPill('mobile')}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  buzz();
+                  onMenu?.();
+                }}
+                aria-label={t('storeLayout.menu')}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                style={{ color: barText }}
+              >
+                <Menu className="h-5 w-5" strokeWidth={2} />
+              </button>
+              {brand('mobile')}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {searchTrigger('mobile')}
+              {cartPill('mobile')}
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// StorefrontCategoryStrip — the category pills strip BELOW the hero:
+// padded px-3.5 py-2.5, horizontally scrollable, with an edge fade —
+// never flush against the status bar. Used by the live store's pills
+// axis (TenantLiveStore renderCategoryPills).
+// ---------------------------------------------------------------------------
+
+export const StorefrontCategoryStrip: React.FC<{
+  categories: string[];
+  activeCategory: string;
+  onCategory?: (c: string) => void;
+  accent: string;
+  onAccent: string;
+  cardBg: string;
+  textColor: string;
+  bgPage: string;
+}> = ({ categories, activeCategory, onCategory, accent, onAccent, cardBg, textColor, bgPage }) => (
+  <div className="relative px-3.5 py-2.5">
+    <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      {categories.map((c) => {
+        const active = activeCategory === c;
+        return (
+          <button
+            key={c}
+            type="button"
+            onClick={() => {
+              buzz();
+              onCategory?.(c);
+            }}
+            aria-pressed={active}
+            className="inline-flex h-[28px] shrink-0 items-center whitespace-nowrap rounded-full border-2 px-3 text-[11px] font-black transition-colors"
+            style={
+              active
+                ? { backgroundColor: accent, color: onAccent, borderColor: 'transparent' }
+                : { backgroundColor: cardBg, color: textColor, borderColor: 'rgba(0,0,0,0.2)' }
+            }
+          >
+            {c}
+          </button>
+        );
+      })}
+    </div>
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 end-0 w-8"
+      style={{ background: `linear-gradient(to left, ${bgPage}, transparent)` }}
+    />
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 start-0 w-8"
+      style={{ background: `linear-gradient(to right, ${bgPage}, transparent)` }}
+    />
+  </div>
+);

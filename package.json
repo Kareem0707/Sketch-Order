@@ -11,12 +11,16 @@
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",
+    "@formkit/auto-animate": "^0.11.0",
+    "@number-flow/react": "^0.6.2",
     "@supabase/supabase-js": "^2.119.2",
     "@tailwindcss/vite": "^4.3.5",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.72.0",
+    "motion": "^15.0.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vaul": "^1.1.2"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",

@@ -295,7 +295,13 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر قوالب Sketch Order نفسه: خلفية كريمي وبرتقالي جريء وحدود سوداء عريضة وظلال صلبة — قوالب مواقع ومنتجات رقمية بتفعيل فوري وأسعار تبدأ من 180 ج.م.',
     tag: 'قوالب',
-    previewImage: U('photo-1561070791-2526d30994b5'),
+    // Cover (2026-12-11, Phase 3 Part 4): was the Pantone swatch book
+    // (photo-1561070791) — the SAME photo as Palette, and it carries an
+    // Apple logo + AirPods. Replacement is VERIFIED (HEAD 200 + viewed
+    // 2026-12-11): hand-drawn watercolour website wireframes, desktop +
+    // mobile layouts, on white — the Sketch identity itself, no people,
+    // no brands, no text. Served at w=1200 for DPR-3.
+    previewImage: 'https://images.unsplash.com/photo-1522542550221-31fd19575a2d?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Cairo', 'Marhey', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -407,16 +413,15 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'أزياء محتشمة أنيقة — عبايات وفساتين واسعة وحجاب بألوان هادية وخامات مريحة، بأسعار تبدأ من 450 ج.م.',
     tag: 'محتشم',
-    // Hero photo (2026-12-11, Worker 1 fix-batch): was the white-garments-
-    // on-white-wall rail photo (photo-1490481651871, ?w=600) — in the 16/7
-    // phone hero it rendered as a pale, empty, washed-out block (its
-    // subject sits low, so the visible band is near-blank wall) and 600px
-    // is soft on a DPR-3 phone (~951 device px + Ken Burns 1.08x zoom).
-    // Replacement is a VERIFIED (HEAD 200 + viewed 2026-12-11) folded-
-    // fabric still life: saturated solid colours, no people, no text or
-    // logos — every horizontal band of it is full of colour, so any crop
-    // band reads clearly. Served at w=1200 for DPR-3 (256 KB).
-    previewImage: 'https://images.unsplash.com/photo-1640746942093-cec8e647596d?w=1200&auto=format&fit=crop&q=80',
+    // Hero photo (2026-12-11, Phase 3 Part 4): was the folded-fabric
+    // still life (photo-1640746942093, ?w=1200) — a stack of folded
+    // solid-colour fabrics, i.e. fabric, not fashion. Replacement is
+    // VERIFIED (HEAD 200 + viewed 2026-12-11): long neutral knit
+    // coats/cardigans on hangers with pampas grass — editorial modest
+    // fashion, warm beige/brown matching the #8A6D4B accent, no people,
+    // no text or logos; every horizontal band is full of garment, so
+    // any 16:10 crop band reads clearly. Served at w=1200 for DPR-3.
+    previewImage: 'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Amiri', 'Tajawal', serif",
     layout: 'easyOrders',
     eo: {
@@ -808,7 +813,14 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'أثاث عملي وبيوت صغيرة — ترابيزات قابلة للطي ورفوف وإضاءة وتخزين، بأسعار تبدأ من 250 ج.م.',
     tag: 'بيت',
-    previewImage: U('photo-1586023492125-27b2c045efd7'),
+    // Cover (2026-12-11, Phase 3 Part 4): was the single mustard
+    // armchair in a cool grey room (photo-1586023492125) — a lone chair,
+    // not a warm living room, and it doubles as a product image in the
+    // pools. Replacement is VERIFIED (HEAD 200 + viewed 2026-12-11):
+    // warm sunlit living room — brown leather sofa, white armchairs,
+    // gallery wall, plants — architectural, fills the 16:10 hero
+    // cleanly, no people, no brands, no text. Served at w=1200.
+    previewImage: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -917,7 +929,13 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'أدوات استوديو إبداعي — سكتش بوك وماركرز ومنظمات مكتب ملونة، بأسعار تبدأ من 120 ج.م.',
     tag: 'إبداع',
-    previewImage: U('photo-1561070791-2526d30994b5'),
+    // Cover (2026-12-11, Phase 3 Part 4): was the Pantone swatch book
+    // (photo-1561070791) — the SAME photo as Sketch, and it carries an
+    // Apple logo + AirPods. Replacement is VERIFIED (HEAD 200 + viewed
+    // 2026-12-11): paintbrushes with vivid red/yellow/green/blue paint
+    // blobs on white — creative studio supplies, no people, no brands,
+    // no text. Served at w=1200 for DPR-3.
+    previewImage: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Inter', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -1372,7 +1390,13 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'صوت يفصلك عن العالم بسعر يفاجئك — سماعات بعزل ضوضاء 48dB وبطارية 60 ساعة، بأسعار تبدأ من 699 ج.م.',
     tag: 'صوتيات',
-    previewImage: U('photo-1505740420928-5e560c06d30e'),
+    // Cover (2026-12-11, Phase 3 Part 4): was the black headphones on a
+    // flat bright-yellow background (photo-1505740420928) — a cramped
+    // yellow cutout in a white box. Replacement is VERIFIED (HEAD 200 +
+    // viewed 2026-12-11): black over-ear headphones, top-down, on a dark
+    // charcoal studio background — sleek, full-bleed, no logos, no
+    // people, no text. Served at w=1200 for DPR-3.
+    previewImage: 'https://images.unsplash.com/photo-1599669454699-248893623440?w=1200&auto=format&fit=crop&q=80',
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -12717,15 +12741,48 @@ export const buildFallbackProducts = (meta: StudioTemplateMeta): CustomProduct[]
 // TEMPLATE_NICHES_MAP + buildFallbackProducts, before
 // buildInitialStoreConfig) so the map lands in the Studio draft, orders,
 // approval and the live store with no renderer changes.
+// Phase 5 Module 5A (2026-12-11) — SKETCH-ONLY brand-photo replacements.
+// POOL_DIGITAL is SHARED (sketch-order + cryonix-saas both draw from it),
+// so the pool entries are NOT edited: only Sketch's resolved products get
+// their imageUrl swapped here, in DEFAULT_PRODUCTS_MAP. Names, prices,
+// order and ids are unchanged — image only.
+//   ChatGPT Plus (420): OpenAI-logo phone photo-1676299081847 → clean
+//     code-on-laptop workspace photo-1517694712202 (HEAD 200 + viewed
+//     first-hand 2026-12-11: laptop, code, plant, mug — no people, no
+//     brand, no logo).
+//   Streaming (900): NETFLIX-logo TV photo-1522869635100 → empty red
+//     cinema seats photo-1489599849927 (HEAD 200 + viewed first-hand
+//     2026-12-11: empty auditorium — no people, no brand, no logo).
+// Rejected in the same round (viewed): photo-1574375927938 (TV with a
+// NETFLIX logo), photo-1593359677879 / photo-1593784991095 (app grids
+// with NETFLIX tiles), photo-1467232004584 (Apple logo on the iMac),
+// photo-1555066931 (legible 'MacBook Pro' bezel text),
+// photo-1600880292203 (people incl. a woman), photo-1504384308090
+// (crowded office). Cryonix keeps the original pool images.
+const SKETCH_BRAND_PHOTO_REPLACEMENTS: Record<string, string> = {
+  [U('photo-1676299081847-824916de030a')]: U('photo-1517694712202-14dd9538aa97'),
+  [U('photo-1522869635100-9f4c5e86aa37')]: U('photo-1489599849927-2ee91cede3ba'),
+};
+
 export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = Object.fromEntries(
-  STUDIO_TEMPLATES.map((meta) => [
-    meta.id,
-    productsForTemplate(
+  STUDIO_TEMPLATES.map((meta) => {
+    const prods = productsForTemplate(
       meta.id,
       storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id),
       RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta),
-    ),
-  ]),
+    );
+    if (meta.id === 'sketch-order') {
+      return [
+        meta.id,
+        prods.map((p) =>
+          SKETCH_BRAND_PHOTO_REPLACEMENTS[p.imageUrl]
+            ? { ...p, imageUrl: SKETCH_BRAND_PHOTO_REPLACEMENTS[p.imageUrl] }
+            : p,
+        ),
+      ] as [TemplateId, CustomProduct[]];
+    }
+    return [meta.id, prods] as [TemplateId, CustomProduct[]];
+  }),
 ) as Partial<Record<TemplateId, CustomProduct[]>>;
 
 export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: CustomStoreConfig | null): CustomStoreConfig => {
