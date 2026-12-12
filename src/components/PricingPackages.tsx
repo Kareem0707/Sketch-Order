@@ -3,6 +3,7 @@ import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap, Ch
 import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
 import { useLanguage, type TFunction } from '../i18n';
+import { SketchButton } from './ui/SketchButton';
 
 interface PricingPackagesProps {
  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
@@ -122,7 +123,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  >
  {/* Popular / VIP Badge */}
  {plan.badge && (
- <div className="absolute -top-3.5 right-6 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 text-xs font-black px-3 py-1 sketch-border-pill -rotate-2 shadow-xs">
+ <div className={`absolute -top-3.5 right-6 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 text-xs font-black px-3 py-1 sketch-border-pill -rotate-2 shadow-xs ${isPro ? 'pro-badge-sheen' : ''}`}>
  {plan.badge}
  </div>
  )}
@@ -141,7 +142,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  <div className="mt-3 flex items-baseline gap-1">
  {typeof plan.price === 'number' ? (
  <>
- <span className={`text-4xl font-black font-mono tracking-tight ${isPro ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-[#0F0F0F] dark:text-white'}`}>
+ <span className={`text-4xl font-black font-mono tracking-tight ${isPro ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
  {plan.price.toLocaleString()}
  </span>
  <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
@@ -150,7 +151,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  ) : (
  <div className="space-y-0.5">
  <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{t('order.016')}</span>
- <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{t('pricing.010')}</span>
+ <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{t('pricing.customNote')}</span>
  </div>
  )}
  </div>
@@ -204,22 +205,24 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
 
  {/* Plan Action CTA Button */}
  <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-[#333333] mt-4">
- <button
+ <SketchButton
  onClick={() => {
  playClick();
  onSelectPlan(plan.id);
  }}
- className={`btn-sketch w-full py-3 text-sm font-heading ${
- isPro
- ? 'btn-sketch-primary -rotate-1'
- : isCustom
- ? 'bg-[#0F0F0F] bg-[#0F0F0F] dark:bg-[#262626] text-white rotate-1 hover:bg-neutral-800 dark:hover:bg-[#2E2E2E]'
- : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#2E2E2E]'
- }`}
+ variant={isCustom || isPro ? 'primary' : 'secondary'}
+ size="md"
+ className="w-full"
  >
+ {isCustom ? (
+ <span>{t('pricing.customCta')}</span>
+ ) : (
+ <>
  <span>{t('pricing.013')}</span>
- <ArrowLeft className="w-4 h-4 mr-auto" />
- </button>
+ <ArrowLeft className="w-4 h-4" />
+ </>
+ )}
+ </SketchButton>
  </div>
 
  </div>

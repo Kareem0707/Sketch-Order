@@ -352,6 +352,31 @@ export const normalizeStoreSections = <T extends {
   sectionOrder: effectiveSectionOrder(config.sectionOrder),
 });
 
+/**
+ * One colour of a product with its own photo gallery (Module 7 pro
+ * product editor, 2026-12-12). `images` holds 0–4 photos for THIS
+ * colour (data URLs from the high-res uploader, or plain URLs); empty
+ * means "fall back to the product's default gallery". `nameAr` is the
+ * Arabic display name (curated swatch name, or a merchant/custom name).
+ */
+export interface ProductColorVariant {
+  id: string;
+  nameAr: string;
+  hex: string;
+  images: string[];
+}
+
+/** Stock state set in the pro editor. Absent = 'in-stock' (old products). */
+export type ProductStockStatus = 'in-stock' | 'low-stock' | 'sold-out';
+
+/** Promo badge pill picked in the pro editor. Absent/'none' = no badge. */
+export type ProductPromoBadge =
+  | 'none'
+  | 'best-seller'
+  | 'new'
+  | 'special-offer'
+  | 'free-shipping';
+
 export interface CustomProduct {
   id: string;
   name: string;
@@ -371,6 +396,30 @@ export interface CustomProduct {
   soldCount?: string;
   /** Key-feature bullets shown on the product page (e.g. phone specs). */
   features?: string[];
+  // ---- Module 7 pro product editor (all optional, backwards-compatible:
+  // every pre-module product/config renders exactly as before). The whole
+  // product object travels Studio draft -> order store_config -> approval
+  // stamp -> tenant store, and mergeStoreConfigs merges products by id
+  // wholesale, so these fields need no extra persistence plumbing.
+  /** Default photo gallery, 1–5 images; [0] is the main photo and is
+   *  kept in sync with `imageUrl` on save. Absent -> [imageUrl]. */
+  gallery?: string[];
+  /** Colour variants with per-colour photos. When present this is the
+   *  source of truth and `colors` is rewritten from it on save so legacy
+   *  renderers (dots, cart colour name) keep working unchanged. */
+  colorVariants?: ProductColorVariant[];
+  /** Stock state; 'sold-out' disables add-to-cart on the storefront. */
+  stockStatus?: ProductStockStatus;
+  /** Optional remaining quantity (display/merchant info; the 3-state
+   *  status above is what gates buying). */
+  stockQuantity?: number;
+  /** Promo badge pill rendered on cards / quick-view / product page. */
+  promoBadge?: ProductPromoBadge;
+  /** إظهار في المتجر — false hides the product from every storefront
+   *  surface while keeping it editable in Studio/portal. Absent = shown. */
+  visible?: boolean;
+  /** Optional merchant SKU / product code. */
+  sku?: string;
 }
 
 export interface StoreSectionToggle {
@@ -486,6 +535,12 @@ export interface CustomStoreConfig {
   // customizer writes these). resolveStoreLayout() applies them over the
   // preset axes; isCustomLayout() reports whether any are set.
   layoutOverrides?: Partial<LayoutAxes>;
+  // Motion effects the merchant enabled in the Studio (Module 2 — ids from
+  // src/config/motion-effects.ts). Travels Studio draft -> order ->
+  // approval -> live store inside store_config like layoutPreset.
+  // Absent (pre-module stores) -> balanced defaults on render; an explicit
+  // empty array -> no effects. See resolveMotionEffects.
+  motionEffects?: import('../config/motion-effects').MotionEffectId[];
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

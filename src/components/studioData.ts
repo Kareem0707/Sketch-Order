@@ -95,7 +95,8 @@ import type { TemplateId, CustomProduct, CustomStoreConfig, LayoutAxes } from '.
 import { DEFAULT_SECTION_ORDER } from '../types';
 import type { ColorSchemeId } from './studioColorSchemes';
 import { storeNicheForTemplate } from './storeCategories';
-import { productsForTemplate } from './productPools';
+import { productsForTemplate, canonicalPhotoKey } from './productPools';
+import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
 export type CardStyle = 'standard' | 'minimal' | 'editorial' | 'rounded';
@@ -780,7 +781,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'سنيكرز وستريت وير بروح رياضية — إصدارات محدودة وتيشيرتات أوفرسايز وكابات، بأسعار تبدأ من 650 ج.م.',
     tag: 'سنيكرز',
-    previewImage: UH('photo-1542291026-7eec264c27ff'),
+    previewImage: 'https://images.pexels.com/photos/11324524/pexels-photo-11324524.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Anton', 'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -874,7 +875,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'تقنية مستقبلية وسيارات كهربائية — سكوترات كهربائية وباور بانك شمسي وسمارت هوم، بأسعار تبدأ من 900 ج.م.',
     tag: 'كهربائي',
-    previewImage: UH('photo-1503376780353-7e6692767b70'),
+    previewImage: 'https://images.pexels.com/photos/5050537/pexels-photo-5050537.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Inter', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -1786,7 +1787,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'نظام تشغيل متجر جيمينج — ماوسات 49g وكيبوردات Rapid Trigger وسماعات استوديو، نفّذ طلبك من التيرمينال والدفع عند الاستلام.',
     tag: 'جيمينج وكمبيوتر',
-    previewImage: UH('photo-1527814050087-3793815479db'),
+    previewImage: 'https://images.pexels.com/photos/36363145/pexels-photo-36363145.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -1841,7 +1842,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'نظام تشغيل متجر ستريت وير — هودي 420 GSM وكارجو باجي وباقات طقم، اطلب من التيرمينال مع دليل مقاسات ذكي والدفع عند الاستلام.',
     tag: 'ستريت وير',
-    previewImage: UH('photo-1556821840-3a63f95609a7'),
+    previewImage: 'https://images.pexels.com/photos/5531551/pexels-photo-5531551.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -1894,7 +1895,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'معرض مكاني للعناية بالبشرة — اسحب بحرية بين 3 روتينات (نضارة، ترطيب، عناية ليلية)، قرّب على أي منتج واطلب والدفع عند الاستلام.',
     tag: 'عناية بالبشرة',
-    previewImage: UH('photo-1556228720-195a672e8a03'),
+    previewImage: 'https://images.pexels.com/photos/13857631/pexels-photo-13857631.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -1999,7 +2000,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'كونسيرج العناية بالبشرة — اختاري نوع بشرتك وهدفك فيولّد لك روتين 3 خطوات صباحاً ومساءً، خصم 30% على الروتين الكامل وخصم 5% للدفع المسبق.',
     tag: 'عناية بالبشرة',
-    previewImage: UH('photo-1556228720-195a672e8a03'),
+    previewImage: 'https://images.pexels.com/photos/8101150/pexels-photo-8101150.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -2480,7 +2481,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'أرشيف أفلام 35مم للأزياء الرجالي — شريط فيلم بـ 18 كادر، افحص أي قطعة بعدسة 2.5x، واطلب طقم NOIR 04 أو INDIGO 02 (جاكيت + تيشيرت ثقيل) بخصم إضافي 5% للدفع المسبق.',
     tag: 'أزياء رجالي',
-    previewImage: UH('photo-1520975954732-35dd22299614'),
+    previewImage: 'https://images.pexels.com/photos/7667437/pexels-photo-7667437.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -2537,7 +2538,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'شنطة الألمنيوم الرائدة — اختر التشطيب والمقاس، وامشِ فصول الهيكل والأقفال والعجلات والداخلية على مسرح تكبير ماكرو، واطلب الكابينة 55 سم أو طقم السفر الكامل بخصم 1,600 ج.م وخصم 5% للدفع المسبق.',
     tag: 'أحذية وشنط',
-    previewImage: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg',
+    previewImage: 'https://images.pexels.com/photos/35711816/pexels-photo-35711816.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -2788,7 +2789,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Hoodie Store — Cozy Streetwear Store',
     figmaAuthor: 'Sketch Order',
     figmaUrl: '',
-    previewImage: UH('photo-1556821840-3a63f95609a7'),
+    previewImage: 'https://images.pexels.com/photos/5239067/pexels-photo-5239067.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'هوديز بسحاب وبول أوفر وأطقم كاملة — خامة تقيلة بتدفي وقصات مريحة لكل يوم.',
     tag: 'هوديز',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -3047,7 +3048,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Summer Shorts — Summer Vibes Store',
     figmaAuthor: 'Sketch Order',
     figmaUrl: '',
-    previewImage: UH('photo-1591195853828-11db59a44f6b'),
+    previewImage: 'https://images.pexels.com/photos/9775727/pexels-photo-9775727.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'شورتات صيفية خفيفة — قطن وجينز وكتان بألوان صيفية مبهجة.',
     tag: 'شورتات',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -3090,7 +3091,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Bomber Jackets — Street Outerwear Store',
     figmaAuthor: 'Sketch Order',
     figmaUrl: '',
-    previewImage: UH('photo-1591047139829-d91aecb6caea'),
+    previewImage: 'https://images.pexels.com/photos/2566901/pexels-photo-2566901.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'جاكيتات بومبر وفيست وويد بريكر — ستايل شوارع جريء وخامات تقيلة.',
     tag: 'بومبر',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -3129,7 +3130,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Tracksuits — Sport Sets Store',
     figmaAuthor: 'Sketch Order',
     figmaUrl: '',
-    previewImage: UH('photo-1556821840-3a63f95609a7'),
+    previewImage: 'https://images.pexels.com/photos/7679444/pexels-photo-7679444.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'ترنجات رياضية كاملة — توب وبنطلون بألوان متناسقة وخامة قطن مريحة.',
     tag: 'ترنجات',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -3256,7 +3257,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر أزياء بتصميم أبيض نظيف: شعار مركزي، صور منتجات كبيرة، ألوان ومقاسات واضحة، وشراء سريع — تجربة تسوق بسيطة وأنيقة.',
     tag: 'مينيمال أبيض',
-    previewImage: UH('photo-1441986300917-64674bd600d8'),
+    previewImage: 'https://images.pexels.com/photos/2376190/pexels-photo-2376190.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'warm-basics',
@@ -3309,7 +3310,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر أساسيات رجالي بدفء الألوان الترابية — سويت بانتس وتيشيرتات وبولو بأسعار واضحة وخصومات حقيقية ودليل مقاسات كامل.',
     tag: 'أساسيات رجالي',
-    previewImage: UH('photo-1473966968600-fa801b869a1a'),
+    previewImage: 'https://images.pexels.com/photos/2556295/pexels-photo-2556295.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'active-wear',
@@ -3352,7 +3353,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر ملابس رياضية — تيشيرتات وشورتات وأحذية جري بخصومات حقيقية ودليل مقاسات واضح.',
     tag: 'رياضة ولياقة',
-    previewImage: UH('photo-1542291026-7eec264c27ff'),
+    previewImage: 'https://images.pexels.com/photos/4164763/pexels-photo-4164763.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'kaira-fashion',
@@ -3394,7 +3395,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.figma.com/community/file/1312246649101358146/fashion-e-commerce-website',
     description: 'واجهة أزياء تحريرية راقية بخط سيريف كبير وصور هيرو ضخمة — تصميم مينيمال فاخر مستوحى من متاجر الأزياء العالمية، باسم وعلامة محايدين.',
     tag: 'تحريري راقٍ',
-    previewImage: UH('photo-1441986300917-64674bd600d8'),
+    previewImage: 'https://images.pexels.com/photos/2383856/pexels-photo-2383856.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'sneaker-soul',
@@ -3415,7 +3416,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.figma.com/community/file/1395596588149392002/sneaker-soul',
     description: 'ستريت وير جريء من تصميم Bien Studio: تايبوغرافي أسود ضخم على أبيض، صور سنيكرز كبيرة، وتباين حاد — مجاني للاستخدام التجاري والشخصي.',
     tag: 'تايبو ضخم',
-    previewImage: UH('photo-1542291026-7eec264c27ff'),
+    previewImage: 'https://images.pexels.com/photos/1848733/pexels-photo-1848733.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'gloria-fashion',
@@ -3436,7 +3437,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/gloria-fashion-store-bootstrap-template/',
     description: 'متجر أزياء كلاسيكي عصري بإحساس فاخر: هيرو أنيق وشبكة منتجات هادئة — تصميم متكامل من 14 صفحة: الصفحة الرئيسية مع صفحات متجر ومنتج وسلة بنفس ستايل التصميم. لوحة الألوان والخطوط من غلاف التصميم.',
     tag: 'كلاسيكي عصري',
-    previewImage: UH('photo-1490481651871-ab68de25d43d'),
+    previewImage: 'https://images.pexels.com/photos/8743972/pexels-photo-8743972.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'swanky-fashion',
@@ -3499,7 +3500,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/e-commerce-website-figma-templates/',
     description: 'متجر أحذية كامل (مش بوستر ستريت وير): كوتشيات رياضية وكلاسيك وإكسسوارات — تصميم عصري بأحمر جريء. ملحوظة: التفاصيل المنشورة محدودة، والتصميم مبني على الغلاف.',
     tag: 'متجر أحذية',
-    previewImage: UH('photo-1549298916-b41d501d3772'),
+    previewImage: 'https://images.pexels.com/photos/11777181/pexels-photo-11777181.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'modimal-fashion',
@@ -3541,7 +3542,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/ourfit-figma/',
     description: 'ستريت وير جريء بستايل تحريري: هيرو "NEW ARRIVAL" ضخم وبانر خصم حتى 50% وتبويبات (كل المنتجات / نسائي / رجالي / أطفال) وقسم منتجات بتقييمات — تصميم متكامل: الصفحة الرئيسية مع باقي الشاشات بنفس ستايل التصميم.',
     tag: 'ستريت جريء',
-    previewImage: UH('photo-1556821840-3a63f95609a7'),
+    previewImage: 'https://images.pexels.com/photos/8306370/pexels-photo-8306370.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'kiddo-fashion',
@@ -3583,7 +3584,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/ultras-figma/',
     description: 'متجر ملابس كاجوال يومية نظيف: كاروسيل منتجات وسلايدشو وبحث وقسم مميز ونشرة بريدية وآراء عملاء — واجهة عملية مركزة على البيع. لوحة الألوان والخطوط من غلاف التصميم.',
     tag: 'كاجوال نظيف',
-    previewImage: UH('photo-1552374196-c4e7ffc6e126'),
+    previewImage: 'https://images.pexels.com/photos/5424945/pexels-photo-5424945.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'watch-studio',
@@ -3604,7 +3605,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.figma.com/community/file/1437430078626265357/watch-website-ui-ux',
     description: 'متجر ساعات فاخر من صفحة واحدة: خط أسود جريء على أبيض مع لوحة صفراء وساعة سوداء بطلة — تصميم ديسكتوب وموبايل.',
     tag: 'فاخر نظيف',
-    previewImage: UH('photo-1523170335258-f5ed11844a49'),
+    previewImage: 'https://images.pexels.com/photos/9203638/pexels-photo-9203638.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'electronics-eshop',
@@ -3625,7 +3626,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.figma.com/community/file/1536668679759547237/electronics-eshop-ecommerce-website',
     description: 'متجر إلكترونيات أنيق وبسيط بلمسة زرقاء: أقسام واضحة وصور أجهزة — 20+ شاشة ديسكتوب وموبايل.',
     tag: 'تقني نظيف',
-    previewImage: UH('photo-1498049794561-7780e7231661'),
+    previewImage: 'https://images.pexels.com/photos/15601231/pexels-photo-15601231.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'cryonix-saas',
@@ -3835,7 +3836,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.figma.com/design/cPp4bxU7XrSo15NjfV2NyF/beanie-coffee-shop-free-web-design-template?node-id=1-2',
     description: 'متجر قهوة دافئ بمزج ريترو وعصري: بني دافئ وكريمي، وهيرو قهوة مختصة وأقسام منيو وجاليري — تصميم دافئ لعشاق القهوة المختصة.',
     tag: 'دافئ ريترو',
-    previewImage: UH('photo-1495474472287-4d71bcdd2085'),
+    previewImage: 'https://images.pexels.com/photos/9685244/pexels-photo-9685244.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'monito-pets',
@@ -3898,7 +3899,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/plantly-figma/',
     description: 'متجر نباتات نظيف وعصري بأخضر هادئ: كاروسيل فئات وشبكة منتجات وقسم مدونة — لأي متجر نباتات أو مشتل أو تنسيق حدائق.',
     tag: 'أخضر نظيف',
-    previewImage: UH('photo-1509423350716-97f9360b4e09'),
+    previewImage: 'https://images.pexels.com/photos/15914198/pexels-photo-15914198.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'delicious-bakery',
@@ -3961,7 +3962,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/figma-templates/',
     description: 'متجر عناية بالبشرة بسيط ونظيف: وردي ناعم وأبيض، وتصميم متجاوب لمنتجات العناية — للبشرة المشرقة والمنتجات الطبيعية.',
     tag: 'ناعم نظيف',
-    previewImage: UH('photo-1596462502278-27bfdc403348'),
+    previewImage: 'https://images.pexels.com/photos/12352170/pexels-photo-12352170.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'skate-store',
@@ -4003,7 +4004,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/pedalhub-figma/',
     description: 'متجر دراجات نظيف وعصري بهيرو جريء «Find Your Perfect Ride»: دراجات جبلية وهجين وكهربائية وقطع غيار وخدمات صيانة وإصلاح.',
     tag: 'نشيط عصري',
-    previewImage: UH('photo-1485965120184-e220f721d03e'),
+    previewImage: 'https://images.pexels.com/photos/19801353/pexels-photo-19801353.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'wingtea-tea',
@@ -4024,7 +4025,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/wingtea-figma/',
     description: 'متجر شاي داكن فاخر بأسود مائل للأزرق وذهبي: هيرو شاي وقائمة عربة تسوق — تصميم متكامل: الصفحة الرئيسية مع صفحات متجر ومنتج وسلة بنفس ستايل التصميم.',
     tag: 'داكن فاخر',
-    previewImage: UH('photo-1564890369478-c89ca6d9cde9'),
+    previewImage: 'https://images.pexels.com/photos/4256560/pexels-photo-4256560.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'ceramic-pottery',
@@ -4066,7 +4067,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.gumroad.com/l/vaso-interior-decor-ecommerce-website-free-figma-template',
     description: 'متجر ديكور داخلي ومزهريات نظيف وبسيط: سلايدر منتجات وشبكة وكاروسيل — تصميم متكامل: الصفحة الرئيسية مع صفحات متجر ومنتج وسلة بنفس ستايل التصميم.',
     tag: 'بسيط أنيق',
-    previewImage: UH('photo-1586023492125-27b2c045efd7'),
+    previewImage: 'https://images.pexels.com/photos/6438762/pexels-photo-6438762.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'faucet-fixtures',
@@ -4129,7 +4130,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templatesjungle.com/downloads/shoplite-figma/',
     description: 'متجر عام بسيط ونظيف: 9 صفحات (رئيسية، عن المتجر، تسوق، منتج، سلة، دفع، مدونة، تواصل) — لإلكترونيات وأدوات ومتجر صغير.',
     tag: 'بسيط شامل',
-    previewImage: UH('photo-1498049794561-7780e7231661'),
+    previewImage: 'https://images.pexels.com/photos/1884581/pexels-photo-1884581.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'handmade-craft',
@@ -4176,7 +4177,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر منتجات يدوية — أكواب ومزهريات وشموع مصنوعة بحب، كل قطعة مختلفة.',
     tag: 'هدايا يدوية',
-    previewImage: UH('photo-1578749556568-bc2c40e68b61'),
+    previewImage: 'https://images.pexels.com/photos/7159387/pexels-photo-7159387.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'pet-world',
@@ -4276,7 +4277,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر تجميل وعناية بالبشرة — منتجات مختارة بعناية وأسعار واضحة.',
     tag: 'تجميل',
-    previewImage: UH('photo-1556228720-195a672e8a03'),
+    previewImage: 'https://images.pexels.com/photos/8101521/pexels-photo-8101521.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
   {
     id: 'burger-house',
@@ -4372,7 +4373,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'متجر ديكور منزلي — منحوتات ومزهريات ولوحات بلمسة فنية دافئة.',
     tag: 'ديكور',
-    previewImage: UH('photo-1544967082-d9d25d867d66'),
+    previewImage: 'https://images.pexels.com/photos/6585764/pexels-photo-6585764.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
   },
 
   {
@@ -4561,7 +4562,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://themeforest.net/item/ecomus-ultimate-html5-template/53417990',
     description: 'متجر متعدد الأقسام بروح كلاسيكية — سلايدر هيرو وشبكة منتجات وعرض سريع ومقارنة، ملابس وتجميل وإكسسوارات بأسعار تبدأ من 350 ج.م.',
     tag: 'كلاسيكي',
-    previewImage: UH('photo-1492707892479-7bc8d5a4ee93'),
+    previewImage: 'https://images.pexels.com/photos/5864266/pexels-photo-5864266.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4607,7 +4608,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://themeforest.net/item/glowify-beauty-products-ecommerce-laravel-template/61248343',
     description: 'متجر تجميل مشرق بسكين كير ومكياج — تكبير صورة المنتج وعرض سريع، بأسعار تبدأ من 220 ج.م.',
     tag: 'مشرق',
-    previewImage: UH('photo-1556228720-195a672e8a03'),
+    previewImage: 'https://images.pexels.com/photos/15569177/pexels-photo-15569177.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4648,7 +4649,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://webflow.com/templates/html/mariela-retail-website-template',
     description: 'متجر ديكور منزلي دافئ — مصباح طاولة نحاس بـ1,250 جنيه وكرسي خشب زان بـ3,400 جنيه، وقطع مختارة بعناية لبيتك.',
     tag: 'ديكور',
-    previewImage: UH('photo-1586023492125-27b2c045efd7'),
+    previewImage: 'https://images.pexels.com/photos/7214168/pexels-photo-7214168.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4686,7 +4687,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://webflow.com/templates/html/toystore-retail-website-template',
     description: 'متجر ألعاب أطفال مرح — مكعبات خشبية بـ450 جنيه ودمية دبدوب قطيفة بـ380 جنيه، ألعاب آمنة وتعليمية لكل الأعمار.',
     tag: 'ألعاب',
-    previewImage: UH('photo-1558060370-d644479cb6f7'),
+    previewImage: 'https://images.pexels.com/photos/8294678/pexels-photo-8294678.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Quicksand', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4727,7 +4728,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://webflow.com/templates/html/store-starter-business-website-template',
     description: 'هيكل متجر عام كلاسيكي لأي منتجات — منظم مطبخ خشبي بـ320 جنيه وسماعة بلوتوث صغيرة بـ650 جنيه، بداية نظيفة لأي متجر جديد.',
     tag: 'متجر عام',
-    previewImage: UH('photo-1441986300917-64674bd600d8'),
+    previewImage: 'https://images.pexels.com/photos/5531711/pexels-photo-5531711.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Poppins', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4765,7 +4766,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://html5up.net/lens',
     description: 'متجر بصري بمعرض صور فول سكرين — فستان سهرة أسود بـ1,850 جنيه وحذاء كعب جلد بـ1,350 جنيه، كل قطعة تتعرض كأنها لوحة.',
     tag: 'متجر بصري',
-    previewImage: UH('photo-1565084888279-aca607ecce0c'),
+    previewImage: 'https://images.pexels.com/photos/5264909/pexels-photo-5264909.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -4805,7 +4806,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'SvelteKit Commerce — Vercel Templates',
     figmaAuthor: 'Vercel',
     figmaUrl: 'https://vercel.com/templates/svelte/sveltekit-commerce',
-    previewImage: UH('photo-1677442136019-21780ecad995'),
+    previewImage: 'https://images.pexels.com/photos/5264895/pexels-photo-5264895.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'متجر خفيف وسريع بستايل عصري دافئ — أحذية رياضية وتيشيرتات قطن بأسعار واضحة وتوصيل سريع.',
     tag: 'سريع',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -4842,7 +4843,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Nuxt Commerce — Vercel Templates',
     figmaAuthor: 'Vercel',
     figmaUrl: 'https://vercel.com/templates/nuxt/nuxt-commerce',
-    previewImage: UH('photo-1578749556568-bc2c40e68b61'),
+    previewImage: 'https://images.pexels.com/photos/5264903/pexels-photo-5264903.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'متجر متكامل لكل بيتك — أجهزة منزلية وإلكترونيات أصلية بضمان سنتين وأسعار في المتناول.',
     tag: 'منزل',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -4924,7 +4925,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Catalyst by BigCommerce — Vercel Templates',
     figmaAuthor: 'Vercel',
     figmaUrl: 'https://vercel.com/templates/next.js/catalyst-by-bigcommerce',
-    previewImage: UH('photo-1570824104453-508955ab713e'),
+    previewImage: 'https://images.pexels.com/photos/6050421/pexels-photo-6050421.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'متجر أنيق لكل المناسبات — هدايا وأطقم عناية وعطور مختارة بعناية مع تغليف هدايا مجاني.',
     tag: 'هدايا',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -4959,7 +4960,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Wix Events and eCommerce Next.js starter — Vercel Templates',
     figmaAuthor: 'Vercel',
     figmaUrl: 'https://vercel.com/templates/next.js/wix-commerce-ticketing',
-    previewImage: UH('photo-1470229722913-7c0e2dbbafd3'),
+    previewImage: 'https://images.pexels.com/photos/5264907/pexels-photo-5264907.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'حفلات وتذاكر وميرتش في مكان واحد — احجز تذكرتك من 350 ج.م واشتري تيشيرت الحفلة الرسمي.',
     tag: 'تذاكر',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -4999,7 +5000,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'WAMjewelry — Jewelry E-Commerce Website UI Kit — UI8',
     figmaAuthor: 'RL Studio',
     figmaUrl: 'https://ui8.net/rl-studio/products/wamjewelry---jewelry-e-commerce-website-ui-kit',
-    previewImage: UH('photo-1605100804763-247f67b3557e'),
+    previewImage: 'https://images.pexels.com/photos/8706554/pexels-photo-8706554.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'مجوهرات راقية بتصميم خالد — خواتم وسلاسل فضة وذهب بضمان سنة وأسعار تبدأ من 900 ج.م.',
     tag: 'مجوهرات',
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
@@ -5084,7 +5085,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Goemart — TemplateMonster',
     figmaAuthor: 'TemplateMonster',
     figmaUrl: 'https://www.templatemonster.com/website-templates/goemart-multipurpose-ecommerce-html5-template-354784.html',
-    previewImage: UH('photo-1441986300917-64674bd600d8'),
+    previewImage: 'https://images.pexels.com/photos/6050425/pexels-photo-6050425.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'ميجا ستور متعدد الأقسام — ماركت وأزياء وإلكترونيات وأثاث في متجر واحد، من 100 ج.م.',
     tag: 'كل الأقسام',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -5200,7 +5201,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://www.framer.com/marketplace/templates/detailed-car-care/',
     description: 'عناية سيارات فاخرة — تلميع وسيراميك وغسيل تفصيلي بباقات واضحة وصفحة عرض سعر مخصصة، الباقات تبدأ من 800 ج.م.',
     tag: 'تلميع',
-    previewImage: UH('photo-1503376780353-7e6692767b70'),
+    previewImage: 'https://images.pexels.com/photos/28571826/pexels-photo-28571826.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5332,7 +5333,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://webflow.com/templates/html/helexa-website-template',
     description: 'لاندنج منصة ذكاء اصطناعي لدعم العملاء — باقة ستارت بـ499 جنيه شهريًا وباقة برو بـ1,199 جنيه، رد تلقائي وتذاكر وتقارير.',
     tag: 'منصة AI',
-    previewImage: UH('photo-1677442136019-21780ecad995'),
+    previewImage: 'https://images.pexels.com/photos/7658304/pexels-photo-7658304.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Poppins', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5375,7 +5376,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://templates.webflow.com/html/cluster-website-template',
     description: 'لاندنج SaaS مستقبلي بتدرجات ووضع داكن وفاتح — باقة فرق العمل بـ899 جنيه شهريًا وباقة الشركات بـ2,499 جنيه، أدوات ذكاء اصطناعي وتعاون.',
     tag: 'SaaS مستقبلي',
-    previewImage: UH('photo-1498049794561-7780e7231661'),
+    previewImage: 'https://images.pexels.com/photos/7658310/pexels-photo-7658310.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5417,7 +5418,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://webflow.com/templates/html/woodland-website-template',
     description: 'بورتفوليو استوديو عمارة وديكور داخلي — تصميم شقة 120م بـ15,000 جنيه وتصميم مكتب بـ25,000 جنيه، مشاريع بصور كبيرة وهيدر هادئ.',
     tag: 'ديكور داخلي',
-    previewImage: UH('photo-1544967082-d9d25d867d66'),
+    previewImage: 'https://images.pexels.com/photos/1571458/pexels-photo-1571458.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Cormorant Garamond', 'Amiri', serif",
     layout: 'easyOrders',
     eo: {
@@ -5455,7 +5456,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://html5up.net/massively',
     description: 'مدونة متجر بهيرو سينمائي ضخم — عدد المجلة الشهري بـ150 جنيه وبوكس منتجات الشهر بـ750 جنيه، بوست مميز وشبكة مقالات وعروض.',
     tag: 'مجلة عروض',
-    previewImage: UH('photo-1481627834876-b7833e8f5570'),
+    previewImage: 'https://images.pexels.com/photos/8105773/pexels-photo-8105773.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5565,7 +5566,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://cruip.com/felix/',
     description: 'موقع شخصي بروح دفتر الملاحظات: مقدمة ومشاريع وكتابات ونشرة بريدية — دفتر ملاحظات فاخر بـ 320 ج.م واشتراك نشرة سنوي بـ 240 ج.م.',
     tag: 'دفتر ملاحظات',
-    previewImage: UH('photo-1481627834876-b7833e8f5570'),
+    previewImage: 'https://images.pexels.com/photos/5095930/pexels-photo-5095930.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Tajawal', 'Playfair Display', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5605,7 +5606,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://cruip.com/argon/',
     description: 'لاندنج فينتك جريئة: أخضر غامق مع لايم صارخ وبطاقة ائتمان في الهيرو وحاسبة أسعار — اشتراك بيزنس شهري بـ 750 ج.م وسنوي للشركات بـ 6,000 ج.م.',
     tag: 'بطاقات وشركات',
-    previewImage: UH('photo-1554224155-8d04cb21cd6c'),
+    previewImage: 'https://images.pexels.com/photos/8297846/pexels-photo-8297846.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5787,7 +5788,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaUrl: 'https://tailwindcss.com/plus/templates/transmit',
     description: 'موقع بودكاست بمشغل صوت ثابت يفضل شغال أثناء التصفح وحلقات وRSS — اشتراك شهري بـ 90 ج.م واشتراك سنوي بـ 750 ج.م.',
     tag: 'مشغل ثابت',
-    previewImage: UH('photo-1478737270239-2f02b77fc618'),
+    previewImage: 'https://images.pexels.com/photos/8297869/pexels-photo-8297869.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     fontFamily: "'Inter', 'Tajawal', sans-serif",
     layout: 'easyOrders',
     eo: {
@@ -5822,7 +5823,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Flexi Multi-Purpose Template — UI8',
     figmaAuthor: 'Ford Webb Designs',
     figmaUrl: 'https://ui8.net/ford-webb-designs/products/flexi-multi-purpose-template',
-    previewImage: UH('photo-1467232004584-a241de8bcf5d'),
+    previewImage: 'https://images.pexels.com/photos/8353767/pexels-photo-8353767.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'قالب واحد بخمس صفحات هبوط مختلفة — يصلح متجر صغير أو موقع شركة أو بورتفوليو، بوضع فاتح وداكن.',
     tag: 'متعدد',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -5857,7 +5858,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Swiper — Fintech SaaS Website Template — UI8',
     figmaAuthor: 'Pixco',
     figmaUrl: 'https://ui8.net/pixco-25febf/products/swiper--fintech-saas-website-template',
-    previewImage: UH('photo-1551288049-bebda4e38f71'),
+    previewImage: 'https://images.pexels.com/photos/8353783/pexels-photo-8353783.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'منصة مالية ذكية — إدارة فلوسك واشتراكاتك من مكان واحد، باقات تبدأ من 250 ج.م شهريًا و14 يوم تجربة مجانية.',
     tag: 'مالية',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -5893,7 +5894,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     figmaName: 'Synctra — Smart Finance Landing Page Website UI Kit — UI8',
     figmaAuthor: 'Rafiq Ydn',
     figmaUrl: 'https://ui8.net/rafiq-ydn/products/synctra---smart-finance-landing-page-website-ui-kit',
-    previewImage: UH('photo-1642790106117-e829e14a795f'),
+    previewImage: 'https://images.pexels.com/photos/8297866/pexels-photo-8297866.jpeg?auto=compress&cs=tinysrgb&w=2048', // Module 8 unique hero (verified 2026-12-12)
     description: 'منصة أصول رقمية داكنة وأنيقة — تابع استثماراتك وتحليلات السوق، باقات تحليلات تبدأ من 600 ج.م شهريًا.',
     tag: 'استثمار',
     fontFamily: "'Archivo', 'Tajawal', sans-serif",
@@ -6194,7 +6195,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 650,
       category: 'فساتين',
       description: 'تيشيرت قطن بطبعة جرافيك مميزة وقصة مريحة.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/735551/pexels-photo-735551.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 124,
       badge: 'الأكثر مبيعاً',
@@ -6205,7 +6206,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 620,
       category: 'بلوزات',
       description: 'قميص جينز كلاسيك بأزرار وخامة دنيم ناعمة — يناسب الخروج اليومي.',
-      imageUrl: U('photo-1596755094514-f87e34085b2c'),
+      imageUrl: 'https://images.pexels.com/photos/10083013/pexels-photo-10083013.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 86,
     },
@@ -6216,7 +6217,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1200,
       category: 'جاكيتات',
       description: 'جاكيت جينز كلاسيك بقصة مريحة وجيوب أمامية عملية.',
-      imageUrl: U('photo-1611312449408-fcece27cdbb7'),
+      imageUrl: 'https://images.pexels.com/photos/9789623/pexels-photo-9789623.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 203,
     },
@@ -6226,7 +6227,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن مصري 100% بقصة أوفر سايز مريحة.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/6740168/pexels-photo-6740168.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 57,
     },
@@ -6250,7 +6251,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 550,
       category: 'قمصان',
       description: 'قميص قطن مصري بقصة سليم فيت وخامة ناعمة تدوم.',
-      imageUrl: U('photo-1596755094514-f87e34085b2c'),
+      imageUrl: 'https://images.pexels.com/photos/7447366/pexels-photo-7447366.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 112,
     },
@@ -6260,7 +6261,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 620,
       category: 'بناطيل',
       description: 'بنطلون قماش بقصة مستقيمة مريحة وخامة لا تتجعد بسهولة.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/7433128/pexels-photo-7433128.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 48,
     },
@@ -6271,7 +6272,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1500,
       category: 'عبايات',
       description: 'عباية كلوش سوداء بقماش ندى فاخر وانسيابية راقية.',
-      imageUrl: U('photo-1490481651871-ab68de25d43d'),
+      imageUrl: 'https://images.pexels.com/photos/11435536/pexels-photo-11435536.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 91,
     },
@@ -6284,7 +6285,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1800,
       category: 'رانر',
       description: 'سنيكرز ركض خفيف بنعل مرن وتهوية ممتازة.',
-      imageUrl: U('photo-1542291026-7eec264c27ff'),
+      imageUrl: 'https://images.pexels.com/photos/418227/pexels-photo-418227.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 342,
       badge: 'الأكثر مبيعاً',
@@ -6305,7 +6306,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1290,
       category: 'رانر',
       description: 'سنيكرز رياضي أسود بخامة متينة وثبات عالٍ.',
-      imageUrl: U('photo-1595950653106-6c9ebd614d3a'),
+      imageUrl: 'https://images.pexels.com/photos/12045293/pexels-photo-12045293.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 96,
     },
@@ -6316,7 +6317,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1400,
       category: 'إصدارات محدودة',
       description: 'سنيكرز كلاسيك بيج من إصدار محدود بكمية قليلة.',
-      imageUrl: U('photo-1606107557195-0e29a4b5b4aa'),
+      imageUrl: 'https://images.pexels.com/photos/12739988/pexels-photo-12739988.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 73,
       badge: 'إصدار محدود',
@@ -6330,7 +6331,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 5200,
       category: 'كلاسيك',
       description: 'ساعة كرونوغراف ستيل بميناء أزرق وسوار ستيل — زجاج مقاوم للخدش.',
-      imageUrl: U('photo-1523170335258-f5ed11844a49'),
+      imageUrl: 'https://images.pexels.com/photos/37322602/pexels-photo-37322602.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 58,
       badge: 'الأكثر مبيعاً',
@@ -6352,7 +6353,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 3100,
       category: 'ذكية',
       description: 'ساعة ذكية برو بشاشة AMOLED وتتبع صحي وبطارية تدوم أياماً.',
-      imageUrl: U('photo-1546868871-7041f2a55e12'),
+      imageUrl: 'https://images.pexels.com/photos/9130515/pexels-photo-9130515.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 129,
     },
@@ -6363,7 +6364,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2400,
       category: 'إكسسوارات',
       description: 'ساعة ذكية بيضاء بشاشة لمس وتتبع صحي — بطارية تدوم طوال اليوم.',
-      imageUrl: U('photo-1523275335684-37898b6baf30'),
+      imageUrl: 'https://images.pexels.com/photos/13007642/pexels-photo-13007642.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 33,
     },
@@ -6376,7 +6377,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2300,
       category: 'سماعات',
       description: 'سماعة بلوتوث بعزل ضوضاء نشط وبطارية 30 ساعة.',
-      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      imageUrl: 'https://images.pexels.com/photos/12266869/pexels-photo-12266869.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 214,
       badge: 'الأكثر مبيعاً',
@@ -6387,7 +6388,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 18500,
       category: 'لابتوبات',
       description: 'لابتوب أعمال خفيف بمعالج i5 ورام 16GB وذاكرة SSD سريعة.',
-      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      imageUrl: 'https://images.pexels.com/photos/8472483/pexels-photo-8472483.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 47,
     },
@@ -6408,7 +6409,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'إكسسوارات',
       description: 'باور بانك 20000mAh بشحن سريع ومنفذين للشحن المتزامن.',
-      imageUrl: U('photo-1609091839311-d5365f9ff1c5'),
+      imageUrl: 'https://images.pexels.com/photos/8137313/pexels-photo-8137313.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 89,
     },
@@ -6420,7 +6421,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 350,
       category: 'ذكاء اصطناعي',
       description: 'اشتراك Gemini Pro لمدة شهر مع تفعيل فوري بعد الدفع.',
-      imageUrl: U('photo-1677442136019-21780ecad995'),
+      imageUrl: 'https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 312,
       badge: 'الأكثر طلباً',
@@ -6431,7 +6432,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 420,
       category: 'ذكاء اصطناعي',
       description: 'اشتراك ChatGPT Plus لمدة شهر مع تفعيل فوري ودعم كامل.',
-      imageUrl: U('photo-1676299081847-824916de030a'),
+      imageUrl: 'https://images.pexels.com/photos/17483869/pexels-photo-17483869.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 278,
     },
@@ -6442,7 +6443,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1200,
       category: 'بث وموسيقى',
       description: 'اشتراك بث أفلام ومسلسلات لمدة سنة كاملة بجودة عالية.',
-      imageUrl: U('photo-1522869635100-9f4c5e86aa37'),
+      imageUrl: 'https://images.pexels.com/photos/7234213/pexels-photo-7234213.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 145,
     },
@@ -6455,7 +6456,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 420,
       category: 'عناية بالبشرة',
       description: 'سيروم فيتامين C للتفتيح والنضارة اليومية بتركيز آمن.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/5240624/pexels-photo-5240624.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       badge: 'الأكثر مبيعاً',
@@ -6466,7 +6467,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 280,
       category: 'عناية بالبشرة',
       description: 'كريم ترطيب بالهيالورونيك للبشرة الجافة بترطيب يدوم طوال اليوم.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/6634657/pexels-photo-6634657.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 98,
     },
@@ -6487,7 +6488,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1050,
       category: 'عطور',
       description: 'عطر أورينتال عود مركز بثبات يدوم طوال اليوم.',
-      imageUrl: U('photo-1592945403244-b3fbafd7f539'),
+      imageUrl: 'https://images.pexels.com/photos/28745493/pexels-photo-28745493.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 54,
     },
@@ -6499,7 +6500,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 480,
       category: 'ستيك ومشاوي',
       description: 'شرائح ستيك بلاك أنجوس مدخنة تقدم مع صوص خاص.',
-      imageUrl: U('photo-1544025162-d76694265947'),
+      imageUrl: 'https://images.pexels.com/photos/36683015/pexels-photo-36683015.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 231,
       badge: 'طبق الشيف',
@@ -6510,7 +6511,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 520,
       category: 'سوشي',
       description: 'بلاتر سوشي وساشيمي فاخر من 18 قطعة بمكونات طازجة.',
-      imageUrl: U('photo-1579871494447-9811cf80d66c'),
+      imageUrl: 'https://images.pexels.com/photos/2323391/pexels-photo-2323391.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 142,
     },
@@ -6520,7 +6521,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 185,
       category: 'برجر',
       description: 'برجر سماش دبل بلحم بلدي وصوص سري وبطاطس مقرمشة.',
-      imageUrl: U('photo-1568901346375-23c9450c58cd'),
+      imageUrl: 'https://images.pexels.com/photos/10922928/pexels-photo-10922928.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 198,
     },
@@ -6530,7 +6531,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 140,
       category: 'حلويات',
       description: 'كيك شوكولاتة بلجيكية غنية يقدم دافئاً مع آيس كريم.',
-      imageUrl: U('photo-1606313564200-e75d5e30476c'),
+      imageUrl: 'https://images.pexels.com/photos/29437037/pexels-photo-29437037.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 87,
     },
@@ -6543,7 +6544,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 5200,
       category: 'كراسي',
       description: 'كرسي لاونج نورديك بقماش بوكليه ناعم وهيكل خشبي متين.',
-      imageUrl: U('photo-1586023492125-27b2c045efd7'),
+      imageUrl: 'https://images.pexels.com/photos/1148955/pexels-photo-1148955.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 43,
       badge: 'قطعة مميزة',
@@ -6554,7 +6555,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1850,
       category: 'طاولات',
       description: 'طاولة قهوة دائرية من خشب البلوط بتشطيب يدوي.',
-      imageUrl: U('photo-1533090161767-e6ffed986c88'),
+      imageUrl: 'https://images.pexels.com/photos/35646554/pexels-photo-35646554.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 31,
     },
@@ -6564,7 +6565,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 850,
       category: 'إضاءة',
       description: 'مصباح طاولة مودرن بقاعدة رخام أسود وإضاءة دافئة.',
-      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      imageUrl: 'https://images.pexels.com/photos/5708412/pexels-photo-5708412.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 26,
     },
@@ -6575,7 +6576,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 11500,
       category: 'كنب',
       description: 'كنبة 3 مقاعد بقماش متين سهل التنظيف وراحة استثنائية.',
-      imageUrl: U('photo-1616486338812-3dadae4b4ace'),
+      imageUrl: 'https://images.pexels.com/photos/7535026/pexels-photo-7535026.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 19,
     },
@@ -6587,7 +6588,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 250,
       category: 'تعليمي',
       description: 'طقم ألعاب روبوت وسيارات ملونة — ينمّي خيال الأطفال ومهاراتهم.',
-      imageUrl: U('photo-1558060370-d644479cb6f7'),
+      imageUrl: 'https://images.pexels.com/photos/8294681/pexels-photo-8294681.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 112,
       badge: 'تعليمي',
@@ -6598,7 +6599,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 250,
       category: 'دمى',
       description: 'عوامة سباحة ملونة للأطفال — آمنة وممتعة لأيام الصيف.',
-      imageUrl: U('photo-1519689680058-324335c77eba'),
+      imageUrl: 'https://images.pexels.com/photos/36568259/pexels-photo-36568259.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 203,
     },
@@ -6608,7 +6609,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: 'بناء',
       description: 'قطار خشبي تعليمي بقطع ملونة — ينمّي مهارات التركيب والتخيل.',
-      imageUrl: U('photo-1596461404969-9ae70f2830c1'),
+      imageUrl: 'https://images.pexels.com/photos/8763037/pexels-photo-8763037.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 87,
     },
@@ -6618,7 +6619,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'فن وإبداع',
       description: 'سجادة غرفة أطفال مزخرفة بنقوش هادئة — خامة ناعمة وآمنة.',
-      imageUrl: U('photo-1600166898405-da9535204843'),
+      imageUrl: 'https://images.pexels.com/photos/7820362/pexels-photo-7820362.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 45,
     },
@@ -6630,7 +6631,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 220,
       category: 'رضّع',
       description: 'عوامة سباحة مريحة للرضّع — آمنة وممتعة في الماء.',
-      imageUrl: U('photo-1519689680058-324335c77eba'),
+      imageUrl: 'https://images.pexels.com/photos/25945658/pexels-photo-25945658.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 156,
       badge: 'الأكثر مبيعاً',
@@ -6641,7 +6642,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 340,
       category: 'موسيقية',
       description: 'طقم ألعاب ملونة للرضّع — آمنة وتنمّي حواس الطفل.',
-      imageUrl: U('photo-1558060370-d644479cb6f7'),
+      imageUrl: 'https://images.pexels.com/photos/7499579/pexels-photo-7499579.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 74,
     },
@@ -6651,7 +6652,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 180,
       category: 'عناية',
       description: 'صابون أطفال طبيعي بتركيبة لطيفة — آمن على بشرة الرضّع الحساسة.',
-      imageUrl: U('photo-1600857544200-b2f666a9a2ec'),
+      imageUrl: 'https://images.pexels.com/photos/6621468/pexels-photo-6621468.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 63,
     },
@@ -6662,7 +6663,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 280,
       category: 'تعليمية',
       description: 'طقم ألوان وفرش رسم للأطفال — يشجّع الإبداع والخيال.',
-      imageUrl: U('photo-1513364776144-60967b0f800f'),
+      imageUrl: 'https://images.pexels.com/photos/8535185/pexels-photo-8535185.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 91,
     },
@@ -6675,7 +6676,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1500,
       category: 'بروتين',
       description: 'واي بروتين كونسنتريت 1كجم بنكهة الشوكولاتة لبناء العضلات.',
-      imageUrl: U('photo-1517649763962-0c623066013b'),
+      imageUrl: 'https://images.pexels.com/photos/6261618/pexels-photo-6261618.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 267,
       badge: 'الأكثر مبيعاً',
@@ -6686,7 +6687,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 550,
       category: 'كرياتين',
       description: 'كرياتين مونوهيدرات نقي 300جم لزيادة القوة والأداء.',
-      imageUrl: U('photo-1593095948071-474c5cc2989d'),
+      imageUrl: 'https://images.pexels.com/photos/28455336/pexels-photo-28455336.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 143,
     },
@@ -6706,7 +6707,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'إكسسوارات رياضية',
       description: 'ساعة رياضية لتتبع اللياقة ونبض القلب وخطواتك اليومية.',
-      imageUrl: U('photo-1523275335684-37898b6baf30'),
+      imageUrl: 'https://images.pexels.com/photos/31406900/pexels-photo-31406900.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 52,
     },
@@ -6719,7 +6720,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 9800,
       category: 'خواتم',
       description: 'خاتم ذهب عيار 18 بتصميم مينيمال راقٍ وحجر زركون برّاق.',
-      imageUrl: U('photo-1605100804763-247f67b3557e'),
+      imageUrl: 'https://images.pexels.com/photos/17368440/pexels-photo-17368440.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 37,
       badge: 'قطعة فاخرة',
@@ -6730,7 +6731,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 6200,
       category: 'ساعات',
       description: 'ساعة كرونوغراف ستيل بميناء أزرق ولمسة فاخرة.',
-      imageUrl: U('photo-1523170335258-f5ed11844a49'),
+      imageUrl: 'https://images.pexels.com/photos/9980301/pexels-photo-9980301.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 24,
     },
@@ -6740,7 +6741,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 7400,
       category: 'ساعات',
       description: 'ساعة كلاسيك سوداء بميناء أسود ولمسة فاخرة.',
-      imageUrl: U('photo-1434056886845-dac89ffe9b56'),
+      imageUrl: 'https://images.pexels.com/photos/9898281/pexels-photo-9898281.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 19,
     },
@@ -6751,7 +6752,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1400,
       category: 'عطور',
       description: 'عطر شرقي فاخر بثبات يدوم طوال اليوم — هدية مثالية.',
-      imageUrl: U('photo-1592945403244-b3fbafd7f539'),
+      imageUrl: 'https://images.pexels.com/photos/1653085/pexels-photo-1653085.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 66,
     },
@@ -6763,7 +6764,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 180,
       category: 'خضار',
       description: 'سلة خضار طازج يومي 5كجم من المزارع مباشرة لباب البيت.',
-      imageUrl: U('photo-1542838132-92c53300491e'),
+      imageUrl: 'https://images.pexels.com/photos/34530206/pexels-photo-34530206.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 324,
       badge: 'طازج اليوم',
@@ -6808,7 +6809,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'بن',
       description: 'قهوة عربية أصيلة بالهيل 500جم بطحن ناعم ورائحة قوية.',
-      imageUrl: U('photo-1495474472287-4d71bcdd2085'),
+      imageUrl: 'https://images.pexels.com/photos/28272100/pexels-photo-28272100.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 132,
     },
@@ -6852,7 +6853,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 180,
       category: 'ألعاب',
       description: 'لعبة كلب مطاطية مقاومة للمضغ وآمنة تماماً على الأسنان.',
-      imageUrl: U('photo-1543466835-00a7907e9de1'),
+      imageUrl: 'https://images.pexels.com/photos/28683176/pexels-photo-28683176.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 96,
     },
@@ -6872,7 +6873,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 480,
       category: 'إكسسوارات',
       description: 'سرير حيوانات مبطن ومريح قابل للغسل بمقاس متوسط.',
-      imageUrl: U('photo-1543466835-00a7907e9de1'),
+      imageUrl: 'https://images.pexels.com/photos/3433368/pexels-photo-3433368.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 73,
     },
@@ -6885,7 +6886,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1750,
       category: 'عطور',
       description: 'عطر ورد بلغاري 100مل بثبات يدوم طوال اليوم ورائحة رومانسية.',
-      imageUrl: U('photo-1592945403244-b3fbafd7f539'),
+      imageUrl: 'https://images.pexels.com/photos/12146871/pexels-photo-12146871.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 88,
       badge: 'الأكثر مبيعاً',
@@ -6930,7 +6931,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 520,
       category: 'نباتات داخلية',
       description: 'نبات مونستيرا صحي في أصيص سيراميك أنيق لديكور منزلك.',
-      imageUrl: U('photo-1509423350716-97f9360b4e09'),
+      imageUrl: 'https://images.pexels.com/photos/9707475/pexels-photo-9707475.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 143,
       badge: 'الأكثر مبيعاً',
@@ -6951,7 +6952,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 260,
       category: 'أصص',
       description: 'أصيص سيراميك يدوي بلون طيني دافئ مع فتحة تصريف.',
-      imageUrl: U('photo-1610701596007-11502861dcfa'),
+      imageUrl: 'https://images.pexels.com/photos/34544783/pexels-photo-34544783.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 52,
     },
@@ -6961,7 +6962,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: 'أدوات',
       description: 'طقم أدوات زراعة من 5 قطع بمقبض خشبي وحقيبة قماش.',
-      imageUrl: U('photo-1416879595882-3373a0480b5b'),
+      imageUrl: 'https://images.pexels.com/photos/6231715/pexels-photo-6231715.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 38,
     },
@@ -6974,7 +6975,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'كيك',
       description: 'كيك شوكولاتة بلجيكية غنية 1كجم تُخبز طازجة في يوم الطلب.',
-      imageUrl: U('photo-1606313564200-e75d5e30476c'),
+      imageUrl: 'https://images.pexels.com/photos/18874692/pexels-photo-18874692.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 231,
       badge: 'الأكثر مبيعاً',
@@ -6985,7 +6986,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 45,
       category: 'معجنات',
       description: 'كرواسون زبدة فرنسي هش يُخبز طازجاً كل صباح.',
-      imageUrl: U('photo-1555507036-ab1f4038808a'),
+      imageUrl: 'https://images.pexels.com/photos/28726706/pexels-photo-28726706.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
     },
@@ -7005,7 +7006,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 90,
       category: 'معجنات',
       description: 'كرواسون شوكولاتة طازج — طبقات هشة وحشوة غنية.',
-      imageUrl: U('photo-1555507036-ab1f4038808a'),
+      imageUrl: 'https://images.pexels.com/photos/6537669/pexels-photo-6537669.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 67,
     },
@@ -7018,7 +7019,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 340,
       category: 'روايات',
       description: 'رواية «ظل الريح» لكارلوس زافون — طبعة مصرية ورق أبيض.',
-      imageUrl: U('photo-1481627834876-b7833e8f5570'),
+      imageUrl: 'https://images.pexels.com/photos/6263995/pexels-photo-6263995.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 156,
       badge: 'الأكثر مبيعاً',
@@ -7039,7 +7040,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 180,
       category: 'أطفال',
       description: 'كتاب تلوين للأطفال برسومات ممتعة — يشجّع الإبداع والخيال.',
-      imageUrl: U('photo-1513364776144-60967b0f800f'),
+      imageUrl: 'https://images.pexels.com/photos/6621604/pexels-photo-6621604.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 71,
     },
@@ -7062,7 +7063,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 420,
       category: 'عناية بالبشرة',
       description: 'سيروم هيالورونيك 30مل لترطيب عميق ونضارة فورية.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/7796455/pexels-photo-7796455.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 189,
       badge: 'الأكثر مبيعاً',
@@ -7073,7 +7074,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 290,
       category: 'عناية بالبشرة',
       description: 'كريم نهاري بحماية SPF30 وترطيب خفيف لا يسد المسام.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/8101524/pexels-photo-8101524.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 112,
     },
@@ -7093,7 +7094,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 260,
       category: 'ماسك',
       description: 'ماسك طين وردي 75مل لتنقية المسام وتفتيح البشرة.',
-      imageUrl: U('photo-1600857544200-b2f666a9a2ec'),
+      imageUrl: 'https://images.pexels.com/photos/12035707/pexels-photo-12035707.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 63,
     },
@@ -7106,7 +7107,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2900,
       category: 'سكيت بورد',
       description: 'سكيت بورد كامل برو بخشب قيقب 7 طبقات وعجلات احترافية.',
-      imageUrl: U('photo-1547447134-cd3f5c716030'),
+      imageUrl: 'https://images.pexels.com/photos/3117159/pexels-photo-3117159.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 134,
       badge: 'الأكثر مبيعاً',
@@ -7127,7 +7128,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'أحذية',
       description: 'حذاء سكيت جلد بنعل فلات متماسك لالتقاط البورد بثبات.',
-      imageUrl: U('photo-1605348532760-6753d2c43329'),
+      imageUrl: 'https://images.pexels.com/photos/5996418/pexels-photo-5996418.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 59,
     },
@@ -7137,7 +7138,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'حماية',
       description: 'خوذة سكيت حماية بمقاس قابل للتعديل وتهوية ممتازة.',
-      imageUrl: U('photo-1517649763962-0c623066013b'),
+      imageUrl: 'https://images.pexels.com/photos/38560646/pexels-photo-38560646.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 42,
     },
@@ -7150,7 +7151,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 11500,
       category: 'دراجات',
       description: 'دراجة جبلية 26 بوصة بـ21 سرعة وفرامل ديسك قوية.',
-      imageUrl: U('photo-1485965120184-e220f721d03e'),
+      imageUrl: 'https://images.pexels.com/photos/11669802/pexels-photo-11669802.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 68,
       badge: 'الأكثر مبيعاً',
@@ -7171,7 +7172,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 850,
       category: 'إكسسوارات',
       description: 'خوذة دراجة خفيفة بتهوية 18 فتحة ومقاس قابل للتعديل.',
-      imageUrl: U('photo-1517649763962-0c623066013b'),
+      imageUrl: 'https://images.pexels.com/photos/276517/pexels-photo-276517.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 39,
     },
@@ -7194,7 +7195,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 460,
       category: 'شاي أخضر',
       description: 'شاي أخضر ياباني 100جم بأوراق كاملة ونكهة عشبية نقية.',
-      imageUrl: U('photo-1564890369478-c89ca6d9cde9'),
+      imageUrl: 'https://images.pexels.com/photos/11599840/pexels-photo-11599840.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 118,
       badge: 'الأكثر مبيعاً',
@@ -7205,7 +7206,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 420,
       category: 'شاي صيني',
       description: 'شاي أولونج صيني 100جم بنكهة زهرية خفيفة وتحميص هادئ.',
-      imageUrl: U('photo-1544787219-7f47ccb76574'),
+      imageUrl: 'https://images.pexels.com/photos/13927332/pexels-photo-13927332.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 76,
     },
@@ -7225,7 +7226,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 240,
       category: 'أعشاب',
       description: 'شاي أعشاب مهدئ 50جم ببابونج ونعناع لنوم هادئ.',
-      imageUrl: U('photo-1544787219-7f47ccb76574'),
+      imageUrl: 'https://images.pexels.com/photos/8329940/pexels-photo-8329940.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 91,
     },
@@ -7238,7 +7239,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 650,
       category: 'أواني',
       description: 'وعاء سيراميك يدوي بتشطيب حجري فريد — كل قطعة مختلفة.',
-      imageUrl: U('photo-1610701596007-11502861dcfa'),
+      imageUrl: 'https://images.pexels.com/photos/36731522/pexels-photo-36731522.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 47,
       badge: 'قطعة فريدة',
@@ -7249,7 +7250,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 240,
       category: 'أكواب',
       description: 'كوب سيراميك حجري 350مل بيد مريحة ولون طيني دافئ.',
-      imageUrl: U('photo-1578749556568-bc2c40e68b61'),
+      imageUrl: 'https://images.pexels.com/photos/2113129/pexels-photo-2113129.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 83,
     },
@@ -7259,7 +7260,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 380,
       category: 'أطباق',
       description: 'طبق تقديم سيراميك 30 سم بتشطيب يدوي ولمسة ريفية.',
-      imageUrl: U('photo-1565193566173-7a0ee3dbe261'),
+      imageUrl: 'https://images.pexels.com/photos/6611317/pexels-photo-6611317.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 35,
     },
@@ -7269,7 +7270,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 640,
       category: 'ديكور',
       description: 'مزهرية سيراميك بتصميم مينيمال هادئ تناسب أي ركن.',
-      imageUrl: U('photo-1578749556568-bc2c40e68b61'),
+      imageUrl: 'https://images.pexels.com/photos/16431753/pexels-photo-16431753.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 28,
     },
@@ -7282,7 +7283,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 3900,
       category: 'كراسي',
       description: 'كرسي لاونج قماش مودرن بلون بيج دافئ وهيكل خشبي.',
-      imageUrl: U('photo-1586023492125-27b2c045efd7'),
+      imageUrl: 'https://images.pexels.com/photos/2082090/pexels-photo-2082090.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 36,
       badge: 'قطعة مميزة',
@@ -7293,7 +7294,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 890,
       category: 'إضاءة',
       description: 'مصباح طاولة بغطاء قماش وإضاءة دافئة مريحة للعين.',
-      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      imageUrl: 'https://images.pexels.com/photos/9367128/pexels-photo-9367128.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 29,
     },
@@ -7303,7 +7304,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'طاولات',
       description: 'طاولة جانبية دائرية من خشب البلوط بتشطيب طبيعي.',
-      imageUrl: U('photo-1533090161767-e6ffed986c88'),
+      imageUrl: 'https://images.pexels.com/photos/7810802/pexels-photo-7810802.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 24,
     },
@@ -7313,7 +7314,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 6800,
       category: 'كنب',
       description: 'كنبة مقعدين بقماش متين سهل التنظيف وراحة استثنائية.',
-      imageUrl: U('photo-1616486338812-3dadae4b4ace'),
+      imageUrl: 'https://images.pexels.com/photos/6969866/pexels-photo-6969866.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 18,
     },
@@ -7337,7 +7338,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 3800,
       category: 'أحواض',
       description: 'حوض حمام سيراميك أبيض لامع مقاوم للبقع وسهل التنظيف.',
-      imageUrl: U('photo-1584622650111-993a426fbf0a'),
+      imageUrl: 'https://images.pexels.com/photos/8082195/pexels-photo-8082195.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 33,
     },
@@ -7369,7 +7370,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 850,
       category: 'باقات',
       description: 'باقة ورد أحمر طازج من 12 وردة بتغليف فاخر.',
-      imageUrl: U('photo-1490750967868-88aa4486c946'),
+      imageUrl: 'https://images.pexels.com/photos/1875142/pexels-photo-1875142.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 167,
       badge: 'الأكثر طلباً',
@@ -7413,7 +7414,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 950,
       category: 'سماعات',
       description: 'سماعة بلوتوث محمولة بصوت قوي وبطارية تدوم 20 ساعة.',
-      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      imageUrl: 'https://images.pexels.com/photos/844923/pexels-photo-844923.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 143,
       badge: 'الأكثر مبيعاً',
@@ -7424,7 +7425,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 8900,
       category: 'موبايلات',
       description: 'موبايل ذكي بذاكرة 128GB وشاشة 6.5 بوصة وبطارية قوية.',
-      imageUrl: U('photo-1511707171634-5f897ff02aa9'),
+      imageUrl: 'https://images.pexels.com/photos/6611962/pexels-photo-6611962.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 87,
     },
@@ -7434,7 +7435,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'شواحن',
       description: 'باور بانك 20000mAh بشحن سريع ومنفذين للشحن المتزامن.',
-      imageUrl: U('photo-1609091839311-d5365f9ff1c5'),
+      imageUrl: 'https://images.pexels.com/photos/19495438/pexels-photo-19495438.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 112,
     },
@@ -7445,7 +7446,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 18500,
       category: 'لابتوبات',
       description: 'لابتوب أعمال 14 بوصة برام 8GB وذاكرة SSD سريعة.',
-      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      imageUrl: 'https://images.pexels.com/photos/6592398/pexels-photo-6592398.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 31,
     },
@@ -7458,7 +7459,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1200,
       category: 'فساتين',
       description: 'فستان ميدي كلاسيك بقصة انسيابية وقماش ناعم يناسب المناسبات والخروج.',
-      imageUrl: U('photo-1490481651871-ab68de25d43d'),
+      imageUrl: 'https://images.pexels.com/photos/1148960/pexels-photo-1148960.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 96,
       badge: 'الأكثر مبيعاً',
@@ -7469,7 +7470,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 640,
       category: 'بلوزات',
       description: 'بلوزة حرير بيضاء بأكمام منفوخة ولمسة كلاسيكية راقية.',
-      imageUrl: U('photo-1603252109303-2751441dd157'),
+      imageUrl: 'https://images.pexels.com/photos/37420545/pexels-photo-37420545.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 74,
     },
@@ -7480,7 +7481,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1600,
       category: 'إطلالات',
       description: 'جاكيت بليزر كلاسيك بقصة مخيّطة أنيقة وخامة تدوم.',
-      imageUrl: U('photo-1617137968427-85924c800a22'),
+      imageUrl: 'https://images.pexels.com/photos/1450114/pexels-photo-1450114.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 58,
     },
@@ -7490,7 +7491,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 720,
       category: 'إطلالات',
       description: 'بنطلون قماش بلون نيود هادئ بقصة مريحة — يناسب إطلالات النهار والمساء.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/7037634/pexels-photo-7037634.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 41,
     },
@@ -7503,7 +7504,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 600,
       category: 'فساتين',
       description: 'تيشيرت قطن أخضر بقصة مريحة وخامة ناعمة — لون هادئ يناسب إطلالات النهار.',
-      imageUrl: U('photo-1523381210434-271e8be1f52b'),
+      imageUrl: 'https://images.pexels.com/photos/9944558/pexels-photo-9944558.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 112,
       badge: 'الأكثر مبيعاً',
@@ -7514,7 +7515,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1100,
       category: 'تيشيرتات',
       description: 'طقم خروج كاجوال بستايل نظيف وألوان محايدة تناسب كل يوم.',
-      imageUrl: U('photo-1556905055-8f358a7a47b2'),
+      imageUrl: 'https://images.pexels.com/photos/5666981/pexels-photo-5666981.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 87,
     },
@@ -7524,7 +7525,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن أوفر سايز أبيض بقصة مريحة — خامة ناعمة تدوم.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/6311252/pexels-photo-6311252.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 63,
     },
@@ -7534,7 +7535,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 890,
       category: 'جينز',
       description: 'جاكيت جينز خفيف بقصة عصرية يناسب إطلالات النهار.',
-      imageUrl: U('photo-1611312449408-fcece27cdbb7'),
+      imageUrl: 'https://images.pexels.com/photos/10427342/pexels-photo-10427342.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 52,
     },
@@ -7558,7 +7559,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 980,
       category: 'جاكيتات',
       description: 'جاكيت جينز كلاسيك بأزرار معدنية وقصة مريحة تدوم لسنوات.',
-      imageUrl: U('photo-1611312449408-fcece27cdbb7'),
+      imageUrl: 'https://images.pexels.com/photos/6467048/pexels-photo-6467048.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 76,
     },
@@ -7568,7 +7569,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 820,
       category: 'جينز',
       description: 'جينز واسع بقصة مريحة ولون أزرق فاتح بستايل عصري.',
-      imageUrl: U('photo-1576995853123-5a10305d93c0'),
+      imageUrl: 'https://images.pexels.com/photos/4210863/pexels-photo-4210863.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 59,
     },
@@ -7579,7 +7580,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1100,
       category: 'فساتين',
       description: 'بنطلون جينز بقصة مستقيمة وخامة دنيم متينة — مريح للاستخدام اليومي.',
-      imageUrl: U('photo-1624378439575-d8705ad7ae80'),
+      imageUrl: 'https://images.pexels.com/photos/4210860/pexels-photo-4210860.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 44,
     },
@@ -7592,7 +7593,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1650,
       category: 'رانر',
       description: 'سنيكرز رانر أبيض وأحمر بنعل مرن وتهوية ممتازة للجري اليومي.',
-      imageUrl: U('photo-1549298916-b41d501d3772'),
+      imageUrl: 'https://images.pexels.com/photos/7327312/pexels-photo-7327312.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 218,
       badge: 'الأكثر مبيعاً',
@@ -7603,7 +7604,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1500,
       category: 'كلاسيك',
       description: 'سنيكرز أصفر جريء من إصدار محدود بكمية قليلة.',
-      imageUrl: U('photo-1560769629-975ec94e6a86'),
+      imageUrl: 'https://images.pexels.com/photos/30186699/pexels-photo-30186699.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 92,
     },
@@ -7613,7 +7614,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1200,
       category: 'رياضية',
       description: 'حذاء رياضي خفيف بتصميم عملي وثبات عالٍ للجري اليومي.',
-      imageUrl: U('photo-1600185365483-26d7a4cc7519'),
+      imageUrl: 'https://images.pexels.com/photos/18276070/pexels-photo-18276070.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 68,
     },
@@ -7624,7 +7625,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1700,
       category: 'كاجوال',
       description: 'سنيكرز أبيض كلاسيك بجلد طبيعي يناسب كل الإطلالات.',
-      imageUrl: U('photo-1608231387042-66d1773070a5'),
+      imageUrl: 'https://images.pexels.com/photos/4228199/pexels-photo-4228199.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 151,
     },
@@ -7637,7 +7638,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1350,
       category: 'فساتين',
       description: 'فستان لينن بيج بقصة هادئة وخامة طبيعية ناعمة.',
-      imageUrl: U('photo-1490481651871-ab68de25d43d'),
+      imageUrl: 'https://images.pexels.com/photos/4947543/pexels-photo-4947543.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 67,
       badge: 'قطعة مميزة',
@@ -7648,7 +7649,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 720,
       category: 'بلوزات',
       description: 'بلوزة حرير أوف وايت بأكمام واسعة ولمسة هادئة راقية.',
-      imageUrl: U('photo-1490481651871-ab68de25d43d'),
+      imageUrl: 'https://images.pexels.com/photos/8030175/pexels-photo-8030175.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 49,
     },
@@ -7658,7 +7659,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 680,
       category: 'تنانير',
       description: 'بنطلون قماش بقصة واسعة ولون ترابي دافئ — خامة مريحة وقصة انسيابية.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/38969247/pexels-photo-38969247.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 38,
     },
@@ -7669,7 +7670,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2200,
       category: 'معاطف',
       description: 'جاكيت جلد بتصميم كلاسيك وقصة مريحة — خامة متينة ولمسة أنيقة.',
-      imageUrl: U('photo-1551028719-00167b16eac5'),
+      imageUrl: 'https://images.pexels.com/photos/3839200/pexels-photo-3839200.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 55,
     },
@@ -7682,7 +7683,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1100,
       category: 'هوديز',
       description: 'هودي أوفر سايز أسود بطبعة جرافيك جريئة وقماش قطن ثقيل.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/16671472/pexels-photo-16671472.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 187,
       badge: 'الأكثر مبيعاً',
@@ -7693,7 +7694,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'تيشيرتات',
       description: 'تيشيرت ستريت أبيض بطبعة كبيرة وقصة أوفر سايز مريحة.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/991509/pexels-photo-991509.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 96,
     },
@@ -7703,7 +7704,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 420,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن أسود بقصة أوفر سايز وخامة تقيلة تدوم.',
-      imageUrl: U('photo-1618354691373-d851c5c3a990'),
+      imageUrl: 'https://images.pexels.com/photos/8217539/pexels-photo-8217539.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 73,
     },
@@ -7714,7 +7715,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1600,
       category: 'سنيكرز',
       description: 'سنيكرز رانر بتصميم جريء ونعل مريح للستريت اليومي.',
-      imageUrl: U('photo-1552346154-21d32810aba3'),
+      imageUrl: 'https://images.pexels.com/photos/5319309/pexels-photo-5319309.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 64,
     },
@@ -7726,7 +7727,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 220,
       category: 'تيشيرتات',
       description: 'تيشيرت أطفال قطن 100% باللون الأحمر — خامة ناعمة وألوان ثابتة بعد الغسيل.',
-      imageUrl: U('photo-1471286174890-9c112ffca5b4'),
+      imageUrl: 'https://images.pexels.com/photos/27130256/pexels-photo-27130256.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 128,
       badge: 'الأكثر مبيعاً',
@@ -7738,7 +7739,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'فساتين',
       description: 'طقم أطفال صيفي خفيف بألوان مرحة — مريح للعب والخروج.',
-      imageUrl: U('photo-1519689680058-324335c77eba'),
+      imageUrl: 'https://images.pexels.com/photos/5982372/pexels-photo-5982372.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 84,
     },
@@ -7771,7 +7772,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1400,
       category: 'جاكيتات',
       description: 'جاكيت كاجوال رجالي بقصة مريحة وخامة متينة للاستخدام اليومي.',
-      imageUrl: U('photo-1591047139829-d91aecb6caea'),
+      imageUrl: 'https://images.pexels.com/photos/3748220/pexels-photo-3748220.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 93,
       badge: 'الأكثر مبيعاً',
@@ -7782,7 +7783,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 580,
       category: 'قمصان',
       description: 'قميص كاجوال أبيض بقصة مريحة وقطن ناعم لا يتجعد بسهولة.',
-      imageUrl: U('photo-1611312449408-fcece27cdbb7'),
+      imageUrl: 'https://images.pexels.com/photos/5082975/pexels-photo-5082975.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 71,
     },
@@ -7792,7 +7793,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 380,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن كلاسيك رمادي بقصة عادية وخامة تدوم.',
-      imageUrl: U('photo-1620799140408-edc6dcb6d633'),
+      imageUrl: 'https://images.pexels.com/photos/9775825/pexels-photo-9775825.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 104,
     },
@@ -7807,7 +7808,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 480,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن بطبعة جرافيك وألوان هادئة أنيقة.',
-      imageUrl: U('photo-1503341504253-dff4815485f1'),
+      imageUrl: 'https://images.pexels.com/photos/18257675/pexels-photo-18257675.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 56,
     },
@@ -7819,7 +7820,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 350,
       category: 'بناطيل',
       description: 'بنطلون واسع برجل عريضة وخصر مطاطي مريح — خامة ناعمة بجيب جانبي عملي، مناسب للاستخدام اليومي.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/7037630/pexels-photo-7037630.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 96,
       badge: 'الأكثر مبيعاً',
@@ -7837,7 +7838,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 450,
       category: 'هوديز',
       description: 'هودي رجالي بسحاب أمامي وخامة مريحة — جيب كانجارو وسوستة دبل لسهولة الحركة، متوفر بأربع ألوان.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/5319575/pexels-photo-5319575.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 132,
       sizes: ['L من 50 لـ 65 كجم', 'XL من 66 لـ 78 كجم', '2XL من 79 لـ 100 كجم'],
@@ -7854,7 +7855,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: 'تيشيرتات',
       description: 'تيشيرت قطن أوفر سايز بقصة مريحة وياقة دائرية — خامة ناعمة تدوم مع الغسيل.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/16911713/pexels-photo-16911713.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 74,
       sizes: ['L من 50 لـ 65 كجم', 'XL من 66 لـ 78 كجم', '2XL من 79 لـ 100 كجم'],
@@ -7871,7 +7872,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 380,
       category: 'بناطيل',
       description: 'بنطلون جينز بقصة واسعة ورجل عريضة — دنيم متين مريح للحركة طوال اليوم.',
-      imageUrl: U('photo-1624378439575-d8705ad7ae80'),
+      imageUrl: 'https://images.pexels.com/photos/4109797/pexels-photo-4109797.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 61,
       sizes: ['L من 50 لـ 65 كجم', 'XL من 66 لـ 78 كجم', '2XL من 79 لـ 100 كجم'],
@@ -7891,7 +7892,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 750,
       category: 'بناطيل',
       description: 'سويت بانتس رجالي قطن 100% بخصر مطاطي وجيوب جانبية — مريح للبيت والخروج، وخامته تقيلة بتدفي.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/7870246/pexels-photo-7870246.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'خصم 13%',
@@ -7910,7 +7911,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 300,
       category: 'تيشيرتات',
       description: 'تيشيرت بيسك كم طويل قطن ناعم — قطعة أساسية تتلبس لوحدها أو تحت جاكيت، بقصة مريحة ولون ثابت.',
-      imageUrl: U('photo-1620799140408-edc6dcb6d633'),
+      imageUrl: 'https://images.pexels.com/photos/3780041/pexels-photo-3780041.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 158,
       badge: 'الأكثر مبيعاً',
@@ -7929,7 +7930,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 750,
       category: 'قمصان',
       description: 'تيشيرت قطن بطبعة جرافيك مميزة — خامة ناعمة وقصة مريحة للاستخدام اليومي.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/8217413/pexels-photo-8217413.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 187,
       badge: 'خصم 36%',
@@ -7948,7 +7949,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 650,
       category: 'بناطيل',
       description: 'بنطلون صيفي خفيف بقصة واسعة مريحة — خامة باردة على الجسم ومناسب للحر والمشاوير الطويلة.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/1082528/pexels-photo-1082528.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 92,
       badge: 'خصم 29%',
@@ -7969,7 +7970,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 699,
       category: 'تيشيرتات',
       description: 'تيشيرت رياضي بخامة تمتص العرق وتجف بسرعة — خفيف ومريح للتمرين والجري.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/2769297/pexels-photo-2769297.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 132,
       badge: 'خصم 32%',
@@ -7988,7 +7989,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 549,
       category: 'شورتات',
       description: 'شورت تدريب خفيف بخصر مطاطي وجيب بسوستة — حرية حركة كاملة في التمرين.',
-      imageUrl: U('photo-1591195853828-11db59a44f6b'),
+      imageUrl: 'https://images.pexels.com/photos/31912522/pexels-photo-31912522.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 98,
       badge: 'خصم 27%',
@@ -8006,7 +8007,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1799,
       category: 'أحذية',
       description: 'حذاء جري بنعل ماص للصدمات وخامة شبكية تتنفس — ثبات وراحة لمسافات طويلة.',
-      imageUrl: U('photo-1542291026-7eec264c27ff'),
+      imageUrl: 'https://images.pexels.com/photos/31233179/pexels-photo-31233179.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'خصم 28%',
@@ -8024,7 +8025,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 999,
       category: 'هوديز',
       description: 'هودي قطن تقيل بجيب كانجارو وغطاء رأس — دفء وراحة قبل وبعد التمرين.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/19979877/pexels-photo-19979877.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       badge: 'خصم 25%',
@@ -8044,7 +8045,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 299,
       category: 'أكواب',
       description: 'كوب شاي سيراميك مصنوع يدوياً — كل قطعة مختلفة عن التانية بلمسة فنية خاصة.',
-      imageUrl: U('photo-1578749556568-bc2c40e68b61'),
+      imageUrl: 'https://images.pexels.com/photos/4736557/pexels-photo-4736557.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 86,
       badge: 'خصم 41%',
@@ -8061,7 +8062,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 249,
       category: 'أكواب',
       description: 'مج سيراميك يدوي بتصميم ريترو — مناسب للقهوة والشاي والهدايا.',
-      imageUrl: U('photo-1509042239860-f550ce710b93'),
+      imageUrl: 'https://images.pexels.com/photos/8931151/pexels-photo-8931151.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 121,
       badge: 'خصم 40%',
@@ -8078,7 +8079,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 499,
       category: 'ديكور',
       description: 'مزهرية سيراميك يدوية بتشطيب حجري — قطعة ديكور مميزة لأي ركن في البيت.',
-      imageUrl: U('photo-1610701596007-11502861dcfa'),
+      imageUrl: 'https://images.pexels.com/photos/7578200/pexels-photo-7578200.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 64,
       badge: 'خصم 34%',
@@ -8114,7 +8115,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2900,
       category: 'طعام قطط',
       description: 'طعام قطط جاف متكامل بالدجاج — بروتين عالي لصحة العضلات وفرو لامع، مناسب للقطط البالغة.',
-      imageUrl: U('photo-1514888286974-6c03e2ca1dba'),
+      imageUrl: 'https://images.pexels.com/photos/7344562/pexels-photo-7344562.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 342,
       badge: 'خصم 17%',
@@ -8127,7 +8128,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2200,
       category: 'طعام كلاب',
       description: 'طعام كلاب جاف بالدجاج والأرز — وجبة متكاملة لطاقة يومية وهضم سليم.',
-      imageUrl: U('photo-1548199973-03cce0bbc87b'),
+      imageUrl: 'https://images.pexels.com/photos/14739363/pexels-photo-14739363.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 287,
       badge: 'خصم 16%',
@@ -8158,7 +8159,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 499,
       category: 'ألعاب',
       description: 'طقم ألعاب قطط متنوع — كرات وريش وألعاب تفاعلية تخلي قطتك نشيطة وسعيدة.',
-      imageUrl: U('photo-1570824104453-508955ab713e'),
+      imageUrl: 'https://images.pexels.com/photos/313094/pexels-photo-313094.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 89,
       badge: 'خصم 30%',
@@ -8172,7 +8173,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1499,
       category: 'عناية بالبشرة',
       description: 'منظف لطيف بخلاصة الخيار — ينضف البشرة بعمق من غير ما ينشفها، مناسب للاستخدام اليومي.',
-      imageUrl: U('photo-1600857544200-b2f666a9a2ec'),
+      imageUrl: 'https://images.pexels.com/photos/8015480/pexels-photo-8015480.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 203,
       badge: 'خصم 20%',
@@ -8184,7 +8185,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1199,
       category: 'عناية بالبشرة',
       description: 'كريم وجه مرطب بتركيبة خفيفة — ترطيب يدوم طول اليوم وبشرة ناعمة ومشرقة.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/8490221/pexels-photo-8490221.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 276,
       badge: 'خصم 25%',
@@ -8196,7 +8197,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 749,
       category: 'شفاه',
       description: 'طقم أحمر شفاه بألوان وردية ثابتة — ملمس كريمي ولون يدوم لساعات.',
-      imageUrl: U('photo-1586495777744-4413f21062fa'),
+      imageUrl: 'https://images.pexels.com/photos/1327689/pexels-photo-1327689.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 148,
       badge: 'خصم 27%',
@@ -8214,7 +8215,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1299,
       category: 'مكياج',
       description: 'باليت ظلال عيون بألوان متنوعة مطفية ولامعة — لإطلالات يومية وسهرة.',
-      imageUrl: U('photo-1503236823255-94609f598e71'),
+      imageUrl: 'https://images.pexels.com/photos/15669260/pexels-photo-15669260.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 192,
       badge: 'خصم 23%',
@@ -8228,7 +8229,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 224,
       category: 'برجر',
       description: 'برجر لحم بقري مشوي على الفحم مع جبنة شيدر وصوص خاص — المكونات: لحم بقري، جبنة شيدر، خس، طماطم، بصل، صوص البيت.',
-      imageUrl: U('photo-1568901346375-23c9450c58cd'),
+      imageUrl: 'https://images.pexels.com/photos/34051244/pexels-photo-34051244.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 512,
       badge: 'خصم 33%',
@@ -8241,7 +8242,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 180,
       category: 'برجر',
       description: 'برجر دجاج مقرمش مع مايونيز وخس — المكونات: صدور دجاج مقرمشة، مايونيز، خس، مخلل.',
-      imageUrl: U('photo-1568901346375-23c9450c58cd'),
+      imageUrl: 'https://images.pexels.com/photos/552056/pexels-photo-552056.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 389,
       badge: 'خصم 33%',
@@ -8282,7 +8283,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 5199,
       category: 'منحوتات',
       description: 'منحوتة تجريدية بخامات طبيعية — قطعة فنية مركزية تضيف شخصية لأي مساحة.',
-      imageUrl: U('photo-1544967082-d9d25d867d66'),
+      imageUrl: 'https://images.pexels.com/photos/4348291/pexels-photo-4348291.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 45,
       badge: 'خصم 11%',
@@ -8294,7 +8295,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2400,
       category: 'مزهرية',
       description: 'مزهرية سيراميك بتشطيب يدوي — مثالية للورد الطبيعي أو كقطعة ديكور لوحدها.',
-      imageUrl: U('photo-1578500494198-246f612d3b3d'),
+      imageUrl: 'https://images.pexels.com/photos/8516708/pexels-photo-8516708.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 67,
       badge: 'خصم 23%',
@@ -8311,7 +8312,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 2900,
       category: 'لوحات',
       description: 'لوحة جدارية بإطار خشبي — ألوان هادئة تضيف دفء وأناقة للحائط.',
-      imageUrl: U('photo-1513519245088-0e12902e5a38'),
+      imageUrl: 'https://images.pexels.com/photos/18684949/pexels-photo-18684949.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 52,
       badge: 'خصم 24%',
@@ -8323,7 +8324,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 999,
       category: 'أصص',
       description: 'أصيص نبات سيراميك بتصريف ممتاز — بيت مثالي لنباتاتك الداخلية.',
-      imageUrl: U('photo-1416879595882-3373a0480b5b'),
+      imageUrl: 'https://images.pexels.com/photos/9710664/pexels-photo-9710664.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 93,
       badge: 'خصم 25%',
@@ -8342,7 +8343,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 420,
       category: 'أوفرسايز',
       description: 'تيشيرت أوفرسايز أسود قطن 100% بقصة واسعة مريحة — قطعة أساسية للستريت ستايل اليومي.',
-      imageUrl: U('photo-1618354691373-d851c5c3a990'),
+      imageUrl: 'https://images.pexels.com/photos/8217534/pexels-photo-8217534.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 214,
       badge: 'خصم 24%',
@@ -8361,7 +8362,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 420,
       category: 'أوفرسايز',
       description: 'تيشيرت أوفرسايز أبيض قطن ناعم — قصة واسعة وياقة دائرية، يتلبس لوحده أو تحت جاكيت.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/8217460/pexels-photo-8217460.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 186,
       badge: 'خصم 24%',
@@ -8380,7 +8381,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'جرافيك',
       description: 'تيشيرت أوفرسايز بطبعة جرافيك جريئة — قطن تقيل وطباعة ثابتة بتتحمل الغسيل.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/8217573/pexels-photo-8217573.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 142,
       badge: 'خصم 22%',
@@ -8420,7 +8421,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 600,
       category: 'بسحاب',
       description: 'هودي بسحاب أمامي وجيب كانجارو — خامة ميلتون تقيلة بتدفي، وسوستة دبل لسهولة الحركة.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/11370449/pexels-photo-11370449.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 312,
       badge: 'خصم 25%',
@@ -8439,7 +8440,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 550,
       category: 'بول أوفر',
       description: 'هودي بول أوفر بغطاء رأس مبطن وجيب أمامي — قطعة أساسية للشتا والخروج اليومي.',
-      imageUrl: U('photo-1509942774463-acf339cf87d5'),
+      imageUrl: 'https://images.pexels.com/photos/5319573/pexels-photo-5319573.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 245,
       badge: 'خصم 24%',
@@ -8458,7 +8459,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 620,
       category: 'بول أوفر',
       description: 'هودي أوفرسايز بقصة واسعة وكم ساقط — ستايل شوارع مريح وخامة تقيلة.',
-      imageUrl: U('photo-1564557287817-3785e38ec1f5'),
+      imageUrl: 'https://images.pexels.com/photos/11008012/pexels-photo-11008012.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 178,
       badge: 'خصم 23%',
@@ -8477,7 +8478,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 950,
       category: 'أطقم',
       description: 'طقم هودي وبنطلون سويت بنفس اللون — خامة قطن مريحة للبيت والخروج والجيم.',
-      imageUrl: U('photo-1620799140188-3b2a02fd9a77'),
+      imageUrl: 'https://images.pexels.com/photos/5319512/pexels-photo-5319512.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 203,
       badge: 'خصم 21%',
@@ -8498,7 +8499,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 750,
       category: 'سويت بانتس',
       description: 'بنطلون قماش واسع قطن 100% بخصر مطاطي — مريح للبيت والخروج.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/8250205/pexels-photo-8250205.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 428,
       badge: 'خصم 13%',
@@ -8517,7 +8518,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 699,
       category: 'جوجر',
       description: 'جوجر بانتس برباط خصر وكاحل مطاطي — قصة مريحة وخامة ناعمة تناسب الجيم والمشاوير.',
-      imageUrl: U('photo-1584865288642-42078afe6942'),
+      imageUrl: 'https://images.pexels.com/photos/5319313/pexels-photo-5319313.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 256,
       badge: 'خصم 21%',
@@ -8536,7 +8537,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 750,
       category: 'فليس',
       description: 'سويت شيرت فليس أبيض ببطانة دافية — أنسب اختيار لأيام البرد.',
-      imageUrl: U('photo-1620799140408-edc6dcb6d633'),
+      imageUrl: 'https://images.pexels.com/photos/6626903/pexels-photo-6626903.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 189,
       badge: 'خصم 20%',
@@ -8555,7 +8556,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 650,
       category: 'جوجر',
       description: 'جوجر جينز برباط خصر وجيوب بسوستة — خامة دنيم خفيفة ومريحة للاستخدام اليومي.',
-      imageUrl: U('photo-1624378439575-d8705ad7ae80'),
+      imageUrl: 'https://images.pexels.com/photos/7869517/pexels-photo-7869517.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 134,
       badge: 'خصم 23%',
@@ -8576,7 +8577,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 700,
       category: 'كارجو طويل',
       description: 'بنطلون كارجو زيتي بستة جيوب وقماش قطن متين — قصة مريحة وستايل عسكري عملي.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/8377392/pexels-photo-8377392.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       badge: 'خصم 21%',
@@ -8595,7 +8596,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 700,
       category: 'كارجو طويل',
       description: 'بنطلون كارجو أسود بجيوب جانبية وسوستة — قماش تقيل مريح ومناسب لكل يوم.',
-      imageUrl: U('photo-1584865288642-42078afe6942'),
+      imageUrl: 'https://images.pexels.com/photos/32858584/pexels-photo-32858584.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 203,
       badge: 'خصم 21%',
@@ -8614,7 +8615,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 550,
       category: 'كارجو شورت',
       description: 'كارجو شورت بجيوب عملية وخامة خفيفة — أنسب اختيار للصيف والمشاوير.',
-      imageUrl: U('photo-1591195853828-11db59a44f6b'),
+      imageUrl: 'https://images.pexels.com/photos/30688903/pexels-photo-30688903.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 118,
       badge: 'خصم 24%',
@@ -8633,7 +8634,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 750,
       category: 'واسع',
       description: 'بنطلون جينز واسع بقصة مريحة — خامة دنيم متينة وستايل شوارع.',
-      imageUrl: U('photo-1624378439575-d8705ad7ae80'),
+      imageUrl: 'https://images.pexels.com/photos/6764128/pexels-photo-6764128.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 96,
       badge: 'خصم 20%',
@@ -8654,7 +8655,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 350,
       category: 'بيزك',
       description: 'تيشيرت بيزك أبيض قطن 100% — قصة عادية مريحة ولون ثابت مع الغسيل.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/8217536/pexels-photo-8217536.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 342,
       badge: 'خصم 17%',
@@ -8673,7 +8674,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 350,
       category: 'بيزك',
       description: 'تيشيرت بيزك أسود قطن ناعم — قطعة أساسية تتلبس مع أي حاجة في دولابك.',
-      imageUrl: U('photo-1618354691373-d851c5c3a990'),
+      imageUrl: 'https://images.pexels.com/photos/6740101/pexels-photo-6740101.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 298,
       badge: 'خصم 17%',
@@ -8692,7 +8693,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'كم طويل',
       description: 'تيشيرت بيزك كم طويل قطن تقيل — مناسب للشتا والخريف، بقصة مريحة ولون ثابت.',
-      imageUrl: U('photo-1620799140408-edc6dcb6d633'),
+      imageUrl: 'https://images.pexels.com/photos/31654001/pexels-photo-31654001.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       badge: 'خصم 22%',
@@ -8711,7 +8712,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 550,
       category: 'عروض',
       description: 'تيشيرت قطن بطبعة جرافيك مميزة — خامة ناعمة وقصة مريحة.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/9775674/pexels-photo-9775674.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 231,
       badge: 'خصم 23%',
@@ -8732,7 +8733,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 550,
       category: 'كتان',
       description: 'تيشيرت قطن أخضر بقصة مريحة وخامة ناعمة — لون هادئ يناسب إطلالات النهار.',
-      imageUrl: U('photo-1523381210434-271e8be1f52b'),
+      imageUrl: 'https://images.pexels.com/photos/8764908/pexels-photo-8764908.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 143,
       badge: 'خصم 24%',
@@ -8810,7 +8811,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'قطن',
       description: 'شورت قطن خفيف بخصر مطاطي وجيوب جانبية — مريح للصيف والمشاوير اليومية.',
-      imageUrl: U('photo-1591195853828-11db59a44f6b'),
+      imageUrl: 'https://images.pexels.com/photos/4115042/pexels-photo-4115042.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 164,
       badge: 'خصم 22%',
@@ -8867,7 +8868,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 580,
       category: 'كتان',
       description: 'بنطلون كتان طبيعي بقصة مريحة — خامة بتتنفس ومناسبة لأيام الصيف الحارة.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/31914169/pexels-photo-31914169.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 121,
       badge: 'خصم 23%',
@@ -8888,7 +8889,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1150,
       category: 'بومبر',
       description: 'جاكيت بومبر بيج ببطانة دافية وسوستة أمامية — ستايل شوارع كلاسيك وخامة تقيلة.',
-      imageUrl: U('photo-1591047139829-d91aecb6caea'),
+      imageUrl: 'https://images.pexels.com/photos/21619160/pexels-photo-21619160.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 234,
       badge: 'خصم 22%',
@@ -8907,7 +8908,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1150,
       category: 'بومبر',
       description: 'جاكيت جلد أسود بقصة مريحة — خامة متينة وستايل شوارع جريء.',
-      imageUrl: U('photo-1520975954732-35dd22299614'),
+      imageUrl: 'https://images.pexels.com/photos/6206952/pexels-photo-6206952.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 187,
       badge: 'خصم 22%',
@@ -8926,7 +8927,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 950,
       category: 'فيست',
       description: 'جاكيت جينز كلاسيك بقصة مريحة — خامة دنيم متينة تناسب كل إطلالة.',
-      imageUrl: U('photo-1611312449408-fcece27cdbb7'),
+      imageUrl: 'https://images.pexels.com/photos/16932442/pexels-photo-16932442.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 143,
       badge: 'خصم 21%',
@@ -8945,7 +8946,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 850,
       category: 'جاكيتات',
       description: 'جاكيت جلد كلاسيك بقصة مريحة — خامة متينة ولمسة أنيقة.',
-      imageUrl: U('photo-1551028719-00167b16eac5'),
+      imageUrl: 'https://images.pexels.com/photos/19665195/pexels-photo-19665195.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 165,
       badge: 'خصم 24%',
@@ -8966,7 +8967,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1150,
       category: 'أطقم كاملة',
       description: 'ترنج كامل هودي وبنطلون سويت بنفس اللون — خامة قطن تقيلة ومريحة للجيم والخروج.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/15624584/pexels-photo-15624584.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 287,
       badge: 'خصم 22%',
@@ -8985,7 +8986,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 650,
       category: 'توب',
       description: 'توب ترنج بغطاء رأس وجيب أمامي — قطعة علوية مريحة تتلبس مع أي بنطلون.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/15624682/pexels-photo-15624682.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       badge: 'خصم 23%',
@@ -9004,7 +9005,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 580,
       category: 'بناطيل',
       description: 'بنطلون ترنج بخصر مطاطي وكاحل ضيق — خامة قطن ناعمة وجيوب جانبية عملية.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/36107629/pexels-photo-36107629.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 203,
       badge: 'خصم 23%',
@@ -9023,7 +9024,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 999,
       category: 'أطقم كاملة',
       description: 'طقم تدريب كامل توب وبنطلون بألوان متناسقة — خامة خفيفة بتتنفس ومناسبة للرياضة.',
-      imageUrl: U('photo-1564557287817-3785e38ec1f5'),
+      imageUrl: 'https://images.pexels.com/photos/18078162/pexels-photo-18078162.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 154,
       badge: 'خصم 20%',
@@ -9044,7 +9045,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'أنمي',
       description: 'تيشيرت مطبوع بطبعة جرافيك جريئة — قطن 100% وطباعة ثابتة بتتحمل الغسيل.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/9775436/pexels-photo-9775436.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 198,
       badge: 'خصم 24%',
@@ -9063,7 +9064,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 470,
       category: 'أنمي',
       description: 'تيشيرت أنمي بطبعة مميزة — قصة أوفرسايز مريحة وخامة قطن ناعمة.',
-      imageUrl: U('photo-1618354691373-d851c5c3a990'),
+      imageUrl: 'https://images.pexels.com/photos/8499276/pexels-photo-8499276.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 243,
       badge: 'خصم 23%',
@@ -9082,7 +9083,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 450,
       category: 'ريترو',
       description: 'تيشيرت ريترو بطبعة كلاسيكية — ستايل قديم بروح جديدة ولون ثابت.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/17858293/pexels-photo-17858293.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 129,
       badge: 'خصم 24%',
@@ -9101,7 +9102,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 420,
       category: 'لوجو',
       description: 'تيشيرت لوجو بطبعة بسيطة أنيقة — قطن ناعم وقصة مريحة لكل يوم.',
-      imageUrl: U('photo-1620799140408-edc6dcb6d633'),
+      imageUrl: 'https://images.pexels.com/photos/6311251/pexels-photo-6311251.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       badge: 'خصم 24%',
@@ -9122,7 +9123,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 110,
       category: 'دجاج',
       description: 'ساندوتش شاورما دجاج متبل على الفحم مع ثومية وخيار مخلل وخبز صاج طازج.',
-      imageUrl: U('photo-1529006557810-274b9b2fc783'),
+      imageUrl: 'https://images.pexels.com/photos/37322774/pexels-photo-37322774.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 623,
       badge: 'خصم 23%',
@@ -9230,7 +9231,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 240,
       category: 'بسبوسة',
       description: 'بسبوسة بالقشطة والمكسرات — طرية وغنية بالسمن البلدي، بتتعمل طازجة كل يوم.',
-      imageUrl: U('photo-1565958011703-44f9829ba187'),
+      imageUrl: 'https://images.pexels.com/photos/20183056/pexels-photo-20183056.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 523,
       badge: 'خصم 25%',
@@ -9310,7 +9311,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 100,
       category: 'ديتوكس',
       description: 'عصير ديتوكس أخضر بخيار وتفاح أخضر وليمون وجنزبيل — منعش وصحي.',
-      imageUrl: U('photo-1610970881699-44a5587cabec'),
+      imageUrl: 'https://images.pexels.com/photos/6412585/pexels-photo-6412585.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 289,
       badge: 'خصم 20%',
@@ -9364,7 +9365,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1690,
       category: 'جاكيتات',
       description: 'جاكيت بافر قصير ببطانة دافية وقصة بوكسي — مناسب لليالي الشتا.',
-      imageUrl: U('photo-1520975954732-35dd22299614'),
+      imageUrl: 'https://images.pexels.com/photos/7026783/pexels-photo-7026783.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 156,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -9375,7 +9376,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 920,
       category: 'بناطيل',
       description: 'بنطلون كارجو باراشوت خامة تقيلة بجيوب عملية وقصة واسعة مريحة.',
-      imageUrl: U('photo-1584865288642-42078afe6942'),
+      imageUrl: 'https://images.pexels.com/photos/30415877/pexels-photo-30415877.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 132,
       sizes: ['30', '32', '34', '36'],
@@ -9390,7 +9391,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 590,
       category: 'تيشيرتات',
       description: 'تيشيرت جرافيك بوكسي قطن 280 جرام بغسلة فينتج — قصة واسعة.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/8217461/pexels-photo-8217461.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 98,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -9411,7 +9412,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 110,
       category: 'إكسسوارات',
       description: 'شراب قطن ستريت وير مريح — قطعة تكمّل اللوك.',
-      imageUrl: U('photo-1549298916-b41d501d3772'),
+      imageUrl: 'https://images.pexels.com/photos/5746052/pexels-photo-5746052.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.5,
       reviewsCount: 41,
     },
@@ -9438,7 +9439,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 580,
       category: 'تيشيرتات',
       description: 'تيشيرت كاسيت ريترو بطباعة باف برينت بارزة — ألوان كريمي وكوبالت ومستردة.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/8217508/pexels-photo-8217508.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 143,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -9449,7 +9450,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 890,
       category: 'هوديز',
       description: 'هودي كاسيت أوفرسايز قطن تقيل بطبعة سكيت — جديد من SKATE DROP 05.',
-      imageUrl: U('photo-1620799140188-3b2a02fd9a77'),
+      imageUrl: 'https://images.pexels.com/photos/5319514/pexels-photo-5319514.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 87,
       badge: 'جديد',
@@ -9474,7 +9475,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 980,
       category: 'هوديز',
       description: 'هودي زيب أخضر قطن 420 جرام بسحاب أمامي — القطعة 1 من طقم كاجوال شتوي 01.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/6339973/pexels-photo-6339973.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 167,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -9489,7 +9490,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 820,
       category: 'بناطيل',
       description: 'بنطلون كارجو بيج بقصة واسعة وجيوب عملية — القطعة 2 من طقم كاجوال شتوي 01.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/8377395/pexels-photo-8377395.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 129,
       sizes: ['30', '32', '34', '36'],
@@ -9500,7 +9501,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 350,
       category: 'كابات',
       description: 'كاب قطن أخضر مطفي بمقاس موحد — القطعة 3 من طقم كاجوال شتوي 01.',
-      imageUrl: U('photo-1588850561407-ed78c282e89b'),
+      imageUrl: 'https://images.pexels.com/photos/9558770/pexels-photo-9558770.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 58,
     },
@@ -9512,7 +9513,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1250,
       category: 'هوديز',
       description: 'هودي سيرو كروم قطن 420 جرام بطبعة ميتاليك بارزة مقاومة للغسيل — من DROP 03.',
-      imageUrl: U('photo-1509942774463-acf339cf87d5'),
+      imageUrl: 'https://images.pexels.com/photos/5319515/pexels-photo-5319515.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 203,
       badge: 'الأكثر مبيعاً',
@@ -9535,7 +9536,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'تيشيرتات',
       description: 'تيشيرت كروم أوفرسايز قطن 300 جرام بطبعة PUFF CHROME ميتاليك بارزة.',
-      imageUrl: U('photo-1576566588028-4147f3842f27'),
+      imageUrl: 'https://images.pexels.com/photos/7561439/pexels-photo-7561439.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 96,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -9559,7 +9560,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1350,
       category: 'هوديز',
       description: 'هودي إسبريسو أوفرسايز قطن مصري 450 جرام بلون بني إسبريسو — خامة تقيلة وقصة متوازنة.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/5319567/pexels-photo-5319567.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 231,
       badge: 'الأكثر مبيعاً',
@@ -9588,7 +9589,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: 'كابات',
       description: 'كاب قطن مطفي بلون رملي — اللمسة الأخيرة لإطلالة مدى.',
-      imageUrl: U('photo-1588850561407-ed78c282e89b'),
+      imageUrl: 'https://images.pexels.com/photos/11687170/pexels-photo-11687170.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 52,
     },
@@ -9601,7 +9602,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1450,
       category: 'هوديز',
       description: 'هودي كود أوفرسايز فحمي مغسول قطن 420 جرام بطباعة باف بارزة — من DROP 04، باقي 3 قطع في مقاس L.',
-      imageUrl: U('photo-1564557287817-3785e38ec1f5'),
+      imageUrl: 'https://images.pexels.com/photos/4466060/pexels-photo-4466060.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 198,
       badge: 'خصم 21%',
@@ -9613,7 +9614,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 950,
       category: 'بناطيل',
       description: 'بنطلون كارجو باجي زيتي بقصة واسعة وجيوب عملية — BAGGY FIT.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/8377394/pexels-photo-8377394.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 154,
       sizes: ['30', '32', '34', '36'],
@@ -9624,7 +9625,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 550,
       category: 'تيشيرتات',
       description: 'تيشيرت جرافيك بوكسي أسود قطن 280 جرام — الأكثر مبيعاً في DROP 04.',
-      imageUrl: U('photo-1503341504253-dff4815485f1'),
+      imageUrl: 'https://images.pexels.com/photos/8217504/pexels-photo-8217504.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       badge: 'الأكثر مبيعاً',
@@ -9636,7 +9637,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1650,
       category: 'جاكيتات',
       description: 'جاكيت ستريت أوفرسايز رمادي بقصة بوكسي — جديد من DROP 04.',
-      imageUrl: U('photo-1591047139829-d91aecb6caea'),
+      imageUrl: 'https://images.pexels.com/photos/10275195/pexels-photo-10275195.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 73,
       badge: 'جديد',
@@ -9651,7 +9652,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1999,
       category: 'سماعات',
       description: 'سماعة فولت برو X بعزل ضوضاء 48dB وبطارية تدوم 60 ساعة — الإصدار الجديد.',
-      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      imageUrl: 'https://images.pexels.com/photos/5269760/pexels-photo-5269760.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 842,
       badge: 'خصم 35%',
@@ -9668,7 +9669,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1199,
       category: 'سماعات',
       description: 'إيربودز فولت إير بلس لاسلكية بصوت نقي وعلبة شحن سريعة.',
-      imageUrl: U('photo-1590658268037-6bf12165a8df'),
+      imageUrl: 'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 517,
       badge: 'الأكثر مبيعاً',
@@ -9714,7 +9715,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1950,
       category: 'سنيكرز',
       description: 'سنيكرز أير بلس بنعل Air خفيف 240غ وراحة طوال اليوم — اختار لونك ومقاسك الفوري من 40 لـ 45 واطلب بضغطة والدفع عند الاستلام.',
-      imageUrl: U('photo-1603808033192-082d6919d3e1'),
+      imageUrl: 'https://images.pexels.com/photos/9652360/pexels-photo-9652360.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 328,
       badge: 'الأكثر مبيعاً',
@@ -9739,7 +9740,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1390,
       category: 'شواحن مغناطيسية',
       description: 'شاحن تيكو المغناطيسي 3 في 1 القابل للطي بقوة 25W — اشحن موبايلك وساعتك وسماعتك في مكان واحد بدون كابل واحد.',
-      imageUrl: U('photo-1498049794561-7780e7231661'),
+      imageUrl: 'https://images.pexels.com/photos/5208772/pexels-photo-5208772.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 1420,
       badge: 'خصم 35%',
@@ -9800,7 +9801,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1650,
       category: 'عود',
       description: 'عود ليلي — عود كمبودي معتّق مع زعفران إيراني وورد دمشقي، ثبات 16 ساعة وفوحان قوي.',
-      imageUrl: U('photo-1693960794723-09c5e02264e3'),
+      imageUrl: 'https://images.pexels.com/photos/35825543/pexels-photo-35825543.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 148,
       badge: 'الأكثر مبيعاً',
@@ -9874,7 +9875,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 3890,
       category: 'النجف المعلق',
       description: 'نجفة هالة المعلقة — حلقة نحاس مصقول يدوياً بإضاءة LED 36W ودرجة حرارة قابلة للتعديل.',
-      imageUrl: U('photo-1513506003901-1e6a229e2d15'),
+      imageUrl: 'https://images.pexels.com/photos/12642347/pexels-photo-12642347.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'الأكثر طلباً',
@@ -9897,7 +9898,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 4450,
       category: 'أباليك الحائط',
       description: 'مصباح شكون الجداري — عمود نحاسي عمودي بإضاءة دافئة، لمسة معمارية على أي حائط.',
-      imageUrl: U('photo-1600210492486-724fe5c67fb0'),
+      imageUrl: 'https://images.pexels.com/photos/15664927/pexels-photo-15664927.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 98,
       features: ['نحاس مصقول', 'إضاءة دافئة 2700K', 'تركيب جداري'],
@@ -9908,7 +9909,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1650,
       category: 'الأباجورات',
       description: 'أبليك نور — مصباح طاولة بقاعدة رخام وغطاء قماش، إضاءة دافئة هادئة لغرفة النوم أو المكتب.',
-      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      imageUrl: 'https://images.pexels.com/photos/8733371/pexels-photo-8733371.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 203,
       features: ['قاعدة رخام', 'غطاء قماش', 'إضاءة دافئة 2700K'],
@@ -10059,7 +10060,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 4200,
       category: 'قطع منزلية',
       description: 'كرسي لاونج نورديك مريح — قماش بوكليه ناعم، ركن قراءة كامل مع مصباحك الأرضي.',
-      imageUrl: U('photo-1586023492125-27b2c045efd7'),
+      imageUrl: 'https://images.pexels.com/photos/27076714/pexels-photo-27076714.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 76,
     },
@@ -10069,7 +10070,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'قطع منزلية',
       description: 'وحدة رفوف خشبية — رفوف مفتوحة لعرض الكتب والقطع المضيئة في الصالة.',
-      imageUrl: U('photo-1595428774223-ef52624120d2'),
+      imageUrl: 'https://images.pexels.com/photos/4503943/pexels-photo-4503943.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 102,
     },
@@ -10079,7 +10080,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 4650,
       category: 'قطع منزلية',
       description: 'منحوتة تجريدية — قطعة فنية محورية تضيء ركن الصالة بحضورها الهادئ.',
-      imageUrl: U('photo-1544967082-d9d25d867d66'),
+      imageUrl: 'https://images.pexels.com/photos/7120851/pexels-photo-7120851.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 41,
     },
@@ -10100,7 +10101,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1690,
       category: 'فوتوكروميك',
       description: 'مدار أرك — إطار أسود رفيع من التيتانيوم 13g بعدسات فوتوكروميك تتغير مع الشمس، مقاس 52□18-145.',
-      imageUrl: U('photo-1572635196237-14b3f281503f'),
+      imageUrl: 'https://images.pexels.com/photos/9203633/pexels-photo-9203633.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 212,
       badge: 'الأكثر طلباً',
@@ -10210,7 +10211,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2850,
       category: 'صوتيات ومكتب',
       description: 'مضخم صوت مكتبي DAC-1 — صوت 32-bit Hi-Res بهيكل ألمنيوم CNC، صوت استوديو على مكتبك.',
-      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      imageUrl: 'https://images.pexels.com/photos/5310539/pexels-photo-5310539.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 64,
       features: ['32-bit Hi-Res', 'ألمنيوم CNC', 'DAC مدمج'],
@@ -10223,7 +10224,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       description: 'كيبورد نواة K75 — هيكل ألمنيوم 6063 بسويتش خطّي هادئ ولاسلكي، 1,450g وبطارية 4000mAh وضمان سنتين.',
       // VERIFIED 2026-12-10: HEAD 200 + viewed — nawah-2 keyboard: white aluminum keyboard, viewed 2026-12-10, no logo.
       // (Batch 14 photo fix.)
-      imageUrl: U('photo-1587829741301-dc798b83add3'),
+      imageUrl: 'https://images.pexels.com/photos/6726744/pexels-photo-6726744.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 143,
       badge: 'الأكثر مبيعاً',
@@ -10246,7 +10247,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1150,
       category: 'إكسسوارات ألمنيوم',
       description: 'حامل لابتوب معماري M2 — ألمنيوم 4mm بزاوية قابلة للتعديل وتهوية مفتوحة تحت الجهاز.',
-      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      imageUrl: 'https://images.pexels.com/photos/7792780/pexels-photo-7792780.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 82,
       features: ['ألمنيوم 4mm', 'زاوية قابلة للتعديل', 'تهوية مفتوحة'],
@@ -10257,7 +10258,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1650,
       category: 'إكسسوارات ألمنيوم',
       description: 'مصباح مكتب خطي LED — إضاءة CRI 97 بديمر لاسلكي، ضوء نظيف للقراءة والعمل الطويل.',
-      imageUrl: U('photo-1507473885765-e6ed057f782c'),
+      imageUrl: 'https://images.pexels.com/photos/4612403/pexels-photo-4612403.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 119,
       features: ['CRI 97', 'ديمر لاسلكي', 'إضاءة خطية'],
@@ -10268,7 +10269,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 680,
       category: 'إكسسوارات ألمنيوم',
       description: 'ماوس باد صوف وجلد طبيعي — 90×40 سم بقاعدة مانعة للانزلاق، سطح دافئ للماوس والكيبورد.',
-      imageUrl: U('photo-1533090161767-e6ffed986c88'),
+      imageUrl: 'https://images.pexels.com/photos/11288110/pexels-photo-11288110.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 58,
       features: ['90×40 سم', 'مانع للانزلاق', 'صوف + جلد طبيعي'],
@@ -10279,7 +10280,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 490,
       category: 'شحن وطاقة',
       description: 'كابل مجدول USB-C Coiled — قدرة 100W بموصل Aviator معدني، ملفوف بأناقة ولا يتشابك أبداً.',
-      imageUrl: U('photo-1498049794561-7780e7231661'),
+      imageUrl: 'https://images.pexels.com/photos/216369/pexels-photo-216369.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 231,
       features: ['100W', 'موصل Aviator معدني', 'مجدول'],
@@ -10301,7 +10302,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1750,
       category: 'صوتيات ومكتب',
       description: 'مايك بودكاست احترافي — صوت نقي بلا ضوضاء خلفية، جاهز للتسجيل والمكالمات من أول توصيلة.',
-      imageUrl: U('photo-1590602847861-f357a9332bbc'),
+      imageUrl: 'https://images.pexels.com/photos/27616685/pexels-photo-27616685.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 66,
       features: ['صوت نقي', 'عزل ضوضاء', 'توصيل USB-C'],
@@ -10325,7 +10326,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1250,
       category: 'إكسسوارات ألمنيوم',
       description: 'رف مكتب خشبي — رفوف مفتوحة فوق المكتب لعرض الكتب والقطع، خشب دافئ بتشطيب نظيف.',
-      imageUrl: U('photo-1595428774223-ef52624120d2'),
+      imageUrl: 'https://images.pexels.com/photos/37808312/pexels-photo-37808312.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 73,
       features: ['خشب طبيعي', 'رفوف مفتوحة', 'تركيب سهل'],
@@ -10336,7 +10337,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1350,
       category: 'صوتيات ومكتب',
       description: 'سماعات أذن لاسلكية — صوت واضح وبطارية تدوم اليوم كاملاً، علبة شحن صغيرة في جيبك.',
-      imageUrl: U('photo-1572569511254-d8f925fe2cbb'),
+      imageUrl: 'https://images.pexels.com/photos/8457654/pexels-photo-8457654.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 158,
       features: ['بلوتوث', 'بطارية يوم كامل', 'علبة شحن'],
@@ -10382,7 +10383,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       description: 'ماوس بورت X2 لاسلكي — 58g، 4000Hz، حساس PAW3395، بطارية 70 ساعة. توازن مثالي بين السعر والأداء.',
       // VERIFIED 2026-12-10: HEAD 200 + viewed — correct product, no people, no brand logo.
       // (Replaced recalled id; see Batch 14 photo fix.)
-      imageUrl: U('photo-1527864550417-7fd91fc51a46'),
+      imageUrl: 'https://images.pexels.com/photos/14363329/pexels-photo-14363329.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 187,
       features: ['58g', '4000Hz', 'حساس PAW3395', 'بطارية 70 ساعة'],
@@ -10406,7 +10407,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2750,
       category: 'سماعات استوديو',
       description: 'سماعة بورت استوديو — صوت محيطي واضح مع مايك قابل للفصل وعزل ضوضاء، لجلسات اللعب الطويلة.',
-      imageUrl: U('photo-1585298723682-7115561c51b7'),
+      imageUrl: 'https://images.pexels.com/photos/210927/pexels-photo-210927.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 134,
       features: ['صوت محيطي', 'مايك قابل للفصل', 'عزل ضوضاء'],
@@ -10417,7 +10418,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1050,
       category: 'ماوس باد جلاس',
       description: 'ماوس باد بورت جلاس X-Glide — سطح زجاج مقوى بانزلاق فائق، 90×40 سم لمساحة لعب كاملة.',
-      imageUrl: U('photo-1498049794561-7780e7231661'),
+      imageUrl: 'https://images.pexels.com/photos/19197877/pexels-photo-19197877.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 89,
       features: ['زجاج مقوى', 'انزلاق فائق', '90×40 سم'],
@@ -10430,7 +10431,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       description: 'كيبورد بورت TKL — بدون لوحة أرقام لمساحة ماوس أوسع، سويتشات تكتايل وإضاءة RGB.',
       // VERIFIED 2026-12-10: HEAD 200 + viewed — port-6 TKL: white slim keyboard, viewed 2026-12-10, no logo.
       // (Batch 14 photo fix.)
-      imageUrl: U('photo-1587829741301-dc798b83add3'),
+      imageUrl: 'https://images.pexels.com/photos/19686530/pexels-photo-19686530.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 98,
       features: ['TKL', 'سويتشات تكتايل', 'RGB'],
@@ -10441,7 +10442,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1950,
       category: 'سماعات استوديو',
       description: 'سماعة بورت لاسلكية — بلوتوث ببطارية 40 ساعة وعزل ضوضاء، صوت قوي بلا أسلاك.',
-      imageUrl: U('photo-1590658268037-6bf12165a8df'),
+      imageUrl: 'https://images.pexels.com/photos/5269759/pexels-photo-5269759.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 145,
       features: ['بلوتوث', 'بطارية 40 ساعة', 'عزل ضوضاء'],
@@ -10452,7 +10453,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 4990,
       category: 'باقات السيت-أب',
       description: 'باقة سيت-أب بورت الكاملة — ماوس Z1 + كيبورد PRO + ماوس باد جلاس في باقة واحدة، وفّر 1,200 ج.م.',
-      imageUrl: U('photo-1496181133206-80ce9b88a853'),
+      imageUrl: 'https://images.pexels.com/photos/8353774/pexels-photo-8353774.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 67,
       badge: 'وفّر 1,200',
@@ -10477,7 +10478,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1490,
       category: 'هوديز',
       description: 'هودي مِتر أوفرسايز — فحمي: قطن 420 GSM بقصة أوفرسايز، موديل 182 سم يرتدي L. قطعة DROP 05 الأساسية.',
-      imageUrl: U('photo-1556821840-3a63f95609a7'),
+      imageUrl: 'https://images.pexels.com/photos/31510093/pexels-photo-31510093.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 240,
       badge: 'الأكثر مبيعاً',
@@ -10491,7 +10492,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 950,
       category: 'بناطيل',
       description: 'كارجو باجي — أسود: قصة باجي واسعة بجيوب كارجو، رفيق الهودي الأول في باقة الطقم.',
-      imageUrl: U('photo-1473966968600-fa801b869a1a'),
+      imageUrl: 'https://images.pexels.com/photos/10346849/pexels-photo-10346849.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 156,
       sizes: ['32'],
@@ -10503,7 +10504,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 550,
       category: 'تيشيرتات',
       description: 'تيشيرت بوكسي — قطن ثقيل بقصة بوكسي واسعة، أساس أي طقم ستريت وير.',
-      imageUrl: U('photo-1521572163474-6864f9cf17ab'),
+      imageUrl: 'https://images.pexels.com/photos/8217509/pexels-photo-8217509.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 189,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -10515,7 +10516,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'جواكت ستريت',
       description: 'جاكيت ستريت كاجوال — قصة مريحة وجيوب عملية، طبقة الشتاء الخفيفة فوق أي هودي.',
-      imageUrl: U('photo-1591047139829-d91aecb6caea'),
+      imageUrl: 'https://images.pexels.com/photos/3748221/pexels-photo-3748221.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 92,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -10527,7 +10528,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1190,
       category: 'هوديز',
       description: 'هودي مِتر أوفرسايز — رمادي: نفس قصة H01 بلون رمادي هادئ، قطن 420 GSM.',
-      imageUrl: U('photo-1564557287817-3785e38ec1f5'),
+      imageUrl: 'https://images.pexels.com/photos/10326922/pexels-photo-10326922.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 117,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -10539,7 +10540,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 850,
       category: 'بناطيل',
       description: 'بنطلون جوجر واسع — خصر مطاطي وساق مريحة، بديل الكارجو لأيام الراحة.',
-      imageUrl: U('photo-1584865288642-42078afe6942'),
+      imageUrl: 'https://images.pexels.com/photos/14188881/pexels-photo-14188881.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 83,
       sizes: ['S', 'M', 'L', 'XL'],
@@ -10565,7 +10566,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 480,
       category: 'نضارة وإشراقة',
       description: 'سيروم فيتامين C — تفتيح ونضارة لبشرة مشرقة، 30مل بتركيز فعّال يمتص بسرعة.',
-      imageUrl: U('photo-1556228720-195a672e8a03'),
+      imageUrl: 'https://images.pexels.com/photos/35902988/pexels-photo-35902988.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 203,
       features: ['فيتامين C', 'تفتيح ونضارة', '30مل'],
@@ -10610,7 +10611,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 390,
       category: 'ترطيب وحماية',
       description: 'واقي شمس شفاف — حماية SPF 50 بدون أثر أبيض، خفيف تحت المكياج.',
-      imageUrl: U('photo-1556228578-8c89e6adf883'),
+      imageUrl: 'https://images.pexels.com/photos/11217211/pexels-photo-11217211.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 142,
       features: ['شفاف', 'SPF 50', 'لا يترك أثر أبيض'],
@@ -10621,7 +10622,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 560,
       category: 'عناية ليلية',
       description: 'زيت ليلي مجدد — زيوت طبيعية تعمل أثناء النوم لتجديد البشرة وترميمها.',
-      imageUrl: U('photo-1598440947619-2c35fc9aa908'),
+      imageUrl: 'https://images.pexels.com/photos/7321507/pexels-photo-7321507.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 98,
       features: ['زيوت طبيعية', 'تجديد ليلي', '30مل'],
@@ -10655,7 +10656,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: 'ماتشا ياباني',
       description: 'ماتشا ياباني أصلي — درجة احتفالية من أوجي، يخفق بقوام كريمي ونكهة عشبية عميقة.',
-      imageUrl: U('photo-1564890369478-c89ca6d9cde9'),
+      imageUrl: 'https://images.pexels.com/photos/5946649/pexels-photo-5946649.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       features: ['ماتشا احتفالي', 'ياباني أصلي', '100جم'],
@@ -10678,7 +10679,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 280,
       category: 'قهوة مختصة',
       description: 'قهوة إثيوبي مختصة — يرجاشيف بتحميص متوسط، نكهات أزهار وبرغموت وحمضية مشرقة.',
-      imageUrl: U('photo-1495474472287-4d71bcdd2085'),
+      imageUrl: 'https://images.pexels.com/photos/25547393/pexels-photo-25547393.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       features: ['إثيوبي مختص', 'تحميص متوسط', '500جم'],
@@ -10689,7 +10690,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 240,
       category: 'سناكس',
       description: 'شوكولاتة داكنة بالملح — 70% كاكاو مع ملح البحر، رفيق الإسبريسو الأول.',
-      imageUrl: U('photo-1606313564200-e75d5e30476c'),
+      imageUrl: 'https://images.pexels.com/photos/8817794/pexels-photo-8817794.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 143,
       features: ['شوكولاتة داكنة', 'ملح البحر', '70% كاكاو'],
@@ -10772,7 +10773,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 560,
       category: 'روتين المساء',
       description: 'كريم ليلي ريتينول وسيراميد — تجديد ليلي بالريتينول مع سيراميد لإصلاح حاجز البشرة، 50مل.',
-      imageUrl: U('photo-1599305090598-fe179d501227'),
+      imageUrl: 'https://images.pexels.com/photos/6690234/pexels-photo-6690234.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 221,
       features: ['ريتينول', 'سيراميد', '50مل'],
@@ -10905,7 +10906,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2250,
       category: 'عبايات كريب',
       description: 'عباية سُديم — كريب ياباني فاخر — كريب ياباني 100% بقصّة انسيابية وطول 142 سم، زمردي ليلي.',
-      imageUrl: U('photo-1707324073420-35e8a1e5439e'),
+      imageUrl: 'https://images.pexels.com/photos/30997365/pexels-photo-30997365.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 187,
       badge: 'الأكثر طلباً',
@@ -10986,7 +10987,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1890,
       category: 'سماعات',
       description: 'سماعة كروما برو ANC — إلغاء ضوضاء نشط مع بطارية 40 ساعة وبلوتوث 5.3، صوت نقي يليق بالجيل الجديد.',
-      imageUrl: U('photo-1505740420928-5e560c06d30e'),
+      imageUrl: 'https://images.pexels.com/photos/30563921/pexels-photo-30563921.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 312,
       badge: 'الأكثر طلباً',
@@ -10998,7 +10999,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2190,
       category: 'ساعات ذكية',
       description: 'ساعة كروما ألترا AMOLED — شاشة AMOLED ساطعة مع تتبع رياضي ومقاومة للماء.',
-      imageUrl: U('photo-1546868871-7041f2a55e12'),
+      imageUrl: 'https://images.pexels.com/photos/190819/pexels-photo-190819.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 245,
       features: ['شاشة AMOLED', 'تتبع رياضي', 'مقاومة للماء'],
@@ -11009,7 +11010,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 990,
       category: 'سماعات',
       description: 'سماعة كروما لايت — صوت نقي بتصميم خفيف، بطارية 24 ساعة بسعر يليق بكل يوم.',
-      imageUrl: U('photo-1590658268037-6bf12165a8df'),
+      imageUrl: 'https://images.pexels.com/photos/1980190/pexels-photo-1980190.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 198,
       features: ['صوت نقي', 'خفيفة الوزن', 'بطارية 24 ساعة'],
@@ -11066,7 +11067,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 8200,
       category: 'الليفنج',
       description: 'طاولة ترافرتين منحوتة — LUNA — رخام ترافرتين مصري طبيعي، قطر 110 سم وارتفاع 38 سم، قطعة فنية لليفنج.',
-      imageUrl: U('photo-1600210492486-724fe5c67fb0'),
+      imageUrl: 'https://images.pexels.com/photos/8113038/pexels-photo-8113038.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 87,
       badge: 'الأكثر طلباً',
@@ -11078,7 +11079,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 9500,
       category: 'الليفنج',
       description: 'كنبة بوكلية 3 مقاعد — قماش بوكليه ناعم على هيكل خشب زان، راحة وأناقة لليفنج.',
-      imageUrl: U('photo-1616486338812-3dadae4b4ace'),
+      imageUrl: 'https://images.pexels.com/photos/6969834/pexels-photo-6969834.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 64,
       features: ['قماش بوكليه', '3 مقاعد', 'هيكل خشب زان'],
@@ -11100,7 +11101,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1850,
       category: 'السجاد والإضاءة',
       description: 'مصباح طاولة رخام مودرن — قاعدة رخام بإضاءة دافئة 2700K ومفتاح لمس.',
-      imageUrl: U('photo-1625479968313-7ed87d36e11d'),
+      imageUrl: 'https://images.pexels.com/photos/7538106/pexels-photo-7538106.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 92,
       features: ['قاعدة رخام', 'إضاءة دافئة 2700K', 'مفتاح لمس'],
@@ -11111,7 +11112,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 12500,
       category: 'السفرة',
       description: 'طاولة سفرة خشبية 6 مقاعد — خشب بلوط بتشطيب طبيعي، تجمع العائلة حولها كل يوم.',
-      imageUrl: U('photo-1617806118233-18e1de247200'),
+      imageUrl: 'https://images.pexels.com/photos/8113036/pexels-photo-8113036.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 41,
       features: ['خشب بلوط', '6 مقاعد', 'تشطيب طبيعي'],
@@ -11164,7 +11165,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 1550,
       category: 'بوكس المرحلة',
       description: 'بوكس مرحلة 1–3 سنوات (4 قطع) — ألعاب خشبية تنمّي الحركة والتنسيق، ألوان غير سامة EN71.',
-      imageUrl: U('photo-1728462503019-5d933fb98148'),
+      imageUrl: 'https://images.pexels.com/photos/30981355/pexels-photo-30981355.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'الأكثر طلباً',
@@ -11201,7 +11202,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 320,
       category: '1–3 سنوات',
       description: 'قطار خشبي تعليمي — قطار متحرك من خشب الزان ينمّي الحركة والخيال.',
-      imageUrl: U('photo-1596461404969-9ae70f2830c1'),
+      imageUrl: 'https://images.pexels.com/photos/9872966/pexels-photo-9872966.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       features: ['خشب زان', 'قطار متحرك', 'ينمّي الحركة'],
@@ -11223,7 +11224,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 220,
       category: '3–5 سنوات',
       description: 'طقم ألوان وفرش رسم — 12 لوناً مع فرش آمنة تنمّي الإبداع والتعبير.',
-      imageUrl: U('photo-1513364776144-60967b0f800f'),
+      imageUrl: 'https://images.pexels.com/photos/12891262/pexels-photo-12891262.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 128,
       features: ['12 لوناً', 'فرش آمنة', 'ينمّي الإبداع'],
@@ -11278,7 +11279,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 250,
       category: '0–6 شهور',
       description: 'ألعاب روبوت وسيارات ملونة — ألوان زاهية وحركة ممتعة لصغار السن.',
-      imageUrl: U('photo-1558060370-d644479cb6f7'),
+      imageUrl: 'https://images.pexels.com/photos/8294795/pexels-photo-8294795.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.6,
       reviewsCount: 94,
       features: ['ألوان زاهية', 'حركة ممتعة', 'آمنة للرضع'],
@@ -11324,7 +11325,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1490,
       category: 'تضخيم عضلي',
       description: 'واي بروتين أيزوليت — شوكولاتة — 28g بروتين صافي بـ 0g سكر، لبناء عضلي نظيف.',
-      imageUrl: U('photo-1693996045899-7cf0ac0229c7'),
+      imageUrl: 'https://images.pexels.com/photos/4113294/pexels-photo-4113294.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 412,
       badge: 'الأكثر طلباً',
@@ -11347,7 +11348,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 540,
       category: 'تنشيف وحرق',
       description: 'إل-كارنيتين سائل 3000mg — حرق دهون بسائل سريع الامتصاص قبل التمرين.',
-      imageUrl: U('photo-1781344116880-029945a42b75'),
+      imageUrl: 'https://images.pexels.com/photos/13779116/pexels-photo-13779116.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 167,
       features: ['3000mg', 'حرق دهون', 'سائل سريع الامتصاص'],
@@ -11403,7 +11404,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 420,
       category: 'تمرين منزلي',
       description: 'فوم رولر ومساج جان — استشفاء عضلي بفوم عالي الكثافة مع مساج جان للعضلات المشدودة.',
-      imageUrl: U('photo-1738524108491-9a0db4067897'),
+      imageUrl: 'https://images.pexels.com/photos/8933589/pexels-photo-8933589.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 112,
       features: ['استشفاء عضلي', 'فوم عالي الكثافة', 'مساج جان'],
@@ -11430,7 +11431,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 3250,
       category: 'ساعات',
       description: 'ساعة مِحور التيتانيوم الكرونو — هيكل تيتانيوم خفيف بكرونوغراف 3 عدّادات وزجاج سافير ومقاومة ماء 10 ATM، مع حزام جلد طبيعي.',
-      imageUrl: U('photo-1612817159949-195b6eb9e31a'),
+      imageUrl: 'https://images.pexels.com/photos/19810831/pexels-photo-19810831.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 412,
       badge: 'قطعة اليوم',
@@ -11453,7 +11454,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1890,
       category: 'صوتيات',
       description: 'سماعات مِحور اللاسلكية بعزل الضوضاء — بلوتوث 5.3 مع ANC وبطارية 30 ساعة مع علبة الشحن ومقاومة عرق IPX5.',
-      imageUrl: U('photo-1606220945770-b5b6c2c55bf1'),
+      imageUrl: 'https://images.pexels.com/photos/7054718/pexels-photo-7054718.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 358,
       features: ['بلوتوث 5.3', 'عزل ضوضاء ANC', 'بطارية 30 ساعة'],
@@ -11498,7 +11499,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 890,
       category: 'إكسسوارات يومية',
       description: 'نظارة شمس بعدسات مستقطبة — عدسات UV400 بإطار معدني ذهبي خفيف، مع جراب صلب ومنديل تنظيف.',
-      imageUrl: U('photo-1511499767150-a48a237f0083'),
+      imageUrl: 'https://images.pexels.com/photos/29538709/pexels-photo-29538709.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 143,
       features: ['عدسات مستقطبة UV400', 'إطار معدني', 'جراب صلب'],
@@ -11509,7 +11510,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 750,
       category: 'شواحن ومكتب',
       description: 'ماوس لاسلكي صامت للشغل الطويل — اتصال 2.4GHz بأزرار صامتة وبطارية تدوم 12 شهر وتصميم مريح لليد.',
-      imageUrl: U('photo-1527864550417-7fd91fc51a46'),
+      imageUrl: 'https://images.pexels.com/photos/20510000/pexels-photo-20510000.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 198,
       features: ['لاسلكي 2.4GHz', 'أزرار صامتة', 'بطارية 12 شهر'],
@@ -11607,7 +11608,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'جواكت',
       description: 'جاكيت جلد بايكر — أسود: جلد طبيعي بسحاب مائل وجيوب بسحاب وبطانة قطن مبطنة — قصّة ضيقة على الجسم.',
       // VERIFIED 2026-12-10: HEAD 200 + viewed — young man in a black leather biker jacket, brick building, no brand.
-      imageUrl: U('photo-1520975954732-35dd22299614'),
+      imageUrl: 'https://images.pexels.com/photos/33374213/pexels-photo-33374213.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       features: ['جلد طبيعي', 'سحاب مائل', 'بطانة قطن مبطنة'],
@@ -11658,7 +11659,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       originalPrice: 3400,
       category: 'جاكيتات جلد',
       description: 'جاكيت جلد NOIR 04 — جلد طبيعي بتصميم راكب الدراجة، بطانة مبطنة وسحّاب معدني، القطعة الأيقونية في أرشيف كادر.',
-      imageUrl: U('photo-1520975954732-35dd22299614'),
+      imageUrl: 'https://images.pexels.com/photos/6418468/pexels-photo-6418468.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 412,
       badge: 'الأكثر طلباً',
@@ -11682,7 +11683,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'جاكيتات جلد',
       description: 'تيشيرت ثقيل أسود — قطن 240جم بطبعة جرافيك وقصة مريحة، قطعة طقم NOIR 04.',
-      imageUrl: U('photo-1503341504253-dff4815485f1'),
+      imageUrl: 'https://images.pexels.com/photos/8499275/pexels-photo-8499275.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 289,
       features: ['قطن ثقيل 240جم', 'طبعة جرافيك', 'قصة مريحة'],
@@ -11704,7 +11705,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2450,
       category: 'تريكو وشتوي',
       description: 'معطف كاميل صوف — صوف مخلوط بطول متوسط وجيوب مخفية، دفء أنيق لفصل الشتاء.',
-      imageUrl: U('photo-1552374196-1ab2a1c593e8'),
+      imageUrl: 'https://images.pexels.com/photos/6207062/pexels-photo-6207062.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 198,
       features: ['صوف مخلوط', 'طول متوسط', 'جيوب مخفية'],
@@ -11715,7 +11716,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 980,
       category: 'تريكو وشتوي',
       description: 'تريكو بياقة عالية — قطن ناعم بملمس دافئ، أساسي شتوي تحت أي جاكيت.',
-      imageUrl: U('photo-1521119989659-a83eee488004'),
+      imageUrl: 'https://images.pexels.com/photos/20775156/pexels-photo-20775156.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       features: ['تريكو قطن', 'ياقة عالية', 'ملمس ناعم'],
@@ -11737,7 +11738,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1350,
       category: 'جاكيتات جلد',
       description: 'جاكيت بومبر أسود — نايلون خفيف بأساور مطاطية، مع بنطلون تشينو وحذاء أبيض لإطلالة شارع كاملة.',
-      imageUrl: U('photo-1488161628813-04466f872be2'),
+      imageUrl: 'https://images.pexels.com/photos/3451391/pexels-photo-3451391.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 231,
       features: ['بومبر نايلون', 'أساور مطاطية', 'خفيف'],
@@ -11759,7 +11760,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 590,
       category: 'إكسسوارات',
       description: 'محفظة جلد طبيعي — 8 خانات بطاقات بخياطة يدوية، تتحسن مع الاستخدام.',
-      imageUrl: U('photo-1627123424574-724758594e93'),
+      imageUrl: 'https://images.pexels.com/photos/12442671/pexels-photo-12442671.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 205,
       features: ['جلد طبيعي', '8 خانات بطاقات', 'خياطة يدوية'],
@@ -11773,7 +11774,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'كابينة 55 سم',
       description: 'كابينة ألمنيوم 55 سم — فضي سائل — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
       // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — real silver grooved aluminum hardshell cabin case (Wikimedia Commons, Rimowa Topas series). Small logo plate NOT readable at 4x zoom. NOTE: it IS a Rimowa Topas by design — true per-finish photos still need client shots.
-      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg',
+      imageUrl: 'https://images.pexels.com/photos/35711824/pexels-photo-35711824.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 512,
       badge: 'الأكثر طلباً',
@@ -11786,7 +11787,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'كابينة 55 سم',
       description: 'كابينة ألمنيوم 55 سم — أسود مدخّن — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
       // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same silver aluminum hardshell case lying down, telescopic handle + TSA locks (Wikimedia Commons, Rimowa Topas series). WRONG-COLOR compromise: the photo shows a SILVER case, not black — real suitcase beats the plane-landing stand-in, but a true black-finish photo still needs a client shot.
-      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg',
+      imageUrl: 'https://images.pexels.com/photos/35711820/pexels-photo-35711820.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 438,
       features: ['ألمنيوم 6061', '55 سم', 'قفل TSA'],
@@ -11798,7 +11799,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'كابينة 55 سم',
       description: 'كابينة ألمنيوم 55 سم — تيتانيوم — هيكل ألمنيوم-مغنيسيوم 6061 أنودايزد، قفلان TSA، عجلات 360° صامتة، 38 لتر.',
       // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same silver aluminum hardshell case, back view, NO logo visible at all (Wikimedia Commons, Rimowa Topas series). Same-case-different-angle compromise: titanium is darker grey — true titanium photo still needs a client shot.
-      imageUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg',
+      imageUrl: 'https://images.pexels.com/photos/10259772/pexels-photo-10259772.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 391,
       features: ['ألمنيوم 6061', '55 سم', 'قفل TSA'],
@@ -11809,7 +11810,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'إكسسوارات سفر',
       description: 'شنطة ظهر ذكية للسفر — كحلي — جيب لابتوب مبطن وجيب أمامي بسوستة وحزام علوي، رفيق الكابينة في الرحلات القصيرة.',
-      imageUrl: U('photo-1553062407-98eeb64c6a62'),
+      imageUrl: 'https://images.pexels.com/photos/1545998/pexels-photo-1545998.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 204,
       features: ['قماش متين', 'جيب أمامي', 'خفيفة'],
@@ -11863,7 +11864,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'ساعات ذكية',
       description: 'ساعة فارق ألترا برو — بطارية 14 يوم، سطوع 2000 شمعة، مقاومة ماء 10 ATM، شاشة 2.0 بوصة AMOLED، شحن كامل في 45 دقيقة، ضمان سنتين.',
       // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — black smartwatch on white bg with SIMPLE analog-hands face (fiery wallpaper), no app grid, no logo. NOTE: case shape + digital crown still read as an Apple Watch to a trained eye; also in POOL_ELECTRONICS + 3 other templates' explicit products (dedupe by imageUrl keeps 20/20 distinct).
-      imageUrl: U('photo-1546868871-7041f2a55e12'),
+      imageUrl: 'https://images.pexels.com/photos/9978915/pexels-photo-9978915.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 512,
       badge: 'الفائز 3 — 1',
@@ -11887,7 +11888,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 300,
       category: 'شواحن وإكسسوارات',
       description: 'سوار سيليكون رياضي — أبيض — سيليكون طبي مريح، مقاس موحد، متوافق مع ساعة فارق ألترا برو ولايت 2.',
-      imageUrl: U('photo-1523275335684-37898b6baf30'),
+      imageUrl: 'https://images.pexels.com/photos/11700618/pexels-photo-11700618.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 189,
       features: ['سيليكون طبي', 'مقاس موحد', 'متوافق مع ألترا برو ولايت 2'],
@@ -11933,7 +11934,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       category: 'شواحن وإكسسوارات',
       description: 'قاعدة شحن مغناطيسية — ألمنيوم — تثبيت مغناطيسي للساعة أثناء الشحن، قاعدة ألمنيوم ثابتة على المكتب، متوافقة مع ألترا برو ولايت 2.',
       // PHOTO RESCUE 2026-12-10: HEAD 200 + viewed — same photo as mihwar-5, TOP-CROPPED (h=690, crop=top) so the iPhone Pro corner + AirPod at the bottom are out of frame; puck fully visible, no Apple devices.
-      imageUrl: 'https://images.unsplash.com/photo-1615526675159-e248c3021d3f?w=600&h=690&fit=crop&crop=top&auto=format&q=80',
+      imageUrl: 'https://images.pexels.com/photos/7742584/pexels-photo-7742584.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 147,
       features: ['شحن مغناطيسي', 'قاعدة ألمنيوم', 'متوافقة مع ألترا برو ولايت 2'],
@@ -11963,7 +11964,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 2450,
       category: 'إضاءة',
       description: 'مصباح طاولة LUNA 01 — رخام وبرونز — ضوء دافئ معماري بقاعدة رخامية ولمسة برونزية، قطعة افتتاح تشكيلة رِواق.',
-      imageUrl: U('photo-1625479968313-7ed87d36e11d'),
+      imageUrl: 'https://images.pexels.com/photos/14188049/pexels-photo-14188049.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'قطعة الافتتاح',
@@ -11975,7 +11976,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1150,
       category: 'إضاءة',
       description: 'نجفة معلقة قبة بيضاء — معدن مطفي بإضاءة مركزة ناعمة، مثالية فوق طاولة السفرة أو ركن القراءة.',
-      imageUrl: U('photo-1513506003901-1e6a229e2d15'),
+      imageUrl: 'https://images.pexels.com/photos/20015961/pexels-photo-20015961.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 167,
       features: ['قبة معدنية', 'إضاءة مركزة', 'تعليق قابل للتعديل'],
@@ -11986,7 +11987,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 3850,
       category: 'إضاءة',
       description: 'مصباح أرضي قوس كروم — ذراع منحنية بقبة معدنية مصقولة تتدلى فوق الكنبة أو طاولة الطعام بإضاءة مسرحية.',
-      imageUrl: U('photo-1519710164239-da123dc03ef4'),
+      imageUrl: 'https://images.pexels.com/photos/13928892/pexels-photo-13928892.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 143,
       features: ['ذراع قوسية', 'قبة كروم', 'قاعدة ثابتة'],
@@ -11997,7 +11998,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 1450,
       category: 'إضاءة',
       description: 'مصباح طاولة خشبي ثلاثي الأرجل — قاعدة خشب طبيعي وغطاء قماشي يمنح ضوءاً دافئاً هادئاً لغرف النوم والمكاتب.',
-      imageUrl: U('photo-1517991104123-1d56a6e81ed9'),
+      imageUrl: 'https://images.pexels.com/photos/17880567/pexels-photo-17880567.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.7,
       reviewsCount: 98,
       features: ['خشب طبيعي', 'غطاء قماشي', 'ضوء دافئ'],
@@ -12008,7 +12009,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 650,
       category: 'سيراميك',
       description: 'طقم أكواب سيراميك مرقّط — 5 قطع — طين حجري بلون رملي مرقّط وقاعدة طينية دافئة، صناعة يدوية.',
-      imageUrl: U('photo-1610701596007-11502861dcfa'),
+      imageUrl: 'https://images.pexels.com/photos/4107342/pexels-photo-4107342.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 176,
       features: ['طين حجري', 'صناعة يدوية', '5 قطع'],
@@ -12019,7 +12020,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 890,
       category: 'سيراميك',
       description: 'طقم أطباق وسلطانيات سيراميك — أزرق رمادي وأسود مطفي على خشب، أطباق مسطحة وسلطانيات عميقة لتقديم يومي أنيق.',
-      imageUrl: U('photo-1578749556568-bc2c40e68b61'),
+      imageUrl: 'https://images.pexels.com/photos/6611407/pexels-photo-6611407.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.8,
       reviewsCount: 154,
       features: ['أزرق رمادي', 'تشطيب مطفي', 'آمن لغسالة الأطباق'],
@@ -12041,7 +12042,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 4200,
       category: 'منسوجات',
       description: 'سجادة كليم منسوجة يدوياً — نقوش هندسية بأحمر ترابي وبيج على أرضية خشبية، نسج مسطح متين بخيوط طبيعية.',
-      imageUrl: U('photo-1603913996638-c01100417b4a'),
+      imageUrl: 'https://images.pexels.com/photos/8457673/pexels-photo-8457673.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 187,
       features: ['نسج يدوي', 'خيوط طبيعية', 'نقوش هندسية'],
@@ -12128,7 +12129,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       price: 18900,
       category: 'ماكينات الإسبريسو',
       description: 'ماكينة إسبريسو SARH M1 — أخضر ملكي — مونو ليث فاخر بضغط 9 بار PID وغلايتين مزدوجتين وضمان 5 سنوات.',
-      imageUrl: U('photo-1792332778521-b505227c36bc'),
+      imageUrl: 'https://images.pexels.com/photos/8936893/pexels-photo-8936893.jpeg?auto=compress&cs=tinysrgb&w=800', // Module 8 unique photo (verified 2026-12-12)
       rating: 4.9,
       reviewsCount: 214,
       badge: 'الأكثر طلباً',
@@ -12803,57 +12804,55 @@ export const buildFallbackProducts = (meta: StudioTemplateMeta): CustomProduct[]
 ];
 
 // #8 (2026-12-06): every template resolves to 20 real products with 20
-// distinct real images. Explicit products come first (deduped by image —
-// the 3-item fallback shares one preview image, so it collapses to 1),
-// topped up from the template's niche pool in productPools.ts (verified
-// Unsplash IDs, no women's images). Templates with only the fallback get
-// 1 fallback + 19 pool items. All 20 pools hold 20 entries, so every
-// template resolves to the full 20. Built here (after
-// TEMPLATE_NICHES_MAP + buildFallbackProducts, before
-// buildInitialStoreConfig) so the map lands in the Studio draft, orders,
-// approval and the live store with no renderer changes.
-// Phase 5 Module 5A (2026-12-11) — SKETCH-ONLY brand-photo replacements.
-// POOL_DIGITAL is SHARED (sketch-order + cryonix-saas both draw from it),
-// so the pool entries are NOT edited: only Sketch's resolved products get
-// their imageUrl swapped here, in DEFAULT_PRODUCTS_MAP. Names, prices,
-// order and ids are unchanged — image only.
-//   ChatGPT Plus (420): OpenAI-logo phone photo-1676299081847 → clean
-//     code-on-laptop workspace photo-1517694712202 (HEAD 200 + viewed
-//     first-hand 2026-12-11: laptop, code, plant, mug — no people, no
-//     brand, no logo).
-//   Streaming (900): NETFLIX-logo TV photo-1522869635100 → empty red
-//     cinema seats photo-1489599849927 (HEAD 200 + viewed first-hand
-//     2026-12-11: empty auditorium — no people, no brand, no logo).
-// Rejected in the same round (viewed): photo-1574375927938 (TV with a
-// NETFLIX logo), photo-1593359677879 / photo-1593784991095 (app grids
-// with NETFLIX tiles), photo-1467232004584 (Apple logo on the iMac),
-// photo-1555066931 (legible 'MacBook Pro' bezel text),
-// photo-1600880292203 (people incl. a woman), photo-1504384308090
-// (crowded office). Cryonix keeps the original pool images.
-const SKETCH_BRAND_PHOTO_REPLACEMENTS: Record<string, string> = {
-  [U('photo-1676299081847-824916de030a')]: U('photo-1517694712202-14dd9538aa97'),
-  [U('photo-1522869635100-9f4c5e86aa37')]: U('photo-1489599849927-2ee91cede3ba'),
-};
+// distinct real images. Explicit products come first (deduped by
+// canonical photo identity), topped up from the template's niche pool
+// in productPools.ts.
+//
+// Module 8 unique image registry (2026-12-12): GLOBAL UNIQUENESS — no
+// hero or product photo appears in more than one template. Each niche
+// pool is sized to the niche's total top-up demand and every template
+// receives the next deterministic, non-overlapping slice (cumulative
+// per-niche offsets in STUDIO_TEMPLATES order, computed below from the
+// deduped explicit count — the exact need productsForTemplate fills).
+// Templates without explicit products now take a full 20-product pool
+// slice instead of the old fallback (whose single hero photo repeated
+// as a product); buildFallbackProducts remains only as a defensive
+// fallback for unknown template ids. All replacement/pool photos were
+// HEAD/GET-checked AND viewed 2026-12-12 (no women, no brand logos);
+// scripts/verify-unique-images.ts audits the whole catalog and prints
+// "0 cross-template duplicate URLs" when the contract holds. The old
+// SKETCH_BRAND_PHOTO_REPLACEMENTS swap is gone: Sketch's pool slice and
+// Cryonix's explicit products now carry their own verified photos.
+const poolSliceOffsets = new Map<TemplateId, number>();
+{
+  const nextOffsetByNiche = new Map<string, number>();
+  for (const meta of STUDIO_TEMPLATES) {
+    const niche = storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id);
+    const seen = new Set<string>();
+    let explicitCount = 0;
+    for (const p of RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? []) {
+      if (!p?.imageUrl) continue;
+      const key = canonicalPhotoKey(p.imageUrl);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      explicitCount++;
+    }
+    const offset = nextOffsetByNiche.get(niche) ?? 0;
+    poolSliceOffsets.set(meta.id, offset);
+    nextOffsetByNiche.set(niche, offset + Math.max(0, 20 - explicitCount));
+  }
+}
 
 export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = Object.fromEntries(
-  STUDIO_TEMPLATES.map((meta) => {
-    const prods = productsForTemplate(
+  STUDIO_TEMPLATES.map((meta) => [
+    meta.id,
+    productsForTemplate(
       meta.id,
       storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id),
-      RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta),
-    );
-    if (meta.id === 'sketch-order') {
-      return [
-        meta.id,
-        prods.map((p) =>
-          SKETCH_BRAND_PHOTO_REPLACEMENTS[p.imageUrl]
-            ? { ...p, imageUrl: SKETCH_BRAND_PHOTO_REPLACEMENTS[p.imageUrl] }
-            : p,
-        ),
-      ] as [TemplateId, CustomProduct[]];
-    }
-    return [meta.id, prods] as [TemplateId, CustomProduct[]];
-  }),
+      RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? [],
+      poolSliceOffsets.get(meta.id) ?? 0,
+    ),
+  ]),
 ) as Partial<Record<TemplateId, CustomProduct[]>>;
 
 export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: CustomStoreConfig | null): CustomStoreConfig => {
@@ -12880,6 +12879,10 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     niche: storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),
     templateId: meta.id,
     layoutPreset: storeLayoutFor(tmplId),
+    // Motion effects (Module 2): new stores start on the balanced set
+    // (متوازن, 6 effects); the Studio accordion rewrites this list and it
+    // travels draft -> order -> approval -> live store in store_config.
+    motionEffects: [...BALANCED_MOTION_EFFECTS],
     accentColor: meta.accentColor,
     customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `https://sketchorder.vercel.app/#/store/${tmplId}`,
     currency: 'ج.م',

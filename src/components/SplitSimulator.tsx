@@ -3,6 +3,7 @@ import { ShoppingCart, Check } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playPencilScratch, playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
+import { SketchButton } from './ui/SketchButton';
 
 export const SplitSimulator: React.FC = () => {
   const { t } = useLanguage();
@@ -49,30 +50,24 @@ export const SplitSimulator: React.FC = () => {
 
  {/* Quick Preset Buttons */}
  <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
- <button
+ <SketchButton
+ size="sm"
+ variant={sliderPos < 25 ? 'primary' : 'secondary'}
+ aria-pressed={sliderPos < 25}
  onClick={() => setPreset(15)}
- className={`px-3 py-1.5 text-xs font-black border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill transition-all ${
- sliderPos < 25
- ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-slate-950'
- : 'bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
- }`}
- >{t('simulator.008')}</button>
- <button
+ >{t('simulator.008')}</SketchButton>
+ <SketchButton
+ size="sm"
+ variant={sliderPos >= 25 && sliderPos <= 75 ? 'primary' : 'secondary'}
+ aria-pressed={sliderPos >= 25 && sliderPos <= 75}
  onClick={() => setPreset(50)}
- className={`px-3 py-1.5 text-xs font-black border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill transition-all ${
- sliderPos >= 25 && sliderPos <= 75
- ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-slate-950'
- : 'bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
- }`}
- >{t('simulator.009')}</button>
- <button
+ >{t('simulator.009')}</SketchButton>
+ <SketchButton
+ size="sm"
+ variant={sliderPos > 75 ? 'primary' : 'secondary'}
+ aria-pressed={sliderPos > 75}
  onClick={() => setPreset(85)}
- className={`px-3 py-1.5 text-xs font-black border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill transition-all ${
- sliderPos > 75
- ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-slate-950'
- : 'bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
- }`}
- >{t('simulator.010')}</button>
+ >{t('simulator.010')}</SketchButton>
  </div>
  </div>
 

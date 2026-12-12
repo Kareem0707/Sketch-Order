@@ -4,6 +4,7 @@ import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick } from '../utils/soundEffects';
 import logoImg from '../assets/sketch-order-logo.png';
 import { useLanguage } from '../i18n';
+import { SketchButton } from './ui/SketchButton';
 
 interface FooterProps {
   onOpenOrderModal: () => void;
@@ -76,16 +77,18 @@ export const Footer: React.FC<FooterProps> = ({
                 <a href="#store-playground" className="hover:underline">{t('footer.010')}</a>
               </li>
               <li>
-                <button
+                <SketchButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     playClick();
                     onOpenStudio();
                   }}
-                  className="hover:underline text-right font-black flex items-center gap-1.5 mt-1 text-[#D9722B] dark:text-[#E88B4D]"
+                  className="mt-2"
                 >
-                  <Hammer className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+                  <Hammer className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />
                   <span>{t('footer.011')}</span>
-                </button>
+                </SketchButton>
               </li>
             </ul>
           </div>
@@ -105,14 +108,15 @@ export const Footer: React.FC<FooterProps> = ({
             <a href="#/privacy" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{t('footer.012')}</a>
           </div>
 
-          <button
+          <SketchButton
+            variant="secondary"
+            size="sm"
             onClick={scrollToTop}
-            className="flex items-center gap-1.5 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#262626] transition-all font-mono"
             title={t('footer.001')}
           >
             <span>{t('footer.013')}</span>
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
+            <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+          </SketchButton>
         </div>
 
       </div>

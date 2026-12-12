@@ -69,6 +69,8 @@ import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
+import { HorizontalCategoryScroller } from './HorizontalCategoryScroller';
+import { SketchButton } from './ui/SketchButton';
 
 interface TemplatesShowcasePageProps {
   onBackToHome: () => void;
@@ -445,16 +447,18 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           </button>
 
           {/* Direct buy CTA (desktop). */}
-          <button
+          <SketchButton
+            variant="accent"
+            size="sm"
             onClick={() => {
               playClick();
               onBuyTemplate('kaira-fashion');
             }}
-            className="fx-btn hidden items-center gap-1.5 rounded-full bg-[#F97316] px-4 py-2.5 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C] active:scale-95 md:flex"
+            className="hidden md:inline-flex"
           >
-            <Rocket className="h-4 w-4" />
+            <Rocket className="h-4 w-4 shrink-0" />
             <span>{t('showcase.008')}</span>
-          </button>
+          </SketchButton>
         </div>
       </header>
 
@@ -497,7 +501,13 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           <div className="hidden max-w-md lg:block">{searchInput(false, 'gallery-search-desktop')}</div>
 
           {/* Swipeable pills row: favorites chip + sliding-pill categories. */}
-          <div className="no-scrollbar mt-4 -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <HorizontalCategoryScroller
+            isDarkMode={isDarkMode}
+            prevLabel={t('gallery.categoriesPrev')}
+            nextLabel={t('gallery.categoriesNext')}
+            className="mt-4 -mx-4 sm:mx-0"
+          >
+            <div className="flex w-max items-center gap-2 px-3 sm:px-0">
             {/* Item 8 — favorites filter chip (the heart is the section's
                 logo). Same on/off treatment as the category pills; the
                 count is the live number of liked templates. */}
@@ -545,7 +555,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 );
               })}
             </SlidingPillRow>
-          </div>
+            </div>
+          </HorizontalCategoryScroller>
         </section>
 
         {/* ======================================================== */}
@@ -568,12 +579,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
                   {t('favorites.002')}
                 </p>
-                <button
-                  onClick={clearAllFilters}
-                  className="fx-btn mt-5 rounded-full bg-[#F97316] px-5 py-2.5 text-xs font-black text-white transition-colors hover:bg-[#EA580C] active:scale-95"
-                >
+                <SketchButton variant="accent" size="md" onClick={clearAllFilters} className="mt-5">
                   {t('categories.all', { count: STUDIO_TEMPLATES.length })}
-                </button>
+                </SketchButton>
               </div>
             ) : (
               /* A search/category combination with no matches used to
@@ -594,12 +602,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
                   {t('gallery.noResults')}
                 </p>
-                <button
-                  onClick={clearAllFilters}
-                  className="fx-btn mt-5 rounded-full bg-[#F97316] px-5 py-2.5 text-xs font-black text-white transition-colors hover:bg-[#EA580C] active:scale-95"
-                >
+                <SketchButton variant="accent" size="md" onClick={clearAllFilters} className="mt-5">
                   {t('gallery.clearFilters')}
-                </button>
+                </SketchButton>
               </div>
             )
           ) : (

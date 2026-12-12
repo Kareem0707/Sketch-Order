@@ -14,6 +14,7 @@ import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
+import { SketchButton } from './ui/SketchButton';
 
 interface CoreFeaturesSectionProps {
   onOpenOrderModal: () => void;
@@ -207,16 +208,18 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
 
                   {/* Card Bottom CTA */}
                   <div className="pt-3 border-t-2 border-dashed border-[#0F0F0F]/15 dark:border-[#333333]/80 space-y-2">
-                    <button
+                    <SketchButton
+                      variant="primary"
+                      size="md"
                       onClick={() => {
                         playClick();
                         onOpenOrderModal();
                       }}
-                      className="w-full btn-sketch btn-sketch-primary text-xs py-2 px-3 shadow-xs hover:scale-[1.02] transition-transform flex items-center justify-center gap-1.5 font-heading font-black"
+                      className="w-full"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span>{t('features.020')}</span>
-                    </button>
+                    </SketchButton>
                   </div>
                 </div>
 
@@ -237,16 +240,18 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             </div>
           </div>
 
-          <button
+          <SketchButton
+            variant="secondary"
+            size="sm"
             onClick={() => {
               playClick();
               onOpenOrderModal();
             }}
-            className="btn-sketch text-xs py-1.5 px-4 bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-[#3A3A3A] flex items-center gap-1 font-heading font-black shrink-0"
+            className="shrink-0"
           >
             <span>{t('nav.031')}</span>
-            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          </button>
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+          </SketchButton>
         </div>
 
       </div>
@@ -285,15 +290,16 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
               <span className="text-xs font-bold font-mono px-3 py-1 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
                 {selectedImageModal.badge}
               </span>
-              <button
+              <SketchButton
+                variant="primary"
+                size="md"
                 onClick={() => {
                   setSelectedImageModal(null);
                   onOpenOrderModal();
                 }}
-                className="btn-sketch btn-sketch-primary text-xs py-2 px-5 font-heading font-black"
               >
                 <span>{t('features.023')}</span>
-              </button>
+              </SketchButton>
             </div>
           </div>
         </div>

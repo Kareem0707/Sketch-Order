@@ -30,6 +30,8 @@ import {
 import type { CustomProduct, SizeGuide } from '../types';
 import { playClick } from '../utils/soundEffects';
 import { Hotspots } from './storefront/Hotspots';
+import { CrossfadeStoreImage, PromoBadge, StockBadge } from './storefront/ProductVariantBits';
+import { galleryForVariant, isSoldOut, variantsOf } from './storefront/productVariants';
 import { SizeCalculator } from './storefront/SizeCalculator';
 import { OutfitBuilder } from './storefront/OutfitBuilder';
 import {
@@ -143,7 +145,9 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   const [qty, setQty] = useState(1);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [size, setSize] = useState(product.sizes && product.sizes.length > 0 ? product.sizes[0] : '');
-  const [color, setColor] = useState(product.colors && product.colors.length > 0 ? product.colors[0].name : '');
+  const [color, setColor] = useState(variantsOf(product)[0]?.nameAr ?? '');
+  // Gallery shows the default photos until the customer taps a colour.
+  const [colorTouched, setColorTouched] = useState(false);
   const [detailTab, setDetailTab] = useState<'desc' | 'shipping' | 'returns' | 'cod'>('desc');
   const [descOpen, setDescOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -154,9 +158,21 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   // appears when its photo exists.
   const [mediaView, setMediaView] = useState<'front' | 'back' | 'model' | 'garment'>('front');
   const [activeHotspot, setActiveHotspot] = useState<number | null>(null);
+  // Module 7: colour variants drive the gallery; a real multi-photo
+  // gallery replaces the crop-position thumbs when one exists.
+  const variants = variantsOf(product);
+  const selectedVariant = colorTouched ? variants.find((v) => v.nameAr === color) ?? null : null;
+  const realGallery = galleryForVariant(product, selectedVariant);
+  const hasRealGallery =
+    (product.gallery?.length ?? 0) > 1 ||
+    variants.some((v) => v.images.length > 0) ||
+    realGallery[0] !== product.imageUrl;
+  const soldOut = isSoldOut(product);
   const gallerySrc =
     mediaView === 'front'
-      ? product.imageUrl
+      ? (hasRealGallery
+          ? realGallery[Math.min(galleryIdx, realGallery.length - 1)]
+          : product.imageUrl)
       : (altPhotos?.[mediaView] ?? product.imageUrl);
 
   const discount =
@@ -173,11 +189,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   const descText = product.description || 'منتج بجودة عالية وتصميم عملي يناسب استخدامك اليومي.';
 
   const addToCart = () => {
+    if (soldOut) return;
     onAddToCart(product, size, color, qty);
     setAddedFlash(true);
     window.setTimeout(() => setAddedFlash(false), 1600);
   };
   const buyNow = () => {
+    if (soldOut) return;
     if (onBuyNow) onBuyNow(product, size, color, qty);
     else {
       onAddToCart(product, size, color, qty);
@@ -275,16 +293,21 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                   className="w-full aspect-[4/5] sm:aspect-square"
                 />
               ) : (
-                <img
+                <CrossfadeStoreImage
                   src={gallerySrc}
                   alt={product.name}
                   className="w-full aspect-[4/5] sm:aspect-square object-cover"
-                  style={mediaView === 'front' && showGalleryThumbs ? { objectPosition: GALLERY_POSITIONS[galleryIdx] ?? 'center' } : undefined}
                 />
               )}
               {discount > 0 && (
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-white text-xs font-black" style={{ backgroundColor: accent }}>
                   خصم {discount}%
+                </span>
+              )}
+              {(product.promoBadge || product.stockStatus) && (
+                <span className="absolute bottom-3 right-3 flex flex-wrap gap-1">
+                  <PromoBadge product={product} />
+                  <StockBadge product={product} />
                 </span>
               )}
               <button
@@ -321,7 +344,21 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 </div>
               )}
             </div>
-            {showGalleryThumbs && (
+            {hasRealGallery && realGallery.length > 1 ? (
+              <div className="flex items-center gap-2" data-product-gallery-thumbs>
+                {realGallery.map((src, i) => (
+                  <button
+                    key={`${i}-${src.slice(0, 40)}`}
+                    type="button"
+                    onClick={() => { setGalleryIdx(i); setMediaView('front'); }}
+                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${galleryIdx === i ? 'border-slate-950 scale-105' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                    aria-label={`صورة ${i + 1}`}
+                  >
+                    <img src={src} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            ) : showGalleryThumbs && (
               <div className="flex items-center gap-2">
                 {GALLERY_POSITIONS.map((pos, i) => (
                   <button
@@ -469,19 +506,20 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </div>
             )}
 
-            {product.colors && product.colors.length > 0 && (
+            {variants.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-bold">اللون: <span className="opacity-70">{color}</span></p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {product.colors.map((c) => (
+                <div className="flex items-center gap-2 flex-wrap" data-product-swatches>
+                  {variants.map((v) => (
                     <button
-                      key={c.name}
+                      key={v.id}
                       type="button"
-                      onClick={() => setColor(c.name)}
-                      title={c.name}
-                      className={`w-9 h-9 rounded-lg transition-all ${color === c.name ? 'ring-2 ring-offset-2 ring-slate-950 scale-105' : 'opacity-80 hover:opacity-100'}`}
-                      style={{ backgroundColor: c.hex }}
-                      aria-label={c.name}
+                      onClick={() => { setColor(v.nameAr); setColorTouched(true); setGalleryIdx(0); setMediaView('front'); }}
+                      title={v.nameAr}
+                      data-variant-swatch={v.id}
+                      className={`w-9 h-9 rounded-lg border border-black/15 transition-all ${color === v.nameAr ? 'ring-2 ring-offset-2 ring-slate-950 scale-105' : 'opacity-80 hover:opacity-100'}`}
+                      style={{ backgroundColor: v.hex }}
+                      aria-label={v.nameAr}
                     />
                   ))}
                 </div>
@@ -549,25 +587,27 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </div>
               <button
                 type="button"
+                disabled={soldOut}
                 onClick={() => { click(); addToCart(); }}
-                className="flex-1 py-3 rounded-full border-2 border-slate-950 font-black text-sm transition-transform active:scale-95"
+                className="flex-1 py-3 rounded-full border-2 border-slate-950 font-black text-sm transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ backgroundColor: pageBg }}
               >
-                {addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
+                {soldOut ? 'نفذت الكمية' : addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
               </button>
             </div>
             <button
               type="button"
+              disabled={soldOut}
               onClick={() => { click(); buyNow(); }}
-              className="w-full py-4 rounded-full font-black text-sm shadow-lg transition-transform active:scale-95"
+              className="w-full py-4 rounded-full font-black text-sm shadow-lg transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ backgroundColor: accent, color: onAccText }}
             >
-              {buyLabel}
+              {soldOut ? 'نفذت الكمية' : buyLabel}
             </button>
             </>
             )}
             {/* (k) 1-step COD quick-order for the single product. */}
-            {cod?.enabled && !outfit && (
+            {cod?.enabled && !outfit && !soldOut && (
               <CodQuickOrder
                 lines={[{ product, size, color, qty: 1, unitPrice: product.price }]}
                 qtyOptions={cod.qtyOptions}

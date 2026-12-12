@@ -674,7 +674,7 @@ export function SketchSignatureFooter({
         data-legal-row="b"
         className={`ft-sealrow mt-3 flex w-full justify-center border-t ${BORDER} pt-3`}
       >
-        <SketchOrderSeal storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} />
+        <SketchOrderSeal storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} themeMode={resolvedTheme} />
       </div>
     </div>
   );
@@ -977,7 +977,7 @@ export function SketchSignatureFooter({
                 }}
               />
             )}
-            <div className="ft-inner relative mx-auto max-w-7xl px-5 pt-10">
+            <div className="ft-inner relative mx-auto max-w-7xl px-6 pt-10">
               <DraftingSeamDivider />
               {/* Newsletter strip inside the footer — except the
                   newsletter style, whose elevated card IS the signup. */}

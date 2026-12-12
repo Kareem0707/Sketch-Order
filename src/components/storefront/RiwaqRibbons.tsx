@@ -432,9 +432,12 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
 
       <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 sm:px-4">
         {/* ---------- hero: LUNA 01 ---------- */}
-        <section className="grid gap-4 md:grid-cols-2 md:items-start">
+        {/* Module 6 (Worker C): detailed spotlight stacks on mobile —
+            gate on the layout prop, not md: viewport (Studio phone
+            frame on a desktop browser must not split). */}
+        <section className={isMobile ? 'grid grid-cols-1 gap-4' : 'grid gap-4 md:grid-cols-2 md:items-start'}>
           <div className="overflow-hidden rounded-3xl" style={{ border: `1.5px solid rgba(166,124,55,0.5)`, boxShadow: '0 0 0 3px rgba(166,124,55,0.18), 0 16px 40px rgba(34,28,21,0.14)' }}>
-            <img src={hero.imageUrl} alt={hero.name} className="h-72 w-full object-cover sm:h-96" />
+            <img src={hero.imageUrl} alt={hero.name} className={`aspect-[4/3] w-full object-cover ${isMobile ? '' : 'sm:aspect-auto sm:h-96'}`} />
             <div className="flex items-center justify-between px-4 py-3" style={{ backgroundColor: CARD }}>
               <p className="text-xs font-black" style={{ color: MUTED }}>قطعة الافتتاح · شريط 01 — الإضاءة</p>
               <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black text-white" style={{ backgroundColor: BRONZE }}>

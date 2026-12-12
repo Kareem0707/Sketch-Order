@@ -928,7 +928,9 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         >
           <X className="w-5 h-5" />
         </button>
-        <div className="grid md:grid-cols-2">
+        {/* Module 6 (Worker C): stack the detailed preview on mobile
+            via the layout prop, not md: viewport. */}
+        <div className={isMobile ? 'grid grid-cols-1' : 'grid md:grid-cols-2'}>
           {/* photo + photochromic simulator */}
           <div className="p-4 md:p-5">
             <div className="relative rounded-[20px] overflow-hidden bg-[#EDEDEA] aspect-[4/5] max-h-[520px] w-full">

@@ -10,6 +10,16 @@
 // Kicks palette: snow-gray card #EEF1F6, Athletic Red #FF2E3B CTAs,
 // Arcade Yellow #FFD600 deal badges, white bg, black text. Fluid
 // widths only — fits 390px with zero horizontal overflow.
+//
+// Module 6 (10-module upgrade, Worker C): the split is a CONTAINER
+// query, not a viewport breakpoint. The old sm:grid-cols-2 split this
+// detailed spotlight (photo+title+desc+swatches+sizes+price+CTA) into
+// two squeezed columns inside the Studio's 390px phone frame on a
+// desktop browser — price wrapped to 2 lines, CTA became a vertical
+// pill colliding with the عرض button. Now: grid-cols-1 below a 40rem (640px)
+// container (stacked: aspect-[4/3] photo, p-4 info, single-line
+// price+CTA row), @[40rem]:grid-cols-2 above it. The section is its own
+// @container so it behaves in Studio frame / live store / modal alike.
 
 import React, { useState } from 'react';
 import type { CustomProduct } from '../../types';
@@ -50,15 +60,15 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <section className="@container mx-auto w-full max-w-[1280px] px-4 pt-4 sm:px-6 lg:px-10">
       <div
         className="rounded-3xl overflow-hidden border border-black/10"
         style={{ backgroundColor: '#EEF1F6' }}
       >
-        <div className="grid sm:grid-cols-2 gap-0">
+        <div className="grid grid-cols-1 gap-0 @[40rem]:grid-cols-2">
           {/* Photo + angle tabs */}
-          <div className="relative">
-            <div className="relative aspect-square sm:aspect-auto sm:h-full bg-white/60">
+          <div className="relative p-3 pb-0 @[40rem]:p-0">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white/60 @[40rem]:aspect-auto @[40rem]:h-full @[40rem]:rounded-none">
               <img
                 key={photo}
                 src={photo}
@@ -72,7 +82,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
                 الثاني بنصف الثمن
               </span>
             </div>
-            <div className="absolute bottom-3 right-1/2 translate-x-1/2 flex gap-1.5 bg-white/90 backdrop-blur rounded-full p-1 shadow">
+            <div className="absolute bottom-3 right-1/2 flex translate-x-1/2 gap-1.5 rounded-full bg-white/90 p-1 shadow backdrop-blur">
               {KICKS_ANGLES.map((a) => (
                 <button
                   key={a.id}
@@ -91,7 +101,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
           </div>
 
           {/* Info: colorways, sizes, price, CTA */}
-          <div className="p-4 sm:p-6 space-y-4 text-slate-900">
+          <div className="flex flex-col gap-3 p-4 text-slate-900 @[40rem]:gap-4 @[40rem]:p-6">
             <div>
               <span
                 className="inline-block px-3 py-1 rounded-full text-[11px] font-black text-black"
@@ -99,10 +109,10 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
               >
                 دروب الأركيد 2026
               </span>
-              <h3 className="font-black text-xl sm:text-2xl leading-snug mt-2" dir="auto">
+              <h3 className="mt-2 text-xl leading-tight font-extrabold @[40rem]:text-2xl" dir="auto">
                 {product.name}
               </h3>
-              <p className="text-xs font-bold opacity-60 mt-1 leading-relaxed">
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed font-bold opacity-60">
                 نعل طري مريح • خفة 240 جم • راحة طوال اليوم • استبدال مجاني للمقاس خلال 14 يوم
               </p>
             </div>
@@ -134,13 +144,13 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
             {euSizes.length > 0 && (
               <div>
                 <p className="text-xs font-black mb-1.5">مقاسك الفوري:</p>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="grid grid-cols-6 gap-1.5">
                   {euSizes.map((s) => (
                     <button
                       key={s}
                       type="button"
                       onClick={() => setSize(s)}
-                      className={`min-w-10 px-2.5 py-2 rounded-xl border text-sm font-black transition-colors ${
+                      className={`px-1 py-2 rounded-xl border text-sm font-black whitespace-nowrap transition-colors ${
                         size === s ? 'text-white border-transparent' : 'border-black/15 bg-white'
                       }`}
                       style={size === s ? { backgroundColor: accent, color: onAccText } : undefined}
@@ -153,35 +163,36 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
               </div>
             )}
 
-            <div className="flex items-baseline gap-2">
-              <span className="font-black text-2xl" style={{ color: accent }}>
-                {fmt(product.price)}
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <span className="flex items-baseline gap-2 whitespace-nowrap">
+                <span className="text-2xl font-black whitespace-nowrap" style={{ color: accent }}>
+                  {fmt(product.price)}
+                </span>
+                {product.originalPrice && product.originalPrice > product.price && (
+                  <span className="text-sm font-bold whitespace-nowrap opacity-50 line-through">
+                    {fmt(product.originalPrice)}
+                  </span>
+                )}
               </span>
-              {product.originalPrice && product.originalPrice > product.price && (
-                <span className="text-sm font-bold opacity-50 line-through">{fmt(product.originalPrice)}</span>
-              )}
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 onClick={() => onAddToCart(product, size, colorLabel, 1)}
-                className="flex-1 py-3.5 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-95"
+                className="h-11 flex-1 rounded-xl px-5 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95"
                 style={{ backgroundColor: '#FF2E3B', color: '#FFFFFF' }}
               >
-                اطلب الآن — {fmt(product.price)}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('kicks-deal');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="px-5 py-3.5 rounded-full border-2 border-black/15 bg-white font-black text-xs transition-transform active:scale-95"
-              >
-                عرض الزوجين 50%
+                اطلب الآن ←
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById('kicks-deal');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="h-11 w-full rounded-xl border-2 border-black/15 bg-white px-5 text-xs font-black whitespace-nowrap transition-transform active:scale-95 @[40rem]:w-auto @[40rem]:self-start"
+            >
+              عرض الزوجين 50%
+            </button>
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold opacity-70">
               <span>شحن سريع 48 ساعة</span>

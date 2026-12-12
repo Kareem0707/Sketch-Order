@@ -66,6 +66,7 @@ import {
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
 import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
+import { nearestCuratedColor, newVariantId } from './storefront/productVariants';
 
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
@@ -935,8 +936,32 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const prev = currentStore.storeConfig.products.find((p) => p.id === editingProductId);
  if (!prev) return;
  // Spread the previous product so fields the form does not own
- // (id, sketchSvg, ...) survive the edit unchanged.
+ // (id, sketchSvg, and the Module 7 fields: stockStatus, promoBadge,
+ // visible, sku, stockQuantity) survive the edit unchanged.
  const updated: CustomProduct = { ...prev, ...fieldValues };
+ // Module 7 reconcile: the portal form still edits colours as a hex
+ // list, so rebuild colorVariants from the submitted hexes while
+ // preserving each surviving colour's per-colour photos (matched by
+ // hex) and its Arabic name; a newly typed hex becomes a variant with
+ // the nearest curated name. Removing a hex removes its variant.
+ if (prev.colorVariants && prev.colorVariants.length > 0) {
+ const byHex = new Map(prev.colorVariants.map((v) => [v.hex.toLowerCase(), v]));
+ updated.colorVariants = colors.length > 0
+ ? colors.map((c) => {
+ const kept = byHex.get(c.hex.toLowerCase());
+ return kept
+ ? { ...kept, hex: c.hex }
+ : { id: newVariantId(), nameAr: nearestCuratedColor(c.hex).nameAr, hex: c.hex, images: [] };
+ })
+ : undefined;
+ if (updated.colorVariants) {
+ updated.colors = updated.colorVariants.map((v) => ({ name: v.nameAr, hex: v.hex }));
+ }
+ }
+ // Keep the default gallery's main photo in sync with the form image.
+ if (prev.gallery && prev.gallery.length > 0) {
+ updated.gallery = [imageUrl, ...prev.gallery.slice(1).filter((g) => g !== imageUrl)];
+ }
  updatedProducts = currentStore.storeConfig.products.map((p) =>
  p.id === editingProductId ? updated : p,
  );
@@ -950,6 +975,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ...currentStore,
  storeConfig: {
  ...currentStore.storeConfig,
+ // A custom category typed in the form joins config.categories so it
+ // appears in the storefront pills (Module 7).
+ categories: currentStore.storeConfig.categories.includes(category)
+ ? currentStore.storeConfig.categories
+ : [...currentStore.storeConfig.categories, category],
  products: updatedProducts,
  },
  };

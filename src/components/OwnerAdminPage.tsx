@@ -562,6 +562,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // resolveStoreLayout.
  layoutPreset: order.customStoreConfig?.layoutPreset,
  layoutOverrides: order.customStoreConfig?.layoutOverrides,
+ // The Studio motion-effects picks (Module 2) travel the same way —
+ // stamp them into the deployed store. Absent (order placed before the
+ // module) -> undefined, and the live store renders balanced defaults.
+ motionEffects: order.customStoreConfig?.motionEffects,
  // The Studio font the client picked travels the same way — stamp
  // it in so the live store uses it instead of the template font.
  fontFamily: order.customStoreConfig?.fontFamily,
@@ -623,6 +627,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // sizes the merchant set in the Studio. The old code rebuilt from
  // template defaults here and silently dropped every Studio product
  // edit. Empty draft -> template defaults, never an empty store.
+ // Products are stamped WHOLESALE (no field-by-field rebuild), so the
+ // Module 7 pro-editor fields (gallery, colorVariants, stockStatus,
+ // stockQuantity, promoBadge, visible, sku) reach the live store
+ // untouched — keep it that way when adding product fields.
  products: order.customStoreConfig?.products?.length
  ? order.customStoreConfig.products
  : prods,

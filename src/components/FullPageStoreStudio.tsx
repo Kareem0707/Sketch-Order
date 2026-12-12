@@ -27,6 +27,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Copy,
+  EyeOff,
   Heart,
   Eye,
   Feather,
@@ -80,6 +82,9 @@ import {
 import type { EasyOrdersOptions, LayoutPreset, StoreLayout, StudioTemplateMeta } from './studioData';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { StoreProductPage } from './StoreProductPage';
+import { ProProductEditor } from './ProProductEditor';
+import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
+import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import {
   bottomBarLabelKey,
@@ -111,6 +116,7 @@ import { Hotspots } from './storefront/Hotspots';
 import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
+import { StudioLivePreviewShell } from './PreviewTopBar'; // Worker C Module 3 wiring
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -267,6 +273,19 @@ import {
   type UploadSlot,
 } from '../utils/high-res-uploader';
 import { useRevealOnScroll } from '../utils/reveal';
+import {
+  MotionEffectsOverlays,
+  MotionEffectsRoot,
+  motionRootAttrs,
+  useMotionEffects,
+} from './storefront/MotionEffectsEngine';
+import {
+  MOTION_EFFECTS,
+  MOTION_PRESETS,
+  motionPresetFor,
+  resolveMotionEffects,
+  type MotionEffectId,
+} from '../config/motion-effects';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
 import { useLanguage, type TFunction } from '../i18n';
@@ -750,6 +769,14 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // opacity 0 until a full refresh (blank preview after any edit).
   const previewRootRef = useRef<HTMLDivElement>(null);
   useRevealOnScroll(previewRootRef, [screen, selectedCategory, config.products?.length, variantTick]);
+  // Motion effects (Module 2): same engine + same resolved list the live
+  // store runs, so toggling in the accordion previews 1:1. mountKey covers
+  // paradigm<->standard template switches remounting the root.
+  const previewMotionEffects = resolveMotionEffects(config);
+  useMotionEffects(previewRootRef, previewMotionEffects, {
+    suppressMarqueeStrip: showMarquee,
+    mountKey: `${idPrefix}:${meta.id}`,
+  });
   // Newsletter signup state for the signature footer's in-footer strip
   // (preview-local: the old Studio newsletter forms were inert inputs
   // with no submit handler; the footer owns the subscribed state per
@@ -878,6 +905,37 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const [eoWish, setEoWish] = useState<string[]>([]);
   // Hamburger-menu open state (header axis 'hamburger').
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  // Residual fix (2026-12-12): the menu drawer is clipped to the phone
+  // preview's screen box (measured from the preview scroll container)
+  // instead of fixed inset-0 viewport-wide spilling past the frame.
+  // Wide (desktop/tablet) previews keep the full-viewport drawer.
+  const [menuBounds, setMenuBounds] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!layoutMenuOpen || widePreview) {
+      setMenuBounds(null);
+      return;
+    }
+    const measure = () => {
+      // The preview root's parent IS the frame screen scroll box in
+      // mobile mode. The drawer is positioned ABSOLUTE inside the
+      // (relative, content-tall) preview root at the scroll box's
+      // current scrollTop: fixed positioning double-offsets here
+      // because the 3D frame creates a fixed containing block
+      // (measured: viewport coords rendered +485/+88 past the phone).
+      const el = previewRootRef.current?.parentElement ?? previewScrollRef.current;
+      if (!el || el.clientHeight === 0) return;
+      setMenuBounds({ top: el.scrollTop, height: el.clientHeight });
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [layoutMenuOpen, widePreview]);
   // Dedicated product page (#4): tapping any product opens the shared
   // product page as a full-frame overlay (see the end of this return).
   // `expandedId` is the open product's id; null = storefront.
@@ -895,14 +953,17 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   useEffect(() => {
     if (expandedProduct) overlayRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
   }, [expandedProduct]);
-  const eoHeroSlides = config.products.slice(0, 3);
+  // Module 7: hidden products (visible === false) never render on any
+  // storefront surface; they stay editable in the products panel.
+  const visibleProducts = config.products.filter((p) => !isHiddenProduct(p));
+  const eoHeroSlides = visibleProducts.slice(0, 3);
   const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
   const categories = [t('studio.026'), ...config.categories.filter((c) => c !== t('studio.026'))];
   const filtered =
     selectedCategory === t('studio.026')
-      ? config.products
-      : config.products.filter((p) => p.category === selectedCategory);
-  const discounted = config.products.filter((p) => p.originalPrice && p.originalPrice > p.price);
+      ? visibleProducts
+      : visibleProducts.filter((p) => p.category === selectedCategory);
+  const discounted = visibleProducts.filter((p) => p.originalPrice && p.originalPrice > p.price);
   // Bought-store pages: the preview mirrors the live store's 4 pages
   // (home / offers / products / about) so the client sees the complete
   // website while customizing. The cart screen keeps its own state.
@@ -1074,7 +1135,15 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // cannot contain the Hotspots dots / ScrubImage chip), so this helper
   // returns a click-to-expand element for the plain / scrub cases and
   // the Hotspots overlay (whose dots open the product) for Set.
+  // Module 7: per-card colour-variant selection (productId -> variantId).
+  // Only merchant-configured colorVariants get swatches on cards, so the
+  // 143 template demos render exactly as before.
+  const [cardVariant, setCardVariant] = useState<Record<string, string>>({});
+  const cardVariantOf = (p: CustomProduct) =>
+    p.colorVariants?.find((v) => v.id === cardVariant[p.id]) ?? null;
   const previewCardSrc = (p: CustomProduct): string => {
+    const variant = cardVariantOf(p);
+    if (variant) return galleryForVariant(p, variant)[0];
     const views = resolveProductViews(p, features);
     return features?.globalViewToggle
       ? (viewMode === 'garment' ? views.garment ?? views.model ?? p.imageUrl : views.model ?? p.imageUrl)
@@ -1095,7 +1164,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     }
     return (
       <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right">
-        <img src={src} alt={p.name} className={imgCls} />
+        <CrossfadeStoreImage src={src} alt={p.name} className={imgCls} />
       </button>
     );
   };
@@ -1209,20 +1278,30 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
     if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
     return (
-      <>
+      <MotionEffectsRoot
+        effects={previewMotionEffects}
+        accent={previewAccent}
+        opts={{ paradigm: true }}
+        className="relative h-full w-full"
+      >
         {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
         {previewToastEl}
-      </>
+      </MotionEffectsRoot>
     );
   }
 
+  const previewFxAttrs = motionRootAttrs(previewMotionEffects, previewAccent, {
+    suppressMarqueeStrip: showMarquee,
+  });
   return (
     <div
       ref={previewRootRef}
       dir="rtl"
-      style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), color: meta.textColor } as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''}`}
+      {...previewFxAttrs}
+      style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), '--fx-accent': previewAccent, color: meta.textColor } as React.CSSProperties}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
+ <MotionEffectsOverlays effects={previewMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
  {showMarquee && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
@@ -1576,7 +1655,18 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           wide navbar): categories, offers, about, WhatsApp — each row
           acts on the preview and closes the drawer. */}
       {layoutMenuOpen && screen !== 'cart' && (
-        <div className="fixed inset-0 z-[85]" data-preview-menu-drawer role="dialog" aria-modal="true" aria-label="قائمة المتجر">
+        <div
+          className={menuBounds ? 'absolute inset-x-0 z-[85] overflow-hidden' : 'fixed z-[85] overflow-hidden'}
+          style={
+            menuBounds
+              ? { top: menuBounds.top, height: menuBounds.height, borderRadius: 32 }
+              : { inset: 0 }
+          }
+          data-preview-menu-drawer
+          role="dialog"
+          aria-modal="true"
+          aria-label="قائمة المتجر"
+        >
           <button
             type="button"
             aria-label="إغلاق القائمة"
@@ -1584,7 +1674,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
           />
           <div
-            className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85vw] flex-col gap-1 overflow-y-auto p-4 shadow-2xl"
+            className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85%] flex-col gap-1 overflow-y-auto p-4 shadow-2xl"
             style={{ backgroundColor: meta.cardBg, color: meta.textColor }}
           >
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -2948,6 +3038,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                                 {p.badge}
                               </span>
                             )}
+                            {(p.promoBadge || p.stockStatus) && (
+                              <span className="mb-1 flex flex-wrap gap-1">
+                                <PromoBadge product={p} />
+                                <StockBadge product={p} />
+                              </span>
+                            )}
                             <p className={`font-black leading-snug line-clamp-2 min-h-8 ${widePreview ? 'text-[15px]' : 'text-[12px]'}`} dir="auto">
                               {p.name}
                             </p>
@@ -2997,6 +3093,17 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           </button>
                         )}
                         <div className="px-2.5 pb-2.5">
+                          {p.colorVariants && p.colorVariants.length > 0 && (
+                            <div className="pb-2">
+                              <VariantSwatchRow
+                                variants={p.colorVariants}
+                                selectedId={cardVariant[p.id] ?? null}
+                                onSelect={(v) => setCardVariant((prev) => ({ ...prev, [p.id]: v.id }))}
+                                accent={previewAccent}
+                                size={20}
+                              />
+                            </div>
+                          )}
                           {features?.quickSize && p.sizes && p.sizes.length > 0 && (
                             <div className="pb-2">
                               <QuickSizeMatrix sizes={features.quickSizes ?? p.sizes} onQuickAdd={(size) => onAddToCart(p, size, p.colors?.[0]?.name ?? '')} accent={previewAccent} onAccText={previewOnAcc} />
@@ -3005,21 +3112,23 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           {isEasyOrders && (eo.cardQuickAdd ?? 'bag') === 'bag' ? (
                             <button
                               type="button"
-                              onClick={() => onAddToCart(p)}
-                              className="ml-auto w-8 h-8 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center"
+                              disabled={isSoldOut(p)}
+                              onClick={() => onAddToCart(p, undefined, cardVariantOf(p)?.nameAr)}
+                              className="ml-auto w-8 h-8 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                               style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                              aria-label={t('studio.072')}
+                              aria-label={isSoldOut(p) ? t('editor.stockOut') : t('studio.072')}
                             >
                               <ShoppingBag className="w-4 h-4" />
                             </button>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => onAddToCart(p)}
-                              className={`w-full rounded-xl text-[var(--on-acc,#FFFFFF)] font-black flex items-center justify-center gap-1 ${widePreview ? 'py-3 text-sm' : 'py-2 text-xs'}`}
+                              disabled={isSoldOut(p)}
+                              onClick={() => onAddToCart(p, undefined, cardVariantOf(p)?.nameAr)}
+                              className={`w-full rounded-xl text-[var(--on-acc,#FFFFFF)] font-black flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${widePreview ? 'py-3 text-sm' : 'py-2 text-xs'}`}
                               style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                             >
-                              <Plus className="w-3.5 h-3.5" />{t('studio.072')}</button>
+                              {isSoldOut(p) ? t('editor.stockOut') : (<><Plus className="w-3.5 h-3.5" />{t('studio.072')}</>)}</button>
                           )}
                         </div>
                       </article>
@@ -3813,6 +3922,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // in another variant is a separate line, and the pick is stored on the
   // line (selectedSize / selectedColor) so it travels into the order.
   const addToCart = useCallback((p: CustomProduct, size?: string, color?: string) => {
+    if (isSoldOut(p)) return; // Module 7: نفذت الكمية never enters the cart
     playCashSound();
     playButtonPop();
     flyToCart();
@@ -3842,105 +3952,63 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setCart((prev) => prev.filter((_, idx) => idx !== index));
   }, []);
 
-  // ---- Product add / edit / delete (same panel; no invented prices) ----
+  // ---- Product add / edit / delete / duplicate (Module 7 pro editor).
+  // The form itself lives in ProProductEditor; here we only own which
+  // product is being edited and how a saved product lands in the config
+  // (a brand-new category created inline joins config.categories so it
+  // appears in the storefront pills immediately).
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formName, setFormName] = useState('');
-  const [formPrice, setFormPrice] = useState('');
-  const [formOriginalPrice, setFormOriginalPrice] = useState('');
-  const [formCategory, setFormCategory] = useState('');
-  const [formImageUrl, setFormImageUrl] = useState('');
-  // Variants (B6): sizes as a comma-separated list, colours as a
-  // comma-separated list of hex codes (same convention as the portal).
-  const [formSizes, setFormSizes] = useState('');
-  const [formColors, setFormColors] = useState('');
-  const [formError, setFormError] = useState('');
+  // Bumped to remount the editor with a blank draft after each save.
+  const [editorNonce, setEditorNonce] = useState(0);
 
   const resetProductForm = () => {
     setEditingId(null);
-    setFormName('');
-    setFormPrice('');
-    setFormOriginalPrice('');
-    setFormCategory('');
-    setFormImageUrl('');
-    setFormSizes('');
-    setFormColors('');
-    setFormError('');
+    setEditorNonce((n) => n + 1);
   };
 
   const startEditProduct = (p: CustomProduct) => {
     playClick();
     setEditingId(p.id);
-    setFormName(p.name);
-    setFormPrice(String(p.price));
-    setFormOriginalPrice(p.originalPrice ? String(p.originalPrice) : '');
-    setFormCategory(p.category);
-    setFormImageUrl(p.imageUrl);
-    setFormSizes((p.sizes ?? []).join('، '));
-    setFormColors((p.colors ?? []).map((c) => c.hex).join('، '));
-    setFormError('');
+    setEditorNonce((n) => n + 1);
     setOpenSection('products');
   };
 
-  const submitProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    const price = Number(formPrice);
-    if (!formName.trim()) {
-      setFormError(t('studio.078'));
-      return;
-    }
-    if (!price || price <= 0) {
-      setFormError(t('studio.079'));
-      return;
-    }
-    const original = Number(formOriginalPrice);
-    // Old price is stored ONLY when the merchant enters one that is higher
-    // than the price — never invented.
-    const originalPrice = formOriginalPrice.trim() && original > price ? original : undefined;
-    const category = formCategory || storeConfig.categories[0] || t('studio.026');
-    const imageUrl = formImageUrl.trim() || meta.previewImage;
-    // Variants (B6): stored only when the merchant enters them — never
-    // invented. Colours are hex codes; the display name is the hex itself
-    // (same convention as the merchant portal).
-    const sizes = formSizes.split(/[,،]/).map((s) => s.trim()).filter(Boolean);
-    const colors = formColors
-      .split(/[,،]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((hex) => ({ name: hex, hex }));
+  const saveProduct = (product: CustomProduct, newCategory?: string) => {
+    setStoreConfig((prev) => ({
+      ...prev,
+      categories:
+        newCategory && !prev.categories.includes(newCategory)
+          ? [...prev.categories, newCategory]
+          : prev.categories,
+      products: prev.products.some((p) => p.id === product.id)
+        ? prev.products.map((p) => (p.id === product.id ? product : p))
+        : [product, ...prev.products],
+    }));
+    if (!editingId) playCashSound();
+    resetProductForm();
+  };
 
-    if (editingId) {
-      setStoreConfig((prev) => ({
+  // One-click duplicate: deep copy (variants/gallery included) with a
+  // fresh id and a "(نسخة)" name suffix, inserted right after the source.
+  const duplicateProduct = (source: CustomProduct) => {
+    playClick();
+    const copy: CustomProduct = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: `prod-${Date.now()}`,
+      name: `${source.name} ${t('editor.copySuffix')}`,
+    };
+    setStoreConfig((prev) => {
+      const idx = prev.products.findIndex((p) => p.id === source.id);
+      const products = [...prev.products];
+      products.splice(idx >= 0 ? idx + 1 : 0, 0, copy);
+      return {
         ...prev,
-        products: prev.products.map((p) =>
-          p.id === editingId
-            ? {
-                ...p,
-                name: formName.trim(),
-                price,
-                originalPrice,
-                category,
-                imageUrl,
-                sizes: sizes.length > 0 ? sizes : undefined,
-                colors: colors.length > 0 ? colors : undefined,
-              }
-            : p,
-        ),
-      }));
-    } else {
-      const newP: CustomProduct = {
-        id: `prod-${Date.now()}`,
-        name: formName.trim(),
-        price,
-        originalPrice,
-        category,
-        imageUrl,
-        description: '',
-        sizes: sizes.length > 0 ? sizes : undefined,
-        colors: colors.length > 0 ? colors : undefined,
+        categories: prev.categories.includes(copy.category)
+          ? prev.categories
+          : [...prev.categories, copy.category],
+        products,
       };
-      setStoreConfig((prev) => ({ ...prev, products: [newP, ...prev.products] }));
-      playCashSound();
-    }
+    });
     resetProductForm();
   };
 
@@ -4109,6 +4177,38 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const resetLayoutOverrides = () => {
     playClick();
     setStoreConfig((p) => ({ ...p, layoutOverrides: undefined }));
+  };
+
+  // ---- Motion effects (Module 2): writes config.motionEffects; the draft
+  // autosave persists it wholesale and it travels order -> approval ->
+  // live store like layoutPreset. Undefined (old draft) reads as the
+  // balanced default; the first toggle/preset stamps an explicit list. ----
+  const activeMotionEffects = resolveMotionEffects(storeConfig);
+  const activeMotionPreset = motionPresetFor(activeMotionEffects);
+  const toggleMotionEffect = (id: MotionEffectId) => {
+    playClick();
+    setStoreConfig((p) => {
+      const current = resolveMotionEffects(p);
+      const next = current.includes(id)
+        ? current.filter((x) => x !== id)
+        : MOTION_EFFECTS.map((fx) => fx.id).filter(
+            (x) => x === id || current.includes(x),
+          );
+      return { ...p, motionEffects: next };
+    });
+    // Immediate preview feedback for the effect just switched on.
+    window.setTimeout(
+      () => window.dispatchEvent(new CustomEvent('sketch-fx-try', { detail: { id } })),
+      90,
+    );
+  };
+  const applyMotionPreset = (effects: readonly MotionEffectId[]) => {
+    playClick();
+    setStoreConfig((p) => ({ ...p, motionEffects: [...effects] }));
+  };
+  const tryMotionEffect = (id: MotionEffectId) => {
+    playClick();
+    window.dispatchEvent(new CustomEvent('sketch-fx-try', { detail: { id } }));
   };
 
   const dark = studioDark;
@@ -4909,6 +5009,95 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </div>
           </Panel>
 
+          {/* Motion effects (Module 2, Worker E): 20 toggleable effects in
+              two groups + presets. Writes config.motionEffects (draft ->
+              order -> approval -> live store). جرّب fires a micro-trigger
+              into the preview engine; hover/pointer effects preview live
+              the moment they are toggled on. */}
+          <Panel
+            title={`✨ ${t('motion.title')} · ${t('motion.badge', { n: activeMotionEffects.length })}`}
+            icon={<Sparkles className="w-4 h-4" />}
+            open={openSection === 'motion'}
+            dark={dark}
+            onToggle={() => setOpenSection(openSection === 'motion' ? '' : 'motion')}
+          >
+            <p className="text-xs font-bold opacity-70">{t('motion.hint')}</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('motion.presetsLabel')}>
+              {MOTION_PRESETS.map((preset) => {
+                const active = activeMotionPreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    data-motion-preset={preset.id}
+                    aria-pressed={active}
+                    onClick={() => applyMotionPreset(preset.effects)}
+                    className={`rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                      active
+                        ? 'border-[#D9722B] bg-[#D9722B] text-white shadow-[2px_2px_0_#000]'
+                        : 'border-black/40 hover:border-black'
+                    }`}
+                  >
+                    {t(preset.labelKey)} ({preset.effects.length})
+                  </button>
+                );
+              })}
+            </div>
+            {(['standard', 'signature'] as const).map((group) => (
+              <div key={group}>
+                <p className="text-xs font-black opacity-70 mb-1.5">
+                  {t(group === 'standard' ? 'motion.groupStandard' : 'motion.groupSignature')}
+                </p>
+                <div className="space-y-1.5">
+                  {MOTION_EFFECTS.filter((fx) => fx.group === group).map((fx) => {
+                    const on = activeMotionEffects.includes(fx.id);
+                    return (
+                      <div
+                        key={fx.id}
+                        data-motion-effect={fx.id}
+                        className={`flex items-center gap-2 rounded-xl border-2 px-2.5 py-2 transition-all ${
+                          on ? 'border-[#D9722B]/70 bg-[#D9722B]/5' : 'border-black/15'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-black leading-snug">{t(`motion.fx.${fx.id}.name`)}</p>
+                          <p className="text-[11px] font-bold leading-snug opacity-60">{t(`motion.fx.${fx.id}.desc`)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          data-motion-try={fx.id}
+                          onClick={() => tryMotionEffect(fx.id)}
+                          className="shrink-0 rounded-full border border-black/30 px-2 py-1 text-[10px] font-black hover:border-black"
+                        >
+                          {t('motion.try')}
+                        </button>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={on}
+                          aria-label={t(`motion.fx.${fx.id}.name`)}
+                          data-motion-toggle={fx.id}
+                          onClick={() => toggleMotionEffect(fx.id)}
+                          className={`relative h-6 w-11 shrink-0 rounded-full border-2 transition-colors ${
+                            on ? 'border-[#D9722B] bg-[#D9722B]' : 'border-black/40 bg-black/10'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-white shadow transition-all ${
+                              on ? 'inset-inline-start-[22px]' : 'inset-inline-start-[2px]'
+                            }`}
+                            style={{ insetInlineStart: on ? 22 : 2 }}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <p className="text-[11px] font-bold opacity-60">{t('motion.reducedNote')}</p>
+          </Panel>
+
           <Panel
             title={t('studio.193', { count: storeConfig.products.length })}
             icon={<Package className="w-4 h-4" />}
@@ -4916,110 +5105,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'products' ? '' : 'products')}
           >
-            <form
-              onSubmit={submitProduct}
-              className="space-y-2 rounded-xl border-2 border-dashed border-black/30 p-3"
-            >
-              <p className="text-xs font-black">{editingId ? t('studio.107') : t('studio.108')}</p>
-              <Field label={t('studio.109')}>
-                <input
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className={textInputCls}
-                  placeholder={t('studio.110')}
-                />
-              </Field>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label={t('studio.111')}>
-                  <input
-                    value={formPrice}
-                    onChange={(e) => setFormPrice(e.target.value)}
-                    className={textInputCls}
-                    inputMode="decimal"
-                    dir="ltr"
-                    placeholder="500"
-                  />
-                </Field>
-                <Field label={t('studio.112')}>
-                  <input
-                    value={formOriginalPrice}
-                    onChange={(e) => setFormOriginalPrice(e.target.value)}
-                    className={textInputCls}
-                    inputMode="decimal"
-                    dir="ltr"
-                    placeholder="650"
-                  />
-                </Field>
-              </div>
-              <Field label={t('studio.113')}>
-                <select
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
-                  className={textInputCls}
-                >
-                  <option value="">{t('studio.159')}</option>
-                  {[t('studio.026'), ...storeConfig.categories.filter((c) => c !== t('studio.026'))].map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <div>
-                <span className="block text-xs font-black mb-1">{t('studio.114')}</span>
-                <ImageUpload
-                  label={t('studio.114')}
-                  slot="product"
-                  value={formImageUrl || undefined}
-                  onChange={setFormImageUrl}
-                  onClear={() => setFormImageUrl('')}
-                  onError={setFormError}
-                />
-                <input
-                  value={formImageUrl}
-                  onChange={(e) => setFormImageUrl(e.target.value)}
-                  className={`${textInputCls} mt-2`}
-                  placeholder={t('studio.115')}
-                  dir="ltr"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label={t('portal.139')}>
-                  <input
-                    value={formSizes}
-                    onChange={(e) => setFormSizes(e.target.value)}
-                    className={textInputCls}
-                    placeholder={t('portal.056')}
-                  />
-                </Field>
-                <Field label={t('portal.140')}>
-                  <input
-                    value={formColors}
-                    onChange={(e) => setFormColors(e.target.value)}
-                    className={textInputCls}
-                    dir="ltr"
-                    placeholder={t('portal.057')}
-                  />
-                </Field>
-              </div>
-              {formError && <p className="text-xs font-bold text-red-500">{formError}</p>}
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="flex-1 py-2 rounded-xl bg-[#D9722B] text-white text-xs font-black flex items-center justify-center gap-1 hover:bg-[#C25E1D]"
-                >
-                  {editingId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                  {editingId ? t('studio.089') : t('studio.116')}
-                </button>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={resetProductForm}
-                    className="px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black"
-                  >{t('studio.160')}</button>
-                )}
-              </div>
-            </form>
+            <ProProductEditor
+              key={`${editingId ?? 'new'}-${editorNonce}`}
+              initial={
+                editingId
+                  ? storeConfig.products.find((p) => p.id === editingId) ?? null
+                  : null
+              }
+              categories={storeConfig.categories}
+              fallbackImage={meta.previewImage}
+              onSave={saveProduct}
+              onCancel={resetProductForm}
+              onDuplicate={duplicateProduct}
+            />
 
             <div className="space-y-2">
               {storeConfig.products.map((p) => (
@@ -5041,8 +5139,29 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       {p.originalPrice && p.originalPrice > p.price ? (
                         <span className="line-through mr-1">{fmt(p.originalPrice)}</span>
                       ) : null}
+                      {p.visible === false && (
+                        <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-zinc-200 px-1.5 py-px text-[9px] font-black text-zinc-600" data-hidden-chip>
+                          <EyeOff className="w-2.5 h-2.5" />
+                          {t('editor.hiddenNote').split('—')[0].trim()}
+                        </span>
+                      )}
+                      {p.stockStatus === 'sold-out' && (
+                        <span className="ms-1.5 rounded-full bg-slate-900 px-1.5 py-px text-[9px] font-black text-white">
+                          {t('editor.stockOut')}
+                        </span>
+                      )}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => duplicateProduct(p)}
+                    className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#D9722B] shrink-0"
+                    title={t('editor.duplicate')}
+                    aria-label={`${t('editor.duplicate')} — ${p.name}`}
+                    data-duplicate-product={p.id}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => startEditProduct(p)}
@@ -5257,44 +5376,32 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       </main>
 
       {/* ------------------------------ Fullscreen live preview ------------------------------ */}
+      {/* Worker C Module 3 wiring (2026-12-12): geometry + top bar live in
+          StudioLivePreviewShell (PreviewTopBar.tsx) — clean Desktop mode
+          max-w-[1280px] from a desktop browser, 390 phone view on the
+          موبايل toggle, no bordered 768px column. This block only wires
+          the module-private preview + chrome in. State, not a route:
+          the Studio stays mounted underneath, so back preserves edits. */}
       {livePreview && (
-        <div dir="rtl" className="fixed inset-0 z-50 bg-[#FAF8F5] text-[#0F0F0F] flex flex-col">
-          <div className="border-b-2 border-black bg-white px-3 py-2 flex items-center gap-2 overflow-x-auto shrink-0">
-            <p className="flex-1 min-w-0 text-xs sm:text-sm font-black truncate">
-              {t('studio.196', { store: storeConfig.storeName })}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                setLivePreview(false);
-              }}
-              className="shrink-0 px-3 py-1.5 rounded-xl border-2 border-black/60 text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap"
-            >{t('studio.167')}</button>
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                onBuyAndDeploy(storeConfig);
-              }}
-              className="shrink-0 px-3 py-1.5 rounded-xl bg-[#D9722B] text-white text-xs font-black hover:bg-[#C25E1D] whitespace-nowrap"
-            >{t('studio.168')}</button>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-3xl bg-white border-x-2 border-black min-h-full">
-              <StorefrontPreview {...previewProps} idPrefix="live" widePreview />
-            </div>
-          </div>
-          {/* Phase 5 Modules 1+2 chrome, aligned to the centred
-          max-w-3xl store column. The modal root is `fixed`, so it is
-          already the positioning context — no `relative` added. One
-          chrome per cart axis (PreviewChromeNew decides). */}
-          <div className="absolute bottom-0 inset-x-0 z-10">
-            <div className="mx-auto max-w-3xl">
-              <PreviewChromeNew {...previewChromeProps} />
-            </div>
-          </div>
-        </div>
+        <StudioLivePreviewShell
+          storeName={storeConfig.storeName}
+          onBackToStudio={() => setLivePreview(false)}
+          onOwnStore={() => onBuyAndDeploy(storeConfig)}
+          chrome={(mode) => (
+            <PreviewChromeNew
+              {...previewChromeProps}
+              mode={mode === 'desktop' ? 'container' : 'always'}
+            />
+          )}
+        >
+          {(mode) => (
+            <StorefrontPreview
+              {...previewProps}
+              idPrefix="live"
+              widePreview={mode === 'desktop'}
+            />
+          )}
+        </StudioLivePreviewShell>
       )}
     </div>
   );

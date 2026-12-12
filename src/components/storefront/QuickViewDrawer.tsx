@@ -15,6 +15,8 @@ import { motion } from 'motion/react';
 import { Check, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
+import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
+import { galleryForVariant, isSoldOut, variantsOf } from './productVariants';
 
 type AngleId = 'main' | 'detail' | 'context';
 
@@ -60,6 +62,8 @@ export const QuickViewDrawer: React.FC = () => {
   const [angle, setAngle] = useState<AngleId>('main');
   const [size, setSize] = useState<string>('');
   const [color, setColor] = useState<string | null>(null);
+  const [galleryIdx, setGalleryIdx] = useState(0);
+  const [colorTouched, setColorTouched] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -68,7 +72,9 @@ export const QuickViewDrawer: React.FC = () => {
     if (!product || !theme) return;
     setAngle('main');
     setSize((product.sizes && product.sizes[0]) || defaultSizes(theme.template.category)[0]);
-    setColor(product.colors?.[0]?.name ?? null);
+    setColor(variantsOf(product)[0]?.nameAr ?? null);
+    setGalleryIdx(0);
+    setColorTouched(false);
     setQty(1);
     setAdded(false);
   }, [product, theme]);
@@ -81,7 +87,12 @@ export const QuickViewDrawer: React.FC = () => {
 
   const open = !!product;
   const sizes = product?.sizes ?? (theme ? defaultSizes(theme.template.category) : ['قياسي']);
-  const colors = product?.colors ?? [];
+  // Module 7: colour variants (legacy colors migrate on the fly); the
+  // selected colour drives the gallery + thumbs below.
+  const variants = product ? variantsOf(product) : [];
+  const selectedVariant = colorTouched ? variants.find((v) => v.nameAr === color) ?? null : null;
+  const gallery = product ? galleryForVariant(product, selectedVariant) : [];
+  const soldOut = product ? isSoldOut(product) : false;
   const accent = theme?.accent ?? '#F97316';
   const onAccent = theme?.onAccent ?? '#FFFFFF';
   const cardBg = theme?.cardBg ?? '#FFFFFF';
@@ -93,14 +104,33 @@ export const QuickViewDrawer: React.FC = () => {
   const inkRgb = textColor === '#FFFFFF' ? '255,255,255' : '0,0,0';
   const ink = (a: number) => `rgba(${inkRgb},${a})`;
   const priceColor = readableAccentOn(accent, cardBg);
+  // Residual fix (2026-12-12): inside the modal phone frame the sheet
+  // is pinned to the frame's inner screen box (measured by the modal)
+  // instead of viewport-wide sm:max-w-xl spilling past the frame.
+  const bounds = demo?.sheetBounds ?? null;
 
   return (
     <Drawer.Root open={open} onOpenChange={(o) => !o && demo?.setQuickView(null)}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[90] 0 backdrop-blur-[2px]" />
+        <Drawer.Overlay
+          className="fixed z-[90] backdrop-blur-[2px]"
+          style={
+            bounds
+              ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height, borderRadius: 32 }
+              : { inset: 0 }
+          }
+        />
         <Drawer.Content
-          className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
-          style={{ backgroundColor: cardBg, color: textColor }}
+          className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
+            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full sm:max-w-xl'
+          }`}
+          style={{
+            backgroundColor: cardBg,
+            color: textColor,
+            ...(bounds
+              ? { left: bounds.left, width: bounds.width, bottom: bounds.bottom, maxHeight: bounds.height * 0.88 }
+              : {}),
+          }}
           aria-label={product ? `عرض سريع — ${product.name}` : 'عرض سريع'}
         >
           <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />
@@ -137,14 +167,19 @@ export const QuickViewDrawer: React.FC = () => {
                   {angle === 'context' && theme ? (
                     <img src={theme.previewImage} alt="في المتجر" className="h-full w-full object-cover" />
                   ) : (
-                    <img
-                      src={product.imageUrl}
+                    <CrossfadeStoreImage
+                      src={gallery[Math.min(galleryIdx, gallery.length - 1)] ?? product.imageUrl}
                       alt={product.name}
                       className={`h-full w-full object-cover ${angle === 'detail' ? 'scale-[1.9]' : ''}`}
-                      style={angle === 'detail' ? { objectPosition: 'center 30%' } : undefined}
                     />
                   )}
                 </motion.div>
+                {(product.promoBadge || product.stockStatus) && (
+                  <span className="absolute bottom-3 start-3 flex flex-wrap gap-1">
+                    <PromoBadge product={product} />
+                    <StockBadge product={product} />
+                  </span>
+                )}
                 {product.originalPrice && product.originalPrice > product.price && (
                   <span
                     className="absolute top-3 start-3 rounded-full px-2.5 py-1 text-[11px] font-black"
@@ -173,6 +208,25 @@ export const QuickViewDrawer: React.FC = () => {
                   </button>
                 ))}
               </div>
+
+              {/* Gallery thumbs — follow the selected colour (Module 7). */}
+              {gallery.length > 1 && (
+                <div className="flex gap-2" data-qv-gallery-thumbs>
+                  {gallery.map((src, i) => (
+                    <button
+                      key={`${i}-${src.slice(0, 40)}`}
+                      type="button"
+                      aria-label={`صورة ${i + 1}`}
+                      aria-pressed={galleryIdx === i}
+                      onClick={() => { setGalleryIdx(i); setAngle('main'); }}
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 transition-all"
+                      style={{ borderColor: galleryIdx === i ? accent : ink(0.12), opacity: galleryIdx === i ? 1 : 0.65 }}
+                    >
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Price + rating. */}
               <div className="flex items-center justify-between gap-2">
@@ -221,23 +275,26 @@ export const QuickViewDrawer: React.FC = () => {
                 </div>
               </div>
 
-              {/* Colour selector (only when the product ships colours). */}
-              {colors.length > 0 && (
+              {/* Colour selector — clicking a colour crossfades the photo
+                  to that colour's gallery (Module 7). */}
+              {variants.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-black opacity-70">اللون{color ? ` — ${color}` : ''}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {colors.map((c) => (
+                  <div className="flex flex-wrap gap-2" data-qv-swatches>
+                    {variants.map((v) => (
                       <button
-                        key={c.name}
+                        key={v.id}
                         type="button"
-                        aria-label={c.name}
-                        aria-pressed={color === c.name}
-                        onClick={() => setColor(c.name)}
+                        title={v.nameAr}
+                        aria-label={v.nameAr}
+                        aria-pressed={color === v.nameAr}
+                        data-variant-swatch={v.id}
+                        onClick={() => { setColor(v.nameAr); setColorTouched(true); setGalleryIdx(0); setAngle('main'); }}
                         className="h-9 w-9 rounded-full border-2 transition-transform"
                         style={{
-                          backgroundColor: c.hex,
-                          borderColor: color === c.name ? accent : ink(0.15),
-                          transform: color === c.name ? 'scale(1.15)' : undefined,
+                          backgroundColor: v.hex,
+                          borderColor: color === v.nameAr ? accent : ink(0.15),
+                          transform: color === v.nameAr ? 'scale(1.15)' : undefined,
                         }}
                       />
                     ))}
@@ -269,15 +326,19 @@ export const QuickViewDrawer: React.FC = () => {
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.97 }}
+                  disabled={soldOut}
                   onClick={() => {
+                    if (soldOut) return;
                     demo?.addItem(product, { size, color, qty });
                     setAdded(true);
                   }}
-                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg"
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                   style={{ backgroundColor: added ? '#16A34A' : accent, color: added ? contrastTextOn('#16A34A') : onAccent }}
                   data-qv-add
                 >
-                  {added ? (
+                  {soldOut ? (
+                    'نفذت الكمية'
+                  ) : added ? (
                     <>
                       <Check className="h-5 w-5" />
                       ✓ تمت الإضافة

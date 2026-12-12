@@ -24,6 +24,7 @@ import React, {
 } from 'react';
 import type { CustomProduct } from '../../types';
 import type { TemplateCardTheme } from '../templateCardComposition';
+import { isHiddenProduct, isSoldOut } from './productVariants';
 
 export interface DemoCartLine {
   key: string;
@@ -33,7 +34,21 @@ export interface DemoCartLine {
   qty: number;
 }
 
+/** Viewport-px box of the phone frame's inner screen (modal mobile
+ *  mode). Sheets/drawers constrain themselves to it so they never
+ *  spill past the frame edges (residual fix 2026-12-12). Null in
+ *  desktop modal / demo route = full-viewport behaviour unchanged. */
+export interface SheetBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Distance from viewport bottom to the screen's bottom edge. */
+  bottom: number;
+}
+
 interface DemoStoreValue {
+  sheetBounds: SheetBounds | null;
   theme: TemplateCardTheme;
   /** Cart lines (local only). */
   lines: DemoCartLine[];
@@ -133,7 +148,7 @@ export function filterableCategoriesFor(theme: TemplateCardTheme): string[] {
     if (c === 'الكل') continue;
     if (theme.products.some((p) => demoCategoryMatches(c, p))) out.push(c);
   }
-  for (const c of [...new Set(theme.products.map((p) => p.category))]) {
+  for (const c of [...new Set(theme.products.filter((p) => !isHiddenProduct(p)).map((p) => p.category))]) {
     if (c && c !== 'الكل' && !out.includes(c)) out.push(c);
   }
   return out;
@@ -154,8 +169,9 @@ export function scrollDemoTo(target: 'top' | 'products' | 'about'): void {
 
 export const StoreCartProvider: React.FC<{
   theme: TemplateCardTheme;
+  sheetBounds?: SheetBounds | null;
   children: React.ReactNode;
-}> = ({ theme, children }) => {
+}> = ({ theme, sheetBounds = null, children }) => {
   const [lines, setLines] = useState<DemoCartLine[]>([]);
   const [addedAt, setAddedAt] = useState(0);
   const [activeCategory, setActiveCategoryState] = useState('الكل');
@@ -176,6 +192,7 @@ export const StoreCartProvider: React.FC<{
 
   const addItem = useCallback(
     (product: CustomProduct, opts?: { size?: string; color?: string | null; qty?: number }) => {
+      if (isSoldOut(product)) return; // Module 7: نفذت الكمية
       const size = opts?.size ?? 'قياسي';
       const color = opts?.color ?? null;
       const qty = opts?.qty ?? 1;
@@ -238,6 +255,7 @@ export const StoreCartProvider: React.FC<{
   const visibleProducts = useMemo(() => {
     const q = normAr(searchQuery);
     return theme.products.filter((p) => {
+      if (isHiddenProduct(p)) return false; // Module 7: إظهار في المتجر off
       if (!demoCategoryMatches(activeCategory, p)) return false;
       if (offersOnly && !(p.originalPrice && p.originalPrice > p.price)) return false;
       if (q !== '' && !normAr(p.name).includes(q) && !normAr(p.category).includes(q)) return false;
@@ -247,6 +265,7 @@ export const StoreCartProvider: React.FC<{
 
   const value: DemoStoreValue = {
     theme,
+    sheetBounds,
     lines,
     count,
     subtotal,

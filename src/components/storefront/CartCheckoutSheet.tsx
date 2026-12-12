@@ -76,6 +76,10 @@ export const CartCheckoutSheet: React.FC = () => {
   const inkRgb = textColor === '#FFFFFF' ? '255,255,255' : '0,0,0';
   const ink = (a: number) => `rgba(${inkRgb},${a})`;
   const priceColor = readableAccentOn(accent, cardBg);
+  // Residual fix (2026-12-12): inside the modal phone frame the sheet
+  // is pinned to the frame's inner screen box (measured by the modal)
+  // instead of viewport-wide sm:max-w-xl spilling past the frame.
+  const bounds = demo?.sheetBounds ?? null;
 
   const prepaid = method !== 'cod';
   const total = prepaid ? prepaidPrice(subtotal, 5) : subtotal;
@@ -103,10 +107,25 @@ export const CartCheckoutSheet: React.FC = () => {
   return (
     <Drawer.Root open={open} onOpenChange={(o) => demo?.setCartOpen(o)}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[90] 0 backdrop-blur-[2px]" />
+        <Drawer.Overlay
+          className="fixed z-[90] backdrop-blur-[2px]"
+          style={
+            bounds
+              ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height, borderRadius: 32 }
+              : { inset: 0 }
+          }
+        />
         <Drawer.Content
-          className="fixed inset-x-0 bottom-0 z-[90] mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] shadow-2xl outline-none sm:max-w-xl"
-          style={{ backgroundColor: cardBg, color: textColor }}
+          className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
+            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full sm:max-w-xl'
+          }`}
+          style={{
+            backgroundColor: cardBg,
+            color: textColor,
+            ...(bounds
+              ? { left: bounds.left, width: bounds.width, bottom: bounds.bottom, maxHeight: bounds.height * 0.88 }
+              : {}),
+          }}
           aria-label="سلة المشتريات وإتمام الطلب"
         >
           <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />

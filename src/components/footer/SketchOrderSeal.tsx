@@ -1,36 +1,40 @@
-// Sketch Order — SketchOrderSeal (Phase 4, signature footer system).
+// Sketch Order — SketchOrderSeal (Module 11, 2026-12-12 upgrade).
 //
-// The liquid-glass "مبني بـ Sketch Order" seal capsule. This DELIBERATELY
-// replaces the old plain-line Powered-by rule (ADAPTATION 4 in the Phase 4
-// brief — Kareem's new direction). Sketch Orange (#F97316, --ft-brand-orange)
-// is reserved exclusively for the seal dot + the ink underline.
+// Mascot signature seal capsule: Kareem's thumbs-up mascot medallion +
+// "مبني بـ Sketch Order" with a hand-drawn orange ink underline, launch
+// arrow, and an inverted-contrast hover tooltip ("عايز متجر زي ده في
+// 15 دقيقة؟"). Replaces the Phase-4 pen-nib + orange-dot capsule.
 //
-// Modes:
-//   standard   — full capsule: nib mark + orange dot + 'مبني بـ Sketch Order'
-//                with a hand-drawn orange underline that draws on hover,
-//                hover tooltip, pointer glint.
-//   minimal    — capsule with dot + 'Sketch Order' only (no tooltip, no
-//                underline draw, no glint).
+// Modes (signatureMode):
+//   standard   — full capsule + underline draw + tooltip.
+//   minimal    — compact medallion + "Sketch Order" only (no tooltip).
 //   whitelabel — renders null.
 //
-// Link: https://sketchorder.vercel.app/?ref=${storeSlug}&utm_source=
-// store_footer&utm_medium=signature_seal (NOT sketchorder.com — not our
-// domain; ADAPTATION 3). The ref param is omitted when no storeSlug is
-// given (platform variant).
+// themeMode 'light' | 'dark' is threaded from SketchSignatureFooter's
+// resolvedTheme (dark-contrast style forces dark). When the prop is
+// absent (standalone use) it derives from the nearest ancestor
+// footer[data-theme], defaulting to light.
 //
-// Touch behaviour: first tap shows the tooltip + a 10ms haptic tick
-// (navigator.vibrate?.(10)); the second tap follows the link. Hover-only
-// glints/tooltips are gated behind @media (hover:hover) and (pointer:fine).
+// Link: (VITE_SITE_URL || https://sketchorder.vercel.app) +
+// /?utm_source=store_footer&utm_medium=signature_seal&ref=${storeSlug}
+// (ref omitted when no storeSlug — platform variant). NEVER
+// sketchorder.com (not Kareem's domain).
 //
-// Motion: minimal `m` components from motion/react-m; they pick up their
-// animation features from the nearest <LazyMotion> — SketchSignatureFooter
-// provides LazyMotion + MotionConfig reducedMotion="user" at its root.
-// Rendered standalone the seal degrades gracefully to a static capsule.
-import { useState } from 'react';
+// Touch: tap navigates directly (10ms haptic tick); the tooltip only
+// shows under @media (hover:hover) and (pointer:fine) / focus-visible.
+// All interaction CSS lives in the delimited Worker-D block at the end
+// of src/index.css (.so-seal*), including prefers-reduced-motion.
+//
+// ASSET: /brand/sketch-order-mascot-seal.png (122×128 transparent PNG,
+// optimized from Kareem's Code_Generated_Image.png). BINARY — it must
+// be uploaded via the GitHub web UI BEFORE the text push that
+// references it; the text push cannot carry it.
+import { useEffect, useRef, useState } from 'react';
 import type { Transition } from 'motion/react';
-import { a as MA, div as MDiv, path as MPath, svg as MSvg } from 'motion/react-m';
+import { ArrowUpLeft } from 'lucide-react';
 
 export type SketchOrderSealMode = 'standard' | 'minimal' | 'whitelabel';
+export type SketchOrderSealThemeMode = 'light' | 'dark';
 
 /** Stamp spring shared by the seal + footer micro-motion. */
 export const SPRING_STAMP: Transition = {
@@ -42,144 +46,138 @@ export const SPRING_STAMP: Transition = {
 
 export interface SketchOrderSealProps {
   storeSlug?: string;
+  /** Canonical mode prop (existing API). */
   mode?: SketchOrderSealMode;
+  /** Alias matching the footer/config vocabulary; wins over `mode`. */
+  signatureMode?: SketchOrderSealMode;
+  themeMode?: SketchOrderSealThemeMode;
   className?: string;
 }
 
-const TOOLTIP_COPY = 'عايز متجر زي ده في 15 دقيقة؟ ←';
+const MASCOT_SRC = '/brand/sketch-order-mascot-seal.png';
 
 function sealHref(storeSlug?: string): string {
-  const base = 'https://sketchorder.vercel.app/';
-  const params = new URLSearchParams({
-    utm_source: 'store_footer',
-    utm_medium: 'signature_seal',
-  });
-  if (storeSlug) params.set('ref', storeSlug);
-  return `${base}?${params.toString()}`;
+  const base = (import.meta.env.VITE_SITE_URL || 'https://sketchorder.vercel.app').replace(/\/+$/, '');
+  const utm = 'utm_source=store_footer&utm_medium=signature_seal';
+  return storeSlug ? `${base}/?${utm}&ref=${encodeURIComponent(storeSlug)}` : `${base}/?${utm}`;
 }
 
-/** 18px nib/spark mark (hand-drawn stroke, currentColor). */
-function NibMark({ className }: { className?: string }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" className={className}>
-      <path
-        d="M9 1.5 C 12 4, 13.5 6.5, 13.5 9.5 C 13.5 13, 11.5 15.5, 9 17 C 6.5 15.5, 4.5 13, 4.5 9.5 C 4.5 6.5, 6 4, 9 1.5 Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <path d="M9 9.5 V 13.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="9" cy="7.5" r="0.9" fill="currentColor" />
-    </svg>
-  );
-}
+export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, className }: SketchOrderSealProps) {
+  const resolvedMode = signatureMode ?? mode ?? 'standard';
+  const anchorRef = useRef<HTMLAnchorElement>(null);
+  const [derivedTheme, setDerivedTheme] = useState<SketchOrderSealThemeMode>('light');
 
-export function SketchOrderSeal({ storeSlug, mode = 'standard', className }: SketchOrderSealProps) {
-  const [tipOpen, setTipOpen] = useState(false);
+  // Derive from the surrounding footer only when no explicit prop.
+  useEffect(() => {
+    if (themeMode) return;
+    const footer = anchorRef.current?.closest('footer[data-theme]');
+    if (footer?.getAttribute('data-theme') === 'dark') setDerivedTheme('dark');
+  }, [themeMode]);
 
   // Whitelabel renders null — the layout stays balanced because the
   // footer keeps its own Band 4 spacing (see SketchSignatureFooter).
-  if (mode === 'whitelabel') return null;
+  if (resolvedMode === 'whitelabel') return null;
 
-  const full = mode === 'standard';
+  const dark = (themeMode ?? derivedTheme) === 'dark';
+  const full = resolvedMode === 'standard';
 
   return (
-    <MA
+    <a
+      ref={anchorRef}
       href={sealHref(storeSlug)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="مبني بـ Sketch Order — عايز متجر زي ده في 15 دقيقة؟"
-      data-seal-mode={mode}
-      // First tap (touch) shows the tooltip + haptic tick; the second tap
-      // follows the link. On desktop the tooltip is already open from
-      // hover, so a click navigates immediately.
-      onClick={(e) => {
-        if (!tipOpen) {
-          e.preventDefault();
-          setTipOpen(true);
-          if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
-        }
+      aria-label="مبني بمنصة سكتش أوردر — أنشئ متجرك الآن"
+      data-seal-mode={resolvedMode}
+      data-seal-theme={dark ? 'dark' : 'light'}
+      onClick={() => {
+        if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
       }}
-      onMouseEnter={() => {
-        if (full) setTipOpen(true);
-      }}
-      onMouseLeave={() => setTipOpen(false)}
-      onFocus={() => {
-        if (full) setTipOpen(true);
-      }}
-      onBlur={() => setTipOpen(false)}
-      initial="rest"
-      whileHover={full ? 'hover' : undefined}
-      animate="rest"
-      variants={{ rest: {}, hover: {} }}
-      className={`ft-seal group relative inline-flex h-10 min-h-10 items-center gap-2 overflow-visible rounded-full border px-3.5 text-[12.5px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ft-accent,#D9722B)] ${className ?? ''}`}
-      style={{
-        borderColor: 'var(--ft-border, rgba(15,23,42,0.12))',
-        background:
-          'var(--ft-seal-glass, linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.08)))',
-        color: 'var(--ft-text, #111111)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        boxShadow: '0 1px 2px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.35)',
-      }}
+      className={`so-seal group relative inline-flex h-[40px] min-h-[40px] items-center gap-2.5 rounded-full border ps-[5px] pe-4 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F97316] active:scale-[0.97] ${
+        dark
+          ? 'border-white/[0.14] bg-white/[0.06] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-12px_rgba(0,0,0,0.65)] hover:border-[#F97316]/55 hover:bg-white/[0.11]'
+          : 'border-[#141517]/[0.11] bg-white/[0.92] text-[#141517] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_-14px_rgba(20,21,23,0.35)] hover:border-[#F97316]/60 hover:bg-white'
+      } ${className ?? ''}`}
     >
-      {/* Pointer glint — hover-capable fine pointers only. */}
-      {full && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full opacity-0 transition-opacity duration-300 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
-        >
-          <span className="absolute inset-y-0 -start-1/2 w-1/3 -skew-x-12 bg-white/40 blur-md transition-all duration-700 [@media(hover:hover)_and_(pointer:fine)]:group-hover:start-[120%]" />
-        </span>
-      )}
-      <NibMark className="h-[18px] w-[18px] shrink-0" />
+      {/* Mascot medallion — 30px disc, 32px mascot popping out of it. */}
       <span
         aria-hidden="true"
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ backgroundColor: 'var(--ft-brand-orange, #F97316)' }}
-      />
-      {full && <span className="shrink-0 opacity-80">مبني بـ</span>}
-      <span className="relative shrink-0 font-black">
+        className={`relative flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full ${
+          dark
+            ? 'bg-[#FAF9F6] shadow-[0_4px_14px_-4px_rgba(249,115,22,0.65)] ring-[1.5px] ring-[#F97316]/65'
+            : 'bg-[#FFF7ED] ring-1 ring-[#141517]/15 group-hover:ring-[#F97316]/70'
+        }`}
+      >
+        <img
+          src={MASCOT_SRC}
+          alt=""
+          width={32}
+          height={32}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="so-seal-mascot h-[32px] w-[32px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(20,21,23,0.28)]"
+        />
+      </span>
+
+      {full && <span className="shrink-0 text-[11px] font-bold opacity-70">مبني بـ</span>}
+
+      <span dir="ltr" className="relative shrink-0 text-[12.5px] font-extrabold leading-none">
         Sketch Order
         {full && (
-          <MSvg
-            viewBox="0 0 80 6"
+          <svg
+            viewBox="0 0 100 4"
             fill="none"
             aria-hidden="true"
-            className="absolute -bottom-1 start-0 h-[6px] w-full overflow-visible"
             preserveAspectRatio="none"
+            className="absolute -bottom-[5px] start-0 h-[4px] w-full overflow-visible"
           >
-            <MPath
-              d="M2 3.5 C 20 1.5, 40 5, 78 3"
-              stroke="var(--ft-brand-orange, #F97316)"
-              strokeWidth="1.6"
+            <path
+              d="M2 2.6 Q 28 0.6, 56 2.2 T 98 1.8"
+              pathLength={100}
+              stroke="#F97316"
+              strokeWidth="2"
               strokeLinecap="round"
-              variants={{ rest: { pathLength: 0, opacity: 0 }, hover: { pathLength: 1, opacity: 1 } }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
+              className="so-seal-ink"
             />
-          </MSvg>
+          </svg>
         )}
       </span>
 
-      {/* Tooltip — glides in with the stamp spring. Kept mounted (opacity 0
-          + pointer-events-none when closed) so there is no mount/unmount
-          flash; hover-only on fine pointers via the mouse handlers above,
-          tap-to-open on touch via the click handler. */}
       {full && (
-        <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2">
-          <MDiv
-            role="tooltip"
-            aria-hidden={!tipOpen}
-            initial={{ opacity: 0, y: 6, scale: 0.96 }}
-            animate={tipOpen ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 6, scale: 0.96 }}
-            transition={SPRING_STAMP}
-            style={{ pointerEvents: tipOpen ? 'auto' : 'none' }}
-            className="whitespace-nowrap rounded-full bg-slate-900/95 px-3.5 py-2 text-[12px] font-bold text-white shadow-lg"
-          >
-            {TOOLTIP_COPY}
-          </MDiv>
+        <ArrowUpLeft
+          aria-hidden="true"
+          strokeWidth={2.5}
+          className="so-seal-arrow h-3 w-3 shrink-0 opacity-45 transition-all duration-200 group-hover:text-[#F97316] group-hover:opacity-100"
+        />
+      )}
+
+      {/* Inverted-contrast tooltip — hover-capable fine pointers and
+          keyboard focus only (CSS-gated in index.css); mobile tap
+          navigates straight through. */}
+      {full && (
+        <span
+          role="tooltip"
+          className={`so-seal-tip pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-bold shadow-[0_14px_30px_-10px_rgba(20,21,23,0.45)] ${
+            dark ? 'bg-[#FAF9F6] text-[#141517]' : 'bg-[#141517] text-white'
+          }`}
+        >
+          <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F97316] opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F97316]" />
+          </span>
+          <span>عايز متجر زي ده في 15 دقيقة؟</span>
+          <span aria-hidden="true" className="font-black text-[#F97316]">
+            ←
+          </span>
+          <span
+            aria-hidden="true"
+            className={`absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 ${
+              dark ? 'bg-[#FAF9F6]' : 'bg-[#141517]'
+            }`}
+          />
         </span>
       )}
-    </MA>
+    </a>
   );
 }

@@ -24,13 +24,14 @@
 // of the modal height; its own page background covers the area instead
 // of the modal's white. No max-w cap strands the content anymore.
 
+import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioData';
 import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
-import { StoreCartProvider, useDemoStore } from './storefront/DemoStoreContext';
+import { StoreCartProvider, useDemoStore, type SheetBounds } from './storefront/DemoStoreContext';
 import { QuickViewDrawer } from './storefront/QuickViewDrawer';
 import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
@@ -86,6 +87,11 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // both show the whole phone. The frame's own screen still scrolls
   // internally for storefronts taller than the screen.
   const bodyRef = useRef<HTMLDivElement>(null);
+  const phoneWrapRef = useRef<HTMLDivElement>(null);
+  // Residual fix (2026-12-12): measured inner-screen box of the phone
+  // frame so vaul sheets + the menu drawer stay inside its edges
+  // instead of rendering viewport-wide (sm:max-w-xl) past the frame.
+  const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const thumbButtonRef = useRef<HTMLButtonElement>(null);
   const [phoneScale, setPhoneScale] = useState(1);
   useEffect(() => {
@@ -108,6 +114,50 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       window.removeEventListener('resize', measure);
     };
   }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'mobile') {
+      setSheetBounds(null);
+      return;
+    }
+    const measure = () => {
+      const el = phoneWrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const scale = rect.width / 390;
+      const inset = 16 * scale; // chassis+bezel+gutter screen inset
+      const next: SheetBounds = {
+        left: rect.left + inset,
+        top: rect.top + inset,
+        width: rect.width - inset * 2,
+        height: rect.height - inset * 2,
+        bottom: window.innerHeight - (rect.bottom - inset),
+      };
+      setSheetBounds((prev) =>
+        prev &&
+        Math.abs(prev.left - next.left) < 0.5 &&
+        Math.abs(prev.top - next.top) < 0.5 &&
+        Math.abs(prev.width - next.width) < 0.5 &&
+        Math.abs(prev.height - next.height) < 0.5
+          ? prev
+          : next,
+      );
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    const ro = new ResizeObserver(measure);
+    if (bodyRef.current) ro.observe(bodyRef.current);
+    window.addEventListener('resize', measure);
+    const body = bodyRef.current;
+    body?.addEventListener('scroll', measure, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+      body?.removeEventListener('scroll', measure);
+    };
+  }, [mode, phoneScale]);
 
   // Esc closes; focus the close button. Page-scroll locking goes
   // through the shared reference-counted hook (Worker 3, 2026-12-11):
@@ -136,7 +186,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // ids. The onOpenLiveStore prop stays in the interface (call sites
   // pass it) but is no longer read here.
   return (
-    <StoreCartProvider theme={theme}>
+    <StoreCartProvider theme={theme} sheetBounds={sheetBounds}>
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
@@ -242,7 +292,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                 <span className="font-mono text-[11px] font-bold text-slate-400">1440px</span>
               </div>
               <div className="flex min-h-0 flex-1 flex-col">
-                <TemplateLiveStorefront template={template} interactive />
+                <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
               </div>
             </div>
           </div>
@@ -255,7 +305,9 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                   corner — the whole phone (rim + home indicator) fits
                   the modal body at any viewport, no modal scrolling. */}
               <div
+                ref={phoneWrapRef}
                 className="shrink-0"
+                data-phone-frame
                 // dir="ltr": the inner 390px div overflows this scaled
                 // wrapper; in the app's RTL context that overflow aligns
                 // RIGHT, shifting the phone ~100px left and clipping the
@@ -289,7 +341,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                     statusBarTheme={theme.dark ? 'dark' : 'light'}
                     className="h-[844px] w-[390px] max-w-full shrink-0"
                   >
-                    <TemplateLiveStorefront template={template} fill interactive />
+                    <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} />
                   </Realistic3DIPhoneFrame>
                 </div>
               </div>

@@ -26,6 +26,7 @@ import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
 import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useLanguage } from './i18n';
+import { SketchButton } from './components/ui/SketchButton';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
 // sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
@@ -951,26 +952,16 @@ export const App: React.FC = () => {
 
             {/* Launch Actions */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <button
-                onClick={openTemplatesShowcase}
-                className="btn-sketch btn-sketch-primary text-sm sm:text-base py-3 px-6 -rotate-1 font-heading inline-flex items-center gap-2"
-              >
+              <SketchButton variant="primary" size="lg" onClick={openTemplatesShowcase} className="-rotate-1">
                 <Grid className="w-5 h-5 text-zinc-400" />
                 <span>{t('app.029')}</span>
                 <ArrowLeft className="w-4 h-4 mr-1" />
-              </button>
+              </SketchButton>
 
-              <button
-                onClick={openFullStudio}
-                className={`text-sm sm:text-base py-3 px-6 rounded-2xl border-2 font-heading font-black inline-flex items-center gap-2 transition-transform active:scale-95 ${
-                  isDarkMode
-                    ? 'bg-[#1C1C1C] border-[#333333] text-white hover:bg-[#262626]'
-                    : 'bg-white border-[#0F0F0F] text-[#0F0F0F] hover:bg-slate-100'
-                }`}
-              >
+              <SketchButton variant="secondary" size="lg" onClick={openFullStudio}>
                 <Hammer className="w-5 h-5 text-[#D9722B] dark:text-[#E88B4D]" />
                 <span>{t('app.030')}</span>
-              </button>
+              </SketchButton>
             </div>
           </div>
         </section>

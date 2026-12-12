@@ -147,6 +147,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
 }) => {
   const { t } = useLanguage();
   const desktopShow = mode === 'viewport' ? 'hidden lg:flex' : 'hidden @[64rem]:flex';
+  const bandPad = mode === 'viewport' ? 'px-6 lg:px-10' : 'px-6 @[64rem]:px-10';
   const mobileShow = mode === 'viewport' ? 'flex lg:hidden' : 'flex @[64rem]:hidden';
   const stickyCls = sticky ? 'sticky top-0 z-40' : 'relative z-40';
   const isDarkPreset = preset === 'luxury-transparent';
@@ -157,7 +158,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     ? { backgroundColor: 'rgba(17,17,17,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: '#FFFFFF' }
     : { backgroundColor: hexA(cardBg, 0.92), backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: textColor };
   const brand = (size: 'mobile' | 'desktop') => (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className={`flex min-w-0 items-center gap-2 ${size === 'desktop' ? 'max-w-[280px]' : ''}`}>
       {logoUrl ? (
         <img
           src={logoUrl}
@@ -175,7 +176,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       )}
       <span className="min-w-0">
         <span
-          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'max-w-[165px] text-[15px]' : 'text-xl'}`}
+          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'max-w-[165px] text-[15px]' : 'max-w-[220px] text-xl'}`}
           style={{ color: barText }}
         >
           {storeName}
@@ -279,7 +280,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     >
       <ShoppingBag className={size === 'mobile' ? 'h-4 w-4' : 'h-5 w-5'} />
       <span>{t('studio.027')}</span>
-      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
+      <span data-fx-badge className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
         <NumberFlow value={cartCount} />
       </span>
       {size === 'desktop' && cartTotal !== undefined && (
@@ -316,9 +317,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
             unchanged, so sticky/tab offsets measured from the rendered
             header do not move). */}
       {preset === 'minimal-glass' ? (
-        <div className={`${desktopShow} ${stickyCls} h-[72px] items-center px-4`}>
+        <div className={`${desktopShow} ${stickyCls} h-[72px] items-center ${bandPad}`}>
           <div
-            className="mx-auto flex h-14 w-full max-w-7xl items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
+            className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
             style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.10)' }}
           >
             <div className="flex shrink-0 items-center">{brand('desktop')}</div>
@@ -346,7 +347,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
           style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
         >
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-6">
+          <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[1fr_auto_1fr] items-center gap-6 ${bandPad}`}>
             <div className="flex min-w-0 items-center justify-start">{navLinks(4)}</div>
             <div className="flex shrink-0 items-center justify-center">{brand('desktop')}</div>
             <div className="flex shrink-0 items-center justify-end gap-2">
@@ -372,7 +373,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
           style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}
         >
-          <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6">
+          <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
             <div className="flex shrink-0 items-center">{brand('desktop')}</div>
             <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
             <div className="flex shrink-0 items-center gap-2">
@@ -464,7 +465,7 @@ export const StorefrontCategoryStrip: React.FC<{
   textColor: string;
   bgPage: string;
 }> = ({ categories, activeCategory, onCategory, accent, onAccent, cardBg, textColor, bgPage }) => (
-  <div className="relative px-3.5 py-2.5">
+  <div className="relative mx-auto w-full max-w-[1280px] px-3.5 py-2.5 lg:px-10">
     <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
       {categories.map((c) => {
         const active = activeCategory === c;

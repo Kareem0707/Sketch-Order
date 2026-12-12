@@ -18,6 +18,7 @@ import { useFavorites } from '../lib/favorites';
 import { setDockOverlayOpen } from '../lib/dockOverlay';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
+import { SketchButton } from './ui/SketchButton';
 
 interface HeroSectionProps {
   onOpenOrderModal: () => void;
@@ -112,27 +113,32 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
             {/* Main Action Buttons */}
             <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 items-center justify-center w-full sm:w-auto">
-              <button
+              {/* Module 10 copy cleanup: clean own-store CTA (hero.006). */}
+              <SketchButton
+                variant="primary"
+                size="lg"
                 onClick={() => {
                   playClick();
                   onOpenOrderModal();
                 }}
-                className="w-full sm:w-auto btn-sketch btn-sketch-primary text-xs sm:text-sm py-3 px-5 -rotate-1 shadow-md hover:scale-105 transition-transform flex items-center justify-center gap-2 font-heading font-black"
+                className="w-full sm:w-auto -rotate-1"
               >
-                <ShoppingBag className="w-4 h-4 text-white dark:text-slate-950" />
-                <span>{t('hero.011')}</span>
-              </button>
+                <ShoppingBag className="w-4 h-4 shrink-0" />
+                <span>{t('hero.006')}</span>
+              </SketchButton>
 
-              <button
+              <SketchButton
+                variant="secondary"
+                size="md"
                 onClick={() => {
                   playClick();
                   onOpenStudio();
                 }}
-                className="w-full sm:w-auto btn-sketch text-xs sm:text-sm py-2 px-4 rotate-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-[#3A3A3A] flex items-center justify-center gap-2 font-heading font-black"
+                className="w-full sm:w-auto rotate-1"
               >
-                <Hammer className="w-4 h-4 text-[#D9722B]" />
+                <Hammer className="w-4 h-4 shrink-0 text-[#D9722B]" />
                 <span>{t('hero.012')}</span>
-              </button>
+              </SketchButton>
             </div>
           </div>
         </div>
@@ -231,17 +237,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 القوالب" below is the single entry point to the full page.
                 Item 2 — the entry button now wears the hard offset shadow
                 instead of a flat fill. */}
-            <button
+            <SketchButton
+              variant="accent"
+              size="lg"
               onClick={() => {
                 playClick();
                 onOpenTemplates();
               }}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black font-heading transition-all flex items-center justify-center gap-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] shadow-[-3px_3px_0px_#0F0F0F] dark:shadow-[-3px_3px_0px_#262626]"
+              className="w-full"
             >
-              <Grid className="w-3.5 h-3.5" />
+              <Grid className="w-4 h-4 shrink-0" />
               <span>{t('hero.015')}</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
-            </button>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+            </SketchButton>
             {/* The hero.016 promo line ("دفع لمرة واحدة • 0% عمولة •
                 لينكك الخاص") that sat under this button was removed
                 2026-12-12: with the full-width orange browse bar it

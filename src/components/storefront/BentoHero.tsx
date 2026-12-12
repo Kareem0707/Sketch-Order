@@ -4,6 +4,10 @@
 // left, headline tile the right, 3 problem-solution micro-cards below,
 // navy trust bar at the bottom. Mobile (390px): stacked — media first,
 // then headline, micro-cards as a compact 3-up row, trust bar 2×2.
+// Module 6 (Worker C): every breakpoint here is a CONTAINER query
+// (the section is its own @container) — the old md:grid-cols-5 keyed
+// off the host viewport, so the Studio's 390px phone frame on a
+// desktop browser squeezed the bento into 5 columns.
 // The copy is the Teko funnel copy (no-cables / cool charging /
 // pocket-size) — same pattern as the Kicks-specific ColorwaySwitcher.
 //
@@ -79,10 +83,10 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
-      <div className="grid gap-4 md:grid-cols-5">
+    <section className="@container mx-auto w-full max-w-[1280px] space-y-4 px-4 pt-6 sm:px-6 lg:px-10">
+      <div className="grid grid-cols-1 gap-4 @[40rem]:grid-cols-5">
         {/* Media tile: hero product + demo button + deal badge. */}
-        <div className="md:col-span-3 relative rounded-3xl overflow-hidden bg-white border border-slate-200 min-h-[280px] sm:min-h-[360px]">
+        <div className="relative min-h-[280px] overflow-hidden rounded-3xl border border-slate-200 bg-white @sm:min-h-[360px] @[40rem]:col-span-3">
           <button
             type="button"
             onClick={() => onOpenProduct(product)}
@@ -114,17 +118,17 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
         </div>
 
         {/* Headline tile: funnel copy + price + CTAs. */}
-        <div className="md:col-span-2 rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 flex flex-col justify-center gap-3">
+        <div className="flex flex-col justify-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 @sm:p-6 @[40rem]:col-span-2">
           <span
             className="self-start px-3 py-1 rounded-full text-[11px] font-black"
             style={{ backgroundColor: '#FFE500', color: '#0B162C' }}
           >
             وداعاً لكركبة الأسلاك
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black leading-snug text-slate-900">
+          <h1 className="text-xl leading-tight font-extrabold text-slate-900 @sm:text-3xl">
             اشحن موبايلك وساعتك وسماعتك في مكان واحد — بدون كابل واحد
           </h1>
-          <p className="text-sm font-bold leading-relaxed text-slate-600">
+          <p className="line-clamp-2 text-xs leading-relaxed font-bold text-slate-600 @sm:text-sm">
             شاحن تيكو المغناطيسي 3 في 1 القابل للطي بقوة 25W وشحن سريع آمن
           </p>
           <p className="text-xs font-black text-slate-500">
@@ -132,11 +136,11 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             {product.reviewsCount ? `${product.reviewsCount.toLocaleString('ar-EG')} تقييم موثّق` : 'تقييم موثّق'})
           </p>
           <p className="flex items-baseline gap-2">
-            <span className="text-2xl font-black" style={{ color: accent }}>
+            <span className="text-2xl font-black whitespace-nowrap" style={{ color: accent }}>
               {fmt(product.price)}
             </span>
             {product.originalPrice && product.originalPrice > product.price && (
-              <span className="text-sm font-bold text-slate-400 line-through">
+              <span className="text-sm font-bold whitespace-nowrap text-slate-400 line-through">
                 {fmt(product.originalPrice)}
               </span>
             )}
@@ -145,7 +149,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             <button
               type="button"
               onClick={() => onOpenProduct(product)}
-              className="px-5 py-3 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-95"
+              className="h-11 flex-1 rounded-xl px-5 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95 @[40rem]:flex-none"
               style={{ backgroundColor: accent, color: onAccText }}
             >
               اطلب الآن — الدفع عند الاستلام
@@ -153,7 +157,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             <button
               type="button"
               onClick={scrollToCompare}
-              className="px-5 py-3 rounded-full border-2 font-black text-sm transition-transform active:scale-95"
+              className="h-11 rounded-xl border-2 px-5 text-sm font-black whitespace-nowrap transition-transform active:scale-95"
               style={{ borderColor: accent, color: accent }}
             >
               شوف المقارنة
@@ -163,22 +167,22 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
       </div>
 
       {/* Problem-solution micro-cards. */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2 @sm:gap-3">
         {MICRO_CARDS.map(({ icon: Icon, title, subtitle }) => (
           <div
             key={title}
-            className="rounded-2xl bg-white border border-slate-200 px-2 py-3 sm:px-4 sm:py-4 text-center space-y-1.5 min-w-0"
+            className="min-w-0 space-y-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-3 text-center @sm:px-4 @sm:py-4"
           >
             <span
-              className="mx-auto flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full text-white"
+              className="mx-auto flex h-9 w-9 items-center justify-center rounded-full text-white @sm:h-11 @sm:w-11"
               style={{ backgroundColor: accent }}
             >
               <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
             </span>
-            <p className="font-black text-[11px] sm:text-sm text-slate-900 leading-tight">
+            <p className="text-[11px] leading-tight font-black text-slate-900 @sm:text-sm">
               {title}
             </p>
-            <p className="text-[10px] sm:text-xs font-bold text-slate-500 leading-tight">
+            <p className="text-[10px] leading-tight font-bold text-slate-500 @sm:text-xs">
               {subtitle}
             </p>
           </div>
@@ -187,13 +191,13 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
 
       {/* Navy trust bar. */}
       <div
-        className="rounded-2xl px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-white"
+        className="grid grid-cols-2 gap-2 rounded-2xl px-4 py-3 text-white @sm:grid-cols-4"
         style={{ backgroundColor: navy }}
       >
         {TRUST_ITEMS.map(({ icon: Icon, label }) => (
           <span
             key={label}
-            className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-black text-center"
+            className="inline-flex items-center justify-center gap-1.5 text-center text-[11px] font-black @sm:text-xs"
           >
             <Icon className="w-4 h-4 shrink-0" />
             {label}

@@ -101,8 +101,16 @@ import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
+import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow, useVariantSelection } from './storefront/ProductVariantBits';
+import { isSoldOut } from './storefront/productVariants';
 import { SmartHeroBanner, type SmartHeroAlign, type SmartHeroScrim } from './storefront/SmartHeroBanner';
 import { FEATURE_FLAGS } from '../config/feature-flags';
+import { MotionEffectsRoot } from './storefront/MotionEffectsEngine';
+import {
+  BALANCED_MOTION_EFFECTS,
+  type MotionEffectId,
+} from '../config/motion-effects';
+import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 
 // ---------------------------------------------------------------------------
 // Colour helpers
@@ -235,6 +243,18 @@ export function formatTemplateDisplayTitle(_nameAr: string, nameEn?: string): st
  * Matches the frame's 8.2cqw status overlay exactly: no dead band
  * between the status bar and the storefront header (fix 6). */
 const SAFE_AREA_H = 'h-[8.2cqw]';
+
+/** Module 1 desktop band (10-module upgrade, Worker C): at a >=64rem
+ *  container (demo route / modal desktop / 1280 stage canvas) content
+ *  bands constrain to max-w-[1280px] centred with px-10 gutters;
+ *  full-bleed backgrounds on the root stay edge-to-edge. Card bands
+ *  (hero frame, offer/trust strips) sit INSIDE the px-10 gutter, so
+ *  they cap at 1200px with a calc width that keeps the gutter at
+ *  narrower desktop containers. Below 64rem both are inert — phone
+ *  renders are byte-identical. */
+const DESKTOP_BAND = '@[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]';
+const DESKTOP_CARD_BAND =
+  '@[64rem]:mx-auto @[64rem]:w-[calc(100%-5rem)] @[64rem]:max-w-[1200px]';
 
 /** One-line CTA chip (anti-clutter law: buttons never wrap). 40px tall
  * on a 390px phone (h-[10.3cqw]), clamped so it stays tappable-but-
@@ -570,7 +590,7 @@ const MiniBag: React.FC<{ theme: TemplateCardTheme; compact: boolean; interactiv
     <>
       <ShoppingBag className={`${compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} @[22rem]:h-4 @[22rem]:w-4 @[40rem]:h-3 @[40rem]:w-3`} strokeWidth={1.75} />
       {(!live || demo.count > 0) && (
-        <span className="absolute -top-0.5 -left-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[6px] font-black text-zinc-900 ring-1 ring-black/10">
+        <span data-fx-badge className="absolute -top-0.5 -left-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-white text-[6px] font-black text-zinc-900 ring-1 ring-black/10">
           {live ? demo.count : 2}
         </span>
       )}
@@ -649,7 +669,7 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   if (!demo) return null;
   return (
     <div
-      className="flex shrink-0 items-center gap-2 border-b px-3.5 py-2.5"
+      className={`flex shrink-0 items-center gap-2 border-b px-3.5 py-2.5 @[64rem]:px-10 ${DESKTOP_BAND}`}
       style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.12) }}
       data-demo-search
     >
@@ -700,11 +720,29 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
 const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   const demo = useDemoStore();
   if (!demo || !demo.menuOpen) return null;
+  // Residual fix (2026-12-12): clipped to the phone frame's inner
+  // screen box in the modal; full-viewport in desktop/demo. The
+  // modal phone wrapper is transform-scaled, so this fixed drawer's
+  // containing block is the UNSCALED 390x844 phone box — position in
+  // screen coordinates (16px inset, 358x812 screen), not viewport
+  // px (viewport px would double-offset past the frame; measured).
+  const bounds = demo.sheetBounds;
   const close = () => demo.setMenuOpen(false);
   const rowCls =
     'flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black transition-colors hover:bg-black/5';
   return (
-    <div className="fixed inset-0 z-[85]" data-demo-menu-drawer role="dialog" aria-modal="true" aria-label="قائمة المتجر">
+    <div
+      className="fixed z-[85] overflow-hidden"
+      style={
+        bounds
+          ? { left: 16, top: 16, width: 358, height: 812, borderRadius: 32 }
+          : { inset: 0 }
+      }
+      data-demo-menu-drawer
+      role="dialog"
+      aria-modal="true"
+      aria-label="قائمة المتجر"
+    >
       <button
         type="button"
         aria-label="إغلاق القائمة"
@@ -712,7 +750,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
         className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
       />
       <div
-        className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85vw] flex-col gap-1 overflow-y-auto p-4 shadow-2xl"
+        className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85%] flex-col gap-1 overflow-y-auto p-4 shadow-2xl"
         style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
       >
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -838,12 +876,15 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
   const demo = useDemoStore();
   const [added, markAdded] = useAddedFlag();
   if (!demo) return null;
+  const soldOut = isSoldOut(product);
   return (
     <button
       type="button"
-      aria-label={`أضف ${product.name} للسلة`}
+      disabled={soldOut}
+      aria-label={soldOut ? `نفذت الكمية — ${product.name}` : `أضف ${product.name} للسلة`}
       onClick={(e) => {
         e.stopPropagation();
+        if (soldOut) return;
         demo.addItem(product, { size: product.sizes?.[0] ?? 'قياسي' });
         markAdded();
       }}
@@ -870,6 +911,10 @@ const InteractiveProductCard: React.FC<{
 }> = ({ theme, product, stage, extraClassName }) => {
   const demo = useDemoStore();
   const [added, markAdded] = useAddedFlag();
+  // Module 7: merchant colour variants swap the card photo on swatch click.
+  const variantSel = useVariantSelection(product);
+  const hasVariants = (product.colorVariants?.length ?? 0) > 0;
+  const soldOut = isSoldOut(product);
   return (
     <div
       role="button"
@@ -887,8 +932,8 @@ const InteractiveProductCard: React.FC<{
       aria-label={product.name}
     >
       <div className="relative overflow-hidden">
-        <SmartStoreImage
-          src={product.imageUrl}
+        <CrossfadeStoreImage
+          src={hasVariants ? variantSel.mainImage : product.imageUrl}
           alt={product.name}
           className={
             stage
@@ -897,26 +942,44 @@ const InteractiveProductCard: React.FC<{
           }
           loading="lazy"
         />
+        {(product.promoBadge || product.stockStatus) && (
+          <span className="absolute top-1.5 start-1.5 z-10 flex flex-wrap gap-1">
+            <PromoBadge product={product} />
+            <StockBadge product={product} />
+          </span>
+        )}
         {/* Phase 5 Module 5A desktop hover quick-add overlay (hidden
             below 64rem). A real button: adds the product, morphs to ✓. */}
         <button
           type="button"
+          disabled={soldOut}
           onClick={(e) => {
             e.stopPropagation();
-            demo?.addItem(product, { size: product.sizes?.[0] ?? 'قياسي' });
+            if (soldOut) return;
+            demo?.addItem(product, { size: product.sizes?.[0] ?? 'قياسي', color: variantSel.selected?.nameAr ?? null });
             markAdded();
           }}
-          className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex"
+          className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex disabled:cursor-not-allowed"
           style={{ backgroundColor: added ? '#16A34A' : theme.accent, color: '#FFFFFF' }}
-          aria-label={`أضف ${product.name} للسلة`}
+          aria-label={soldOut ? `نفذت الكمية — ${product.name}` : `أضف ${product.name} للسلة`}
         >
-          {added ? '✓ تمت الإضافة' : 'أضف للسلة'}
+          {soldOut ? 'نفذت الكمية' : added ? '✓ تمت الإضافة' : 'أضف للسلة'}
         </button>
       </div>
       <div className="min-w-0 px-1.5 py-1 @[22rem]:gap-1 @[22rem]:px-2.5 @[22rem]:py-2.5 @[64rem]:px-4 @[64rem]:py-3">
         <div className="truncate text-[7px] font-bold @[22rem]:text-[12px] @[40rem]:text-[8px] @[64rem]:text-[15px] @[64rem]:font-black @[64rem]:whitespace-normal @[64rem]:line-clamp-2" style={{ color: theme.textColor }}>
           {product.name}
         </div>
+        {hasVariants && (
+          <VariantSwatchRow
+            variants={product.colorVariants!}
+            selectedId={variantSel.selectedId}
+            onSelect={(v) => variantSel.setSelectedId(v.id)}
+            accent={theme.accent}
+            size={16}
+            className="mt-1"
+          />
+        )}
         <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
           <span style={{ color: '#F59E0B' }}>★</span>
           {(product.rating ?? 4.9).toFixed(1)}
@@ -950,6 +1013,8 @@ const InteractiveProductRow: React.FC<{
   fill?: boolean;
 }> = ({ theme, product, menu, fill }) => {
   const demo = useDemoStore();
+  const variantSel = useVariantSelection(product);
+  const hasVariants = (product.colorVariants?.length ?? 0) > 0;
   return (
     <div
       role="button"
@@ -966,17 +1031,35 @@ const InteractiveProductRow: React.FC<{
       data-demo-product={product.id}
       aria-label={product.name}
     >
-      <SmartStoreImage slot="thumbnail"
-        src={product.imageUrl}
-        alt={product.name}
-        className="aspect-square w-[clamp(28px,9cqw,40px)] shrink-0 overflow-hidden rounded-lg object-cover"
-        loading="lazy"
-      />
+      <span className="w-[clamp(28px,9cqw,40px)] shrink-0">
+        <CrossfadeStoreImage slot="thumbnail"
+          src={hasVariants ? variantSel.mainImage : product.imageUrl}
+          alt={product.name}
+          className="aspect-square w-full overflow-hidden rounded-lg object-cover"
+          loading="lazy"
+        />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[8px] font-bold @[40rem]:text-[9px]" style={{ color: theme.textColor }}>
           {product.name}
         </div>
         <div className="truncate text-[7px] opacity-60">{product.category}</div>
+        {hasVariants && (
+          <VariantSwatchRow
+            variants={product.colorVariants!}
+            selectedId={variantSel.selectedId}
+            onSelect={(v) => variantSel.setSelectedId(v.id)}
+            accent={theme.accent}
+            size={13}
+            className="mt-0.5"
+          />
+        )}
+        {(product.promoBadge || product.stockStatus) && (
+          <span className="mt-0.5 flex flex-wrap gap-1">
+            <PromoBadge product={product} />
+            <StockBadge product={product} />
+          </span>
+        )}
       </div>
       {menu && (
         <span
@@ -1011,7 +1094,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     theme.products.find((p) => demoCategoryMatches(c, p)) ?? theme.products[0];
   const wrap = (children: React.ReactNode) => (
     <div
-      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5"
+      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
       style={{ backgroundColor: theme.bgPage }}
     >
       {children}
@@ -1045,7 +1128,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
       const round = axes.categories === 'circles';
       return (
         <div
-          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-6"
+          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
           style={{ backgroundColor: theme.bgPage }}
         >
           {cats.slice(0, 4).map((c, i) => {
@@ -1085,7 +1168,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     case 'tabs':
       return (
         <div
-          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3"
+          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
         >
           {cats.map((c) => (
@@ -1114,7 +1197,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
       // state — only the control chrome changes.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
@@ -1141,42 +1224,21 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
           ))}
         </div>
       );
+    // Residual fix (2026-12-12 live check): 'list'/'vertical' rendered
+    // as a tiny vertical text list in the modal (Darb, desktop lime bar
+    // + mobile) while Studio shows full-width rows and every other
+    // template shows a horizontal strip. In the interactive modal the
+    // list axis now uses the same horizontal pills strip as
+    // pills/chips-outline (fallthrough below); the static gallery-card
+    // mini keeps its vertical list diversity.
     case 'list':
     case 'vertical':
-      return (
-        <div
-          className="flex shrink-0 flex-col gap-1 px-[clamp(10px,4cqw,16px)] py-1.5"
-          style={{ backgroundColor: theme.bgPage }}
-        >
-          {cats.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => pick(c)}
-              aria-pressed={active === c}
-              className="flex items-center gap-1.5 text-start"
-              data-demo-category={c}
-            >
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: active === c ? theme.accent : withAlpha(theme.textColor, 0.35) }}
-              />
-              <span
-                className="truncate text-[8px] font-bold"
-                style={{ color: theme.textColor, opacity: active === c ? 1 : 0.7 }}
-              >
-                {c}
-              </span>
-            </button>
-          ))}
-        </div>
-      );
     case 'pills':
     case 'chips-outline':
     default:
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
@@ -1806,7 +1868,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
   // Phase 5 Module 5A: desktop hero frame — inset rounded-24 card
   // (max-w-7xl scale at the 1352px modal width) instead of a
   // full-bleed ribbon. Below 64rem the frame classes are inert.
-  const desktopFrame = ' @[64rem]:mx-8 @[64rem]:mt-6 @[64rem]:rounded-[24px]';
+  const desktopFrame = ` ${DESKTOP_CARD_BAND} @[64rem]:mt-6 @[64rem]:rounded-[24px]`;
   // Phase 3 density: at full phone width (≥22rem container) the image
   // hero is 215px tall (205–235 range) with a bottom auto-scrim
   // (from-black/75 via-black/25), h1 19px / subtitle 11.5px line-clamp-2.
@@ -1814,10 +1876,14 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
   // restores keep the DESKTOP modal byte-identical (hero 320px): the
   // @[22rem] rule would otherwise win there too, since the desktop
   // container is also ≥22rem (@[40rem] sorts after @[22rem] in CSS).
-  const tall = stage ? 'min-h-[20cqw]' : 'min-h-[clamp(72px,30cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(72px,30cqw,320px)] @[64rem]:min-h-[520px]';
-  const short = stage ? 'min-h-[16cqw]' : 'min-h-[clamp(56px,22cqw,320px)] @[22rem]:min-h-[205px] @[40rem]:min-h-[clamp(56px,22cqw,320px)] @[64rem]:min-h-[460px]';
-  const textOnly = stage ? 'min-h-[12cqw]' : 'min-h-[clamp(48px,16cqw,140px)] @[64rem]:min-h-[460px]';
-  const countdownH = stage ? 'min-h-[18cqw]' : 'min-h-[clamp(64px,26cqw,260px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(64px,26cqw,260px)] @[64rem]:min-h-[460px]';
+  // Module 1 hero cap (full-scale only): h-[440px] at a 1024 container,
+  // 480px at 1280 — wins over SmartHeroBanner Mode A aspect/max-h and
+  // the old 520/460 desktop min-heights. Cards/stage keep theirs.
+  const deskCap = '@[64rem]:min-h-[440px] @[80rem]:min-h-[480px]';
+  const tall = stage ? 'min-h-[20cqw]' : `min-h-[clamp(72px,30cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(72px,30cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[520px]'}`;
+  const short = stage ? 'min-h-[16cqw]' : `min-h-[clamp(56px,22cqw,320px)] @[22rem]:min-h-[205px] @[40rem]:min-h-[clamp(56px,22cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
+  const textOnly = stage ? 'min-h-[12cqw]' : `min-h-[clamp(48px,16cqw,140px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
+  const countdownH = stage ? 'min-h-[18cqw]' : `min-h-[clamp(64px,26cqw,260px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(64px,26cqw,260px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
   // Full-scale image-led hero via SmartHeroBanner. Mobile geometry is
   // the existing mini-hero height class (its @[64rem] part is inert
   // below a 1024px container); desktop geometry is Mode A/B. The CTA
@@ -1844,7 +1910,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
       textColor={theme.textColor}
       scrim={scrim}
       align={align}
-      className="@[64rem]:mx-8 @[64rem]:mt-6"
+      className={`${DESKTOP_CARD_BAND} @[64rem]:mt-6 @[64rem]:h-[440px] @[64rem]:min-h-0 @[80rem]:h-[480px]`}
       mobileClassName={mobileH}
     >
       {overlayHead}
@@ -1862,7 +1928,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         });
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${short}${desktopFrame}`}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${short}${desktopFrame}`}>
           {img()}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
           {overlayHead}
@@ -1879,7 +1945,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         return smartHero('bottom', 'bottom', tall, { subtitle: theme.template.description });
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
           {img()}
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20" />
           {overlayHead}
@@ -1946,7 +2012,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         </div>
       );
       return (
-        <div
+        <div data-fx-hero
           className={`relative grid shrink-0 grid-cols-2 overflow-hidden ${tall}${desktopFrame}`}
           style={{ backgroundColor: theme.cardBg }}
         >
@@ -1970,7 +2036,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         return smartHero('dark', 'bottom', tall, { subtitle: theme.template.description });
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`} style={{ backgroundColor: '#111111' }}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`} style={{ backgroundColor: '#111111' }}>
           {img('opacity-60')}
           <div className="absolute inset-0 bg-black/55" />
           {overlayHead}
@@ -1987,7 +2053,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         return smartHero('gradient', 'bottom', tall);
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
           {img()}
           <div
             className="absolute inset-0"
@@ -2004,8 +2070,8 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
     case 'minimal-text':
       // Text-only by design — no image to optimize.
       return (
-        <div
-          className={`flex shrink-0 flex-col items-start justify-center gap-1 px-[clamp(10px,4cqw,16px)] @[64rem]:gap-2 @[64rem]:px-8 @[64rem]:py-6 ${textOnly}`}
+        <div data-fx-hero
+          className={`flex shrink-0 flex-col items-start justify-center gap-1 px-[clamp(10px,4cqw,16px)] @[64rem]:gap-2 @[64rem]:px-10 @[64rem]:py-6 ${DESKTOP_BAND} ${textOnly}`}
           style={{ backgroundColor: theme.bgPage }}
         >
           <div
@@ -2042,7 +2108,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         });
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${countdownH}${desktopFrame}`}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${countdownH}${desktopFrame}`}>
           {img()}
           <div className="absolute inset-0 bg-black/55" />
           {overlayHead}
@@ -2088,7 +2154,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
         });
       }
       return (
-        <div className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
+        <div data-fx-hero className={`relative shrink-0 overflow-hidden ${tall}${desktopFrame}`}>
           {img()}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
           {overlayHead}
@@ -2128,7 +2194,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
   const all = [0, 1, 2, 3].map((i) => theme.categories[i % theme.categories.length]);
   const wrap = (children: React.ReactNode) => (
     <div
-      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5"
+      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
       style={{ backgroundColor: theme.bgPage }}
     >
       {children}
@@ -2158,7 +2224,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       const round = axes.categories === 'circles';
       return (
         <div
-          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-6"
+          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, 4).map((c, i) => {
@@ -2193,7 +2259,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
     case 'tabs':
       return (
         <div
-          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3"
+          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
         >
           {all.slice(0, compact ? 2 : 4).map((c, i) => (
@@ -2216,7 +2282,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       // select chrome on gallery cards either.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
           style={{ backgroundColor: theme.bgPage }}
         >
           {['الكل', ...all].slice(0, compact ? 2 : 5).map((c, i) => (
@@ -2242,7 +2308,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
     case 'vertical':
       return (
         <div
-          className="flex shrink-0 flex-col gap-1 px-[clamp(10px,4cqw,16px)] py-1.5"
+          className="flex shrink-0 flex-col gap-1 px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, 2).map((c, i) => (
@@ -2269,7 +2335,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       // width (≥22rem container), no-scrollbar.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, compact ? 2 : 4).map((c, i) => (
@@ -2854,6 +2920,79 @@ const MiniFooter: React.FC<MiniProps> = ({ theme, interactive }) => {
   }
 };
 
+
+/** Full signature footer for the INTERACTIVE storefront (residual fix
+ *  2026-12-12 live check): the modal/demo previously rendered the
+ *  miniature MiniFooter (tiny icon row / trust strip) while Studio and
+ *  the live store render SketchSignatureFooter — Darb's mobile modal
+ *  footer had no 2-column links, payments, legal row or seal. The
+ *  interactive render now uses the same signature footer as Studio/live
+ *  (footerStyle from the template's footer axis, --ft-* tokens from the
+ *  theme, container queries decide mobile vs desktop from render
+ *  width). Static gallery/stage renders keep MiniFooter byte-identical. */
+const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const demo = useDemoStore();
+  const [subscribed, setSubscribed] = useState(false);
+  return (
+    // studio-no-reveal: the modal/demo has no reveal-on-scroll
+    // observer, so the footer's .reveal would stay opacity:0 forever
+    // (measured: full footer in DOM, black void on screen).
+    <div
+      className="studio-no-reveal"
+      style={
+        {
+          '--ft-bg': theme.cardBg,
+          '--ft-surface': theme.dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+          '--ft-border': theme.dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)',
+          '--ft-text': theme.textColor,
+          '--ft-muted': theme.dark ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
+          '--ft-accent': theme.accent,
+          '--ft-brand-orange': '#F97316',
+          '--ft-dock-clearance': '92px',
+        } as React.CSSProperties
+      }
+    >
+      <SketchSignatureFooter
+        variant="storefront"
+        themeMode={theme.dark ? 'dark' : 'light'}
+        storeSlug={theme.template.id}
+        storeName={theme.storeName}
+        taglineAr={theme.template.description}
+        whatsappNumber="01090678070"
+        paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
+        signatureMode="standard"
+        footerStyle={theme.axes.footer}
+        showNewsletter
+        newsletterSubscribed={subscribed}
+        onNewsletterSubscribe={() => setSubscribed(true)}
+        onNavigate={(page) => {
+          if (page === 'offers') {
+            demo?.setOffersOnly(true);
+            scrollDemoTo('products');
+          } else if (page === 'products' || page === 'bestSellers') {
+            demo?.setOffersOnly(false);
+            scrollDemoTo('products');
+          } else {
+            demo?.setOffersOnly(false);
+            scrollDemoTo('top');
+          }
+        }}
+        onBackToTop={() => scrollDemoTo('top')}
+      />
+      {subscribed && (
+        <p
+          role="status"
+          data-newsletter-confirmation
+          className="px-4 py-3 text-center text-sm font-black"
+          style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
+        >
+          ✓ تم الاشتراك بنجاح — كود الخصم: <span dir="ltr">WELCOME10</span>
+        </p>
+      )}
+    </div>
+  );
+};
+
 /**
  * The whole miniature storefront: header + hero + categories + products +
  * footer + cart, driven by the template's real axes. Rendered identically
@@ -2914,7 +3053,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       <div
         data-mini-products
         {...(live ? { 'data-demo-products': '' } : {})}
-        className={`flex flex-col gap-[clamp(6px,3cqw,12px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-[clamp(6px,3cqw,12px)] @[22rem]:gap-2.5 @[22rem]:px-3 @[64rem]:px-8 @[64rem]:py-6 ${scrollable ? 'shrink-0 grow' : ''}`}
+        className={`flex flex-col gap-[clamp(6px,3cqw,12px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-[clamp(6px,3cqw,12px)] @[22rem]:gap-2.5 @[22rem]:px-3 @[64rem]:px-10 @[64rem]:py-6 ${DESKTOP_BAND} ${scrollable ? 'shrink-0 grow' : ''}`}
         style={{ backgroundColor: theme.bgPage }}
       >
         <MiniProducts theme={theme} compact={compact} t={t} stage={stage} fill={fill} interactive={interactive} />
@@ -2929,7 +3068,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       {theme.products.some((p) => p.originalPrice && p.originalPrice > p.price) && (
         <div
           data-desktop-offer-strip
-          className="mx-8 mt-2 hidden shrink-0 items-center gap-4 rounded-[24px] border px-6 py-4 @[64rem]:flex"
+          className={`mt-2 hidden shrink-0 items-center gap-4 rounded-[24px] border px-6 py-4 @[64rem]:flex ${DESKTOP_CARD_BAND}`}
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.accent, 0.45) }}
         >
           <span
@@ -2957,7 +3096,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       )}
       <div
         data-desktop-trust-bar
-        className="mx-8 mt-2 mb-2 hidden shrink-0 grid-cols-4 gap-4 rounded-[24px] border px-6 py-4 @[64rem]:grid"
+        className={`mt-2 mb-2 hidden shrink-0 grid-cols-4 gap-4 rounded-[24px] border px-6 py-4 @[64rem]:grid ${DESKTOP_CARD_BAND}`}
         style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
       >
         {[
@@ -2972,9 +3111,12 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
           </span>
         ))}
       </div>
-      {live && theme.axes.footer !== 'newsletter' && <DemoNewsletter theme={theme} />}
       <div {...(live ? { 'data-demo-about': '' } : {})} className="shrink-0">
-        <MiniFooter theme={theme} compact={compact} t={t} interactive={interactive} />
+        {live ? (
+          <DemoSignatureFooter theme={theme} />
+        ) : (
+          <MiniFooter theme={theme} compact={compact} t={t} interactive={interactive} />
+        )}
       </div>
       {live && <DemoMenuDrawer theme={theme} />}
       {/* Fix 3 clearance: the center-fab dock's FAB rises 14px + 3px
@@ -3993,16 +4135,38 @@ export const TemplateLiveStorefront: React.FC<{
    * this off and renders the static storefront exactly as before.
    */
   interactive?: boolean;
-}> = ({ template, compact = false, fill = false, interactive = false }) => {
+  /**
+   * Motion effects (Module 2): interactive surfaces (preview modal, demo
+   * route) run the engine with the balanced default set — there is no
+   * merchant config on those surfaces yet. Static/gallery renders never
+   * mount the engine (143 cards stay effect-free for performance).
+   */
+  motionEffects?: readonly MotionEffectId[];
+}> = ({ template, compact = false, fill = false, interactive = false, motionEffects }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template);
+  const body = (
+    <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} />
+  );
+  if (!interactive) {
+    return (
+      <div
+        className="flex min-h-full flex-col"
+        style={{ backgroundColor: theme.bgPage }}
+      >
+        {body}
+      </div>
+    );
+  }
   return (
-    <div
-      className="flex min-h-full flex-col"
+    <MotionEffectsRoot
+      effects={motionEffects ?? BALANCED_MOTION_EFFECTS}
+      accent={theme.accent}
+      className="relative flex min-h-full flex-col"
       style={{ backgroundColor: theme.bgPage }}
     >
-      <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} />
-    </div>
+      {body}
+    </MotionEffectsRoot>
   );
 };
 

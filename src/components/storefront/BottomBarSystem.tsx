@@ -363,7 +363,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             type="button"
             onClick={() => go(tab.id)}
             aria-current={active ? 'page' : undefined}
-            className="relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full"
+            className="relative flex h-full min-w-0 flex-col items-center justify-end gap-0.5 rounded-full px-0.5 pb-1.5"
             style={{ color: active ? accent : textColor, opacity: active ? 1 : 0.65 }}
           >
             {active && (
@@ -375,7 +375,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
               />
             )}
             <Icon className="relative h-5 w-5 shrink-0" strokeWidth={active ? 2.25 : 1.75} />
-            <span className="relative max-w-full truncate text-[10px] font-bold leading-none">{tab.label}</span>
+            <span className="relative max-w-full truncate text-[10px] font-bold leading-[1.15]">{tab.label}</span>
           </button>
         );
       };
@@ -398,7 +398,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
               type="button"
               onClick={openCart}
               aria-label={cartLabel}
-              className="relative flex h-[50px] w-[50px] -translate-y-3.5 items-center justify-center rounded-full shadow-[0_10px_24px_-6px_rgba(0,0,0,0.45)] ring-[3px] ring-[var(--store-bg)] transition-transform active:scale-95"
+              className="relative flex h-[48px] w-[48px] -translate-y-3 items-center justify-center rounded-full shadow-[0_10px_24px_-6px_rgba(0,0,0,0.45)] ring-[3px] ring-[var(--store-bg)] transition-transform active:scale-95"
               style={{ backgroundColor: 'var(--store-accent)', color: onAccent }}
             >
               <ShoppingBag className="h-5 w-5" strokeWidth={2.2} />
@@ -421,11 +421,11 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
               else if (productsTab) onNavigate?.(productsTab.id);
             }}
             aria-label={t('storefrontHeader.search')}
-            className="relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full"
+            className="relative flex h-full min-w-0 flex-col items-center justify-end gap-0.5 rounded-full px-0.5 pb-1.5"
             style={{ color: textColor, opacity: 0.65 }}
           >
             <Search className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-            <span className="max-w-full truncate text-[10px] font-bold leading-none">{t('mockup.008')}</span>
+            <span className="max-w-full truncate text-[10px] font-bold leading-[1.15]">{t('mockup.008')}</span>
           </button>
         </nav>
       );

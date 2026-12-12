@@ -755,6 +755,10 @@ export function mergeStoreConfigs(
     // config without the field must not wipe the other editor's order,
     // and a stale/partial order must never drop a block: validate it.
     sectionOrder: effectiveSectionOrder(incoming.sectionOrder ?? base.sectionOrder),
+    // Motion effects (Module 2): an editor whose config predates the
+    // field must not wipe the other editor's picks; an explicit empty
+    // array (إيقاف الكل) is a real choice and wins.
+    motionEffects: incoming.motionEffects ?? base.motionEffects,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()
