@@ -4,7 +4,7 @@
 //   studio / modal-hero — caller box 390x844. 5px gutter (side buttons
 //     contained, never exceed the box) + 3px machined chassis + 8px
 //     black glass bezel = screen inset EXACTLY 16px, screen width
-//     358px. Flex column: dedicated 44px status row (notch fused into
+//     358px. Flex column: dedicated 32px status row (notch fused into
 //     the bezel above it, never overlapping storefront content),
 //     scrollable screen, 20px home-indicator row. Pointer tilt ±5deg
 //     (fine pointers only), ambient floor glow.
@@ -12,7 +12,7 @@
 //     container-type: inline-size (cqw resolves against phone width;
 //     an element can never be its own query container). Aspect-ratio
 //     9/19.3, ALL shell sizes in cqw. Status bar + notch + home pill
-//     OVERLAY the screen: children own the 11.3cqw safe-area spacer
+//     OVERLAY the screen: children own the 8.2cqw safe-area spacer
 //     (do NOT expect this frame to add one). Resting pose from
 //     perspectiveAngle; no pointer tilt (gallery hover choreography
 //     belongs to the caller's wrapper).
@@ -47,7 +47,8 @@ export interface Realistic3DIPhoneFrameProps {
   statusBarBg?: string;
   batteryLevel?: number;
   charging?: boolean;
-  /** Default: true for studio/modal-hero, false for card-mini. */
+  /** Default: false everywhere (Fix 7, 2026-12-12 — the finish/3D
+   *  toggles were removed; graphite + flat is the only hardware). */
   enable3DTilt?: boolean;
   enableGlassGlare?: boolean;
   /** card-mini resting pose: rotateY ∓6deg, rotateX 2deg. */
@@ -104,7 +105,7 @@ export const Realistic3DIPhoneFrame: React.FC<Realistic3DIPhoneFrameProps> = ({
 }) => {
   const mini = variant === 'card-mini';
   const dark = statusBarTheme === 'dark';
-  const tiltEnabled = !mini && (enable3DTilt ?? true);
+  const tiltEnabled = !mini && (enable3DTilt ?? false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
@@ -217,10 +218,10 @@ export const Realistic3DIPhoneFrame: React.FC<Realistic3DIPhoneFrameProps> = ({
           <div className="ip3d-screen" style={{ backgroundColor: screenBg }}>
             {mini ? (
               <>
-                {/* Children fill the screen and own the 11.3cqw
+                {/* Children fill the screen and own the 8.2cqw
                     safe-area spacer under this overlay. */}
                 <div className="absolute inset-0 flex flex-col overflow-hidden">{children}</div>
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-[11.3cqw]">
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-[8.2cqw]">
                   <IPhoneStatusBar
                     theme={statusBarTheme}
                     batteryLevel={batteryLevel}
@@ -235,8 +236,9 @@ export const Realistic3DIPhoneFrame: React.FC<Realistic3DIPhoneFrameProps> = ({
               </>
             ) : (
               <div className="flex h-full flex-col">
-                {/* Dedicated 44px status row — never overlaps content. */}
-                <div className="relative h-[44px] shrink-0">
+                {/* Dedicated 32px status row — never overlaps content,
+                    no extra padding before the storefront header. */}
+                <div className="relative h-[32px] shrink-0">
                   <IPhoneStatusBar
                     theme={statusBarTheme}
                     batteryLevel={batteryLevel}

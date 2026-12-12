@@ -39,6 +39,12 @@ export interface PoolEntry {
    *  place of the Unsplash `img` id (POOL_LUGGAGE, 2026-12-10). */
   url?: string;
   sizes?: string[];
+  /** Product category override (fix 2026-12-12, POOL_LUGGAGE only):
+   *  when set, the resolved product carries this category instead of
+   *  the niche label, so Sabk's own pills ('كابينة 55 سم' /
+   *  'حقائب كبيرة' / 'إكسسوارات سفر') actually populate in the live
+   *  store's exact-match category filter. */
+  category?: string;
 }
 
 const e = (name: string, price: number, img: string, sizes?: string[]): PoolEntry => ({
@@ -49,10 +55,11 @@ const e = (name: string, price: number, img: string, sizes?: string[]): PoolEntr
 });
 
 /** Full-URL pool entry (Pexels / Wikimedia direct image URL). */
-const u = (name: string, price: number, url: string): PoolEntry => ({
+const u = (name: string, price: number, url: string, category?: string): PoolEntry => ({
   name,
   price,
   url,
+  ...(category ? { category } : {}),
 });
 
 const APPAREL = ['S', 'M', 'L', 'XL'];
@@ -144,9 +151,12 @@ const POOL_ELECTRONICS: PoolEntry[] = [
 // ---------------------------------------------------------------------------
 // beauty — مستحضرات تجميل (5 explicit + 2 previews + 10 new + 3 perfume borrows)
 // ---------------------------------------------------------------------------
+// HD media 2026-12-12: BOBBI BROWN flat-lay photo-1522335789203
+// replaced (beauty -> unbranded powder+brush, perfume -> amber
+// dropper bottle; HEAD 200 + viewed). See layer4-report.md.
 const POOL_BEAUTY: PoolEntry[] = [
   e('سيروم فيتامين C للتفتيح والنضارة 30مل', 320, 'photo-1556228720-195a672e8a03'),
-  e('باليت مكياج نيود احترافية 12 لون', 450, 'photo-1522335789203-aabd1fc54bc9'),
+  e('باليت مكياج نيود احترافية 12 لون', 450, 'photo-1503236823255-94609f598e71'),
   e('عطر أورينتال عود مركز 100مل', 850, 'photo-1592945403244-b3fbafd7f539'),
   e('ماسك طين وردي — 75مل', 260, 'photo-1600857544200-b2f666a9a2ec'),
   e('طقم أحمر شفاه', 549, 'photo-1586495777744-4413f21062fa'),
@@ -172,7 +182,7 @@ const POOL_BEAUTY: PoolEntry[] = [
 // ---------------------------------------------------------------------------
 const POOL_PERFUME: PoolEntry[] = [
   e('عطر ورد بلغاري 100مل — أو دو برفان', 1450, 'photo-1592945403244-b3fbafd7f539'),
-  e('مجموعة هدايا عطور 3×30مل', 1200, 'photo-1522335789203-aabd1fc54bc9'),
+  e('مجموعة هدايا عطور 3×30مل', 1200, 'photo-1608571423902-eed4a5ad8108'),
   e('عطر فاخر 100مل', 950, 'photo-1596462502278-27bfdc403348'),
   e('عطر بلو دي شانيل', 1950, 'photo-1523293182086-7651a899d37f'),
   e('عطر شانيل N°5', 1850, 'photo-1541643600914-78b084683601'),
@@ -565,45 +575,56 @@ const POOL_SHOES: PoolEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// luggage — شنط سفر وأمتعة (Sabk top-up, fix 2026-12-10).
+// luggage — شنط سفر وأمتعة (Sabk top-up, fix 2026-12-10; rich-catalog
+// rework 2026-12-12).
 //
 // Sabk's top-up used to be sneakers (POOL_SHOES) because no luggage
 // pool existed. This pool holds 20 entries: the 3 verified Wikimedia
 // Rimowa Topas angles already used as Sabk's explicit sabk-1/2/3
 // (deduped out for Sabk itself, kept so the pool is a complete
 // luggage catalog for any future luggage template) + 17 Pexels
-// suitcase photos. Every Pexels URL below was HEAD-checked (200) AND
-// viewed first-hand 2026-12-10 — all are real suitcases, no people,
-// no readable brand logos. Order is strongest first: Sabk takes the
-// first 14 non-duplicate entries (6 explicit + 14 = 20); the last 3
-// are spare depth. REJECTED during research: Pexels 5531714 (a stack
-// of black boxes — the suitcase is barely visible at the bottom);
-// Pexels 36807310 (soft suitcase, sepia aerial — verified but left
-// out as an unused spare). For sarh-3 the same Pexels round found no
-// matte-black home machine without a legible brand logo, so sarh-3
-// was left untouched (see studioData.ts 'sarh' photo notes).
+// photos. Order is deliberate: Sabk takes the first 14 non-duplicate
+// entries (6 explicit + 14 = 20), so the niche-authentic accessories
+// (حقيبة صلبة 70 سم / حقيبة سفر جلد / محفظة جواز / منظم تقني /
+// مكعبات تعبئة / بطاقات أمتعة) sit at the front; the last 3 entries
+// are spare depth. Every entry carries Sabk's own category
+// ('كابينة 55 سم' / 'حقائب كبيرة' / 'إكسسوارات سفر') so the store's
+// category pills populate instead of collapsing to the niche label.
+//
+// Photo verification: the 2026-12-10 suitcase set was HEAD-checked
+// (200) AND viewed first-hand; the 2026-12-12 additions were too
+// (research/stabilization-8fix-2026-12-12/fix4-catalog/
+// candidates-sheet.jpg): 1058959 brown leather duffel + passport in a
+// man's hand; 27467357 tan leather passport holder, product-only;
+// 30562753 labeled cable/audio pouches in a hard case, no brand;
+// 2646521 black cabin case with a teal luggage tag (weakest of the
+// set — the tag is small in frame). REJECTED 2026-12-12: 41279833
+// (vintage tag, readable 'NORDDEUTSCHER LLOYD' lettering), 10104284
+// (visible AUKEY logo on the power bank). Dropped in the rework:
+// 30367699 + 41279834 (duplicate vintage walls), 4062569 (sticker
+// collage with readable text), 1682694 (dark, barely readable).
 // ---------------------------------------------------------------------------
 const POOL_LUGGAGE: PoolEntry[] = [
-  u('شنطة سفر ألمنيوم كابينة — فضي', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg'),
-  u('شنطة سفر ألمنيوم كابينة — مستلقية', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg'),
-  u('شنطة سفر ألمنيوم كابينة — ظهر', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg'),
-  u('طقم شنط سفر مودرن — تشكيلة ألوان', 8900, 'https://images.pexels.com/photos/34629933/pexels-photo-34629933.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر ألمنيوم فضي — عجلات 360°', 5950, 'https://images.pexels.com/photos/4271560/pexels-photo-4271560.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر كابينة — أصفر', 3850, 'https://images.pexels.com/photos/12035545/pexels-photo-12035545.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطتا سفر — أحمر وأسود', 7200, 'https://images.pexels.com/photos/41340967/pexels-photo-41340967.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر كابينة — أبيض', 3950, 'https://images.pexels.com/photos/7128339/pexels-photo-7128339.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر هارد شل — أسود', 4200, 'https://images.pexels.com/photos/7009867/pexels-photo-7009867.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطتا سفر — أزرق وأحمر', 7400, 'https://images.pexels.com/photos/37754863/pexels-photo-37754863.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر صيفية — مينت', 3650, 'https://images.pexels.com/photos/8185803/pexels-photo-8185803.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('تشكيلة شنط سفر فينتج — ألوان', 9800, 'https://images.pexels.com/photos/30491527/pexels-photo-30491527.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('تشكيلة شنط سفر فينتج — كلاسيك', 9800, 'https://images.pexels.com/photos/30367699/pexels-photo-30367699.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('طقم شنط سفر فينتج — ركن سفر', 8900, 'https://images.pexels.com/photos/41279834/pexels-photo-41279834.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر مفتوحة — جاهزة للرحلة', 4100, 'https://images.pexels.com/photos/8212231/pexels-photo-8212231.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر — تعبئة منظمة', 3950, 'https://images.pexels.com/photos/9186152/pexels-photo-9186152.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر كابينة — أزرق فاتح', 3750, 'https://images.pexels.com/photos/7368191/pexels-photo-7368191.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر هارد شل — تفاصيل المقبض', 4300, 'https://images.pexels.com/photos/22744028/pexels-photo-22744028.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر — ملصقات رحلات', 3400, 'https://images.pexels.com/photos/4062569/pexels-photo-4062569.jpeg?auto=compress&cs=tinysrgb&w=800'),
-  u('شنطة سفر مفتوحة — قماش داكن', 3600, 'https://images.pexels.com/photos/1682694/pexels-photo-1682694.jpeg?auto=compress&cs=tinysrgb&w=800'),
+  u('كابينة ألمنيوم 55 سم — فضي', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Rimowa_Koffer_Topas-Serie.jpg/960px-Rimowa_Koffer_Topas-Serie.jpg', 'كابينة 55 سم'),
+  u('كابينة ألمنيوم 55 سم — مستلقية', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28liegend%29.jpg', 'كابينة 55 سم'),
+  u('كابينة ألمنيوم 55 سم — ظهر', 6450, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg/960px-Rimowa_Koffer_Topas-Serie_%28R%C3%BCckseite%29.jpg', 'كابينة 55 سم'),
+  u('حقيبة صلبة 70 سم — أسود', 5200, 'https://images.pexels.com/photos/7009867/pexels-photo-7009867.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('حقيبة سفر جلد طبيعي — بني', 3200, 'https://images.pexels.com/photos/1058959/pexels-photo-1058959.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('محفظة جواز جلد — بني فاتح', 450, 'https://images.pexels.com/photos/27467357/pexels-photo-27467357.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('منظم تقني للكابلات والشواحن', 650, 'https://images.pexels.com/photos/30562753/pexels-photo-30562753.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('مكعبات تعبئة ملونة — طقم منظمات داخل الشنطة', 550, 'https://images.pexels.com/photos/8212231/pexels-photo-8212231.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('بطاقات أمتعة ملونة — طقم تعريف للشنط', 290, 'https://images.pexels.com/photos/2646521/pexels-photo-2646521.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('شنطة سفر ألمنيوم فضي — عجلات 360°', 5950, 'https://images.pexels.com/photos/4271560/pexels-photo-4271560.jpeg?auto=compress&cs=tinysrgb&w=800', 'كابينة 55 سم'),
+  u('طقم شنط سفر مودرن — تشكيلة ألوان', 8900, 'https://images.pexels.com/photos/34629933/pexels-photo-34629933.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('شنطة كابينة — أصفر', 3850, 'https://images.pexels.com/photos/12035545/pexels-photo-12035545.jpeg?auto=compress&cs=tinysrgb&w=800', 'كابينة 55 سم'),
+  u('شنطتا سفر — أحمر وأسود', 7200, 'https://images.pexels.com/photos/41340967/pexels-photo-41340967.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('شنطة كابينة — أبيض', 3950, 'https://images.pexels.com/photos/7128339/pexels-photo-7128339.jpeg?auto=compress&cs=tinysrgb&w=800', 'كابينة 55 سم'),
+  u('غطاء حماية شنطة سفر — أزرق وأحمر', 420, 'https://images.pexels.com/photos/37754863/pexels-photo-37754863.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('شنطة سفر صيفية — مينت', 3650, 'https://images.pexels.com/photos/8185803/pexels-photo-8185803.jpeg?auto=compress&cs=tinysrgb&w=800', 'كابينة 55 سم'),
+  u('تشكيلة شنط سفر فينتج — ألوان', 9800, 'https://images.pexels.com/photos/30491527/pexels-photo-30491527.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('طقم منظمات تعبئة — ترتيب داخل الشنطة', 480, 'https://images.pexels.com/photos/9186152/pexels-photo-9186152.jpeg?auto=compress&cs=tinysrgb&w=800', 'إكسسوارات سفر'),
+  u('شنطة سفر مفتوحة — مينت جاهزة للرحلة', 3750, 'https://images.pexels.com/photos/7368191/pexels-photo-7368191.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
+  u('حقيبة صلبة — تفاصيل المقبض الجلد', 4300, 'https://images.pexels.com/photos/22744028/pexels-photo-22744028.jpeg?auto=compress&cs=tinysrgb&w=800', 'حقائب كبيرة'),
 ];
 
 // ---------------------------------------------------------------------------
@@ -687,11 +708,17 @@ export function productsForTemplate(
   niche: StoreNicheId,
   explicitProducts: CustomProduct[],
 ): CustomProduct[] {
+  // Dedup by photo identity, not raw URL: since HD media 2026-12-12
+  // the fallback product carries the hero URL at w=2048 (UH) while
+  // pool entries carry the same photo at w=600 (U) — URL equality
+  // would let the same image appear twice in one store.
+  const seenKey = (url: string): string =>
+    url.match(/photo-[\w-]+/)?.[0] ?? url;
   const seen = new Set<string>();
   const out: CustomProduct[] = [];
   for (const p of explicitProducts ?? []) {
-    if (!p?.imageUrl || seen.has(p.imageUrl)) continue;
-    seen.add(p.imageUrl);
+    if (!p?.imageUrl || seen.has(seenKey(p.imageUrl))) continue;
+    seen.add(seenKey(p.imageUrl));
     out.push(p);
   }
   const pool = PRODUCT_POOLS[niche] ?? PRODUCT_POOLS.general;
@@ -700,19 +727,59 @@ export function productsForTemplate(
     // Full-URL entries (Pexels / Wikimedia) are used as-is; Unsplash
     // entries are built from the bare photo id.
     const url = entry.url ?? U(entry.img ?? '');
-    if (seen.has(url)) continue;
-    seen.add(url);
+    if (seen.has(seenKey(url))) continue;
+    seen.add(seenKey(url));
     const { rating, reviewsCount } = poolRating(entry.url ?? entry.img ?? entry.name);
     out.push({
       id: `${templateId}-pool-${niche}-${i}`,
       name: entry.name,
       price: entry.price,
-      category: NICHE_LABEL[niche],
+      category: entry.category ?? NICHE_LABEL[niche],
       imageUrl: url,
       rating,
       reviewsCount,
       ...(entry.sizes ? { sizes: entry.sizes } : {}),
     });
   }
-  return out;
+  return ensureDemoOffers(out);
+}
+
+/**
+ * Offers guarantee (fix 2026-12-12): every store's عروض اليوم /
+ * offers page filters on `originalPrice > price`
+ * (DemoStoreContext + TenantLiveStore), but pool entries carry no
+ * old price and 118 of 143 templates resolved to fewer than 3
+ * discounted products (77 to zero — "لا توجد عروض حالياً"). Stamp a
+ * deterministic demo old price (15–35% above the selling price,
+ * rounded to the nearest 10) on evenly spaced products until the
+ * store has at least 5 offers. Explicit products that already carry
+ * a real originalPrice are never touched; stamped explicit products
+ * are copied, never mutated in place, and the merchant can edit or
+ * clear any old price in the Studio / merchant portal (the field is
+ * already editable there).
+ */
+const DEMO_OFFER_TARGET = 5;
+
+function ensureDemoOffers(products: CustomProduct[]): CustomProduct[] {
+  const isOffer = (p: CustomProduct): boolean =>
+    p.originalPrice != null && p.originalPrice > p.price;
+  const existing = products.filter(isOffer).length;
+  if (existing >= DEMO_OFFER_TARGET) return products;
+  const candidates = products
+    .map((p, i) => (isOffer(p) ? -1 : i))
+    .filter((i) => i >= 0);
+  const needed = Math.min(DEMO_OFFER_TARGET - existing, candidates.length);
+  const picked = new Set<number>();
+  for (let k = 0; k < needed; k++) {
+    picked.add(candidates[Math.floor((k * candidates.length) / needed)]);
+  }
+  return products.map((p, i) => {
+    if (!picked.has(i)) return p;
+    let h = 0;
+    const seed = `${p.id}|${p.name}`;
+    for (let j = 0; j < seed.length; j++) h = (h * 31 + seed.charCodeAt(j)) >>> 0;
+    const discount = 0.15 + (h % 5) * 0.05; // 15% / 20% / 25% / 30% / 35%
+    const rounded = Math.round(p.price / (1 - discount) / 10) * 10;
+    return { ...p, originalPrice: rounded > p.price ? rounded : p.price + 10 };
+  });
 }

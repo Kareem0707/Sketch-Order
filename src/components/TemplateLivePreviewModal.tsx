@@ -12,8 +12,8 @@
 // that file is off-limits to this worker. In mobile mode the 390px live
 // render sits in the shared Realistic3DIPhoneFrame (variant
 // "modal-hero": machined chassis + bezel + 44px status bar + scrollable
-// screen + home indicator, pointer tilt + glass glare), and the top bar
-// gains a finish switcher + 3D tilt toggle (Worker C, 2026-12-12).
+// screen + home indicator, glass glare). Fix 7 (2026-12-12): the
+// finish/3D top-bar toggles were removed — graphite, tilt off.
 //
 // SHELL STRETCH (Worker C2, 2026-12-11): the desktop body used to strand
 // the storefront at its ~339px content height inside an 801px modal body
@@ -29,11 +29,7 @@ import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioData';
 import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
-import {
-  Realistic3DIPhoneFrame,
-  IPHONE_FINISHES,
-  type IPhoneFinish,
-} from './hardware/Realistic3DIPhoneFrame';
+import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { StoreCartProvider, useDemoStore } from './storefront/DemoStoreContext';
 import { QuickViewDrawer } from './storefront/QuickViewDrawer';
 import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
@@ -41,21 +37,6 @@ import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
-
-/** Finish switcher presentation: i18n label + chassis-swatch dot per
- *  finish (the switcher set is IPHONE_FINISHES' first three). */
-const PHONE_FINISH_LABEL_KEYS: Record<IPhoneFinish, string> = {
-  'graphite-titanium': 'gallery.phoneFinishGraphite',
-  'natural-titanium': 'gallery.phoneFinishNatural',
-  'silver-steel': 'gallery.phoneFinishSilver',
-  'deep-midnight': 'gallery.phoneFinishMidnight',
-};
-const PHONE_FINISH_DOTS: Record<IPhoneFinish, string> = {
-  'graphite-titanium': 'linear-gradient(135deg, #6a6f7a, #17191e)',
-  'natural-titanium': 'linear-gradient(135deg, #e2ddd5, #868076)',
-  'silver-steel': 'linear-gradient(135deg, #ffffff, #9297a0)',
-  'deep-midnight': 'linear-gradient(135deg, #4a5a78, #0b101e)',
-};
 
 interface TemplateLivePreviewModalProps {
   template: StudioTemplateMeta;
@@ -91,10 +72,6 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
 }) => {
   const { t } = useLanguage();
   const [mode, setMode] = useState<PreviewMode>(initialMode);
-  // 3D phone hardware controls (mobile mode): chassis finish + pointer
-  // tilt, driven from the top bar. Modal-local, never persisted.
-  const [phoneFinish, setPhoneFinish] = useState<IPhoneFinish>('graphite-titanium');
-  const [phoneTilt, setPhoneTilt] = useState(true);
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = templateCardTheme(template);
 
@@ -174,16 +151,16 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white' : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
         }`}
       >
-        {/* Top bar: name, viewport switcher, phone hardware controls
-            (mobile mode), use-now, live-store link, close. flex-wrap:
-            below sm the finish/tilt controls take their own centred
-            second row instead of crowding the 390px bar. */}
+        {/* Top bar (Fix 7, 2026-12-12): template name (start) |
+            ديسكتوب/موبايل switcher (centre) | استخدام القالب الآن +
+            ↗ + ✕ (end). The finish/3D toggles are gone — the phone
+            is hardcoded graphite-titanium, tilt off. */}
         <div
-          className={`flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4 ${
+          className={`grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4 ${
             isDarkMode ? 'border-[#2A2A2A]' : 'border-[var(--mk-hairline)]'
           }`}
         >
-          <p className="min-w-0 flex-1 truncate text-sm font-black sm:text-base" dir="auto">
+          <p className="min-w-0 truncate text-sm font-black sm:text-base" dir="auto">
             {formatTemplateDisplayTitle(template.name, template.nameEn)}
           </p>
           <ModeSwitcher
@@ -193,78 +170,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             mobileLabel={t('gallery.modeMobile')}
             isDarkMode={isDarkMode}
           />
-          {mode === 'mobile' && (
-            <div
-              data-phone-controls
-              className="flex shrink-0 items-center gap-1.5 max-sm:order-5 max-sm:w-full max-sm:justify-center"
-            >
-              {/* Finish switcher: swatch dots always, text labels from
-                  lg up (desktop modal width), tooltip/aria below that. */}
-              <div
-                role="group"
-                aria-label={t('gallery.phoneFinish')}
-                className={`flex h-11 shrink-0 items-center gap-0.5 rounded-full border p-1 ${
-                  isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
-                }`}
-              >
-                {IPHONE_FINISHES.slice(0, 3).map((finish) => {
-                  const isActive = finish.id === phoneFinish;
-                  return (
-                    <button
-                      key={finish.id}
-                      type="button"
-                      data-phone-finish={finish.id}
-                      aria-pressed={isActive}
-                      aria-label={t(PHONE_FINISH_LABEL_KEYS[finish.id])}
-                      title={t(PHONE_FINISH_LABEL_KEYS[finish.id])}
-                      onClick={() => {
-                        playClick();
-                        setPhoneFinish(finish.id);
-                      }}
-                      className={`fx-btn flex h-9 items-center gap-1.5 rounded-full px-2 text-[11px] font-black whitespace-nowrap transition-colors lg:px-2.5 ${
-                        isActive
-                          ? isDarkMode
-                            ? 'bg-white text-[#141517] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.6)]'
-                            : 'bg-[#141517] text-white shadow-[0_4px_12px_-4px_rgba(20,21,23,0.5)]'
-                          : isDarkMode
-                            ? 'text-slate-300 hover:text-white'
-                            : 'text-slate-600 hover:text-[#141517]'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
-                        style={{ background: PHONE_FINISH_DOTS[finish.id] }}
-                      />
-                      <span className="hidden lg:inline">{t(PHONE_FINISH_LABEL_KEYS[finish.id])}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                data-phone-tilt
-                aria-pressed={phoneTilt}
-                aria-label={t('gallery.phoneTilt3d')}
-                title={t('gallery.phoneTilt3d')}
-                onClick={() => {
-                  playClick();
-                  setPhoneTilt((v) => !v);
-                }}
-                className={`fx-btn h-11 shrink-0 rounded-full border px-3 text-xs font-black transition-colors ${
-                  phoneTilt
-                    ? isDarkMode
-                      ? 'border-white bg-white text-[#141517]'
-                      : 'border-[#141517] bg-[#141517] text-white'
-                    : isDarkMode
-                      ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#F97316]'
-                      : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#F97316]'
-                }`}
-              >
-                3D
-              </button>
-            </div>
-          )}
+          <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -310,6 +216,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           >
             <X className="h-4 w-4" />
           </button>
+          </div>
         </div>
 
         {/* Body: the live render, desktop-width or in the iPhone frame.
@@ -377,8 +284,8 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                       clips. statusBarTheme mirrors the old isDarkTop. */}
                   <Realistic3DIPhoneFrame
                     variant="modal-hero"
-                    finish={phoneFinish}
-                    enable3DTilt={phoneTilt}
+                    finish="graphite-titanium"
+                    enable3DTilt={false}
                     statusBarTheme={theme.dark ? 'dark' : 'light'}
                     className="h-[844px] w-[390px] max-w-full shrink-0"
                   >

@@ -1009,12 +1009,20 @@ html body {
    (idPrefix="live") and the customer storefront keep the fade-in. */
 .studio-no-reveal .reveal { opacity: 1; transform: none; }
 
-/* Ken Burns hero: slow zoom on hero images in both renderers. */
-.store-hero img { animation: kenburns 16s ease-in-out infinite alternate; }
-@keyframes kenburns {
-  from { transform: scale(1); }
-  to { transform: scale(1.08); }
-}
+/* NO Ken Burns on .store-hero img (HD-media fix, 2026-12-12): the old
+   permanent `kenburns 16s infinite alternate` scale(1 -> 1.08) kept
+   every hero image under a fractional GPU transform at rest, which
+   rasterizes soft/blurry — exactly the pixelated-hero complaint. The
+   live store + demo modal heroes already carried per-image
+   [animation:none] overrides; the only surface still animating was
+   the Studio preview. Removing the rule at source makes full-scale
+   desktop (and mobile/Studio) heroes transform-free at rest, and
+   prefers-reduced-motion is trivially respected (no animation to
+   disable). Paradigm templates with their own scoped motion (e.g.
+   NaseejRunway's .naseej-kenburns, already reduced-motion-guarded)
+   are unaffected. The per-image [animation:none] overrides in
+   SmartHeroBanner/TenantLiveStore are now redundant but harmless —
+   left in place as a guard against future global img animations. */
 
 /* 3D tilt on product cards (desktop hover only). */
 .effect-tilt { transition: transform 0.3s ease; }
@@ -1087,7 +1095,7 @@ html body {
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
-  .store-hero img, .discount-pulse, .slide-up-in, .shake-once,
+  .discount-pulse, .slide-up-in, .shake-once,
   .store-preview-swap, .site-reveal { animation: none; }
   .effect-tilt, .template-collage-desktop, .template-collage-phone,
   .store-preview button, .tenant-store button { transition: none; }

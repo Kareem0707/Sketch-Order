@@ -6,8 +6,9 @@
 // icons for dark storefronts. Battery fill follows batteryLevel
 // (default 86) and turns green while charging.
 //
-// Scale 'full' uses px geometry (44px status row); scale 'mini' uses
-// cqw geometry (11.3cqw row) resolved against the card-mini wrapper
+// Scale 'full' uses px geometry (32px status row, pt-0.5 px-5, snug
+// alongside the 126x22 notch); scale 'mini' uses cqw geometry
+// (8.2cqw row) resolved against the card-mini wrapper
 // query container. All sizing lives in iphone-3d.css (.ip3d-status*).
 import type React from 'react';
 

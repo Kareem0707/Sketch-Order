@@ -228,7 +228,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
   };
   const tabBtn = (
     tab: BottomBarTab,
-    opts: { showLabel?: boolean; iconCls?: string; labelCls?: string; activeCls?: React.CSSProperties } = {},
+    opts: { showLabel?: boolean; iconCls?: string; labelCls?: string; activeCls?: React.CSSProperties; cls?: string } = {},
   ) => {
     const Icon = TAB_ICONS[tab.icon];
     const active = activeTab === tab.id;
@@ -238,10 +238,10 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
         type="button"
         onClick={() => go(tab.id)}
         aria-current={active ? 'page' : undefined}
-        className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full ${opts.showLabel ? 'px-2.5 py-2' : 'p-2.5'}`}
+        className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full ${opts.cls ?? (opts.showLabel ? 'px-2.5 py-2' : 'p-2.5')}`}
         style={active ? { color: accent, ...(opts.activeCls ?? {}) } : { color: textColor, opacity: 0.65 }}
       >
-        <Icon className={opts.iconCls ?? 'h-5 w-5'} strokeWidth={active ? 2.25 : 1.75} />
+        <Icon className={`${opts.iconCls ?? 'h-5 w-5'} shrink-0`} strokeWidth={active ? 2.25 : 1.75} />
         {opts.showLabel && (
           <span className={`whitespace-nowrap text-[11px] font-black ${opts.labelCls ?? ''}`}>{tab.label}</span>
         )}
@@ -292,8 +292,10 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             className="relative flex flex-1 items-center justify-center rounded-full py-2.5"
             style={{ color: activeTab === 'cart' ? accent : textColor, opacity: activeTab === 'cart' ? 1 : 0.6 }}
           >
-            <ShoppingBag className="relative h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
-            {cartCount > 0 && countBadge()}
+            <span className="relative flex">
+              <ShoppingBag className="h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
+              {cartCount > 0 && countBadge()}
+            </span>
           </button>
         </div>
       );
@@ -308,19 +310,19 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
           aria-label={styleName}
         >
           <div
-            className="flex h-[56px] flex-1 items-center justify-around rounded-full px-1"
+            className="flex h-[56px] min-w-0 flex-1 items-center justify-around rounded-full px-1"
             style={glassStyle}
           >
-            {tabs.slice(0, 3).map((tab) => tabBtn(tab))}
+            {tabs.slice(0, 3).map((tab) => tabBtn(tab, { cls: 'min-w-0 flex-1 px-0 py-2.5' }))}
             {onSearch && (
               <button
                 type="button"
                 onClick={() => { buzz(); onSearch(); }}
                 aria-label={t('storefrontHeader.search')}
-                className="relative flex shrink-0 items-center justify-center rounded-full p-2.5"
+                className="relative flex min-w-0 flex-1 items-center justify-center rounded-full px-0 py-2.5"
                 style={{ color: textColor, opacity: 0.65 }}
               >
-                <Search className="h-5 w-5" strokeWidth={1.75} />
+                <Search className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               </button>
             )}
           </div>
@@ -328,11 +330,10 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             type="button"
             onClick={openCart}
             aria-label={cartLabel}
-            className="flex h-[56px] shrink-0 items-center gap-1.5 rounded-full px-4 text-[12px] font-black shadow-lg"
+            className="flex h-[56px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-black shadow-lg"
             style={{ backgroundColor: accent, color: onAccent }}
           >
-            <ShoppingBag className="h-4 w-4" />
-            <span>{cartLabel}</span>
+            <ShoppingBag className="h-4 w-4 shrink-0" />
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
               <NumberFlow value={cartCount} />
             </span>
@@ -343,36 +344,90 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       );
       break;
     case 'center-fab-dock': {
-      // Frosted 60px pill; nav slots split 2+2 around a raised 50px
-      // accent cart FAB (-10px) with a 3px halo + live badge.
-      const half = Math.ceil(tabs.length / 2);
-      const left = tabs.slice(0, half);
-      const right = tabs.slice(half);
+      // Stabilization fix 3 (2026-12-12): strict 5-column grid — the
+      // FAB lives IN column 3, never absolute-positioned over a flex
+      // row (the old `absolute start-1/2 -translate-x-1/2` sat a full
+      // FAB-width off-centre in RTL, colliding with the adjacent
+      // icon). Columns (RTL): 1 الرئيسية, 2 العروض, 3 elevated cart
+      // FAB (exact centre), 4 المنتجات, 5 بحث.
+      const homeTab = tabs.find((tab) => tab.id === 'home') ?? tabs[0];
+      const offersTab = tabs.find((tab) => tab.id === 'offers') ?? tabs[1];
+      const productsTab = tabs.find((tab) => tab.id === 'products' || tab.icon === 'grid') ?? tabs[2];
+      const dockTab = (tab: BottomBarTab | undefined) => {
+        if (!tab) return <span aria-hidden="true" />;
+        const Icon = TAB_ICONS[tab.icon];
+        const active = activeTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => go(tab.id)}
+            aria-current={active ? 'page' : undefined}
+            className="relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full"
+            style={{ color: active ? accent : textColor, opacity: active ? 1 : 0.65 }}
+          >
+            {active && (
+              <motion.span
+                layoutId={indicatorId}
+                className="absolute inset-x-1 inset-y-1.5 rounded-full"
+                style={{ backgroundColor: dark ? 'rgba(255,255,255,0.14)' : `${accent}1F` }}
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <Icon className="relative h-5 w-5 shrink-0" strokeWidth={active ? 2.25 : 1.75} />
+            <span className="relative max-w-full truncate text-[10px] font-bold leading-none">{tab.label}</span>
+          </button>
+        );
+      };
       bar = (
-        <div
-          className="relative mx-3 mb-3 sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+        <nav
+          dir="rtl"
+          className="sticky bottom-0 z-40 mx-3 mb-2.5 grid h-[58px] grid-cols-5 items-center rounded-full border px-1.5 shadow-xl backdrop-blur-xl sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          style={{
+            background: 'var(--store-bar-bg)',
+            borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)',
+            color: textColor,
+          }}
           role="navigation"
           aria-label={styleName}
         >
-          <div
-            className="flex h-[60px] items-center justify-between rounded-full px-2"
-            style={glassStyle}
-          >
-            <div className="flex flex-1 items-center justify-around">{left.map((tab) => tabBtn(tab))}</div>
-            <span className="w-[52px] shrink-0" aria-hidden="true" />
-            <div className="flex flex-1 items-center justify-around">{right.map((tab) => tabBtn(tab))}</div>
+          {dockTab(homeTab)}
+          {dockTab(offersTab)}
+          <div className="relative flex h-full items-center justify-center">
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label={cartLabel}
+              className="relative flex h-[50px] w-[50px] -translate-y-3.5 items-center justify-center rounded-full shadow-[0_10px_24px_-6px_rgba(0,0,0,0.45)] ring-[3px] ring-[var(--store-bg)] transition-transform active:scale-95"
+              style={{ backgroundColor: 'var(--store-accent)', color: onAccent }}
+            >
+              <ShoppingBag className="h-5 w-5" strokeWidth={2.2} />
+              {cartCount > 0 && (
+                <span className="absolute -end-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#111215] px-1 text-[10px] font-bold tabular-nums text-white">
+                  <NumberFlow value={cartCount} />
+                </span>
+              )}
+            </button>
           </div>
+          {dockTab(productsTab)}
           <button
             type="button"
-            onClick={openCart}
-            aria-label={cartLabel}
-            className="absolute start-1/2 top-0 flex h-[50px] w-[50px] -translate-x-1/2 -translate-y-[10px] items-center justify-center rounded-full shadow-xl"
-            style={{ backgroundColor: accent, color: onAccent, boxShadow: `0 0 0 3px ${cardBg}, 0 10px 24px rgba(0,0,0,0.28)` }}
+            onClick={() => {
+              buzz();
+              // Fix 4: Studio/live/modal all pass onSearch now; the
+              // products fallback only guards a caller that omits it,
+              // so the column is never a dead button.
+              if (onSearch) onSearch();
+              else if (productsTab) onNavigate?.(productsTab.id);
+            }}
+            aria-label={t('storefrontHeader.search')}
+            className="relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full"
+            style={{ color: textColor, opacity: 0.65 }}
           >
-            <ShoppingBag className="h-5 w-5" />
-            {cartCount > 0 && countBadge()}
+            <Search className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+            <span className="max-w-full truncate text-[10px] font-bold leading-none">{t('mockup.008')}</span>
           </button>
-        </div>
+        </nav>
       );
       break;
     }
@@ -403,9 +458,11 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
                   className="h-1.5 w-1.5 rounded-full transition-opacity"
                   style={{ backgroundColor: accent, opacity: active ? 1 : 0, boxShadow: active ? `0 0 8px ${accent}` : undefined }}
                 />
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
-                <span className="text-[9px] font-black leading-none">{tab.label}</span>
-                {isCart && cartCount > 0 && countBadge()}
+                <span className="relative flex">
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
+                  {isCart && cartCount > 0 && countBadge()}
+                </span>
+                <span className="max-w-full truncate text-[9px] font-black leading-none">{tab.label}</span>
               </button>
             );
           })}
@@ -463,14 +520,16 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
               paddingInlineEnd: activeTab === 'cart' ? 12 : 10,
             }}
           >
-            <ShoppingBag className="h-5 w-5 shrink-0" />
+            <span className="relative flex shrink-0">
+              <ShoppingBag className="h-5 w-5" />
+              {cartCount > 0 && countBadge()}
+            </span>
             <span
               className="whitespace-nowrap text-[11px] font-black transition-all duration-300"
               style={{ maxWidth: activeTab === 'cart' ? 80 : 0, opacity: activeTab === 'cart' ? 1 : 0 }}
             >
               {cartLabel}
             </span>
-            {cartCount > 0 && countBadge()}
           </button>
         </div>
       );
@@ -502,16 +561,16 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
           <button
             type="button"
             onClick={() => { buzz(); (onCheckout ?? onOpenCart)?.(); }}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[13px] font-black shadow-lg"
+            className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-black shadow-lg"
             style={{ backgroundColor: accent, color: onAccent }}
           >
-            <span>{t('bottomBar.checkoutNow')}</span>
+            <span className="truncate">{t('bottomBar.checkoutNow')}</span>
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
               <NumberFlow value={cartCount} />
             </span>
             <span aria-hidden="true">—</span>
-            {totalFlow('text-[13px]')}
-            <ArrowLeft className="h-4 w-4" />
+            {totalFlow('shrink-0 whitespace-nowrap text-[13px]')}
+            <ArrowLeft className="h-4 w-4 shrink-0" />
           </button>
           {whatsappUrl && (
             <a
@@ -560,7 +619,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
                   />
                 )}
                 <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
-                <span className="text-[9px] font-black uppercase tracking-wider">{tab.label}</span>
+                <span className="max-w-full truncate text-[9px] font-black">{tab.label}</span>
               </button>
             );
           })}
@@ -571,11 +630,13 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             className="relative flex flex-1 flex-col items-center justify-center gap-1"
             style={{ color: activeTab === 'cart' ? accent : textColor, opacity: activeTab === 'cart' ? 1 : 0.6 }}
           >
-            <ShoppingBag className="h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
+            <span className="relative flex">
+              <ShoppingBag className="h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
+              {cartCount > 0 && countBadge()}
+            </span>
             <span className="font-mono text-[11px] font-black tabular-nums" dir="ltr">
               [{String(cartCount).padStart(2, '0')}]
             </span>
-            {cartCount > 0 && countBadge()}
           </button>
         </div>
       );
@@ -626,8 +687,10 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             className="relative flex flex-1 items-center justify-center py-2"
             style={{ color: activeTab === 'cart' ? accent : textColor, opacity: activeTab === 'cart' ? 1 : 0.55 }}
           >
-            <ShoppingBag className="relative h-[22px] w-[22px]" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
-            {cartCount > 0 && countBadge()}
+            <span className="relative flex">
+              <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
+              {cartCount > 0 && countBadge()}
+            </span>
           </button>
         </div>
       );
@@ -638,6 +701,12 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       const half = Math.ceil(tabs.length / 2);
       const left = tabs.slice(0, half);
       const right = tabs.slice(half);
+      const padSlots = (side: BottomBarTab[]) => [
+        ...side.map((tab) => tabBtn(tab)),
+        ...Array.from({ length: Math.max(0, half - side.length) }, (_, i) => (
+          <span key={`pad-${i}`} aria-hidden="true" className="h-10 w-10 shrink-0" />
+        )),
+      ];
       bar = (
         <div
           className="relative mx-3 mb-3 h-[64px] sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
@@ -658,15 +727,15 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             />
           </svg>
           <div className="relative flex h-full items-center justify-between px-3">
-            <div className="flex flex-1 items-center justify-around">{left.map((tab) => tabBtn(tab))}</div>
+            <div className="flex flex-1 items-center justify-around">{padSlots(left)}</div>
             <span className="w-[52px] shrink-0" aria-hidden="true" />
-            <div className="flex flex-1 items-center justify-around">{right.map((tab) => tabBtn(tab))}</div>
+            <div className="flex flex-1 items-center justify-around">{padSlots(right)}</div>
           </div>
           <button
             type="button"
             onClick={openCart}
             aria-label={cartLabel}
-            className="absolute start-1/2 top-[2px] flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full shadow-xl"
+            className="absolute left-1/2 top-[2px] flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full shadow-xl"
             style={{ backgroundColor: accent, color: onAccent, boxShadow: `0 0 0 3px ${cardBg}, 0 8px 20px rgba(0,0,0,0.25)` }}
           >
             <ShoppingBag className="h-5 w-5" />
@@ -695,13 +764,15 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
             className="relative flex shrink-0 items-center justify-center rounded-full p-2.5"
             style={{ color: activeTab === 'cart' ? accent : textColor, opacity: activeTab === 'cart' ? 1 : 0.6 }}
           >
-            <ShoppingBag className="h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
-            {cartCount > 0 && (
-              <span
-                className="absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full ring-2"
-                style={{ backgroundColor: accent, ['--tw-ring-color' as string]: cardBg }}
-              />
-            )}
+            <span className="relative flex">
+              <ShoppingBag className="h-5 w-5" strokeWidth={activeTab === 'cart' ? 2.25 : 1.75} />
+              {cartCount > 0 && (
+                <span
+                  className="absolute -top-1 -start-1 h-2.5 w-2.5 rounded-full ring-2"
+                  style={{ backgroundColor: accent, ['--tw-ring-color' as string]: cardBg }}
+                />
+              )}
+            </span>
           </button>
         </div>
       );
@@ -711,7 +782,14 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
   return (
     <div
       className={`${hideCls} ${className}`}
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      style={{
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        // Theme vars for the dock (fix 3 spec): bar surface, accent,
+        // page bg behind the bar (FAB halo ring).
+        ['--store-bar-bg' as string]: dark ? 'rgba(22,24,29,0.78)' : 'rgba(255,255,255,0.82)',
+        ['--store-accent' as string]: accent,
+        ['--store-bg' as string]: cardBg,
+      }}
       data-bottom-bar-style={styleId}
     >
       {bar}

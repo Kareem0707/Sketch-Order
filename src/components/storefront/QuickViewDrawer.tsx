@@ -280,7 +280,7 @@ export const QuickViewDrawer: React.FC = () => {
                   {added ? (
                     <>
                       <Check className="h-5 w-5" />
-                      ✓ أُضيف إلى السلة
+                      ✓ تمت الإضافة
                     </>
                   ) : (
                     <>

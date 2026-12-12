@@ -18,7 +18,7 @@
 // categories | search trigger 'ابحث في المتجر... ⌘K' + cart pill
 // 'السلة [2]' + optional WhatsApp icon). An optional slim announcement
 // bar (h-9) sits in normal flow ABOVE the navbar, zero overlap.
-// Mobile (<1024px / <64rem container): h-[54px], sticky top-0 z-40,
+// Mobile (<1024px / <64rem container): h-[46px] py-0, sticky top-0 z-40,
 // px-3.5, bg --store-nav-bg/92 blur-xl border-b; menu trigger 36px +
 // logo/name text-[15px] extrabold truncate max-w-[165px] on one side,
 // 36px search icon + compact cart pill (🛍 2, live badge) on the other.
@@ -394,9 +394,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </div>
         </div>
       )}
-      {/* Mobile: 54px bar — menu trigger + brand | search + cart pill. */}
+      {/* Mobile: 46px bar, py-0 px-3.5 — menu trigger + brand | search + cart pill. */}
       <div
-        className={`${mobileShow} ${stickyCls} h-[54px] items-center justify-between gap-2 border-b px-3.5`}
+        className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 border-b px-3.5 py-0`}
         style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
       >
         {preset === 'editorial-centered' ? (

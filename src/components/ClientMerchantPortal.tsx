@@ -65,6 +65,7 @@ import {
   updateTenantOrderStatus,
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
+import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
 
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
@@ -214,6 +215,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [formCategory, setFormCategory] = useState<string>(t('portal.001'));
  const [formCustomCategory, setFormCustomCategory] = useState<string>('');
  const [formImageUrl, setFormImageUrl] = useState<string>('');
+ const [formImageBusy, setFormImageBusy] = useState<boolean>(false);
  const [formDescription, setFormDescription] = useState<string>('');
  const [formBadge, setFormBadge] = useState<string>('');
  const [formTag, setFormTag] = useState<string>('');
@@ -772,6 +774,26 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setFormError('');
  };
 
+ // Product image pick: same HD pipeline as the Studio (8MB input limit,
+ // downscale to 1400px + WebP re-encode before storage). The processed
+ // result lands in formImageUrl as a data URL, exactly where the raw
+ // FileReader result used to go. A file the browser cannot decode (e.g.
+ // HEIC) errors instead of being stored unrenderable.
+ const handleProductImageFile = async (file: File | undefined) => {
+ if (!file || formImageBusy) return;
+ if (!file.type.startsWith('image/')) { alert(t('studio.023')); return; }
+ if (file.size > UPLOAD_LIMITS.product) { alert(t('portal.050')); return; }
+ setFormImageBusy(true);
+ try {
+ const processed = await processImageForSlot(file, 'product');
+ setFormImageUrl(await blobToDataUrl(processed.blob));
+ } catch {
+ alert(t('portal.171'));
+ } finally {
+ setFormImageBusy(false);
+ }
+ };
+
  const openAddProduct = () => {
  playClick();
  resetProductForm();
@@ -845,7 +867,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  const handleSubmitProduct = (e: React.FormEvent) => {
  e.preventDefault();
- if (!currentStore || !activeSubdomain) return;
+ if (!currentStore || !activeSubdomain || formImageBusy) return;
  const price = Number(formPrice);
  if (!formName.trim()) {
  setFormError(t('studio.078'));
@@ -2231,12 +2253,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div>
  <label className="block font-bold mb-1">{t('portal.132')}</label>
  {formImageUrl ? (<img src={formImageUrl} alt={t('portal.049')} className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
- <label className="w-full p-2.5 rounded-xl border border-dashed border-inherit/40 bg-inherit font-bold text-center block cursor-pointer mb-2">{t('portal.133')}<input type="file" accept="image/*" className="hidden" onChange={(e) => {
- const file = e.target.files?.[0]; if (!file) return;
- if (file.size > 2 * 1024 * 1024) { alert(t('portal.050')); return; }
- const reader = new FileReader();
- reader.onloadend = () => setFormImageUrl(reader.result as string);
- reader.readAsDataURL(file);
+ <label className={`w-full p-2.5 rounded-xl border border-dashed border-inherit/40 bg-inherit font-bold text-center block mb-2 ${formImageBusy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>{formImageBusy ? t('portal.172') : t('portal.133')}<input type="file" accept="image/*" className="hidden" disabled={formImageBusy} onChange={(e) => {
+ void handleProductImageFile(e.target.files?.[0]);
+ // Reset so picking the same file again still fires onChange.
+ e.target.value = '';
  }} />
  </label>
  <input
@@ -2367,7 +2387,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  <button
  type="submit"
- className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md mt-2"
+ disabled={formImageBusy}
+ className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md mt-2 disabled:opacity-50"
  >
  {editingProductId ? t('portal.060') : t('portal.061')}
  </button>

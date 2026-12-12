@@ -15,7 +15,7 @@
 //   - The old plain-line Powered-by is gone by design (ADAPTATION 4):
 //     the seal capsule in Band 4 replaces it.
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
-import type { SignatureFooterProps } from './footer/SketchSignatureFooter';
+import type { FooterAxisValue, FooterStyle, SignatureFooterProps } from './footer/SketchSignatureFooter';
 
 export type StorefrontFooterPage = 'home' | 'products' | 'offers' | 'bestSellers';
 
@@ -42,6 +42,10 @@ export interface StorefrontFooterProps {
   newsletterSubtitle?: string;
   newsletterSubscribed?: boolean;
   onNewsletterSubscribe?: () => void;
+  /** One of the 10 footer styles / 42-layout footer-axis value. */
+  footerStyle?: FooterStyle | FooterAxisValue;
+  /** Explicit mobile flag from a preview host; undefined = container width decides. */
+  isMobileView?: boolean;
 }
 
 export function StorefrontFooter({
@@ -57,6 +61,8 @@ export function StorefrontFooter({
   newsletterSubtitle,
   newsletterSubscribed,
   onNewsletterSubscribe,
+  footerStyle,
+  isMobileView,
 }: StorefrontFooterProps) {
   const discountPct = (() => {
     if (!instapayTag) return undefined;
@@ -79,6 +85,8 @@ export function StorefrontFooter({
     newsletterSubscribed,
     onNewsletterSubscribe,
     className,
+    footerStyle,
+    isMobileView,
   };
   return <SketchSignatureFooter {...props} />;
 }

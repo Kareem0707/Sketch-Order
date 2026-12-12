@@ -62,6 +62,9 @@ interface DemoStoreValue {
   /** Cart / checkout sheet. */
   cartOpen: boolean;
   setCartOpen: (v: boolean) => void;
+  /** Slide-over mobile nav drawer (menu ≡). */
+  menuOpen: boolean;
+  setMenuOpen: (v: boolean) => void;
   /** Demo toast (the checkout simulation result). */
   toast: string | null;
   showToast: (msg: string) => void;
@@ -138,11 +141,13 @@ export function filterableCategoriesFor(theme: TemplateCardTheme): string[] {
 
 /** Scroll the modal's scroll container (desktop body / phone screen) to
  *  a section of the interactive storefront. */
-export function scrollDemoTo(target: 'top' | 'products'): void {
+export function scrollDemoTo(target: 'top' | 'products' | 'about'): void {
   const root = document.querySelector('[data-demo-storefront]');
   if (!root) return;
   const el =
-    target === 'top' ? root : root.querySelector('[data-demo-products]');
+    target === 'top'
+      ? root
+      : root.querySelector(target === 'about' ? '[data-demo-about]' : '[data-demo-products]');
   if (!el) return;
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -159,6 +164,7 @@ export const StoreCartProvider: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [quickView, setQuickView] = useState<CustomProduct | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -261,6 +267,8 @@ export const StoreCartProvider: React.FC<{
     setQuickView,
     cartOpen,
     setCartOpen,
+    menuOpen,
+    setMenuOpen,
     toast,
     showToast,
     visibleProducts,

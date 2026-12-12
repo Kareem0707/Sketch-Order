@@ -813,7 +813,7 @@ export const ATHAR_CONFIG: AtharConfig = {
     price: 290,
     category: 'عينات',
     description: 'بوكس اكتشاف — 5 عينات 3مل من عطور أثر الخمسة، جرّب قبل ما تشتري الزجاجة الكاملة.',
-    imageUrl: U('photo-1522335789203-aabd1fc54bc9'),
+    imageUrl: U('photo-1608571423902-eed4a5ad8108'),
     rating: 4.9,
     reviewsCount: 320,
   },

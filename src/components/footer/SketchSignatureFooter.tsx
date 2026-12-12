@@ -1,46 +1,41 @@
-// Sketch Order — SketchSignatureFooter (Phase 4, "Architectural Drafting
-// Stamp" signature footer).
+// Sketch Order — SketchSignatureFooter (Phase 4 signature footer +
+// 2026-12-12 stabilization Fix 1 + Fix 2).
 //
-// 4-band footer driven 100% by semantic --ft-* custom properties (with
-// light fallbacks). The host sets the tokens — TenantLiveStore sets them
-// from the live colour scheme / dark flag on the footer wrapper; the
-// Studio preview can set the same tokens on its preview container.
-// Tokens:
+// Fix 1 (mobile layout corruption): the footer used viewport breakpoints
+// (sm:/md:), so inside the 390px Studio/modal preview on a 1440px host it
+// rendered the desktop 3-column grid squeezed into the phone frame, the
+// copyright squeezed vertically and the seal collided with back-to-top.
+// The footer now (a) wraps itself in a named @container/store so every
+// responsive class keys off the RENDER width, never the host viewport,
+// and (b) accepts an explicit isMobileView boolean (Studio/modal pass
+// deviceMode !== 'desktop'; live store leaves it undefined and the
+// container queries decide, mobile below 1024px container width).
+// Mobile contract: link grid grid-cols-2 (التسوق | خدمة العملاء) with the
+// trust strip col-span-2 as stacked compact pills — never 3 cramped
+// columns; payment strip flex-col items-start with wrapping badges;
+// legal/seal in TWO rows (Row A: © year storeName + ↑ للأعلى pill,
+// Row B: centered SketchOrderSeal behind a border-t). Desktop >=1024px
+// container: clean 3/4-column horizontal layout, one legal row.
 //
-//   --ft-bg               footer background
-//   --ft-surface          pills / capsules / circular buttons
-//   --ft-text             headings + primary text
-//   --ft-muted            secondary text + links
-//   --ft-border           hairlines + pill borders
-//   --ft-accent           accent (newsletter button, focus ring)
-//   --ft-brand-orange     #F97316 — reserved for the seal dot + ink underline
-//   --ft-dock-clearance   bottom clearance when a floating dock is present
-//   --ft-seal-glass       seal capsule glass gradient (dark calibration
-//                         below overrides it under [data-theme="dark"])
+// Fix 2 (10 footer styles live from Studio الهيكل -> الفوتر): the 42-layout
+// footer axis was intentionally ignored since Phase 4 deleted the old
+// variant blocks, so changing الفوتر in Studio never changed the preview.
+// footerStyle now selects one of 10 structurally distinct layouts. The
+// Studio axis values map: minimal->simple, trust->trust-bar,
+// newsletter->newsletter, social->social-focus, links-columns->
+// multi-columns, wordmark->brand-statement, contact->hours-location,
+// big-cta->big-cta, payment->payments-focus, dark->dark-contrast.
+// Every style keeps the SketchOrderSeal + isMobileView behaviour.
+// No footerStyle (platform / legacy callers) = the signature layout.
 //
-// Rules enforced here:
-//   - The WhatsApp number appears ONCE in the whole footer (Band 1 pill).
-//   - No hardcoded bg-white / text-black / neon-green pills; payment
-//     capsules are translucent --ft-surface.
-//   - No underlines on policy links (hover shifts instead).
-//   - The InstaPay -5% micro-tag renders ONLY when paymentConfig
-//     .instapayDiscountPct is set — there is currently NO -5% offer in
-//     code, so the tag is conditional and OFF by default.
-//   - The seal capsule REPLACES the old plain-line Powered-by rule
-//     (ADAPTATION 4 — Kareem's new direction).
-//   - signatureMode 'whitelabel' renders null (layout stays balanced:
-//     the caller keeps its own spacing).
-//   - Back-to-top is an in-row pill, never fixed/absolute; it scrolls
-//     scrollContainerRef when given (Studio iPhone preview / Live Preview
-//     Modal container), else the window.
-//   - Logical RTL/LTR properties only (ms-*/me-*/ps-*/pe-*/start-*/end-*).
-//
-// Motion: LazyMotion (domAnimation) + MotionConfig reducedMotion="user"
-// wrap the footer; the seam + seal use minimal `m` components from
-// motion/react-m. Dark calibration for the seal glass + platform dot-grid
-// lives in the small <style> block below (scoped to this footer via
-// [data-theme="dark"] + .ft-* classes) — no index.css change needed.
-import type { ComponentType, CSSProperties, RefObject } from 'react';
+// Tokens (--ft-*) are set by the host; dark-contrast overrides them
+// locally to forced obsidian regardless of storefront theme.
+// Rules kept: WhatsApp number appears once (contact pill / hours /
+// social pill — never duplicated inside one style), no invented social
+// handles (pills without a real href render as plain pills), InstaPay
+// discount tag only when instapayDiscountPct is actually set,
+// signatureMode 'whitelabel' renders null, logical RTL/LTR properties.
+import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp } from 'lucide-react';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
@@ -53,6 +48,60 @@ export type SignatureMode = SketchOrderSealMode;
 
 export type StorefrontFooterPage = 'home' | 'products' | 'offers' | 'bestSellers';
 
+/** The 10 Studio footer styles (canonical names). */
+export type FooterStyle =
+  | 'simple'
+  | 'trust-bar'
+  | 'newsletter'
+  | 'social-focus'
+  | 'multi-columns'
+  | 'brand-statement'
+  | 'hours-location'
+  | 'big-cta'
+  | 'payments-focus'
+  | 'dark-contrast';
+
+/** 42-layout footer-axis values accepted as aliases of FooterStyle. */
+export type FooterAxisValue =
+  | 'minimal'
+  | 'trust'
+  | 'newsletter'
+  | 'social'
+  | 'links-columns'
+  | 'wordmark'
+  | 'contact'
+  | 'big-cta'
+  | 'payment'
+  | 'dark';
+
+const FOOTER_STYLE_FOR_AXIS: Record<string, FooterStyle> = {
+  minimal: 'simple',
+  simple: 'simple',
+  trust: 'trust-bar',
+  'trust-bar': 'trust-bar',
+  newsletter: 'newsletter',
+  social: 'social-focus',
+  'social-focus': 'social-focus',
+  'links-columns': 'multi-columns',
+  'multi-columns': 'multi-columns',
+  wordmark: 'brand-statement',
+  'brand-statement': 'brand-statement',
+  contact: 'hours-location',
+  'hours-location': 'hours-location',
+  'big-cta': 'big-cta',
+  payment: 'payments-focus',
+  'payments-focus': 'payments-focus',
+  dark: 'dark-contrast',
+  'dark-contrast': 'dark-contrast',
+};
+
+export function normalizeFooterStyle(
+  value: FooterStyle | FooterAxisValue | string | undefined,
+): FooterStyle | undefined {
+  if (!value) return undefined;
+  return FOOTER_STYLE_FOR_AXIS[value];
+}
+
 export interface SignatureFooterSocials {
   instagram?: string;
   facebook?: string;
@@ -61,9 +110,7 @@ export interface SignatureFooterSocials {
 
 export interface SignatureFooterShopLink {
   label: string;
-  /** In-app storefront page (storefront variant). */
   page?: StorefrontFooterPage;
-  /** Plain href (platform variant / external). */
   href?: string;
 }
 
@@ -77,7 +124,7 @@ export interface SignatureFooterPaymentConfig {
   instapay: boolean;
   vodafoneCash: boolean;
   /** Prepaid-discount percent shown as a micro-tag on the InstaPay
-   *  capsule. Undefined = NO tag (there is currently no -5% offer). */
+   *  capsule. Undefined = NO tag (no -5% offer is confirmed in code). */
   instapayDiscountPct?: number;
 }
 
@@ -95,24 +142,23 @@ export interface SignatureFooterProps {
   paymentConfig?: SignatureFooterPaymentConfig;
   signatureMode?: SignatureMode;
   hasFloatingBottomDock?: boolean;
-  /** Dock clearance in px (default 92). */
   dockClearancePx?: number;
-  /** Scroll container for back-to-top (Studio / modal preview); falls
-   *  back to window. */
   scrollContainerRef?: RefObject<HTMLElement | null>;
-  /** In-app navigation for the "التسوق" links (live store setActivePage). */
   onNavigate?: (page: StorefrontFooterPage) => void;
-  /** Back-to-top action; defaults to scrollContainerRef / window. */
   onBackToTop?: () => void;
-  /** Newsletter signup, rendered as a strip INSIDE this footer (never a
-   *  separate band above it). Shown only when the store's newsletter
-   *  section is on; the live store owns the subscribed state. */
   showNewsletter?: boolean;
   newsletterTitle?: string;
   newsletterSubtitle?: string;
   newsletterSubscribed?: boolean;
   onNewsletterSubscribe?: () => void;
   className?: string;
+  /** One of the 10 footer styles, or a 42-layout footer-axis value.
+   *  Undefined = signature layout (platform / legacy callers). */
+  footerStyle?: FooterStyle | FooterAxisValue;
+  /** Explicit mobile flag from the host preview (Studio/modal device
+   *  mode). Undefined = container queries decide from render width
+   *  (live store: mobile below 1024px, desktop at/above). */
+  isMobileView?: boolean;
 }
 
 // Brand icons as inline SVG (lucide-react has no brand icons).
@@ -131,6 +177,11 @@ const InstagramIcon = ({ className }: { className?: string }) => (
 const TikTokIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
     <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
+  </svg>
+);
+const WhatsAppIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z" />
   </svg>
 );
 
@@ -169,6 +220,26 @@ const GridIcon = () => (
     <rect x="14" y="14" width="7" height="7" rx="1" />
   </svg>
 );
+const ShieldIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z" />
+    <path d="m9 11.5 2 2 4-4" />
+  </svg>
+);
+const PinIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+);
+const SwapIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m17 3 4 4-4 4" />
+    <path d="M21 7H8a4 4 0 0 0-4 4" />
+    <path d="m7 21-4-4 4-4" />
+    <path d="M3 17h13a4 4 0 0 0 4-4" />
+  </svg>
+);
 
 const DEFAULT_SHOP_LINKS: SignatureFooterShopLink[] = [
   { page: 'home', label: 'الرئيسية' },
@@ -177,8 +248,6 @@ const DEFAULT_SHOP_LINKS: SignatureFooterShopLink[] = [
   { page: 'bestSellers', label: 'الأكثر مبيعاً' },
 ];
 
-// Platform variant links — real hash routes only (#/templates, #/studio,
-// #/portal, #/privacy all exist in App.tsx).
 const PLATFORM_SHOP_LINKS: SignatureFooterShopLink[] = [
   { href: '#/templates', label: 'القوالب' },
   { href: '#/studio', label: 'أنشئ متجرك' },
@@ -200,9 +269,6 @@ const PLATFORM_POLICY_LINKS: SignatureFooterPolicyLink[] = [
   { label: 'الاستبدال والاسترجاع', href: '#/privacy' },
 ];
 
-// Trust micro-items: storefront (delivery promises) vs platform (service
-// promises — all grounded: under-15-minute delivery is the platform
-// promise, the catalog is 143 templates, WhatsApp support is real).
 const STOREFRONT_TRUST: Array<{ icon: ComponentType; label: string }> = [
   { icon: TruckIcon, label: 'توصيل سريع 24–48 ساعة' },
   { icon: EyeIcon, label: 'معاينة قبل الاستلام' },
@@ -214,16 +280,79 @@ const PLATFORM_TRUST: Array<{ icon: ComponentType; label: string }> = [
   { icon: ChatIcon, label: 'دعم واتساب مباشر' },
 ];
 
-// Dark calibration (scoped to this footer; no index.css change):
-// seal glass gradient + platform dot-grid on dark.
-const FOOTER_STYLE = `
+// trust-bar style cards (spec copy).
+const TRUST_BAR_CARDS: Array<{ icon: ComponentType; title: string; sub: string }> = [
+  { icon: TruckIcon, title: 'شحن سريع', sub: 'توصيل خلال 24–48 ساعة' },
+  { icon: EyeIcon, title: 'معاينة قبل الاستلام', sub: 'شوف طلبك قبل ما تدفع' },
+  { icon: ShieldIcon, title: 'دفع آمن', sub: 'عند الاستلام أو إلكتروني' },
+];
+
+const FOOTER_STYLE_CSS = `
 footer[data-theme="dark"] .ft-seal {
   --ft-seal-glass: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
 }
 footer[data-theme="dark"] .ft-dotgrid {
   background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px);
 }
+/* Fix 1 desktop overrides: literal CSS (Tailwind cannot scan dynamically
+   built @5xl/store: class names). Applies when the @container/store
+   render width is >=1024px and mobile is not forced, or whenever the
+   host forces desktop (isMobileView === false, 1280px preview frame). */
+@container store (min-width: 64rem) {
+  footer:not(.ft-force-mobile) .ft-brandname { font-size: 1.5rem; }
+  footer:not(.ft-force-mobile) .ft-linkgrid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; row-gap: 1.75rem; }
+  footer:not(.ft-force-mobile) .ft-linkgrid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; row-gap: 1.75rem; }
+  footer:not(.ft-force-mobile) .ft-span-full { grid-column: span 1 / span 1; }
+  footer:not(.ft-force-mobile) .ft-trustlist { gap: 0.625rem; }
+  footer:not(.ft-force-mobile) .ft-trustpill { width: auto; border: 0; background: transparent; padding: 0; }
+  footer:not(.ft-force-mobile) .ft-paystrip { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  footer:not(.ft-force-mobile) .ft-newscard { padding: 2rem; }
+  footer:not(.ft-force-mobile) .ft-newsform { flex-direction: row; align-items: center; }
+  footer:not(.ft-force-mobile) .ft-legal { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+  footer:not(.ft-force-mobile) .ft-legal-a { display: contents; }
+  footer:not(.ft-force-mobile) .ft-copy { order: 1; }
+  footer:not(.ft-force-mobile) .ft-top { order: 3; }
+  footer:not(.ft-force-mobile) .ft-sealrow { order: 2; margin: 0 auto; width: auto; border-top: 0; padding-top: 0; }
+  footer:not(.ft-force-mobile) .ft-trustcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  footer:not(.ft-force-mobile) .ft-trustcard { flex-direction: column; text-align: center; }
+  footer:not(.ft-force-mobile) .ft-socialgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+  footer:not(.ft-force-mobile) .ft-watermark { font-size: 3.75rem; }
+  footer:not(.ft-force-mobile) .ft-infocard { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; }
+  footer:not(.ft-force-mobile) .ft-ctacard { padding-top: 3rem; padding-bottom: 3rem; }
+  footer:not(.ft-force-mobile) .ft-ctatitle { font-size: 2.25rem; }
+  footer:not(.ft-force-mobile) .ft-paycards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+  footer:not(.ft-force-mobile) .ft-inner { padding-inline: 2.5rem; }
+}
+footer.ft-force-desktop .ft-brandname { font-size: 1.5rem; }
+footer.ft-force-desktop .ft-linkgrid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; row-gap: 1.75rem; }
+footer.ft-force-desktop .ft-linkgrid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; row-gap: 1.75rem; }
+footer.ft-force-desktop .ft-span-full { grid-column: span 1 / span 1; }
+footer.ft-force-desktop .ft-trustlist { gap: 0.625rem; }
+footer.ft-force-desktop .ft-trustpill { width: auto; border: 0; background: transparent; padding: 0; }
+footer.ft-force-desktop .ft-paystrip { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
+footer.ft-force-desktop .ft-newscard { padding: 2rem; }
+footer.ft-force-desktop .ft-newsform { flex-direction: row; align-items: center; }
+footer.ft-force-desktop .ft-legal { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+footer.ft-force-desktop .ft-legal-a { display: contents; }
+footer.ft-force-desktop .ft-copy { order: 1; }
+footer.ft-force-desktop .ft-top { order: 3; }
+footer.ft-force-desktop .ft-sealrow { order: 2; margin: 0 auto; width: auto; border-top: 0; padding-top: 0; }
+footer.ft-force-desktop .ft-trustcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+footer.ft-force-desktop .ft-trustcard { flex-direction: column; text-align: center; }
+footer.ft-force-desktop .ft-socialgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+footer.ft-force-desktop .ft-watermark { font-size: 3.75rem; }
+footer.ft-force-desktop .ft-infocard { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; }
+footer.ft-force-desktop .ft-ctacard { padding-top: 3rem; padding-bottom: 3rem; }
+footer.ft-force-desktop .ft-ctatitle { font-size: 2.25rem; }
+footer.ft-force-desktop .ft-paycards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+footer.ft-force-desktop .ft-inner { padding-inline: 2.5rem; }
 `;
+
+const BORDER = 'border-[var(--ft-border,rgba(15,23,42,0.12))]';
+const SURFACE = 'bg-[var(--ft-surface,rgba(15,23,42,0.05))]';
+const MUTED = 'text-[var(--ft-muted,rgba(17,17,17,0.6))]';
+const ACCENT = 'text-[var(--ft-accent,#D9722B)]';
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ft-accent,#D9722B)]';
 
 export function SketchSignatureFooter({
   variant = 'storefront',
@@ -249,17 +378,18 @@ export function SketchSignatureFooter({
   newsletterSubscribed,
   onNewsletterSubscribe,
   className,
+  footerStyle,
+  isMobileView,
 }: SignatureFooterProps) {
-  // Whitelabel renders null — the caller keeps its own spacing, so the
-  // layout stays balanced with no footer at all.
   if (signatureMode === 'whitelabel') return null;
 
   const isPlatform = variant === 'platform';
+  const style = isPlatform ? undefined : normalizeFooterStyle(footerStyle);
+  const darkContrast = style === 'dark-contrast';
+  const resolvedTheme: SignatureFooterThemeMode = darkContrast ? 'dark' : themeMode;
   const resolvedShopLinks = shopLinks ?? (isPlatform ? PLATFORM_SHOP_LINKS : DEFAULT_SHOP_LINKS);
   const resolvedPolicyLinks = policyLinks ?? (isPlatform ? PLATFORM_POLICY_LINKS : DEFAULT_POLICY_LINKS);
   const trustItems = isPlatform ? PLATFORM_TRUST : STOREFRONT_TRUST;
-  // Platform checkout is InstaPay + Vodafone Cash (no COD on the platform
-  // itself); storefront checkout offers all three.
   const resolvedPayment: SignatureFooterPaymentConfig =
     paymentConfig ?? (isPlatform
       ? { cod: false, instapay: true, vodafoneCash: true }
@@ -284,242 +414,578 @@ export function SketchSignatureFooter({
     else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // --- Fix 1 layout switches ---------------------------------------------
+  // isMobileView === true  -> mobile classes only (390px preview frame).
+  // isMobileView === false -> desktop classes only (1280px preview frame).
+  // undefined (live store) -> mobile base + @5xl/store (1024px container)
+  // desktop overrides. No viewport breakpoint anywhere in this footer.
+  const mob = isMobileView === true;
+  const desk = isMobileView === false;
+
+  const linkCls = `block text-start text-[13px] font-bold ${MUTED} transition-all hover:ltr:translate-x-1 hover:rtl:-translate-x-1 hover:text-[var(--ft-text,#111111)] ${FOCUS}`;
+
+  const renderShopLink = (link: SignatureFooterShopLink): ReactNode =>
+    link.page && onNavigate ? (
+      <button key={link.label} type="button" onClick={() => onNavigate(link.page!)} className={linkCls}>
+        {link.label}
+      </button>
+    ) : (
+      <a key={link.label} href={link.href ?? '#/privacy'} className={linkCls}>
+        {link.label}
+      </a>
+    );
+
+  const whatsappPill: ReactNode = waDigits ? (
+    <a
+      href={`https://wa.me/${waDigits}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="تواصل واتساب"
+      className={`flex h-9 w-fit max-w-full items-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-3.5 text-xs font-semibold ${FOCUS}`}
+    >
+      <span className="relative flex h-[7px] w-[7px] shrink-0">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22C55E] opacity-60 motion-reduce:animate-none" />
+        <span className="relative inline-flex h-[7px] w-[7px] rounded-full bg-[#22C55E]" />
+      </span>
+      <span className="shrink-0">واتساب مباشر</span>
+      {/* The phone number appears ONCE in the whole footer — here. */}
+      <span dir="ltr" className="tabular-nums">{whatsappNumber}</span>
+    </a>
+  ) : null;
+
+  const socialCircles: ReactNode =
+    socialEntries.length > 0 ? (
+      <div className="flex shrink-0 items-center gap-2">
+        {socialEntries.map(({ key, label, href, Icon }) => (
+          <a
+            key={key}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={`flex h-9 w-9 items-center justify-center rounded-full border ${BORDER} ${SURFACE} ${FOCUS}`}
+          >
+            <Icon className="h-[18px] w-[18px]" />
+          </a>
+        ))}
+      </div>
+    ) : null;
+
+  const brandBand = (withContactRow = true): ReactNode => (
+    <div className={`border-b ${BORDER} pb-8 pt-6`}>
+      {logoUrl ? (
+        <img src={logoUrl} alt={storeName} className="max-h-9 w-auto object-contain" />
+      ) : (
+        <p className="ft-brandname text-xl font-extrabold leading-tight">{storeName}</p>
+      )}
+      {taglineAr && (
+        <p className={`mt-1.5 line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>
+      )}
+      {withContactRow && (whatsappPill || socialCircles) && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          {whatsappPill ?? <span />}
+          {socialCircles}
+        </div>
+      )}
+    </div>
+  );
+
+  // Link directory: mobile 2 cols (التسوق | خدمة العملاء) + trust strip
+  // col-span-2 stacked pills; desktop 3 cols (signature) or 4 cols
+  // (multi-columns / dark-contrast, 4th = contact).
+  const linkDirectory = (withContact: boolean): ReactNode => (
+    <nav
+      aria-label="روابط المتجر"
+      data-footer-links
+      className={`grid grid-cols-2 gap-x-5 gap-y-6 ${withContact ? 'ft-linkgrid-4' : 'ft-linkgrid-3'} border-b ${BORDER} py-8`}
+    >
+      <div className="min-w-0 space-y-2.5">
+        <p className="text-sm font-extrabold">{isPlatform ? 'المنصة' : 'التسوق'}</p>
+        {resolvedShopLinks.slice(0, 5).map(renderShopLink)}
+      </div>
+      <div className="min-w-0 space-y-2.5">
+        <p className="text-sm font-extrabold">خدمة العملاء</p>
+        {resolvedPolicyLinks.map((link) => (
+          <a key={link.label} href={link.href} className={linkCls}>
+            {link.label}
+          </a>
+        ))}
+      </div>
+      <div className="ft-span-full col-span-2 min-w-0 space-y-2.5" data-footer-trust>
+        <p className="text-sm font-extrabold">{isPlatform ? 'لماذا Sketch Order' : 'الضمان والتوصيل'}</p>
+        <div className="ft-trustlist flex flex-col gap-2">
+          {trustItems.map(({ icon: Icon, label }) => (
+            <p
+              key={label}
+              className={`ft-trustpill flex w-full items-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-3.5 py-2 text-[13px] font-bold ${MUTED}`}
+            >
+              <span className={`shrink-0 ${ACCENT}`}>
+                <Icon />
+              </span>
+              {label}
+            </p>
+          ))}
+        </div>
+      </div>
+      {withContact && (
+        <div className="ft-span-full col-span-2 min-w-0 space-y-3" data-footer-contact>
+          <p className="text-sm font-extrabold">تواصل معنا</p>
+          {whatsappPill}
+          {socialCircles}
+        </div>
+      )}
+    </nav>
+  );
+
+  const paymentBadges: ReactNode = (
+    <div className="flex flex-wrap items-center gap-2" data-footer-payments>
+      {resolvedPayment.instapay && (
+        <span className={`flex h-7 items-center gap-1.5 rounded-lg border ${BORDER} ${SURFACE} px-3 text-[11.5px] font-semibold`}>
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--ft-accent,#D9722B)]" />
+          <span dir="ltr">InstaPay</span>
+          {resolvedPayment.instapayDiscountPct != null && resolvedPayment.instapayDiscountPct > 0 && (
+            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-600">
+              -{resolvedPayment.instapayDiscountPct}%
+            </span>
+          )}
+        </span>
+      )}
+      {resolvedPayment.vodafoneCash && (
+        <span className={`flex h-7 items-center rounded-lg border ${BORDER} ${SURFACE} px-3 text-[11.5px] font-semibold`}>
+          <span dir="ltr">Vodafone Cash</span>
+        </span>
+      )}
+      {resolvedPayment.cod && (
+        <span className={`flex h-7 items-center rounded-lg border ${BORDER} ${SURFACE} px-3 text-[11.5px] font-semibold`}>
+          الدفع عند الاستلام
+        </span>
+      )}
+    </div>
+  );
+
+  // Payment strip: mobile stacked (label above wrapping badges),
+  // desktop one row label <-> badges.
+  const paymentStrip: ReactNode = (
+    <div
+      className={`ft-paystrip flex flex-col items-start gap-2.5 border-b ${BORDER} py-5`}
+    >
+      <p className="text-[13px] font-extrabold">طرق الدفع المتاحة:</p>
+      {paymentBadges}
+    </div>
+  );
+
+  // Compact single-row links (simple / newsletter / social / brand /
+  // hours / payments styles).
+  const compactLinks = (centered: boolean): ReactNode => (
+    <nav
+      aria-label="روابط المتجر"
+      data-footer-links
+      className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${centered ? 'justify-center' : ''}`}
+    >
+      {resolvedShopLinks.slice(0, 4).map((link) =>
+        link.page && onNavigate ? (
+          <button
+            key={link.label}
+            type="button"
+            onClick={() => onNavigate(link.page!)}
+            className={`text-[13px] font-bold ${MUTED} transition-colors hover:text-[var(--ft-text,#111111)] ${FOCUS}`}
+          >
+            {link.label}
+          </button>
+        ) : (
+          <a
+            key={link.label}
+            href={link.href ?? '#/privacy'}
+            className={`text-[13px] font-bold ${MUTED} transition-colors hover:text-[var(--ft-text,#111111)] ${FOCUS}`}
+          >
+            {link.label}
+          </a>
+        ),
+      )}
+    </nav>
+  );
+
+  const newsletterForm = (elevated: boolean): ReactNode => (
+    <div
+      data-footer-newsletter
+      className={
+        elevated
+          ? `ft-newscard rounded-3xl border ${BORDER} ${SURFACE} p-5 text-center shadow-[0_18px_40px_-24px_rgba(15,23,42,0.45)]`
+          : `border-b ${BORDER} pb-6 pt-6 text-center`
+      }
+    >
+      <p className={`${elevated ? 'text-lg' : 'text-base'} font-extrabold`}>
+        {newsletterTitle ?? 'اشترك واحصل على خصم 10%'}
+      </p>
+      <p className={`mt-1 text-xs font-bold ${MUTED}`}>
+        {newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
+      </p>
+      {newsletterSubscribed ? (
+        <p className="mt-3 text-sm font-black">تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓</p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onNewsletterSubscribe?.();
+          }}
+          className="ft-newsform mx-auto mt-4 flex max-w-md flex-col items-stretch gap-2"
+        >
+          <input
+            type="email"
+            required
+            placeholder="البريد الإلكتروني أو رقم الواتساب"
+            aria-label="البريد الإلكتروني أو رقم الواتساب للنشرة"
+            className={`min-w-0 flex-1 rounded-full border ${BORDER} bg-[var(--ft-bg,#FFFFFF)] px-4 py-2.5 text-sm font-bold outline-none focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]`}
+          />
+          <button
+            type="submit"
+            className={`shrink-0 rounded-full bg-[var(--ft-accent,#D9722B)] px-6 py-2.5 text-xs font-black text-white ${FOCUS}`}
+          >
+            اشترك الآن
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
+  // Legal + seal: mobile TWO rows (A: © + للأعلى, B: centered seal),
+  // desktop ONE row (© | seal | للأعلى). Never collides.
+  const legalSeal: ReactNode = (
+    <div data-footer-legal className="ft-legal flex flex-col pt-6">
+      <div data-legal-row="a" className="ft-legal-a flex w-full items-center justify-between gap-2">
+        <p
+          data-footer-copyright
+          className={`ft-copy min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11.5px] font-bold tabular-nums ${MUTED}`}
+        >
+          © {year} {storeName}
+        </p>
+        <button
+          type="button"
+          onClick={handleBackToTop}
+          aria-label="العودة للأعلى"
+          data-footer-top
+          className={`ft-top flex h-9 shrink-0 items-center gap-1.5 rounded-full border ${BORDER} ${SURFACE} px-3 text-xs font-bold ${FOCUS}`}
+        >
+          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+          <span>للأعلى</span>
+        </button>
+      </div>
+      <div
+        data-legal-row="b"
+        className={`ft-sealrow mt-3 flex w-full justify-center border-t ${BORDER} pt-3`}
+      >
+        <SketchOrderSeal storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} />
+      </div>
+    </div>
+  );
+
+  // --- The 10 styles -------------------------------------------------------
+  let body: ReactNode;
+  switch (style) {
+    case 'simple':
+      body = (
+        <div data-footer-body="simple" className="flex flex-col items-center gap-4 pt-6 text-center">
+          {logoUrl ? (
+            <img src={logoUrl} alt={storeName} className="max-h-10 w-auto object-contain" />
+          ) : (
+            <p className="text-2xl font-extrabold leading-tight">{storeName}</p>
+          )}
+          {taglineAr && <p className={`line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
+          {compactLinks(true)}
+          <div className="w-full">{legalSeal}</div>
+        </div>
+      );
+      break;
+
+    case 'trust-bar':
+      body = (
+        <div data-footer-body="trust-bar">
+          <div className="ft-trustcards grid grid-cols-1 gap-2.5 pt-6" data-footer-trust-cards>
+            {TRUST_BAR_CARDS.map(({ icon: Icon, title, sub }) => (
+              <div
+                key={title}
+                className={`ft-trustcard flex items-center gap-3 rounded-2xl border ${BORDER} ${SURFACE} px-4 py-3.5`}
+              >
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ft-accent,#D9722B)]/12 ${ACCENT}`}>
+                  <Icon />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-extrabold">{title}</span>
+                  <span className={`block text-[11.5px] font-bold ${MUTED}`}>{sub}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          {brandBand()}
+          {linkDirectory(false)}
+          {paymentStrip}
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    case 'newsletter':
+      body = (
+        <div data-footer-body="newsletter" className="flex flex-col gap-5 pt-6">
+          {newsletterForm(true)}
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-lg font-extrabold">{storeName}</p>
+            {compactLinks(true)}
+          </div>
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    case 'social-focus': {
+      const pills = [
+        { key: 'instagram', label: 'انستجرام', href: socials?.instagram, Icon: InstagramIcon },
+        { key: 'facebook', label: 'فيسبوك', href: socials?.facebook, Icon: FacebookIcon },
+        { key: 'tiktok', label: 'تيك توك', href: socials?.tiktok, Icon: TikTokIcon },
+        {
+          key: 'whatsapp',
+          label: 'واتساب',
+          href: waDigits ? `https://wa.me/${waDigits}` : undefined,
+          Icon: WhatsAppIcon,
+        },
+      ];
+      body = (
+        <div data-footer-body="social-focus" className="flex flex-col items-center gap-4 pt-6 text-center">
+          {logoUrl ? (
+            <img src={logoUrl} alt={storeName} className="max-h-10 w-auto object-contain" />
+          ) : (
+            <p className="text-2xl font-extrabold leading-tight">{storeName}</p>
+          )}
+          {taglineAr && <p className={`line-clamp-2 max-w-md text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
+          <div className="ft-socialgrid grid w-full max-w-lg grid-cols-2 gap-2.5" data-footer-social-pills>
+            {pills.map(({ key, label, href, Icon }) => {
+              const cls = `flex items-center justify-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-4 py-3 text-sm font-extrabold ${FOCUS}`;
+              return href ? (
+                <a key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={cls}>
+                  <Icon className="h-5 w-5" />
+                  {label}
+                </a>
+              ) : (
+                <span key={key} className={cls} aria-label={label}>
+                  <Icon className="h-5 w-5" />
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+          {compactLinks(true)}
+          <div className="w-full">{legalSeal}</div>
+        </div>
+      );
+      break;
+    }
+
+    case 'brand-statement':
+      body = (
+        <div data-footer-body="brand-statement" className="pt-6">
+          <p
+            data-footer-watermark
+            className="ft-watermark break-words text-4xl font-black leading-none opacity-90"
+          >
+            {storeName}
+          </p>
+          <p className={`mt-3 max-w-xl text-[13.5px] font-bold leading-relaxed ${MUTED}`}>
+            {taglineAr ?? `${storeName} — منتجات مختارة بعناية، توصيل سريع لجميع المحافظات، ودفع عند الاستلام.`}
+          </p>
+          <div className={`mt-5 flex flex-wrap items-center justify-between gap-3 border-t ${BORDER} pt-5`}>
+            {compactLinks(false)}
+            {whatsappPill}
+          </div>
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    case 'hours-location':
+      body = (
+        <div data-footer-body="hours-location" className="pt-6">
+          <div
+            data-footer-info-card
+            className={`ft-infocard flex flex-col items-start gap-4 rounded-3xl border ${BORDER} ${SURFACE} p-5`}
+          >
+            <div className="space-y-2.5">
+              <p className="text-lg font-extrabold">{storeName}</p>
+              <p className="flex items-center gap-2 text-[13px] font-bold">
+                <span className={ACCENT}><ClockIcon /></span>
+                يومياً 10 ص – 11 م
+              </p>
+              <p className="flex items-center gap-2 text-[13px] font-bold">
+                <span className={ACCENT}><PinIcon /></span>
+                القاهرة، الجيزة وجميع المحافظات
+              </p>
+            </div>
+            {waDigits && (
+              <a
+                href={`https://wa.me/${waDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex shrink-0 items-center gap-2 rounded-full bg-[var(--ft-accent,#D9722B)] px-5 py-3 text-sm font-black text-white ${FOCUS}`}
+              >
+                <WhatsAppIcon className="h-5 w-5" />
+                كلمنا واتساب
+              </a>
+            )}
+          </div>
+          <div className="mt-5">{compactLinks(false)}</div>
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    case 'big-cta':
+      body = (
+        <div data-footer-body="big-cta" className="pt-6">
+          <div
+            data-footer-cta-card
+            className="ft-ctacard rounded-3xl bg-[var(--ft-accent,#D9722B)] px-5 py-8 text-center text-white"
+          >
+            <p className="ft-ctatitle text-2xl font-black leading-tight">
+              جاهز تطلب من {storeName}؟
+            </p>
+            <p className="mx-auto mt-2 max-w-md text-[13px] font-bold leading-relaxed text-white/85">
+              {taglineAr ?? 'عروض جديدة كل أسبوع وتوصيل سريع لباب البيت — الدفع عند الاستلام.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('offers')}
+              className={`mt-5 rounded-full bg-white px-7 py-3 text-sm font-black text-[var(--ft-accent,#D9722B)] ${FOCUS}`}
+            >
+              تصفح العروض الآن ←
+            </button>
+          </div>
+          <div className="mt-5 flex justify-center">{compactLinks(true)}</div>
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    case 'payments-focus': {
+      const cards: Array<{ icon: ComponentType; title: ReactNode; sub: string }> = [
+        {
+          icon: ShieldIcon,
+          title: (
+            <span className="flex items-center gap-1.5">
+              <span dir="ltr">InstaPay</span>
+              {resolvedPayment.instapayDiscountPct != null && resolvedPayment.instapayDiscountPct > 0 && (
+                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-600">
+                  -{resolvedPayment.instapayDiscountPct}%
+                </span>
+              )}
+            </span>
+          ),
+          sub: 'تحويل فوري وآمن',
+        },
+        { icon: ChatIcon, title: <span dir="ltr">Vodafone Cash</span>, sub: 'ادفع من محفظتك' },
+        { icon: EyeIcon, title: 'الدفع عند الاستلام', sub: 'عاين طلبك الأول' },
+        { icon: SwapIcon, title: 'استبدال مجاني خلال 14 يوم', sub: 'بدون أسئلة' },
+      ];
+      body = (
+        <div data-footer-body="payments-focus" className="pt-6">
+          <p className="text-lg font-extrabold">{storeName}</p>
+          <p className={`mt-1 text-[12.5px] font-bold ${MUTED}`}>ادفع بالطريقة اللي تناسبك</p>
+          <div className="ft-paycards mt-4 grid grid-cols-2 gap-2.5" data-footer-payment-cards>
+            {cards.map(({ icon: Icon, title, sub }, i) => (
+              <div key={i} className={`rounded-2xl border ${BORDER} ${SURFACE} p-4`}>
+                <span className={ACCENT}><Icon /></span>
+                <p className="mt-2 text-[13px] font-extrabold leading-snug">{title}</p>
+                <p className={`mt-0.5 text-[11.5px] font-bold ${MUTED}`}>{sub}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5">{compactLinks(false)}</div>
+          {legalSeal}
+        </div>
+      );
+      break;
+    }
+
+    case 'multi-columns':
+    case 'dark-contrast':
+      body = (
+        <div data-footer-body={style}>
+          {brandBand(false)}
+          {linkDirectory(true)}
+          {paymentStrip}
+          {legalSeal}
+        </div>
+      );
+      break;
+
+    default:
+      // Signature layout (no footerStyle): brand, 3-col directory,
+      // payment strip, legal/seal.
+      body = (
+        <div data-footer-body="signature">
+          {brandBand()}
+          {linkDirectory(false)}
+          {paymentStrip}
+          {legalSeal}
+        </div>
+      );
+      break;
+  }
+
+  const darkTokens: CSSProperties = darkContrast
+    ? ({
+        '--ft-bg': '#0E1014',
+        '--ft-surface': 'rgba(255,255,255,0.07)',
+        '--ft-border': 'rgba(255,255,255,0.14)',
+        '--ft-text': '#FFFFFF',
+        '--ft-muted': 'rgba(255,255,255,0.62)',
+      } as CSSProperties)
+    : {};
+
   return (
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <footer
-          role="contentinfo"
-          data-theme={themeMode}
-          data-footer-variant={variant}
-          className={`store-footer reveal relative overflow-hidden ${className ?? ''}`}
-          style={
-            {
-              backgroundColor: 'var(--ft-bg, #FFFFFF)',
-              color: 'var(--ft-text, #111111)',
-              '--ft-dock-clearance': `${dockClearancePx}px`,
-              // Bottom padding clears a floating dock / pinned cart bar
-              // when present, else a plain 28px + safe-area inset.
-              paddingBottom: hasFloatingBottomDock
-                ? 'calc(var(--ft-dock-clearance, 92px) + env(safe-area-inset-bottom))'
-                : 'calc(28px + env(safe-area-inset-bottom))',
-            } as CSSProperties
-          }
-        >
-          <style>{FOOTER_STYLE}</style>
-
-          {/* Platform variant overlays the dot-grid (radial 20x20) fading
-              into the solid top hairline. */}
-          {isPlatform && (
-            <div
-              aria-hidden="true"
-              className="ft-dotgrid pointer-events-none absolute inset-x-0 top-0 h-28"
-              style={{
-                backgroundImage: 'radial-gradient(rgba(15,23,42,0.14) 1px, transparent 1px)',
-                backgroundSize: '20px 20px',
-                maskImage: 'linear-gradient(to bottom, black, transparent)',
-                WebkitMaskImage: 'linear-gradient(to bottom, black, transparent)',
-              }}
-            />
-          )}
-
-          <div className="relative mx-auto max-w-7xl px-5 pt-10 md:px-10">
-            {/* Top seam — hairline + crosshairs + animated micro-wave. */}
-            <DraftingSeamDivider />
-
-            {/* Newsletter strip — part of this footer, not a band above
-                it. Same copy/state contract as the old forms. */}
-            {showNewsletter && (
-              <div className="border-b border-[var(--ft-border,rgba(15,23,42,0.12))] pb-6 pt-6 text-center">
-                <p className="text-base font-extrabold">{newsletterTitle ?? 'اشترك واحصل على خصم 10%'}</p>
-                <p className="mt-1 text-xs font-bold text-[var(--ft-muted,rgba(17,17,17,0.6))]">
-                  {newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
-                </p>
-                {newsletterSubscribed ? (
-                  <p className="mt-3 text-sm font-black">تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓</p>
-                ) : (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      onNewsletterSubscribe?.();
-                    }}
-                    className="mx-auto mt-3 flex max-w-md items-center gap-2"
-                  >
-                    <input
-                      type="email"
-                      required
-                      placeholder="Email"
-                      dir="ltr"
-                      aria-label="البريد الإلكتروني للنشرة"
-                      className="min-w-0 flex-1 rounded-full border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-4 py-2.5 text-sm font-bold outline-none focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                    />
-                    <button
-                      type="submit"
-                      className="shrink-0 rounded-full bg-[var(--ft-accent,#D9722B)] px-5 py-2.5 text-xs font-black text-white"
-                    >
-                      اشترك
-                    </button>
-                  </form>
-                )}
-              </div>
+        {/* @container/store: responsive classes key off render width. */}
+        <div className="@container/store w-full">
+          <footer
+            role="contentinfo"
+            data-theme={resolvedTheme}
+            data-footer-variant={variant}
+            data-footer-style={style ?? 'signature'}
+            data-mobile-view={isMobileView === undefined ? 'auto' : String(isMobileView)}
+            className={`store-footer reveal relative overflow-hidden ${mob ? 'ft-force-mobile' : desk ? 'ft-force-desktop' : ''} ${className ?? ''}`}
+            style={
+              {
+                backgroundColor: darkContrast ? '#0E1014' : 'var(--ft-bg, #FFFFFF)',
+                color: darkContrast ? '#FFFFFF' : 'var(--ft-text, #111111)',
+                '--ft-dock-clearance': `${dockClearancePx}px`,
+                paddingBottom: hasFloatingBottomDock
+                  ? 'calc(var(--ft-dock-clearance, 92px) + env(safe-area-inset-bottom))'
+                  : 'calc(28px + env(safe-area-inset-bottom))',
+                ...darkTokens,
+              } as CSSProperties
+            }
+          >
+            <style>{FOOTER_STYLE_CSS}</style>
+            {isPlatform && (
+              <div
+                aria-hidden="true"
+                className="ft-dotgrid pointer-events-none absolute inset-x-0 top-0 h-28"
+                style={{
+                  backgroundImage: 'radial-gradient(rgba(15,23,42,0.14) 1px, transparent 1px)',
+                  backgroundSize: '20px 20px',
+                  maskImage: 'linear-gradient(to bottom, black, transparent)',
+                  WebkitMaskImage: 'linear-gradient(to bottom, black, transparent)',
+                }}
+              />
             )}
-
-            {/* Band 1 — brand + unified contact row. */}
-            <div className="border-b border-[var(--ft-border,rgba(15,23,42,0.12))] pb-8 pt-6">
-              {logoUrl ? (
-                <img src={logoUrl} alt={storeName} className="max-h-9 w-auto object-contain" />
-              ) : (
-                <p className="text-xl font-extrabold leading-tight md:text-2xl">{storeName}</p>
-              )}
-              {taglineAr && (
-                <p className="mt-1.5 line-clamp-2 max-w-sm text-[13px] leading-relaxed text-[var(--ft-muted,rgba(17,17,17,0.6))]">
-                  {taglineAr}
-                </p>
-              )}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                {waDigits ? (
-                  <a
-                    href={`https://wa.me/${waDigits}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="تواصل واتساب"
-                    className="flex h-9 items-center gap-2 rounded-full border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-3.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                  >
-                    <span className="relative flex h-[7px] w-[7px] shrink-0">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22C55E] opacity-60" />
-                      <span className="relative inline-flex h-[7px] w-[7px] rounded-full bg-[#22C55E]" />
-                    </span>
-                    <span className="shrink-0">واتساب مباشر</span>
-                    {/* The phone number appears ONCE in the whole footer — here. */}
-                    <span dir="ltr" className="tabular-nums">{whatsappNumber}</span>
-                  </a>
-                ) : (
-                  <span />
-                )}
-                {socialEntries.length > 0 && (
-                  <div className="flex shrink-0 items-center gap-2">
-                    {socialEntries.map(({ key, label, href, Icon }) => (
-                      <a
-                        key={key}
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={label}
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                      >
-                        <Icon className="h-[18px] w-[18px]" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
+            <div className="ft-inner relative mx-auto max-w-7xl px-5 pt-10">
+              <DraftingSeamDivider />
+              {/* Newsletter strip inside the footer — except the
+                  newsletter style, whose elevated card IS the signup. */}
+              {showNewsletter && style !== 'newsletter' && newsletterForm(false)}
+              {body}
             </div>
-
-            {/* Band 2 — link grid + trust column. */}
-            <nav aria-label="روابط المتجر" className="grid grid-cols-2 gap-x-8 gap-y-7 border-b border-[var(--ft-border,rgba(15,23,42,0.12))] py-8 md:grid-cols-3">
-              <div className="space-y-2.5">
-                <p className="text-sm font-extrabold">{isPlatform ? 'المنصة' : 'التسوق والأقسام'}</p>
-                {resolvedShopLinks.slice(0, 5).map((link) =>
-                  link.page && onNavigate ? (
-                    <button
-                      key={link.label}
-                      type="button"
-                      onClick={() => onNavigate(link.page!)}
-                      className="block text-start text-[13px] font-bold text-[var(--ft-muted,rgba(17,17,17,0.6))] transition-all hover:ltr:translate-x-1 hover:rtl:-translate-x-1 hover:text-[var(--ft-text,#111111)] focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                    >
-                      {link.label}
-                    </button>
-                  ) : (
-                    <a
-                      key={link.label}
-                      href={link.href ?? '#/privacy'}
-                      className="block text-start text-[13px] font-bold text-[var(--ft-muted,rgba(17,17,17,0.6))] transition-all hover:ltr:translate-x-1 hover:rtl:-translate-x-1 hover:text-[var(--ft-text,#111111)] focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                    >
-                      {link.label}
-                    </a>
-                  ),
-                )}
-              </div>
-              <div className="space-y-2.5">
-                <p className="text-sm font-extrabold">خدمة العملاء والسياسات</p>
-                {resolvedPolicyLinks.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    className="block text-start text-[13px] font-bold text-[var(--ft-muted,rgba(17,17,17,0.6))] transition-all hover:ltr:translate-x-1 hover:rtl:-translate-x-1 hover:text-[var(--ft-text,#111111)] focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]"
-                  >
-                    {link.label}
-                  </a>
-                ))}
-              </div>
-              <div className="col-span-2 space-y-2.5 md:col-span-1">
-                <p className="text-sm font-extrabold">{isPlatform ? 'لماذا Sketch Order' : 'الضمان والتوصيل'}</p>
-                {trustItems.map(({ icon: Icon, label }) => (
-                  <p key={label} className="flex items-center gap-2 text-[13px] font-bold text-[var(--ft-muted,rgba(17,17,17,0.6))]">
-                    <span className="shrink-0 text-[var(--ft-accent,#D9722B)]">
-                      <Icon />
-                    </span>
-                    {label}
-                  </p>
-                ))}
-              </div>
-            </nav>
-
-            {/* Band 3 — payment capsules (translucent --ft-surface). The
-                InstaPay -5% micro-tag renders ONLY when the store's payment
-                config enables a prepaid discount (instapayDiscountPct) —
-                no such offer exists in code today, so it is off by default. */}
-            <div className="flex flex-col gap-3 border-b border-[var(--ft-border,rgba(15,23,42,0.12))] py-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[13px] font-extrabold">طرق الدفع المتاحة:</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {resolvedPayment.instapay && (
-                  <span className="flex h-7 items-center gap-1.5 rounded-lg border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-3 text-[11.5px] font-semibold">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--ft-accent,#D9722B)]" />
-                    <span dir="ltr">InstaPay</span>
-                    {resolvedPayment.instapayDiscountPct != null && resolvedPayment.instapayDiscountPct > 0 && (
-                      <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
-                        -{resolvedPayment.instapayDiscountPct}%
-                      </span>
-                    )}
-                  </span>
-                )}
-                {resolvedPayment.vodafoneCash && (
-                  <span className="flex h-7 items-center rounded-lg border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-3 text-[11.5px] font-semibold">
-                    <span dir="ltr">Vodafone Cash</span>
-                  </span>
-                )}
-                {resolvedPayment.cod && (
-                  <span className="flex h-7 items-center rounded-lg border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-3 text-[11.5px] font-semibold">
-                    الدفع عند الاستلام
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Band 4 — copyright + seal + back-to-top. Mobile <640px:
-                top row copyright + back-to-top (justify-between), bottom
-                row centered seal (40px touch height, border-t, pt-3).
-                Desktop: one row, seal centered. */}
-            <div className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center justify-between gap-4 sm:contents">
-                <p className="min-w-0 text-[11.5px] font-bold tabular-nums text-[var(--ft-muted,rgba(17,17,17,0.6))] sm:order-1">
-                  © {year} {storeName}. جميع الحقوق محفوظة.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleBackToTop}
-                  aria-label="العودة للأعلى"
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--ft-border,rgba(15,23,42,0.12))] bg-[var(--ft-surface,rgba(15,23,42,0.05))] px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ft-accent,#D9722B)] sm:order-3"
-                >
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  <span>للأعلى</span>
-                </button>
-              </div>
-              <div className="flex justify-center border-t border-[var(--ft-border,rgba(15,23,42,0.12))] pt-3 sm:order-2 sm:mx-auto sm:border-0 sm:pt-0">
-                <SketchOrderSeal storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} />
-              </div>
-            </div>
-          </div>
-        </footer>
+          </footer>
+        </div>
       </MotionConfig>
     </LazyMotion>
   );
