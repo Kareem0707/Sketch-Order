@@ -211,7 +211,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       <span className="min-w-0">
         <span
           data-store-name=""
-          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-[160px] max-w-[200px] text-[15px]' : 'max-w-[220px] text-xl'}`}
+          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[200px] text-[15px]' : 'max-w-[220px] text-xl'}`}
           style={{ color: barText }}
         >
           {storeName}

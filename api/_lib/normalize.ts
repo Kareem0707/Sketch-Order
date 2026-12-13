@@ -90,22 +90,26 @@ export function normalizeSlug(raw: unknown): string {
 /**
  * Canonical Egyptian phone in E.164 ('+20…'). Accepts 01xxxxxxxxx,
  * 1xxxxxxxxx, 201xxxxxxxxx, +201xxxxxxxxx, 00201xxxxxxxxx, with any
- * spacing/dashes/Arabic digits. Non-Egyptian international numbers
- * that already carry a '+' country code pass through digit-cleaned.
- * Returns '' when the input is not a plausible phone.
+ * spacing/dashes/Arabic digits. Strict Egyptian mobile only
+ * (010/011/012/015 + 8 digits); dummy/filler numbers are rejected
+ * (QA Stage2 — mirrors checkout/egyptian-phone.ts so a direct API
+ * call cannot bypass the client dummy rejection). Returns '' for
+ * anything else, non-Egyptian numbers included.
  */
+const DUMMY_EG_PHONES = new Set(['01012345678', '01000000000', '01111111111']);
+
 export function normalizePhoneEg(raw: unknown): string {
   if (typeof raw !== 'string' && typeof raw !== 'number') return '';
   const text = asciiDigits(String(raw)).trim();
-  const hadPlus = text.startsWith('+');
   let digits = text.replace(/\D/g, '');
   if (!digits) return '';
   if (digits.startsWith('0020')) digits = digits.slice(2); // -> 20…
-  if (digits.startsWith('20') && digits.length === 12) return `+${digits}`;
-  if (digits.startsWith('01') && digits.length === 11) return `+20${digits.slice(1)}`;
-  if (digits.startsWith('1') && digits.length === 10) return `+20${digits}`;
-  if (hadPlus && digits.length >= 10 && digits.length <= 15) return `+${digits}`;
-  return '';
+  let local = '';
+  if (digits.startsWith('20') && digits.length === 12) local = `0${digits.slice(2)}`;
+  else if (digits.startsWith('01') && digits.length === 11) local = digits;
+  else if (digits.startsWith('1') && digits.length === 10) local = `0${digits}`;
+  if (!/^01[0125]\d{8}$/.test(local) || DUMMY_EG_PHONES.has(local)) return '';
+  return `+20${local.slice(1)}`;
 }
 
 /**

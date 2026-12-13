@@ -144,6 +144,7 @@ import { BentoHero } from './storefront/BentoHero';
 import { StudioLivePreviewShell, previewDeviceForViewport } from './PreviewTopBar'; // Worker C Module 3 wiring + M1 unified previewDevice
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
+import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
 // Paradigm storefronts (Batch 14): each template owns its whole viewport.
 import { AtharBlinds } from './storefront/AtharBlinds';
@@ -284,7 +285,7 @@ import {
 } from './studioColorSchemes';
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
-import { contrastTextOn, templateCardTheme } from './templateCardComposition';
+import { contrastTextOn, heroCtaLabelForTemplate, templateCardTheme } from './templateCardComposition';
 import {
   Realistic3DIPhoneFrame,
 } from './hardware/Realistic3DIPhoneFrame';
@@ -792,6 +793,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // the chosen variants in index.css.
   const rawAxes = resolveStoreLayout(config, meta.id);
   const axes = normalizeAxes(rawAxes);
+  // QA 2026-12-14 (worker C): products 'carousel' renders the real
+  // StorefrontCarousel (arrows + drag) in the preview, not a bare
+  // overflow div. Shell switch avoids duplicating the card map.
+  const ProductsShell = axes.products === 'carousel' ? StorefrontCarousel : 'div';
   const variantCls = sectionVariantClasses(rawAxes);
   // Scroll-reveal inside the preview frame (Task 7b): .reveal descendants
   // fade/slide in as they enter view; re-observed when the screen,
@@ -983,7 +988,21 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // the page would open mid-way down.
   const overlayRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (expandedProduct) overlayRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
+    // QA 2026-12-14 (worker C): `absolute inset-0` stretched the product
+    // overlay over the FULL home column height (~5300px), so the details
+    // page ended in a ~2850px blank void and double-scrolled. Size/place
+    // the overlay to the frame's visible viewport instead and lock the
+    // outer scroller while it is open (details scroll internally).
+    const overlay = overlayRef.current;
+    const scroller = previewScrollRef.current;
+    if (!expandedProduct || !overlay || !scroller) return;
+    overlay.style.top = `${scroller.scrollTop}px`;
+    overlay.style.height = `${scroller.clientHeight}px`;
+    const prevOverflowY = scroller.style.overflowY;
+    scroller.style.overflowY = 'hidden';
+    return () => {
+      scroller.style.overflowY = prevOverflowY;
+    };
   }, [expandedProduct]);
   // Module 7: hidden products (visible === false) never render on any
   // storefront surface; they stay editable in the products panel.
@@ -2095,7 +2114,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   title={config.storeName}
                   subtitle={eo.headerTagline ?? config.tagline}
                   badge={smartHeroBadge}
-                  ctaLabel={eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : meta.id === 'naseem-perfume' ? 'اكتشف العطور' : t('studio.037')}
+                  ctaLabel={heroCtaLabelForTemplate(meta)}
                   onCta={scrollToProducts}
                   accent={previewAccent}
                   onAccent={previewOnAcc}
@@ -2112,18 +2131,18 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 {previewHeroImg ? (
                   <SmartStoreImage slot={heroSlot} src={previewHeroImg} alt={config.storeName} className="w-full aspect-[16/7] object-cover rounded-2xl [animation:none]" />
                 ) : null}
-                <p className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`} style={{ fontFamily: "'Playfair Display', serif" }}>
+                <p className={`hero-cascade-0 font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`} style={{ fontFamily: "'Playfair Display', serif" }}>
                   {config.storeName}
                 </p>
                 {eo.headerTagline ? (
-                  <p className={`font-bold tracking-[0.3em] opacity-60 ${widePreview ? 'text-sm' : 'text-[9px]'}`}>{eo.headerTagline}</p>
+                  <p className={`hero-cascade-90 font-bold tracking-[0.3em] opacity-60 ${widePreview ? 'text-sm' : 'text-[9px]'}`}>{eo.headerTagline}</p>
                 ) : null}
                 <button
                   type="button"
                   onClick={scrollToProducts}
                   className={`hero-cascade-160 mt-1 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-slate-950 px-5 text-white font-black ${widePreview ? 'h-12 px-7 text-sm' : 'py-2 text-xs'}`}
                 >
-                  <span>{eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : meta.id === 'naseem-perfume' ? 'اكتشف العطور' : t('studio.037')}</span>
+                  <span>{heroCtaLabelForTemplate(meta)}</span>
                   <ArrowRight className="w-3.5 h-3.5 -scale-x-100" />
                 </button>
               </div>
@@ -3061,7 +3080,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   })}
                 </div>
               ) : (
-                <div key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? `storefront-carousel flex snap-x snap-mandatory overflow-x-auto gap-3 px-3.5 pb-2 [&>*]:w-[72%] [&>*]:min-w-[210px] [&>*]:shrink-0 ${widePreview ? 'gap-6 px-0 [&>*]:w-[calc(25%-18px)] [&>*]:min-w-[260px]' : ''}` : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+                <ProductsShell key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: previewAccent, desktop: widePreview } : {})} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? '' : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoSortedGrid.map((p, pIdx) => {
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
@@ -3208,7 +3227,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       </article>
                     );
                   })}
-                </div>
+                </ProductsShell>
               )}
             </div>
           )}
@@ -3455,7 +3474,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       working: add-to-cart uses the preview cart, buy-now jumps to the
       cart screen. */}
       {expandedProduct && (
-        <div ref={overlayRef} className="absolute inset-0 z-30 overflow-y-auto" style={{ backgroundColor: meta.cardBg }}>
+        <div ref={overlayRef} className="absolute inset-x-0 top-0 z-30 overflow-y-auto" style={{ backgroundColor: meta.cardBg }}>
           <StoreProductPage
             key={expandedProduct.id}
             product={expandedProduct}

@@ -959,8 +959,12 @@ html body {
 }
 .sv-products-masonry .store-products { columns: 2; column-gap: 0.75rem; }
 .sv-products-masonry .store-products > * { break-inside: avoid; margin-bottom: 0.75rem; }
-.sv-products-carousel .store-products { display: flex; overflow-x: auto; gap: 1rem; scroll-snap-type: x mandatory; }
-.sv-products-carousel .store-products > * { flex: 0 0 85%; scroll-snap-align: start; }
+/* QA 2026-12-14 (worker C): the real StorefrontCarousel rail owns its
+   geometry (25% desktop / 72% mobile cards + arrows/drag); the legacy
+   85% flex-basis below overrode it to one giant card. Scope the legacy
+   rules to non-rail product containers only. */
+.sv-products-carousel .store-products:not(.storefront-carousel) { display: flex; overflow-x: auto; gap: 1rem; scroll-snap-type: x mandatory; }
+.sv-products-carousel .store-products:not(.storefront-carousel) > * { flex: 0 0 85%; scroll-snap-align: start; }
 .sv-products-compact-rows .store-products > * + * { margin-top: 0.35rem !important; }
 
 /* --- Cart variants --- */
@@ -2825,8 +2829,17 @@ html.dark .sketch-nav-ctrl {
 .storefront-carousel.is-dragging { cursor: grabbing; scroll-snap-type: none; }
 .storefront-carousel > * { scroll-snap-align: start; }
 
-/* FIX11 header name protection + transparent/floating hero clearance */
-[data-store-name] { min-width: min(160px, 42vw); }
+/* FIX11 header name protection + transparent/floating hero clearance.
+   QA 2026-12-14 (worker C): the 160px floor overlapped the cart pill by
+   ~20px in the four pill/floating mobile headers (apple-liquid-glass,
+   split-dynamic-island, obsidian-floating-bar, minimal-corner-docks) at
+   358px preview width — menu+logo+160px name+search+cart cannot fit.
+   Mobile name now shrinks/truncates into the available flex space
+   (never covered); the 160px floor applies on desktop containers only. */
+[data-store-name] { min-width: 0; }
+@container (min-width: 64rem) {
+  [data-store-name] { min-width: min(160px, 42vw); }
+}
 .store-hero[data-transparent-header='true'] { padding-top: 76px; }
 @container (min-width: 64rem) {
   .store-hero[data-transparent-header='true'] { padding-top: 92px; }

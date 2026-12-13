@@ -177,9 +177,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // A sent credential must be THE platform admin's (HMAC login
     // token or kelshafie8743@gmail.com Supabase JWT — M3 lock);
     // no credential = same-origin only (customer resend path).
+    const isAdminResend =
+      Boolean(header(req, 'authorization') || header(req, 'x-admin-session')) &&
+      (await verifyAdminRequest(req)).ok;
     if (
       (header(req, 'authorization') || header(req, 'x-admin-session')) &&
-      !(await verifyAdminRequest(req)).ok
+      !isAdminResend
     ) {
       res.status(403).json({
         ok: false, stage: 'auth', code: 'not_admin', details: 'Bearer token is not a platform admin',
@@ -236,6 +239,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     const w = website.row;
     const a = admin.row;
+
+    // Server-side 60s cooldown (QA Stage2 — the client cooldown in
+    // MyStoreLifecycle is bypassable by a direct call). Platform
+    // admin resends are exempt (healing a stuck order).
+    const RESEND_COOLDOWN_MS = 60_000;
+    if (!isAdminResend && (w || a)) {
+      const lastResentAt = Math.max(
+        Date.parse(str(w?.last_resent_at, 40)) || 0,
+        Date.parse(str(a?.last_resent_at, 40)) || 0,
+      );
+      const waitMs = lastResentAt + RESEND_COOLDOWN_MS - Date.now();
+      if (lastResentAt > 0 && waitMs > 0) {
+        res.status(429).json({
+          ok: false, stage: 'cooldown', code: 'resend_cooldown',
+          errorCode: 'resend_cooldown', orderCode,
+          retryAfterSeconds: Math.ceil(waitMs / 1000),
+          messageAr: `إعادة الإرسال متاحة بعد ${Math.ceil(waitMs / 1000)} ثانية.`,
+        });
+        return;
+      }
+    }
 
     // --- Merge: website_orders > admin_orders > payload ------------
     const storeConfigRaw =

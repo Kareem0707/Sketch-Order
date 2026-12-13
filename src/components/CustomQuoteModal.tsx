@@ -25,6 +25,7 @@ import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
 import { SketchButton } from './ui/SketchButton';
+import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
 export interface CustomQuotePayload {
   name: string;
@@ -158,9 +159,8 @@ export const CustomQuoteModal: React.FC<{
 
   const submit = async () => {
     playClick();
-    const digits = form.whatsapp.replace(/\D/g, '');
     if (form.name.trim().length < 2) return setError(t('quote.errName'));
-    if (digits.length < 11) return setError(t('quote.errWhatsapp'));
+    if (!validateEgyptianPhone(form.whatsapp).ok) return setError(t('quote.errWhatsapp'));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return setError(t('quote.errEmail'));
     setError('');

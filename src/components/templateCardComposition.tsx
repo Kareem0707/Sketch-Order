@@ -287,10 +287,13 @@ const HERO_CTA_BY_ID: Record<string, string> = {
   'booksaw-books': 'تصفح الكتب', daftar: 'تسوق القرطاسية', 'daftar-paper': 'تسوق القرطاسية',
   palette: 'تسوق أدوات الإبداع', 'palette-studio': 'تسوق أدوات الإبداع',
 };
-export function heroCtaLabel(theme: TemplateCardTheme): string {
-  const eo = theme.template.eo?.heroCollectionLabel;
+export function heroCtaLabelForTemplate(template: StudioTemplateMeta): string {
+  const eo = template.eo?.heroCollectionLabel;
   if (eo && !/شتوي|الكولكشن/.test(eo)) return eo;
-  return HERO_CTA_BY_ID[theme.template.id] ?? `تسوق ${theme.template.categoryBadge}`;
+  return HERO_CTA_BY_ID[template.id] ?? `تسوق ${template.categoryBadge}`;
+}
+export function heroCtaLabel(theme: TemplateCardTheme): string {
+  return heroCtaLabelForTemplate(theme.template);
 }
 
 // ---------------------------------------------------------------------------

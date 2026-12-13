@@ -41,7 +41,8 @@ import {
   sendNotificationEmail,
   type EmailChannel,
 } from '../email.ts';
-import { markEmailNotified } from '../server.ts';
+import { adminOrderUrl, markEmailNotified } from '../server.ts';
+import { verifyAdminRequest } from '../auth-verify.ts';
 
 interface ApiRequest {
   method?: string;
@@ -87,6 +88,7 @@ interface AdminOrderPayload {
   amountValue: number | null;
   receiptUrl: string;
   receiptName: string;
+  receiptDataUrl: string;
   governorate: string;
   transactionRef: string;
   notes: string;
@@ -189,6 +191,8 @@ function normalizeOrder(input: Record<string, unknown>): AdminOrderPayload | nul
       ? `${SITE_URL}/#/store/${storeSlug}`
       : SITE_URL;
   const rawReceipt = str(input.receiptUrl ?? input.receiptImageUrl ?? input.receipt_url, 1000);
+  const rawReceiptData = str(input.receiptDataUrl ?? input.receipt_data_url, 3_000_001);
+  const receiptDataUrl = /^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(rawReceiptData) && rawReceiptData.length <= 3_000_000 ? rawReceiptData : '';
   const amount = amountInfo(input.amount ?? input.amountEgp ?? input.amount_egp);
   const customerEmail = str(input.customerEmail ?? input.customer_email, 200);
   return {
@@ -207,6 +211,7 @@ function normalizeOrder(input: Record<string, unknown>): AdminOrderPayload | nul
     amountValue: amount.value,
     receiptUrl: rawReceipt.startsWith('https://') ? rawReceipt : '',
     receiptName: str(input.receiptName ?? input.receiptImageName ?? input.receipt_name, 160),
+    receiptDataUrl,
     governorate: str(input.governorate, 80),
     transactionRef: str(input.transactionRef ?? input.transaction_ref, 120),
     notes: str(input.notes, 600),
@@ -303,8 +308,11 @@ async function fetchWebsiteOrder(orderCode: string): Promise<AdminOrderPayload |
  * No token = same-origin only (Stage A residual, documented).
  */
 async function testModeAuthorized(req: ApiRequest): Promise<boolean> {
+  // QA Stage2: test mode can email an arbitrary `to` — platform
+  // admin proof required, same-origin alone never suffices.
+  if ((await verifyAdminRequest(req as never)).ok) return true;
   const auth = header(req, 'authorization');
-  if (!auth.toLowerCase().startsWith('bearer ')) return true;
+  if (!auth.toLowerCase().startsWith('bearer ')) return false;
   const e = env();
   const url = (e.SUPABASE_URL || e.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   const anon = e.SUPABASE_ANON_KEY || e.VITE_SUPABASE_ANON_KEY || e.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -373,7 +381,8 @@ function orderHtml(order: AdminOrderPayload): string {
 </div>
 <table style="width:100%;border-collapse:collapse;font-size:14px">${rows}</table>
 <div style="padding:20px 24px;text-align:center">
-<a href="${ADMIN_PANEL_URL}" style="display:inline-block;background:#F97316;color:#ffffff;text-decoration:none;font-weight:900;padding:12px 28px;border-radius:12px;border:1.5px solid #141517">فتح لوحة الأدمن</a>
+<a href="${adminOrderUrl(order.orderCode)}" style="display:inline-block;background:#F97316;color:#ffffff;text-decoration:none;font-weight:900;padding:12px 28px;border-radius:12px;border:1.5px solid #141517">فتح الطلب في لوحة الأدمن</a>
+${order.receiptDataUrl ? `<div style="margin-top:12px"><img src="cid:transfer-receipt" alt="إيصال التحويل" style="max-width:100%;border-radius:12px"></div>` : ''}
 ${wa ? `<div style="margin-top:12px"><a href="${wa}" style="color:#C2410C;font-weight:900;text-decoration:none">مراسلة العميل على واتساب</a></div>` : ''}
 ${order.receiptUrl ? `<div style="margin-top:8px"><a href="${esc(order.receiptUrl)}" style="color:#C2410C;font-weight:900;text-decoration:none">عرض إيصال التحويل</a></div>` : ''}
 </div>
@@ -384,7 +393,7 @@ function orderText(order: AdminOrderPayload): string {
   return [
     `طلب متجر جديد #${order.orderCode}`,
     ...orderRows(order).map(([k, v]) => `${k}: ${v}`),
-    `لوحة الأدمن: ${ADMIN_PANEL_URL}`,
+    `لوحة الأدمن: ${adminOrderUrl(order.orderCode)}`,
   ].join('\n');
 }
 
@@ -427,9 +436,11 @@ async function sendEmail(
         `طريقة الدفع: ${order.paymentLabel}`,
       ].join('\n')
     : 'إيميل تجريبي من لوحة أدمن Sketch Order — إشعارات الطلبات شغالة.';
+  const receiptMatch = order?.receiptDataUrl.match(/^data:([^;]+);base64,(.+)$/);
   const result = await sendNotificationEmail({
     to,
     copyToOwner,
+    attachments: receiptMatch ? [{ filename: order?.receiptName || 'transfer-receipt.webp', content: receiptMatch[2], contentType: receiptMatch[1], contentId: 'transfer-receipt' }] : [],
     subject,
     html,
     text,
@@ -444,16 +455,16 @@ async function sendEmail(
       items,
       total: order?.amountLabel || '—',
       order_link: order?.storeUrl || SITE_URL,
-      portal_link: ADMIN_PANEL_URL,
+      portal_link: order ? adminOrderUrl(order.orderCode) : ADMIN_PANEL_URL,
       from_name: 'Sketch Order',
       from_email: 'sketchorder.eg@gmail.com',
       customer_email: order?.customerEmail || '—',
-      receipt_link: ADMIN_PANEL_URL,
-      receipt_url: order?.receiptUrl || ADMIN_PANEL_URL,
+      receipt_link: order ? adminOrderUrl(order.orderCode) : ADMIN_PANEL_URL,
+      receipt_url: order?.receiptUrl || (order ? adminOrderUrl(order.orderCode) : ADMIN_PANEL_URL),
       receipt_details: order?.receiptUrl
         ? `إيصال التحويل: ${order.receiptUrl}`
         : 'إيصال التحويل موجود في لوحة الأدمن (وCID في نسخة Resend).',
-      admin_order_link: ADMIN_PANEL_URL,
+      admin_order_link: order ? adminOrderUrl(order.orderCode) : ADMIN_PANEL_URL,
       reply_to: order?.customerEmail || 'sketchorder.eg@gmail.com',
     },
   });

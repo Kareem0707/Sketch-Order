@@ -85,7 +85,10 @@ const CATEGORIES_BASE: Record<string, LayoutAxes['categories']> = {
 
 const PRODUCTS_BASE: Record<string, LayoutAxes['products']> = {
   'grid-4': 'grid-3',
-  carousel: 'rows',
+  // QA 2026-12-14 (worker C): carousel must survive normalization —
+  // mapping it to 'rows' made every `axes.products === 'carousel'`
+  // branch in Studio/Tenant dead code, so picking كاروسيل rendered rows.
+  carousel: 'carousel',
   'compact-rows': 'rows',
   masonry: 'gallery',
 };

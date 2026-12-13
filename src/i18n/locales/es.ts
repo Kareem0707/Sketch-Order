@@ -186,7 +186,7 @@ export const es: LocaleDict = {
   "app.007": "Guardando…",
   "app.008": "Guardar la nueva contraseña",
   "app.009": "Establecer una nueva contraseña",
-  "app.010": "Esta es la página para restablecer la contraseña de la cuenta de administrador (karimo07zsc@gmail.com).",
+  "app.010": "Esta es la página para restablecer la contraseña de la cuenta de administrador (kelshafie8743@gmail.com).",
   "app.011": "Tu contraseña se cambió correctamente.",
   "app.012": "Ir al panel de administración",
   "app.013": "Nueva contraseña",

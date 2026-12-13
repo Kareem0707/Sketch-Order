@@ -389,8 +389,11 @@ export function whatsappTemplateAr(
 }
 
 export const whatsappLinkFor = (phone: string, text: string): string => {
-  const digits = phone.replace(/[^\d]/g, '').replace(/^0/, '');
-  return `https://wa.me/20${digits}?text=${encodeURIComponent(text)}`;
+  let digits = phone.replace(/[^\d]/g, '');
+  if (digits.startsWith('0020')) digits = digits.slice(2);
+  if (digits.startsWith('01') && digits.length === 11) digits = `20${digits.slice(1)}`;
+  else if (digits.startsWith('1') && digits.length === 10) digits = `20${digits}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 };
 
 const esc = (s: string): string =>
@@ -416,7 +419,11 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
 /** Orders CSV (UTF-8 BOM so Excel reads Arabic). */
 export function ordersToCsv(orders: TenantCustomerOrder[]): string {
   const head = 'رقم الطلب,التاريخ,العميل,الهاتف,المحافظة,العنوان,المنتجات,الإجمالي,الدفع,الحالة';
-  const cell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
+  const cell = (v: string | number): string => {
+    let text = String(v);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // formula-injection guard
+    return `"${text.replace(/"/g, '""')}"`;
+  };
   const lines = orders.map((o) =>
     [
       o.id, toLatinDigits(o.createdAt), o.customerName, o.customerPhone, o.customerGovernorate,

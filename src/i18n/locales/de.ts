@@ -186,7 +186,7 @@ export const de: LocaleDict = {
   "app.007": "Wird gespeichert…",
   "app.008": "Neues Passwort speichern",
   "app.009": "Neues Passwort festlegen",
-  "app.010": "Dies ist die Seite zum Zurücksetzen des Passworts für das Admin-Konto (karimo07zsc@gmail.com).",
+  "app.010": "Dies ist die Seite zum Zurücksetzen des Passworts für das Admin-Konto (kelshafie8743@gmail.com).",
   "app.011": "Ihr Passwort wurde erfolgreich geändert.",
   "app.012": "Zum Admin-Bereich",
   "app.013": "Neues Passwort",

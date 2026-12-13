@@ -65,6 +65,7 @@ import {
   type BottomBarTab,
 } from './storefront/BottomBarSystem';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
+import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { contrastTextOn } from './templateCardComposition';
 import { StoreProductPage } from './StoreProductPage';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
@@ -531,6 +532,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // the chosen variants in index.css.
  const rawAxes = resolveStoreLayout(storeConfig, store.templateId);
  const axes = normalizeAxes(rawAxes);
+ // QA 2026-12-14 (worker C): live-store carousel parity with Studio —
+ // real arrows/drag rail instead of falling through to the grid.
+ const ProductsShell = axes.products === 'carousel' ? StorefrontCarousel : 'div';
  // Storefront sections (Studio "الأقسام"): the home-flow order the
  // merchant chose, and the per-block toggles. Missing keys on old
  // configs read as ON (see isSectionOn). Pinned (non-orderable) slots:
@@ -2537,7 +2541,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </aside>
  )}
- <div key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} className={`reveal-instant store-products ${features?.masonry ? 'tf-masonry' : productGridClass} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+ <ProductsShell key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: liveAccent, viewportDesktop: true } : {})} className={`reveal-instant store-products ${axes.products === 'carousel' ? 'flex-1 min-w-0' : features?.masonry ? 'tf-masonry' : productGridClass} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoVisibleProducts.map((prod, prodIdx) => {
  const isWish = wishlist.includes(prod.id);
  if (isEasyOrders) {
@@ -2771,7 +2775,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  );
  })}
- </div>
+ </ProductsShell>
  </div>
  ))}
  </>

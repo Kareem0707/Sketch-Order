@@ -63,6 +63,9 @@ export const USER_SCOPED_LOCAL_KEYS = [
   // Drafts / requests the client typed.
   'sketch_studio_draft_v1',
   'sketch-custom-quotes-local',
+  // Support thread identity: without wiping, the next account on a
+  // shared device inherits the previous visitor's conversation.
+  'sketch_support_visitor_id',
 ] as const;
 
 /** Per-store / per-order key families owned by the signed-in client. */

@@ -380,6 +380,8 @@ export async function fallbackDirectOrderSubmit(
             paymentMethod: order.paymentMethod,
             amount: order.amount,
             receiptName: payload.receipt.fileName,
+            // CID receipt on the Resend copy even on the fallback leg.
+            receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`,
             governorate: order.governorate ?? '',
             notes: order.notes ?? '',
           },

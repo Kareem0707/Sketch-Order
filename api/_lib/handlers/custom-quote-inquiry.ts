@@ -23,6 +23,7 @@
 
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
 import { markEmailNotified } from '../server.ts';
+import { normalizePhoneEg } from '../normalize.ts';
 
 interface ApiRequest {
   method?: string;
@@ -302,9 +303,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       notes: str(body.notes, 2000),
     };
 
+    // Strict EG mobile, dummy numbers rejected (QA Stage2).
+    quote.whatsapp = normalizePhoneEg(quote.whatsapp);
     if (
       quote.name.length < 2 ||
-      quote.whatsapp.replace(/\D/g, '').length < 11 ||
+      !quote.whatsapp ||
       !EMAIL_RE.test(quote.email)
     ) {
       res.status(400).json({ ok: false, errorAr: 'الاسم والواتساب والإيميل مطلوبين بصيغة صحيحة.' });

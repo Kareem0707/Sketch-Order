@@ -183,7 +183,9 @@ export function validate(body: Record<string, unknown>): {
   if (clientName.length < 2) errors.clientName = 'الاسم مطلوب.';
   const rawEmail = str(body.customerEmail ?? body.email ?? body.customer_email, 200);
   const customerEmail = normalizeEmail(rawEmail);
-  if (rawEmail && !customerEmail) errors.customerEmail = 'الإيميل مش بصيغة صحيحة.';
+  // Email is required (decision emails + purchased-template binding
+  // key on it) — the client form already enforces this.
+  if (!customerEmail) errors.customerEmail = 'الإيميل مطلوب بصيغة صحيحة.';
   // Phone canonical form is E.164 '+20…' whatever spelling arrived.
   const whatsapp = normalizePhoneEg(
     str(body.whatsappNumber ?? body.whatsapp ?? body.customerPhone ?? body.whatsapp_number, 32),
@@ -219,6 +221,34 @@ export function validate(body: Record<string, unknown>): {
     // payment. Custom-plan orders are quoted first, receipt optional.
     errors.receipt = 'إيصال التحويل مطلوب لإتمام الطلب.';
   }
+  // An already-uploaded receipt may only name a PRIVATE bucket object
+  // (receipts/<uuid>/<file> or SK-XXXXXX/<file> in order-receipts).
+  // An arbitrary https URL is not a receipt (QA Stage2 bypass).
+  const safeReceiptPath =
+    /^(receipts\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|SK-[A-Z0-9]{4,12}\/[A-Za-z0-9._-]+)$/.test(receiptPath)
+      ? receiptPath
+      : '';
+  if (!receiptDataUrl && receiptPath && !safeReceiptPath) {
+    errors.receipt = 'إيصال التحويل لازم يترفع كصورة — رابط خارجي مش مقبول.';
+  }
+
+  // Amount is NEVER trusted from the client (QA Stage2): fixed plans
+  // derive from PLAN_PRICES here; the handler re-derives from the
+  // published admin_pricing_plans price + a DB-verified promo before
+  // saving. A promo claim must at least be arithmetically consistent
+  // with the plan price, else it is rejected outright.
+  const promoCode = str(body.promoCode ?? body.promo_code, 60).toUpperCase().replace(/\s+/g, '');
+  const discountPct = numOrNull(body.discountPct ?? body.discount_pct);
+  let amount: number | null = plan ? PLAN_PRICES[plan] : null;
+  let originalAmount: number | null = null;
+  if (plan && plan !== 'custom' && promoCode) {
+    if (!discountPct || discountPct <= 0 || discountPct > 100) {
+      errors.promoCode = 'كود الخصم مش صالح.';
+    } else {
+      originalAmount = PLAN_PRICES[plan];
+      amount = Math.max(0, Math.round((originalAmount ?? 0) * (1 - discountPct / 100)));
+    }
+  }
 
   if (Object.keys(errors).length || !plan || !paymentMethod) return { order: null, errors };
 
@@ -242,20 +272,20 @@ export function validate(body: Record<string, unknown>): {
       subdomain,
       plan,
       planName: str(body.planName ?? body.plan_name, 120) || PLAN_NAMES[plan],
-      amount: numOrNull(body.amount ?? body.amountEgp) ?? PLAN_PRICES[plan],
+      amount,
       templateId,
       templateName: str(body.templateName ?? body.template_name, 80) || templateId,
       paymentMethod,
       transactionRef: str(body.transactionRef ?? body.transaction_ref, 120),
       receiptDataUrl,
-      receiptPath: receiptPath.startsWith('data:') ? '' : receiptPath,
+      receiptPath: safeReceiptPath,
       receiptName: str(body.receiptName ?? body.receiptImageName ?? body.receipt_name, 160),
       notes: str(body.notes, 1000),
       governorate,
       storeConfig,
-      promoCode: str(body.promoCode ?? body.promo_code, 60),
-      originalAmount: numOrNull(body.originalAmount ?? body.original_amount),
-      discountPct: numOrNull(body.discountPct ?? body.discount_pct),
+      promoCode: plan === 'custom' ? '' : promoCode,
+      originalAmount,
+      discountPct: promoCode && plan !== 'custom' ? discountPct : null,
       isGoogleVerified: body.isGoogleVerified === true || body.is_google_verified === true,
     },
   };
@@ -422,6 +452,47 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     const warnings: string[] = [];
+
+    // Authoritative pricing (QA Stage2): published plan price wins
+    // over the static fallback, and a promo code must exist in
+    // admin_promo_codes (active, unexpired, uses left) with the exact
+    // discount claimed — a fabricated code is a 400, never a discount.
+    if (order.plan !== 'custom') {
+      const planRow = await supabaseRest(
+        cfg,
+        `admin_pricing_plans?id=eq.${ADMIN_PLAN_IDS[order.plan]}&select=current_price_egp,is_active&limit=1`,
+      );
+      const published = Array.isArray(planRow.data) ? (planRow.data[0] as Record<string, unknown>) : null;
+      const publishedPrice = published && published.is_active !== false
+        ? numOrNull(published.current_price_egp)
+        : null;
+      const basePrice = publishedPrice ?? PLAN_PRICES[order.plan] ?? 0;
+      if (order.promoCode) {
+        const promoRow = await supabaseRest(
+          cfg,
+          `admin_promo_codes?code=eq.${encodeURIComponent(order.promoCode)}&select=discount_pct,is_active,expires_at,max_uses,used_count&limit=1`,
+        );
+        const promo = Array.isArray(promoRow.data) ? (promoRow.data[0] as Record<string, unknown>) : null;
+        const pct = promo ? numOrNull(promo.discount_pct) : null;
+        const expired = promo?.expires_at ? new Date(String(promo.expires_at)).getTime() <= Date.now() : false;
+        const exhausted = promo?.max_uses != null && Number(promo.used_count ?? 0) >= Number(promo.max_uses);
+        if (!promo || promo.is_active === false || expired || exhausted || !pct || pct !== order.discountPct) {
+          res.status(400).json({
+            ok: false, savedToCloud: false, stage: 'validation', code: 'promo_invalid',
+            errorCode: 'promo_invalid',
+            messageAr: 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+            orderCode: order.orderCode,
+          });
+          return;
+        }
+        order.originalAmount = basePrice;
+        order.amount = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
+      } else {
+        order.amount = basePrice;
+        order.originalAmount = null;
+        order.discountPct = null;
+      }
+    }
 
     // Idempotent retry / slug-taken checks against the source of truth.
     const byCode = await supabaseRest(

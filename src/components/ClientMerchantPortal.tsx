@@ -88,6 +88,16 @@ import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import type { MerchantStoreSettings } from '../types';
 
+/** Plan preview may only ever show a LOWER plan's locks — it must
+ *  never grant features/quotas above the bought plan (QA Stage2:
+ *  previewing Pro as economy previously unlocked real mutations). */
+const PLAN_RANK: Record<MerchantPlanId, number> = { economy: 0, pro: 1, custom: 2 };
+export const gatedPlanOf = (
+  preview: MerchantPlanId | null,
+  real: MerchantPlanId,
+): MerchantPlanId =>
+  preview && PLAN_RANK[preview] < PLAN_RANK[real] ? preview : real;
+
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
  onOpenLiveStore: (subdomain: string) => void;
@@ -836,12 +846,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  let updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
  // M5 stock flow (transition-based so a reload can never double-deduct:
  // tenant_orders has no stock_applied column yet): entering
- // confirmed/shipped/delivered from new/cancelled deducts; entering
- // cancelled from a deducted state restores. COGS freezes at deduct.
+ // confirmed/shipped/delivered from new/cancelled deducts; LEAVING a
+ // deducted state for ANY non-deducted state (cancelled OR back to
+ // new — QA Stage2 double-deduct path) restores. COGS freezes at deduct.
+ let rollbackStock: (() => void) | null = null;
  if (target && currentStore && target.status !== newStatus) {
    const deductedStates = ['confirmed', 'shipped', 'delivered'];
    const shouldDeduct = deductedStates.includes(newStatus) && !deductedStates.includes(target.status);
-   const shouldRestore = newStatus === 'cancelled' && deductedStates.includes(target.status);
+   const shouldRestore = !deductedStates.includes(newStatus) && deductedStates.includes(target.status);
    if (shouldDeduct || shouldRestore) {
      const frozen = shouldDeduct
        ? freezeOrderCogs(target.items, currentStore.storeConfig.products)
@@ -871,6 +883,30 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        stockApplied: shouldDeduct,
        ...(frozen ? { items: frozen.items, cogsTotal: frozen.cogsTotal ?? undefined, netProfit: frozen.netProfit ?? undefined } : {}),
      } : o);
+     // If the status write fails below, undo the stock movement too
+     // (inverse apply + persist + RPC) — never leave stock deducted
+     // for a status the database does not have (QA Stage2).
+     const storeBeforeStock = currentStore;
+     rollbackStock = () => {
+       const inverse = applyOrderToProducts(
+         products, orderForStock, shouldDeduct ? 'restore' : 'deduct',
+       );
+       const revertedStore: TenantStoreAccount = {
+         ...storeBeforeStock,
+         storeConfig: { ...storeBeforeStock.storeConfig, products: inverse.products },
+       };
+       setCurrentStore(revertedStore);
+       void persistStores({ ...allStores, [activeSubdomain]: revertedStore });
+       setInventoryLogs(appendInventoryLogs(activeSubdomain, inverse.logs));
+       void syncStockMovement(
+         activeSubdomain, shouldDeduct ? 'restore' : 'deduct', target.id,
+         orderForStock.items.map((i) => ({
+           productId: i.id,
+           variantKey: variantKey(i.selectedSize, i.selectedColor),
+           qty: i.quantity, unitCost: i.unitCost, unitPrice: i.price,
+         })),
+       );
+     };
    }
  }
  setOrders(updated);
@@ -881,6 +917,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const ok = await updateTenantOrderStatus(activeSubdomain, orders.find((o) => o.id === orderId) ?? { id: orderId }, newStatus);
  if (!ok) {
  setOrders(previous);
+ rollbackStock?.();
  alert(t('portal.014'));
  }
  } else {
@@ -943,7 +980,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // limit the merchant lands on the products tab lock/upgrade CTA,
  // never a dead button.
  if (currentStore) {
-   const plan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+   const plan = gatedPlanOf(previewPlan, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (productQuota(plan, currentStore.storeConfig.products.length).atLimit) {
      setActiveTab('products');
      return;
@@ -1085,7 +1122,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // M5 quotas (economy): new product / new category beyond the plan
  // limit is refused with a clear message; editing stays allowed.
- const effectivePlan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+ const effectivePlan = gatedPlanOf(previewPlan, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
  if (!editingProductId && productQuota(effectivePlan, currentStore.storeConfig.products.length).atLimit) {
    setFormError('وصلت للحد الأقصى للمنتجات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
    return;
@@ -1257,7 +1294,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const handleAddCategory = () => {
    const name = newCategoryName.trim();
    if (!name || !currentStore) return;
-   const plan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+   const plan = gatedPlanOf(previewPlan, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (currentStore.storeConfig.categories.includes(name)) { setNewCategoryName(''); return; }
    if (categoryQuota(plan, currentStore.storeConfig.categories.length).atLimit) return;
    playClick();
@@ -1555,7 +1592,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const realPlan: MerchantPlanId = merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
  const planTier: 'standard' | 'pro' | 'custom' =
  realPlan === 'economy' ? 'standard' : realPlan;
- const effectivePlan: MerchantPlanId = previewPlan ?? realPlan;
+ const effectivePlan: MerchantPlanId = gatedPlanOf(previewPlan, realPlan);
  const caps = capabilitiesFor(effectivePlan);
  const hasAnalytics = caps.analytics;
  const PLAN_AR_NAME: Record<typeof planTier, string> = {
@@ -1977,7 +2014,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* M5 plan preview switcher + preview banner */}
  <div className="flex flex-wrap items-center gap-3">
  <PlanPreviewSwitcher
-   value={effectivePlan}
+   value={previewPlan ?? realPlan}
    realPlan={realPlan}
    dark={isDarkMode}
    onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan ? null : plan); }}
@@ -1987,7 +2024,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </span>
  {isPreviewingOtherPlan && (
  <span data-plan-preview-banner className="rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-700 dark:text-amber-300 px-3 py-1 text-[11px] font-black">
-   دي معاينة لباقة {MERCHANT_PLAN_LABEL_AR[effectivePlan]} بس — باقتك الحقيقية ما اتغيرتش
+   دي معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} بس — باقتك الحقيقية ما اتغيرتش والأقفال والحدود على باقتك الحقيقية
  </span>
  )}
  </div>

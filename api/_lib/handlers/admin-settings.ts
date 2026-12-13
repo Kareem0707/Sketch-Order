@@ -74,6 +74,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'طريقة الطلب مش مدعومة.' });
     return;
   }
+  const adminEmail = await verifyAdminDefensive(req);
+  if (!adminEmail) {
+    const failure = adminAuthFailure(req);
+    res.status(failure.status).json(failure.body);
+    return;
+  }
+
   const body = parseBody(req);
   if (!body) {
     res.status(400).json({ ok: false, errorCode: 'malformed', messageAr: 'بيانات الطلب مش سليمة.' });
@@ -82,13 +89,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const parsed = parseSettings(body);
   if ('errorAr' in parsed) {
     res.status(400).json({ ok: false, errorCode: 'validation', messageAr: parsed.errorAr });
-    return;
-  }
-
-  const adminEmail = await verifyAdminDefensive(req);
-  if (!adminEmail) {
-    const failure = adminAuthFailure(req);
-    res.status(failure.status).json(failure.body);
     return;
   }
 

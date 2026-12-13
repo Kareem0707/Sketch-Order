@@ -560,22 +560,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const cfg = supabaseServiceConfig();
-  if (!cfg) {
-    res.status(503).json({
-      ok: false,
-      errorCode: 'missing_service_role',
-      messageAr: 'واجهة طلبات الأدمن مش مهيأة لسه (SUPABASE_SERVICE_ROLE_KEY ناقص في Vercel).',
-    });
-    return;
-  }
-
   const adminAuth = await verifyAdminRequest(req);
   if (!adminAuth.ok) {
     res.status(403).json({
       ok: false,
       errorCode: 'admin_required',
       messageAr: 'الواجهة دي للأدمن بس — سجّل دخول بحساب الأدمن وحاول تاني.',
+    });
+    return;
+  }
+
+  const cfg = supabaseServiceConfig();
+  if (!cfg) {
+    res.status(503).json({
+      ok: false,
+      errorCode: 'missing_service_role',
+      messageAr: 'واجهة طلبات الأدمن مش مهيأة لسه (SUPABASE_SERVICE_ROLE_KEY ناقص في Vercel).',
     });
     return;
   }

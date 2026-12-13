@@ -186,7 +186,7 @@ export const fr: LocaleDict = {
   "app.007": "Enregistrement…",
   "app.008": "Enregistrer le nouveau mot de passe",
   "app.009": "Définir un nouveau mot de passe",
-  "app.010": "Ceci est la page de réinitialisation du mot de passe du compte admin (karimo07zsc@gmail.com).",
+  "app.010": "Ceci est la page de réinitialisation du mot de passe du compte admin (kelshafie8743@gmail.com).",
   "app.011": "Votre mot de passe a été modifié avec succès.",
   "app.012": "Aller au panneau admin",
   "app.013": "Nouveau mot de passe",

@@ -157,7 +157,6 @@ export function sanitizedOrder(
     rejectionReason:
       str(admin?.rejection_reason, 500) ||
       str(website?.rejection_reason, 500) ||
-      (status === 'rejected' ? str(admin?.admin_notes, 500) : '') ||
       null,
     createdAt: str(website?.created_at, 60) || str(admin?.created_at, 60) || null,
     approvedAt: str(website?.approved_at, 60) || str(store?.approved_at, 60) || null,

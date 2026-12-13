@@ -11,7 +11,7 @@ export const en: LocaleDict = {
   "app.007": "Saving...",
   "app.008": "Save new password",
   "app.009": "Set a new password",
-  "app.010": "This is the password reset page for the admin account (karimo07zsc@gmail.com).",
+  "app.010": "This is the password reset page for the admin account (kelshafie8743@gmail.com).",
   "app.011": "Your password was changed successfully.",
   "app.012": "Go to the admin panel",
   "app.013": "New password",
