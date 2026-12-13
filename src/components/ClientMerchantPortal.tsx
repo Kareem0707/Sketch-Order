@@ -82,6 +82,7 @@ import {
 } from '../lib/merchantOsSync';
 import { PlanPreviewSwitcher, LockedFeature, QuotaMeter } from './merchant/MerchantPlanUi';
 import { useMyStores } from '../hooks/useMyStores';
+import { clearUserCache, hydrateUserState } from '../lib/userSync';
 import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
 import type { MerchantStoreSettings } from '../types';
 
@@ -161,6 +162,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    setGoogleProfile((prev) => (prev?.email === profile.email ? prev : profile));
    setSbSession(session);
    window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: profile }));
+   // M4: hydrate مواقعي/favorites/studio/dashboard from cloud.
+   void hydrateUserState();
  };
 
  // Supabase OAuth return + session bootstrap (runs once on mount).
@@ -617,6 +620,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  void supabase.auth.signOut().catch(() => {});
  }
  clearStoredGoogleProfile();
+ // M4: sign-out clears user cache/state keys (cloud restores later).
+ clearUserCache();
  try {
  localStorage.removeItem('sketch_client_email');
  } catch {}

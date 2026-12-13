@@ -1,0 +1,351 @@
+// Sketch Order — M5 order tracking UI (2026-12-13, Worker C).
+// Route: #/track (optionally #/track?q=SK-XXXXXX).
+//  - Anyone can search by order code / store slug or URL / email /
+//    WhatsApp number — GET /api/orders/track sanitizes the query
+//    server-side (strip '#', unwrap URLs, normalize phone/email).
+//  - Signed-in clients also see their own orders list from the M4
+//    cloud-sync cache, refreshed via /api/user/sync.
+// Each result renders the status timeline + actions (open store,
+// merchant portal when live, WhatsApp, copy code). Archived orders
+// never appear (excluded server-side and in the cache).
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  MessageCircle,
+  PackageSearch,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { getStoredGoogleProfile } from '../services/googleAuthService';
+import {
+  hydrateUserState,
+  readSyncedOrders,
+  USER_SYNCED_EVENT,
+  type SyncedOrder,
+} from '../lib/userSync';
+import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import { playClick } from '../utils/soundEffects';
+
+interface TrackOrder extends SyncedOrder {
+  rawStatus?: string;
+  emailMasked?: string;
+  phoneMasked?: string;
+}
+
+const STATUS_META: Record<TrackOrder['status'], { label: string; cls: string }> = {
+  pending: { label: 'قيد المراجعة', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  approved: { label: 'تم الاعتماد', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  rejected: { label: 'مرفوض', cls: 'bg-rose-100 text-rose-800 border-rose-300' },
+  archived: { label: 'مؤرشف', cls: 'bg-zinc-200 text-zinc-600 border-zinc-300' },
+};
+
+const fmtDate = (iso: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG');
+};
+
+const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
+  const [copied, setCopied] = useState(false);
+  const meta = STATUS_META[order.status] ?? STATUS_META.pending;
+  const waText =
+    order.status === 'rejected'
+      ? `أهلاً Sketch Order، بخصوص طلبي ${order.orderCode} لمتجر «${order.brandName}» — عايز أعرف سبب الرفض وأعيد إرسال الإيصال.`
+      : `أهلاً Sketch Order، بخصوص طلبي ${order.orderCode} لمتجر «${order.brandName}» — ممكن تأكيد حالة التفعيل؟`;
+  const copyCode = async () => {
+    playClick();
+    try {
+      await navigator.clipboard.writeText(order.orderCode);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable: the code is on screen to copy manually.
+    }
+  };
+  return (
+    <article
+      data-track-order={order.orderCode}
+      className="bg-white dark:bg-[#1C1C1C] border-2 border-zinc-900 dark:border-zinc-700 rounded-3xl p-5 space-y-4 shadow-[4px_4px_0_rgba(0,0,0,0.85)] dark:shadow-none text-start"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <span
+            className="font-mono font-black text-[13px] px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950 text-[#C2410C] dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+            dir="ltr"
+          >
+            #{order.orderCode}
+          </span>
+          <h3 className="font-black text-base truncate">{order.brandName}</h3>
+          {order.slug ? (
+            <span className="text-[11px] font-bold opacity-60 font-mono break-all" dir="ltr">
+              /store/{order.slug}
+            </span>
+          ) : null}
+        </div>
+        <span className={`text-[11px] font-black px-2.5 py-1 rounded-full border ${meta.cls}`}>
+          {meta.label}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold opacity-70">
+        {order.planName || order.plan ? <span>الباقة: {order.planName || order.plan}</span> : null}
+        {order.templateName || order.templateId ? (
+          <span dir="ltr">{order.templateName || order.templateId}</span>
+        ) : null}
+        {order.createdAt ? <span>تاريخ الطلب: {fmtDate(order.createdAt)}</span> : null}
+        {order.emailMasked ? <span dir="ltr">{order.emailMasked}</span> : null}
+        {order.phoneMasked ? <span dir="ltr">{order.phoneMasked}</span> : null}
+      </div>
+
+      {/* Timeline */}
+      <ol className="space-y-2.5" aria-label="مراحل الطلب">
+        {(order.timeline ?? []).map((step) => (
+          <li key={step.id} className="flex items-center gap-2.5 text-sm font-bold">
+            <span
+              className={`w-6 h-6 shrink-0 rounded-full border-2 flex items-center justify-center text-[11px] font-black ${
+                step.state === 'done'
+                  ? 'bg-emerald-500 border-emerald-600 text-white'
+                  : step.state === 'current'
+                    ? 'bg-[#D9722B] border-[#B45309] text-white animate-pulse'
+                    : step.state === 'failed'
+                      ? 'bg-rose-500 border-rose-600 text-white'
+                      : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-600 opacity-60'
+              }`}
+              aria-hidden="true"
+            >
+              {step.state === 'done' ? '✓' : step.state === 'failed' ? '✕' : '•'}
+            </span>
+            <span className={step.state === 'todo' ? 'opacity-50' : ''}>{step.labelAr}</span>
+          </li>
+        ))}
+      </ol>
+
+      {order.status === 'rejected' && order.rejectionReason ? (
+        <p className="text-xs font-bold bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 rounded-xl px-3 py-2 leading-relaxed">
+          سبب الرفض: {order.rejectionReason}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-200 dark:border-zinc-700">
+        {order.storeLive && order.slug ? (
+          <>
+            <a
+              href={`#/store/${order.slug}`}
+              onClick={playClick}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
+            >
+              <ExternalLink className="w-4 h-4" strokeWidth={1.75} />
+              فتح المتجر
+            </a>
+            <a
+              href={`#/portal/${order.slug}`}
+              onClick={playClick}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#262626] text-xs font-black border-2 border-zinc-300 dark:border-zinc-600"
+            >
+              <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+              لوحة تحكم التاجر
+            </a>
+          </>
+        ) : null}
+        <a
+          href={`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={playClick}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
+        >
+          <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
+          كلّمنا واتساب
+        </a>
+        <button
+          type="button"
+          onClick={() => void copyCode()}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#262626] text-xs font-black border-2 border-zinc-300 dark:border-zinc-600"
+        >
+          {copied ? (
+            <Check className="w-4 h-4 text-emerald-600" strokeWidth={2} />
+          ) : (
+            <Copy className="w-4 h-4" strokeWidth={1.75} />
+          )}
+          {copied ? 'اتنسخ ✓' : 'نسخ رقم الطلب'}
+        </button>
+      </div>
+    </article>
+  );
+};
+
+export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBackHome }) => {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<TrackOrder[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
+  const [myOrders, setMyOrders] = useState<TrackOrder[]>(() =>
+    readSyncedOrders().filter((o) => o.status !== 'archived'),
+  );
+  const [refreshing, setRefreshing] = useState(false);
+  const signedIn = Boolean(getStoredGoogleProfile()?.email);
+
+  const search = useCallback(async (raw: string) => {
+    const q = raw.trim();
+    if (!q) return;
+    setSearching(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/orders/track?q=${encodeURIComponent(q)}`, {
+        cache: 'no-store',
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        orders?: TrackOrder[];
+        messageAr?: string;
+      } | null;
+      if (data?.ok && Array.isArray(data.orders)) {
+        setResults(data.orders);
+      } else {
+        setResults([]);
+        setError(data?.messageAr || 'مش لاقيين طلب بالبيانات دي — اتأكد وحاول تاني.');
+      }
+    } catch {
+      setResults([]);
+      setError('تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وحاول تاني.');
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  // Deep link #/track?q=SK-XXXXXX searches immediately.
+  useEffect(() => {
+    const hash = window.location.hash || '';
+    const qIdx = hash.indexOf('?');
+    if (qIdx >= 0) {
+      const q = new URLSearchParams(hash.slice(qIdx + 1)).get('q');
+      if (q) {
+        setQuery(q);
+        void search(q);
+      }
+    }
+  }, [search]);
+
+  // Logged-in list: refresh from cloud sync, stay current on events.
+  useEffect(() => {
+    const syncList = () =>
+      setMyOrders(readSyncedOrders().filter((o) => o.status !== 'archived'));
+    window.addEventListener(USER_SYNCED_EVENT, syncList);
+    if (signedIn) void hydrateUserState().then(syncList);
+    return () => window.removeEventListener(USER_SYNCED_EVENT, syncList);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const refreshMine = async () => {
+    playClick();
+    setRefreshing(true);
+    try {
+      await hydrateUserState(true);
+      setMyOrders(readSyncedOrders().filter((o) => o.status !== 'archived'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#FAF9F6] dark:bg-[#111111] text-zinc-900 dark:text-zinc-100 px-4 py-10">
+      <div className="max-w-2xl mx-auto space-y-6">
+        <header className="text-center space-y-2">
+          <span className="inline-flex w-14 h-14 rounded-2xl bg-[#D9722B] text-white items-center justify-center border-2 border-zinc-900 dark:border-zinc-700 shadow-[3px_3px_0_rgba(0,0,0,0.85)] dark:shadow-none">
+            <PackageSearch className="w-7 h-7" strokeWidth={1.75} />
+          </span>
+          <h1 className="font-black text-2xl">تتبع طلب موقعك</h1>
+          <p className="text-sm font-bold opacity-70 leading-relaxed">
+            اكتب رقم الطلب (SK-XXXXXX) أو رابط متجرك أو إيميلك أو رقم الواتساب اللي طلبت بيه.
+          </p>
+        </header>
+
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            playClick();
+            void search(query);
+          }}
+        >
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="SK-XXXXXX أو رابط المتجر أو الإيميل أو 01xxxxxxxxx"
+            aria-label="بحث تتبع الطلب"
+            className="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-zinc-900 dark:border-zinc-600 bg-white dark:bg-[#1C1C1C] text-sm font-bold outline-none focus:border-[#D9722B]"
+          />
+          <button
+            type="submit"
+            disabled={searching || !query.trim()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] disabled:opacity-50 text-white text-sm font-black border-2 border-zinc-900 dark:border-zinc-700"
+          >
+            <Search className="w-4 h-4" strokeWidth={2} />
+            {searching ? 'جاري البحث...' : 'تتبع'}
+          </button>
+        </form>
+
+        {error ? (
+          <p className="text-sm font-black text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 rounded-2xl px-4 py-3 text-center">
+            {error}
+          </p>
+        ) : null}
+
+        {results && results.length > 0 ? (
+          <section className="space-y-4" aria-label="نتيجة التتبع">
+            {results.map((order) => (
+              <OrderCard key={order.orderCode || order.slug} order={order} />
+            ))}
+          </section>
+        ) : null}
+
+        {signedIn ? (
+          <section className="space-y-4" aria-label="طلباتي">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-black text-lg">طلباتي</h2>
+              <button
+                type="button"
+                onClick={() => void refreshMine()}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#262626] text-xs font-black border-2 border-zinc-300 dark:border-zinc-600 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
+                تحديث الحالة
+              </button>
+            </div>
+            {myOrders.length === 0 ? (
+              <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
+                لسه مفيش طلبات مرتبطة بحسابك — أول ما تطلب موقع هيظهر هنا وتقدر تتبع حالته.
+              </p>
+            ) : (
+              myOrders.map((order) => (
+                <OrderCard key={order.orderCode || order.slug} order={order} />
+              ))
+            )}
+          </section>
+        ) : (
+          <p className="text-xs font-bold opacity-60 text-center leading-relaxed">
+            سجّل دخول بجوجل من الشريط العلوي عشان تشوف كل طلباتك ومتاجرك هنا تلقائياً.
+          </p>
+        )}
+
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              onBackHome();
+            }}
+            className="text-sm font-black text-[#C2410C] dark:text-orange-300 hover:underline"
+          >
+            الرجوع للرئيسية
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+};

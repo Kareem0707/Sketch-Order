@@ -1,4 +1,5 @@
-// Sketch Order — M3/M5 admin orders API (2026-12-13).
+// Sketch Order — M3/M5 admin orders API (2026-12-13; M5 actions
+// completed by Worker C same day).
 //   GET  /api/admin/orders
 //        -> merged admin_orders + website_orders list (website_orders
 //           is the source of truth; admin mirror overlays its fields).
@@ -9,6 +10,22 @@
 //           tenant_stores status='active' / is_live=true. Before the
 //           migration runs, falls back to sequential service-role
 //           updates and says so (atomic:false).
+//   POST { action:'reject', orderCode, reason? }
+//        -> reject_order_sync RPC (cloud-sync-m4-m5-migration.sql):
+//           website 'rejected' + reason, admin 'rejected' + reason,
+//           pending tenant store suspended / is_live=false.
+//           Pre-migration fallback: website 'cancelled' (old check
+//           constraint), admin 'rejected', store suspended.
+//   POST { action:'archive', orderCode }
+//        -> archive_order_sync RPC: status 'archived' everywhere,
+//           tenant store archived + is_live=false, excluded from
+//           customer lists (مواقعي / tracking / user sync). This is
+//           the safe E2E test-cleanup path; rows remain for audit.
+//   POST { action:'delete', orderCode, confirmCode }
+//        -> delete_order_sync RPC: hard-removes tenant_orders,
+//           tenant_stores, admin_orders, website_orders for the
+//           code, freeing slug + code. confirmCode must equal the
+//           normalized orderCode or the call is refused.
 //
 // AUTH: Supabase session Bearer token whose email is a platform
 // admin (karimo07zsc@gmail.com / kelshafie8743@gmail.com — same rule
@@ -24,7 +41,6 @@
 // store goes live with the pending row's raw Studio config.
 
 import {
-  ORDER_CODE_RE,
   isSameOrigin,
   parseBody,
   str,
@@ -35,6 +51,7 @@ import {
   type ApiResponse,
   type SupabaseConfig,
 } from '../_lib/server.ts';
+import { normalizeOrderCode } from '../_lib/normalize.ts';
 
 const LIST_LIMIT = 200;
 
@@ -87,6 +104,8 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
       adminStatus: a ? str(a.status, 40) : null,
       emailNotified: a ? a.email_notified === true : null,
       emailChannel: a ? str(a.email_channel, 40) || null : null,
+      emailError: a ? str(a.email_error, 500) || null : null,
+      rejectionReason: str(w.rejection_reason, 500) || (a ? str(a.rejection_reason, 500) || null : null),
       adminNotes: a ? str(a.admin_notes, 1000) || null : null,
       createdAt: str(w.created_at, 60),
       approvedAt: str(w.approved_at, 60) || null,
@@ -122,6 +141,8 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
       adminStatus: str(a.status, 40),
       emailNotified: a.email_notified === true,
       emailChannel: str(a.email_channel, 40) || null,
+      emailError: str(a.email_error, 500) || null,
+      rejectionReason: str(a.rejection_reason, 500) || null,
       adminNotes: str(a.admin_notes, 1000) || null,
       createdAt: str(a.created_at, 60),
       approvedAt: null,
@@ -233,6 +254,160 @@ async function approveOrder(cfg: SupabaseConfig, orderCode: string): Promise<App
   return { ok: true, atomic: false, storeSlug, warnings };
 }
 
+type AdminAction = 'reject' | 'archive' | 'delete';
+
+interface ActionOutcome {
+  ok: boolean;
+  atomic: boolean;
+  storeSlug: string;
+  warnings: string[];
+  notFound?: boolean;
+}
+
+const ACTION_RPC: Record<AdminAction, string> = {
+  reject: 'rpc/reject_order_sync',
+  archive: 'rpc/archive_order_sync',
+  delete: 'rpc/delete_order_sync',
+};
+
+/**
+ * Reject / archive / delete, atomic RPC first
+ * (cloud-sync-m4-m5-migration.sql), sequential service-role fallback
+ * pre-migration with atomic:false stated honestly. Fallback status
+ * spellings respect the OLD check constraints (website 'cancelled'
+ * instead of rejected/archived, tenant 'suspended' instead of
+ * archived) — customer lists exclude all of them either way.
+ */
+async function runAdminAction(
+  cfg: SupabaseConfig,
+  action: AdminAction,
+  orderCode: string,
+  reason: string,
+): Promise<ActionOutcome> {
+  const rpcBody =
+    action === 'reject'
+      ? { p_order_code: orderCode, p_reason: reason || null }
+      : { p_order_code: orderCode };
+  const rpc = await supabaseRest(cfg, ACTION_RPC[action], {
+    method: 'POST',
+    body: JSON.stringify(rpcBody),
+  });
+  if (rpc.ok && rpc.data && typeof rpc.data === 'object') {
+    const verdict = rpc.data as Row;
+    if (verdict.ok === true) {
+      return { ok: true, atomic: true, storeSlug: str(verdict.store_slug, 80), warnings: [] };
+    }
+    if (verdict.error === 'not_found') {
+      return { ok: false, atomic: true, storeSlug: '', warnings: [], notFound: true };
+    }
+  }
+
+  const warnings = ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
+  const found = await supabaseRest(
+    cfg,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status&limit=1`,
+  );
+  const order =
+    found.ok && Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
+  const adminFound = order
+    ? null
+    : await supabaseRest(
+        cfg,
+        `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=order_code,store_slug&limit=1`,
+      );
+  const mirror =
+    adminFound && adminFound.ok && Array.isArray(adminFound.data) && adminFound.data.length
+      ? (adminFound.data[0] as Row)
+      : null;
+  if (!order && !mirror) {
+    return { ok: false, atomic: false, storeSlug: '', warnings, notFound: true };
+  }
+  const storeSlug = str(order?.subdomain, 80) || str(mirror?.store_slug, 80);
+  const patch = (path: string, body: Row) =>
+    supabaseRest(cfg, path, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(body),
+    });
+  const del = (path: string) =>
+    supabaseRest(cfg, path, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+
+  if (action === 'delete') {
+    if (storeSlug) {
+      await del(`tenant_orders?tenant_subdomain=eq.${encodeURIComponent(storeSlug)}`);
+      const storeDel = await del(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`);
+      if (!storeDel.ok) warnings.push('حذف سجل المتجر (tenant_stores) فشل.');
+    }
+    const adminDel = await del(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`);
+    if (!adminDel.ok) warnings.push('حذف نسخة الأدمن (admin_orders) فشل.');
+    const websiteDel = await del(`website_orders?display_id=eq.${encodeURIComponent(orderCode)}`);
+    if (!websiteDel.ok) {
+      return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'حذف الطلب الأساسي فشل.'] };
+    }
+    // Readback verify: the code must be gone from the source of truth.
+    const verify = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id&limit=1`,
+    );
+    if (verify.ok && Array.isArray(verify.data) && verify.data.length) {
+      return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'التحقق بعد الحذف لقى الطلب لسه موجود.'] };
+    }
+    return { ok: true, atomic: false, storeSlug, warnings };
+  }
+
+  // reject | archive
+  const websiteStatus = action === 'reject' ? 'rejected' : 'archived';
+  const adminStatus = action === 'reject' ? 'rejected' : 'archived';
+  if (order) {
+    let websiteUpdate = await patch(
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+      action === 'reject'
+        ? { status: websiteStatus, rejection_reason: reason || null }
+        : { status: websiteStatus },
+    );
+    if (!websiteUpdate.ok) {
+      // Pre-migration check constraint / missing column: old spelling.
+      websiteUpdate = await patch(`website_orders?display_id=eq.${encodeURIComponent(orderCode)}`, {
+        status: 'cancelled',
+      });
+      if (websiteUpdate.ok) {
+        warnings.push('حالة الطلب اتسجلت cancelled (قيد الحالة القديم) — هتبقى rejected/archived بعد المايجريشن.');
+      }
+    }
+    if (!websiteUpdate.ok) {
+      return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'تحديث حالة الطلب الأساسي فشل.'] };
+    }
+  }
+  let adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`, {
+    status: adminStatus,
+    ...(action === 'reject' ? { rejection_reason: reason || null } : {}),
+  });
+  if (!adminUpdate.ok && action === 'reject') {
+    adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`, {
+      status: adminStatus,
+      admin_notes: reason ? `سبب الرفض: ${reason}` : null,
+    });
+  }
+  if (!adminUpdate.ok) warnings.push('تحديث نسخة الأدمن (admin_orders) فشل.');
+
+  if (storeSlug) {
+    const storeStatus = action === 'archive' ? 'archived' : 'suspended';
+    let storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`, {
+      status: storeStatus,
+      is_live: false,
+      ...(action === 'reject' ? { rejection_reason: reason || null } : {}),
+    });
+    if (!storeUpdate.ok) {
+      storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`, {
+        status: 'suspended',
+      });
+      if (storeUpdate.ok) warnings.push('المتجر اتوقف (suspended) بدل الأرشفة — قيد الحالة القديم.');
+    }
+    if (!storeUpdate.ok) warnings.push('تحديث سجل المتجر (tenant_stores) فشل.');
+  }
+  return { ok: true, atomic: false, storeSlug, warnings };
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
   if (!isSameOrigin(req)) {
@@ -285,20 +460,72 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
     const action = str(body.action, 40).toLowerCase() || 'approve';
-    const orderCode = str(body.orderCode ?? body.order_code ?? body.id, 40).toUpperCase();
-    if (action !== 'approve') {
+    // Normalized: '#sk-abc123' / 'SKABC123' -> 'SK-ABC123'.
+    const orderCode = normalizeOrderCode(
+      str(body.orderCode ?? body.order_code ?? body.id, 80),
+    );
+    if (!['approve', 'reject', 'archive', 'delete'].includes(action)) {
       res.status(400).json({
         ok: false,
         errorCode: 'unknown_action',
-        messageAr: 'الإجراء ده مش مدعوم — المتاح: approve.',
+        messageAr: 'الإجراء ده مش مدعوم — المتاح: approve / reject / archive / delete.',
       });
       return;
     }
-    if (!ORDER_CODE_RE.test(orderCode)) {
+    if (!orderCode) {
       res.status(400).json({
         ok: false,
         errorCode: 'validation',
         messageAr: 'رقم الطلب لازم يكون بصيغة SK-XXXXXX.',
+      });
+      return;
+    }
+
+    if (action !== 'approve') {
+      const reason = str(body.reason ?? body.rejectionReason, 500);
+      if (action === 'delete') {
+        const confirmCode = normalizeOrderCode(str(body.confirmCode ?? body.confirm_code, 80));
+        if (confirmCode !== orderCode) {
+          res.status(400).json({
+            ok: false,
+            errorCode: 'confirm_required',
+            messageAr: 'الحذف النهائي محتاج تأكيد برقم الطلب نفسه (confirmCode).',
+            orderCode,
+          });
+          return;
+        }
+      }
+      const result = await runAdminAction(cfg, action as AdminAction, orderCode, reason);
+      if (result.notFound) {
+        res.status(404).json({
+          ok: false,
+          errorCode: 'not_found',
+          messageAr: 'الطلب ده مش موجود على السيرفر.',
+          orderCode,
+        });
+        return;
+      }
+      if (!result.ok) {
+        res.status(502).json({
+          ok: false,
+          errorCode: `${action}_failed`,
+          messageAr: 'الإجراء فشل على السيرفر — حاول تاني من لوحة الأدمن.',
+          orderCode,
+          warnings: result.warnings,
+        });
+        return;
+      }
+      const statusAr =
+        action === 'reject' ? 'اترفض' : action === 'archive' ? 'اتأرشف ومش هيظهر للعميل' : 'اتحذف نهائياً واتحرر رابطه';
+      res.status(200).json({
+        ok: true,
+        action,
+        orderCode,
+        storeSlug: result.storeSlug,
+        status: action === 'reject' ? 'rejected' : action === 'archive' ? 'archived' : 'deleted',
+        atomic: result.atomic,
+        messageAr: `طلب ${orderCode} ${statusAr}.`,
+        warnings: result.warnings,
       });
       return;
     }

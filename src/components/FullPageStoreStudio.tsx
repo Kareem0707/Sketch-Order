@@ -314,6 +314,7 @@ import { AnimatePresence } from 'motion/react';
 import { EffectDemoPlayer } from './EffectDemoPlayer';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
+import { queueSaveStudioDraft } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 
@@ -3763,17 +3764,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [uploadError, setUploadError] = useState('');
 
   const saveStudioDraft = (showFlash = false) => {
+    const draft = {
+      templateId: selectedTemplateId,
+      storeConfig,
+      selectedFont: fontTouched ? selectedFont : undefined,
+      colorSchemeId: selectedSchemeId ?? undefined,
+      savedAt: new Date().toISOString(),
+    };
     try {
-      localStorage.setItem(
-        STUDIO_DRAFT_KEY,
-        JSON.stringify({
-          templateId: selectedTemplateId,
-          storeConfig,
-          selectedFont: fontTouched ? selectedFont : undefined,
-          colorSchemeId: selectedSchemeId ?? undefined,
-          savedAt: new Date().toISOString(),
-        }),
-      );
+      localStorage.setItem(STUDIO_DRAFT_KEY, JSON.stringify(draft));
       setLastSavedAt(new Date().toLocaleTimeString('ar-EG'));
       if (showFlash) {
         playCheckmark();
@@ -3781,6 +3780,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         setTimeout(() => setSaveFlash(false), 2000);
       }
     } catch {}
+    // M4: cloud save-state for the draft (signed-in only, debounced
+    // in userSync; oversized drafts stay device-local).
+    queueSaveStudioDraft(draft as unknown as Record<string, unknown>);
     // Supabase: push the draft into the merchant's live store record when
     // one already exists (never creates a store by itself).
     try {

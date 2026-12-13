@@ -1,0 +1,206 @@
+// Sketch Order — M4 user cloud sync core (2026-12-13, Worker C).
+// Shared by POST /api/user/sync and POST /api/user/save-state.
+// Canonical tables only: user_state (profile/favorites/drafts),
+// tenant_stores (the merchant store table — NO merchant_stores),
+// website_orders + admin_orders (order truth + mirror).
+import {
+  fetchRowsByEmail,
+  str,
+  supabaseRest,
+  type SupabaseConfig,
+} from './server.ts';
+import {
+  emptyUserState,
+  mergeUserState,
+  sanitizeDrafts,
+  sanitizeFavorites,
+  sanitizeProfile,
+  stateFromRow,
+  type UserState,
+} from './user-state.ts';
+import {
+  isCustomerVisible,
+  isStoreCustomerVisible,
+  sanitizedOrder,
+  sanitizedStore,
+  type SanitizedOrder,
+  type SanitizedStore,
+} from './order-view.ts';
+
+type Row = Record<string, unknown>;
+
+export interface IncomingState {
+  state: Partial<UserState>;
+  favoritesReplace: boolean;
+  favoritesAllowEmpty: boolean;
+  droppedOversizedDrafts: string[];
+  /** True when the payload carried any state field at all. */
+  present: boolean;
+}
+
+/** Extract + sanitize the state fields from an untrusted body. */
+export function incomingStateFromBody(body: Record<string, unknown>): IncomingState {
+  const state: Partial<UserState> = {};
+  let present = false;
+  if (body.profile !== undefined) {
+    state.profile = sanitizeProfile(body.profile);
+    present = true;
+  }
+  if (body.favorites !== undefined) {
+    state.favorites = sanitizeFavorites(body.favorites);
+    present = true;
+  }
+  const { drafts, droppedOversized } = sanitizeDrafts(body.drafts);
+  if (body.drafts !== undefined) {
+    state.drafts = drafts;
+    present = true;
+  }
+  return {
+    state,
+    favoritesReplace: body.favoritesReplace === true,
+    favoritesAllowEmpty: body.favoritesAllowEmpty === true,
+    droppedOversizedDrafts: droppedOversized,
+    present,
+  };
+}
+
+export interface LoadedState {
+  state: UserState;
+  /** False when user_state is not deployed yet (pre-migration). */
+  tableReady: boolean;
+}
+
+const isMissingTable = (status: number, data: unknown): boolean => {
+  const code = data && typeof data === 'object' ? str((data as Row).code, 40) : '';
+  return status === 404 || code === 'PGRST205' || code === '42P01';
+};
+
+export async function loadUserState(cfg: SupabaseConfig, email: string): Promise<LoadedState> {
+  const res = await supabaseRest(
+    cfg,
+    `user_state?select=*&email=eq.${encodeURIComponent(email)}&limit=1`,
+  );
+  if (!res.ok) {
+    return { state: emptyUserState(), tableReady: !isMissingTable(res.status, res.data) };
+  }
+  const row = Array.isArray(res.data) && res.data.length ? (res.data[0] as Row) : null;
+  return { state: stateFromRow(row), tableReady: true };
+}
+
+/**
+ * Merge incoming state over the stored row and persist it, then
+ * read back so the response is the row as actually stored.
+ * Pre-migration (no user_state table) the merged state is still
+ * returned with saved:false — honest, never a fake cloud save.
+ */
+export async function mergeAndSaveUserState(
+  cfg: SupabaseConfig,
+  email: string,
+  incoming: IncomingState,
+  profileSeed: { name?: string; picture?: string },
+): Promise<{ state: UserState; saved: boolean; tableReady: boolean }> {
+  const loaded = await loadUserState(cfg, email);
+  const seeded: Partial<UserState> = {
+    ...incoming.state,
+    profile: {
+      ...(profileSeed.name ? { name: profileSeed.name } : {}),
+      ...(profileSeed.picture ? { picture: profileSeed.picture } : {}),
+      ...(incoming.state.profile ?? {}),
+      email,
+    },
+  };
+  const merged = mergeUserState(loaded.state, seeded, {
+    favoritesReplace: incoming.favoritesReplace,
+    favoritesAllowEmpty: incoming.favoritesAllowEmpty,
+  });
+  if (!loaded.tableReady) return { state: merged, saved: false, tableReady: false };
+
+  const upsert = await supabaseRest(cfg, 'user_state?on_conflict=email', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({
+      email,
+      profile: merged.profile,
+      favorites: merged.favorites,
+      drafts: merged.drafts,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!upsert.ok) {
+    return { state: merged, saved: false, tableReady: !isMissingTable(upsert.status, upsert.data) };
+  }
+  // Readback verify: the returned row must be ours.
+  const row =
+    Array.isArray(upsert.data) && upsert.data.length ? (upsert.data[0] as Row) : null;
+  if (row && str(row.email, 200).toLowerCase() === email) {
+    return { state: stateFromRow(row), saved: true, tableReady: true };
+  }
+  const verify = await loadUserState(cfg, email);
+  return { state: verify.state, saved: verify.tableReady, tableReady: verify.tableReady };
+}
+
+export interface OwnerData {
+  stores: SanitizedStore[];
+  orders: SanitizedOrder[];
+}
+
+/**
+ * The owner's stores + orders by normalized email across the
+ * canonical tables. Archived rows are excluded (E2E cleanup /
+ * admin archive must disappear from customer lists). Store config
+ * and receipts never leave the server here.
+ */
+export async function loadOwnerStoresAndOrders(
+  cfg: SupabaseConfig,
+  email: string,
+): Promise<OwnerData> {
+  const [storeRows, websiteRows, adminRows] = await Promise.all([
+    fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
+      select: 'tenant_id,subdomain,brand_name,status,is_live,plan_tier,template_id,created_at,approved_at',
+      idKey: 'tenant_id',
+    }),
+    fetchRowsByEmail(cfg, 'website_orders', 'customer_email', email, {
+      select:
+        'id,display_id,subdomain,brand_name,status,selected_plan,plan_name,template_id,template_name,amount,payment_method,created_at,approved_at,rejection_reason',
+    }),
+    fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', email, {
+      select:
+        'id,order_code,store_slug,store_name,status,plan_id,template_slug,amount_egp,payment_method,created_at,rejection_reason,admin_notes',
+    }),
+  ]);
+
+  const stores = storeRows
+    .map(sanitizedStore)
+    .filter((s): s is SanitizedStore => Boolean(s))
+    .filter(isStoreCustomerVisible);
+  const storeBySlug = new Map(storeRows.map((r) => [str(r.subdomain, 80).toLowerCase(), r]));
+  const adminByCode = new Map(
+    adminRows.map((r) => [str(r.order_code, 40).toUpperCase(), r]),
+  );
+
+  const orders: SanitizedOrder[] = [];
+  const seenCodes = new Set<string>();
+  for (const w of websiteRows) {
+    const code = str(w.display_id, 40).toUpperCase();
+    if (code) seenCodes.add(code);
+    const order = sanitizedOrder(
+      w,
+      code ? (adminByCode.get(code) ?? null) : null,
+      storeBySlug.get(str(w.subdomain, 80).toLowerCase()) ?? null,
+    );
+    if (order) orders.push(order);
+  }
+  // Mirror-only orders (legacy/manual) still belong to the owner.
+  for (const a of adminRows) {
+    const code = str(a.order_code, 40).toUpperCase();
+    if (!code || seenCodes.has(code)) continue;
+    const order = sanitizedOrder(
+      null,
+      a,
+      storeBySlug.get(str(a.store_slug, 80).toLowerCase()) ?? null,
+    );
+    if (order) orders.push(order);
+  }
+  orders.sort((x, y) => (y.createdAt ?? '').localeCompare(x.createdAt ?? ''));
+  return { stores, orders: orders.filter(isCustomerVisible) };
+}

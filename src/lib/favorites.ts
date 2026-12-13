@@ -9,6 +9,7 @@
 // in memory only, which was demo data, not the user's choice.
 
 import { useCallback, useEffect, useState } from 'react';
+import { queueSaveFavorites } from './userSync';
 
 export const FAVORITES_STORAGE_KEY = 'sketch-favorites';
 
@@ -38,6 +39,9 @@ function saveFavorites(ids: string[]): void {
   } catch {
     // Private mode / full storage: favorites just don't persist.
   }
+  // M4: cloud save-state (signed-in only, debounced). Replace mode
+  // so a deliberate un-heart shrinks the cloud list too.
+  queueSaveFavorites(ids);
   // The 'storage' event only fires in OTHER tabs, so notify this tab's
   // other hook instances directly.
   try {

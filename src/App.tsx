@@ -13,6 +13,8 @@ const OwnerAdminPage = React.lazy(() =>
 import { ClientMerchantPortal } from './components/ClientMerchantPortal';
 import { TenantLiveStore } from './components/TenantLiveStore';
 import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
+import { OrderTrackingPage } from './components/OrderTrackingPage';
+import { initUserSync } from './lib/userSync';
 import { SplitSimulator } from './components/SplitSimulator';
 import { PricingPackages } from './components/PricingPackages';
 import { FaqSection } from './components/FaqSection';
@@ -56,6 +58,7 @@ type ViewMode =
   | 'templates'
   | 'studio'
   | 'privacy'
+  | 'track'
   | 'owner_admin'
   | 'merchant_portal'
   | 'tenant_live_store'
@@ -122,6 +125,12 @@ export const App: React.FC = () => {
   // old inline effect fired the close signal twice per close.
   useDockOverlaySignal(orderModalOpen);
   useDockOverlaySignal(isSecretGateOpen);
+
+  // M4: hydrate مواقعي/favorites/studio/dashboard from cloud when a
+  // Google profile / Supabase session exists or signs in.
+  useEffect(() => {
+    initUserSync();
+  }, []);
 
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
@@ -234,6 +243,19 @@ export const App: React.FC = () => {
         return;
       }
 
+      // 4a. Order Tracking Route: #/track (optionally ?q=SK-XXXXXX
+      // inside the hash — OrderTrackingPage parses it).
+      if (
+        cleanHash === '#/track' ||
+        cleanHash === '#track' ||
+        cleanHash.startsWith('#/track?') ||
+        cleanHash.startsWith('#track?') ||
+        params.get('view') === 'track'
+      ) {
+        setViewMode('track');
+        return;
+      }
+
       // 4b. Privacy Policy Route: #/privacy (public page; required by
       // Google for publishing the OAuth consent screen).
       if (cleanHash === '#/privacy' || cleanHash === '#privacy' || params.get('view') === 'privacy') {
@@ -270,7 +292,7 @@ export const App: React.FC = () => {
       if (cleanHash === '' || cleanHash === '#' || cleanHash === '#/' || cleanHash === '#home') {
         // Only reset if currently showing a routed full-page view
         setViewMode((current) => {
-          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'owner_admin' || current === 'demo_store') {
+          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'track' || current === 'owner_admin' || current === 'demo_store') {
             return 'home';
           }
           return current;
@@ -580,6 +602,10 @@ export const App: React.FC = () => {
   // ==========================================================
   // 1b. PRIVACY POLICY PAGE (صفحة سياسة الخصوصية)
   // ==========================================================
+  if (viewMode === 'track') {
+    return <OrderTrackingPage onBackHome={handleBackToHome} />;
+  }
+
   if (viewMode === 'privacy') {
     return (
       <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />

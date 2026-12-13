@@ -1,20 +1,30 @@
 // Admin OS — الإعدادات: التكاملات والإشعارات والأمان.
 // Four unified cards (M10): 1) email notifications, 2) session
-// security (secret link copy / Supabase password change / one
+// security (secret link copy / admin password change / one
 // logout), 3) Vercel API + domains (existing, preserved),
 // 4) Google OAuth (existing, preserved) + the orders-reset danger
 // zone. State/handlers stay in OwnerAdminPage; presentation here.
+// M3 (2026-12-13): password change, email-settings save and the
+// test email go through the server endpoints /api/admin/*
+// (change-password / settings / test-email) with the admin session
+// Bearer token; results render inline in Arabic, including the
+// exact Resend 403/422 domain guidance and the degraded
+// scrypt-fallback password warning.
 import React from 'react';
 import {
+  Activity,
   AlertTriangle,
   Check,
   CheckCircle2,
   Cloud,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   Globe,
   KeyRound,
   Link2,
+  Loader2,
   LogOut,
   Mail,
   MailCheck,
@@ -26,6 +36,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { logAdminAction } from '../../lib/admin/auditLog';
+import {
+  CLOUD_HEALTH_BUCKETS,
+  CLOUD_HEALTH_TABLES,
+  MASTER_CLOUD_SYNC_INSTRUCTIONS_AR,
+  MASTER_CLOUD_SYNC_SQL,
+  fetchCloudHealth,
+  type CloudHealthReport,
+} from '../../lib/admin/cloudHealth';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import {
   DEFAULT_ADMIN_NOTIFICATION_EMAIL,
@@ -76,6 +94,253 @@ export interface IntegrationsModuleProps {
 
 
 // ---------------------------------------------------------------------------
+// M3 shared helpers: inline message (ok / warn / error) + authed POST
+// to the /api/admin/* endpoints. Never throws; a non-JSON or network
+// failure comes back as data:null so callers can fall back honestly.
+// ---------------------------------------------------------------------------
+interface InlineMessage {
+  text: string;
+  tone: 'ok' | 'warn' | 'error';
+  detail?: string;
+}
+
+const InlineMessageView: React.FC<{ message: InlineMessage | null }> = ({ message }) =>
+  message ? (
+    <div
+      className={`text-xs font-black p-3 rounded-xl border leading-relaxed space-y-1 ${
+        message.tone === 'ok'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : message.tone === 'warn'
+            ? 'bg-amber-50 border-amber-200 text-amber-900'
+            : 'bg-rose-50 border-rose-200 text-rose-800'
+      }`}
+      role="status"
+      aria-live="polite"
+    >
+      <p>{message.text}</p>
+      {message.detail ? <p className="font-bold">{message.detail}</p> : null}
+    </div>
+  ) : null;
+
+async function postAdminJson(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<{ status: number; data: Record<string, unknown> | null }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (isSupabaseConfigured && supabase) {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return { status: res.status, data };
+}
+
+const strField = (data: Record<string, unknown> | null, key: string): string =>
+  typeof data?.[key] === 'string' ? (data[key] as string) : '';
+
+// ---------------------------------------------------------------------------
+// تشخيص السحابة (M1): GET /api/health diagnostics bar — green/red per
+// check (Supabase service env, canonical tables incl. user_profiles,
+// PRIVATE receipt buckets, email provider), exact errors verbatim,
+// recheck button, and a copy button for the idempotent
+// supabase/master-cloud-sync.sql (verbatim ?raw import, never drifts).
+// ---------------------------------------------------------------------------
+const CloudDiagnosticsSection: React.FC<{
+  onToast?: (message: string, ok: boolean) => void;
+}> = ({ onToast }) => {
+  const [report, setReport] = React.useState<CloudHealthReport | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [unavailable, setUnavailable] = React.useState(false);
+  const [copiedSql, setCopiedSql] = React.useState(false);
+
+  const recheck = React.useCallback(async () => {
+    setLoading(true);
+    const next = await fetchCloudHealth();
+    setReport(next);
+    setUnavailable(next === null);
+    setLoading(false);
+  }, []);
+
+  React.useEffect(() => {
+    void recheck();
+  }, [recheck]);
+
+  const copySql = async () => {
+    try {
+      await navigator.clipboard.writeText(MASTER_CLOUD_SYNC_SQL);
+    } catch {
+      // Clipboard API unavailable (permissions/insecure context):
+      // fall back to a temporary textarea + execCommand.
+      const ta = document.createElement('textarea');
+      ta.value = MASTER_CLOUD_SYNC_SQL;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedSql(true);
+    window.setTimeout(() => setCopiedSql(false), 2500);
+    onToast?.('اتنسخ كود SQL — الصقه في Supabase SQL Editor واضغط Run.', true);
+  };
+
+  const tablesOk = report
+    ? CLOUD_HEALTH_TABLES.filter((table) => report.tables[table]?.ready).length
+    : 0;
+
+  const checkPill = (label: string, ready: boolean | null) =>
+    ready === null ? (
+      <Pill tone="neutral">{label}: جاري الفحص…</Pill>
+    ) : ready ? (
+      <Pill tone="emerald">
+        <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+        {label}
+      </Pill>
+    ) : (
+      <Pill tone="rose">
+        <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />
+        {label}
+      </Pill>
+    );
+
+  return (
+    <section className={`${cardPrimary} p-4 sm:p-6 space-y-4`} aria-label="تشخيص السحابة">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] pb-4">
+        <div>
+          <h2 className="font-black text-lg text-[#141517] flex items-center gap-2">
+            <Activity className="w-5 h-5 text-[#C2410C]" strokeWidth={1.75} />
+            تشخيص السحابة — Supabase والإيميل
+          </h2>
+          <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
+            فحص حي من السيرفر (<span dir="ltr" className="font-mono">GET /api/health</span>):
+            تهيئة Supabase بمفتاح الخدمة، الجداول الأساسية، باكتات الإيصالات الخاصة، وخدمة الإيميل.
+            {report ? (
+              <>
+                {' '}
+                آخر فحص: <span dir="ltr" className="font-mono">{report.checkedAt}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+        {loading && !report ? (
+          <Pill tone="neutral">جاري الفحص…</Pill>
+        ) : unavailable ? (
+          <Pill tone="rose">خدمة الفحص مش متاحة</Pill>
+        ) : report?.ok ? (
+          <Pill tone="emerald">
+            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+            كل حاجة جاهزة
+          </Pill>
+        ) : (
+          <Pill tone="rose">
+            <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />
+            في حاجة ناقصة — راجع الأخطاء تحت
+          </Pill>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {checkPill(
+          report?.supabaseAnonOnly
+            ? 'Supabase: مفتاح anon بس — ناقص مفتاح الخدمة'
+            : 'Supabase (مفتاح الخدمة)',
+          report ? report.supabaseConfigured : null,
+        )}
+        {checkPill(
+          `الجداول ${fmtNum(tablesOk)}/${fmtNum(CLOUD_HEALTH_TABLES.length)}`,
+          report ? report.tablesReady : null,
+        )}
+        {checkPill('باكتات الإيصالات private', report ? report.bucketReady : null)}
+        {checkPill(
+          report?.emailProviders.length
+            ? `الإيميل (${report.emailProviders.join(' + ')})`
+            : 'الإيميل',
+          report ? report.emailConfigured : null,
+        )}
+      </div>
+
+      {report ? (
+        <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+          {CLOUD_HEALTH_TABLES.map((table) => (
+            <Pill key={table} tone={report.tables[table]?.ready ? 'emerald' : 'rose'}>
+              <span className="font-mono">{table}</span>
+            </Pill>
+          ))}
+          {CLOUD_HEALTH_BUCKETS.map((bucket) => (
+            <Pill key={bucket} tone={report.buckets[bucket]?.ready ? 'emerald' : 'rose'}>
+              <span className="font-mono">
+                {bucket}
+                {report.buckets[bucket]?.private === false ? ' (PUBLIC!)' : ''}
+              </span>
+            </Pill>
+          ))}
+        </div>
+      ) : null}
+
+      {unavailable ? (
+        <p
+          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-rose-50 border-rose-200 text-rose-800"
+          role="status"
+        >
+          خدمة الفحص (<span dir="ltr" className="font-mono">/api/health</span>) مش متاحة دلوقتي —
+          في وضع التطوير المحلي مفيش API، وعلى الموقع الحي ده معناه إن النشر لسه ما وصلش.
+          كود SQL تحت لسه قابل للنسخ والتشغيل في Supabase.
+        </p>
+      ) : null}
+
+      {report && report.exactErrors.length > 0 ? (
+        <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 space-y-1.5" role="status">
+          <p className="text-xs font-black text-rose-800">الأخطاء بالظبط (من السيرفر):</p>
+          <ul className="space-y-1">
+            {report.exactErrors.map((err) => (
+              <li key={`${err.scope}:${err.code}`} className="text-[11px] font-bold text-rose-800 leading-relaxed">
+                <span dir="ltr" className="font-mono font-black">
+                  [{err.scope}] {err.code}
+                </span>{' '}
+                — <span dir="ltr">{err.message}</span>
+              </li>
+            ))}
+          </ul>
+          {report.missingEnv.length > 0 ? (
+            <p className="text-[11px] font-bold text-rose-800">
+              متغيرات ناقصة في Vercel:{' '}
+              <span dir="ltr" className="font-mono font-black">{report.missingEnv.join(', ')}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <p className="text-[11px] font-bold text-[#5A5E68] leading-relaxed">
+        {MASTER_CLOUD_SYNC_INSTRUCTIONS_AR}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void recheck()}
+          disabled={loading}
+          className={btnAccent}
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+          {loading ? 'جاري الفحص…' : 'إعادة الفحص'}
+        </button>
+        <button type="button" onClick={() => void copySql()} className={btnGhost}>
+          {copiedSql ? (
+            <Check className="w-4 h-4" strokeWidth={1.75} />
+          ) : (
+            <Copy className="w-4 h-4" strokeWidth={1.75} />
+          )}
+          {copiedSql ? 'اتنسخ SQL' : 'نسخ كود SQL (master-cloud-sync)'}
+        </button>
+      </div>
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // إشعارات الإيميل (Worker 3): notification email + auto-notify toggle +
 // provider status (from GET /api/notify-admin-order — the client never
 // sees env secrets) + real test send. Settings persist to
@@ -94,11 +359,11 @@ const EmailNotificationsSection: React.FC<{
   const [provider, setProvider] = React.useState<ProviderStatus>('loading');
   const [saving, setSaving] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
-  const [message, setMessage] = React.useState<{ text: string; ok: boolean } | null>(null);
+  const [message, setMessage] = React.useState<InlineMessage | null>(null);
 
-  const report = (text: string, ok: boolean) => {
-    setMessage({ text, ok });
-    onToast?.(text, ok);
+  const report = (text: string, tone: InlineMessage['tone'], detail?: string) => {
+    setMessage({ text, tone, detail });
+    onToast?.(text, tone !== 'error');
   };
 
   React.useEffect(() => {
@@ -111,15 +376,32 @@ const EmailNotificationsSection: React.FC<{
           const { data, error } = await client
             .from('admin_settings')
             .select('key, value')
-            .in('key', ['notification_email', 'auto_notify_admin_email']);
+            .in('key', ['email_notifications', 'notification_email', 'auto_notify_admin_email']);
           if (cancelled || error || !data) return;
+          // Canonical email_notifications object wins; legacy keys
+          // are the pre-M3 mirror and only fill gaps.
+          let canonicalEmail = '';
+          let canonicalAuto: boolean | null = null;
+          let legacyEmail = '';
+          let legacyAuto: boolean | null = null;
           for (const row of data as { key: string; value: unknown }[]) {
+            if (row.key === 'email_notifications' && row.value && typeof row.value === 'object') {
+              const value = row.value as { notificationEmail?: unknown; autoNotify?: unknown };
+              if (typeof value.notificationEmail === 'string' && value.notificationEmail) {
+                canonicalEmail = value.notificationEmail;
+              }
+              if (typeof value.autoNotify === 'boolean') canonicalAuto = value.autoNotify;
+            }
             if (row.key === 'notification_email' && typeof row.value === 'string' && row.value) {
-              setEmail(row.value);
+              legacyEmail = row.value;
             }
             if (row.key === 'auto_notify_admin_email' && typeof row.value === 'boolean') {
-              setAutoNotify(row.value);
+              legacyAuto = row.value;
             }
+          }
+          if (canonicalEmail || legacyEmail) setEmail(canonicalEmail || legacyEmail);
+          if (canonicalAuto !== null || legacyAuto !== null) {
+            setAutoNotify(canonicalAuto ?? legacyAuto ?? true);
           }
         } catch {
           // Pre-SQL / signed out: local mirror already applied.
@@ -145,78 +427,109 @@ const EmailNotificationsSection: React.FC<{
   }, []);
 
   const handleSave = async () => {
-    const clean = email.trim();
+    const clean = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      report('عنوان إيميل الإشعارات مش سليم — راجعه وحاول تاني.', false);
+      report('عنوان إيميل الإشعارات مش سليم — راجعه وحاول تاني.', 'error');
       return;
     }
     setSaving(true);
     writeLocalNotificationSettings(clean, autoNotify);
-    let cloudSaved = false;
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase.from('admin_settings').upsert(
-          [
-            { key: 'notification_email', value: clean },
-            { key: 'auto_notify_admin_email', value: autoNotify },
-          ],
-          { onConflict: 'key' },
-        );
-        cloudSaved = !error;
-      } catch {
-        cloudSaved = false;
+    try {
+      // M3: server endpoint persists admin_settings
+      // email_notifications (+ legacy mirrors) and audits.
+      const { data } = await postAdminJson('/api/admin/settings', {
+        email_notifications: { notificationEmail: clean, autoNotify },
+      });
+      if (data?.ok) {
+        if (data.auditLogged === false) {
+          void logAdminAction(
+            'SETTINGS_UPDATED',
+            'settings',
+            `تحديث إعدادات إشعارات الإيميل (الإشعار التلقائي ${autoNotify ? 'مفعّل' : 'موقوف'})`,
+            { keys: ['email_notifications'], cloud: true },
+          );
+        }
+        report(strField(data, 'messageAr') || 'اتحفظت إعدادات إشعارات الإيميل في السحابة.', 'ok');
+        return;
       }
+      // Endpoint unreachable / pre-deploy: fall back to the direct
+      // admin_settings upsert (same keys), honestly labelled.
+      let cloudSaved = false;
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { error } = await supabase.from('admin_settings').upsert(
+            [
+              {
+                key: 'email_notifications',
+                value: { notificationEmail: clean, autoNotify },
+              },
+              { key: 'notification_email', value: clean },
+              { key: 'auto_notify_admin_email', value: autoNotify },
+            ],
+            { onConflict: 'key' },
+          );
+          cloudSaved = !error;
+        } catch {
+          cloudSaved = false;
+        }
+      }
+      void logAdminAction(
+        'SETTINGS_UPDATED',
+        'settings',
+        `تحديث إعدادات إشعارات الإيميل (الإشعار التلقائي ${autoNotify ? 'مفعّل' : 'موقوف'})`,
+        { keys: ['email_notifications'], cloud: cloudSaved },
+      );
+      if (cloudSaved) {
+        report('اتحفظت إعدادات إشعارات الإيميل في السحابة.', 'ok');
+      } else {
+        report(
+          strField(data, 'messageAr') ||
+            'اتحفظت الإعدادات محلياً بس — الحفظ السحابي هيشتغل بعد تسجيل دخول الأدمن وتهيئة جداول Admin OS.',
+          'warn',
+        );
+      }
+    } catch {
+      report(
+        'اتحفظت الإعدادات محلياً بس — خدمة الحفظ على السيرفر مش متاحة دلوقتي (وضع التطوير المحلي مفيهوش API).',
+        'warn',
+      );
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    void logAdminAction(
-      'SETTINGS_UPDATED',
-      'settings',
-      `تحديث إعدادات إشعارات الإيميل (الإشعار التلقائي ${autoNotify ? 'مفعّل' : 'موقوف'})`,
-      { keys: ['notification_email', 'auto_notify_admin_email'], cloud: cloudSaved },
-    );
-    report(
-      cloudSaved
-        ? 'اتحفظت إعدادات إشعارات الإيميل في السحابة.'
-        : 'اتحفظت الإعدادات محلياً — الحفظ السحابي هيشتغل بعد تهيئة جداول Admin OS (SQL) وتسجيل دخول الأدمن.',
-      true,
-    );
   };
 
   const handleTest = async () => {
-    const clean = email.trim();
+    const clean = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      report('عنوان إيميل الإشعارات مش سليم — راجعه وحاول تاني.', false);
+      report('عنوان إيميل الإشعارات مش سليم — راجعه وحاول تاني.', 'error');
       return;
     }
     setTesting(true);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (isSupabaseConfigured && supabase) {
-        const { data } = await supabase.auth.getSession();
-        const token = data?.session?.access_token;
-        if (token) headers.Authorization = `Bearer ${token}`;
-      }
-      const res = await fetch('/api/notify-admin-order', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ test: true, to: clean }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        provider?: string;
-        errorAr?: string;
-      } | null;
+      // M3: Resend primary with exact 403/422 domain guidance,
+      // EmailJS fallback — verdict rendered inline below.
+      const { data } = await postAdminJson('/api/admin/test-email', { to: clean });
       if (data?.ok) {
-        report(`اتبعت إيميل تجريبي على ${clean} — شيّك على الإنبوكس (والسبام).`, true);
-      } else {
+        const warning = strField(data, 'warningAr');
         report(
-          data?.errorAr ||
+          strField(data, 'messageAr') ||
+            `اتبعت إيميل تجريبي على ${clean} — شيّك على الإنبوكس (والسبام).`,
+          warning ? 'warn' : 'ok',
+          warning || undefined,
+        );
+      } else {
+        const detail = [strField(data, 'guidanceAr'), strField(data, 'ownerCopyHintAr')]
+          .filter(Boolean)
+          .join(' ');
+        report(
+          strField(data, 'messageAr') ||
             'الإيميل التجريبي ما اتبعتش — خدمة الإشعارات مش مهيأة أو مش متاحة دلوقتي.',
-          false,
+          'error',
+          detail || undefined,
         );
       }
     } catch {
-      report('خدمة إشعارات الإيميل مش متاحة دلوقتي (وضع التطوير المحلي مفيهوش API).', false);
+      report('خدمة إشعارات الإيميل مش متاحة دلوقتي (وضع التطوير المحلي مفيهوش API).', 'error');
     } finally {
       setTesting(false);
     }
@@ -292,37 +605,79 @@ const EmailNotificationsSection: React.FC<{
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void handleSave()} disabled={saving} className={btnAccent}>
-          <MailCheck className="w-4 h-4" strokeWidth={1.75} />
+          {saving ? (
+            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <MailCheck className="w-4 h-4" strokeWidth={1.75} />
+          )}
           {saving ? 'جاري الحفظ…' : 'حفظ إعدادات الإشعارات'}
         </button>
         <button type="button" onClick={() => void handleTest()} disabled={testing} className={btnGhost}>
-          <Send className="w-4 h-4" strokeWidth={1.75} />
+          {testing ? (
+            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <Send className="w-4 h-4" strokeWidth={1.75} />
+          )}
           {testing ? 'جاري الإرسال…' : 'إرسال إيميل تجريبي'}
         </button>
       </div>
 
-      {message ? (
-        <p
-          className={`text-xs font-black p-3 rounded-xl border leading-relaxed ${
-            message.ok
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-          role="status"
-        >
-          {message.text}
-        </p>
-      ) : null}
+      <InlineMessageView message={message} />
     </section>
   );
 };
 
 // ---------------------------------------------------------------------------
-// أمان الجلسة (M10): secret-link copy, real Supabase password change
-// (auth.updateUser — the old master-password setter was a disabled
-// no-op), and ONE logout that ends the Supabase session + the device
-// gate together.
+// أمان الجلسة (M10 + M3): secret-link copy, admin password change
+// via POST /api/admin/change-password (server verifies the admin
+// session, updates the Supabase Auth user, stores the scrypt
+// fallback hash and audits — the client never calls
+// auth.updateUser directly anymore), and ONE logout that ends the
+// Supabase session + the device gate together.
 // ---------------------------------------------------------------------------
+const PasswordField: React.FC<{
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}> = ({ id, label, value, onChange, disabled }) => {
+  const [visible, setVisible] = React.useState(false);
+  return (
+    <div>
+      <label className="block text-xs font-black text-[#141517] mb-1.5" htmlFor={id}>
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          dir="ltr"
+          autoComplete="new-password"
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${inputCls} font-mono pl-10`}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          disabled={disabled}
+          aria-label={visible ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}
+          aria-pressed={visible}
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#5A5E68] hover:text-[#141517] hover:bg-[#FAF9F6] transition-colors disabled:opacity-50"
+        >
+          {visible ? (
+            <EyeOff className="w-4 h-4" strokeWidth={1.75} />
+          ) : (
+            <Eye className="w-4 h-4" strokeWidth={1.75} />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const SessionSecuritySection: React.FC<{
   adminEmail: string | null;
   copiedSecretUrl: boolean;
@@ -333,49 +688,71 @@ const SessionSecuritySection: React.FC<{
   const [newPassword, setNewPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [changing, setChanging] = React.useState(false);
-  const [message, setMessage] = React.useState<{ text: string; ok: boolean } | null>(null);
+  const [message, setMessage] = React.useState<InlineMessage | null>(null);
   const secretUrl = `${window.location.origin}${window.location.pathname}#secret-admin`;
 
-  const report = (text: string, ok: boolean) => {
-    setMessage({ text, ok });
-    onToast?.(text, ok);
+  const report = (text: string, tone: InlineMessage['tone'], detail?: string) => {
+    setMessage({ text, tone, detail });
+    onToast?.(text, tone !== 'error');
   };
 
   const handleChangePassword = async () => {
     if (newPassword.length < 8) {
-      report('كلمة السر الجديدة لازم تكون ٨ حروف على الأقل.', false);
+      report('كلمة السر الجديدة لازم تكون ٨ حروف على الأقل.', 'error');
+      return;
+    }
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      report('كلمة السر طويلة زيادة — الحد الأقصى ٧٢ بايت (Supabase بيقصّ اللي بعد كده).', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      report('كلمة السر وتأكيدها مش متطابقين — راجعهم وحاول تاني.', false);
+      report('كلمة السر وتأكيدها مش متطابقين — راجعهم وحاول تاني.', 'error');
       return;
     }
     if (!isSupabaseConfigured || !supabase) {
-      report('Supabase مش متوصّل — تغيير كلمة السر محتاج جلسة أدمن سحابية.', false);
+      report('Supabase مش متوصّل — تغيير كلمة السر محتاج جلسة أدمن سحابية.', 'error');
       return;
     }
     setChanging(true);
     try {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
-        report('مفيش جلسة Supabase نشطة — سجّل دخول الأدمن الأول وبعدين غيّر كلمة السر.', false);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        report('مفيش جلسة Supabase نشطة — سجّل دخول الأدمن الأول وبعدين غيّر كلمة السر.', 'error');
         return;
       }
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        report(`تغيير كلمة السر فشل: ${error.message}`, false);
-        return;
-      }
-      setNewPassword('');
-      setConfirmPassword('');
-      void logAdminAction('PASSWORD_CHANGED', 'settings', 'تغيير كلمة سر حساب الأدمن', {
-        via: 'settings',
+      const { data } = await postAdminJson('/api/admin/change-password', {
+        newPassword,
+        confirmPassword,
       });
-      report('اتغيّرت كلمة سر حساب الأدمن — استخدم الجديدة في تسجيل الدخول الجاي.', true);
-    } catch (err) {
+      if (data?.ok) {
+        setNewPassword('');
+        setConfirmPassword('');
+        if (data.auditLogged === false) {
+          void logAdminAction('PASSWORD_CHANGED', 'settings', 'تغيير كلمة سر حساب الأدمن', {
+            via: 'settings',
+            method: strField(data, 'method'),
+          });
+        }
+        const warnings = Array.isArray(data.warnings)
+          ? data.warnings.filter((w): w is string => typeof w === 'string').join(' ')
+          : '';
+        report(
+          strField(data, 'messageAr') ||
+            'اتغيّرت كلمة سر حساب الأدمن — استخدم الجديدة في تسجيل الدخول الجاي.',
+          data.degraded === true || warnings ? 'warn' : 'ok',
+          warnings || undefined,
+        );
+        return;
+      }
       report(
-        `تغيير كلمة السر فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}).`,
-        false,
+        strField(data, 'messageAr') ||
+          'تغيير كلمة السر فشل — خدمة السيرفر مش متاحة دلوقتي، كلمة السر الحالية زي ما هي.',
+        'error',
+      );
+    } catch {
+      report(
+        'تغيير كلمة السر فشل — خدمة السيرفر مش متاحة دلوقتي (وضع التطوير المحلي مفيهوش API)، كلمة السر الحالية زي ما هي.',
+        'error',
       );
     } finally {
       setChanging(false);
@@ -440,34 +817,20 @@ const SessionSecuritySection: React.FC<{
           تغيير كلمة سر حساب الأدمن
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-black text-[#141517] mb-1.5" htmlFor="admin-new-password">
-              كلمة السر الجديدة
-            </label>
-            <input
-              id="admin-new-password"
-              type="password"
-              dir="ltr"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className={`${inputCls} font-mono`}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-black text-[#141517] mb-1.5" htmlFor="admin-confirm-password">
-              تأكيد كلمة السر
-            </label>
-            <input
-              id="admin-confirm-password"
-              type="password"
-              dir="ltr"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className={`${inputCls} font-mono`}
-            />
-          </div>
+          <PasswordField
+            id="admin-new-password"
+            label="كلمة السر الجديدة (٨ حروف على الأقل)"
+            value={newPassword}
+            onChange={setNewPassword}
+            disabled={changing}
+          />
+          <PasswordField
+            id="admin-confirm-password"
+            label="تأكيد كلمة السر"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            disabled={changing}
+          />
         </div>
         <button
           type="button"
@@ -475,23 +838,16 @@ const SessionSecuritySection: React.FC<{
           disabled={changing}
           className={btnAccent}
         >
-          <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+          {changing ? (
+            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+          )}
           {changing ? 'جاري التغيير…' : 'تغيير كلمة السر'}
         </button>
       </div>
 
-      {message ? (
-        <p
-          className={`text-xs font-black p-3 rounded-xl border leading-relaxed ${
-            message.ok
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-          role="status"
-        >
-          {message.text}
-        </p>
-      ) : null}
+      <InlineMessageView message={message} />
 
       <div className="pt-4 border-t border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -519,6 +875,9 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
 
   return (
     <div className="space-y-4">
+      {/* 0) Cloud diagnostics (M1): /api/health bar + copy master SQL */}
+      <CloudDiagnosticsSection onToast={props.onToast} />
+
       {/* 1) Email notifications */}
       <EmailNotificationsSection onToast={props.onToast} />
 

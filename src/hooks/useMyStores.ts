@@ -7,17 +7,15 @@
 //
 // Sources, newest lifecycle model first, each OPTIONAL and defensive —
 // a missing table / column / RLS policy on one source never breaks
-// the others and never invents data:
-//   1. merchant_stores  (probed first per M4 spec; Worker A/B decided
-//                        tenant_stores IS the merchant store table —
-//                        pending row status='pending' — so this
-//                        source normally reports "table missing"
-//                        and is skipped, harmlessly)
+// the others and never invents data. Canonical tables ONLY
+// (tenant_stores IS the merchant store table — no merchant_stores):
+//   1. cloud sync cache (POST /api/user/sync on Google sign-in:
+//                        stores+orders by normalized email, archived
+//                        excluded server-side)
 //   2. admin_orders     (admin mirror: pending/approved/rejected)
 //   3. tenant_stores    (approved live stores; owner_email readable)
-//   4. website_orders   (intake; customer SELECT is admin-only under
-//                        current RLS, so this normally returns [] for
-//                        a customer until an owner-read policy lands)
+//   4. website_orders   (intake; owner-read policy in the M4/M5
+//                        migration; [] until it lands)
 //   5. localStorage     (this device's tenant stores + website-order
 //                        requests — real orders submitted from here,
 //                        incl. the offline/local fallback path)
@@ -43,7 +41,6 @@ import { processImageForSlot } from '../utils/high-res-uploader';
 export type MyStoreStatus = 'pending' | 'approved' | 'rejected';
 
 export type MyStoreSource =
-  | 'merchant_stores'
   | 'admin_orders'
   | 'tenant_stores'
   | 'website_orders'
@@ -127,7 +124,7 @@ export function normalizeLifecycleStatus(
   if (['rejected', 'declined', 'payment_rejected', 'receipt_rejected'].includes(s)) {
     return 'rejected';
   }
-  return null; // cancelled / archived / suspended / anything unknown
+  return null; // cancelled / archived / suspended / anything unknown (archived = excluded from customer lists)
 }
 
 /** Normalize one row from any source. Null = not a lifecycle entry. */
@@ -188,7 +185,6 @@ export function rowToMyStoreEntry(row: Row, source: MyStoreSource): MyStoreEntry
 }
 
 const SOURCE_RANK: Record<MyStoreSource, number> = {
-  merchant_stores: 5,
   admin_orders: 4,
   tenant_stores: 3,
   website_orders: 2,
@@ -304,12 +300,6 @@ const TABLE_SPECS: {
   emailCols: string[];
   userCols: string[];
 }[] = [
-  {
-    table: 'merchant_stores',
-    source: 'merchant_stores',
-    emailCols: ['owner_email', 'customer_email', 'email'],
-    userCols: ['user_id', 'owner_id'],
-  },
   {
     table: 'admin_orders',
     source: 'admin_orders',
@@ -430,6 +420,48 @@ export function localMyStoreEntries(identity: MyStoresIdentity): MyStoreEntry[] 
       if (entry) entries.push(entry);
     }
   }
+  // M4 cloud-sync cache (written by /api/user/sync hydrate): the
+  // owner's stores+orders from ANY device. Only trusted when the
+  // cache belongs to the current identity; archived rows are
+  // already excluded server-side and filtered again here.
+  const stateCache = readLocalJson('sketch_user_state_cache') as Row | null;
+  const cacheEmail = (str(stateCache?.email) ?? '').toLowerCase();
+  if (email && cacheEmail === email) {
+    const syncedOrders = readLocalJson('sketch_user_orders_cache');
+    if (Array.isArray(syncedOrders)) {
+      for (const order of syncedOrders as Row[]) {
+        if (!order || typeof order !== 'object') continue;
+        if (str(order.status) === 'archived') continue;
+        const entry = rowToMyStoreEntry(
+          {
+            ...order,
+            subdomain: order.slug,
+            display_id: order.orderCode,
+            status:
+              order.status === 'approved'
+                ? 'deployed_live'
+                : order.status === 'rejected'
+                  ? 'rejected'
+                  : 'pending_review',
+          },
+          'website_orders',
+        );
+        if (entry) entries.push(entry);
+      }
+    }
+    const syncedStores = readLocalJson('sketch_user_stores_cache');
+    if (Array.isArray(syncedStores)) {
+      for (const store of syncedStores as Row[]) {
+        if (!store || typeof store !== 'object') continue;
+        if (str(store.status) === 'archived') continue;
+        const entry = rowToMyStoreEntry(
+          { ...store, subdomain: store.slug },
+          'tenant_stores',
+        );
+        if (entry) entries.push(entry);
+      }
+    }
+  }
   return entries;
 }
 
@@ -476,8 +508,8 @@ export async function fetchMyStores(identity: MyStoresIdentity): Promise<MyStore
  * for EXACTLY this slug, or null (unknown/approved/rejected slugs
  * keep the existing demo / not-found behavior). Readable today via
  * tenant_stores (owner session) + this device's order requests;
- * merchant_stores/admin_orders/website_orders join automatically
- * once a customer/anon read policy exists for them.
+ * admin_orders/website_orders join automatically once a
+ * customer/anon read policy exists for them.
  */
 export async function fetchPendingStoreBySlug(
   slugRaw: string,
@@ -511,7 +543,6 @@ export async function fetchPendingStoreBySlug(
 
   if (!isSupabaseConfigured || !supabase) return null;
   const slugCols: Record<string, string[]> = {
-    merchant_stores: ['slug', 'store_slug', 'subdomain'],
     admin_orders: ['store_slug'],
     website_orders: ['subdomain'],
     tenant_stores: ['subdomain'],
@@ -628,14 +659,6 @@ export async function resubmitReceipt(
         adminMatch,
       );
     }
-
-    // merchant_stores lifecycle row, when it exists.
-    const merchantMatch = (q: any) => q.eq('slug', entry.slug);
-    await tryUpdate(
-      'merchant_stores',
-      { status: 'pending', receipt_path: receiptPath, rejection_reason: null },
-      merchantMatch,
-    );
 
     if (updated === 0) {
       return {
@@ -767,9 +790,11 @@ export function useMyStores(): UseMyStores {
     void refresh();
     const onEvent = () => void refresh();
     window.addEventListener('sketch_tenant_store_activated', onEvent);
+    window.addEventListener('sketch-user-synced', onEvent);
     window.addEventListener('storage', onEvent);
     return () => {
       window.removeEventListener('sketch_tenant_store_activated', onEvent);
+      window.removeEventListener('sketch-user-synced', onEvent);
       window.removeEventListener('storage', onEvent);
     };
   }, [identity, refresh]);
@@ -808,7 +833,6 @@ export function useMyStores(): UseMyStores {
         ? (col: string) => `${col}=eq.${identity.email}`
         : undefined;
       const subs: { table: string; filter?: string }[] = [
-        { table: 'merchant_stores' },
         { table: 'admin_orders', filter: emailFilter?.('customer_email') },
         { table: 'tenant_stores', filter: emailFilter?.('owner_email') },
         { table: 'website_orders', filter: emailFilter?.('customer_email') },

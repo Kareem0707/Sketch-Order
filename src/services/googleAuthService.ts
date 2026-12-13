@@ -213,6 +213,12 @@ export const initGoogleIdentity = (
           try {
             const profile = decodeGoogleCredentialJwt(response.credential);
             storeGoogleProfile(profile);
+            // M4: keep the ID token for this tab session so
+            // /api/user/sync can verify it server-side (never
+            // localStorage — it must die with the tab/sign-out).
+            try {
+              sessionStorage.setItem('sketch_google_credential', response.credential);
+            } catch {}
             gsiOnSuccess?.(profile, response.credential);
           } catch (e) {
             console.error('Failed to decode Google JWT:', e);

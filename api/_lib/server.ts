@@ -420,11 +420,12 @@ export async function verifyAdmin(req: ApiRequest): Promise<string | null> {
  * email_channel still records the flag. Never throws.
  */
 export async function markEmailNotified(
-  table: 'admin_orders' | 'admin_custom_quotes',
-  keyColumn: 'order_code' | 'quote_code',
+  table: 'admin_orders' | 'admin_custom_quotes' | 'website_orders',
+  keyColumn: 'order_code' | 'quote_code' | 'display_id',
   code: string,
   notified: boolean,
   channel: string,
+  error?: string | null,
 ): Promise<void> {
   const cfg = supabaseServiceConfig();
   if (!cfg) return;
@@ -434,12 +435,187 @@ export async function markEmailNotified(
     headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({ email_notified: notified }),
   }, 5000);
-  // Separate best-effort patch: fails harmlessly pre-migration.
+  // Separate best-effort patches: fail harmlessly pre-migration
+  // (email_channel / email_error columns land in the M4/M5 migration).
   await supabaseRest(cfg, path, {
     method: 'PATCH',
     headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({ email_channel: channel }),
   }, 5000);
+  await supabaseRest(cfg, path, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ email_error: error ? str(error, 500) : null }),
+  }, 5000);
+}
+
+// ---------------------------------------------------------------------------
+// M4 user identity (Worker C): defensive token/session validation.
+// Two credential shapes reach the user endpoints:
+//   1. Supabase session Bearer token (merchant portal Google OAuth)
+//      -> verified against /auth/v1/user.
+//   2. Google Identity Services ID token (navbar sign-in), sent as
+//      body.credential or the x-google-credential header
+//      -> verified against Google's tokeninfo endpoint; audience is
+//      checked against the configured client id when one is set,
+//      issuer + email_verified + expiry are always checked.
+// A bare email in the body is NEVER trusted. Anything unverifiable
+// returns null and the caller answers 401 — fail closed.
+// ---------------------------------------------------------------------------
+
+export interface VerifiedUser {
+  email: string;
+  source: 'supabase' | 'google';
+  sub?: string;
+  name?: string;
+  picture?: string;
+}
+
+export function googleClientIdFromEnv(): string {
+  const e = env();
+  return (e.GOOGLE_CLIENT_ID || e.VITE_GOOGLE_CLIENT_ID || '').trim();
+}
+
+async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> {
+  if (!auth.toLowerCase().startsWith('bearer ') || auth.length < 20) return null;
+  const url = supabaseUrlFromEnv();
+  const apikey = supabaseAnonKeyFromEnv() || supabaseServiceKeyFromEnv();
+  if (!url || !apikey) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${url}/auth/v1/user`,
+      { headers: { apikey, Authorization: auth } },
+      5000,
+    );
+    if (!res.ok) return null;
+    const user = (await res.json()) as {
+      id?: string;
+      email?: string;
+      user_metadata?: Record<string, unknown>;
+    };
+    const email = (user.email ?? '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return null;
+    const meta = user.user_metadata ?? {};
+    return {
+      email,
+      source: 'supabase',
+      sub: user.id,
+      name: str(meta.full_name ?? meta.name, 120) || undefined,
+      picture: str(meta.avatar_url ?? meta.picture, 500) || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function verifyGoogleCredential(credential: string): Promise<VerifiedUser | null> {
+  const token = credential.trim();
+  // ID tokens are JWTs; anything else is not worth a network call.
+  if (token.split('.').length !== 3 || token.length < 40) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+      {},
+      5000,
+    );
+    if (!res.ok) return null;
+    const info = (await res.json()) as Record<string, unknown>;
+    const iss = str(info.iss, 100);
+    if (iss !== 'accounts.google.com' && iss !== 'https://accounts.google.com') return null;
+    const clientId = googleClientIdFromEnv();
+    if (clientId && str(info.aud, 200) !== clientId) return null;
+    if (String(info.email_verified) !== 'true') return null;
+    const exp = Number(info.exp);
+    if (Number.isFinite(exp) && exp * 1000 < Date.now()) return null;
+    const email = str(info.email, 200).toLowerCase();
+    if (!EMAIL_RE.test(email)) return null;
+    return {
+      email,
+      source: 'google',
+      sub: str(info.sub, 80) || undefined,
+      name: str(info.name, 120) || undefined,
+      picture: str(info.picture, 500) || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the verified user for a request, or null. Supabase Bearer
+ * first (strongest), then the Google credential from the parsed body
+ * or header. `body` is the already-parsed JSON object, if any.
+ */
+export async function verifyUser(
+  req: ApiRequest,
+  body?: Record<string, unknown> | null,
+): Promise<VerifiedUser | null> {
+  const viaSupabase = await verifySupabaseBearer(header(req, 'authorization'));
+  if (viaSupabase) return viaSupabase;
+  const credential =
+    str(body?.credential ?? body?.googleCredential ?? body?.idToken, 4000) ||
+    header(req, 'x-google-credential');
+  if (credential) return verifyGoogleCredential(credential);
+  return null;
+}
+
+/**
+ * Rows whose email column matches the normalized email, including
+ * legacy mixed-case rows: exact eq on the lower-case form plus an
+ * ilike (case-insensitive equality, LIKE wildcards in the address
+ * escaped so a crafted email can never widen the match), deduped by
+ * `idKey`. Never throws; a failed query yields the other query's rows.
+ */
+export async function fetchRowsByEmail(
+  cfg: SupabaseConfig,
+  table: string,
+  emailColumn: string,
+  email: string,
+  opts: { select?: string; order?: string; limit?: number; idKey?: string } = {},
+): Promise<Record<string, unknown>[]> {
+  const select = opts.select ?? '*';
+  const order = opts.order ?? 'created_at.desc';
+  const limit = opts.limit ?? 100;
+  const escaped = email.replace(/[%_\\]/g, (c) => `\\${c}`);
+  const paths = [
+    `${table}?select=${select}&${emailColumn}=eq.${encodeURIComponent(email)}&order=${order}&limit=${limit}`,
+    `${table}?select=${select}&${emailColumn}=ilike.${encodeURIComponent(escaped)}&order=${order}&limit=${limit}`,
+  ];
+  let results = await Promise.all(paths.map((p) => supabaseRest(cfg, p)));
+  // Schema-resilient: a select naming a not-yet-migrated column
+  // (is_live, rejection_reason…) fails whole-query pre-migration —
+  // retry once with select=* so owner data still loads.
+  if (select !== '*' && results.every((r) => !r.ok && isSchemaError(r))) {
+    const starPaths = paths.map((p) => p.replace(`select=${select}`, 'select=*'));
+    results = await Promise.all(starPaths.map((p) => supabaseRest(cfg, p)));
+  }
+  const seen = new Set<string>();
+  const rows: Record<string, unknown>[] = [];
+  for (const result of results) {
+    if (!result.ok || !Array.isArray(result.data)) continue;
+    for (const row of result.data as Record<string, unknown>[]) {
+      const key = str(row[opts.idKey ?? 'id'], 80) || JSON.stringify(row).slice(0, 200);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+/** Promise.race timeout that resolves to `fallback` instead of rejecting. */
+export async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export function waLink(phone: string): string {

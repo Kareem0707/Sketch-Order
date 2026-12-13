@@ -38,9 +38,13 @@
 //   - website_orders insert failure -> 502/409, ok:false.
 //   - Mirror/customer/store sync failures after website_orders lands
 //     -> ok:true (the order IS saved) with sync:{...} + warnings.
-//   - Email is non-blocking (shared helper: Resend admin + owner
-//     copy, EmailJS fallback); email_notified reflects actual
-//     delivery. See api/_lib/email.ts for the Resend sandbox limit.
+//   - Email is awaited with a 6s cap (shared helper: Resend admin +
+//     owner copy, EmailJS fallback, CID receipt); email_notified +
+//     email_error saved on admin_orders/website_orders reflect the
+//     actual outcome. See api/_lib/email.ts for the sandbox limit.
+//   - Write is atomic via submit_order_sync RPC when the M4/M5
+//     migration has run (sequential fallback, atomic:false stated),
+//     and the saved row is readback-verified by id before success.
 //   - Idempotent retry: same orderCode + subdomain already saved ->
 //     ok:true, duplicate:true, no second row.
 //
@@ -59,8 +63,6 @@
 //          email:{notified,provider,deliveredTo}, warnings[] }
 
 import {
-  EMAIL_RE,
-  ORDER_CODE_RE,
   dbError,
   envNotConfiguredBody,
   isSameOrigin,
@@ -72,11 +74,18 @@ import {
   supabaseServiceConfig,
   supabaseStorageDownloadBase64,
   supabaseStorageUpload,
+  withTimeout,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../_lib/server.ts';
 import { sendAdminOrderEmail } from '../_lib/send-admin-order-email.ts';
+import {
+  normalizeEmail,
+  normalizeOrderCode,
+  normalizePhoneEg,
+  normalizeSlug,
+} from '../_lib/normalize.ts';
 
 // Known live pricing (admin_pricing_plans seed): used only when the
 // client omits amount for a fixed-price plan. Custom = null amount.
@@ -149,26 +158,31 @@ function numOrNull(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function validate(body: Record<string, unknown>): {
+export function validate(body: Record<string, unknown>): {
   order: OrderInput | null;
   errors: Record<string, string>;
 } {
   const errors: Record<string, string> = {};
-  const rawCode = str(body.orderCode ?? body.id ?? body.display_id, 40).toUpperCase();
-  if (rawCode && !ORDER_CODE_RE.test(rawCode)) errors.orderCode = 'رقم الطلب لازم يكون بصيغة SK-XXXXXX.';
+  // M5 normalization: '#sk-abc123' / 'SKABC123' -> 'SK-ABC123'.
+  const rawCodeInput = str(body.orderCode ?? body.id ?? body.display_id, 80);
+  const rawCode = normalizeOrderCode(rawCodeInput);
+  if (rawCodeInput && !rawCode) errors.orderCode = 'رقم الطلب لازم يكون بصيغة SK-XXXXXX.';
   const clientName = str(body.clientName ?? body.customerName ?? body.customer_name, 120);
   if (clientName.length < 2) errors.clientName = 'الاسم مطلوب.';
-  const customerEmail = str(body.customerEmail ?? body.email ?? body.customer_email, 200).toLowerCase();
-  if (customerEmail && !EMAIL_RE.test(customerEmail)) errors.customerEmail = 'الإيميل مش بصيغة صحيحة.';
-  const whatsapp = str(body.whatsappNumber ?? body.whatsapp ?? body.customerPhone ?? body.whatsapp_number, 32);
-  if (whatsapp.replace(/\D/g, '').length < 11) errors.whatsapp = 'رقم الواتساب مطلوب بصيغة صحيحة.';
+  const rawEmail = str(body.customerEmail ?? body.email ?? body.customer_email, 200);
+  const customerEmail = normalizeEmail(rawEmail);
+  if (rawEmail && !customerEmail) errors.customerEmail = 'الإيميل مش بصيغة صحيحة.';
+  // Phone canonical form is E.164 '+20…' whatever spelling arrived.
+  const whatsapp = normalizePhoneEg(
+    str(body.whatsappNumber ?? body.whatsapp ?? body.customerPhone ?? body.whatsapp_number, 32),
+  );
+  if (!whatsapp) errors.whatsapp = 'رقم الواتساب مطلوب بصيغة صحيحة.';
   const brandName = str(body.brandName ?? body.storeName ?? body.brand_name ?? body.store_name, 120);
   if (brandName.length < 2) errors.brandName = 'اسم المتجر مطلوب.';
-  const subdomain = str(body.subdomain ?? body.storeSlug ?? body.slug, 63)
-    .toLowerCase()
-    .replace(/\.sketchorder\.(com|store)$/, '')
-    .replace(/\.store$/, '');
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
+  // Slug canonical form: lower-case, spaces/underscores -> '-',
+  // pasted store URLs unwrapped (see _lib/normalize.ts).
+  const subdomain = normalizeSlug(str(body.subdomain ?? body.storeSlug ?? body.slug, 300));
+  if (!subdomain) {
     errors.subdomain = 'رابط المتجر لازم حروف إنجليزية صغيرة وأرقام وشرطات بس.';
   }
   const plan = normalizePlan(str(body.selectedPlan ?? body.plan ?? body.plan_id, 40));
@@ -518,56 +532,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       receipt_path: receipt.websiteReceiptPath,
       status: 'pending_review',
     };
-    let { result: insert, usedMinimal } = await supabaseInsertResilient(
-      cfg, 'website_orders', websiteRow, websiteMinimal, { timeoutMs: 20000 },
-    );
-    if (!insert.ok && (insert.status === 413 || insert.status === 0)) {
-      // Oversized store_config / timeout: one minimal-payload retry.
-      const retry = await supabaseRest(
-        cfg, 'website_orders',
-        { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(websiteMinimal) },
-        20000,
-      );
-      if (retry.ok) usedMinimal = true;
-      insert = retry;
-    }
-    if (usedMinimal) {
-      warnings.push('الطلب اتحفظ بالبيانات الأساسية بس (أعمدة البرومو/إعدادات الاستوديو لسه مش في قاعدة البيانات — المايجريشن محتاج يشتغل).');
-    }
-    if (!insert.ok) {
-      const err = dbError('website_orders_insert', insert);
-      // Redacted: PostgREST code/details only, never keys or payload.
-      console.error(
-        `[orders/submit] website_orders insert failed order=${order.orderCode} http=${insert.status} code=${err.code} details=${err.details}`,
-      );
-      const conflict = insert.status === 409 || err.code === '23505';
-      const paymentConstraint = err.code === '23514' && /payment_method/.test(err.message + err.details);
-      res.status(conflict ? 409 : 502).json({
-        ok: false,
-        savedToCloud: false,
-        stage: err.stage,
-        code: err.code,
-        details: err.details,
-        errorCode: conflict
-          ? 'slug_taken'
-          : paymentConstraint
-            ? 'payment_method_constraint'
-            : 'save_failed',
-        messageAr: conflict
-          ? 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.'
-          : paymentConstraint
-            ? 'قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب.'
-            : err.messageAr,
-        orderCode: order.orderCode,
-        detail: { httpStatus: err.httpStatus, dbCode: err.code, dbMessage: err.message },
-      });
-      return;
-    }
-
-    // 2-4. Mirrors. The order is saved; failures here are warnings,
-    // never a lost order and never a fake all-synced claim.
-    const sync = { websiteOrders: true, adminOrders: false, merchantStore: false, customer: false };
-
+    // Mirror rows are built up-front so the atomic RPC and the
+    // sequential fallback write byte-identical payloads.
     const adminFull: Record<string, unknown> = {
       order_code: order.orderCode,
       customer_name: order.clientName,
@@ -599,18 +565,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       receipt_url: receipt.adminReceiptUrl || null,
       status: 'pending',
     };
-    const adminUpsert = await supabaseInsertResilient(
-      cfg, 'admin_orders?on_conflict=order_code', adminFull, adminMinimal,
-      { prefer: 'resolution=merge-duplicates,return=minimal' },
-    );
-    sync.adminOrders = adminUpsert.result.ok;
-    if (!sync.adminOrders) {
-      const err = dbError('admin_orders_upsert', adminUpsert.result);
-      warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحفظتش [${err.code}] — الطلب الأساسي محفوظ.`);
-    }
-
-    // tenant_stores pending. resolution=ignore-duplicates: an
-    // existing (possibly live) store row is NEVER downgraded.
     const storeFull: Record<string, unknown> = {
       subdomain: order.subdomain,
       brand_name: order.brandName,
@@ -631,14 +585,182 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       status: 'pending',
       template_id: order.templateId,
     };
-    const storeUpsert = await supabaseInsertResilient(
-      cfg, 'tenant_stores?on_conflict=subdomain', storeFull, storeMinimal,
-      { prefer: 'resolution=ignore-duplicates,return=minimal' },
+
+    // 1-3. ATOMIC write (M5): one RPC transaction lands
+    // website_orders + admin_orders + tenant_stores
+    // (cloud-sync-m4-m5-migration.sql). Pre-migration the RPC is
+    // missing and we fall back to the sequential schema-resilient
+    // writes below, saying so via atomic:false + warning. A real
+    // conflict (23505) is a 409 either way — never a silent retry
+    // that could double-write.
+    const sync = { websiteOrders: false, adminOrders: false, merchantStore: false, customer: false };
+    let atomic = false;
+    const rpcWrite = await supabaseRest(
+      cfg,
+      'rpc/submit_order_sync',
+      {
+        method: 'POST',
+        body: JSON.stringify({ p_website: websiteRow, p_admin: adminFull, p_store: storeFull }),
+      },
+      20000,
     );
-    sync.merchantStore = storeUpsert.result.ok;
-    if (!sync.merchantStore) {
-      const err = dbError('tenant_stores_upsert', storeUpsert.result);
-      warnings.push(`سجل المتجر المعلّق (tenant_stores) ما اتعملش [${err.code}] — هيتعمل وقت الاعتماد.`);
+    if (rpcWrite.ok && rpcWrite.data && typeof rpcWrite.data === 'object') {
+      const verdict = rpcWrite.data as Record<string, unknown>;
+      if (verdict.ok === true && str(verdict.id, 60) === rowUuid) {
+        atomic = true;
+        sync.websiteOrders = true;
+        sync.adminOrders = true;
+        sync.merchantStore = true;
+      }
+    }
+    if (!atomic && !rpcWrite.ok) {
+      const rpcErr = dbError('submit_order_sync', rpcWrite);
+      if (rpcWrite.status === 409 || rpcErr.code === '23505') {
+        res.status(409).json({
+          ok: false, savedToCloud: false, stage: rpcErr.stage, code: rpcErr.code,
+          details: rpcErr.details, errorCode: 'slug_taken',
+          messageAr: 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.',
+          orderCode: order.orderCode,
+          detail: { httpStatus: rpcErr.httpStatus, dbCode: rpcErr.code, dbMessage: rpcErr.message },
+        });
+        return;
+      }
+    }
+
+    if (!atomic && (rpcWrite.status === 0 || rpcWrite.status >= 500)) {
+      // Ambiguous RPC outcome (timeout/5xx): the transaction may
+      // have committed. Probe before any fallback write so we never
+      // double-write or report a false slug conflict.
+      const probe = await supabaseRest(
+        cfg,
+        `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id&limit=1`,
+        {},
+        10000,
+      );
+      const probeRow =
+        probe.ok && Array.isArray(probe.data) && probe.data.length
+          ? (probe.data[0] as Record<string, unknown>)
+          : null;
+      if (probeRow && str(probeRow.id, 60) === rowUuid) {
+        atomic = true;
+        sync.websiteOrders = true;
+        sync.adminOrders = true;
+        sync.merchantStore = true;
+      }
+    }
+
+    if (!atomic) {
+      warnings.push('الحفظ الذرّي لسه مش مهيأ (مايجريشن المزامنة) — الطلب اتحفظ بخطوات متتابعة.');
+      let { result: insert, usedMinimal } = await supabaseInsertResilient(
+        cfg, 'website_orders', websiteRow, websiteMinimal, { timeoutMs: 20000 },
+      );
+      if (!insert.ok && (insert.status === 413 || insert.status === 0)) {
+        // Oversized store_config / timeout: one minimal-payload retry.
+        const retry = await supabaseRest(
+          cfg, 'website_orders',
+          { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(websiteMinimal) },
+          20000,
+        );
+        if (retry.ok) usedMinimal = true;
+        insert = retry;
+      }
+      if (usedMinimal) {
+        warnings.push('الطلب اتحفظ بالبيانات الأساسية بس (أعمدة البرومو/إعدادات الاستوديو لسه مش في قاعدة البيانات — المايجريشن محتاج يشتغل).');
+      }
+      if (!insert.ok) {
+        const err = dbError('website_orders_insert', insert);
+        // Redacted: PostgREST code/details only, never keys or payload.
+        console.error(
+          `[orders/submit] website_orders insert failed order=${order.orderCode} http=${insert.status} code=${err.code} details=${err.details}`,
+        );
+        const conflict = insert.status === 409 || err.code === '23505';
+        const paymentConstraint = err.code === '23514' && /payment_method/.test(err.message + err.details);
+        res.status(conflict ? 409 : 502).json({
+          ok: false,
+          savedToCloud: false,
+          stage: err.stage,
+          code: err.code,
+          details: err.details,
+          errorCode: conflict
+            ? 'slug_taken'
+            : paymentConstraint
+              ? 'payment_method_constraint'
+              : 'save_failed',
+          messageAr: conflict
+            ? 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.'
+            : paymentConstraint
+              ? 'قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب.'
+              : err.messageAr,
+          orderCode: order.orderCode,
+          detail: { httpStatus: err.httpStatus, dbCode: err.code, dbMessage: err.message },
+        });
+        return;
+      }
+      sync.websiteOrders = true;
+
+      // Mirrors. The order is saved; failures here are warnings,
+      // never a lost order and never a fake all-synced claim.
+      const adminUpsert = await supabaseInsertResilient(
+        cfg, 'admin_orders?on_conflict=order_code', adminFull, adminMinimal,
+        { prefer: 'resolution=merge-duplicates,return=minimal' },
+      );
+      sync.adminOrders = adminUpsert.result.ok;
+      if (!sync.adminOrders) {
+        const err = dbError('admin_orders_upsert', adminUpsert.result);
+        warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحفظتش [${err.code}] — الطلب الأساسي محفوظ.`);
+      }
+
+      // tenant_stores pending. resolution=ignore-duplicates: an
+      // existing (possibly live) store row is NEVER downgraded.
+      const storeUpsert = await supabaseInsertResilient(
+        cfg, 'tenant_stores?on_conflict=subdomain', storeFull, storeMinimal,
+        { prefer: 'resolution=ignore-duplicates,return=minimal' },
+      );
+      sync.merchantStore = storeUpsert.result.ok;
+      if (!sync.merchantStore) {
+        const err = dbError('tenant_stores_upsert', storeUpsert.result);
+        warnings.push(`سجل المتجر المعلّق (tenant_stores) ما اتعملش [${err.code}] — هيتعمل وقت الاعتماد.`);
+      }
+    }
+
+    // READBACK VERIFY (M5): the row we claim saved must read back
+    // with OUR id + code + slug. A missing/mismatched row is an
+    // honest failure (retry is idempotent via the duplicate check),
+    // never a fake success.
+    const readback = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id,display_id,subdomain,status&limit=1`,
+      {},
+      10000,
+    );
+    const savedRow =
+      readback.ok && Array.isArray(readback.data) && readback.data.length
+        ? (readback.data[0] as Record<string, unknown>)
+        : null;
+    const verified = Boolean(
+      savedRow &&
+        str(savedRow.id, 60) === rowUuid &&
+        str(savedRow.display_id, 40).toUpperCase() === order.orderCode &&
+        str(savedRow.subdomain, 80) === order.subdomain,
+    );
+    if (!verified) {
+      console.error(
+        `[orders/submit] readback verify failed order=${order.orderCode} http=${readback.status}`,
+      );
+      res.status(502).json({
+        ok: false,
+        savedToCloud: false,
+        stage: 'readback_verify',
+        code: 'readback_mismatch',
+        details: `display_id ${order.orderCode} did not read back with id ${rowUuid}`,
+        errorCode: 'save_failed',
+        messageAr: 'حفظ الطلب ما اتأكدش من السيرفر — حاول تاني، ولو الطلب كان اتحفظ مش هيتكرر.',
+        orderCode: order.orderCode,
+        atomic,
+        verified: false,
+        warnings,
+      });
+      return;
     }
 
     if (order.customerEmail) {
@@ -680,44 +802,79 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       warnings.push('سجل العميل في لوحة الأدمن (admin_customers) ما اتحفظش — الطلب الأساسي محفوظ.');
     }
 
-    // Non-blocking email (shared M3 builder: CID receipt, top admin
-    // CTA, WhatsApp button, reply_to customer); flag reflects ACTUAL
-    // delivery channel.
-    const email = await sendAdminOrderEmail({
-      orderCode: order.orderCode,
-      clientName: order.clientName,
-      customerEmail: order.customerEmail,
-      whatsapp: order.whatsapp,
-      governorate: order.governorate,
-      brandName: order.brandName,
-      subdomain: order.subdomain,
-      planName: order.planName,
-      templateName: order.templateName,
-      paymentMethod: order.paymentMethod,
-      amount: order.amount,
-      originalAmount: order.originalAmount,
-      discountPct: order.discountPct,
-      promoCode: order.promoCode,
-      transactionRef: order.transactionRef,
-      notes: order.notes,
-      status: 'pending_review',
-      receipt: await receiptForEmail(cfg, order, receipt),
-    });
+    // Email (shared M3 builder: CID receipt, top admin CTA,
+    // WhatsApp button, reply_to customer) — AWAITED with a hard 6s
+    // cap (M5): the response never hangs on a slow provider, and
+    // the ACTUAL outcome (notified / channel / error, incl.
+    // 'email_timeout_6s') is saved on admin_orders + website_orders
+    // before responding. The order itself is already verified saved;
+    // email failure is a warning, never a lost order.
+    const emailTimeoutResult = {
+      ok: false,
+      provider: 'none' as const,
+      channels: [] as never[],
+      deliveredTo: [] as string[],
+      adminDelivered: false,
+      ownerCopyDelivered: false,
+      errorAr: 'إشعار الإيميل أخد وقت أطول من ٦ ثواني — الطلب محفوظ، جرّب إعادة الإرسال من لوحة الأدمن.',
+      subject: '',
+      adminUrl: '',
+      receiptAttached: false,
+    };
+    const email = await withTimeout(
+      sendAdminOrderEmail({
+        orderCode: order.orderCode,
+        clientName: order.clientName,
+        customerEmail: order.customerEmail,
+        whatsapp: order.whatsapp,
+        governorate: order.governorate,
+        brandName: order.brandName,
+        subdomain: order.subdomain,
+        planName: order.planName,
+        templateName: order.templateName,
+        paymentMethod: order.paymentMethod,
+        amount: order.amount,
+        originalAmount: order.originalAmount,
+        discountPct: order.discountPct,
+        promoCode: order.promoCode,
+        transactionRef: order.transactionRef,
+        notes: order.notes,
+        status: 'pending_review',
+        receipt: await receiptForEmail(cfg, order, receipt),
+      }),
+      6000,
+      emailTimeoutResult,
+    );
+    const emailError = email.ok
+      ? null
+      : email === emailTimeoutResult
+        ? 'email_timeout_6s'
+        : email.errorAr || 'email_failed';
     if (sync.adminOrders) {
-      await markEmailNotified('admin_orders', 'order_code', order.orderCode, email.ok, email.provider);
+      await markEmailNotified(
+        'admin_orders', 'order_code', order.orderCode, email.ok, email.provider, emailError,
+      );
     }
+    await markEmailNotified(
+      'website_orders', 'display_id', order.orderCode, email.ok, email.provider, emailError,
+    );
     if (!email.ok && email.errorAr) warnings.push(email.errorAr);
 
     res.status(200).json({
       ok: true,
       savedToCloud: true,
       orderCode: order.orderCode,
+      orderId: rowUuid,
+      slug: order.subdomain,
+      atomic,
+      verified: true,
       sync,
       email: {
         notified: email.ok,
         provider: email.provider,
         deliveredTo: email.deliveredTo,
         receiptAttached: email.receiptAttached,
+        error: emailError,
       },
       warnings,
     });

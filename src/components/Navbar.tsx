@@ -131,7 +131,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // "مواقعي" (My Sites): every store this client owns, full M4
   // lifecycle (pending + approved + rejected; badge counts all).
-  // Data: useMyStores (merchant_stores/admin_orders/tenant_stores/
+  // Data: useMyStores (cloud-sync cache/admin_orders/tenant_stores/
   // website_orders by authenticated email or user_id + local device
   // records, realtime + 20s visibility-aware polling).
   const { entries: myStores, loading: myStoresLoading, error: myStoresError, refresh: refreshMyStores } = useMyStores();
@@ -359,6 +359,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onChanged={() => void refreshMyStores()}
               />
             ))}
+            <a
+              href="#/track"
+              onClick={() => { playClick(); setMySitesOpen(false); }}
+              className="block px-2 py-2.5 text-center text-xs font-black text-[#D9722B] hover:underline border-t border-zinc-200 dark:border-zinc-700"
+            >تتبع طلب برقم الطلب أو الرابط</a>
           </div>
         </>
       )}

@@ -725,6 +725,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // ---------------------------------------------------------------------
  const [adminSection, setAdminSection] = useState<AdminSectionId>('overview');
  const [adminOrders, setAdminOrders] = useState<AdminOrder[]>([]);
+ // M5 cloud indicator: source of the orders list + last refresh.
+ const [ordersSource, setOrdersSource] = useState<'cloud' | 'local' | 'cloud+local' | 'empty'>('empty');
+ const [ordersSourceError, setOrdersSourceError] = useState<string | undefined>(undefined);
+ const [ordersLastRefreshAt, setOrdersLastRefreshAt] = useState<string | null>(null);
+ const [ordersRefreshing, setOrdersRefreshing] = useState(false);
  const [schemaHealth, setSchemaHealth] = useState<AdminSchemaHealth | null>(null);
  const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => getLastSyncAt());
  const [searchOpen, setSearchOpen] = useState(false);
@@ -797,6 +802,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  const refreshAdminOrders = async () => {
    const result = await loadAdminOrders();
+   setOrdersSource(result.source);
+   setOrdersSourceError(result.errorAr);
+   setOrdersLastRefreshAt(new Date().toLocaleTimeString('ar-EG'));
    if (result.orders.length > 0) {
      setAdminOrders(mergeLocalNotes(enrichTemplateNames(result.orders)));
      return;
@@ -849,6 +857,71 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [sbSession, orders]);
 
+ // M5 freshness: manual refresh button + 15s visibility-aware poll
+ // + Supabase realtime on the canonical tables. Any one path alone
+ // keeps the inbox current; all failing leaves last real data with
+ // the local-data banner stating the source honestly.
+ const refreshAllOrders = async () => {
+   if (ordersRefreshing) return;
+   setOrdersRefreshing(true);
+   try {
+     if (isSupabaseConfigured && sbSession) {
+       setOrders(await loadWebsiteOrders());
+     }
+     await refreshAdminOrders();
+   } finally {
+     setOrdersRefreshing(false);
+   }
+ };
+ const refreshAllRef = useRef(refreshAllOrders);
+ refreshAllRef.current = refreshAllOrders;
+
+ useEffect(() => {
+   if (isSupabaseConfigured && !sbSession) return;
+   const tick = () => {
+     if (document.visibilityState === 'visible') void refreshAllRef.current();
+   };
+   const interval = window.setInterval(tick, 15_000);
+   const onVisibility = () => {
+     if (document.visibilityState === 'visible') void refreshAllRef.current();
+   };
+   document.addEventListener('visibilitychange', onVisibility);
+   window.addEventListener('focus', onVisibility);
+   return () => {
+     window.clearInterval(interval);
+     document.removeEventListener('visibilitychange', onVisibility);
+     window.removeEventListener('focus', onVisibility);
+   };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [sbSession]);
+
+ useEffect(() => {
+   if (!isSupabaseConfigured || !supabase || !sbSession) return;
+   let channel: ReturnType<typeof supabase.channel> | null = null;
+   let debounce: number | null = null;
+   try {
+     channel = supabase.channel('admin-orders-live');
+     for (const table of ['website_orders', 'admin_orders', 'tenant_stores']) {
+       channel.on(
+         'postgres_changes',
+         { event: '*', schema: 'public', table },
+         () => {
+           if (debounce) window.clearTimeout(debounce);
+           debounce = window.setTimeout(() => void refreshAllRef.current(), 600);
+         },
+       );
+     }
+     channel.subscribe();
+   } catch {
+     channel = null; // polling covers it
+   }
+   return () => {
+     if (debounce) window.clearTimeout(debounce);
+     if (channel && supabase) void supabase.removeChannel(channel);
+   };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [sbSession]);
+
  useEffect(() => {
    if (isSupabaseConfigured && !sbSession) return;
    let cancelled = false;
@@ -878,12 +951,56 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    (s) => s.status === 'active',
  ).length;
 
- // Approve adapter: existing handler first (tenant_stores flow intact),
+ // M5 server actions: POST /api/admin/orders (atomic RPCs when the
+ // migration has run). Returns null when the endpoint is unusable
+ // (no session / 503 env / network) so callers fall back to the
+ // existing client flows instead of faking a server result.
+ const callAdminOrdersApi = async (
+   action: 'approve' | 'reject' | 'archive' | 'delete',
+   orderCode: string,
+   extra: Record<string, unknown> = {},
+ ): Promise<{ ok: boolean; atomic?: boolean; messageAr?: string; warnings?: string[] } | null> => {
+   if (!sbSession?.access_token) return null;
+   try {
+     const res = await fetch('/api/admin/orders', {
+       method: 'POST',
+       cache: 'no-store',
+       headers: {
+         'Content-Type': 'application/json',
+         Authorization: `Bearer ${sbSession.access_token}`,
+       },
+       body: JSON.stringify({ action, orderCode, ...extra }),
+     });
+     const data = (await res.json().catch(() => null)) as {
+       ok?: boolean;
+       atomic?: boolean;
+       messageAr?: string;
+       warnings?: string[];
+     } | null;
+     if (!data || res.status === 503) return null;
+     return {
+       ok: data.ok === true,
+       atomic: data.atomic,
+       messageAr: data.messageAr,
+       warnings: data.warnings,
+     };
+   } catch {
+     return null;
+   }
+ };
+
+ // Approve adapter: server status flip first (atomic when migrated),
+ // then the existing handler (tenant_stores stamping flow intact),
  // then CRM-derived note + audit + silent background sync.
  const handleApproveAdminOrder = async (adminOrder: AdminOrder) => {
    const raw = rawOrderFor(adminOrder);
    if (!raw) {
      showError(`الطلب ${adminOrder.orderCode} مش موجود في بيانات الطلبات الحالية — حدّث الصفحة وحاول تاني.`);
+     return;
+   }
+   const apiResult = await callAdminOrdersApi('approve', adminOrder.orderCode);
+   if (apiResult && !apiResult.ok) {
+     showError(apiResult.messageAr || `اعتماد طلب ${adminOrder.orderCode} فشل على السيرفر — حاول تاني.`);
      return;
    }
    await handleApproveAndDeploy(raw);
@@ -927,6 +1044,23 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      return;
    }
    playClick();
+   const apiResult = await callAdminOrdersApi('reject', adminOrder.orderCode, { reason });
+   if (apiResult?.ok) {
+     setOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
+     setAdminOrders((prev) =>
+       prev.map((o) => (o.orderCode === adminOrder.orderCode ? { ...o, status: 'rejected' as const } : o)),
+     );
+     void logAdminAction(
+       'ORDER_REJECTED',
+       'order',
+       `تم رفض طلب ${adminOrder.orderCode}${reason ? ` — ${reason}` : ''}`,
+       { orderCode: adminOrder.orderCode, reason: reason || null, atomic: apiResult.atomic ?? false },
+       adminOrder.orderCode,
+     );
+     showSuccess(apiResult.messageAr || `تم رفض طلب ${adminOrder.orderCode}.`);
+     void refreshAllRef.current();
+     return;
+   }
    if (isSupabaseConfigured && sbSession) {
      const saved = await updateWebsiteOrderStatus(raw, 'cancelled');
      if (!saved) {
@@ -1040,9 +1174,116 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    );
  };
 
+ // Archive (E2E cleanup / hide from customer): server action flips
+ // website+admin+tenant to archived / is_live=false; the order stays
+ // visible here under «مؤرشف» for audit. Local fallback marks the
+ // raw order cancelled + suspends the local store copy.
+ const handleArchiveAdminOrder = async (adminOrder: AdminOrder) => {
+   playClick();
+   if (
+     !confirm(
+       `أرشفة طلب ${adminOrder.orderCode} ومتجر ${adminOrder.storeSlug ?? ''}؟ هيختفي من قوائم العميل والتتبع، والبيانات هتفضل موجودة للأرشيف.`,
+     )
+   ) {
+     return;
+   }
+   const apiResult = await callAdminOrdersApi('archive', adminOrder.orderCode);
+   if (apiResult?.ok) {
+     const raw = rawOrderFor(adminOrder);
+     if (raw) {
+       setOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
+     }
+     setAdminOrders((prev) =>
+       prev.map((o) => (o.orderCode === adminOrder.orderCode ? { ...o, status: 'archived' as const } : o)),
+     );
+     if (adminOrder.storeSlug && tenantStores[adminOrder.storeSlug]) {
+       const updated = { ...tenantStores };
+       delete updated[adminOrder.storeSlug];
+       setTenantStores(updated);
+     }
+     void logAdminAction(
+       'ORDER_ARCHIVED',
+       'order',
+       `تمت أرشفة طلب ${adminOrder.orderCode}`,
+       { orderCode: adminOrder.orderCode, storeSlug: adminOrder.storeSlug, atomic: apiResult.atomic ?? false },
+       adminOrder.orderCode,
+     );
+     showSuccess(apiResult.messageAr || `تمت أرشفة طلب ${adminOrder.orderCode}.`);
+     void refreshAllRef.current();
+     return;
+   }
+   showError(
+     apiResult?.messageAr ||
+       'الأرشفة محتاجة اتصال السيرفر (تسجيل دخول الأدمن + إعدادات Supabase) — الطلب ما اتأرشفش.',
+   );
+ };
+
+ // Delete (hard, E2E cleanup): server action removes tenant_orders
+ // + tenant_stores + admin_orders + website_orders and frees the
+ // slug/code. confirmCode guard server-side; confirm dialog here.
+ // Falls back to the legacy local/website delete when the endpoint
+ // is unusable, and says so.
  const handleDeleteAdminOrder = (adminOrder: AdminOrder) => {
-   const raw = rawOrderFor(adminOrder);
-   if (raw) void handleDeleteOrder(raw.id);
+   playClick();
+   if (
+     !confirm(
+       `حذف طلب ${adminOrder.orderCode} ومتجر ${adminOrder.storeSlug ?? ''} نهائياً من السحابة؟ الرابط ورقم الطلب هيتحرروا ومش هيبقى في رجوع. للأرشفة الآمنة استخدم زر الأرشفة.`,
+     )
+   ) {
+     return;
+   }
+   void (async () => {
+     const apiResult = await callAdminOrdersApi('delete', adminOrder.orderCode, {
+       confirmCode: adminOrder.orderCode,
+     });
+     if (apiResult?.ok) {
+       setOrders(orders.filter((o) => o.id !== adminOrder.orderCode));
+       setAdminOrders((prev) => prev.filter((o) => o.orderCode !== adminOrder.orderCode));
+       if (adminOrder.storeSlug && tenantStores[adminOrder.storeSlug]) {
+         const updated = { ...tenantStores };
+         delete updated[adminOrder.storeSlug];
+         setTenantStores(updated);
+       }
+       // Local device copies too, so the test order cannot resurrect
+       // from localStorage merges on this browser.
+       try {
+         const localOrders = JSON.parse(
+           localStorage.getItem('sketch_order_client_requests') || '[]',
+         ) as { id?: string }[];
+         localStorage.setItem(
+           'sketch_order_client_requests',
+           JSON.stringify(localOrders.filter((o) => o.id !== adminOrder.orderCode)),
+         );
+         if (adminOrder.storeSlug) {
+           const localStores = JSON.parse(
+             localStorage.getItem('sketch_tenant_stores') || '{}',
+           ) as Record<string, unknown>;
+           delete localStores[adminOrder.storeSlug];
+           localStorage.setItem('sketch_tenant_stores', JSON.stringify(localStores));
+         }
+       } catch {
+         // Storage unavailable: cloud delete already landed.
+       }
+       void logAdminAction(
+         'ORDER_DELETED',
+         'order',
+         `تم حذف طلب ${adminOrder.orderCode} نهائياً`,
+         { orderCode: adminOrder.orderCode, storeSlug: adminOrder.storeSlug, atomic: apiResult.atomic ?? false },
+         adminOrder.orderCode,
+       );
+       showSuccess(apiResult.messageAr || `تم حذف طلب ${adminOrder.orderCode} نهائياً.`);
+       void refreshAllRef.current();
+       return;
+     }
+     if (apiResult && !apiResult.ok) {
+       showError(apiResult.messageAr || `حذف طلب ${adminOrder.orderCode} فشل على السيرفر.`);
+       return;
+     }
+     // Endpoint unusable: legacy delete path (website_orders + local).
+     const raw = rawOrderFor(adminOrder);
+     if (raw) void handleDeleteOrder(raw.id);
+     else showError('الحذف السحابي مش متاح دلوقتي والطلب مش موجود محلياً — جرّب بعد تسجيل دخول الأدمن.');
+   })();
  };
 
  const handleCommandJump = (sectionId: AdminSectionId, query?: string) => {
@@ -1138,6 +1379,14 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        onSaveNotes={(adminOrder, notes) => handleSaveOrderNotes(adminOrder, notes)}
        onResendEmail={handleResendOrderEmail}
        onDelete={handleDeleteAdminOrder}
+       onArchive={handleArchiveAdminOrder}
+       cloudStatus={{
+         source: ordersSource,
+         errorAr: ordersSourceError,
+         lastRefreshAt: ordersLastRefreshAt,
+         refreshing: ordersRefreshing,
+         onRefresh: () => void refreshAllOrders(),
+       }}
        onOpenStore={(slug) => {
          playClick();
          onOpenStoreLive(slug);

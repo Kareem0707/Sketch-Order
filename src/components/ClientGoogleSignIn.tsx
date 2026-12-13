@@ -10,6 +10,12 @@ import {
   isGoogleSdkReady,
 } from '../services/googleAuthService';
 import { supabase } from '../lib/supabase';
+import {
+  clearUserCache,
+  hydrateUserState,
+  queueSaveProfile,
+  rememberGoogleCredential,
+} from '../lib/userSync';
 import { playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
 
@@ -54,6 +60,10 @@ export const signOutClientGoogleAccount = (): void => {
     void supabase.auth.signOut().catch(() => {});
   }
   clearStoredGoogleProfile();
+  // M4: sign-out clears every user cache/state key (synced stores/
+  // orders, favorites, studio draft, session credential). Cloud
+  // state restores on next sign-in.
+  clearUserCache();
   try {
     localStorage.removeItem('sketch_client_email');
   } catch {}
@@ -100,13 +110,22 @@ export const ClientGoogleSignIn: React.FC<{
   const buttonRef = useRef<HTMLDivElement>(null);
   const initTriedRef = useRef(false);
 
-  const handleSignedIn = (p: GoogleUserProfile) => {
+  const handleSignedIn = (p: GoogleUserProfile, credential?: string) => {
     try {
       localStorage.setItem('sketch_client_email', p.email);
     } catch {}
     setProfile(p);
     window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: p }));
     onAuthChange?.(p);
+    // M4: hydrate مواقعي/favorites/studio/dashboard from cloud and
+    // save the fresh profile. Fire-and-forget — local UI already set.
+    if (credential) rememberGoogleCredential(credential);
+    void hydrateUserState(true);
+    queueSaveProfile({
+      name: p.name,
+      email: p.email,
+      ...(p.picture ? { picture: p.picture } : {}),
+    });
   };
 
   const handleSignOut = () => {

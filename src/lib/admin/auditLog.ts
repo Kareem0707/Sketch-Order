@@ -278,6 +278,7 @@ export const AUDIT_ACTION_LABELS_AR: Record<string, string> = {
   CLOUD_SYNC_COMPLETED: 'مزامنة سحابية',
   'sync.run': 'مزامنة سحابية',
   SETTINGS_UPDATED: 'تحديث الإعدادات',
+  SETTINGS_TEST_EMAIL: 'إرسال إيميل تجريبي',
   PASSWORD_CHANGED: 'تغيير كلمة السر',
   ADMIN_LOGIN: 'تسجيل دخول أدمن',
 };

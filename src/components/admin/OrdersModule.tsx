@@ -4,7 +4,10 @@
 // so the approve -> tenant_stores flow is byte-equivalent to before.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   Check,
+  Cloud,
+  CloudOff,
   ExternalLink,
   KeyRound,
   Mail,
@@ -13,6 +16,7 @@ import {
   MessageCircle,
   NotebookPen,
   ReceiptText,
+  RefreshCw,
   Search,
   ShoppingBag,
   Trash2,
@@ -55,6 +59,16 @@ export interface OrdersModuleProps {
   onSaveNotes: (order: AdminOrder, notes: string) => Promise<void> | void;
   onResendEmail: (order: AdminOrder) => Promise<void> | void;
   onDelete: (order: AdminOrder) => void;
+  /** Archive (E2E cleanup / hide from customer lists, rows kept). */
+  onArchive: (order: AdminOrder) => Promise<void> | void;
+  /** M5 cloud indicator: where orders came from + manual refresh. */
+  cloudStatus: {
+    source: 'cloud' | 'local' | 'cloud+local' | 'empty';
+    errorAr?: string;
+    lastRefreshAt: string | null;
+    refreshing: boolean;
+    onRefresh: () => void;
+  };
   onOpenStore: (slug: string) => void;
   onOpenPortal: (slug: string) => void;
 }
@@ -66,6 +80,7 @@ const FILTERS: { id: FilterId; label: string }[] = [
   { id: 'pending', label: 'بانتظار المراجعة' },
   { id: 'approved', label: 'مفعّل' },
   { id: 'rejected', label: 'مرفوض' },
+  { id: 'archived', label: 'مؤرشف' },
 ];
 
 export const OrdersModule: React.FC<OrdersModuleProps> = ({
@@ -79,6 +94,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   onSaveNotes,
   onResendEmail,
   onDelete,
+  onArchive,
+  cloudStatus,
   onOpenStore,
   onOpenPortal,
 }) => {
@@ -208,6 +225,44 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
         <CustomQuotesModule />
       ) : (
         <>
+      {/* M5 cloud indicator + local-data banner */}
+      <div
+        data-cloud-status={cloudStatus.source}
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-black ${
+          cloudStatus.source === 'cloud'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : 'bg-amber-50 border-amber-300 text-amber-900'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          {cloudStatus.source === 'cloud' ? (
+            <Cloud className="w-4 h-4" strokeWidth={1.75} />
+          ) : (
+            <CloudOff className="w-4 h-4" strokeWidth={1.75} />
+          )}
+          {cloudStatus.source === 'cloud'
+            ? 'الطلبات من السحابة — بتتحدث تلقائياً (realtime + كل ١٥ ثانية)'
+            : cloudStatus.source === 'cloud+local'
+              ? 'في طلبات محلية على الجهاز ده مش في السحابة لسه — المعروض دمج من الاتنين'
+              : cloudStatus.source === 'local'
+                ? 'بيانات محلية بس — السحابة مش متاحة دلوقتي، الطلبات المعروضة من تخزين الجهاز'
+                : 'لسه مفيش طلبات — السحابة متوصلة وبتنتظر أول طلب'}
+          {cloudStatus.lastRefreshAt ? (
+            <span className="opacity-70">آخر تحديث: {cloudStatus.lastRefreshAt}</span>
+          ) : null}
+          {cloudStatus.errorAr ? <span className="opacity-80">{cloudStatus.errorAr}</span> : null}
+        </span>
+        <button
+          type="button"
+          onClick={cloudStatus.onRefresh}
+          disabled={cloudStatus.refreshing}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-current disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${cloudStatus.refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
+          تحديث الآن
+        </button>
+      </div>
+
       {/* Filters + search */}
       <div className={`${cardPrimary} p-3 sm:p-4 flex flex-col md:flex-row md:items-center gap-3`}>
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
@@ -561,6 +616,18 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                       ملاحظات
                     </button>
                   </div>
+                  {order.status !== 'archived' ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runBusy(order.orderCode, () => onArchive(order))}
+                      aria-label={`أرشفة طلب ${order.orderCode}`}
+                      title="أرشفة الطلب والمتجر (يختفي من قوائم العميل)"
+                      className="mt-2.5 w-9 h-9 rounded-xl flex items-center justify-center text-[#5A5E68] hover:bg-[#FAF9F6] border border-transparent hover:border-[#E6E3DC] transition-colors disabled:opacity-50"
+                    >
+                      <Archive className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => onDelete(order)}
