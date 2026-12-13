@@ -9,7 +9,8 @@ import { supabase } from './supabase';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userSync';
 
-export const MASCOT_SRC = '/brand/sketch-order-mascot-seal.png';
+export const MASCOT_SRC = '/brand/support-mascot.png';
+export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
 export const MAX_ATTACHMENTS = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const ATTACHMENT_ACCEPT =

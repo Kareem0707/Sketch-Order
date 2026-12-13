@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import {
+  MASCOT_FALLBACK_SRC,
   MASCOT_SRC,
   fetchSupportThread,
   getStoredConversationId,
@@ -51,14 +52,24 @@ const timeLabel = (iso: string): string => {
   return d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 };
 
-const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => (
-  <span
-    className="relative block shrink-0 rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
-    style={{ width: size, height: size }}
-  >
-    <img src={MASCOT_SRC} alt="" className="block w-full h-full object-cover" />
-  </span>
-);
+const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
+  const [src, setSrc] = useState(MASCOT_SRC);
+  return (
+    <span
+      className="relative block shrink-0 rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
+      style={{ width: size, height: size }}
+    >
+      <img
+        src={src}
+        alt=""
+        onError={() => {
+          if (src !== MASCOT_FALLBACK_SRC) setSrc(MASCOT_FALLBACK_SRC);
+        }}
+        className="block w-full h-full object-contain p-[2px]"
+      />
+    </span>
+  );
+};
 
 export const SupportChatWidget: React.FC = () => {
   const [open, setOpen] = useState(false);
