@@ -56,7 +56,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   const [src, setSrc] = useState(MASCOT_SRC);
   return (
     <span
-      className="relative block shrink-0 rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
+      className="relative flex shrink-0 items-center justify-center rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
       style={{ width: size, height: size }}
     >
       <img
@@ -65,7 +65,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
         onError={() => {
           if (src !== MASCOT_FALLBACK_SRC) setSrc(MASCOT_FALLBACK_SRC);
         }}
-        className="block w-full h-full object-cover scale-[1.08] [object-position:50%_14%]"
+        className="block w-[74%] h-[74%] object-contain"
       />
     </span>
   );
