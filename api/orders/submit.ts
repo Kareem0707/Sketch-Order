@@ -117,6 +117,21 @@ interface OrderInput {
   isGoogleVerified: boolean;
 }
 
+/** Redacted PostgREST error code/message for logs + client detail. */
+function supabaseErrorDetail(result: { status: number; data: unknown }): {
+  code: string;
+  message: string;
+} {
+  const d =
+    result.data && typeof result.data === 'object'
+      ? (result.data as Record<string, unknown>)
+      : {};
+  return {
+    code: str(d.code, 40) || (result.status === 0 ? 'network_timeout' : `http_${result.status}`),
+    message: str(d.message ?? d.details ?? d.hint, 300),
+  };
+}
+
 function mintOrderCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = new Uint8Array(6);
@@ -479,33 +494,54 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       status: 'pending_review',
       store_config: order.storeConfig,
     };
-    let insert = await supabaseRest(cfg, 'website_orders', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify(websiteRow),
-    });
-    if (!insert.ok && insert.status === 400) {
-      // Pre-migration DB (promo/store_config columns absent): retry
-      // without the optional columns, same as the client flow.
+    const insertRow = (row: Record<string, unknown>) =>
+      supabaseRest(
+        cfg,
+        'website_orders',
+        { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) },
+        20000,
+      );
+    let insert = await insertRow(websiteRow);
+    if (!insert.ok && (insert.status === 400 || insert.status === 413 || insert.status === 0)) {
+      // Pre-migration DB (promo/store_config columns absent) or an
+      // oversized store_config timing out: retry without the
+      // optional columns, same as the client flow. A check-
+      // constraint failure (e.g. payment_method) will fail again
+      // and surface below with its real code.
       const { store_config: _sc, promo_code: _pc, original_amount: _oa, discount_pct: _dp, ...core } =
         websiteRow;
-      insert = await supabaseRest(cfg, 'website_orders', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify(core),
-      });
-      if (insert.ok) warnings.push('الطلب اتحفظ من غير أعمدة البرومو/إعدادات الاستوديو (المايجريشن لسه ما اتطبقش).');
+      const retry = await insertRow(core);
+      if (retry.ok) {
+        insert = retry;
+        warnings.push('الطلب اتحفظ من غير أعمدة البرومو/إعدادات الاستوديو (المايجريشن لسه ما اتطبقش).');
+      } else {
+        insert = retry;
+      }
     }
     if (!insert.ok) {
+      const detail = supabaseErrorDetail(insert);
+      // Redacted: PostgREST code/message only, never keys or payload.
+      console.error(
+        `[orders/submit] website_orders insert failed order=${order.orderCode} http=${insert.status} code=${detail.code} message=${detail.message}`,
+      );
       const conflict = insert.status === 409;
+      const paymentConstraint =
+        detail.code === '23514' && /payment_method/.test(detail.message);
       res.status(conflict ? 409 : 502).json({
         ok: false,
         savedToCloud: false,
-        errorCode: conflict ? 'slug_taken' : 'save_failed',
+        errorCode: conflict
+          ? 'slug_taken'
+          : paymentConstraint
+            ? 'payment_method_constraint'
+            : 'save_failed',
         messageAr: conflict
           ? 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.'
-          : 'حفظ الطلب على السيرفر فشل — الطلب ما اتحفظش، حاول تاني.',
+          : paymentConstraint
+            ? 'قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب.'
+            : 'حفظ الطلب على السيرفر فشل — الطلب ما اتحفظش، حاول تاني.',
         orderCode: order.orderCode,
+        detail: { httpStatus: insert.status, dbCode: detail.code, dbMessage: detail.message },
       });
       return;
     }
@@ -628,7 +664,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       email: { notified: email.ok, provider: email.provider, deliveredTo: email.deliveredTo },
       warnings,
     });
-  } catch {
+  } catch (err) {
+    console.error(
+      `[orders/submit] unexpected failure order=${order.orderCode}: ${err instanceof Error ? err.message : 'unknown'}`,
+    );
     res.status(502).json({
       ok: false,
       savedToCloud: false,
