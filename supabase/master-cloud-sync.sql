@@ -721,6 +721,7 @@ create table if not exists public.support_conversations (
   customer_email text
     check (customer_email is null or customer_email = lower(btrim(customer_email))),
   customer_phone text,
+  customer_avatar_url text,
   google_sub text,
   identity_source text not null default 'guest'
     check (identity_source in ('guest', 'google')),
@@ -743,6 +744,12 @@ alter table public.support_conversations
   add column if not exists customer_email text;
 alter table public.support_conversations
   add column if not exists customer_phone text;
+alter table public.support_conversations
+  add column if not exists customer_avatar_url text;
+update public.support_conversations c set customer_avatar_url = u.avatar
+from public.user_profiles u
+where c.customer_avatar_url is null and u.avatar is not null
+  and lower(c.customer_email) = u.email;
 alter table public.support_conversations
   add column if not exists google_sub text;
 alter table public.support_conversations

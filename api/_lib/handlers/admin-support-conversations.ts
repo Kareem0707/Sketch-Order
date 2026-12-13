@@ -35,7 +35,7 @@ import {
 } from '../support.ts';
 
 const LIST_SELECT =
-  'id,visitor_id,customer_name,customer_email,customer_phone,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
+  'id,visitor_id,customer_name,customer_email,customer_phone,customer_avatar_url,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
 
 async function markRead(
   cfg: NonNullable<ReturnType<typeof supabaseServiceConfig>>,

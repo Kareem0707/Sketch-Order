@@ -146,6 +146,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         customer_name: customerName,
         customer_email: customerEmail || null,
         customer_phone: customerPhone || null,
+        customer_avatar_url: verified?.picture?.startsWith('https://') ? verified.picture : null,
         google_sub: verified?.sub || null,
         identity_source: verified ? 'google' : 'guest',
         status: 'open',
@@ -174,6 +175,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     if (customerPhone && customerPhone !== str(conversation.customer_phone, 40)) {
       patch.customer_phone = customerPhone;
+    }
+    if (verified?.picture?.startsWith('https://') && verified.picture !== str(conversation.customer_avatar_url, 500)) {
+      patch.customer_avatar_url = verified.picture;
     }
     if (verified && str(conversation.identity_source, 20) !== 'google') {
       patch.identity_source = 'google';

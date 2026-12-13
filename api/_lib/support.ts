@@ -231,7 +231,7 @@ export async function verifySupportAdmin(
 // Conversation lookup / ownership
 // ---------------------------------------------------------------------------
 const CONVERSATION_SELECT =
-  'id,visitor_id,customer_name,customer_email,customer_phone,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
+  'id,visitor_id,customer_name,customer_email,customer_phone,customer_avatar_url,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
 
 export async function fetchConversation(
   cfg: SupabaseConfig,
@@ -439,6 +439,7 @@ export function conversationView(row: Row): Record<string, unknown> {
     customerName: str(row.customer_name, 120) || null,
     customerEmail: str(row.customer_email, 200) || null,
     customerPhone: str(row.customer_phone, 40) || null,
+    customerAvatarUrl: str(row.customer_avatar_url, 500) || null,
     identitySource: str(row.identity_source, 20) || 'guest',
     status: normalizeStatus(row.status) ?? 'open',
     unreadForAdmin: typeof row.unread_for_admin === 'number' ? row.unread_for_admin : 0,

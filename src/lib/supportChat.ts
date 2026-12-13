@@ -49,6 +49,7 @@ export interface SupportConversationView {
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
+  customerAvatarUrl: string | null;
   identitySource: string;
   status: SupportStatus;
   unreadForAdmin: number;

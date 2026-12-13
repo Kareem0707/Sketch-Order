@@ -65,6 +65,19 @@ const fullWhen = (iso: string): string => {
   });
 };
 
+
+const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
+  const [broken, setBroken] = useState(false);
+  if (url && !broken) {
+    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="rounded-full object-cover shrink-0 border border-[#E6E3DC]" style={{ width: size, height: size }} />;
+  }
+  return (
+    <span className="rounded-full shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black border border-orange-200" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
+      {(name.trim()[0] ?? '؟').toUpperCase()}
+    </span>
+  );
+};
+
 export const SupportInboxModule: React.FC<{
   initialConversationId?: string;
   onUnreadChange?: (unreadTotal: number) => void;
@@ -313,6 +326,7 @@ export const SupportInboxModule: React.FC<{
                         }`}
                       >
                         <span className="flex items-center gap-2">
+                          <CustomerAvatar url={c.customerAvatarUrl} name={c.customerName || c.customerEmail || 'زائر'} size={36} />
                           <span className="min-w-0 flex-1 truncate text-[13px] font-black text-[#141517]">
                             {c.customerName || c.customerEmail || c.customerPhone || 'زائر'}
                           </span>
@@ -346,7 +360,7 @@ export const SupportInboxModule: React.FC<{
         >
           {!thread ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <img src={MASCOT_SRC} alt="" className="w-20 h-20 rounded-full border border-[#E6E3DC] object-contain p-[13%] bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
+              <img src={MASCOT_SRC} alt="" className="w-24 h-24 rounded-full border border-[#E6E3DC] object-contain p-2.5 bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
               <p className="font-black text-sm text-[#141517]">اختار محادثة من القائمة</p>
               <p className="text-xs font-bold text-[#5A5E68] leading-relaxed max-w-xs">
                 رسائل العملاء من زر الدعم بتتجمع هنا، والرد بيوصّل للعميل في نفس المحادثة على الموقع.
@@ -363,6 +377,7 @@ export const SupportInboxModule: React.FC<{
                   >
                     ← المحادثات
                   </button>
+                  <CustomerAvatar url={thread.customerAvatarUrl} name={thread.customerName || thread.customerEmail || 'زائر'} size={44} />
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => void openProfile(thread.id)} className="truncate font-black text-sm text-[#141517] hover:text-[#F97316] text-start" title="بروفايل العميل">
                       {thread.customerName || 'زائر'}
@@ -422,7 +437,7 @@ export const SupportInboxModule: React.FC<{
                         <img
                           src={MASCOT_SRC}
                           alt=""
-                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-contain p-[13%] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
+                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-contain p-[3px] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
                         />
                         <div className="max-w-[78%] rounded-2xl rounded-ee-md bg-[#141517] text-white px-3 py-2.5 shadow-sm">
                           {m.body ? (
