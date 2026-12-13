@@ -211,6 +211,11 @@ function discover(root: HTMLElement): void {
   root
     .querySelectorAll('[data-demo-category]')
     .forEach((el) => ((el as HTMLElement).dataset.fxCat = ''));
+  // Studio preview + live store category bars (Module 2 fix): without
+  // this, category switches there never replayed the stagger cascade.
+  root
+    .querySelectorAll('.store-categories button, [data-studio-categories] button')
+    .forEach((el) => ((el as HTMLElement).dataset.fxCat = ''));
 
   // Cart badges without an explicit annotation (tenant/Studio mobile
   // headers): a small numeric pill inside the header chrome.
@@ -246,7 +251,7 @@ function discover(root: HTMLElement): void {
 }
 
 function findScroller(root: HTMLElement): HTMLElement | Window {
-  let node: HTMLElement | null = root.parentElement;
+  let node: HTMLElement | null = root;
   while (node && node !== document.body) {
     const { overflowY } = getComputedStyle(node);
     if (/(auto|scroll)/.test(overflowY) && node.scrollHeight > node.clientHeight + 4) {
@@ -291,24 +296,87 @@ export function useMotionEffects(
     discover(root);
 
     // ---- Entrances: reveal / stagger / blur-focus / headline ----------
+    // Module 2 fix (2026-12-13, Codebase Studio void): the old engine
+    // gated every entrance on a viewport-root IntersectionObserver at
+    // threshold 0.08 with a -4% rootMargin, re-armed .fx-pre on EVERY
+    // MutationObserver rescan, and stripped classes on shared 2.5s/4.5s
+    // timers — so a strip from an earlier arm could remove .fx-in from a
+    // fresh arm, the next rescan re-hid the cards, and inside the Studio
+    // phone-frame / modal nested scroller the observer (ratio vs. a tall
+    // section, clipped by the frame) might never fire again. Products
+    // sat invisible under «منتجات المتجر».
+    // New contract:
+    //  - Stagger delay is capped: index % 6, 42ms steps (max 210ms),
+    //    0.28s duration in CSS — whole cascade < 0.49s.
+    //  - Inside a nested scroll container (Studio frame, modal body)
+    //    cards animate immediately on render / category change / toggle
+    //    replay — never IO-gated. On a window-scrolled surface (live
+    //    store, demo page) they release via IO rooted at the actual
+    //    scroll container, amount 'some' (threshold [0, 0.05]).
+    //  - Reveal / blur-focus sections use the same root + amount rule.
+    //  - Hard failsafe: 550ms after arming, any target intersecting the
+    //    scroller viewport that has not transitioned is forced visible
+    //    (.fx-force: opacity 1, transform none, no transition).
+    //  - Once an entrance completes the classes come off per element and
+    //    it is marked done; rescans never re-hide a done element (only an
+    //    explicit replay — category switch, جرّب/عرض, effect toggle —
+    //    re-arms it), so the stagger delay can't leak into hover either.
+    const scroller = findScroller(root);
+    const nestedScroller = scroller !== window ? (scroller as HTMLElement) : null;
+    const pending = new Set<HTMLElement>();
+    const entering = new Set<HTMLElement>();
+    const stripTimers = new WeakMap<HTMLElement, number>();
+
+    const intersectsViewport = (el: HTMLElement): boolean => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return false;
+      const box = nestedScroller
+        ? nestedScroller.getBoundingClientRect()
+        : { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+      return r.bottom > box.top && r.top < box.bottom && r.right > box.left && r.left < box.right;
+    };
+
+    const markIn = (el: HTMLElement, force = false) => {
+      pending.delete(el);
+      entering.add(el);
+      io?.unobserve(el);
+      if (force) el.classList.add('fx-force');
+      el.classList.add('fx-in');
+      const prev = stripTimers.get(el);
+      if (prev) window.clearTimeout(prev);
+      const isCard = el.dataset.fxCard !== undefined;
+      const timer = window.setTimeout(
+        () => {
+          entering.delete(el);
+          el.classList.remove('fx-pre', 'fx-in', 'fx-force');
+          el.dataset.fxDone = '';
+        },
+        force ? 120 : isCard ? 560 : 980,
+      );
+      stripTimers.set(el, timer);
+      timers.push(timer);
+    };
+
     const io =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
             (entries) => {
               for (const entry of entries) {
-                if (entry.isIntersecting) {
-                  entry.target.classList.add('fx-in');
-                  io?.unobserve(entry.target);
-                }
+                if (entry.isIntersecting) markIn(entry.target as HTMLElement);
               }
             },
-            { threshold: 0.08, rootMargin: '0px 0px -4% 0px' },
+            // Root = the real scroll container (Studio frame / modal),
+            // amount 'some': any intersection releases, 0.05 is the
+            // reporting threshold — never 0.5, never a shrunk rootMargin.
+            { root: nestedScroller, threshold: [0, 0.05], rootMargin: '0px' },
           )
         : null;
 
-    const armEntrances = (replay = false) => {
-      const targets: HTMLElement[] = [];
-      if (has('scroll-reveal-fade') || has('section-blur-focus')) {
+    let lastArmAt = 0;
+    const armEntrances = (replay = false, cardsOnly = false) => {
+      lastArmAt = performance.now();
+      const targets: Array<{ el: HTMLElement; card: boolean }> = [];
+      if (!cardsOnly && (has('scroll-reveal-fade') || has('section-blur-focus'))) {
         root
           .querySelectorAll(
             '.store-hero, [data-fx-hero], [data-smart-hero], .store-products, [data-mini-products], [data-fx-section]',
@@ -316,54 +384,101 @@ export function useMotionEffects(
           .forEach((el) => {
             // .reveal sections belong to reveal.ts — never double-animate.
             if (!(el as HTMLElement).classList.contains('reveal')) {
-              targets.push(el as HTMLElement);
+              targets.push({ el: el as HTMLElement, card: false });
             }
           });
       }
       if (has('stagger-product-grid')) {
         const cards = [...root.querySelectorAll('[data-fx-card]')] as HTMLElement[];
         cards.forEach((card, i) => {
-          card.style.setProperty('--fx-i', String(Math.min(i, 14)));
-          targets.push(card);
+          // Capped cascade: 6-step cycle, max delay 5 * 42ms = 210ms.
+          card.style.setProperty('--fx-i', String(Math.min(i % 6, 5)));
+          targets.push({ el: card, card: true });
         });
       }
-      if (has('masked-headline-reveal')) {
+      if (!cardsOnly && has('masked-headline-reveal')) {
         root
           .querySelectorAll('[data-fx-headline]')
-          .forEach((el) => targets.push(el as HTMLElement));
+          .forEach((el) => targets.push({ el: el as HTMLElement, card: false }));
       }
-      for (const el of targets) {
-        if (replay) el.classList.remove('fx-in');
-        if (!el.classList.contains('fx-pre')) el.classList.add('fx-pre');
-        if (io) io.observe(el);
-        else el.classList.add('fx-in');
+
+      const armed: HTMLElement[] = [];
+      for (const { el, card } of targets) {
+        if (replay && (pending.has(el) || entering.has(el))) {
+          // Already entering (e.g. the MutationObserver rescan armed the
+          // fresh category grid before this replay fired) — restarting
+          // would double the cascade. Release if in view, else leave it
+          // to the observer.
+          if (intersectsViewport(el)) markIn(el);
+          continue;
+        }
+        if (replay) {
+          const prev = stripTimers.get(el);
+          if (prev) window.clearTimeout(prev);
+          delete el.dataset.fxDone;
+          el.classList.remove('fx-in', 'fx-force');
+        } else if (el.dataset.fxDone !== undefined || pending.has(el)) {
+          continue; // already entered (or entering) — never re-hide
+        }
+        el.classList.add('fx-pre');
+        pending.add(el);
+        armed.push(el);
+        // Nested scroller: cards animate immediately on render; sections
+        // release as soon as any part intersects the container. Window
+        // scroller: IO (root = viewport) releases on scroll into view,
+        // with the in-view check below covering above-the-fold.
+        if (card && nestedScroller) {
+          // Force a style flush so the from-state registers, then release
+          // in the same task — the transition runs from the flushed
+          // from-state, keeping click-to-visible inside the 0.45s budget
+          // (16ms replay delay + 210ms max stagger + 280ms duration).
+          void el.offsetWidth;
+          markIn(el);
+        } else if (io) {
+          io.observe(el);
+        } else {
+          requestAnimationFrame(() => markIn(el));
+        }
       }
-      // In-view at arm time (hero on load, esp. inside the demo phone
-      // frame / preview scroll container): release next frame so the
-      // entrance still animates but content never sits invisible
-      // waiting on the IO rootMargin/threshold or the safety timer.
+      if (armed.length === 0) return;
+      // In-view at arm time (hero on load, products already showing in
+      // the frame): release next frame instead of waiting on the IO.
       requestAnimationFrame(() => {
-        for (const el of targets) {
-          const r = el.getBoundingClientRect();
-          if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) {
-            el.classList.add('fx-in');
-            io?.unobserve(el);
-          }
+        for (const el of armed) {
+          if (pending.has(el) && intersectsViewport(el)) markIn(el);
         }
       });
-      // Safety net: nothing may stay hidden (mirrors reveal.ts), then the
-      // entrance classes come off entirely so the stagger transition-delay
-      // can never leak into hover transitions (card lift / press).
-      later(() => targets.forEach((el) => el.classList.add('fx-in')), 2500);
-      later(
-        () => targets.forEach((el) => el.classList.remove('fx-pre', 'fx-in')),
-        4500,
-      );
+      // Hard failsafe: anything intersecting the scroller viewport that
+      // still has not transitioned after 550ms is forced visible.
+      later(() => {
+        for (const el of armed) {
+          if (pending.has(el) && intersectsViewport(el)) markIn(el, true);
+        }
+      }, 550);
     };
     armEntrances();
-    // Two frames later the just-armed .fx-pre state has painted; releasing
-    // in-view targets through the IO is instant, below-fold ones wait.
     cleanups.push(() => io?.disconnect());
+
+    // Scroll check (belt-and-braces next to the IO): a tall section
+    // entering a nested frame releases on any intersection, even if the
+    // observer ratio has not crossed 0.05 yet.
+    if (has('scroll-reveal-fade') || has('section-blur-focus') || has('stagger-product-grid') || has('masked-headline-reveal')) {
+      let pendingRaf = 0;
+      const onPendingScroll = () => {
+        if (pendingRaf || pending.size === 0) return;
+        pendingRaf = requestAnimationFrame(() => {
+          pendingRaf = 0;
+          for (const el of [...pending]) {
+            if (intersectsViewport(el)) markIn(el);
+          }
+        });
+      };
+      scroller.addEventListener('scroll', onPendingScroll, { passive: true });
+      cleanups.push(() => {
+        scroller.removeEventListener('scroll', onPendingScroll);
+        if (pendingRaf) cancelAnimationFrame(pendingRaf);
+      });
+    }
 
     // ---- Skeleton shimmer: blur-up images as they load -----------------
     if (has('skeleton-shimmer-load')) {
@@ -389,7 +504,6 @@ export function useMotionEffects(
     }
 
     // ---- Scroll: progress / glass / parallax (passive + rAF) ----------
-    const scroller = findScroller(root);
     const scrollTop = () =>
       scroller === window ? window.scrollY : (scroller as HTMLElement).scrollTop;
     const scrollMax = () =>
@@ -544,16 +658,27 @@ export function useMotionEffects(
       if (has('cart-badge-bounce') && target.closest?.('[data-fx-add]')) {
         later(popBadges, 180);
       }
-      if (has('smooth-category-morph') && target.closest?.('[data-fx-cat]')) {
+      if (
+        (has('smooth-category-morph') || has('stagger-product-grid')) &&
+        target.closest?.('[data-fx-cat]')
+      ) {
         // Let the renderer swap the grid, then replay the stagger cascade
         // on the fresh cards (the pill itself morphs via CSS transition).
+        // 16ms (let React commit the grid swap) + synchronous release +
+        // 210ms max stagger delay + 280ms duration ≈ 0.51s worst card,
+        // first cards visible almost immediately.
         later(() => {
           discover(root);
-          armEntrances(true);
-        }, 60);
+          armEntrances(true, true);
+        }, 16);
       }
     };
-    if (has('add-to-cart-spark') || has('smooth-category-morph') || has('cart-badge-bounce')) {
+    if (
+      has('add-to-cart-spark') ||
+      has('smooth-category-morph') ||
+      has('stagger-product-grid') ||
+      has('cart-badge-bounce')
+    ) {
       root.addEventListener('click', onClick, { passive: true });
       cleanups.push(() => root.removeEventListener('click', onClick));
     }
@@ -586,9 +711,14 @@ export function useMotionEffects(
     const onTry = (e: Event) => {
       const id = (e as CustomEvent<{ id?: MotionEffectId }>).detail?.id;
       if (!id || !has(id)) return;
-      if (
+      // The Studio toggle both re-runs this effect (arm) and fires
+      // sketch-fx-try 90ms later — replaying again would restart the
+      // cascade mid-flight and double its visible duration.
+      if (performance.now() - lastArmAt < 700) return;
+      if (id === 'stagger-product-grid') {
+        armEntrances(true, true);
+      } else if (
         id === 'scroll-reveal-fade' ||
-        id === 'stagger-product-grid' ||
         id === 'section-blur-focus' ||
         id === 'masked-headline-reveal'
       ) {
@@ -639,9 +769,12 @@ export function useMotionEffects(
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
       cleanups.forEach((fn) => fn());
-      root
-        .querySelectorAll('.fx-pre')
-        .forEach((el) => el.classList.remove('fx-pre', 'fx-in'));
+      pending.clear();
+      entering.clear();
+      root.querySelectorAll('.fx-pre, [data-fx-done]').forEach((el) => {
+        el.classList.remove('fx-pre', 'fx-in', 'fx-force');
+        delete (el as HTMLElement).dataset.fxDone;
+      });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, opts?.mountKey]);

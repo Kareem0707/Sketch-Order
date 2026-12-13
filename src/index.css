@@ -1516,17 +1516,19 @@ html.dark .marketplace-liquid-glass {
    Do not edit rules above this banner from this batch.
    ===================================================================== */
 
-/* Pro plan price (2,400): molten-orange gradient text with a sheen
-   sweep. The gradient rests off-canvas (120% / -120%) so the price
-   reads solid orange most of the cycle and flashes once. */
+/* Pro plan price (2,400): warm-gold shimmer gradient text. The peak
+   is #FDE68A (never #FFFFFF — a white peak washed the digit out
+   against the white card, Screenshot__1475). The gradient rests
+   off-canvas (120% / -120%) so the price reads solid orange most
+   of the cycle and flashes once. */
 .pro-price-shimmer {
-  background-image: linear-gradient(110deg, #C2410C 0%, #F97316 32%, #FDE68A 48%, #FFFFFF 50%, #FDE68A 52%, #F97316 68%, #C2410C 100%);
-  background-size: 240% 100%;
+  background-image: linear-gradient(110deg, #C2410C 0%, #EA580C 34%, #F59E0B 46%, #FDE68A 50%, #F59E0B 54%, #EA580C 66%, #C2410C 100%);
+  background-size: 230% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  animation: proPriceSheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: proPriceSheen 3.4s ease-in-out infinite;
   filter: drop-shadow(0 2px 10px rgba(249, 115, 22, 0.24));
 }
 
@@ -1535,21 +1537,25 @@ html.dark .marketplace-liquid-glass {
   85%, 100% { background-position: -120% 0; }
 }
 
-/* الأكثر طلباً واختياراً badge: subtle rim sheen sweep across the
-   badge face. The badge element needs position:relative +
-   overflow:hidden (set in PricingPackages); this pseudo-element is
-   the moving light band, clipped by the badge's own radius. */
+/* Pricing badge pill (الأكثر طلباً واختياراً / واجهة خاصة بالكامل):
+   specular sheen sweep across the pill face, clipped inside the
+   pill by its overflow:hidden + rounded-full (set in
+   PricingPackages, where the pill is relative inside an absolute
+   centered wrapper). Do NOT add position here: this rule is
+   unlayered, so it would override Tailwind's layered position
+   utilities — that is exactly what turned the old badge into a
+   full-width in-flow black strip (Screenshot__1475). */
 .pro-badge-sheen {
-  position: relative;
   overflow: hidden;
+  isolation: isolate;
 }
 .pro-badge-sheen::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
   transform: translateX(-130%);
-  animation: proBadgeSheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: proBadgeSheen 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
 
@@ -1848,21 +1854,29 @@ html.dark .marketplace-liquid-glass {
    Shared .fx-pre/.fx-in entrance states; each effect shapes its own
    from-state. Transition lives on .fx-pre so removing the classes after
    the entrance (engine cleanup) leaves hover transitions untouched. */
-[data-fx-root][data-fx~='scroll-reveal-fade'] .fx-pre:not([data-fx-card]):not([data-fx-headline]),
-[data-fx-root][data-fx~='stagger-product-grid'] [data-fx-card].fx-pre {
+[data-fx-root][data-fx~='scroll-reveal-fade'] .fx-pre:not([data-fx-card]):not([data-fx-headline]) {
   opacity: 0;
   translate: 0 20px;
   transition:
     opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
     translate 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Stagger (Module 2 fix 2026-12-13): --fx-i is capped in JS at
+   min(index % 6, 5), so delay tops out at 210ms; 0.28s duration keeps
+   the whole cascade under 0.49s and no card can sit invisible. */
 [data-fx-root][data-fx~='stagger-product-grid'] [data-fx-card].fx-pre {
-  translate: 0 14px;
-  transition-delay: calc(var(--fx-i, 0) * 55ms);
+  opacity: 0;
+  translate: 0 12px;
+  scale: 0.985;
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--fx-i, 0) * 42ms);
 }
 [data-fx-root][data-fx~='section-blur-focus'] .fx-pre:not([data-fx-card]):not([data-fx-headline]) {
   filter: blur(10px);
-  scale: 0.97;
+  scale: 0.94;
   transition:
     filter 0.8s cubic-bezier(0.22, 1, 0.36, 1),
     scale 0.8s cubic-bezier(0.22, 1, 0.36, 1),
@@ -1886,6 +1900,24 @@ html.dark .marketplace-liquid-glass {
   scale: 1;
   filter: blur(0);
   clip-path: inset(0 0 0 0);
+}
+/* Hard failsafe (engine, 550ms): intersecting but never transitioned —
+   force fully visible with no transition, whatever the from-state was. */
+[data-fx-root][data-fx] .fx-pre.fx-force.fx-force {
+  opacity: 1;
+  translate: none;
+  scale: none;
+  filter: none;
+  clip-path: none;
+  transition: none;
+}
+/* From-state applies INSTANTLY (Module 2 fix): the transition lives on
+   .fx-pre, so without this a replay on already-visible cards fades them
+   OUT over 0.28s and the next-frame .fx-in reverses it before any dip —
+   the cascade is never seen. Suppressing the transition until .fx-in
+   lands makes .fx-pre the true from-state and .fx-in the animated leg. */
+[data-fx-root][data-fx] .fx-pre.fx-pre.fx-pre:not(.fx-in) {
+  transition: none;
 }
 
 /* --- 3 image-hover-zoom (neutralises the mini card's built-in

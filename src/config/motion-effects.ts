@@ -61,6 +61,13 @@ export interface MotionEffectDef {
   nameAr: string;
   /** Arabic one-line description (UI reads motion.fx.<id>.desc). */
   descAr: string;
+  /**
+   * Optional future demo clip (mp4/webm) for the Studio EffectDemoPlayer.
+   * When set, the player streams it (muted, looping) instead of the
+   * built-in live motion reel. Undefined for all effects today — the
+   * 3.2s choreographed reel in EffectDemoPlayer.tsx is the demo.
+   */
+  demoVideoUrl?: string;
 }
 
 export const MOTION_EFFECTS: readonly MotionEffectDef[] = [

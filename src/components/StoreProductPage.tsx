@@ -16,6 +16,7 @@
 
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -57,6 +58,13 @@ export interface StoreProductPageProps {
   cardBg?: string;
   /** Full-page (live store) vs framed (Studio preview) sizing. */
   fullPage?: boolean;
+  /** Module 3 (2026-12-13): explicit device mode from the host (Studio
+   *  passes !widePreview). true = force the 1-column mobile stack,
+   *  false = force the desktop 2-column grid, undefined = decide by
+   *  @container width (<768px mobile). NEVER viewport breakpoints:
+   *  inside the Studio 390px frame on a desktop viewport, sm:/md:
+   *  fired and crushed the page into 2 skinny columns. */
+  isMobileView?: boolean;
   sizeGuide?: SizeGuide;
   /** Template-guide notes (fabric/fit/choose) — only when the store has
    *  no size-guide override of its own. */
@@ -112,6 +120,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   dark = false,
   cardBg,
   fullPage = false,
+  isMobileView,
   sizeGuide,
   sizeGuideExtras,
   freeShippingThreshold,
@@ -212,54 +221,103 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   const pageBg = cardBg ?? (dark ? '#111827' : '#FFFFFF');
   const pageText = dark ? '#FFFFFF' : '#0F172A';
 
+  // Module 3 layout modes. Tailwind's @md container breakpoint is
+  // 28rem (448px), so the 768px switch uses the arbitrary @[48rem]:.
+  const mob = isMobileView === true;
+  const desk = isMobileView === false;
+  const shellCls = desk
+    ? 'mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-6 pt-6 pb-16'
+    : mob
+      ? 'mx-auto flex w-full flex-col gap-4 px-3.5 pt-3 pb-24'
+      : 'mx-auto flex w-full flex-col gap-4 px-3.5 pt-3 pb-24 @[48rem]:max-w-[1200px] @[48rem]:px-6 @[48rem]:pt-6 @[48rem]:pb-16';
+  const mainCls = desk
+    ? 'grid grid-cols-12 items-start gap-10'
+    : mob
+      ? 'flex flex-col gap-4'
+      : 'flex flex-col gap-4 @[48rem]:grid @[48rem]:grid-cols-12 @[48rem]:items-start @[48rem]:gap-10';
+  const colCls = desk ? 'col-span-6 min-w-0' : mob ? 'min-w-0' : 'min-w-0 @[48rem]:col-span-6';
+  const titleCls = desk
+    ? 'text-2xl font-black leading-tight'
+    : mob
+      ? 'text-[18px] font-extrabold leading-snug'
+      : 'text-[18px] font-extrabold leading-snug @[48rem]:text-2xl @[48rem]:font-black @[48rem]:leading-tight';
+  const galleryCount = hasRealGallery ? realGallery.length : showGalleryThumbs ? GALLERY_POSITIONS.length : 1;
+  const galleryPosCls = !hasRealGallery && showGalleryThumbs
+    ? ['[object-position:center]', '[object-position:top]', '[object-position:bottom]', '[object-position:left]'][galleryIdx] ?? ''
+    : '';
+
   return (
     <div
       dir="rtl"
-      className={`w-full ${fullPage ? 'min-h-screen' : 'min-h-full'}`}
-      style={{ backgroundColor: dark ? '#090D16' : '#FAFAFA', color: pageText }}
+      data-product-page
+      data-mobile-view={isMobileView === undefined ? 'auto' : String(isMobileView)}
+      className={`@container w-full ${fullPage ? 'min-h-screen' : 'min-h-full'}`}
+      style={{ backgroundColor: dark ? '#090D16' : '#FAFAFA', color: pageText, '--acc': accent } as React.CSSProperties}
     >
-      <div className="mx-auto w-full max-w-3xl px-4 py-4 pb-10 space-y-4">
-        {/* Top bar: back + prev/next + cart */}
-        <div className="flex items-center justify-between">
+      <div className={shellCls}>
+        {/* Top bar (h-11): back pill at start, compact icons at end. */}
+        <div className="flex h-11 items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => { click(); onBack(); }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-full font-black text-sm shadow-sm"
+            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-extrabold shadow-sm"
             style={{ backgroundColor: pageBg }}
             aria-label="رجوع للمتجر"
           >
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="h-4 w-4" />
             رجوع للمتجر
           </button>
-          <span className="flex items-center gap-1">
+          <span className="flex shrink-0 items-center gap-1.5">
+            {showShare && (
+              <button
+                type="button"
+                onClick={() => { click(); share(); }}
+                className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm"
+                style={{ backgroundColor: pageBg, color: copied ? accent : undefined }}
+                aria-label={copied ? 'تم نسخ الرابط' : 'مشاركة'}
+              >
+                {copied ? <Check className="h-[18px] w-[18px]" /> : <Share2 className="h-[18px] w-[18px]" />}
+              </button>
+            )}
+            {showWishlist && (
+              <button
+                type="button"
+                onClick={() => { click(); if (onToggleWishlist) onToggleWishlist(product.id); }}
+                className={`flex h-9 w-9 items-center justify-center rounded-full shadow-sm ${wishlistActive ? 'text-red-500' : ''}`}
+                style={{ backgroundColor: pageBg }}
+                aria-label={wishlistActive ? 'في المفضلة' : 'أضف للمفضلة'}
+              >
+                <Heart className={`h-[18px] w-[18px] ${wishlistActive ? 'fill-red-500' : ''}`} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { if (prevProd) { click(); onOpenProduct(prevProd); } }}
               disabled={!prevProd}
-              className="p-2 rounded-full shadow-sm disabled:opacity-30"
+              className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm disabled:opacity-30"
               style={{ backgroundColor: pageBg }}
               aria-label="المنتج السابق"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="h-5 w-5" />
             </button>
             <button
               type="button"
               onClick={() => { if (nextProd) { click(); onOpenProduct(nextProd); } }}
               disabled={!nextProd}
-              className="p-2 rounded-full shadow-sm disabled:opacity-30"
+              className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm disabled:opacity-30"
               style={{ backgroundColor: pageBg }}
               aria-label="المنتج التالي"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
             <button
               type="button"
               onClick={() => { click(); onOpenCart(); }}
-              className="relative p-2 rounded-full shadow-sm"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full shadow-sm"
               style={{ backgroundColor: pageBg }}
               aria-label="السلة"
             >
-              <ShoppingBag className="w-5 h-5" />
+              <ShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
                 <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full text-white text-[11px] font-bold flex items-center justify-center" style={{ backgroundColor: accent }}>
                   {cartCount}
@@ -270,18 +328,18 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
         </div>
 
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-1.5 text-[11px] font-bold opacity-60 flex-wrap">
-          <button type="button" onClick={() => { click(); onBack(); }} className="hover:opacity-100">الرئيسية</button>
-          <span>‹</span>
-          <button type="button" onClick={() => { click(); onBack(); }} className="hover:opacity-100">{product.category}</button>
-          <span>‹</span>
-          <span className="opacity-90">{product.name}</span>
+        <nav className="flex items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] font-bold opacity-65">
+          <button type="button" onClick={() => { click(); onBack(); }} className="shrink-0 hover:opacity-100">الرئيسية</button>
+          <span className="shrink-0">‹</span>
+          <button type="button" onClick={() => { click(); onBack(); }} className="shrink-0 hover:opacity-100">{product.category}</button>
+          <span className="shrink-0">‹</span>
+          <span className="min-w-0 truncate opacity-90">{product.name}</span>
         </nav>
 
-        <div className="grid gap-5 sm:grid-cols-2 sm:items-start">
+        <div className={mainCls}>
           {/* Gallery */}
-          <div className="space-y-2">
-            <div className="relative rounded-3xl overflow-hidden bg-slate-100">
+          <div className={`${colCls} space-y-2`}>
+            <div className="relative aspect-square w-full overflow-hidden rounded-[18px] bg-slate-100" data-product-gallery>
               {outfit?.hotspots && mediaView === 'front' ? (
                 <Hotspots
                   imageUrl={product.imageUrl}
@@ -290,22 +348,22 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                   accent={accent}
                   activeIndex={activeHotspot}
                   onSelect={setActiveHotspot}
-                  className="w-full aspect-[4/5] sm:aspect-square"
+                  className="h-full w-full"
                 />
               ) : (
                 <CrossfadeStoreImage
                   src={gallerySrc}
                   alt={product.name}
-                  className="w-full aspect-[4/5] sm:aspect-square object-cover"
+                  className={`h-full w-full object-cover ${galleryPosCls}`}
                 />
               )}
               {discount > 0 && (
-                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-white text-xs font-black" style={{ backgroundColor: accent }}>
+                <span className="absolute top-3 start-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-black text-white" style={{ backgroundColor: accent }}>
                   خصم {discount}%
                 </span>
               )}
               {(product.promoBadge || product.stockStatus) && (
-                <span className="absolute bottom-3 right-3 flex flex-wrap gap-1">
+                <span className="absolute bottom-3 start-3 flex flex-wrap gap-1">
                   <PromoBadge product={product} />
                   <StockBadge product={product} />
                 </span>
@@ -313,62 +371,64 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               <button
                 type="button"
                 onClick={() => window.open(product.imageUrl, '_blank')}
-                className="absolute top-3 left-3 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center"
+                className="absolute top-3 end-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow"
                 aria-label="تكبير الصورة"
               >
-                <Search className="w-5 h-5" />
+                <Search className="h-4 w-4" />
               </button>
-              {showGalleryThumbs && (
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3">
+              {galleryCount > 1 && (
+                <>
                   <button
                     type="button"
                     disabled={galleryIdx <= 0}
-                    onClick={() => setGalleryIdx((i) => Math.max(0, i - 1))}
-                    className="w-8 h-8 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center disabled:opacity-40"
+                    onClick={() => { setGalleryIdx((i) => Math.max(0, i - 1)); setMediaView('front'); }}
+                    className="absolute start-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
                     aria-label="الصورة السابقة"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="h-4 w-4" />
                   </button>
-                  <span className="text-xs font-black bg-white/90 text-slate-900 rounded-full px-2.5 py-1 shadow">
-                    {galleryIdx + 1} / {GALLERY_POSITIONS.length}
-                  </span>
                   <button
                     type="button"
-                    disabled={galleryIdx >= GALLERY_POSITIONS.length - 1}
-                    onClick={() => setGalleryIdx((i) => Math.min(GALLERY_POSITIONS.length - 1, i + 1))}
-                    className="w-8 h-8 rounded-full bg-white/90 text-slate-900 shadow flex items-center justify-center disabled:opacity-40"
+                    disabled={galleryIdx >= galleryCount - 1}
+                    onClick={() => { setGalleryIdx((i) => Math.min(galleryCount - 1, i + 1)); setMediaView('front'); }}
+                    className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
                     aria-label="الصورة التالية"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                </div>
+                  <span className="absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-[10.5px] font-bold text-white tabular-nums" data-gallery-counter>
+                    {Math.min(galleryIdx, galleryCount - 1) + 1}/{galleryCount}
+                  </span>
+                </>
               )}
             </div>
             {hasRealGallery && realGallery.length > 1 ? (
-              <div className="flex items-center gap-2" data-product-gallery-thumbs>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pt-2" data-product-gallery-thumbs>
                 {realGallery.map((src, i) => (
                   <button
                     key={`${i}-${src.slice(0, 40)}`}
                     type="button"
                     onClick={() => { setGalleryIdx(i); setMediaView('front'); }}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${galleryIdx === i ? 'border-slate-950 scale-105' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all ${galleryIdx === i ? '' : 'opacity-70 hover:opacity-100'}`}
+                    style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`صورة ${i + 1}`}
                   >
-                    <img src={src} alt="" className="w-full h-full object-cover" />
+                    <img src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   </button>
                 ))}
               </div>
             ) : showGalleryThumbs && (
-              <div className="flex items-center gap-2">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pt-2" data-product-gallery-thumbs>
                 {GALLERY_POSITIONS.map((pos, i) => (
                   <button
                     key={pos}
                     type="button"
                     onClick={() => setGalleryIdx(i)}
-                    className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${galleryIdx === i ? 'border-slate-950 scale-105' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                    className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all ${galleryIdx === i ? '' : 'opacity-70 hover:opacity-100'}`}
+                    style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`عرض ${i + 1}`}
                   >
-                    <img src={product.imageUrl} alt="" className="w-full h-full object-cover" style={{ objectPosition: pos }} />
+                    <img src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
                   </button>
                 ))}
               </div>
@@ -427,25 +487,23 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
           </div>
 
           {/* Info */}
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <h1 className="text-2xl font-black leading-tight" dir="auto">{product.name}</h1>
-              {product.rating ? (
-                <p className="text-xs font-bold opacity-70 flex items-center gap-1">
-                  <span className="flex items-center">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <Star key={i} className={`w-3.5 h-3.5 ${i < Math.round(product.rating ?? 0) ? 'fill-amber-500 text-amber-500' : 'text-slate-300'}`} />
-                    ))}
-                  </span>
-                  {product.rating.toFixed(1)}
+          <div className={`${colCls} space-y-4`}>
+            <div className="space-y-2">
+              <h1 className={`${titleCls} w-full`} dir="auto">{product.name}</h1>
+              <div className="flex items-center justify-between gap-3">
+                <p className="flex items-baseline gap-2 text-[20px] font-black tabular-nums">
+                  <span style={discount > 0 ? { color: '#C0392B' } : undefined}>{product.price} {currency}</span>
+                  {product.originalPrice && product.originalPrice > product.price && (
+                    <span className="text-sm font-bold opacity-50 line-through">{product.originalPrice} {currency}</span>
+                  )}
                 </p>
-              ) : null}
-              <p className="text-xl font-black">
-                <span style={discount > 0 ? { color: '#C0392B' } : undefined}>{product.price} {currency}</span>
-                {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-sm opacity-50 line-through mr-2 font-bold">{product.originalPrice} {currency}</span>
-                )}
-              </p>
+                {product.rating ? (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black shadow-sm" style={{ backgroundColor: pageBg }}>
+                    <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                    <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                  </span>
+                ) : null}
+              </div>
               {boughtCount !== undefined && boughtCount > 0 && (
                 <p className="text-xs font-black" style={{ color: accent }}>اشترى {boughtCount} عميل هذا المنتج</p>
               )}
@@ -471,38 +529,16 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </ul>
             )}
 
-            {(showWishlist || showCompare || showShare) && (
+            {showCompare && (
               <div className="flex items-center gap-2 flex-wrap">
-                {showWishlist && (
-                  <button
-                    type="button"
-                    onClick={() => { click(); if (onToggleWishlist) onToggleWishlist(product.id); }}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${wishlistActive ? 'border-red-500 text-red-500' : 'border-black/15'}`}
-                  >
-                    <Heart className={`w-4 h-4 ${wishlistActive ? 'fill-red-500 text-red-500' : ''}`} />
-                    {wishlistActive ? 'في المفضلة' : 'أضف للمفضلة'}
-                  </button>
-                )}
-                {showCompare && (
-                  <button
-                    type="button"
-                    onClick={() => { click(); if (onToggleCompare) onToggleCompare(product.id); }}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${compareActive ? 'bg-slate-950 text-white border-slate-950' : 'border-black/15'}`}
-                  >
-                    <Scale className="w-4 h-4" />
-                    قارن المنتج
-                  </button>
-                )}
-                {showShare && (
-                  <button
-                    type="button"
-                    onClick={() => { click(); share(); }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-black/15 text-xs font-black"
-                  >
-                    <Share2 className="w-4 h-4" />
-                    {copied ? 'تم نسخ الرابط' : 'مشاركة'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => { click(); if (onToggleCompare) onToggleCompare(product.id); }}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${compareActive ? 'bg-slate-950 text-white border-slate-950' : 'border-black/15'}`}
+                >
+                  <Scale className="w-4 h-4" />
+                  قارن المنتج
+                </button>
               </div>
             )}
 
@@ -517,8 +553,8 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                       onClick={() => { setColor(v.nameAr); setColorTouched(true); setGalleryIdx(0); setMediaView('front'); }}
                       title={v.nameAr}
                       data-variant-swatch={v.id}
-                      className={`w-9 h-9 rounded-lg border border-black/15 transition-all ${color === v.nameAr ? 'ring-2 ring-offset-2 ring-slate-950 scale-105' : 'opacity-80 hover:opacity-100'}`}
-                      style={{ backgroundColor: v.hex }}
+                      className={`h-10 w-10 shrink-0 rounded-[10px] border border-black/15 transition-all ${color === v.nameAr ? 'scale-105' : 'opacity-80 hover:opacity-100'}`}
+                      style={{ backgroundColor: v.hex, boxShadow: color === v.nameAr ? `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` : undefined }}
                       aria-label={v.nameAr}
                     />
                   ))}
@@ -563,13 +599,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
                   {product.sizes.map((sz) => (
                     <button
                       key={sz}
                       type="button"
                       onClick={() => setSize(sz)}
-                      className={`px-4 py-2 rounded-full text-xs font-black border transition-all ${size === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-slate-300 hover:border-slate-950'}`}
+                      className={`h-10 shrink-0 whitespace-nowrap rounded-xl border px-4 text-xs font-black transition-all ${size === sz ? 'bg-slate-950 text-white border-slate-950' : 'border-slate-300 hover:border-slate-950'}`}
                       style={size === sz ? undefined : { backgroundColor: pageBg }}
                     >
                       {sz}
@@ -579,18 +615,19 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </div>
             )}
 
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-full border border-slate-300" style={{ backgroundColor: pageBg }}>
-                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
-                <span className="font-black text-sm w-5 text-center">{qty}</span>
-                <button type="button" onClick={() => setQty((q) => Math.min(9, q + 1))} className="w-6 h-6 font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
+            <div className="flex items-center gap-2.5 pt-1">
+              <div className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border border-slate-300 px-2" style={{ backgroundColor: pageBg }} data-qty-stepper>
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
+                <span className="w-6 text-center text-sm font-black tabular-nums">{qty}</span>
+                <button type="button" onClick={() => setQty((q) => Math.min(9, q + 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
               </div>
               <button
                 type="button"
                 disabled={soldOut}
                 onClick={() => { click(); addToCart(); }}
-                className="flex-1 py-3 rounded-full border-2 border-slate-950 font-black text-sm transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-[44px] min-w-0 flex-1 whitespace-nowrap rounded-xl border-2 border-slate-950 text-[13.5px] font-bold transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ backgroundColor: pageBg }}
+                data-add-to-cart
               >
                 {soldOut ? 'نفذت الكمية' : addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
               </button>
@@ -599,10 +636,11 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               type="button"
               disabled={soldOut}
               onClick={() => { click(); buyNow(); }}
-              className="w-full py-4 rounded-full font-black text-sm shadow-lg transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex h-[46px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-sm font-extrabold shadow-lg transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ backgroundColor: accent, color: onAccText }}
+              data-buy-now
             >
-              {soldOut ? 'نفذت الكمية' : buyLabel}
+              {soldOut ? 'نفذت الكمية' : <>{buyLabel} <ArrowLeft className="h-4 w-4" aria-hidden="true" /></>}
             </button>
             </>
             )}
@@ -624,7 +662,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
 
         {/* Detail tabs: description / shipping / returns / COD */}
         <div className="space-y-3 rounded-3xl p-4" style={{ backgroundColor: pageBg }}>
-          <div className="flex gap-1 overflow-x-auto scrollbar-none">
+          <div className="-mx-1 flex gap-2 overflow-x-auto no-scrollbar px-1 py-1" data-detail-tabs>
             {([
               ['desc', 'الوصف'],
               ['shipping', 'الشحن'],
@@ -635,7 +673,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 key={key}
                 type="button"
                 onClick={() => setDetailTab(key)}
-                className={`shrink-0 px-3 py-2 rounded-full text-xs font-black ${detailTab === key ? 'text-white' : 'border border-black/15'}`}
+                className={`h-8 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold ${detailTab === key ? 'text-white' : 'border border-black/15'}`}
                 style={detailTab === key ? { backgroundColor: accent, color: onAccText } : undefined}
               >
                 {label}
@@ -740,15 +778,15 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
         {related.length > 0 && (
           <div className="space-y-3">
             <h2 className="font-black text-base">منتجات مشابهة</h2>
-            <div className="flex gap-3 overflow-x-auto scrollbar-none pb-1">
+            <div className={`grid grid-cols-2 gap-2.5 ${desk ? 'grid-cols-4 gap-4' : mob ? '' : '@[48rem]:grid-cols-4 @[48rem]:gap-4'}`} data-related-grid>
               {related.map((p) => {
                 const d = p.originalPrice && p.originalPrice > p.price
                   ? Math.round((1 - p.price / p.originalPrice) * 100)
                   : 0;
                 return (
-                  <button key={p.id} type="button" onClick={() => { click(); onOpenProduct(p); }} className="shrink-0 w-36 text-right">
+                  <button key={p.id} type="button" onClick={() => { click(); onOpenProduct(p); }} className="min-w-0 text-right">
                     <span className="relative block">
-                      <img src={p.imageUrl} alt={p.name} className="w-36 h-44 object-cover rounded-2xl bg-slate-100" />
+                      <img src={p.imageUrl} alt={p.name} className="aspect-square w-full rounded-2xl bg-slate-100 object-cover" />
                       {d > 0 && (
                         <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-white text-[10px] font-black" style={{ backgroundColor: accent }}>
                           خصم {d}%

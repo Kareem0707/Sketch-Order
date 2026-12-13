@@ -113,18 +113,23 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  return (
  <div
  key={plan.id}
- className={`relative border-3 p-6 sm:p-7 flex flex-col justify-between transition-all ${
+ className={`relative overflow-visible p-6 sm:p-7 flex flex-col justify-between transition-all ${
  isPro
- ? 'border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white sketch-border-1 sketch-shadow-xl scale-100 lg:-translate-y-2 ring-2 ring-[#0F0F0F] dark:ring-[#D9722B]/40'
+ ? 'border-2 border-[#141517] dark:border-[#D9722B]/60 rounded-[24px] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white sketch-shadow-xl scale-100 lg:-translate-y-2'
  : isCustom
- ? 'border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
- : 'border-[#0F0F0F]/70 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-[#4A4A4A]'
+ ? 'border-3 border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
+ : 'border-3 border-[#0F0F0F]/70 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-[#4A4A4A]'
  }`}
  >
- {/* Popular / VIP Badge */}
+ {/* Popular / VIP Badge: centered wrapper straddles the card's top
+ border; the pill itself is relative + overflow-hidden so the
+ specular sheen (::after in index.css) is clipped inside the pill
+ and can never leak into a strip across the card. */}
  {plan.badge && (
- <div className={`absolute -top-3.5 right-6 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 text-xs font-black px-3 py-1 sketch-border-pill -rotate-2 shadow-xs ${isPro ? 'pro-badge-sheen' : ''}`}>
+ <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
+ <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#D9722B] text-white dark:text-slate-950 text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
  {plan.badge}
+ </span>
  </div>
  )}
 

@@ -286,6 +286,8 @@ import {
   resolveMotionEffects,
   type MotionEffectId,
 } from '../config/motion-effects';
+import { AnimatePresence } from 'motion/react';
+import { EffectDemoPlayer } from './EffectDemoPlayer';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
 import { useLanguage, type TFunction } from '../i18n';
@@ -3391,6 +3393,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             onAccText={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
             dark={meta.dark}
             cardBg={meta.cardBg}
+            isMobileView={!widePreview}
             sizeGuide={isSectionOn(config, 'sizeGuide') ? sizeGuide : undefined}
             sizeGuideExtras={
               isSectionOn(config, 'sizeGuide') && !config.sizeGuide && eo.sizeGuide
@@ -4207,9 +4210,22 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     playClick();
     setStoreConfig((p) => ({ ...p, motionEffects: [...effects] }));
   };
-  const tryMotionEffect = (id: MotionEffectId) => {
+  // EffectDemoPlayer (Module 4): clicking an effect card (or its ▶ عرض
+  // pill) opens the floating mini-video demo; the toggle switch toggles
+  // immediately without opening. Fixed-position player, so the Studio
+  // columns never shift (zero jitter).
+  const [demoEffectId, setDemoEffectId] = useState<MotionEffectId | null>(null);
+  const openEffectDemo = (id: MotionEffectId) => {
     playClick();
+    setDemoEffectId(id);
+    // Also micro-trigger the effect in the live preview when active.
     window.dispatchEvent(new CustomEvent('sketch-fx-try', { detail: { id } }));
+  };
+  const nextEffectDemo = () => {
+    setDemoEffectId((cur) => {
+      const idx = MOTION_EFFECTS.findIndex((fx) => fx.id === cur);
+      return MOTION_EFFECTS[(idx + 1) % MOTION_EFFECTS.length].id;
+    });
   };
 
   const dark = studioDark;
@@ -5056,9 +5072,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       <div
                         key={fx.id}
                         data-motion-effect={fx.id}
-                        className={`flex items-center gap-2 rounded-xl border-2 px-2.5 py-2 transition-all ${
+                        onClick={() => openEffectDemo(fx.id)}
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-2.5 py-2 transition-all ${
                           on ? 'border-[#D9722B]/70 bg-[#D9722B]/5' : 'border-black/15'
-                        }`}
+                        } ${demoEffectId === fx.id ? 'ring-2 ring-[#D9722B]/60' : ''}`}
                       >
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-black leading-snug">{t(`motion.fx.${fx.id}.name`)}</p>
@@ -5066,11 +5083,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         </div>
                         <button
                           type="button"
-                          data-motion-try={fx.id}
-                          onClick={() => tryMotionEffect(fx.id)}
+                          data-motion-show={fx.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEffectDemo(fx.id);
+                          }}
                           className="shrink-0 rounded-full border border-black/30 px-2 py-1 text-[10px] font-black hover:border-black"
                         >
-                          {t('motion.try')}
+                          ▶ {t('motion.show')}
                         </button>
                         <button
                           type="button"
@@ -5078,7 +5098,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           aria-checked={on}
                           aria-label={t(`motion.fx.${fx.id}.name`)}
                           data-motion-toggle={fx.id}
-                          onClick={() => toggleMotionEffect(fx.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleMotionEffect(fx.id);
+                          }}
                           className={`relative h-6 w-11 shrink-0 rounded-full border-2 transition-colors ${
                             on ? 'border-[#D9722B] bg-[#D9722B]' : 'border-black/40 bg-black/10'
                           }`}
@@ -5404,6 +5427,22 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           )}
         </StudioLivePreviewShell>
       )}
+
+      {/* EffectDemoPlayer (Module 4): fixed floating mini-video demo —
+          desktop anchored beside the stage, mobile centred modal. */}
+      <AnimatePresence>
+        {demoEffectId && (
+          <EffectDemoPlayer
+            key="fx-demo-player"
+            effectId={demoEffectId}
+            active={activeMotionEffects.includes(demoEffectId)}
+            onClose={() => setDemoEffectId(null)}
+            onNext={nextEffectDemo}
+            onToggleActive={() => toggleMotionEffect(demoEffectId)}
+            t={t}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

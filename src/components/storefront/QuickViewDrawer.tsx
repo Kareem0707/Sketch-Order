@@ -12,7 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import { Drawer } from 'vaul';
 import { motion } from 'motion/react';
-import { Check, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
@@ -122,7 +122,7 @@ export const QuickViewDrawer: React.FC = () => {
         />
         <Drawer.Content
           className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
-            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full sm:max-w-xl'
+            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-xl'
           }`}
           style={{
             backgroundColor: cardBg,
@@ -139,10 +139,10 @@ export const QuickViewDrawer: React.FC = () => {
             تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.
           </Drawer.Description>
           {product && (
-            <div className="flex flex-col gap-4 p-4 pb-6 sm:p-5" data-quick-view>
+            <div className="@container flex flex-col gap-4 px-3.5 pt-3 pb-8" data-quick-view>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-lg leading-snug font-black">{product.name}</p>
+                  <p className="text-[18px] leading-snug font-extrabold">{product.name}</p>
                   <p className="mt-0.5 text-xs font-bold opacity-70">{product.category}</p>
                 </div>
                 <button
@@ -156,13 +156,13 @@ export const QuickViewDrawer: React.FC = () => {
               </div>
 
               {/* Angle switcher: main photo / zoomed detail / in-store context. */}
-              <div className="relative overflow-hidden rounded-2xl" style={{ backgroundColor: ink(0.06) }}>
+              <div className="relative aspect-square w-full overflow-hidden rounded-[18px]" style={{ backgroundColor: ink(0.06) }} data-qv-gallery>
                 <motion.div
                   key={angle}
                   initial={{ opacity: 0.4 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.25 }}
-                  className="aspect-[4/3] w-full overflow-hidden"
+                  className="h-full w-full overflow-hidden"
                 >
                   {angle === 'context' && theme ? (
                     <img src={theme.previewImage} alt="في المتجر" className="h-full w-full object-cover" />
@@ -182,11 +182,36 @@ export const QuickViewDrawer: React.FC = () => {
                 )}
                 {product.originalPrice && product.originalPrice > product.price && (
                   <span
-                    className="absolute top-3 start-3 rounded-full px-2.5 py-1 text-[11px] font-black"
+                    className="absolute top-3 start-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-black"
                     style={{ backgroundColor: accent, color: onAccent }}
                   >
                     خصم {Math.round((1 - product.price / product.originalPrice) * 100)}%
                   </span>
+                )}
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={galleryIdx <= 0}
+                      onClick={() => { setGalleryIdx((i) => Math.max(0, i - 1)); setAngle('main'); }}
+                      className="absolute start-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
+                      aria-label="الصورة السابقة"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={galleryIdx >= gallery.length - 1}
+                      onClick={() => { setGalleryIdx((i) => Math.min(gallery.length - 1, i + 1)); setAngle('main'); }}
+                      className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
+                      aria-label="الصورة التالية"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <span className="absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-[10.5px] font-bold text-white tabular-nums" data-qv-counter>
+                      {Math.min(galleryIdx, gallery.length - 1) + 1}/{gallery.length}
+                    </span>
+                  </>
                 )}
               </div>
               <div className="flex gap-1.5" role="tablist" aria-label="زوايا العرض">
@@ -211,7 +236,7 @@ export const QuickViewDrawer: React.FC = () => {
 
               {/* Gallery thumbs — follow the selected colour (Module 7). */}
               {gallery.length > 1 && (
-                <div className="flex gap-2" data-qv-gallery-thumbs>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pt-2" data-qv-gallery-thumbs>
                   {gallery.map((src, i) => (
                     <button
                       key={`${i}-${src.slice(0, 40)}`}
@@ -219,10 +244,10 @@ export const QuickViewDrawer: React.FC = () => {
                       aria-label={`صورة ${i + 1}`}
                       aria-pressed={galleryIdx === i}
                       onClick={() => { setGalleryIdx(i); setAngle('main'); }}
-                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 transition-all"
-                      style={{ borderColor: galleryIdx === i ? accent : ink(0.12), opacity: galleryIdx === i ? 1 : 0.65 }}
+                      className="h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all"
+                      style={{ boxShadow: galleryIdx === i ? `0 0 0 2px ${cardBg}, 0 0 0 4px ${accent}` : undefined, opacity: galleryIdx === i ? 1 : 0.65 }}
                     >
-                      <img src={src} alt="" className="h-full w-full object-cover" />
+                      <img src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                     </button>
                   ))}
                 </div>
@@ -231,7 +256,7 @@ export const QuickViewDrawer: React.FC = () => {
               {/* Price + rating. */}
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-baseline gap-2">
-                  <span className="text-xl font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
+                  <span className="text-[20px] font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
                     {product.price} ج.م
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
@@ -255,14 +280,14 @@ export const QuickViewDrawer: React.FC = () => {
               {/* Size selector. */}
               <div>
                 <p className="mb-2 text-xs font-black opacity-70">المقاس</p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
                   {sizes.map((s) => (
                     <button
                       key={s}
                       type="button"
                       aria-pressed={size === s}
                       onClick={() => setSize(s)}
-                      className="h-10 min-w-11 rounded-xl border-2 px-3 text-sm font-black transition-colors"
+                      className="h-10 min-w-11 shrink-0 whitespace-nowrap rounded-xl border-2 px-3 text-sm font-black transition-colors"
                       style={
                         size === s
                           ? { backgroundColor: accent, color: onAccent, borderColor: 'transparent' }
@@ -290,11 +315,11 @@ export const QuickViewDrawer: React.FC = () => {
                         aria-pressed={color === v.nameAr}
                         data-variant-swatch={v.id}
                         onClick={() => { setColor(v.nameAr); setColorTouched(true); setGalleryIdx(0); setAngle('main'); }}
-                        className="h-9 w-9 rounded-full border-2 transition-transform"
+                        className="h-10 w-10 shrink-0 rounded-[10px] border border-black/15 transition-transform"
                         style={{
                           backgroundColor: v.hex,
-                          borderColor: color === v.nameAr ? accent : ink(0.15),
-                          transform: color === v.nameAr ? 'scale(1.15)' : undefined,
+                          boxShadow: color === v.nameAr ? `0 0 0 2px ${cardBg}, 0 0 0 4px ${accent}` : undefined,
+                          transform: color === v.nameAr ? 'scale(1.08)' : undefined,
                         }}
                       />
                     ))}
@@ -303,13 +328,13 @@ export const QuickViewDrawer: React.FC = () => {
               )}
 
               {/* Qty + add to cart. */}
-              <div className="flex items-stretch gap-2">
-                <span className="flex items-center gap-1 rounded-full border px-1" style={{ borderColor: ink(0.15) }}>
+              <div className="flex items-center gap-2.5 pt-1">
+                <span className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border px-2" style={{ borderColor: ink(0.15) }} data-qv-stepper>
                   <button
                     type="button"
                     aria-label="تقليل الكمية"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="flex h-9 w-9 items-center justify-center rounded-full"
+                    className="flex h-8 w-8 items-center justify-center rounded-full"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -318,7 +343,7 @@ export const QuickViewDrawer: React.FC = () => {
                     type="button"
                     aria-label="زيادة الكمية"
                     onClick={() => setQty((q) => Math.min(9, q + 1))}
-                    className="flex h-9 w-9 items-center justify-center rounded-full"
+                    className="flex h-8 w-8 items-center justify-center rounded-full"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -332,7 +357,7 @@ export const QuickViewDrawer: React.FC = () => {
                     demo?.addItem(product, { size, color, qty });
                     setAdded(true);
                   }}
-                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-[44px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[13.5px] font-bold shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                   style={{ backgroundColor: added ? '#16A34A' : accent, color: added ? contrastTextOn('#16A34A') : onAccent }}
                   data-qv-add
                 >
