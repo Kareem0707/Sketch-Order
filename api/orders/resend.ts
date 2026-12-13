@@ -14,7 +14,15 @@
 //      (approved/rejected/archived) is preserved, never reset.
 //   3. tenant_stores   — insert-ignore pending store; a live store
 //      is never downgraded.
-//   4. Admin email     — shared M3 builder, subject/heading say
+//   4. admin_customers + user_profiles — merge upsert by email
+//      WITHOUT bumping order counters (a resend is not a new order).
+//   A payload receipt data URL is uploaded to the PRIVATE
+//   order-receipts (+ legacy receipts) buckets, not just mirrored.
+// FIX4 (2026-12-13): writes go through getAdminSupabase() (service
+// role only) and every DB failure answers the exact
+// { stage, code, message, details, hint, messageAr }; «صلاحيات
+// قاعدة البيانات» appears ONLY for 42501/RLS (see _lib/server.ts).
+//   5. Admin email     — shared M3 builder, subject/heading say
 //      إعادة إرسال, receipt as CID attachment (payload data URL, or
 //      downloaded server-side from the PRIVATE receipt buckets —
 //      never a public URL), reply_to customer, top CTA deep-links
@@ -55,7 +63,10 @@ import {
   EMAIL_RE,
   ORDER_CODE_RE,
   dbError,
+  dbErrorBody,
   envNotConfiguredBody,
+  formatDbError,
+  getAdminSupabase,
   header,
   isSameOrigin,
   markEmailNotified,
@@ -63,8 +74,9 @@ import {
   str,
   supabaseInsertResilient,
   supabaseRest,
-  supabaseServiceConfig,
   supabaseStorageDownloadBase64,
+  supabaseStorageUploadDetailed,
+  syncCustomerRecords,
   verifyAdmin,
   type ApiRequest,
   type ApiResponse,
@@ -191,7 +203,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     orderCodeForError = orderCode;
 
-    const cfg = supabaseServiceConfig();
+    const cfg = getAdminSupabase();
     if (!cfg) {
       res.status(503).json(envNotConfiguredBody({ orderCode }));
       return;
@@ -206,17 +218,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     );
     if (website.failed) {
       const err = dbError('website_orders_lookup', { ok: false, status: website.status, data: website.data });
-      res.status(502).json({
-        ok: false, errorCode: 'resend_failed', stage: err.stage, code: err.code,
-        details: err.details, messageAr: err.messageAr, orderCode,
-      });
+      res.status(502).json(dbErrorBody(err, { errorCode: 'resend_failed', orderCode }));
       return;
     }
     const admin = await fetchOne(
       cfg,
       `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=*&limit=1`,
     );
-    if (admin.failed) warnings.push('قراءة نسخة لوحة الأدمن (admin_orders) فشلت — هنكمل من الطلب الأساسي.');
+    if (admin.failed) {
+      const err = dbError('admin_orders_lookup', { ok: false, status: admin.status, data: admin.data });
+      warnings.push(`قراءة نسخة لوحة الأدمن (admin_orders) فشلت ${formatDbError(err)} — هنكمل من الطلب الأساسي.`);
+    }
     const w = website.row;
     const a = admin.row;
 
@@ -289,13 +301,78 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       warnings.push('بيانات الطلب ناقصة لإعادة بناء السجل الأساسي — هنحدّث المرآة ونبعت الإيميل بس.');
     }
 
+    // --- Payload receipt: parse + upload to PRIVATE buckets -------
+    // receiptUrl (flat frontend) may be a data URL, a private-bucket
+    // storage path, or a short https URL; receiptDataUrl is data only.
+    const payloadReceiptRaw = str(
+      payload.receiptDataUrl ??
+        payload.receiptImageUrl ??
+        payload.receiptUrl ??
+        body.receiptDataUrl ??
+        body.receiptUrl,
+      3_000_001,
+    );
+    const payloadReceiptDataUrl = payloadReceiptRaw.startsWith('data:')
+      ? payloadReceiptRaw
+      : '';
+    const payloadReceiptPath =
+      payloadReceiptRaw &&
+      !payloadReceiptDataUrl &&
+      !payloadReceiptRaw.startsWith('https://') &&
+      payloadReceiptRaw.length <= 500
+        ? payloadReceiptRaw
+        : '';
+    const payloadReceiptHttps =
+      payloadReceiptRaw.startsWith('https://') && payloadReceiptRaw.length <= 500
+        ? payloadReceiptRaw
+        : '';
+    // Upload a fresh payload receipt into the private buckets (same
+    // layout as submit) so the mirror stores a storage PATH, not a
+    // multi-hundred-KB data URL. Failure is an exact warning; the
+    // data URL still rides the mirror + email CID as fallback.
+    let uploadedReceiptPath = '';
+    let uploadedLegacyPath = '';
+    const receiptMatch =
+      /^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
+        payloadReceiptDataUrl,
+      );
+    if (receiptMatch) {
+      const mime = receiptMatch[1] === 'image/jpg' ? 'image/jpeg' : receiptMatch[1];
+      const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
+      const safeName =
+        (order.receiptName || `receipt.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) ||
+        `receipt.${ext}`;
+      const bytes = new Uint8Array(Buffer.from(receiptMatch[2], 'base64'));
+      const primaryPath = `${orderCode}/${safeName}`;
+      const legacyPath = `receipts/${orderCode}/${safeName}`;
+      const [primary, legacy] = await Promise.all([
+        supabaseStorageUploadDetailed(cfg, 'order-receipts', primaryPath, bytes, mime),
+        supabaseStorageUploadDetailed(cfg, 'receipts', legacyPath, bytes, mime),
+      ]);
+      if (primary.ok) uploadedReceiptPath = primaryPath;
+      else {
+        warnings.push(
+          `رفع الإيصال للتخزين الخاص (order-receipts) فشل [${primary.code}]: ${primary.message} — الإيصال هيتحفظ مع مرآة الأدمن وهيتبعت مرفقاً في الإيميل.`,
+        );
+      }
+      if (legacy.ok) uploadedLegacyPath = legacyPath;
+      else if (primary.ok) {
+        warnings.push(
+          `نسخة الإيصال في receipts القديمة فشلت [${legacy.code}]: ${legacy.message} — النسخة الأساسية في order-receipts سليمة.`,
+        );
+      }
+    }
+
     const prevCount = Math.max(
       Number(w?.resend_count) || 0,
       Number(a?.resend_count) || 0,
     );
     const resendCount = prevCount + 1;
     const lastResentAt = new Date().toISOString();
-    const sync = { websiteOrders: false, adminOrders: false, tenantStore: false };
+    const sync = {
+      websiteOrders: false, adminOrders: false, tenantStore: false,
+      customer: false, userProfile: false,
+    };
     let resendCountPersisted = false;
 
     // --- 1. website_orders (truth) ---------------------------------
@@ -316,8 +393,29 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       } else {
         const err = dbError('website_orders_resend_patch', patch);
         warnings.push(
-          `عدّاد إعادة الإرسال ما اتسجلش في الطلب الأساسي [${err.code}] — شغّل supabase/fix-orders-and-storage.sql.`,
+          `عدّاد إعادة الإرسال ما اتسجلش في الطلب الأساسي ${formatDbError(err)} — شغّل supabase/fix-orders-and-storage.sql.`,
         );
+      }
+      // Backfill the legacy receipt path when this resend brought a
+      // receipt the truth row never had (never overwrite an existing
+      // one). Best-effort with the exact error as a warning.
+      if (uploadedLegacyPath && !str(w.receipt_path, 500)) {
+        const receiptPatch = await supabaseRest(
+          cfg,
+          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({
+              receipt_path: uploadedLegacyPath,
+              receipt_name: order.receiptName || null,
+            }),
+          },
+        );
+        if (!receiptPatch.ok) {
+          const err = dbError('website_orders_receipt_patch', receiptPatch);
+          warnings.push(`ربط الإيصال بالطلب الأساسي فشل ${formatDbError(err)} — الإيصال محفوظ في order-receipts ومرآة الأدمن.`);
+        }
       }
     } else if (rebuildable) {
       // Slug owned by a DIFFERENT order? Never steal it.
@@ -349,7 +447,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         template_name: order.templateName,
         payment_method: order.paymentMethod,
         transaction_ref: order.transactionRef || null,
-        receipt_path: null, // rebuilt row: receipt rides admin mirror / email
+        receipt_path: uploadedLegacyPath || null, // private receipts bucket path when uploaded
         receipt_name: order.receiptName || null,
         notes: order.notes || null,
         promo_code: order.promoCode || null,
@@ -386,40 +484,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (!inserted.result.ok) {
         const err = dbError('website_orders_insert', inserted.result);
         console.error(`[orders/resend] website_orders rebuild failed order=${orderCode} code=${err.code} details=${err.details}`);
-        res.status(inserted.result.status === 409 || err.code === '23505' ? 409 : 502).json({
-          ok: false, errorCode: 'resend_failed', stage: err.stage, code: err.code,
-          details: err.details, messageAr: err.messageAr, orderCode,
-        });
+        res.status(inserted.result.status === 409 || err.code === '23505' ? 409 : 502).json(
+          dbErrorBody(err, { errorCode: 'resend_failed', orderCode }),
+        );
         return;
       }
     }
 
     // --- 2. admin_orders mirror (+ resend bookkeeping) -------------
     const adminReceiptUrl = str(a?.receipt_url, 3_000_000);
-    // receiptUrl (flat frontend) may be a data URL, a private-bucket
-    // storage path, or a short https URL; receiptDataUrl is data only.
-    const payloadReceiptRaw = str(
-      payload.receiptDataUrl ??
-        payload.receiptImageUrl ??
-        payload.receiptUrl ??
-        body.receiptDataUrl ??
-        body.receiptUrl,
-      3_000_001,
-    );
-    const payloadReceiptDataUrl = payloadReceiptRaw.startsWith('data:')
-      ? payloadReceiptRaw
-      : '';
-    const payloadReceiptPath =
-      payloadReceiptRaw &&
-      !payloadReceiptDataUrl &&
-      !payloadReceiptRaw.startsWith('https://') &&
-      payloadReceiptRaw.length <= 500
-        ? payloadReceiptRaw
-        : '';
-    const payloadReceiptHttps =
-      payloadReceiptRaw.startsWith('https://') && payloadReceiptRaw.length <= 500
-        ? payloadReceiptRaw
-        : '';
     const adminFull: Row = {
       order_code: orderCode,
       customer_name: order.clientName || null,
@@ -434,6 +507,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       discount_pct: order.discountPct,
       payment_method: order.paymentMethod,
       receipt_url:
+        uploadedReceiptPath ||
         (adminReceiptUrl && adminReceiptUrl.length <= 500 ? adminReceiptUrl : '') ||
         payloadReceiptDataUrl ||
         payloadReceiptHttps ||
@@ -469,7 +543,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     if (!sync.adminOrders) {
       const err = dbError('admin_orders_upsert', adminUpsert.result);
-      warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحدّثتش [${err.code}: ${err.details}] — الطلب الأساسي سليم.`);
+      warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحدّثتش ${formatDbError(err)} — الطلب الأساسي سليم.`);
     }
 
     // --- 3. tenant_stores (insert-ignore; never downgrade) ---------
@@ -501,24 +575,43 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       sync.tenantStore = storeUpsert.result.ok;
       if (!sync.tenantStore) {
         const err = dbError('tenant_stores_upsert', storeUpsert.result);
-        warnings.push(`سجل المتجر (tenant_stores) ما اتأكدش [${err.code}] — هيتعمل وقت الاعتماد.`);
+        warnings.push(`سجل المتجر (tenant_stores) ما اتأكدش ${formatDbError(err)} — هيتعمل وقت الاعتماد.`);
       }
     } else {
       warnings.push('بيانات المتجر ناقصة — سجل tenant_stores ما اتأكدش.');
     }
 
+    // --- 4. admin_customers + user_profiles (no counter bump) -----
+    const customerSync = await syncCustomerRecords(
+      cfg,
+      {
+        name: order.clientName,
+        email: order.customerEmail,
+        phone: order.whatsapp,
+        governorate: order.governorate,
+        amount: order.amount,
+        storeSlug: order.subdomain,
+      },
+      { countOrder: false },
+    );
+    sync.customer = customerSync.customer;
+    sync.userProfile = customerSync.userProfile;
+    warnings.push(...customerSync.warnings);
+
     if (!sync.websiteOrders && !sync.adminOrders) {
       res.status(502).json({
         ok: false, stage: 'resend_sync', code: 'sync_failed',
-        details: 'website_orders and admin_orders both failed to sync; see warnings',
+        message: 'website_orders and admin_orders both failed to sync; exact DB errors are in warnings',
+        details: warnings.join(' | '),
+        hint: 'Fix the exact DB error named in warnings, then resend again.',
         errorCode: 'resend_failed',
-        messageAr: 'إعادة مزامنة الطلب فشلت — جرّب تاني أو راجع قاعدة البيانات.',
+        messageAr: `إعادة مزامنة الطلب فشلت — السبب الدقيق في التحذيرات: ${warnings.join(' | ')}`,
         orderCode, sync, warnings,
       });
       return;
     }
 
-    // --- 4. Receipt bytes for the CID attachment -------------------
+    // --- 5. Receipt bytes for the CID attachment -------------------
     let receipt: { dataUrl?: string; base64?: string; contentType?: string; filename?: string } | null =
       null;
     if (payloadReceiptDataUrl.startsWith('data:')) {
@@ -554,7 +647,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
     }
 
-    // --- 5. Email (إعادة إرسال) ------------------------------------
+    // --- 6. Email (إعادة إرسال) ------------------------------------
     const email = await sendAdminOrderEmail({
       orderCode,
       clientName: order.clientName,
@@ -579,7 +672,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       resendCount,
     });
     if (sync.adminOrders) {
-      await markEmailNotified('admin_orders', 'order_code', orderCode, email.ok, email.provider);
+      await markEmailNotified(
+        'admin_orders', 'order_code', orderCode, email.ok, email.provider,
+        email.ok ? null : email.errorAr || 'email_failed',
+      );
+    }
+    if (sync.websiteOrders) {
+      await markEmailNotified(
+        'website_orders', 'display_id', orderCode, email.ok, email.provider,
+        email.ok ? null : email.errorAr || 'email_failed',
+      );
     }
     if (!email.ok && email.errorAr) warnings.push(email.errorAr);
 

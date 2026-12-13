@@ -1,0 +1,160 @@
+// Sketch Order — FIX1 (2026-12-13): unsynced local pending order notice.
+//
+// When a Google-signed-in client's /api/user/sync response does not
+// contain a local pending order, that order is NOT merged into
+// مواقعي / track / dashboard lists. It appears ONLY as this
+// collapsible notice with two actions:
+//   «رفع للسحابة الآن» — replay into POST /api/orders/resend
+//                        (userSync.uploadUnsyncedLocalOrder), then
+//                        lists re-overwrite from a fresh sync;
+//   «حذف»              — drop the quarantined local record.
+// Rendered by Navbar (مواقعي dropdown), OrderTrackingPage (طلباتي)
+// and ClientMerchantPortal (pending screen + dashboard).
+import React, { useState } from 'react';
+import { ChevronDown, CloudUpload, Loader2, Trash2 } from 'lucide-react';
+import {
+  deleteUnsyncedLocalOrder,
+  uploadUnsyncedLocalOrder,
+  type UnsyncedLocalOrder,
+} from '../../lib/userSync';
+import { playClick } from '../../utils/soundEffects';
+
+export const UnsyncedLocalOrderNotice: React.FC<{
+  order: UnsyncedLocalOrder;
+  isDarkMode: boolean;
+  /** Called after upload/delete so the host list refreshes. */
+  onChanged?: () => void;
+}> = ({ order, isDarkMode, onChanged }) => {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<'upload' | 'delete' | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleUpload = async () => {
+    if (busy) return;
+    playClick();
+    setBusy('upload');
+    setNote(null);
+    const result = await uploadUnsyncedLocalOrder(order.orderCode);
+    setBusy(null);
+    if (result.ok) {
+      onChanged?.();
+    } else {
+      setNote({ ok: false, text: result.messageAr });
+    }
+  };
+
+  const handleDelete = () => {
+    if (busy) return;
+    playClick();
+    setBusy('delete');
+    deleteUnsyncedLocalOrder(order.orderCode);
+    setBusy(null);
+    onChanged?.();
+  };
+
+  return (
+    <div
+      dir="rtl"
+      data-unsynced-local-order={order.orderCode}
+      className={`rounded-xl border border-dashed text-start ${
+        isDarkMode
+          ? 'border-amber-500/50 bg-amber-500/10 text-amber-100'
+          : 'border-amber-400 bg-amber-50 text-amber-900'
+      }`}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          playClick();
+          setOpen((prev) => !prev);
+        }}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-black cursor-pointer"
+      >
+        <span>
+          يوجد طلب محلي قديم (<span dir="ltr" className="font-mono">#{order.orderCode}</span>)
+          لم يُرفع للسحابة بعد
+        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          strokeWidth={2}
+        />
+      </button>
+      {open && (
+        <div className="px-3 pb-3 space-y-2">
+          <p className="text-[11px] font-bold leading-relaxed opacity-80">
+            الطلب ده محفوظ على الجهاز ده بس ومش ظاهر في حسابك السحابي
+            {order.brandName ? <> — متجر «{order.brandName}»</> : null}
+            {order.slug ? (
+              <>
+                {' '}(<span dir="ltr" className="font-mono">/store/{order.slug}</span>)
+              </>
+            ) : null}
+            . ارفعه للسحابة عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void handleUpload()}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black bg-[#D9722B] hover:bg-[#C25E1D] text-white disabled:opacity-60 cursor-pointer"
+            >
+              {busy === 'upload' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CloudUpload className="w-3.5 h-3.5" />
+              )}
+              {busy === 'upload' ? 'جاري الرفع...' : 'رفع للسحابة الآن'}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={handleDelete}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black border-2 disabled:opacity-60 cursor-pointer ${
+                isDarkMode
+                  ? 'border-zinc-600 text-zinc-200 hover:bg-zinc-800'
+                  : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+              }`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              حذف
+            </button>
+          </div>
+          {note && (
+            <p
+              role="status"
+              className={`text-[11px] font-bold leading-relaxed ${
+                note.ok
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-red-600 dark:text-red-400'
+              }`}
+            >
+              {note.text}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** All quarantined notices for one surface (usually zero or one). */
+export const UnsyncedLocalOrderNotices: React.FC<{
+  orders: UnsyncedLocalOrder[];
+  isDarkMode: boolean;
+  onChanged?: () => void;
+}> = ({ orders, isDarkMode, onChanged }) => {
+  if (orders.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      {orders.map((order) => (
+        <UnsyncedLocalOrderNotice
+          key={order.orderCode}
+          order={order}
+          isDarkMode={isDarkMode}
+          onChanged={onChanged}
+        />
+      ))}
+    </div>
+  );
+};

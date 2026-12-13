@@ -16,10 +16,25 @@ export const MASTER_CLOUD_SYNC_INSTRUCTIONS_AR =
   'الكود آمن للتكرار (idempotent) ومش هيأثر على أي طلبات أو متاجر موجودة، ' +
   'وبيخلي باكتات الإيصالات private دايماً. بعدها ارجع هنا واضغط إعادة الفحص.';
 
+/**
+ * Exact Arabic warning for a wrong-role SUPABASE_SERVICE_ROLE_KEY
+ * (FIX2). The server sends it as `keyRoleWarningAr`; this copy is
+ * only a fallback for an older deployed /api/health that reports
+ * keyRole without the warning. Keep verbatim in sync with
+ * SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR in
+ * api/_lib/supabase-admin.ts.
+ */
+export const SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR =
+  'تنبيه هام: المتغير SUPABASE_SERVICE_ROLE_KEY في Vercel يحتوي على مفتاح anon العادي وليس مفتاح service_role السري — انسخ مفتاح service_role من Supabase Settings -> API.';
+
 export interface CloudHealthCheck {
   ready: boolean;
   code: string | null;
   error: string | null;
+  /** Exact PostgREST hint (FIX2 select-limit probe), when present. */
+  hint?: string | null;
+  /** Exact PostgREST details (FIX2 select-limit probe), when present. */
+  details?: string | null;
 }
 
 export interface CloudHealthBucket extends CloudHealthCheck {
@@ -31,6 +46,8 @@ export interface CloudHealthExactError {
   scope: string;
   code: string;
   message: string;
+  hint?: string | null;
+  details?: string | null;
 }
 
 /** Exact shape of GET /api/health (api/health.ts HealthReport). */
@@ -39,6 +56,14 @@ export interface CloudHealthReport {
   checkedAt: string;
   supabaseConfigured: boolean;
   supabaseAnonOnly: boolean;
+  /**
+   * Actual role inside SUPABASE_SERVICE_ROLE_KEY (FIX2):
+   * 'service_role' | 'anon' | JWT payload role | 'unknown' | null
+   * (not set / older server). Anything but 'service_role' is red.
+   */
+  keyRole?: string | null;
+  /** Exact Arabic wrong-role warning from the server, when set. */
+  keyRoleWarningAr?: string | null;
   missingEnv: string[];
   warnings: string[];
   tablesReady: boolean;

@@ -151,11 +151,26 @@ export const storeGoogleProfile = (profile: GoogleUserProfile): void => {
 };
 
 /**
- * Clear the stored Google user session
+ * Clear the stored Google profile ONLY. This is not a full
+ * sign-out: the complete wipe (user-scoped memory + localStorage
+ * stores/orders/favorites/drafts + session credential) lives in
+ * lib/userSync.ts clearUserCache() to avoid an import cycle, and
+ * every sign-out surface must call it (ClientGoogleSignIn
+ * signOutClientGoogleAccount, ClientMerchantPortal handleLogout).
  */
 export const clearStoredGoogleProfile = (): void => {
   try {
     localStorage.removeItem(STORAGE_KEY_USER_PROFILE);
+  } catch {}
+};
+
+/**
+ * Stop GIS auto-selecting the just-signed-out account on the next
+ * prompt (sign-out / account switch).
+ */
+export const disableGoogleAutoSelect = (): void => {
+  try {
+    window.google?.accounts?.id?.disableAutoSelect?.();
   } catch {}
 };
 

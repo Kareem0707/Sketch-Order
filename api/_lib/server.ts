@@ -10,6 +10,22 @@
 // configured under any of the usual naming conventions still works.
 // Missing config is reported by NAME only (never a value) so the
 // caller can answer an exact 503 { stage:'env', missing:[...] }.
+//
+// KEY-ROLE WIRING (FIX4 follow-up, 2026-12-13): supabaseEnvStatus
+// verifies the ACTUAL role inside the service-key value via
+// detectSupabaseKeyRole from supabase-admin.ts (the FIX2 detector:
+// sb_secret_/sb_publishable_ prefixes + legacy JWT payload.role).
+// Only keyRole === 'service_role' is configured; an anon key pasted
+// into SUPABASE_SERVICE_ROLE_KEY fails closed with the exact fixed
+// Arabic warning SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR, so
+// submit/resend answer 503 instead of RLS-denied writes that look
+// like schema/permissions errors. The two modules import each other
+// (supabase-admin reuses the env-name lists below); neither uses the
+// other's bindings at module top level, so the cycle is inert.
+import {
+  SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR,
+  detectSupabaseKeyRole,
+} from './supabase-admin.ts';
 
 export interface ApiRequest {
   method?: string;
@@ -147,27 +163,95 @@ export const supabaseAnonKeyFromEnv = (): string =>
   firstEnv(SUPABASE_ANON_KEY_ENV_NAMES);
 
 /**
+ * Actual role inside a Supabase key value, via the FIX2 detector in
+ * supabase-admin.ts: 'service_role' | 'anon' | JWT payload role |
+ * 'unknown' (present but unrecognized) | '' (no value). Only the
+ * role NAME is ever surfaced — never the key itself.
+ */
+export function supabaseKeyRole(key: string): string {
+  return detectSupabaseKeyRole(key) ?? '';
+}
+
+/**
+ * True when a value sits in the service-key slot but its actual
+ * role is not service_role — the classic accident (anon key pasted
+ * into SUPABASE_SERVICE_ROLE_KEY) and, per FIX2, any unrecognized
+ * value too: only a verified service_role key may write.
+ */
+export function isWrongRoleServiceKey(key: string): boolean {
+  return Boolean(key.trim()) && detectSupabaseKeyRole(key) !== 'service_role';
+}
+
+/**
  * Which pieces of the server Supabase config are missing, by the
  * canonical env NAME to set in Vercel (values are never exposed).
  * Empty `missing` = fully configured.
  */
-export function supabaseEnvStatus(): { configured: boolean; missing: string[] } {
+export function supabaseEnvStatus(): {
+  configured: boolean;
+  missing: string[];
+  /** Actual role inside the service-key value (detectSupabaseKeyRole):
+   *  'service_role' | 'anon' | JWT role | 'unknown' | null (unset). */
+  keyRole: string | null;
+  /** Role found in the service-key slot when it is NOT service_role
+   *  ('' when unset or correct). */
+  wrongRoleServiceKey: string;
+  /** Exact Arabic wrong-role warning when a present key is not
+   *  service_role (the fixed FIX2 wording for the anon case);
+   *  null when unset or correct. */
+  keyRoleWarningAr: string | null;
+} {
   const missing: string[] = [];
+  const serviceKey = supabaseServiceKeyFromEnv();
+  const keyRole = detectSupabaseKeyRole(serviceKey);
+  const wrongRole = Boolean(serviceKey) && keyRole !== 'service_role';
   if (!supabaseUrlFromEnv()) missing.push('SUPABASE_URL');
-  if (!supabaseServiceKeyFromEnv()) missing.push('SUPABASE_SERVICE_ROLE_KEY');
-  return { configured: missing.length === 0, missing };
+  // A wrong-role key (anon pasted into the service slot, or any
+  // unrecognized value) counts as missing: using it would fail RLS
+  // on every admin table and masquerade as a schema problem.
+  if (!serviceKey || wrongRole) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  return {
+    configured: missing.length === 0,
+    missing,
+    keyRole,
+    wrongRoleServiceKey: wrongRole ? (keyRole ?? 'unknown') : '',
+    keyRoleWarningAr: !wrongRole
+      ? null
+      : keyRole === 'anon'
+        ? SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR
+        : `تنبيه هام: المتغير SUPABASE_SERVICE_ROLE_KEY في Vercel يحتوي على مفتاح دوره ${keyRole ?? 'unknown'} وليس مفتاح service_role السري — انسخ مفتاح service_role من Supabase Settings -> API.`,
+  };
 }
 
-/** Null when the service key (or the project URL) is absent. */
+/** Null when the URL is absent or the service-key value's actual
+ *  role is not service_role (missing, anon, or unrecognized). */
 export function supabaseServiceConfig(): SupabaseConfig | null {
   const url = supabaseUrlFromEnv();
   const serviceKey = supabaseServiceKeyFromEnv();
-  return url && serviceKey ? { url, serviceKey } : null;
+  return url && detectSupabaseKeyRole(serviceKey) === 'service_role'
+    ? { url, serviceKey }
+    : null;
+}
+
+/**
+ * The service-role Supabase config for server writes (FIX4 name used
+ * by /api/orders/submit + /api/orders/resend). This is the ONLY
+ * credential those endpoints write with — never the anon key — so
+ * RLS is bypassed by design and a 42501 from PostgREST means a real
+ * grant/policy problem, while missing-table/column/constraint codes
+ * keep their exact meaning. Null = env not configured (answer the
+ * exact 503 envNotConfiguredBody, never a fake success).
+ */
+export function getAdminSupabase(): SupabaseConfig | null {
+  return supabaseServiceConfig();
 }
 
 /** Exact 503 body for unconfigured server env: { stage:'env', ... }. */
 export function envNotConfiguredBody(extra: Record<string, unknown> = {}): Record<string, unknown> {
-  const { missing } = supabaseEnvStatus();
+  const { missing, keyRole, wrongRoleServiceKey, keyRoleWarningAr } = supabaseEnvStatus();
+  const wrongRoleNote = wrongRoleServiceKey
+    ? ` The value in the service-key slot is a '${wrongRoleServiceKey}' key, not service_role — replace it with the service_role secret.`
+    : '';
   return {
     ok: false,
     savedToCloud: false,
@@ -176,10 +260,19 @@ export function envNotConfiguredBody(extra: Record<string, unknown> = {}): Recor
       ? 'missing_service_role'
       : 'missing_supabase_url',
     code: 'env_not_configured',
-    details: `Missing server env: ${missing.join(', ')} (accepted URL names: ${SUPABASE_URL_ENV_NAMES.join(' / ')}; accepted service-key names: ${SUPABASE_SERVICE_KEY_ENV_NAMES.join(' / ')})`,
+    message: `Missing server env: ${missing.join(', ')}${wrongRoleNote}`,
+    details: `Missing server env: ${missing.join(', ')} (accepted URL names: ${SUPABASE_URL_ENV_NAMES.join(' / ')}; accepted service-key names: ${SUPABASE_SERVICE_KEY_ENV_NAMES.join(' / ')})${wrongRoleNote}`,
+    hint: 'Set the missing names in Vercel project env (server-side, never VITE_-prefixed) and redeploy.',
     missing,
-    messageAr:
-      'حفظ الطلب على السيرفر مش مهيأ لسه — متغيرات Supabase ناقصة في إعدادات Vercel، والطلب ما اتحفظش أونلاين.',
+    keyRole,
+    keyRoleWarningAr,
+    // Wrong role: the exact fixed Arabic warning verbatim (FIX2
+    // wording for the anon-in-service-slot case), then the honest
+    // not-saved outcome. Submit/resend fail closed on this 503 —
+    // no DB write is attempted with a non-service-role key.
+    messageAr: keyRoleWarningAr
+      ? `${keyRoleWarningAr} الطلب ما اتحفظش أونلاين.`
+      : 'حفظ الطلب على السيرفر مش مهيأ لسه — متغيرات Supabase ناقصة في إعدادات Vercel، والطلب ما اتحفظش أونلاين.',
     ...extra,
   };
 }
@@ -227,8 +320,16 @@ export async function supabaseRest(
 }
 
 // ---------------------------------------------------------------------------
-// Exact DB errors (M1): every failure surfaces { stage, code, details,
-// messageAr } — the real PostgREST/Postgres code, never a bare 500.
+// Exact DB errors (M1 + FIX4 2026-12-13): every failure surfaces
+// { stage, code, message, details, hint, messageAr } — the REAL
+// PostgREST/Postgres code, message, details and hint verbatim, and
+// an Arabic message that names the exact cause (the missing table /
+// column / constraint / key). The blanket «صلاحيات قاعدة البيانات
+// رفضت العملية» wording is used ONLY for a genuine permission
+// failure (Postgres 42501 / an RLS-policy denial in the message) —
+// never for a missing table (PGRST205/42P01), missing column
+// (PGRST204/42703), constraint violation (23505/23514/23503/23502)
+// or any other code, however the HTTP status looks.
 // ---------------------------------------------------------------------------
 
 export interface DbError {
@@ -236,25 +337,94 @@ export interface DbError {
   /** PostgREST/Postgres code (e.g. PGRST204, 42703, 23505), or
    *  'network_timeout' / 'http_<status>' when no code came back. */
   code: string;
-  /** PostgREST details/hint/message, redacted to a safe length. */
-  details: string;
+  /** Exact PostgREST/Postgres message, verbatim. */
   message: string;
+  /** Exact PostgREST details field, verbatim ('' when absent). */
+  details: string;
+  /** Exact PostgREST hint field, verbatim ('' when absent). */
+  hint: string;
+  /** Arabic explanation INCLUDING the exact cause (code + message
+   *  + details + hint). Permission wording only for 42501/RLS. */
   messageAr: string;
   httpStatus: number;
+  /** True only for 42501 / RLS-policy denial — the one case where
+   *  the صلاحيات wording is honest. */
+  isPermission: boolean;
 }
 
-const DB_MESSAGE_AR: Record<string, string> = {
-  PGRST204: 'عمود في قاعدة البيانات مش موجود لسه — المايجريشن محتاج يشتغل على Supabase.',
-  '42703': 'عمود في قاعدة البيانات مش موجود لسه — المايجريشن محتاج يشتغل على Supabase.',
-  PGRST205: 'جدول في قاعدة البيانات مش موجود لسه — المايجريشن محتاج يشتغل على Supabase.',
-  '42P01': 'جدول في قاعدة البيانات مش موجود لسه — المايجريشن محتاج يشتغل على Supabase.',
-  '23505': 'في سجل بنفس البيانات دي محفوظ قبل كده (تكرار).',
-  '23514': 'قاعدة البيانات رفضت قيمة من قيم الطلب (قيد تحقق).',
-  '23503': 'قاعدة البيانات رفضت الطلب عشان سجل مرتبط بيه مش موجود.',
-  '42501': 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.',
-  PGRST301: 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.',
-  network_timeout: 'الاتصال بقاعدة البيانات قطع أو أخد وقت طويل — حاول تاني.',
-};
+/** Genuine permission failure: 42501, or an RLS/permission denial
+ *  spelled out in the message. Nothing else counts — in particular
+ *  NOT a bare HTTP 401/403 (bad/expired key is an auth error with
+ *  its own exact message) and NOT PGRST301 (JWT invalid/expired). */
+export function isPermissionDbError(code: string, message: string): boolean {
+  return (
+    code === '42501' ||
+    /row-level security|permission denied/i.test(message)
+  );
+}
+
+const quoted = (re: RegExp, text: string): string => re.exec(text)?.[1] ?? '';
+
+/** Arabic head-line naming the exact object the DB complained about. */
+function dbCauseAr(code: string, message: string, details: string): string {
+  const table =
+    quoted(/Could not find the table '([^']+)'/i, message) ||
+    quoted(/relation "([^"]+)" does not exist/i, message);
+  const columnOf = /Could not find the '([^']+)' column of '([^']+)'/i.exec(message);
+  const column =
+    columnOf?.[1] ||
+    quoted(/column "([^"]+)" of relation "[^"]+" does not exist/i, message) ||
+    quoted(/column ([\w.]+) does not exist/i, message);
+  const columnTable =
+    columnOf?.[2] || quoted(/column "[^"]+" of relation "([^"]+)"/i, message);
+  const constraint =
+    quoted(/constraint "([^"]+)"/i, message) ||
+    quoted(/constraint "([^"]+)"/i, details);
+  const fn =
+    quoted(/Could not find the function ([\w.() ,]+?) in the schema cache/i, message) ||
+    quoted(/function ([\w.]+)\([^)]*\) does not exist/i, message);
+
+  switch (code) {
+    case 'PGRST205':
+    case '42P01':
+      return `جدول ${table ? `«${table}» ` : ''}مش موجود في قاعدة البيانات — المايجريشن اللي بينشئه لسه ما اتطبقش على Supabase.`;
+    case 'PGRST204':
+    case '42703':
+      return `عمود ${column ? `«${column}» ` : ''}${columnTable ? `في جدول «${columnTable}» ` : ''}مش موجود في قاعدة البيانات — المايجريشن اللي بيضيفه لسه ما اتطبقش على Supabase.`;
+    case 'PGRST202':
+    case '42883':
+      return `دالة ${fn ? `«${fn.trim()}» ` : ''}مش موجودة في قاعدة البيانات — مايجريشن المزامنة لسه ما اتطبقش على Supabase.`;
+    case 'PGRST200':
+      return 'العلاقة (foreign key) اللي الطلب معتمد عليها مش موجودة في مخطط قاعدة البيانات — المايجريشن محتاج يشتغل على Supabase.';
+    case '23505':
+      return `في سجل بنفس البيانات محفوظ قبل كده — تكرار على القيد${constraint ? ` «${constraint}»` : ''}.`;
+    case '23514':
+      return `قاعدة البيانات رفضت قيمة من قيم الطلب عشان بتخالف قيد التحقق${constraint ? ` «${constraint}»` : ''}.`;
+    case '23503':
+      return `قاعدة البيانات رفضت الطلب عشان سجل مرتبط بيه مش موجود — قيد الربط${constraint ? ` «${constraint}»` : ''}.`;
+    case '23502': {
+      const col = quoted(/null value in column "([^"]+)"/i, message);
+      return `قاعدة البيانات رفضت الطلب عشان عمود إجباري${col ? ` «${col}»` : ''} وصل فاضي (NOT NULL).`;
+    }
+    case '22P02':
+      return 'قاعدة البيانات رفضت قيمة بصيغة مش صالحة لنوع العمود (invalid input syntax).';
+    case '22001':
+      return 'قاعدة البيانات رفضت قيمة أطول من الحد المسموح للعمود.';
+    case '42P10':
+      return 'مفيش قيد unique مطابق لهدف الـ on_conflict في الجدول — المايجريشن محتاج يشتغل على Supabase.';
+    case '42501':
+      return 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.';
+    case 'PGRST301':
+      return 'رمز الدخول لقاعدة البيانات منتهي أو غير صالح (JWT) — راجع مفتاح service_role في إعدادات Vercel.';
+    case 'network_timeout':
+      return 'الاتصال بقاعدة البيانات قطع أو أخد وقت طويل — حاول تاني.';
+    default:
+      if (isPermissionDbError(code, message)) {
+        return 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.';
+      }
+      return 'حفظ الطلب على السيرفر فشل — الطلب ما اتحفظش، حاول تاني.';
+  }
+}
 
 /** True when the DB schema is behind the code (missing column). */
 export function isSchemaError(result: RestResult): boolean {
@@ -274,19 +444,69 @@ export function dbError(stage: string, result: RestResult, fallbackAr?: string):
       : {};
   const code =
     str(d.code, 40) || (result.status === 0 ? 'network_timeout' : `http_${result.status}`);
-  const message = str(d.message, 300);
-  const details =
-    [str(d.details, 300), str(d.hint, 200)].filter(Boolean).join(' — ') || message;
+  const message =
+    str(d.message, 500) ||
+    (typeof result.data === 'string' ? str(result.data, 500) : '');
+  const details = str(d.details, 500);
+  const hint = str(d.hint, 500);
+  const isPermission = isPermissionDbError(code, message);
+  // Exact cause, always appended — the Arabic head-line explains,
+  // this suffix proves. A caller-supplied fallbackAr replaces the
+  // head-line only; it can never swallow the real code/message.
+  const exactCause = [message, details, hint ? `hint: ${hint}` : '']
+    .filter(Boolean)
+    .join(' — ');
+  const headAr = fallbackAr ?? dbCauseAr(code, message, details);
   return {
     stage,
     code,
-    details,
     message,
-    messageAr:
-      DB_MESSAGE_AR[code] ??
-      fallbackAr ??
-      'حفظ الطلب على السيرفر فشل — الطلب ما اتحفظش، حاول تاني.',
+    details,
+    hint,
+    messageAr: exactCause
+      ? `${headAr} السبب الدقيق [${code}]: ${exactCause}`
+      : `${headAr} السبب الدقيق [${code}]: HTTP ${result.status} من غير رسالة من قاعدة البيانات.`,
     httpStatus: result.status,
+    isPermission,
+  };
+}
+
+/** One-line exact form for warnings/logs: [code] message — details (hint). */
+export function formatDbError(err: DbError): string {
+  return `[${err.code}] ${[err.message, err.details, err.hint ? `hint: ${err.hint}` : '']
+    .filter(Boolean)
+    .join(' — ') || `HTTP ${err.httpStatus}`}`;
+}
+
+/**
+ * The error JSON body for a DbError: exact code + message + details
+ * + hint at top level AND mirrored under detail{} (the shape the
+ * checkout frontend already renders in «التفاصيل التقنية»).
+ * `extra` may add/override non-error fields (errorCode, orderCode…);
+ * overriding messageAr is the caller's responsibility to keep the
+ * exact cause in it.
+ */
+export function dbErrorBody(
+  err: DbError,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ok: false,
+    stage: err.stage,
+    code: err.code,
+    message: err.message,
+    details: err.details,
+    hint: err.hint,
+    messageAr: err.messageAr,
+    detail: {
+      stage: err.stage,
+      httpStatus: err.httpStatus,
+      dbCode: err.code,
+      dbMessage: err.message,
+      dbDetails: err.details,
+      dbHint: err.hint,
+    },
+    ...extra,
   };
 }
 
@@ -321,14 +541,27 @@ export async function supabaseInsertResilient(
   return { result: retry, usedMinimal: retry.ok };
 }
 
-/** Storage object upload with the service-role key. Never throws. */
-export async function supabaseStorageUpload(
+export interface StorageUploadResult {
+  ok: boolean;
+  status: number;
+  /** Exact storage error code/message ('' on success). Storage API
+   *  errors look like { statusCode, error, message } — e.g. a missing
+   *  bucket is 404 'Bucket not found', NOT a permissions problem. */
+  code: string;
+  message: string;
+}
+
+/**
+ * Storage object upload with the service-role key into a PRIVATE
+ * bucket, with the exact failure reason (FIX4). Never throws.
+ */
+export async function supabaseStorageUploadDetailed(
   cfg: SupabaseConfig,
   bucket: string,
   path: string,
   bytes: Uint8Array,
   contentType: string,
-): Promise<boolean> {
+): Promise<StorageUploadResult> {
   try {
     const res = await fetchWithTimeout(
       `${cfg.url}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`,
@@ -344,10 +577,37 @@ export async function supabaseStorageUpload(
       },
       12000,
     );
-    return res.ok;
-  } catch {
-    return false;
+    if (res.ok) return { ok: true, status: res.status, code: '', message: '' };
+    const text = await res.text().catch(() => '');
+    let code = `http_${res.status}`;
+    let message = str(text, 300);
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      code = str(parsed.error ?? parsed.code ?? parsed.statusCode, 60) || code;
+      message = str(parsed.message, 300) || message;
+    } catch {
+      // Non-JSON storage error body — keep the raw text as message.
+    }
+    return { ok: false, status: res.status, code, message };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      code: 'network_timeout',
+      message: err instanceof Error ? err.message.slice(0, 300) : 'network error',
+    };
   }
+}
+
+/** Storage object upload with the service-role key. Never throws. */
+export async function supabaseStorageUpload(
+  cfg: SupabaseConfig,
+  bucket: string,
+  path: string,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<boolean> {
+  return (await supabaseStorageUploadDetailed(cfg, bucket, path, bytes, contentType)).ok;
 }
 
 /**
@@ -447,6 +707,137 @@ export async function markEmailNotified(
     headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({ email_error: error ? str(error, 500) : null }),
   }, 5000);
+}
+
+// ---------------------------------------------------------------------------
+// Customer records sync (FIX4): admin_customers + user_profiles for
+// an order, shared by submit (countOrder=true — a NEW order bumps
+// the counters via the atomic RPC) and resend (countOrder=false —
+// re-syncing an existing order must NEVER double-count it, so the
+// plain merge upsert is used and counter columns are left untouched).
+// Both tables are keyed by the lower-cased email; without an email
+// there is nothing honest to key on, so both report false. Failures
+// are warnings carrying the exact DB error — the order itself is
+// already saved by the caller. Service-role config only.
+// ---------------------------------------------------------------------------
+
+export interface CustomerSyncInput {
+  name: string;
+  email: string;
+  phone: string;
+  governorate?: string;
+  amount?: number | null;
+  storeSlug: string;
+}
+
+export interface CustomerSyncResult {
+  customer: boolean;
+  userProfile: boolean;
+  warnings: string[];
+}
+
+export async function syncCustomerRecords(
+  cfg: SupabaseConfig,
+  input: CustomerSyncInput,
+  opts: { countOrder: boolean },
+): Promise<CustomerSyncResult> {
+  const warnings: string[] = [];
+  const email = input.email.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) {
+    warnings.push('مفيش إيميل صالح للعميل — سجل العميل (admin_customers) وملفه (user_profiles) ما اتعملوش.');
+    return { customer: false, userProfile: false, warnings };
+  }
+
+  // --- admin_customers ---------------------------------------------
+  let customer = false;
+  if (opts.countOrder) {
+    const rpc = await supabaseRest(cfg, 'rpc/upsert_admin_customer', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_full_name: input.name,
+        p_email: email,
+        p_phone_whatsapp: input.phone,
+        p_city: input.governorate || null,
+        p_amount_egp: input.amount ?? null,
+        p_store_slug: input.storeSlug,
+      }),
+    });
+    if (rpc.ok) {
+      customer = true;
+    } else {
+      const err = dbError('admin_customers_rpc', rpc);
+      warnings.push(
+        `تحديث عدّادات العميل بالدالة الذرّية فشل ${formatDbError(err)} — هنحفظ سجل العميل من غير عدّادات.`,
+      );
+    }
+  }
+  if (!customer) {
+    // Merge, never clobber: read the existing slug list first so a
+    // repeat order/resend keeps every store the customer owns, and
+    // omit counter columns so merge-duplicates preserves them.
+    const existing = await supabaseRest(
+      cfg,
+      `admin_customers?email=eq.${encodeURIComponent(email)}&select=stores_slugs&limit=1`,
+    );
+    const existingSlugs =
+      existing.ok && Array.isArray(existing.data) && existing.data.length
+        ? ((existing.data[0] as Record<string, unknown>).stores_slugs as unknown)
+        : null;
+    const slugs = Array.isArray(existingSlugs)
+      ? existingSlugs.filter((s): s is string => typeof s === 'string')
+      : [];
+    if (input.storeSlug && !slugs.includes(input.storeSlug)) slugs.push(input.storeSlug);
+    const upsert = await supabaseRest(cfg, 'admin_customers?on_conflict=email', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        full_name: input.name,
+        email,
+        phone_whatsapp: input.phone,
+        city: input.governorate || null,
+        stores_slugs: slugs,
+        last_order_at: new Date().toISOString(),
+      }),
+    });
+    customer = upsert.ok;
+    if (!customer) {
+      const err = dbError('admin_customers_upsert', upsert);
+      warnings.push(
+        `سجل العميل في لوحة الأدمن (admin_customers) ما اتحفظش ${formatDbError(err)} — الطلب الأساسي محفوظ.`,
+      );
+    }
+  }
+
+  // --- user_profiles -------------------------------------------------
+  // Seed/refresh the profile the merchant portal reads. Only fields
+  // we actually know are sent, so a checkout never wipes a richer
+  // profile (avatar, favorites, drafts are untouched columns).
+  const profileFull: Record<string, unknown> = {
+    email,
+    name: input.name,
+    phone: input.phone,
+    ...(input.governorate ? { governorate: input.governorate } : {}),
+  };
+  const profileMinimal: Record<string, unknown> = {
+    email,
+    name: input.name,
+    phone: input.phone,
+  };
+  const profile = await supabaseInsertResilient(
+    cfg, 'user_profiles?on_conflict=email', profileFull, profileMinimal,
+    { prefer: 'resolution=merge-duplicates,return=minimal' },
+  );
+  const userProfile = profile.result.ok;
+  if (!userProfile) {
+    const err = dbError('user_profiles_upsert', profile.result);
+    warnings.push(
+      `ملف العميل (user_profiles) ما اتحفظش ${formatDbError(err)} — الطلب الأساسي محفوظ.`,
+    );
+  } else if (profile.usedMinimal) {
+    warnings.push('ملف العميل (user_profiles) اتحفظ بالبيانات الأساسية بس — أعمدة الملف الكاملة لسه مش في قاعدة البيانات.');
+  }
+
+  return { customer, userProfile, warnings };
 }
 
 // ---------------------------------------------------------------------------

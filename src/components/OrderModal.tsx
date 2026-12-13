@@ -33,6 +33,11 @@ import {
   getStoredGoogleProfile,
 } from '../services/googleAuthService';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import {
+  CLIENT_GOOGLE_CHANGE_EVENT,
+  signOutClientGoogleAccount,
+} from './ClientGoogleSignIn';
+import { hydrateUserState, rememberGoogleCredential } from '../lib/userSync';
 import { generateOrderId } from '../lib/orderIds';
 import {
   STUDIO_TEMPLATES,
@@ -294,7 +299,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [googleClientIdInput, setGoogleClientIdInput] = useState<string>(getActiveGoogleClientId());
  const [googleConfigSaved, setGoogleConfigSaved] = useState<boolean>(false);
 
- const handleGoogleSignInConfirm = (email: string, name: string, picture?: string) => {
+ const handleGoogleSignInConfirm = (
+   email: string,
+   name: string,
+   picture?: string,
+   credential?: string,
+ ) => {
    playCashSound();
    const profile = {
      name: name.trim() || t('order.033'),
@@ -303,9 +313,19 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        picture ||
        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name || email)}&backgroundColor=d9722b`,
    };
+   // FIX1: same identity contract as the navbar — remember the new
+   // credential first, store the profile, dispatch the change so an
+   // account switch wipes the previous account's local state, then
+   // overwrite مواقعي/track/dashboard from /api/user/sync.
+   if (credential) rememberGoogleCredential(credential);
    try {
      localStorage.setItem('sketch_customer_google_account', JSON.stringify(profile));
+     localStorage.setItem('sketch_client_email', profile.email);
    } catch {}
+   window.dispatchEvent(
+     new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: profile }),
+   );
+   if (credential) void hydrateUserState(true);
    setFormData((prev) => ({
      ...prev,
      customerEmail: profile.email,
@@ -343,8 +363,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    if (!activeId) return;
 
    const timer = setTimeout(() => {
-     initGoogleIdentity((profile) => {
-       handleGoogleSignInConfirm(profile.email, profile.name, profile.picture);
+     initGoogleIdentity((profile, credential) => {
+       handleGoogleSignInConfirm(profile.email, profile.name, profile.picture, credential);
      }, activeId);
 
      const modalBtnSlot = document.getElementById('google-official-btn-slot');
@@ -365,9 +385,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  const handleGoogleSignOut = () => {
    playClick();
-   try {
-     localStorage.removeItem('sketch_customer_google_account');
-   } catch {}
+   // FIX1: full sign-out (Supabase session + user-scoped memory and
+   // localStorage wipe), not just the profile key.
+   signOutClientGoogleAccount();
    setFormData((prev) => ({
      ...prev,
      customerEmail: '',

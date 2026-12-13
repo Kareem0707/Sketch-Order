@@ -580,8 +580,13 @@ export function saveWebsiteOrdersLocal(orders: ClientOrderRequest[]): void {
 // ---------------------------------------------------------------------------
 // Tenant stores (approved, live client stores)
 // ---------------------------------------------------------------------------
-/** Load all tenant stores, keyed by subdomain. Falls back to localStorage on error. */
-export async function loadTenantStores(): Promise<Record<string, TenantStoreAccount>> {
+/** Load all tenant stores, keyed by subdomain. Falls back to
+ *  localStorage on error — unless `cloudOnly` (FIX1: the signed-in
+ *  merchant dashboard must never display local store records; a
+ *  cloud failure yields {} and the gate stays closed). */
+export async function loadTenantStores(
+  opts?: { cloudOnly?: boolean },
+): Promise<Record<string, TenantStoreAccount>> {
   if (!isSupabaseConfigured || !supabase) return readLocalStores();
   try {
     const { data, error } = await supabase
@@ -594,6 +599,10 @@ export async function loadTenantStores(): Promise<Record<string, TenantStoreAcco
     for (const row of rows) stores[row.subdomain] = tenantStoreRowToAccount(row);
     return stores;
   } catch (err) {
+    if (opts?.cloudOnly) {
+      console.error('Supabase stores load failed (cloud-only, no local fallback):', err);
+      return {};
+    }
     console.error('Supabase stores load failed, falling back to localStorage:', err);
     return readLocalStores();
   }
@@ -640,6 +649,7 @@ export async function loadTenantStoresByOwnerEmail(
 /** Load one store by subdomain. Returns null when it does not exist (or is not active for anon). */
 export async function loadTenantStore(
   subdomain: string,
+  opts?: { cloudOnly?: boolean },
 ): Promise<TenantStoreAccount | null> {
   if (!isSupabaseConfigured || !supabase) {
     const local = readLocalStores()[subdomain] ?? null;
@@ -654,6 +664,10 @@ export async function loadTenantStore(
     if (error) return null;
     return topUpStoreProducts(tenantStoreRowToAccount(data as unknown as TenantStoreRow));
   } catch (err) {
+    if (opts?.cloudOnly) {
+      console.error('Supabase store load failed (cloud-only, no local fallback):', err);
+      return null;
+    }
     console.error('Supabase store load failed, falling back to localStorage:', err);
     const local = readLocalStores()[subdomain] ?? null;
     return local ? topUpStoreProducts(local) : null;
@@ -791,7 +805,10 @@ export function mergeStoreConfigs(
  * Upsert a tenant store by subdomain. Returns true when saved to Supabase;
  * on error it saves to localStorage instead and returns false.
  */
-export async function saveTenantStore(store: TenantStoreAccount): Promise<boolean> {
+export async function saveTenantStore(
+  store: TenantStoreAccount,
+  opts?: { cloudOnly?: boolean },
+): Promise<boolean> {
   const stamped: TenantStoreAccount = {
     ...store,
     storeConfig: {
@@ -812,7 +829,7 @@ export async function saveTenantStore(store: TenantStoreAccount): Promise<boolea
     // roll back the sales counters a customer order just bumped (hence
     // the max() on the counters). No live row (new store / not readable
     // for anon) -> plain upsert, as before.
-    const live = await loadTenantStore(store.subdomain);
+    const live = await loadTenantStore(store.subdomain, { cloudOnly: opts?.cloudOnly });
     const toSave = live
       ? {
           ...stamped,
@@ -827,6 +844,11 @@ export async function saveTenantStore(store: TenantStoreAccount): Promise<boolea
     if (error) throw error;
     return true;
   } catch (err) {
+    if (opts?.cloudOnly) {
+      // FIX1 authenticated dashboard: no local store record write.
+      console.error('Supabase store save failed (cloud-only, no local fallback):', err);
+      return false;
+    }
     console.error('Supabase store save failed, falling back to localStorage:', err);
     const stores = readLocalStores();
     stores[store.subdomain] = stamped;

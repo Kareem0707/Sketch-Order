@@ -20,6 +20,14 @@
 //      live store is never downgraded by a repeat order.
 //   4. admin_customers — upsert by email (atomic RPC when the
 //      orders-sync migration has run, plain upsert before that).
+//   5. user_profiles   — seed/refresh by email (name/phone/
+//      governorate only; favorites/drafts/avatar never touched).
+// FIX4 (2026-12-13): writes go through getAdminSupabase() (service
+// role only — an anon key in the service slot is rejected as
+// unconfigured), and every DB failure answers the exact
+// { stage, code, message, details, hint, messageAr } with the
+// Arabic message naming the exact cause; «صلاحيات قاعدة البيانات»
+// appears ONLY for 42501/RLS (see _lib/server.ts dbError).
 //
 // Receipt: compressed base64 data URL in the payload -> uploaded to
 // the private `order-receipts` bucket (admin_orders.receipt_url =
@@ -64,16 +72,19 @@
 
 import {
   dbError,
+  dbErrorBody,
   envNotConfiguredBody,
+  formatDbError,
+  getAdminSupabase,
   isSameOrigin,
   markEmailNotified,
   parseBody,
   str,
   supabaseInsertResilient,
   supabaseRest,
-  supabaseServiceConfig,
   supabaseStorageDownloadBase64,
-  supabaseStorageUpload,
+  supabaseStorageUploadDetailed,
+  syncCustomerRecords,
   withTimeout,
   type ApiRequest,
   type ApiResponse,
@@ -285,26 +296,32 @@ async function storeReceipt(
 
   const orderReceiptsPath = `${order.orderCode}/${safeName}`;
   const legacyPath = `receipts/${rowUuid}/${safeName}`;
-  const [primaryOk, legacyOk] = await Promise.all([
-    supabaseStorageUpload(cfg, 'order-receipts', orderReceiptsPath, bytes, mime),
-    supabaseStorageUpload(cfg, 'receipts', legacyPath, bytes, mime),
+  // Both buckets are PRIVATE (public=false in every migration);
+  // uploads use the service-role key, reads are signed-URL / CID only.
+  const [primary, legacy] = await Promise.all([
+    supabaseStorageUploadDetailed(cfg, 'order-receipts', orderReceiptsPath, bytes, mime),
+    supabaseStorageUploadDetailed(cfg, 'receipts', legacyPath, bytes, mime),
   ]);
-  if (primaryOk) {
+  if (primary.ok) {
     return {
       adminReceiptUrl: orderReceiptsPath,
-      websiteReceiptPath: legacyOk ? legacyPath : null,
-      ...(legacyOk
+      websiteReceiptPath: legacy.ok ? legacyPath : null,
+      ...(legacy.ok
         ? {}
-        : { warning: 'الإيصال اتحفظ في order-receipts بس نسخة receipts القديمة فشلت.' }),
+        : {
+            warning: `الإيصال اتحفظ في order-receipts بس نسخة receipts القديمة فشلت [${legacy.code}]: ${legacy.message}`,
+          }),
     };
   }
   // Storage unavailable (bucket not created yet / upload rejected):
   // keep the compressed data URL on the admin mirror so the receipt
   // survives; the legacy viewer simply has no signed URL for it.
+  // The warning carries the EXACT storage error (e.g. Bucket not
+  // found) — never a blanket permissions claim.
   return {
     adminReceiptUrl: order.receiptDataUrl,
-    websiteReceiptPath: legacyOk ? legacyPath : null,
-    warning: 'رفع الإيصال للتخزين فشل — اتحفظت نسخة مضغوطة مع الطلب في لوحة الأدمن.',
+    websiteReceiptPath: legacy.ok ? legacyPath : null,
+    warning: `رفع الإيصال للتخزين الخاص (order-receipts) فشل [${primary.code}]: ${primary.message} — اتحفظت نسخة مضغوطة مع الطلب في لوحة الأدمن.`,
   };
 }
 
@@ -394,7 +411,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     orderCodeForError = order.orderCode;
 
-    const cfg = supabaseServiceConfig();
+    const cfg = getAdminSupabase();
     if (!cfg) {
       // Honest failure — NEVER fake success. Exact 503 { stage:'env' }
       // naming the missing variables (values never exposed).
@@ -412,12 +429,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!byCode.ok && byCode.status >= 400) {
       const err = dbError('website_orders_lookup', byCode);
       console.error(`[orders/submit] lookup failed order=${order.orderCode} code=${err.code} details=${err.details}`);
-      res.status(502).json({
-        ok: false, savedToCloud: false, errorCode: 'save_failed',
-        stage: err.stage, code: err.code, details: err.details, messageAr: err.messageAr,
-        orderCode: order.orderCode,
-        detail: { httpStatus: err.httpStatus, dbCode: err.code, dbMessage: err.message },
-      });
+      res.status(502).json(
+        dbErrorBody(err, {
+          savedToCloud: false, errorCode: 'save_failed', orderCode: order.orderCode,
+        }),
+      );
       return;
     }
     const existingByCode =
@@ -451,12 +467,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     );
     if (!bySlug.ok && bySlug.status >= 400) {
       const err = dbError('website_orders_lookup', bySlug);
-      res.status(502).json({
-        ok: false, savedToCloud: false, errorCode: 'save_failed',
-        stage: err.stage, code: err.code, details: err.details, messageAr: err.messageAr,
-        orderCode: order.orderCode,
-        detail: { httpStatus: err.httpStatus, dbCode: err.code, dbMessage: err.message },
-      });
+      res.status(502).json(
+        dbErrorBody(err, {
+          savedToCloud: false, errorCode: 'save_failed', orderCode: order.orderCode,
+        }),
+      );
       return;
     }
     if (bySlug.ok && Array.isArray(bySlug.data) && bySlug.data.length) {
@@ -593,7 +608,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // writes below, saying so via atomic:false + warning. A real
     // conflict (23505) is a 409 either way — never a silent retry
     // that could double-write.
-    const sync = { websiteOrders: false, adminOrders: false, merchantStore: false, customer: false };
+    const sync = {
+      websiteOrders: false, adminOrders: false, merchantStore: false,
+      customer: false, userProfile: false,
+    };
     let atomic = false;
     const rpcWrite = await supabaseRest(
       cfg,
@@ -616,13 +634,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!atomic && !rpcWrite.ok) {
       const rpcErr = dbError('submit_order_sync', rpcWrite);
       if (rpcWrite.status === 409 || rpcErr.code === '23505') {
-        res.status(409).json({
-          ok: false, savedToCloud: false, stage: rpcErr.stage, code: rpcErr.code,
-          details: rpcErr.details, errorCode: 'slug_taken',
-          messageAr: 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.',
-          orderCode: order.orderCode,
-          detail: { httpStatus: rpcErr.httpStatus, dbCode: rpcErr.code, dbMessage: rpcErr.message },
-        });
+        res.status(409).json(
+          dbErrorBody(rpcErr, {
+            savedToCloud: false,
+            errorCode: 'slug_taken',
+            messageAr: `رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني. السبب الدقيق ${formatDbError(rpcErr)}`,
+            orderCode: order.orderCode,
+          }),
+        );
         return;
       }
     }
@@ -675,25 +694,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
         const conflict = insert.status === 409 || err.code === '23505';
         const paymentConstraint = err.code === '23514' && /payment_method/.test(err.message + err.details);
-        res.status(conflict ? 409 : 502).json({
-          ok: false,
-          savedToCloud: false,
-          stage: err.stage,
-          code: err.code,
-          details: err.details,
-          errorCode: conflict
-            ? 'slug_taken'
-            : paymentConstraint
-              ? 'payment_method_constraint'
-              : 'save_failed',
-          messageAr: conflict
-            ? 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.'
-            : paymentConstraint
-              ? 'قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب.'
-              : err.messageAr,
-          orderCode: order.orderCode,
-          detail: { httpStatus: err.httpStatus, dbCode: err.code, dbMessage: err.message },
-        });
+        res.status(conflict ? 409 : 502).json(
+          dbErrorBody(err, {
+            savedToCloud: false,
+            errorCode: conflict
+              ? 'slug_taken'
+              : paymentConstraint
+                ? 'payment_method_constraint'
+                : 'save_failed',
+            // Friendly head-line + the exact DB cause, always.
+            messageAr: conflict
+              ? `رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني. السبب الدقيق ${formatDbError(err)}`
+              : paymentConstraint
+                ? `قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب. السبب الدقيق ${formatDbError(err)}`
+                : err.messageAr,
+            orderCode: order.orderCode,
+          }),
+        );
         return;
       }
       sync.websiteOrders = true;
@@ -707,7 +724,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       sync.adminOrders = adminUpsert.result.ok;
       if (!sync.adminOrders) {
         const err = dbError('admin_orders_upsert', adminUpsert.result);
-        warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحفظتش [${err.code}] — الطلب الأساسي محفوظ.`);
+        warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحفظتش ${formatDbError(err)} — الطلب الأساسي محفوظ.`);
       }
 
       // tenant_stores pending. resolution=ignore-duplicates: an
@@ -719,7 +736,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       sync.merchantStore = storeUpsert.result.ok;
       if (!sync.merchantStore) {
         const err = dbError('tenant_stores_upsert', storeUpsert.result);
-        warnings.push(`سجل المتجر المعلّق (tenant_stores) ما اتعملش [${err.code}] — هيتعمل وقت الاعتماد.`);
+        warnings.push(`سجل المتجر المعلّق (tenant_stores) ما اتعملش ${formatDbError(err)} — هيتعمل وقت الاعتماد.`);
       }
     }
 
@@ -752,7 +769,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         savedToCloud: false,
         stage: 'readback_verify',
         code: 'readback_mismatch',
+        message: `display_id ${order.orderCode} did not read back with id ${rowUuid} (readback HTTP ${readback.status})`,
         details: `display_id ${order.orderCode} did not read back with id ${rowUuid}`,
+        hint: 'Retry is idempotent: the duplicate check dedupes by order code.',
         errorCode: 'save_failed',
         messageAr: 'حفظ الطلب ما اتأكدش من السيرفر — حاول تاني، ولو الطلب كان اتحفظ مش هيتكرر.',
         orderCode: order.orderCode,
@@ -763,44 +782,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    if (order.customerEmail) {
-      // Atomic counter/slug merge via RPC when the migration has run;
-      // plain upsert (no counter bump) before that.
-      const rpc = await supabaseRest(cfg, 'rpc/upsert_admin_customer', {
-        method: 'POST',
-        body: JSON.stringify({
-          p_full_name: order.clientName,
-          p_email: order.customerEmail,
-          p_phone_whatsapp: order.whatsapp,
-          p_city: order.governorate || null,
-          p_amount_egp: order.amount,
-          p_store_slug: order.subdomain,
-        }),
-      });
-      if (rpc.ok) {
-        sync.customer = true;
-      } else {
-        const upsert = await supabaseRest(cfg, 'admin_customers?on_conflict=email', {
-          method: 'POST',
-          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify({
-            full_name: order.clientName,
-            email: order.customerEmail,
-            phone_whatsapp: order.whatsapp,
-            city: order.governorate || null,
-            stores_slugs: [order.subdomain],
-            last_order_at: new Date().toISOString(),
-          }),
-        });
-        sync.customer = upsert.ok;
-        if (upsert.ok) warnings.push('بيانات العميل اتحفظت من غير تحديث العدّادات (مايجريشن المزامنة لسه ما اتطبقش).');
-      }
-    } else {
-      warnings.push('مفيش إيميل للعميل — سجل العميل في لوحة الأدمن ما اتعملش.');
-    }
-    if (order.customerEmail && !sync.customer) {
-      warnings.push('سجل العميل في لوحة الأدمن (admin_customers) ما اتحفظش — الطلب الأساسي محفوظ.');
-    }
+    // admin_customers (counters bumped — this is a NEW order) +
+    // user_profiles seed, by email. Failures are exact warnings;
+    // the verified order above never depends on them.
+    const customerSync = await syncCustomerRecords(
+      cfg,
+      {
+        name: order.clientName,
+        email: order.customerEmail,
+        phone: order.whatsapp,
+        governorate: order.governorate,
+        amount: order.amount,
+        storeSlug: order.subdomain,
+      },
+      { countOrder: true },
+    );
+    sync.customer = customerSync.customer;
+    sync.userProfile = customerSync.userProfile;
+    warnings.push(...customerSync.warnings);
 
     // Email (shared M3 builder: CID receipt, top admin CTA,
     // WhatsApp button, reply_to customer) — AWAITED with a hard 6s

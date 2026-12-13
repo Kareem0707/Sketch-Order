@@ -60,8 +60,9 @@ export class OrderSubmitError extends Error {
   }
 }
 
-/** Flatten whatever technical detail the server sent into plain lines. */
-function serverDetail(
+/** Flatten whatever technical detail the server sent into plain lines.
+ *  Exported for the FIX4 fixtures (exact-detail rendering). */
+export function serverDetail(
   body: Record<string, unknown> | null,
   status: number | null,
   rawText = '',
@@ -69,8 +70,25 @@ function serverDetail(
   const lines: string[] = [];
   if (status !== null) lines.push(`HTTP ${status}`);
   if (body) {
-    if (typeof body.errorCode === 'string' && body.errorCode) {
-      lines.push(`errorCode: ${body.errorCode}`);
+    // FIX4: the exact server error — stage + Postgres/PostgREST
+    // code/message/details/hint verbatim, so «التفاصيل التقنية»
+    // shows the real cause (missing table/column/constraint/…),
+    // never a paraphrase.
+    for (const key of ['stage', 'code', 'message', 'details', 'hint', 'errorCode']) {
+      const value = body[key];
+      if (typeof value === 'string' && value.trim()) {
+        lines.push(`${key}: ${value.trim()}`);
+      }
+    }
+    if (Array.isArray(body.missing) && body.missing.length) {
+      lines.push(`missing: ${body.missing.join(', ')}`);
+    }
+    if (Array.isArray(body.warnings)) {
+      for (const warning of body.warnings) {
+        if (typeof warning === 'string' && warning.trim()) {
+          lines.push(`warning: ${warning.trim()}`);
+        }
+      }
     }
     const detail = body.detail;
     if (typeof detail === 'string' && detail.trim()) {

@@ -1,7 +1,8 @@
 // Sketch Order — Admin OS schema health check (2026-12-13, Worker 1 M2).
 //
-// Probes every admin_* table (HEAD count via the existing Supabase
-// client) and reports per-table ok / missing / error with Arabic,
+// Probes every admin_* table (select + exact count, limit 1, via
+// the existing Supabase client) and reports per-table ok / missing
+// / error with Arabic,
 // actionable messages. NEVER throws: a missing table, a permission
 // denial, or an unconfigured client all come back as data the admin
 // UI can render (with the copy-SQL button fed by ADMIN_SCHEMA_SQL).
@@ -42,6 +43,10 @@ export interface AdminTableHealth {
   messageAr: string;
   /** Raw PostgREST/Postgres error code, when there was an error. */
   errorCode?: string;
+  /** Exact PostgREST hint, when the probe produced one (FIX2). */
+  errorHint?: string;
+  /** Exact PostgREST details, when the probe produced them (FIX2). */
+  errorDetails?: string;
 }
 
 export interface AdminSchemaHealth {
@@ -67,9 +72,15 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
     };
   }
   try {
+    // FIX2: never head:true — a HEAD response has no body, so the
+    // exact PostgREST code/message/hint/details were hidden behind
+    // a generic failure (same fix as api/health.ts). Exact count +
+    // limit(1) keeps the row count for the UI and returns the full
+    // error body; the single row itself is discarded.
     const { count, error } = await supabase
       .from(table)
-      .select('*', { count: 'exact', head: true });
+      .select('*', { count: 'exact' })
+      .limit(1);
     if (!error) {
       return {
         table,
@@ -82,6 +93,8 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
             : `جدول ${labelAr} (${table}) موجود — ${count} صف.`,
       };
     }
+    const errorHint = error.hint || undefined;
+    const errorDetails = error.details || undefined;
     if (isMissingTableError(error)) {
       return {
         table,
@@ -89,6 +102,8 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
         status: 'missing',
         count: null,
         errorCode: error.code,
+        errorHint,
+        errorDetails,
         messageAr: `جدول ${labelAr} (${table}) لسه مش موجود في قاعدة البيانات — شغّل كود SQL بتاع Admin OS مرة واحدة من SQL Editor.`,
       };
     }
@@ -99,6 +114,8 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
         status: 'error',
         count: null,
         errorCode: error.code,
+        errorHint,
+        errorDetails,
         messageAr: `جدول ${labelAr} (${table}) موجود غالباً لكن الجلسة الحالية ملهاش صلاحية قراءته — سجّل دخول بحساب الأدمن واعمل إعادة فحص.`,
       };
     }
@@ -108,7 +125,13 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
       status: 'error',
       count: null,
       errorCode: error.code,
-      messageAr: `فحص جدول ${labelAr} (${table}) فشل: ${error.message ?? 'خطأ غير معروف'}`,
+      errorHint,
+      errorDetails,
+      messageAr:
+        `فحص جدول ${labelAr} (${table}) فشل: ${error.message ?? 'خطأ غير معروف'}` +
+        (error.code ? ` [${error.code}]` : '') +
+        (errorDetails ? ` — details: ${errorDetails}` : '') +
+        (errorHint ? ` — hint: ${errorHint}` : ''),
     };
   } catch (err) {
     return {
@@ -130,7 +153,7 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
 export async function checkAdminSchema(): Promise<AdminSchemaHealth> {
   const tables: AdminTableHealth[] = [];
   for (const table of ADMIN_TABLES) {
-    // Sequential on purpose: 8 tiny HEAD probes, deterministic order
+    // Sequential on purpose: 8 tiny limit(1) probes, deterministic order
     // for the UI, no burst against PostgREST.
     tables.push(await probeTable(table));
   }

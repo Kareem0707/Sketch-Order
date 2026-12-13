@@ -164,6 +164,13 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
         setDeviceAdminAuthenticated(true, rememberDevice);
         localStorage.setItem(STORAGE_ADMIN_EMAIL, email);
         logGateLogin('google-gate', email);
+        // FIX1 single identity: the GIS callback already stored this
+        // profile + session credential; dispatch the change so an
+        // account switch wipes the previous client's local state and
+        // مواقعي/track/dashboard overwrite from /api/user/sync.
+        window.dispatchEvent(
+          new CustomEvent('sketch-client-google-change', { detail: profile }),
+        );
 
         setTimeout(() => {
           onSuccess();

@@ -25,6 +25,21 @@
 // `missing`, and logs a one-line warning (env NAMES only — a key
 // value is never logged or returned to a client).
 //
+// KEY-ROLE VERIFICATION (FIX2, 2026-12-13): presence of a value in
+// SUPABASE_SERVICE_ROLE_KEY proves nothing — the classic Vercel
+// mistake is pasting the ANON key into it, which used to report
+// "configured" while every admin read/write was RLS-denied. The
+// ACTUAL role inside the value is therefore verified:
+//   sb_secret_…      -> service_role (new Supabase secret key)
+//   sb_publishable_… -> anon         (new Supabase publishable key)
+//   eyJ… (JWT)       -> payload.role (legacy anon/service_role JWTs)
+// Anything else present-but-unrecognized is 'unknown'. Only
+// keyRole === 'service_role' counts as configured, and
+// createSupabaseAdminClient fails closed (null) for any other role
+// instead of silently building an anon client named "admin". The
+// role NAME is safe to expose (/api/health `keyRole`); the key
+// value itself never leaves this module.
+//
 // FRESH CLIENT: every call builds a brand-new client with session
 // persistence / auto-refresh / URL detection off. Serverless
 // instances are reused across requests; a cached client could carry
@@ -37,15 +52,84 @@ import {
   env,
 } from './server.ts';
 
+/**
+ * Exact Arabic warning shown (admin diagnostics UI + /api/health)
+ * when SUPABASE_SERVICE_ROLE_KEY holds a key whose actual role is
+ * not service_role — in practice the anon/publishable key pasted
+ * into the wrong Vercel variable. Wording is fixed; do not rephrase.
+ */
+export const SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR =
+  'تنبيه هام: المتغير SUPABASE_SERVICE_ROLE_KEY في Vercel يحتوي على مفتاح anon العادي وليس مفتاح service_role السري — انسخ مفتاح service_role من Supabase Settings -> API.';
+
+function decodeBase64Url(segment: string): string {
+  const base64 = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Actual role carried by a Supabase API key value, without ever
+ * exposing the value: 'service_role' | 'anon' | the JWT payload
+ * role verbatim (e.g. 'authenticated') | 'unknown' when a value is
+ * present but unrecognized/malformed | null when no value at all.
+ * Pure + exported for the keyRole fixture (fake keys only).
+ */
+export function detectSupabaseKeyRole(
+  key: string | null | undefined,
+): string | null {
+  const value = (key ?? '').trim();
+  if (!value) return null;
+  if (value.startsWith('sb_secret_')) return 'service_role';
+  if (value.startsWith('sb_publishable_')) return 'anon';
+  if (value.startsWith('eyJ')) {
+    const payloadSegment = value.split('.')[1];
+    if (payloadSegment) {
+      try {
+        const payload = JSON.parse(decodeBase64Url(payloadSegment)) as {
+          role?: unknown;
+        };
+        if (typeof payload.role === 'string' && payload.role.trim()) {
+          return payload.role.trim();
+        }
+      } catch {
+        // Malformed JWT payload — fall through to 'unknown'.
+      }
+    }
+  }
+  return 'unknown';
+}
+
 export interface SupabaseAdminEnv {
   /** Project URL ('' when unset). Safe to expose; keys are not. */
   url: string;
-  /** True only when URL + service-role key are both present. */
+  /**
+   * True only when URL is present AND the service-key variable
+   * holds a key whose ACTUAL role is service_role (see keyRole).
+   */
   configured: boolean;
-  /** URL + anon key present but NO service-role key. */
+  /**
+   * Effective server access is anon-only: no valid service_role
+   * key, and either an anon key is present or the service-key
+   * variable itself holds an anon-role key.
+   */
   anonOnly: boolean;
+  /** A value is present in a service-key variable (any role). */
   hasServiceRoleKey: boolean;
   hasAnonKey: boolean;
+  /**
+   * Actual role inside the service-key variable: 'service_role' |
+   * 'anon' | JWT payload role | 'unknown' | null (no value set).
+   * Role name only — safe for /api/health.
+   */
+  keyRole: string | null;
+  /**
+   * SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR when a key is present
+   * but its role is not service_role; null otherwise (a missing
+   * key is reported via `missing`, not this warning).
+   */
+  keyRoleWarningAr: string | null;
   /** Canonical env names still to set in Vercel (names, never values). */
   missing: string[];
   /** Human-readable warnings (names only, safe for /api/health). */
@@ -83,14 +167,39 @@ export function resolveSupabaseAdminEnv(): SupabaseAdminEnv {
   const url = urlPiece.value.replace(/\/+$/, '');
   const hasServiceRoleKey = Boolean(servicePiece.value);
   const hasAnonKey = Boolean(anonPiece.value);
-  const anonOnly = Boolean(url) && hasAnonKey && !hasServiceRoleKey;
+  // FIX2: verify the role INSIDE the service-key value, not just
+  // its presence — an anon key pasted into SUPABASE_SERVICE_ROLE_KEY
+  // is not a configured server.
+  const keyRole = detectSupabaseKeyRole(servicePiece.value);
+  const hasValidServiceRoleKey = keyRole === 'service_role';
+  const wrongRoleKey = hasServiceRoleKey && !hasValidServiceRoleKey;
+  const keyRoleWarningAr = wrongRoleKey
+    ? SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR
+    : null;
+  const anonOnly =
+    Boolean(url) &&
+    !hasValidServiceRoleKey &&
+    (hasAnonKey || keyRole === 'anon');
 
   const missing: string[] = [];
   if (!url) missing.push('SUPABASE_URL');
-  if (!hasServiceRoleKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  // A wrong-role value still needs the canonical variable set
+  // correctly in Vercel, so it stays listed until keyRole is
+  // service_role.
+  if (!hasValidServiceRoleKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
 
   const warnings: string[] = [];
-  if (anonOnly) {
+  if (wrongRoleKey) {
+    warnings.push(
+      `${SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR} ` +
+        `(keyRole=${keyRole ?? 'unknown'} in ${servicePiece.source ?? 'SUPABASE_SERVICE_ROLE_KEY'}; ` +
+        'RLS will deny admin tables, private receipt downloads and service writes.)',
+    );
+    if (!anonOnlyWarned) {
+      anonOnlyWarned = true;
+      console.warn(`[supabase-admin] ${warnings[0]}`);
+    }
+  } else if (anonOnly) {
     warnings.push(
       'Supabase server env is ANON-ONLY: SUPABASE_SERVICE_ROLE_KEY is missing, ' +
         'so RLS will deny admin tables, private receipt downloads and service writes. ' +
@@ -113,10 +222,12 @@ export function resolveSupabaseAdminEnv(): SupabaseAdminEnv {
 
   return {
     url,
-    configured: Boolean(url) && hasServiceRoleKey,
+    configured: Boolean(url) && hasValidServiceRoleKey,
     anonOnly,
     hasServiceRoleKey,
     hasAnonKey,
+    keyRole,
+    keyRoleWarningAr,
     missing,
     warnings,
     sources: {
@@ -137,15 +248,17 @@ const CLIENT_OPTIONS = {
 
 /**
  * Fresh service-role client (bypasses RLS — server only), or null
- * when the URL / service key is absent. Never falls back to the anon
- * key: an anon client wearing an "admin" name would silently fail
- * RLS checks and look like missing tables.
+ * when the URL is absent or the service-key variable does not hold
+ * an actual service_role key (missing, anon-role, or unrecognized —
+ * FIX2). Never falls back to the anon key: an anon client wearing
+ * an "admin" name would silently fail RLS checks and look like
+ * missing tables.
  */
 export function createSupabaseAdminClient(): SupabaseClient | null {
   const url = firstEnv(SUPABASE_URL_ENV_NAMES).value.replace(/\/+$/, '');
   const serviceKey = firstEnv(SUPABASE_SERVICE_KEY_ENV_NAMES).value;
-  if (!url || !serviceKey) {
-    // Surface the anon-only / missing-env warning exactly once.
+  if (!url || detectSupabaseKeyRole(serviceKey) !== 'service_role') {
+    // Surface the anon-only / wrong-role / missing-env warning once.
     resolveSupabaseAdminEnv();
     return null;
   }
@@ -167,8 +280,12 @@ export function createSupabaseAnonClient(): SupabaseClient | null {
 /**
  * Best available client for read-only diagnostics: service-role when
  * configured, else anon (flagged via resolveSupabaseAdminEnv), else
- * null. Callers must not treat an anon result as proof of readiness
- * for RLS-protected tables.
+ * null. When the service-key variable itself holds an anon-role key
+ * (the FIX2 paste mistake) and no anon variable is set, that key is
+ * used AS ANON for probing only — still flagged
+ * usingServiceRole: false, never treated as admin access. Callers
+ * must not treat an anon result as proof of readiness for
+ * RLS-protected tables.
  */
 export function createSupabaseDiagnosticsClient(): {
   client: SupabaseClient | null;
@@ -176,5 +293,12 @@ export function createSupabaseDiagnosticsClient(): {
 } {
   const admin = createSupabaseAdminClient();
   if (admin) return { client: admin, usingServiceRole: true };
-  return { client: createSupabaseAnonClient(), usingServiceRole: false };
+  const anon = createSupabaseAnonClient();
+  if (anon) return { client: anon, usingServiceRole: false };
+  const url = firstEnv(SUPABASE_URL_ENV_NAMES).value.replace(/\/+$/, '');
+  const serviceKey = firstEnv(SUPABASE_SERVICE_KEY_ENV_NAMES).value;
+  if (url && detectSupabaseKeyRole(serviceKey) === 'anon') {
+    return { client: createClient(url, serviceKey, CLIENT_OPTIONS), usingServiceRole: false };
+  }
+  return { client: null, usingServiceRole: false };
 }

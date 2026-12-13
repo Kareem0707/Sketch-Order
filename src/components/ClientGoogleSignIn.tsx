@@ -7,6 +7,7 @@ import {
   initGoogleIdentity,
   renderGoogleOfficialButton,
   clearStoredGoogleProfile,
+  disableGoogleAutoSelect,
   isGoogleSdkReady,
 } from '../services/googleAuthService';
 import { supabase } from '../lib/supabase';
@@ -60,16 +61,11 @@ export const signOutClientGoogleAccount = (): void => {
     void supabase.auth.signOut().catch(() => {});
   }
   clearStoredGoogleProfile();
-  // M4: sign-out clears every user cache/state key (synced stores/
-  // orders, favorites, studio draft, session credential). Cloud
-  // state restores on next sign-in.
+  // FIX1: sign-out wipes user-scoped memory + localStorage
+  // (stores/orders/favorites/drafts/identity/session credential —
+  // enumerated in lib/userScope.ts). Cloud restores on next sign-in.
   clearUserCache();
-  try {
-    localStorage.removeItem('sketch_client_email');
-  } catch {}
-  try {
-    (window.google?.accounts?.id as unknown as { disableAutoSelect?: () => void } | undefined)?.disableAutoSelect?.();
-  } catch {}
+  disableGoogleAutoSelect();
   window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
 };
 
@@ -111,6 +107,11 @@ export const ClientGoogleSignIn: React.FC<{
   const initTriedRef = useRef(false);
 
   const handleSignedIn = (p: GoogleUserProfile, credential?: string) => {
+    // FIX1 ordering: remember the NEW credential before dispatching
+    // the identity change, so the account-switch wipe (triggered by
+    // listeners/hydrate) drops the old account's state while
+    // preserving this credential, then sync overwrites from cloud.
+    if (credential) rememberGoogleCredential(credential);
     try {
       localStorage.setItem('sketch_client_email', p.email);
     } catch {}
@@ -119,7 +120,6 @@ export const ClientGoogleSignIn: React.FC<{
     onAuthChange?.(p);
     // M4: hydrate مواقعي/favorites/studio/dashboard from cloud and
     // save the fresh profile. Fire-and-forget — local UI already set.
-    if (credential) rememberGoogleCredential(credential);
     void hydrateUserState(true);
     queueSaveProfile({
       name: p.name,

@@ -128,6 +128,34 @@ interface ResendResponse {
   messageAr?: string;
   warnings?: string[];
   errorAr?: string;
+  /** FIX4 exact DB error, verbatim from the server. */
+  stage?: string;
+  code?: string;
+  message?: string;
+  details?: string;
+  hint?: string;
+  detail?: Record<string, unknown>;
+}
+
+/** Exact technical lines for the «التفاصيل التقنية» collapsible. */
+function resendTechnicalDetail(body: ResendResponse | null, status: number): string {
+  if (!body) return `HTTP ${status}`;
+  const lines = [`HTTP ${status}`];
+  for (const key of ['stage', 'code', 'message', 'details', 'hint'] as const) {
+    const value = body[key];
+    if (typeof value === 'string' && value.trim()) lines.push(`${key}: ${value.trim()}`);
+  }
+  if (body.detail && typeof body.detail === 'object') {
+    for (const [k, v] of Object.entries(body.detail)) {
+      if (v !== null && v !== undefined && String(v).trim()) {
+        lines.push(`${k}: ${String(v).trim()}`);
+      }
+    }
+  }
+  for (const warning of body.warnings ?? []) {
+    if (warning.trim()) lines.push(`warning: ${warning.trim()}`);
+  }
+  return lines.join('\n');
 }
 
 export const ResendOrderButton: React.FC<{
@@ -135,7 +163,7 @@ export const ResendOrderButton: React.FC<{
   isDarkMode: boolean;
 }> = ({ entry, isDarkMode }) => {
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string; detail?: string } | null>(null);
   const [needReceipt, setNeedReceipt] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(() =>
     Math.ceil(resendCooldownLeftMs(entry) / 1000),
@@ -180,11 +208,13 @@ export const ResendOrderButton: React.FC<{
       });
       const body = (await res.json().catch(() => null)) as ResendResponse | null;
       if (!res.ok || !body?.ok) {
-        throw new Error(
+        const failure = new Error(
           body?.messageAr ||
             body?.errorAr ||
             `تعذّرت إعادة إرسال الطلب (HTTP ${res.status}) — جرّب تاني أو كلّمنا واتساب.`,
-        );
+        ) as Error & { detail?: string };
+        failure.detail = resendTechnicalDetail(body, res.status);
+        throw failure;
       }
       try {
         localStorage.setItem(resendCooldownKey(entry), String(Date.now()));
@@ -206,15 +236,23 @@ export const ResendOrderButton: React.FC<{
         setNote({
           ok: true,
           text: `تمت إعادة إرسال الطلب للأدمن بنجاح ✓${countText}`,
+          ...(body.warnings?.length
+            ? { detail: resendTechnicalDetail(body, res.status) }
+            : {}),
         });
       }
     } catch (err) {
+      const detail =
+        err instanceof Error && 'detail' in err
+          ? String((err as Error & { detail?: string }).detail ?? '')
+          : '';
       setNote({
         ok: false,
         text:
           err instanceof Error && err.message
             ? err.message
             : 'تعذّرت إعادة إرسال الطلب — اتأكد من الاتصال وجرّب تاني.',
+        ...(detail ? { detail } : {}),
       });
     } finally {
       setBusy(false);
@@ -304,16 +342,30 @@ export const ResendOrderButton: React.FC<{
         </button>
       )}
       {note && (
-        <p
-          role="status"
-          className={`text-[11px] font-bold leading-relaxed ${
-            note.ok
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-red-600 dark:text-red-400'
-          }`}
-        >
-          {note.text}
-        </p>
+        <div role="status" className="space-y-1">
+          <p
+            className={`text-[11px] font-bold leading-relaxed ${
+              note.ok
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
+            {note.text}
+          </p>
+          {note.detail && (
+            <details className="text-[11px] font-bold text-red-600/90 dark:text-red-400/90">
+              <summary className="cursor-pointer select-none font-black">
+                التفاصيل التقنية
+              </summary>
+              <pre
+                dir="ltr"
+                className="mt-1 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left font-mono text-[10px] leading-relaxed max-h-40 overflow-y-auto"
+              >
+                {note.detail}
+              </pre>
+            </details>
+          )}
+        </div>
       )}
     </div>
   );

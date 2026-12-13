@@ -9,10 +9,20 @@
 --
 -- PREREQUISITES: supabase/schema.sql + supabase/admin-schema.sql
 -- (they create the canonical tables). Canonical tables are:
---   website_orders / admin_orders / tenant_stores / admin_customers /
---   admin_settings — there is NO merchant_stores table in this system
---   and NO public storage bucket; receipts live in the PRIVATE
---   `receipts` + `order-receipts` buckets.
+--   admin_orders / tenant_stores / admin_customers / admin_settings /
+--   user_profiles (created by this file) — plus website_orders as a
+--   LEGACY-COMPAT member (see below). There is NO merchant_stores
+--   table in this system and NO public storage bucket; receipts
+--   live in the PRIVATE `receipts` + `order-receipts` buckets.
+--
+-- LEGACY COMPAT — website_orders: the original website-order table.
+-- It is KEPT, probed by /api/health, and covered by the grants at
+-- the bottom of this file because existing orders, the receipt
+-- attach flow, and owner-read policies still reference it. Do NOT
+-- drop or rename it; new admin/sync work targets admin_orders +
+-- tenant_stores + user_profiles, and website_orders rows remain
+-- readable for compatibility with orders placed before the
+-- cloud-sync overhaul.
 -- Every canonical-table statement below is existence-guarded, so this
 -- file still runs (and creates user_profiles + the buckets) even if a
 -- prerequisite was skipped — /api/health then shows exactly which
@@ -36,6 +46,10 @@
 --     Vercel server env (RESEND_API_KEY) only.
 --   Normalized (lower(btrim(...))) email/slug indexes, realtime
 --     publication for the sync tables, private receipts enforced.
+--   Table-privilege GRANTs re-asserted at the bottom (FIX3) +
+--     NOTIFY pgrst reload, so a partially-applied prerequisite can
+--     no longer leave PostgREST answering 42501 permission-denied
+--     for tables that exist.
 -- ============================================================
 
 -- ---------- shared updated_at trigger ----------
@@ -514,4 +528,82 @@ drop policy if exists "authenticated can update receipts" on storage.objects;
 -- -- tenant_stores_subdomain_norm_idx,
 -- -- website_orders_customer_email_norm_idx,
 -- -- website_orders_subdomain_norm_idx.
+-- ============================================================
+
+-- ============================================================
+-- GRANTS (FIX3, 2026-12-13) — table privileges re-asserted.
+--
+-- Why: RLS policies only filter rows for roles that already hold
+-- the table privilege. If schema.sql / admin-schema.sql were only
+-- partially applied, PostgREST answers 42501 "permission denied
+-- for table ..." even though the table and its policies exist —
+-- which reads exactly like a missing table in diagnostics. These
+-- grants make this file self-sufficient; they do NOT bypass RLS
+-- (anon/authenticated still see only rows their policies allow;
+-- service_role bypasses RLS by design, postgres is the owner).
+--
+-- Canonical tables covered: admin_orders, tenant_stores,
+-- admin_customers, admin_settings, user_profiles — and
+-- website_orders, the legacy-compat table (kept for existing
+-- orders + receipt attach + owner-read; never drop/rename it).
+-- Per-table grants are existence-guarded like the rest of this
+-- file, so a skipped prerequisite still cannot fail the whole
+-- run; the ALL TABLES / ALL SEQUENCES grants cover every table
+-- that does exist, canonical or legacy.
+-- ============================================================
+
+-- Schema access for every API role.
+grant usage on schema public to postgres, service_role, anon, authenticated;
+
+-- Full access for the owner + the server service role, on all
+-- current tables and sequences (identity/serial columns included).
+grant all on all tables in schema public to postgres, service_role;
+grant all on all sequences in schema public to postgres, service_role;
+
+-- Signed-in owner flows: profile sync, own orders, own stores.
+-- RLS owner/admin policies above and in the prerequisite files
+-- decide WHICH rows; these grants only allow touching the table.
+do $$
+begin
+  if to_regclass('public.user_profiles') is not null then
+    execute 'grant select, insert, update on public.user_profiles to authenticated';
+  end if;
+  if to_regclass('public.admin_orders') is not null then
+    execute 'grant select, insert, update on public.admin_orders to authenticated';
+  end if;
+  if to_regclass('public.tenant_stores') is not null then
+    execute 'grant select, insert, update on public.tenant_stores to authenticated';
+  end if;
+  -- Settings reads must not 42501 for anon/authenticated probes;
+  -- the admin-only RLS policy on admin_settings still decides
+  -- which rows (if any) a non-admin session can actually see.
+  if to_regclass('public.admin_settings') is not null then
+    execute 'grant select on public.admin_settings to anon, authenticated';
+  end if;
+end $$;
+
+-- Make PostgREST pick up the new privileges / schema immediately
+-- instead of waiting for its cache to expire.
+notify pgrst, 'reload schema';
+
+-- ============================================================
+-- GRANT VERIFICATION (run separately after applying):
+--
+-- -- (g) Table privileges landed for the canonical + legacy tables.
+-- select table_name, grantee, privilege_type
+--   from information_schema.role_table_grants
+--  where table_schema = 'public'
+--    and ((table_name in ('user_profiles', 'admin_orders', 'tenant_stores')
+--          and grantee = 'authenticated'
+--          and privilege_type in ('SELECT', 'INSERT', 'UPDATE'))
+--      or (table_name = 'admin_settings'
+--          and grantee in ('anon', 'authenticated')
+--          and privilege_type = 'SELECT')
+--      or (grantee in ('postgres', 'service_role')
+--          and privilege_type = 'SELECT'))
+--  order by table_name, grantee, privilege_type;
+-- -- EXPECTED: authenticated SELECT/INSERT/UPDATE on user_profiles,
+-- -- admin_orders, tenant_stores; anon+authenticated SELECT on
+-- -- admin_settings; postgres+service_role rows for every public
+-- -- table incl. legacy website_orders.
 -- ============================================================

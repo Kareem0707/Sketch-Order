@@ -41,6 +41,7 @@ import {
   CLOUD_HEALTH_TABLES,
   MASTER_CLOUD_SYNC_INSTRUCTIONS_AR,
   MASTER_CLOUD_SYNC_SQL,
+  SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR,
   fetchCloudHealth,
   type CloudHealthReport,
 } from '../../lib/admin/cloudHealth';
@@ -191,6 +192,20 @@ const CloudDiagnosticsSection: React.FC<{
     ? CLOUD_HEALTH_TABLES.filter((table) => report.tables[table]?.ready).length
     : 0;
 
+  // FIX2: actual role inside SUPABASE_SERVICE_ROLE_KEY. Anything
+  // other than service_role is red, with the exact Arabic warning
+  // (server-sent, constant fallback for an older deployed health).
+  const keyRole = report?.keyRole ?? null;
+  const keyRoleWrong = Boolean(report) && keyRole !== null && keyRole !== 'service_role';
+  const keyRoleWarning = report
+    ? report.keyRoleWarningAr || (keyRoleWrong ? SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR : null)
+    : null;
+  // The wrong-role error renders as the red banner below, so it is
+  // not repeated in the exact-errors list.
+  const visibleErrors = (report?.exactErrors ?? []).filter(
+    (err) => !(keyRoleWarning && err.code === 'service_role_key_wrong_role'),
+  );
+
   const checkPill = (label: string, ready: boolean | null) =>
     ready === null ? (
       <Pill tone="neutral">{label}: جاري الفحص…</Pill>
@@ -242,13 +257,30 @@ const CloudDiagnosticsSection: React.FC<{
         )}
       </div>
 
+      {keyRoleWarning ? (
+        <p
+          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-rose-50 border-rose-300 text-rose-800"
+          role="alert"
+        >
+          {keyRoleWarning}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         {checkPill(
-          report?.supabaseAnonOnly
-            ? 'Supabase: مفتاح anon بس — ناقص مفتاح الخدمة'
-            : 'Supabase (مفتاح الخدمة)',
+          keyRoleWrong
+            ? `Supabase: المفتاح الحالي دوره ${keyRole} — مش service_role`
+            : report?.supabaseAnonOnly
+              ? 'Supabase: مفتاح anon بس — ناقص مفتاح الخدمة'
+              : 'Supabase (مفتاح الخدمة)',
           report ? report.supabaseConfigured : null,
         )}
+        {report
+          ? checkPill(
+              `keyRole: ${keyRole ?? 'مش متعيّن'}`,
+              keyRole === 'service_role',
+            )
+          : null}
         {checkPill(
           `الجداول ${fmtNum(tablesOk)}/${fmtNum(CLOUD_HEALTH_TABLES.length)}`,
           report ? report.tablesReady : null,
@@ -291,16 +323,32 @@ const CloudDiagnosticsSection: React.FC<{
         </p>
       ) : null}
 
-      {report && report.exactErrors.length > 0 ? (
+      {report && (visibleErrors.length > 0 || report.missingEnv.length > 0) ? (
         <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 space-y-1.5" role="status">
           <p className="text-xs font-black text-rose-800">الأخطاء بالظبط (من السيرفر):</p>
           <ul className="space-y-1">
-            {report.exactErrors.map((err) => (
+            {visibleErrors.map((err) => (
               <li key={`${err.scope}:${err.code}`} className="text-[11px] font-bold text-rose-800 leading-relaxed">
                 <span dir="ltr" className="font-mono font-black">
                   [{err.scope}] {err.code}
                 </span>{' '}
-                — <span dir="ltr">{err.message}</span>
+                — <span dir="auto">{err.message}</span>
+                {err.hint ? (
+                  <>
+                    {' '}
+                    <span dir="ltr" className="font-mono">
+                      hint: {err.hint}
+                    </span>
+                  </>
+                ) : null}
+                {err.details ? (
+                  <>
+                    {' '}
+                    <span dir="ltr" className="font-mono">
+                      details: {err.details}
+                    </span>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>

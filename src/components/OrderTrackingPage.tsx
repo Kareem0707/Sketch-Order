@@ -3,12 +3,15 @@
 //  - Anyone can search by order code / store slug or URL / email /
 //    WhatsApp number — GET /api/orders/track sanitizes the query
 //    server-side (strip '#', unwrap URLs, normalize phone/email).
-//  - Signed-in clients also see their own orders list from the M4
-//    cloud-sync cache, refreshed via /api/user/sync.
+//  - Signed-in clients also see their own orders list from the
+//    /api/user/sync response ONLY (FIX1: in-memory overwrite, no
+//    localStorage merge/cache first paint). A local pending order
+//    missing from cloud shows only as the collapsible unsynced
+//    notice under طلباتي.
 // Each result renders the status timeline + actions (open store,
 // merchant portal when live, WhatsApp, copy code). Archived orders
 // never appear (excluded server-side and in the cache).
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -21,11 +24,14 @@ import {
 } from 'lucide-react';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import {
+  getUnsyncedLocalOrders,
   hydrateUserState,
   readSyncedOrders,
   USER_SYNCED_EVENT,
   type SyncedOrder,
+  type UnsyncedLocalOrder,
 } from '../lib/userSync';
+import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
 
@@ -182,11 +188,21 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
   const [results, setResults] = useState<TrackOrder[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
+  // FIX1: memory-only cloud orders (empty until /api/user/sync
+  // lands — the localStorage cache is never painted).
   const [myOrders, setMyOrders] = useState<TrackOrder[]>(() =>
     readSyncedOrders().filter((o) => o.status !== 'archived'),
   );
+  const [unsyncedOrders, setUnsyncedOrders] = useState<UnsyncedLocalOrder[]>(() =>
+    getUnsyncedLocalOrders(),
+  );
   const [refreshing, setRefreshing] = useState(false);
-  const signedIn = Boolean(getStoredGoogleProfile()?.email);
+  const [mineState, setMineState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [signedInEmail, setSignedInEmail] = useState<string>(
+    () => getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '',
+  );
+  const signedIn = Boolean(signedInEmail);
+  const signedInEmailRef = useRef(signedInEmail);
 
   const search = useCallback(async (raw: string) => {
     const q = raw.trim();
@@ -229,13 +245,45 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     }
   }, [search]);
 
-  // Logged-in list: refresh from cloud sync, stay current on events.
+  // Logged-in list: overwrite from cloud sync, stay current on
+  // events. Sign-out/account switch resets the list immediately —
+  // the previous account's orders never paint under the new one.
   useEffect(() => {
-    const syncList = () =>
+    const syncList = () => {
       setMyOrders(readSyncedOrders().filter((o) => o.status !== 'archived'));
+      setUnsyncedOrders(getUnsyncedLocalOrders());
+    };
+    const onIdentity = () => {
+      const email = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+      if (signedInEmailRef.current !== email) {
+        // Sign-out / account switch: wipe displayed orders now.
+        signedInEmailRef.current = email;
+        setSignedInEmail(email);
+        setMyOrders([]);
+        setUnsyncedOrders([]);
+        setMineState('loading');
+      }
+      if (email) {
+        void hydrateUserState(true, { throttleMs: 5000 }).then((res) => {
+          syncList();
+          setMineState(res?.ok ? 'ready' : 'error');
+        });
+      }
+    };
     window.addEventListener(USER_SYNCED_EVENT, syncList);
-    if (signedIn) void hydrateUserState().then(syncList);
-    return () => window.removeEventListener(USER_SYNCED_EVENT, syncList);
+    window.addEventListener('sketch-client-google-change', onIdentity);
+    window.addEventListener('storage', onIdentity);
+    if (signedInEmail) {
+      void hydrateUserState(true, { throttleMs: 5000 }).then((res) => {
+        syncList();
+        setMineState(res?.ok ? 'ready' : 'error');
+      });
+    }
+    return () => {
+      window.removeEventListener(USER_SYNCED_EVENT, syncList);
+      window.removeEventListener('sketch-client-google-change', onIdentity);
+      window.removeEventListener('storage', onIdentity);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -243,8 +291,10 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     playClick();
     setRefreshing(true);
     try {
-      await hydrateUserState(true);
+      const res = await hydrateUserState(true);
       setMyOrders(readSyncedOrders().filter((o) => o.status !== 'archived'));
+      setUnsyncedOrders(getUnsyncedLocalOrders());
+      setMineState(res?.ok ? 'ready' : 'error');
     } finally {
       setRefreshing(false);
     }
@@ -317,7 +367,15 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
                 تحديث الحالة
               </button>
             </div>
-            {myOrders.length === 0 ? (
+            {mineState === 'loading' && myOrders.length === 0 ? (
+              <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
+                جاري تحميل طلباتك من السحابة...
+              </p>
+            ) : mineState === 'error' && myOrders.length === 0 ? (
+              <p className="text-sm font-bold text-rose-700 dark:text-rose-300 text-center bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 rounded-2xl px-4 py-6">
+                تعذّر تحميل طلباتك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».
+              </p>
+            ) : myOrders.length === 0 && unsyncedOrders.length === 0 ? (
               <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
                 لسه مفيش طلبات مرتبطة بحسابك — أول ما تطلب موقع هيظهر هنا وتقدر تتبع حالته.
               </p>
@@ -326,6 +384,11 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
                 <OrderCard key={order.orderCode || order.slug} order={order} />
               ))
             )}
+            <UnsyncedLocalOrderNotices
+              orders={unsyncedOrders}
+              isDarkMode={document.documentElement.classList.contains('dark')}
+              onChanged={() => void refreshMine()}
+            />
           </section>
         ) : (
           <p className="text-xs font-bold opacity-60 text-center leading-relaxed">

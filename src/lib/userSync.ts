@@ -1,24 +1,52 @@
 // Sketch Order — M4 user cloud sync, frontend (2026-12-13, Worker C).
+// FIX1 (2026-12-13): cloud-only مواقعي / track / dashboard when a
+// Google account is signed in.
 //
 // On Google sign-in (navbar GIS or merchant-portal Supabase OAuth)
 // hydrateUserState() POSTs the device's local profile / favorites /
 // studio draft to /api/user/sync; the server merges them into the
 // cloud user_state row (no empty overwrite) and returns the merged
-// state + the owner's stores/orders by normalized email. We apply
-// the result locally so مواقعي, favorites, studio and the dashboard
-// all light up from the cloud on any device.
+// state + the owner's stores/orders by normalized email.
+//
+// FIX1 rules:
+//  - The sync response OVERWRITES the in-memory cloud stores/orders
+//    (cloudMemory below). Authenticated lists render ONLY that
+//    memory — localStorage store/order records and the sync caches
+//    are never merged back into a displayed list, not even for
+//    first paint after a reload (empty + loading until sync lands).
+//  - On sync ok, stale local store/order records for that email are
+//    pruned (userScope.pruneLocalStoreOrderRecords). A local pending
+//    order missing from the cloud response is quarantined and shown
+//    ONLY as the collapsible unsynced notice (upload/delete).
+//  - Sign-out and account switch wipe user-scoped memory +
+//    localStorage (stores/orders/favorites/drafts — full key
+//    enumeration in userScope.ts). An in-flight sync/save response
+//    from the previous account is discarded via authEpoch.
+//  - Anonymous behavior is unchanged: no profile/credential/session
+//    means no sync, no prune, no wipe.
 //
 // saveUserState() is the write path for favorite toggles, studio
 // draft saves and profile changes (debounced, fire-and-forget —
 // local state is already saved; cloud failure never breaks the UI).
-//
-// Sign-out clears every user cache key below (cloud state restores
-// on next sign-in); device order records (sketch_order_client_
-// requests / sketch_tenant_stores) stay — they are email-filtered
-// in every list and may hold local-only orders not yet in cloud.
 import { supabase } from './supabase';
-import { getStoredGoogleProfile, storeGoogleProfile } from '../services/googleAuthService';
+import {
+  decodeGoogleCredentialJwt,
+  getStoredGoogleProfile,
+  storeGoogleProfile,
+} from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
+import {
+  LOCAL_ORDER_REQUESTS_KEY,
+  LOCAL_TENANT_STORES_KEY,
+  LOGGED_MERCHANT_KEY,
+  USER_SCOPED_LOCAL_KEYS,
+  localOrderCode,
+  pruneLocalStoreOrderRecords,
+  wipeUserScopedStorage,
+  type UnsyncedLocalOrder,
+} from './userScope';
+
+export type { UnsyncedLocalOrder } from './userScope';
 
 export const USER_STORES_CACHE_KEY = 'sketch_user_stores_cache';
 export const USER_ORDERS_CACHE_KEY = 'sketch_user_orders_cache';
@@ -31,16 +59,8 @@ const FAVORITES_KEY = 'sketch-favorites';
 const STUDIO_DRAFT_KEY = 'sketch_studio_draft_v1';
 const MAX_DRAFT_BYTES = 900_000;
 
-/** localStorage keys cleared on sign-out (user cache + user state). */
-export const USER_CACHE_KEYS = [
-  USER_STORES_CACHE_KEY,
-  USER_ORDERS_CACHE_KEY,
-  USER_STATE_CACHE_KEY,
-  'sketch_customer_google_account',
-  'sketch_client_email',
-  FAVORITES_KEY,
-  STUDIO_DRAFT_KEY,
-] as const;
+/** localStorage keys cleared on sign-out (full enumeration: userScope). */
+export const USER_CACHE_KEYS = USER_SCOPED_LOCAL_KEYS;
 
 export interface SyncedStore {
   slug: string;
@@ -104,6 +124,85 @@ const writeJson = (key: string, value: unknown): void => {
   }
 };
 
+const removeKey = (key: string): void => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore.
+  }
+};
+
+const dispatch = (name: string, detail?: unknown): void => {
+  try {
+    window.dispatchEvent(new CustomEvent(name, detail === undefined ? undefined : { detail }));
+  } catch {
+    // Non-browser context.
+  }
+};
+
+// ---------------------------------------------------------------------------
+// In-memory cloud state (the ONLY authenticated list source)
+// ---------------------------------------------------------------------------
+
+interface CloudMemory {
+  email: string;
+  stores: SyncedStore[];
+  orders: SyncedOrder[];
+  syncedAt: number;
+}
+
+let cloudMemory: CloudMemory | null = null;
+let unsyncedMemory: { email: string; orders: UnsyncedLocalOrder[] } | null = null;
+/** Email whose local state currently lives on this device. Seeded
+ *  from the sync cache so a switch that happened before a reload
+ *  (profile B, cache A) still wipes A's favorites/drafts first. */
+let knownEmail = ((): string => {
+  const cache = readJson(USER_STATE_CACHE_KEY) as { email?: unknown } | null;
+  return typeof cache?.email === 'string' ? cache.email.trim().toLowerCase() : '';
+})();
+/** Bumped on every wipe; responses captured under an older epoch are
+ *  discarded so a previous account can never repopulate the UI. */
+let authEpoch = 0;
+let lastHydratedEmail = '';
+let lastSyncAt = 0;
+let lastSyncError: { email: string; status: number | null; messageAr: string } | null = null;
+
+export function getLastSyncError(): typeof lastSyncError {
+  return lastSyncError;
+}
+
+/** Email of the in-memory cloud state, '' before the first sync. */
+export function getCloudMemoryEmail(): string {
+  return cloudMemory?.email ?? '';
+}
+
+function memoryMatchesCurrentProfile(): boolean {
+  if (!cloudMemory) return false;
+  const profileEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+  return !profileEmail || profileEmail === cloudMemory.email;
+}
+
+/** Cached synced stores (memory only — never the localStorage cache). */
+export function readSyncedStores(): SyncedStore[] {
+  return memoryMatchesCurrentProfile() ? (cloudMemory?.stores ?? []) : [];
+}
+
+export function readSyncedOrders(): SyncedOrder[] {
+  return memoryMatchesCurrentProfile() ? (cloudMemory?.orders ?? []) : [];
+}
+
+/** Quarantined local pending orders for the signed-in email. */
+export function getUnsyncedLocalOrders(email?: string): UnsyncedLocalOrder[] {
+  if (!unsyncedMemory) return [];
+  const wanted = (email ?? getStoredGoogleProfile()?.email ?? '').trim().toLowerCase();
+  if (wanted && wanted !== unsyncedMemory.email) return [];
+  return unsyncedMemory.orders;
+}
+
+// ---------------------------------------------------------------------------
+// Credential / session identity
+// ---------------------------------------------------------------------------
+
 /** Remember the GIS ID token for this tab session only. */
 export function rememberGoogleCredential(credential: string): void {
   try {
@@ -121,22 +220,105 @@ function storedCredential(): string {
   }
 }
 
-async function authHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+function credentialEmail(credential: string): string {
+  if (!credential) return '';
   try {
-    const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`;
-    }
+    return decodeGoogleCredentialJwt(credential).email.trim().toLowerCase();
   } catch {
-    // No Supabase session: the Google credential in the body is used.
+    return '';
   }
-  return headers;
 }
 
-function localProfile(): Record<string, unknown> {
+interface SessionIdentity {
+  email: string;
+  userId: string;
+  accessToken: string;
+}
+
+async function sessionIdentity(): Promise<SessionIdentity | null> {
+  try {
+    const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+    const session = data.session;
+    if (!session?.user?.email || !session.access_token) return null;
+    return {
+      email: session.user.email.trim().toLowerCase(),
+      userId: session.user.id,
+      accessToken: session.access_token,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Wipes (sign-out / account switch)
+// ---------------------------------------------------------------------------
+
+function clearPendingSave(): void {
+  pendingSave = {};
+  if (saveTimer) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+}
+
+function wipeMemory(): void {
+  cloudMemory = null;
+  unsyncedMemory = null;
+  lastHydratedEmail = '';
+  lastSyncAt = 0;
+  lastSyncError = null;
+  clearPendingSave();
+}
+
+function dispatchWipeEvents(): void {
+  dispatch('sketch-favorites-changed');
+  dispatch('sketch-template-likes-changed');
+  dispatch(USER_SYNCED_EVENT);
+}
+
+/**
+ * Sign-out: wipe user-scoped memory + every user-scoped
+ * localStorage/sessionStorage key (stores/orders/favorites/drafts/
+ * identity — userScope.ts enumerates them). Cloud state is untouched
+ * and restores on next sign-in.
+ */
+export function clearUserCache(): void {
+  authEpoch += 1;
+  knownEmail = '';
+  wipeMemory();
+  wipeUserScopedStorage(false);
+  dispatchWipeEvents();
+}
+
+/**
+ * Account switch: same wipe, but the identity keys survive for the
+ * caller to overwrite with the new account immediately. The old
+ * GIS credential is dropped; a credential already remembered for
+ * the new account is preserved.
+ */
+export function wipeForAccountSwitch(nextEmail: string): void {
+  authEpoch += 1;
+  knownEmail = nextEmail.trim().toLowerCase();
+  wipeMemory();
+  // Preserve a GIS credential that already belongs to the NEW
+  // account (sign-in handlers remember it before dispatching);
+  // the previous account's credential is always dropped.
+  const credential = storedCredential();
+  const keepCredential =
+    credential && credentialEmail(credential) === knownEmail ? credential : '';
+  wipeUserScopedStorage(true);
+  if (keepCredential) rememberGoogleCredential(keepCredential);
+  dispatchWipeEvents();
+}
+
+// ---------------------------------------------------------------------------
+// Apply a sync/save response
+// ---------------------------------------------------------------------------
+
+function localProfileFor(effectiveEmail: string): Record<string, unknown> {
   const profile = getStoredGoogleProfile();
-  if (!profile) return {};
+  if (!profile || profile.email.trim().toLowerCase() !== effectiveEmail) return {};
   return {
     name: profile.name,
     email: profile.email,
@@ -160,34 +342,31 @@ function localDrafts(): Record<string, Record<string, unknown>> {
   return { studio: draft as Record<string, unknown> };
 }
 
-function applyMergedState(res: SyncResponse): void {
+function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
+  const email = (res.email ?? '').trim().toLowerCase();
   // Favorites: union already applied server-side; write + notify.
   if (Array.isArray(res.favorites)) {
     writeJson(FAVORITES_KEY, res.favorites);
-    try {
-      window.dispatchEvent(new CustomEvent('sketch-favorites-changed'));
-    } catch {
-      // Non-browser context.
-    }
+    dispatch('sketch-favorites-changed');
   }
-  // Profile: refresh the stored Google profile fields we know.
-  const current = getStoredGoogleProfile();
-  if (current && res.profile && typeof res.profile === 'object') {
+  // Profile: refresh the stored Google profile. When the response
+  // email differs from the stored profile (Supabase-session account),
+  // never carry the old account's name/picture over.
+  if (email) {
+    const current = getStoredGoogleProfile();
+    const sameAccount = current?.email.trim().toLowerCase() === email;
+    const resName = typeof res.profile?.name === 'string' ? res.profile.name : '';
+    const resPicture = typeof res.profile?.picture === 'string' ? res.profile.picture : '';
     const merged: GoogleUserProfile = {
-      ...current,
-      name: typeof res.profile.name === 'string' && res.profile.name ? res.profile.name : current.name,
-      picture:
-        typeof res.profile.picture === 'string' && res.profile.picture
-          ? res.profile.picture
-          : current.picture,
-      email:
-        typeof res.profile.email === 'string' && res.profile.email
-          ? res.profile.email
-          : current.email,
+      sub: sameAccount ? (current?.sub ?? email) : sessionUserId || email,
+      email,
+      name: resName || (sameAccount ? (current?.name ?? '') : '') || email.split('@')[0],
+      picture: resPicture || (sameAccount ? current?.picture : undefined),
+      email_verified: sameAccount ? (current?.email_verified ?? true) : true,
     };
     storeGoogleProfile(merged);
     try {
-      localStorage.setItem('sketch_client_email', merged.email);
+      localStorage.setItem('sketch_client_email', email);
     } catch {
       // Ignore.
     }
@@ -202,72 +381,181 @@ function applyMergedState(res: SyncResponse): void {
     const localAt = Date.parse(String(local?.savedAt ?? '')) || 0;
     if (!local || cloudAt >= localAt) {
       writeJson(STUDIO_DRAFT_KEY, cloudDraft);
-      try {
-        window.dispatchEvent(new CustomEvent(STUDIO_DRAFT_HYDRATED_EVENT));
-      } catch {
-        // Non-browser context.
-      }
+      dispatch(STUDIO_DRAFT_HYDRATED_EVENT);
     }
   }
-  if (Array.isArray(res.stores)) writeJson(USER_STORES_CACHE_KEY, res.stores);
-  if (Array.isArray(res.orders)) writeJson(USER_ORDERS_CACHE_KEY, res.orders);
+  // Stores/orders: ONLY a /api/user/sync response carries them
+  // (save-state omits them). Overwrite memory wholesale — no merge
+  // with anything local — then prune stale local records.
+  if (email && Array.isArray(res.stores) && Array.isArray(res.orders)) {
+    const stores = res.stores.filter(
+      (s) => (s.status ?? '').trim().toLowerCase() !== 'archived',
+    );
+    const orders = res.orders.filter((o) => o.status !== 'archived');
+    cloudMemory = { email, stores, orders, syncedAt: Date.now() };
+    lastSyncAt = cloudMemory.syncedAt;
+    lastSyncError = null;
+    writeJson(USER_STORES_CACHE_KEY, stores);
+    writeJson(USER_ORDERS_CACHE_KEY, orders);
+
+    const cloudOrderCodes = new Set(
+      orders.map((o) => (o.orderCode ?? '').trim().toUpperCase()).filter(Boolean),
+    );
+    const cloudSlugs = new Set(
+      [...stores.map((s) => s.slug), ...orders.map((o) => o.slug)]
+        .map((slug) => (slug ?? '').trim().toLowerCase())
+        .filter(Boolean),
+    );
+    let loggedMerchant = '';
+    try {
+      loggedMerchant = localStorage.getItem(LOGGED_MERCHANT_KEY) ?? '';
+    } catch {
+      // Ignore.
+    }
+    const pruned = pruneLocalStoreOrderRecords({
+      email,
+      cloudOrderCodes,
+      cloudSlugs,
+      ordersRaw: readJson(LOCAL_ORDER_REQUESTS_KEY),
+      storesRaw: readJson(LOCAL_TENANT_STORES_KEY),
+      loggedMerchant,
+    });
+    if (pruned.keptOrders.length > 0) writeJson(LOCAL_ORDER_REQUESTS_KEY, pruned.keptOrders);
+    else removeKey(LOCAL_ORDER_REQUESTS_KEY);
+    if (Object.keys(pruned.keptStores).length > 0) {
+      writeJson(LOCAL_TENANT_STORES_KEY, pruned.keptStores);
+    } else {
+      removeKey(LOCAL_TENANT_STORES_KEY);
+    }
+    if (pruned.removeLoggedMerchant) removeKey(LOGGED_MERCHANT_KEY);
+    unsyncedMemory = { email, orders: pruned.unsynced };
+  }
   writeJson(USER_STATE_CACHE_KEY, {
-    email: res.email ?? current?.email ?? '',
+    email: email || getStoredGoogleProfile()?.email || '',
     cloudState: res.cloudState === true,
     saved: res.saved === true,
     syncedAt: new Date().toISOString(),
     warnings: res.warnings ?? [],
   });
-  try {
-    window.dispatchEvent(new CustomEvent(USER_SYNCED_EVENT, { detail: res }));
-    window.dispatchEvent(new CustomEvent('sketch-client-google-change'));
-  } catch {
-    // Non-browser context.
-  }
+  dispatch(USER_SYNCED_EVENT, res);
+  dispatch('sketch-client-google-change');
 }
 
-let hydrateInFlight: Promise<SyncResponse | null> | null = null;
-let lastHydratedEmail = '';
+// ---------------------------------------------------------------------------
+// Hydrate (POST /api/user/sync)
+// ---------------------------------------------------------------------------
+
+let hydrateInFlight: { email: string; promise: Promise<SyncResponse | null> } | null = null;
+
+function syntheticFromMemory(email: string): SyncResponse | null {
+  if (!cloudMemory || cloudMemory.email !== email) return null;
+  return {
+    ok: true,
+    email,
+    stores: cloudMemory.stores,
+    orders: cloudMemory.orders,
+  };
+}
 
 /**
  * Hydrate from cloud on sign-in. Idempotent per email per page load
- * unless `force` (tracking/dashboard refresh buttons). Returns null
- * when signed out or the endpoint is unreachable — local data stays.
+ * unless `force` (refresh buttons / polling). `throttleMs` lets the
+ * 20s مواقعي poll reuse a just-landed sync instead of POSTing again.
+ * Returns the sync response (or the in-memory overwrite when
+ * throttled/already hydrated); null when signed out or unreachable —
+ * authenticated lists then stay empty, never locally merged.
  */
-export function hydrateUserState(force = false): Promise<SyncResponse | null> {
-  const profile = getStoredGoogleProfile();
-  const credential = storedCredential();
-  if (!profile?.email && !credential && !supabase) return Promise.resolve(null);
-  if (!force && profile?.email && profile.email === lastHydratedEmail) {
-    return Promise.resolve(null);
+export function hydrateUserState(
+  force = false,
+  opts?: { throttleMs?: number },
+): Promise<SyncResponse | null> {
+  const profileEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+  const credEmail = credentialEmail(storedCredential());
+  // Dedupe by the credential account when present: mid-switch the
+  // profile may already be the new account while an old-account
+  // sync is still in flight (those must chain, not dedupe).
+  const requestedEmail = credEmail || profileEmail;
+  if (hydrateInFlight) {
+    if (!requestedEmail || hydrateInFlight.email === requestedEmail) {
+      return hydrateInFlight.promise;
+    }
+    // Account switched mid-flight: let the old sync settle (its
+    // response is epoch-discarded), then sync the new account.
+    return hydrateInFlight.promise.then(() => hydrateUserState(force, opts));
   }
-  if (hydrateInFlight) return hydrateInFlight;
-  hydrateInFlight = (async () => {
+  const promise = (async (): Promise<SyncResponse | null> => {
     try {
+      const session = await sessionIdentity();
+      const credential = storedCredential();
+      const effectiveEmail =
+        session?.email || credentialEmail(credential) || profileEmail;
+      if (!effectiveEmail) return null;
+      // Account switch: wipe the previous account's local state
+      // BEFORE collecting favorites/drafts to send — they must never
+      // merge into the new account.
+      if (knownEmail && knownEmail !== effectiveEmail) {
+        wipeForAccountSwitch(effectiveEmail);
+      }
+      knownEmail = effectiveEmail;
+      const epoch = authEpoch;
+      if (!force && effectiveEmail === lastHydratedEmail) {
+        return syntheticFromMemory(effectiveEmail);
+      }
+      if (
+        opts?.throttleMs &&
+        cloudMemory?.email === effectiveEmail &&
+        Date.now() - lastSyncAt < opts.throttleMs
+      ) {
+        return syntheticFromMemory(effectiveEmail);
+      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session) headers.Authorization = `Bearer ${session.accessToken}`;
+      // Send the GIS credential only when it belongs to the effective
+      // account (the server prefers the Bearer session anyway).
+      const sendCredential =
+        credential && credentialEmail(credential) === effectiveEmail ? credential : '';
       const res = await fetch('/api/user/sync', {
         method: 'POST',
-        headers: await authHeaders(),
+        headers,
         cache: 'no-store',
         body: JSON.stringify({
-          ...(credential ? { credential } : {}),
-          profile: localProfile(),
+          ...(sendCredential ? { credential: sendCredential } : {}),
+          profile: localProfileFor(effectiveEmail),
           favorites: localFavorites(),
           drafts: localDrafts(),
         }),
       });
       const data = (await res.json().catch(() => null)) as SyncResponse | null;
-      if (!res.ok || !data?.ok) return null;
-      lastHydratedEmail = data.email ?? profile?.email ?? '';
-      applyMergedState(data);
+      if (epoch !== authEpoch) return null; // signed out / switched mid-flight
+      if (!res.ok || !data?.ok) {
+        lastSyncError = {
+          email: effectiveEmail,
+          status: res.status,
+          messageAr:
+            data?.messageAr ||
+            'تعذّر تحميل متاجرك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
+        };
+        return null;
+      }
+      lastHydratedEmail = (data.email ?? effectiveEmail).trim().toLowerCase();
+      knownEmail = lastHydratedEmail;
+      applyMergedState(data, session?.userId ?? '');
       return data;
     } catch {
       return null;
     } finally {
+      // Safe unconditional clear: a chained switch-sync starts only
+      // after this promise settles, i.e. after this finally runs.
       hydrateInFlight = null;
     }
   })();
-  return hydrateInFlight;
+  hydrateInFlight = { email: requestedEmail, promise };
+  return promise;
 }
+
+// ---------------------------------------------------------------------------
+// Save state (POST /api/user/save-state)
+// ---------------------------------------------------------------------------
 
 export interface SaveStateInput {
   profile?: Record<string, unknown>;
@@ -285,7 +573,8 @@ let pendingSave: SaveStateInput = {};
  * signed in; merges multiple rapid calls into one request. The
  * response's merged state is applied so another device's additions
  * appear here too — except favorites during a deliberate replace,
- * where the local list is already the truth.
+ * where the local list is already the truth. A response landing
+ * after sign-out/switch is discarded (authEpoch).
  */
 export function queueSaveUserState(input: SaveStateInput): void {
   const profile = getStoredGoogleProfile();
@@ -301,17 +590,31 @@ export function queueSaveUserState(input: SaveStateInput): void {
     const payload = pendingSave;
     pendingSave = {};
     saveTimer = null;
+    const epoch = authEpoch;
     void (async () => {
       try {
+        const session = await sessionIdentity();
         const credential = storedCredential();
+        const effectiveEmail =
+          session?.email ||
+          credentialEmail(credential) ||
+          getStoredGoogleProfile()?.email?.trim().toLowerCase() ||
+          '';
+        if (!effectiveEmail) return;
+        if (knownEmail && knownEmail !== effectiveEmail) return;
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (session) headers.Authorization = `Bearer ${session.accessToken}`;
+        const sendCredential =
+          credential && credentialEmail(credential) === effectiveEmail ? credential : '';
         const res = await fetch('/api/user/save-state', {
           method: 'POST',
-          headers: await authHeaders(),
+          headers,
           cache: 'no-store',
-          body: JSON.stringify({ ...(credential ? { credential } : {}), ...payload }),
+          body: JSON.stringify({ ...(sendCredential ? { credential: sendCredential } : {}), ...payload }),
         });
         const data = (await res.json().catch(() => null)) as SyncResponse | null;
-        if (res.ok && data?.ok) applyMergedState(data);
+        if (epoch !== authEpoch) return;
+        if (res.ok && data?.ok) applyMergedState(data, session?.userId ?? '');
       } catch {
         // Local state is saved; cloud retries on next change/sign-in.
       }
@@ -343,69 +646,161 @@ export function queueSaveProfile(profile: Record<string, unknown>): void {
   queueSaveUserState({ profile });
 }
 
-/** Cached synced stores/orders (tracking + dashboard first paint). */
-export function readSyncedStores(): SyncedStore[] {
-  const raw = readJson(USER_STORES_CACHE_KEY);
-  return Array.isArray(raw) ? (raw as SyncedStore[]) : [];
+// ---------------------------------------------------------------------------
+// Unsynced local pending order: upload / delete (notice actions)
+// ---------------------------------------------------------------------------
+
+function removeLocalOrderRecord(orderCode: string, email: string): void {
+  const raw = readJson(LOCAL_ORDER_REQUESTS_KEY);
+  if (!Array.isArray(raw)) return;
+  const kept = (raw as unknown[]).filter((item) => {
+    if (!item || typeof item !== 'object') return true;
+    const row = item as Record<string, unknown>;
+    const owner = String(row.customerEmail ?? row.customer_email ?? row.email ?? '')
+      .trim()
+      .toLowerCase();
+    return !(localOrderCode(row) === orderCode && owner === email);
+  });
+  if (kept.length > 0) writeJson(LOCAL_ORDER_REQUESTS_KEY, kept);
+  else removeKey(LOCAL_ORDER_REQUESTS_KEY);
 }
 
-export function readSyncedOrders(): SyncedOrder[] {
-  const raw = readJson(USER_ORDERS_CACHE_KEY);
-  return Array.isArray(raw) ? (raw as SyncedOrder[]) : [];
+/** «حذف» on the unsynced notice: drop the quarantined local record. */
+export function deleteUnsyncedLocalOrder(orderCode: string): void {
+  const code = orderCode.trim().toUpperCase();
+  if (!unsyncedMemory) return;
+  removeLocalOrderRecord(code, unsyncedMemory.email);
+  unsyncedMemory = {
+    ...unsyncedMemory,
+    orders: unsyncedMemory.orders.filter((o) => o.orderCode !== code),
+  };
+  dispatch(USER_SYNCED_EVENT);
+}
+
+export interface UploadUnsyncedResult {
+  ok: boolean;
+  messageAr: string;
 }
 
 /**
- * Sign-out: clear every user cache/state key + the session Google
- * credential. Cloud state is untouched and restores on next sign-in.
+ * «رفع للسحابة الآن»: replay the quarantined local pending order
+ * into POST /api/orders/resend (full payload resurrects an order
+ * that never reached the DB; no Authorization header — a non-admin
+ * Bearer would 403, same as the مواقعي resend button). On success
+ * the local record is deleted and lists re-overwrite from a fresh
+ * /api/user/sync, where the order now appears as a normal cloud row.
  */
-export function clearUserCache(): void {
-  lastHydratedEmail = '';
-  pendingSave = {};
-  if (saveTimer) {
-    window.clearTimeout(saveTimer);
-    saveTimer = null;
+export async function uploadUnsyncedLocalOrder(
+  orderCode: string,
+): Promise<UploadUnsyncedResult> {
+  const code = orderCode.trim().toUpperCase();
+  const entry = unsyncedMemory?.orders.find((o) => o.orderCode === code);
+  if (!entry) {
+    return { ok: false, messageAr: 'الطلب المحلي ده مش موجود على الجهاز خلاص.' };
   }
-  for (const key of USER_CACHE_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // Ignore.
+  const raw = entry.raw;
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const amountNum =
+    typeof raw.amount === 'number' ? raw.amount : Number(raw.amount);
+  try {
+    const res = await fetch('/api/orders/resend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderCode: entry.orderCode,
+        storeName: entry.brandName,
+        storeSlug: entry.slug,
+        templateSlug: str(raw.templateId) || str(raw.template_id),
+        planId: str(raw.selectedPlan) || str(raw.planId) || str(raw.plan_id),
+        amountEgp: Number.isFinite(amountNum) ? amountNum : null,
+        paymentMethod: str(raw.paymentMethod) || str(raw.payment_method) || 'instapay',
+        customerName: str(raw.clientName) || str(raw.customerName) || entry.brandName,
+        customerEmail: entry.customerEmail,
+        customerPhone: str(raw.whatsappNumber) || str(raw.customerPhone),
+        receiptUrl:
+          str(raw.receiptPath) || str(raw.receiptImageUrl) || str(raw.receiptUrl),
+        notes: str(raw.notes),
+        studioConfig: raw.customStoreConfig ?? raw.store_config ?? null,
+      }),
+    });
+    const body = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      messageAr?: string;
+      errorAr?: string;
+    } | null;
+    if (!res.ok || !body?.ok) {
+      return {
+        ok: false,
+        messageAr:
+          body?.messageAr ||
+          body?.errorAr ||
+          `تعذّر رفع الطلب للسحابة (HTTP ${res.status}) — جرّب تاني أو كلّمنا واتساب.`,
+      };
     }
-  }
-  try {
-    sessionStorage.removeItem(GOOGLE_CREDENTIAL_KEY);
+    deleteUnsyncedLocalOrder(code);
+    await hydrateUserState(true);
+    return { ok: true, messageAr: 'تم رفع الطلب للسحابة ✓ هيظهر دلوقتي في طلباتك ومواقعي.' };
   } catch {
-    // Ignore.
-  }
-  try {
-    window.dispatchEvent(new CustomEvent('sketch-favorites-changed'));
-    window.dispatchEvent(new CustomEvent(USER_SYNCED_EVENT));
-  } catch {
-    // Non-browser context.
+    return {
+      ok: false,
+      messageAr: 'تعذّر رفع الطلب للسحابة — اتأكد من الاتصال وجرّب تاني.',
+    };
   }
 }
+
+// ---------------------------------------------------------------------------
+// App-level wiring
+// ---------------------------------------------------------------------------
 
 let syncInitialized = false;
 
 /**
  * App-level wiring (call once): hydrate when a stored profile or
  * Supabase session already exists, and on every later sign-in
- * (Google change event / Supabase SIGNED_IN).
+ * (Google change event / Supabase SIGNED_IN). Sign-out in another
+ * tab (profile key removed) wipes this tab's user-scoped memory too.
  */
 export function initUserSync(): void {
   if (syncInitialized || typeof window === 'undefined') return;
   syncInitialized = true;
-  const maybeHydrate = () => {
-    if (getStoredGoogleProfile()?.email || storedCredential()) {
-      void hydrateUserState();
+  const onIdentitySignal = () => {
+    const profileEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+    if (!profileEmail) {
+      // Signed out (here or another tab): wipe memory + storage.
+      // A live Supabase session re-mirrors its profile via the
+      // portal before hydrating, so this never strands it.
+      if (knownEmail) clearUserCache();
+      return;
     }
+    void hydrateUserState(true, { throttleMs: 5000 });
   };
-  maybeHydrate();
-  window.addEventListener('sketch-client-google-change', maybeHydrate);
+  if (getStoredGoogleProfile()?.email || storedCredential()) {
+    void hydrateUserState();
+  } else {
+    // Session-only identity (portal OAuth, profile mirror gone) or a
+    // stale cache from a previous user with no identity at all.
+    void sessionIdentity().then((session) => {
+      if (session) void hydrateUserState();
+      else if (knownEmail) clearUserCache();
+    });
+  }
+  window.addEventListener('sketch-client-google-change', onIdentitySignal);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'sketch_customer_google_account' || e.key === null) {
+      onIdentitySignal();
+    }
+  });
   try {
     supabase?.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session?.user?.email) {
-        void hydrateUserState();
+        const email = session.user.email.trim().toLowerCase();
+        if (knownEmail && knownEmail !== email) wipeForAccountSwitch(email);
+        void hydrateUserState(true, { throttleMs: 5000 });
+      } else if (event === 'SIGNED_OUT') {
+        // Boot-time SIGNED_OUT with a live GIS profile must not wipe
+        // the Google identity; a real sign-out clears the profile
+        // first, so profile-absent here means wipe.
+        if (!getStoredGoogleProfile()?.email && knownEmail) clearUserCache();
       }
     });
   } catch {

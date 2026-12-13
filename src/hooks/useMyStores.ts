@@ -5,34 +5,38 @@
 // (ClientMerchantPortal) and the #/store/:slug holding page
 // (TenantLiveStore, via fetchPendingStoreBySlug below).
 //
-// Sources, newest lifecycle model first, each OPTIONAL and defensive —
-// a missing table / column / RLS policy on one source never breaks
-// the others and never invents data. Canonical tables ONLY
-// (tenant_stores IS the merchant store table — no merchant_stores):
-//   1. cloud sync cache (POST /api/user/sync on Google sign-in:
-//                        stores+orders by normalized email, archived
-//                        excluded server-side)
-//   2. admin_orders     (admin mirror: pending/approved/rejected)
-//   3. tenant_stores    (approved live stores; owner_email readable)
-//   4. website_orders   (intake; owner-read policy in the M4/M5
-//                        migration; [] until it lands)
-//   5. localStorage     (this device's tenant stores + website-order
-//                        requests — real orders submitted from here,
-//                        incl. the offline/local fallback path)
-// Identity: the authenticated Supabase session (email + user_id) when
-// present, else the Google Identity Services email mirror
-// (sketch_client_email) the navbar/order form already use. Matching
-// is case-insensitive on email, exact on user_id.
+// FIX1 (2026-12-13) — cloud-only when Google is signed in:
+//  - AUTHENTICATED identity (Supabase session email, else the stored
+//    Google profile email): entries come ONLY from the
+//    POST /api/user/sync response (in-memory overwrite in
+//    userSync.ts). localStorage store/order records, the sync
+//    caches and direct table reads are NEVER merged into the list.
+//    A local pending order missing from the cloud response surfaces
+//    ONLY as unsyncedLocalOrders (collapsible notice, not a card,
+//    not in the badge). Sync failure = empty list + error note.
+//  - ANONYMOUS (no Google profile/session; sketch_client_email is
+//    only a typed-email hint from the order form): behavior is
+//    unchanged — local device records + direct canonical-table reads
+//    (admin_orders / tenant_stores / website_orders) by that email.
 //
-// Freshness: Supabase realtime postgres_changes on the four tables
-// when available, PLUS 20s visibility-aware polling (paused while
-// the tab is hidden, immediate refresh on visibility/focus return).
-// Either path alone keeps the UI current; both failing leaves the
-// last real data on screen with an error note — never fake rows.
+// Freshness: 20s visibility-aware polling (authenticated polls are
+// throttled syncs; manual/realtime refreshes sync immediately),
+// immediate refresh on visibility/focus return, and Supabase
+// realtime postgres_changes as a refresh trigger when available.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, isSupabaseConfigured, ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { notifyAdminNewOrder } from '../lib/adminOrderNotify';
 import { processImageForSlot } from '../utils/high-res-uploader';
+import { getStoredGoogleProfile } from '../services/googleAuthService';
+import {
+  getLastSyncError,
+  getUnsyncedLocalOrders,
+  hydrateUserState,
+  type UnsyncedLocalOrder,
+} from '../lib/userSync';
+import { cloudSyncEntryRows } from '../lib/userScope';
+
+export type { UnsyncedLocalOrder } from '../lib/userSync';
 
 // ---------------------------------------------------------------------------
 // Types + pure normalization (exported for headless fixtures)
@@ -284,10 +288,18 @@ export function liveStoreLink(slug: string): string {
 export interface MyStoresIdentity {
   email: string;
   userId?: string;
+  /**
+   * True only for a real Google identity (Supabase session email or
+   * stored Google profile). A typed sketch_client_email hint is NOT
+   * authenticated and keeps the anonymous local+direct behavior.
+   */
+  authenticated?: boolean;
 }
 
 export interface MyStoresResult {
   entries: MyStoreEntry[];
+  /** Quarantined local pending orders (authenticated only, notice-only). */
+  unsyncedLocalOrders: UnsyncedLocalOrder[];
   /** Arabic error note when every remote source failed; null otherwise. */
   error: string | null;
   /** Sources that errored (missing table/column/RLS) — diagnostics. */
@@ -390,11 +402,12 @@ function readLocalJson(key: string): unknown {
 }
 
 /**
- * This device's real records: tenant stores + website-order requests.
- * With an identity, only rows owned by that email surface. With NO
- * identity at all, device stores keep the legacy مواقعي behavior
- * (the order flow stores sketch_client_email at submit time, so a
- * buyer on their own device normally HAS an identity here).
+ * ANONYMOUS path only (FIX1): this device's real records — tenant
+ * stores + website-order requests (+ any legacy sync cache). With a
+ * typed-email hint, only rows owned by that email surface; with no
+ * hint at all, device stores keep the legacy مواقعي behavior.
+ * Authenticated identities NEVER call this — their list is the
+ * /api/user/sync response only (see fetchMyStores).
  */
 export function localMyStoreEntries(identity: MyStoresIdentity): MyStoreEntry[] {
   const email = identity.email.trim().toLowerCase();
@@ -465,8 +478,44 @@ export function localMyStoreEntries(identity: MyStoresIdentity): MyStoreEntry[] 
   return entries;
 }
 
-export async function fetchMyStores(identity: MyStoresIdentity): Promise<MyStoresResult> {
+/**
+ * Fetch the مواقعي list for one identity.
+ * Authenticated: POST /api/user/sync overwrite ONLY (throttled when
+ * `throttleSyncMs` is set — the 20s poll). No localStorage merge, no
+ * direct table merge; unsynced local pending orders ride along as
+ * notice-only data. Anonymous: unchanged local + direct-table merge.
+ */
+export async function fetchMyStores(
+  identity: MyStoresIdentity,
+  opts?: { throttleSyncMs?: number },
+): Promise<MyStoresResult> {
   const email = identity.email.trim().toLowerCase();
+
+  if (identity.authenticated && email) {
+    const sync = await hydrateUserState(true, { throttleMs: opts?.throttleSyncMs });
+    if (sync?.ok && Array.isArray(sync.stores) && Array.isArray(sync.orders)) {
+      const entries = cloudSyncEntryRows(sync.stores, sync.orders)
+        .map(({ row, source }) => rowToMyStoreEntry(row, source))
+        .filter((e): e is MyStoreEntry => e !== null);
+      return {
+        entries: mergeMyStoreEntries(entries),
+        unsyncedLocalOrders: getUnsyncedLocalOrders(email),
+        error: null,
+        failedSources: [],
+      };
+    }
+    const syncError = getLastSyncError();
+    return {
+      entries: [],
+      unsyncedLocalOrders: getUnsyncedLocalOrders(email),
+      error:
+        syncError?.email === email
+          ? syncError.messageAr
+          : 'تعذّر تحميل متاجرك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
+      failedSources: ['/api/user/sync'],
+    };
+  }
+
   const entries: MyStoreEntry[] = [...localMyStoreEntries({ ...identity, email })];
   const failedSources: string[] = [];
   let remoteAttempted = false;
@@ -500,7 +549,7 @@ export async function fetchMyStores(identity: MyStoresIdentity): Promise<MyStore
     remoteAttempted && remoteOk === 0 && remoteHardFailed > 0 && merged.length === 0
       ? 'تعذّر تحميل متاجرك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».'
       : null;
-  return { entries: merged, error, failedSources };
+  return { entries: merged, unsyncedLocalOrders: [], error, failedSources };
 }
 
 /**
@@ -517,7 +566,22 @@ export async function fetchPendingStoreBySlug(
   const slug = slugRaw.trim().toLowerCase();
   if (!slug) return null;
 
+  // FIX1: a signed-in Google user gets cloud truth only — an
+  // unsynced local pending order must not resurrect as a holding
+  // page (it lives in the مواقعي/track notice instead). Anonymous
+  // buyers keep the local lookup below, unchanged.
+  let authenticated = Boolean(getStoredGoogleProfile()?.email);
+  if (!authenticated && isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      authenticated = Boolean(data.session?.user?.email);
+    } catch {
+      // No session: anonymous path.
+    }
+  }
+
   // Local device records first (works signed-out on the buyer's phone).
+  if (!authenticated) {
   const localOrders = readLocalJson('sketch_order_client_requests');
   if (Array.isArray(localOrders)) {
     for (const order of localOrders as Row[]) {
@@ -541,6 +605,7 @@ export async function fetchPendingStoreBySlug(
     }
   }
 
+  }
   if (!isSupabaseConfigured || !supabase) return null;
   const slugCols: Record<string, string[]> = {
     admin_orders: ['store_slug'],
@@ -698,6 +763,8 @@ export async function resubmitReceipt(
 
 export interface UseMyStores {
   entries: MyStoreEntry[];
+  /** Quarantined local pending orders (authenticated, notice-only). */
+  unsyncedLocalOrders: UnsyncedLocalOrder[];
   loading: boolean;
   error: string | null;
   identity: MyStoresIdentity;
@@ -705,6 +772,7 @@ export interface UseMyStores {
 }
 
 const POLL_MS = 20_000;
+const SYNC_THROTTLE_MS = 10_000;
 const GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
 
 function storedEmail(): string {
@@ -715,45 +783,110 @@ function storedEmail(): string {
   }
 }
 
+/** Identity without a Supabase session: Google profile = authenticated,
+ *  sketch_client_email alone = anonymous typed-email hint. */
+function localIdentity(): MyStoresIdentity {
+  const profileEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+  if (profileEmail) return { email: profileEmail, authenticated: true };
+  return { email: storedEmail(), authenticated: false };
+}
+
+const sameIdentity = (a: MyStoresIdentity, b: MyStoresIdentity): boolean =>
+  a.email === b.email && a.userId === b.userId && Boolean(a.authenticated) === Boolean(b.authenticated);
+
 export function useMyStores(): UseMyStores {
   const [entries, setEntries] = useState<MyStoreEntry[]>([]);
+  const [unsyncedLocalOrders, setUnsyncedLocalOrders] = useState<UnsyncedLocalOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [identity, setIdentity] = useState<MyStoresIdentity>(() => ({
-    email: storedEmail(),
-  }));
+  const [identity, setIdentity] = useState<MyStoresIdentity>(() => localIdentity());
   const identityRef = useRef(identity);
   identityRef.current = identity;
-  const inFlight = useRef(false);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const queuedThrottle = useRef<number | undefined>(undefined);
+  const hasQueued = useRef(false);
 
-  const refresh = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+  const runRefresh = useCallback(async (throttleSyncMs?: number): Promise<void> => {
+    const forIdentity = identityRef.current;
     try {
-      const result = await fetchMyStores(identityRef.current);
+      const result = await fetchMyStores(forIdentity, { throttleSyncMs });
+      // Identity switched mid-flight: never paint the old account.
+      if (!sameIdentity(identityRef.current, forIdentity)) return;
       setEntries(result.entries);
+      setUnsyncedLocalOrders(result.unsyncedLocalOrders);
       setError(result.error);
     } catch {
-      setError('تعذّر تحميل متاجرك دلوقتي — جرّب «تحديث الحالة».');
+      if (sameIdentity(identityRef.current, forIdentity)) {
+        setError('تعذّر تحميل متاجرك دلوقتي — جرّب «تحديث الحالة».');
+      }
     } finally {
-      inFlight.current = false;
-      setLoading(false);
+      if (sameIdentity(identityRef.current, forIdentity)) setLoading(false);
     }
   }, []);
 
+  const refreshInternal = useCallback(
+    (throttleSyncMs?: number): Promise<void> => {
+      if (inFlight.current) {
+        // Queue one trailing refresh (identity may have switched);
+        // an unthrottled request upgrades the queued one.
+        hasQueued.current = true;
+        queuedThrottle.current =
+          queuedThrottle.current === undefined || throttleSyncMs === undefined
+            ? undefined
+            : Math.min(queuedThrottle.current, throttleSyncMs);
+        return inFlight.current;
+      }
+      const promise = (async () => {
+        try {
+          await runRefresh(throttleSyncMs);
+          while (hasQueued.current) {
+            hasQueued.current = false;
+            const queued = queuedThrottle.current;
+            queuedThrottle.current = undefined;
+            await runRefresh(queued);
+          }
+        } finally {
+          inFlight.current = null;
+        }
+      })();
+      inFlight.current = promise;
+      return promise;
+    },
+    [runRefresh],
+  );
+
+  /** Manual refresh: sync now (no throttle). */
+  const refresh = useCallback(() => refreshInternal(undefined), [refreshInternal]);
+
   // Identity: authenticated Supabase session wins (email + user_id);
-  // the GIS email mirror covers signed-in-via-Google-button clients.
+  // else the stored Google profile (authenticated); else the
+  // anonymous typed-email hint. Any identity change wipes the
+  // displayed list immediately — the previous account's stores must
+  // never paint under the new identity, even for one frame.
   useEffect(() => {
     let cancelled = false;
-    const applySession = (email?: string | null, userId?: string) => {
+    const applyIdentity = (next: MyStoresIdentity) => {
       if (cancelled) return;
-      setIdentity((prev) => {
-        const next: MyStoresIdentity = {
-          email: (email ?? '').trim().toLowerCase() || storedEmail(),
-          userId,
-        };
-        return prev.email === next.email && prev.userId === next.userId ? prev : next;
-      });
+      if (sameIdentity(identityRef.current, next)) return;
+      identityRef.current = next;
+      setEntries([]);
+      setUnsyncedLocalOrders([]);
+      setError(null);
+      setLoading(true);
+      setIdentity(next);
+    };
+    const applySession = (email?: string | null, userId?: string) => {
+      const sessionEmail = (email ?? '').trim().toLowerCase();
+      if (sessionEmail) {
+        applyIdentity({ email: sessionEmail, userId, authenticated: true });
+      } else {
+        applyIdentity(localIdentity());
+      }
+    };
+    const onLocalIdentity = () => {
+      // A live Supabase session outranks the local mirror; only
+      // recompute locally when there is no session identity.
+      if (!identityRef.current.userId) applyIdentity(localIdentity());
     };
     if (isSupabaseConfigured && supabase) {
       void supabase.auth
@@ -763,9 +896,6 @@ export function useMyStores(): UseMyStores {
       const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
         applySession(session?.user?.email, session?.user?.id);
       });
-      const onLocalIdentity = () => {
-        if (!identityRef.current.userId) applySession(null);
-      };
       window.addEventListener(GOOGLE_CHANGE_EVENT, onLocalIdentity);
       window.addEventListener('storage', onLocalIdentity);
       return () => {
@@ -775,7 +905,6 @@ export function useMyStores(): UseMyStores {
         window.removeEventListener('storage', onLocalIdentity);
       };
     }
-    const onLocalIdentity = () => applySession(null);
     window.addEventListener(GOOGLE_CHANGE_EVENT, onLocalIdentity);
     window.addEventListener('storage', onLocalIdentity);
     return () => {
@@ -785,10 +914,12 @@ export function useMyStores(): UseMyStores {
     };
   }, []);
 
-  // Fetch on identity change + order/activation events from this tab.
+  // Fetch on identity change + order/activation/sync events.
+  // sketch-user-synced also fires on sign-out wipe / unsynced
+  // delete+upload: re-reading memory then yields the wiped state.
   useEffect(() => {
-    void refresh();
-    const onEvent = () => void refresh();
+    void refreshInternal(SYNC_THROTTLE_MS);
+    const onEvent = () => void refreshInternal(SYNC_THROTTLE_MS);
     window.addEventListener('sketch_tenant_store_activated', onEvent);
     window.addEventListener('sketch-user-synced', onEvent);
     window.addEventListener('storage', onEvent);
@@ -797,19 +928,20 @@ export function useMyStores(): UseMyStores {
       window.removeEventListener('sketch-user-synced', onEvent);
       window.removeEventListener('storage', onEvent);
     };
-  }, [identity, refresh]);
+  }, [identity, refreshInternal]);
 
   // 20s visibility-aware polling + instant refresh when the tab
   // becomes visible / regains focus (the approval-while-away case).
+  // Authenticated polls are throttled syncs (see userSync).
   useEffect(() => {
     const tick = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        void refresh();
+        void refreshInternal(SYNC_THROTTLE_MS);
       }
     };
     const interval = window.setInterval(tick, POLL_MS);
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') void refreshInternal(SYNC_THROTTLE_MS);
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onVisibility);
@@ -818,11 +950,11 @@ export function useMyStores(): UseMyStores {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onVisibility);
     };
-  }, [refresh]);
+  }, [refreshInternal]);
 
   // Realtime when available: any lifecycle-table change for this
-  // identity triggers a refetch. Subscription failure (table not in
-  // the realtime publication, RLS) is silent — polling covers it.
+  // identity triggers an immediate (unthrottled) sync refresh.
+  // Subscription failure is silent — polling covers it.
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     if (!identity.email && !identity.userId) return;
@@ -858,5 +990,5 @@ export function useMyStores(): UseMyStores {
     };
   }, [identity, refresh]);
 
-  return { entries, loading, error, identity, refresh };
+  return { entries, unsyncedLocalOrders, loading, error, identity, refresh };
 }

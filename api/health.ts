@@ -4,8 +4,20 @@
 // server Supabase env configured (service role, not anon-only), do
 // the canonical tables exist, are the receipt buckets present AND
 // private, and is an email provider configured. Every failure is
-// reported with its EXACT PostgREST/Storage error code + message in
-// `exactErrors` — never a bare "unhealthy".
+// reported with its EXACT PostgREST/Storage error code + message +
+// hint + details in `exactErrors` — never a bare "unhealthy".
+//
+// KEY ROLE (FIX2, 2026-12-13): `keyRole` is the ACTUAL role inside
+// SUPABASE_SERVICE_ROLE_KEY (sb_secret_ -> service_role,
+// sb_publishable_ -> anon, legacy JWT -> payload.role), verified in
+// _lib/supabase-admin.ts. A present-but-wrong-role key (the anon key
+// pasted into the service variable) is RED: supabaseConfigured
+// false, ok false, and `keyRoleWarningAr` carries the exact Arabic
+// warning for the admin UI. Table probes use select('*').limit(1),
+// NOT head:true — a HEAD response has no body, so PostgREST error
+// code/message/hint/details were hidden behind a generic failure.
+// The single probed row is discarded server-side and never appears
+// in this report.
 //
 // Canonical tables (NO merchant_stores exists in this system):
 //   website_orders, admin_orders, tenant_stores, admin_customers,
@@ -45,6 +57,10 @@ export interface HealthCheckResult {
   code: string | null;
   /** Exact error message, or null when ready. */
   error: string | null;
+  /** Exact PostgREST hint, or null when none / ready. */
+  hint: string | null;
+  /** Exact PostgREST details, or null when none / ready. */
+  details: string | null;
 }
 
 export interface HealthBucketResult extends HealthCheckResult {
@@ -58,16 +74,31 @@ export interface HealthExactError {
   scope: string;
   code: string;
   message: string;
+  /** Exact PostgREST hint when the probe produced one. */
+  hint: string | null;
+  /** Exact PostgREST details when the probe produced them. */
+  details: string | null;
 }
 
 export interface HealthReport {
   /** True only when every check below is green. */
   ok: boolean;
   checkedAt: string;
-  /** URL + service-role key present server-side. */
+  /** URL present AND service-key variable holds a service_role key. */
   supabaseConfigured: boolean;
-  /** URL + anon key but no service-role key (RLS will deny admin work). */
+  /** Effective access is anon-only (RLS will deny admin work). */
   supabaseAnonOnly: boolean;
+  /**
+   * Actual role inside SUPABASE_SERVICE_ROLE_KEY: 'service_role' |
+   * 'anon' | JWT payload role | 'unknown' | null (not set). Any
+   * value other than 'service_role' means RED.
+   */
+  keyRole: string | null;
+  /**
+   * Exact Arabic warning when a key is present but its role is not
+   * service_role; null when service_role or no key is set.
+   */
+  keyRoleWarningAr: string | null;
   /** Canonical env names still to set (names only, never values). */
   missingEnv: string[];
   warnings: string[];
@@ -85,6 +116,8 @@ const notProbed = (message: string): HealthCheckResult => ({
   ready: false,
   code: 'not_probed',
   error: message,
+  hint: null,
+  details: null,
 });
 
 async function probeTable(
@@ -92,24 +125,31 @@ async function probeTable(
   table: HealthTable,
 ): Promise<HealthCheckResult> {
   try {
-    // HEAD count: existence + RLS readability, no rows transferred.
-    const { error } = await client
-      .from(table)
-      .select('*', { count: 'exact', head: true });
-    if (!error) return { ready: true, code: null, error: null };
-    const message = str(error.message, 300) || 'Unknown PostgREST error';
+    // FIX2: select('*').limit(1), never head:true — a HEAD response
+    // carries no body, so the exact PostgREST code/message/hint/
+    // details were hidden. The one returned row is discarded here;
+    // it is never logged or included in the health report.
+    const { error } = await client.from(table).select('*').limit(1);
+    if (!error) {
+      return { ready: true, code: null, error: null, hint: null, details: null };
+    }
+    const message = str(error.message, 500) || 'Unknown PostgREST error';
     return {
       ready: false,
       code:
         str(error.code, 40) ||
         (/fetch failed|network/i.test(message) ? 'network_error' : 'unknown'),
       error: message,
+      hint: str(error.hint, 500) || null,
+      details: str(error.details, 500) || null,
     };
   } catch (err) {
     return {
       ready: false,
       code: 'network_error',
       error: err instanceof Error ? str(err.message, 300) : 'Network error probing table',
+      hint: null,
+      details: null,
     };
   }
 }
@@ -140,6 +180,8 @@ async function probeBucket(
               ? 'network_error'
               : 'bucket_error',
         error: message,
+        hint: null,
+        details: null,
       };
     }
     const isPrivate = data.public === false;
@@ -151,6 +193,8 @@ async function probeBucket(
       error: isPrivate
         ? null
         : `Bucket "${bucket}" is PUBLIC — receipts must stay private; run supabase/master-cloud-sync.sql to enforce public=false.`,
+      hint: null,
+      details: null,
     };
   } catch (err) {
     return {
@@ -159,6 +203,8 @@ async function probeBucket(
       private: null,
       code: 'network_error',
       error: err instanceof Error ? str(err.message, 300) : 'Network error probing bucket',
+      hint: null,
+      details: null,
     };
   }
 }
@@ -168,7 +214,19 @@ export async function buildHealthReport(): Promise<HealthReport> {
   const { client, usingServiceRole } = createSupabaseDiagnosticsClient();
   const exactErrors: HealthExactError[] = [];
 
-  if (!envStatus.configured) {
+  if (envStatus.keyRoleWarningAr) {
+    // FIX2: a key IS set but its actual role is not service_role
+    // (classically the anon key). RED with the exact Arabic
+    // warning verbatim as the message; keyRole rides on the
+    // report itself.
+    exactErrors.push({
+      scope: 'env',
+      code: 'service_role_key_wrong_role',
+      message: envStatus.keyRoleWarningAr,
+      hint: `keyRole=${envStatus.keyRole ?? 'unknown'} (expected service_role)`,
+      details: null,
+    });
+  } else if (!envStatus.configured) {
     exactErrors.push({
       scope: 'env',
       code: envStatus.anonOnly ? 'anon_only_env' : 'env_not_configured',
@@ -177,6 +235,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
         (envStatus.anonOnly
           ? ' (anon key present — RLS will deny admin tables and private receipts)'
           : ''),
+      hint: null,
+      details: null,
     });
   }
 
@@ -210,6 +270,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
         message:
           'Tables/buckets were probed with the ANON key (no service-role key): ' +
           'permission errors below may mean "exists but RLS-denied", not "missing".',
+        hint: null,
+        details: null,
       });
     }
   }
@@ -221,6 +283,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
         scope: `table:${table}`,
         code: result.code ?? 'unknown',
         message: result.error ?? `Table ${table} is not ready`,
+        hint: result.hint,
+        details: result.details,
       });
     }
   }
@@ -231,6 +295,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
         scope: `bucket:${bucket}`,
         code: result.code ?? 'unknown',
         message: result.error ?? `Bucket ${bucket} is not ready`,
+        hint: result.hint,
+        details: result.details,
       });
     }
   }
@@ -243,6 +309,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
       code: 'email_not_configured',
       message:
         'No email provider configured: set RESEND_API_KEY (preferred) or EmailJS keys in Vercel server env.',
+      hint: null,
+      details: null,
     });
   }
 
@@ -254,6 +322,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
     checkedAt: new Date().toISOString(),
     supabaseConfigured: envStatus.configured,
     supabaseAnonOnly: envStatus.anonOnly,
+    keyRole: envStatus.keyRole,
+    keyRoleWarningAr: envStatus.keyRoleWarningAr,
     missingEnv: envStatus.missing,
     warnings: envStatus.warnings,
     tablesReady,
@@ -281,6 +351,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       checkedAt: new Date().toISOString(),
       supabaseConfigured: false,
       supabaseAnonOnly: false,
+      keyRole: null,
+      keyRoleWarningAr: null,
       missingEnv: [],
       warnings: [],
       tablesReady: false,
@@ -294,6 +366,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           scope: 'health',
           code: 'health_check_failed',
           message: err instanceof Error ? str(err.message, 300) : 'Health check failed',
+          hint: null,
+          details: null,
         },
       ],
     });

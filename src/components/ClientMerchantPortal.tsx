@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
  ArrowRight,
  Store,
@@ -82,8 +82,9 @@ import {
 } from '../lib/merchantOsSync';
 import { PlanPreviewSwitcher, LockedFeature, QuotaMeter } from './merchant/MerchantPlanUi';
 import { useMyStores } from '../hooks/useMyStores';
-import { clearUserCache, hydrateUserState } from '../lib/userSync';
+import { clearUserCache, hydrateUserState, wipeForAccountSwitch } from '../lib/userSync';
 import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
+import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import type { MerchantStoreSettings } from '../types';
 
 interface ClientMerchantPortalProps {
@@ -128,6 +129,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // (tracker + refresh + WhatsApp) instead of the empty choose gate.
  const lifecycle = useMyStores();
  const [lifecycleRefreshing, setLifecycleRefreshing] = useState(false);
+ // FIX1: account-switch / sign-out memory wipe. resetPortalRef is
+ // assigned below once every portal state exists; syncSessionProfile
+ // (defined before some of them) calls through the ref.
+ const resetPortalRef = useRef<(opts?: { reloadStores?: boolean }) => void>(() => {});
+ const sessionEmailRef = useRef('');
+ const allStoresRef = useRef<Record<string, TenantStoreAccount>>({});
+ allStoresRef.current = allStores;
 
  // STRICT MERCHANT AUTH (2026-12-02): the portal signs in with Google
  // THROUGH Supabase Auth — the Supabase session is the authoritative
@@ -155,6 +163,24 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // read it), set sketch_client_email, and notify every listener.
  const syncSessionProfile = (session: Session) => {
    const profile = supabaseUserToGoogleProfile(session.user);
+   // FIX1 account switch: a session for a DIFFERENT email than the
+   // stored Google profile wipes the previous account's user-scoped
+   // memory + localStorage (stores/orders/favorites/drafts) before
+   // the new identity is stored/hydrated. When the stored profile
+   // already IS this email (GIS sign-in switched first), only the
+   // portal's own state resets — no double wipe of the new account.
+   const prevStoredEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+   const prevSessionEmail = sessionEmailRef.current;
+   sessionEmailRef.current = profile.email;
+   if (prevStoredEmail && prevStoredEmail !== profile.email) {
+     wipeForAccountSwitch(profile.email);
+     resetPortalRef.current({ reloadStores: true });
+   } else if (
+     (prevSessionEmail && prevSessionEmail !== profile.email) ||
+     Object.keys(allStoresRef.current).length === 0
+   ) {
+     resetPortalRef.current({ reloadStores: true });
+   }
    storeGoogleProfile(profile);
    try {
      localStorage.setItem('sketch_client_email', profile.email);
@@ -200,6 +226,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      if (session) {
        syncSessionProfile(session);
      } else {
+       // FIX1: a real sign-out (profile already cleared by the
+       // sign-out caller, or removed in another tab) wipes portal
+       // memory too. Boot-time SIGNED_OUT with a live GIS profile
+       // keeps the identity (see below).
+       if (sessionEmailRef.current && !getStoredGoogleProfile()?.email) {
+         clearUserCache();
+         resetPortalRef.current({ reloadStores: false });
+       }
        // No Supabase session (including the SIGNED_OUT event Supabase
        // emits on boot when nothing is stored, and a failed token
        // refresh): only clear the PORTAL's own session state. The
@@ -242,6 +276,26 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // Tenant customer orders
  const [orders, setOrders] = useState<TenantCustomerOrder[]>([]);
+
+ // FIX1: wipe every user-scoped portal state (sign-out / account
+ // switch). reloadStores re-runs the cloud store load for the new
+ // account; sign-out keeps the empty set ready so anonymous cloud
+ // stores never repopulate the wiped dashboard memory.
+ resetPortalRef.current = (opts?: { reloadStores?: boolean }) => {
+ setActiveSubdomain(null);
+ setCurrentStore(null);
+ setAllStores({});
+ setMyStores([]);
+ setIsAdminEntry(false);
+ setOrders([]);
+ setOrdersError(null);
+ setInventoryLogs([]);
+ setExpenses([]);
+ setSettingsDraft({});
+ setGate('checking');
+ setGateNote(null);
+ setStoresReady(opts?.reloadStores ? false : true);
+ };
 
  // Product add / edit form — one modal for both. Every CustomProduct
  // field is editable here (name, price, original price, discount %,
@@ -311,11 +365,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [copiedCliCmd, setCopiedCliCmd] = useState<boolean>(false);
  const [vercelAddNote, setVercelAddNote] = useState<string | null>(null);
 
- // Load stores: Supabase when configured (real stores only, no demo seed),
- // localStorage otherwise.
+ // Load stores: Supabase when configured (real stores only, no demo
+ // seed), localStorage otherwise. FIX1: configured = cloud-only —
+ // a cloud failure must never display local store records in the
+ // signed-in dashboard (gate stays closed on {}).
  const loadStores = async () => {
  if (isSupabaseConfigured) {
- const stores = await loadTenantStoresFromDb();
+ const stores = await loadTenantStoresFromDb({ cloudOnly: true });
  setAllStores(stores);
  return stores;
  }
@@ -560,8 +616,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setGateNote(t('portal.010'));
  };
 
- // Load the stores once on mount.
+ // Load the stores on mount, and again after an account switch
+ // resets storesReady (the new account's cloud stores only).
  useEffect(() => {
+ if (storesReady) return;
  let cancelled = false;
  void (async () => {
  await loadStores();
@@ -571,7 +629,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  cancelled = true;
  };
  // eslint-disable-next-line react-hooks/exhaustive-deps
- }, []);
+ }, [storesReady]);
 
  // Re-run the owner check whenever the stores finish loading, the
  // signed-in Google account changes (sign-in / sign-out, incl. other
@@ -620,19 +678,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  void supabase.auth.signOut().catch(() => {});
  }
  clearStoredGoogleProfile();
- // M4: sign-out clears user cache/state keys (cloud restores later).
+ // FIX1: sign-out wipes user-scoped memory + localStorage
+ // (stores/orders/favorites/drafts/identity — userScope.ts) and
+ // every portal state; cloud restores on next sign-in.
  clearUserCache();
- try {
- localStorage.removeItem('sketch_client_email');
- } catch {}
  setGoogleProfile(null);
  setSbSession(null);
+ resetPortalRef.current({ reloadStores: false });
  window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
- setActiveSubdomain(null);
- setCurrentStore(null);
- setIsAdminEntry(false);
- setOrders([]);
- localStorage.removeItem('sketch_logged_merchant');
  setGate('signin');
  setGateNote(t('portal.011'));
  };
@@ -726,12 +779,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const persistStores = async (updatedStores: Record<string, TenantStoreAccount>) => {
  setAllStores(updatedStores);
  if (isSupabaseConfigured && activeSubdomain) {
- const saved = await saveTenantStore(updatedStores[activeSubdomain]);
- if (!saved) {
+ const saved = await saveTenantStore(updatedStores[activeSubdomain], { cloudOnly: Boolean(gateEmail) });
+ if (!saved && !gateEmail) {
+ // Anonymous/local fallback only. FIX1: an authenticated dashboard
+ // never writes local store records (they would be pruned as stale
+ // on the next sync anyway); the cloud save failure surfaces via
+ // the unchanged in-memory state + next cloud reload.
  localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
- } else {
+ } else if (saved) {
  try {
- const fresh = await loadTenantStoreFromDb(activeSubdomain);
+ const fresh = await loadTenantStoreFromDb(activeSubdomain, { cloudOnly: isSupabaseConfigured });
  if (fresh) {
  setCurrentStore(fresh);
  setAllStores((prev) => ({ ...prev, [activeSubdomain]: fresh }));
@@ -1260,7 +1317,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  !!gateEmail &&
  !isPlatformAdminEmail(gateEmail) &&
  !lifecycle.loading &&
- lifecycle.entries.length > 0 &&
+ (lifecycle.entries.length > 0 || lifecycle.unsyncedLocalOrders.length > 0) &&
  !lifecycle.entries.some((e) => e.status === 'approved');
  const openedStorePending = gate === 'open' && currentStore?.status === 'pending';
  const pendingScreenEntries = openedStorePending && currentStore
@@ -1328,6 +1385,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Owner-only access gate */}
  <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-fadeIn">
  {(lifecyclePendingOnly || openedStorePending) ? (
+ <>
+ <UnsyncedLocalOrderNotices
+ orders={lifecycle.unsyncedLocalOrders}
+ isDarkMode={isDarkMode}
+ onChanged={() => void handleLifecycleRefresh()}
+ />
+ {pendingScreenEntries.length > 0 && (
  <PendingStatusScreen
  entries={pendingScreenEntries}
  isDarkMode={isDarkMode}
@@ -1336,6 +1400,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  onOpenPortal={(slug) => void handleChooseStore(slug)}
  onChanged={() => void handleLifecycleRefresh()}
  />
+ )}
+ </>
  ) : gate === 'checking' ? (
  <div
  className={`p-8 rounded-3xl border-2 shadow-2xl text-center space-y-4 ${
@@ -1394,6 +1460,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
  )}
  </div>
+ <UnsyncedLocalOrderNotices
+ orders={lifecycle.unsyncedLocalOrders}
+ isDarkMode={isDarkMode}
+ onChanged={() => void handleLifecycleRefresh()}
+ />
  {myStores.length === 0 ? (
  <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
  ) : (
@@ -1654,6 +1725,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Main Content */}
  <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+ <UnsyncedLocalOrderNotices
+ orders={lifecycle.unsyncedLocalOrders}
+ isDarkMode={isDarkMode}
+ onChanged={() => void handleLifecycleRefresh()}
+ />
  
  {/* ======================================================== */}
  {/* LIVE PRODUCTION DOMAIN BANNER (الدومين الحقيقي والفعلي للبيع) */}

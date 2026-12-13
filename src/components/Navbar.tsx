@@ -21,6 +21,7 @@ import { getStoredGoogleProfile } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
 import { useMyStores, myStoresBadgeCount } from '../hooks/useMyStores';
 import { MyStoreCard } from './merchant/MyStoreLifecycle';
+import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
@@ -131,10 +132,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // "مواقعي" (My Sites): every store this client owns, full M4
   // lifecycle (pending + approved + rejected; badge counts all).
-  // Data: useMyStores (cloud-sync cache/admin_orders/tenant_stores/
-  // website_orders by authenticated email or user_id + local device
-  // records, realtime + 20s visibility-aware polling).
-  const { entries: myStores, loading: myStoresLoading, error: myStoresError, refresh: refreshMyStores } = useMyStores();
+  // FIX1: signed-in Google = /api/user/sync response only (no
+  // localStorage merge); a local pending order missing from cloud
+  // shows only as the collapsible unsynced notice below, never as a
+  // card and never in the badge. Anonymous = legacy local+direct.
+  const { entries: myStores, unsyncedLocalOrders, loading: myStoresLoading, error: myStoresError, refresh: refreshMyStores } = useMyStores();
   const [mySitesOpen, setMySitesOpen] = useState(false);
   useEffect(() => {
     const open = () => { setMySitesOpen(true); void refreshMyStores(); };
@@ -337,7 +339,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >تحديث الحالة الآن ↻</button>
               </div>
             )}
-            {clientProfile && !myStoresLoading && myStores.length === 0 && (
+            {clientProfile && !myStoresLoading && myStores.length === 0 && unsyncedLocalOrders.length === 0 && (
               <div className="px-2 py-3 text-center space-y-2">
                 <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.030')}</p>
                 <button
@@ -359,6 +361,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onChanged={() => void refreshMyStores()}
               />
             ))}
+            <UnsyncedLocalOrderNotices
+              orders={unsyncedLocalOrders}
+              isDarkMode={isDarkMode}
+              onChanged={() => void refreshMyStores()}
+            />
             <a
               href="#/track"
               onClick={() => { playClick(); setMySitesOpen(false); }}
