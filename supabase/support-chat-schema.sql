@@ -322,3 +322,17 @@ notify pgrst, 'reload schema';
 --    and tablename in ('support_conversations', 'support_messages');
 -- -- EXPECTED: both tables.
 -- ============================================================
+
+-- Backfill avatars from user_state.profile.picture (where the
+-- Google picture actually lands at sign-in sync).
+update public.support_conversations c
+set customer_avatar_url = u.profile->>'picture'
+from public.user_state u
+where c.customer_avatar_url is null
+  and lower(c.customer_email) = lower(u.email)
+  and u.profile->>'picture' like 'https://%';
+update public.user_profiles p
+set avatar = u.profile->>'picture'
+from public.user_state u
+where p.avatar is null and lower(p.email) = lower(u.email)
+  and u.profile->>'picture' like 'https://%';

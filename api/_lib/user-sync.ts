@@ -122,6 +122,21 @@ export async function mergeAndSaveUserState(
   });
   if (!loaded.tableReady) return { state: merged, saved: false, tableReady: false };
 
+  // Google picture -> user_profiles.avatar (support inbox avatar
+  // source). Best-effort; never blocks the state save.
+  if (profileSeed.picture?.startsWith('https://')) {
+    await supabaseRest(cfg, 'user_profiles?on_conflict=email', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        email,
+        avatar: profileSeed.picture,
+        ...(profileSeed.name ? { name: profileSeed.name } : {}),
+        updated_at: new Date().toISOString(),
+      }),
+    }).catch(() => undefined);
+  }
+
   const upsert = await supabaseRest(cfg, 'user_state?on_conflict=email', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },

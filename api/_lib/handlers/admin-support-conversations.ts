@@ -53,6 +53,51 @@ async function markRead(
   await patchConversation(cfg, id, { unread_for_admin: 0 });
 }
 
+
+// Read-time avatar fallback: conversations created before the
+// avatar column (or via a session without a picture) get the
+// customer's Google picture from user_profiles.avatar /
+// user_state.profile.picture, matched by email, and the row is
+// patched so it sticks.
+async function fillMissingAvatars(
+  cfg: NonNullable<ReturnType<typeof supabaseServiceConfig>>,
+  rows: Row[],
+): Promise<void> {
+  const missing = rows.filter(
+    (r) => !str(r.customer_avatar_url, 500) && str(r.customer_email, 200),
+  );
+  if (!missing.length) return;
+  const emails = [...new Set(missing.map((r) => str(r.customer_email, 200).toLowerCase()))];
+  const inList = emails.map((e) => `"${e.replace(/"/g, '')}"`).join(',');
+  const found = new Map<string, string>();
+  const [profiles, states] = await Promise.all([
+    supabaseRest(cfg, `user_profiles?select=email,avatar&email=in.(${encodeURIComponent(inList)})`),
+    supabaseRest(cfg, `user_state?select=email,profile&email=in.(${encodeURIComponent(inList)})`),
+  ]);
+  if (profiles.ok && Array.isArray(profiles.data)) {
+    for (const r of profiles.data as Row[]) {
+      const pic = str(r.avatar, 500);
+      if (pic.startsWith('https://')) found.set(str(r.email, 200).toLowerCase(), pic);
+    }
+  }
+  if (states.ok && Array.isArray(states.data)) {
+    for (const r of states.data as Row[]) {
+      const email = str(r.email, 200).toLowerCase();
+      const profile = r.profile && typeof r.profile === 'object' ? (r.profile as Row) : {};
+      const pic = str(profile.picture, 500);
+      if (!found.has(email) && pic.startsWith('https://')) found.set(email, pic);
+    }
+  }
+  for (const row of missing) {
+    const pic = found.get(str(row.customer_email, 200).toLowerCase());
+    if (!pic) continue;
+    row.customer_avatar_url = pic;
+    void patchConversation(cfg, str(row.id, 60), { customer_avatar_url: pic }).catch(
+      () => undefined,
+    );
+  }
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'الطريقة دي مش مدعومة.' });
@@ -158,6 +203,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       await markRead(cfg, id);
       conversation.unread_for_admin = 0;
     }
+    await fillMissingAvatars(cfg, [conversation]);
     const rows = await fetchMessages(cfg, id);
     if (!rows) {
       res.status(502).json({ ok: false, errorCode: 'messages_load_failed', messageAr: 'الرسائل ما اتحملتش — حاول تاني.' });
@@ -186,6 +232,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
   let rows = list.data as Row[];
+  await fillMissingAvatars(cfg, rows);
 
   // Search runs over the fetched page (name/email/phone/preview) —
   // the inbox is a working queue, not an archive search.

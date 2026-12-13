@@ -63,7 +63,7 @@ import {
 } from '../adminOrderNotify';
 import { saveTenantStore, saveWebsiteOrdersLocal } from '../storePersistence';
 
-export const BACKUP_SCHEMA_VERSION = '2.0';
+export const BACKUP_SCHEMA_VERSION = '2.1';
 export const BACKUPS_STORAGE_KEY = 'sketch_admin_backups_v1';
 const LOCAL_BACKUP_CAP = 10;
 // cloudSyncEngine.SETTINGS_CACHE_KEY (literal to avoid an import cycle:
@@ -80,6 +80,9 @@ export interface BackupCounts {
   promoCodes: number;
   templateOverrides: number;
   settings: number;
+  supportConversations: number;
+  supportMessages: number;
+  rawTables: number;
 }
 
 export interface AdminBackupSnapshot {
@@ -94,6 +97,11 @@ export interface AdminBackupSnapshot {
   promoCodes: PromoCode[];
   templateOverrides: TemplateOverride[];
   settings: Record<string, unknown>;
+  /** Raw rows of EVERY platform table (except admin_backups
+   *  itself) — support chats, website_orders, user_profiles,
+   *  likes, quotes, audit, merchant OS… admin_credentials
+   *  password hash is redacted. */
+  rawTables: Record<string, Record<string, unknown>[]>;
   counts: BackupCounts;
 }
 
@@ -122,6 +130,9 @@ export const BACKUP_DOMAIN_LABELS_AR: Record<keyof BackupCounts, string> = {
   promoCodes: 'أكواد خصم',
   templateOverrides: 'تعديلات قوالب',
   settings: 'إعدادات',
+  supportConversations: 'محادثات دعم',
+  supportMessages: 'رسائل دعم',
+  rawTables: 'صفوف كل الجداول',
 };
 
 // ---------------------------------------------------------------------------
@@ -136,6 +147,7 @@ export interface SnapshotInput {
   promoCodes: PromoCode[];
   templateOverrides: TemplateOverride[];
   settings: Record<string, unknown>;
+  rawTables?: Record<string, Record<string, unknown>[]>;
   label?: string | null;
   trigger?: AdminBackupTrigger;
   createdAt?: string;
@@ -150,6 +162,9 @@ export function snapshotCounts(snapshot: Omit<AdminBackupSnapshot, 'counts'>): B
     promoCodes: snapshot.promoCodes.length,
     templateOverrides: snapshot.templateOverrides.length,
     settings: Object.keys(snapshot.settings).length,
+    supportConversations: snapshot.rawTables.support_conversations?.length ?? 0,
+    supportMessages: snapshot.rawTables.support_messages?.length ?? 0,
+    rawTables: Object.values(snapshot.rawTables).reduce((n, rows) => n + rows.length, 0),
   };
 }
 
@@ -166,6 +181,7 @@ export function buildSnapshot(input: SnapshotInput): AdminBackupSnapshot {
     promoCodes: input.promoCodes,
     templateOverrides: input.templateOverrides,
     settings: input.settings,
+    rawTables: input.rawTables ?? {},
   } satisfies Omit<AdminBackupSnapshot, 'counts'>;
   return { ...base, counts: snapshotCounts(base) };
 }
@@ -206,7 +222,7 @@ export function validateBackupSnapshot(raw: unknown): ValidateBackupResult {
   if (!isRecord(raw)) {
     return { ok: false, errorAr: 'الملف مش نسخة احتياطية صالحة — لازم يكون ملف JSON صادر من لوحة الأدمن.' };
   }
-  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION && raw.schemaVersion !== '2.0') {
     return {
       ok: false,
       errorAr: `إصدار النسخة الاحتياطية مش مدعوم (${String(raw.schemaVersion ?? 'غير معروف')}) — المطلوب schemaVersion ${BACKUP_SCHEMA_VERSION}.`,
@@ -263,6 +279,14 @@ export function validateBackupSnapshot(raw: unknown): ValidateBackupResult {
     promoCodes,
     templateOverrides,
     settings: raw.settings,
+    rawTables: isRecord(raw.rawTables)
+      ? Object.fromEntries(
+          Object.entries(raw.rawTables).filter(
+            (e): e is [string, Record<string, unknown>[]] =>
+              Array.isArray(e[1]) && e[1].every(isRecord),
+          ),
+        )
+      : {},
     label: typeof raw.label === 'string' ? raw.label : null,
     trigger,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
@@ -290,7 +314,7 @@ async function collectSettings(): Promise<Record<string, unknown>> {
       const { data, error } = await supabase.from('admin_settings').select('key, value');
       if (!error && data && data.length > 0) {
         const map: Record<string, unknown> = {};
-        for (const row of data as { key: string; value: unknown }[]) map[row.key] = row.value;
+        for (const row of data as { key: string; value: unknown }[]) map[row.key] = row.key === 'admin_credentials' ? { redacted: true } : row.value;
         return map;
       }
     } catch {
@@ -304,6 +328,50 @@ async function collectSettings(): Promise<Record<string, unknown>> {
     notification_email: local.email,
     auto_notify_admin_email: local.autoNotify,
   };
+}
+
+
+/** Every platform table except admin_backups (no recursion). */
+export const BACKUP_RAW_TABLES = [
+  'website_orders','tenant_stores','tenant_orders','admin_orders',
+  'admin_customers','admin_pricing_plans','admin_promo_codes',
+  'admin_template_overrides','admin_settings','admin_custom_quotes',
+  'admin_audit_logs','support_conversations','support_messages',
+  'user_profiles','user_state','template_likes_stats',
+  'template_like_events','store_products','store_categories',
+  'store_orders','inventory_logs','store_expenses',
+] as const;
+
+const RAW_CONFLICT_KEYS: Record<string, string> = {
+  admin_settings: 'key', admin_promo_codes: 'code',
+  admin_template_overrides: 'template_slug', user_profiles: 'email',
+  user_state: 'email', template_likes_stats: 'template_slug',
+  tenant_stores: 'subdomain', admin_orders: 'order_code',
+  admin_customers: 'email',
+};
+
+async function collectRawTables(): Promise<Record<string, Record<string, unknown>[]>> {
+  const out: Record<string, Record<string, unknown>[]> = {};
+  if (!isSupabaseConfigured || !supabase) return out;
+  const client = supabase;
+  await Promise.all(BACKUP_RAW_TABLES.map(async (table) => {
+    const rows: Record<string, unknown>[] = [];
+    try {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await client.from(table).select('*').range(from, from + 999);
+        if (error || !data?.length) break;
+        rows.push(...(data as Record<string, unknown>[]));
+        if (data.length < 1000) break;
+      }
+    } catch { /* table absent pre-SQL: empty */ }
+    if (table === 'admin_settings') {
+      for (const row of rows) {
+        if (row.key === 'admin_credentials') row.value = { redacted: true };
+      }
+    }
+    out[table] = rows;
+  }));
+  return out;
 }
 
 export interface CollectInput {
@@ -331,6 +399,7 @@ export async function collectSnapshot(input: CollectInput = {}): Promise<AdminBa
   }));
   await fetchTemplateOverrides().catch(() => undefined);
   const settings = await collectSettings();
+  const rawTables = await collectRawTables();
   return buildSnapshot({
     orders,
     customers,
@@ -341,6 +410,7 @@ export async function collectSnapshot(input: CollectInput = {}): Promise<AdminBa
     promoCodes: promos,
     templateOverrides: [...getTemplateOverrides().values()],
     settings,
+    rawTables,
     label: input.label ?? null,
     trigger: input.trigger ?? 'manual',
   });
@@ -740,7 +810,7 @@ export async function restoreSnapshot(
   }
 
   // Settings: admin_settings upsert + local notification mirror.
-  const settingRows = Object.entries(snapshot.settings).map(([key, value]) => ({ key, value }));
+  const settingRows = Object.entries(snapshot.settings).filter(([key]) => key !== 'admin_credentials').map(([key, value]) => ({ key, value }));
   if (await upsertChunks('admin_settings', settingRows, 'key')) {
     if (settingRows.length) cloudDomains.push('الإعدادات');
   } else {
@@ -751,6 +821,20 @@ export async function restoreSnapshot(
   if (typeof notifEmail === 'string' && notifEmail) {
     writeLocalNotificationSettings(notifEmail, autoNotify !== false);
   }
+
+
+  // Raw tables (support chats, website_orders, profiles, likes,
+  // quotes, audit, merchant OS…): upsert-only, never wipe.
+  let rawOk = 0;
+  for (const [table, rows] of Object.entries(snapshot.rawTables)) {
+    if (!rows.length || !(BACKUP_RAW_TABLES as readonly string[]).includes(table)) continue;
+    const clean = table === 'admin_settings'
+      ? rows.filter((r) => r.key !== 'admin_credentials')
+      : rows;
+    if (await upsertChunks(table, clean, RAW_CONFLICT_KEYS[table] ?? 'id')) rawOk += 1;
+    else warningsAr.push(`استعادة جدول ${table} فشلت جزئياً أو كلياً.`);
+  }
+  if (rawOk) cloudDomains.push('محادثات الدعم وكل الجداول');
 
   void logAdminAction(
     'BACKUP_RESTORED',
