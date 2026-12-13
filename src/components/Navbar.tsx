@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ArrowLeft,
   Store,
   Sun,
   Moon,
@@ -9,7 +8,6 @@ import {
   ExternalLink,
   KeyRound,
   ChevronDown,
-  LayoutDashboard,
   Globe,
   ShieldCheck,
   CircleUserRound,
@@ -30,7 +28,6 @@ import type { TenantStoreAccount } from '../types';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
-import { SketchButton } from './ui/SketchButton';
 
 interface NavbarProps {
   onOpenOrderModal: () => void;
@@ -51,19 +48,24 @@ interface MyStoreItem {
   brandName: string;
 }
 
-// Module 9 (2026-12-12): desktop header is a 3-zone grid
-// (grid-cols-[1fr_auto_1fr], h-[68px]): zone 1 (inline start) =
-// logo + divider + مواقعي [count] pill; zone 2 (centre) = frosted
-// tray with the language pill (all 5 languages) + theme icon only
-// (grid icon / stray duplicate circles deleted — none existed in
-// this Navbar, verified by audit); zone 3 (inline end) = admin
-// shield (gated, see below) + control-panel icon + account
-// avatar/icon + امتلك متجرك ← SketchButton. Mobile (<lg) keeps the
-// previous single-row layout with the same controls. Item mapping
-// from the header-cleanup audit below still holds; every control
-// that was in the old utility group lives in exactly one zone now:
-//   مواقعي -> zone 1 | language + theme -> zone 2 tray |
-//   shield + dashboard + account + CTA -> zone 3.
+// Module 1 (2026-12-13): compact unified header. EVERY control wears
+// the .sketch-nav-ctrl token (index.css: 1.75px ink border, asymmetric
+// hand-drawn radius, 2px hard shadow, hover-lift / active-press; ink
+// flips to warm cream in dark mode). Desktop: h-[60px] 3-zone grid
+// (grid-cols-[1fr_auto_1fr]) — zone 1 (inline start) = logo h-8 +
+// مواقعي pill [orange count badge]; zone 2 (centre, NO grey oval/tray)
+// = language button (Globe + native name + chevron, all 5 languages)
+// + theme icon, gap-2; zone 3 (inline end) = account avatar + admin
+// shield (gated, see below) + compact امتلك متجرك CTA. Mobile (<lg):
+// h-[54px] px-3 justify-between — logo h-7, then gap-1.5 h-[32px]
+// controls: مواقعي (store icon + count), Globe icon button (the plain
+// ع letter is deleted), theme, account, compact CTA. The desktop
+// control-panel icon is gone (redundant): the account menu carries the
+// control-panel row at every width, and مواقعي lists per-store portal
+// buttons. Item mapping from the header-cleanup audit below still
+// holds; every control lives in exactly one zone now:
+//   مواقعي -> zone 1 | language + theme -> zone 2 |
+//   account + shield + CTA -> zone 3.
 //
 // Header cleanup (2026-12-12): ONE calm responsive row, two balanced
 // ends, zero middle clutter. Removed from the header DOM: قوالب
@@ -72,22 +74,21 @@ interface MyStoreItem {
 // offset shadow. Access mapping for everything removed/moved:
 //   templates      -> floating bottom dock tab + home gallery
 //   merchant portal-> dock حسابي/portal tab + مواقعي per-store portal
-//                     button + control-panel icon/row below
+//                     button + account-menu control-panel row below
 //   features       -> home section (scroll); pricing -> footer link
 //                     #pricing-plans + home section
 //   Google sign-in -> account icon button (signed out) opens a panel
 //                     with the official Google button; also inside
 //                     the مواقعي dropdown (unchanged)
-//   account menu   -> avatar Tier A circle (signed in)
+//   account menu   -> avatar .sketch-nav-ctrl button (signed in)
 //   admin          -> desktop shield (gated, unchanged) + account-menu
 //                     admin row (the mobile path)
-//   control panel  -> desktop icon (signed in) + account-menu row on
-//                     mobile + مواقعي per-store buttons
-//   theme/language -> icon/pill in the utility group at every width
+//   control panel  -> account-menu row (signed in, every width) +
+//                     مواقعي per-store buttons
+//   theme/language -> zone-2 buttons (desktop) / icon buttons (mobile)
 // No mascot system exists in Navbar, so no mascot trigger was added.
-// The squiggly HandDrawnDivider was dropped from the header: the
-// shell is exactly 64px desktop / 56px mobile including the 1px
-// hairline border-b (row 63px/55px + border).
+// The shell is the h-[60px] desktop / h-[54px] mobile row plus the
+// 1px hairline border-b.
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenOrderModal,
   onOpenStudio: _onOpenStudio,
@@ -266,11 +267,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     onOpenMerchantPortal(subdomain);
   };
 
-  // Control-panel entry (shows the moment the client signs in with
-  // Google): one store -> straight to its portal; several stores (or
-  // none yet) -> open the مواقعي dropdown to pick a store / order one.
-  // Desktop: Tier A icon in the utility group. Mobile: account-menu
-  // row (same handler) — the 390px bar has no room for a second icon.
+  // Control-panel entry (account-menu row at every width): one store
+  // -> straight to its portal; several stores (or none yet) -> open
+  // the مواقعي dropdown to pick a store / order one.
   const handleDashboardClick = () => {
     playClick();
     setAccountMenuOpen(false);
@@ -301,33 +300,29 @@ export const Navbar: React.FC<NavbarProps> = ({
     setClientProfile(null);
   };
 
-  // ---- Unified header control system (2026-12-12) ----
-  // Every control: h-[34px] mobile / h-[38px] desktop, rounded-full,
-  // text-[13px] font-semibold, icons 15px stroke 1.75, hairline
-  // borders only — zero comic 2px borders / offset shadows.
-  const tierA = `h-[34px] lg:h-[38px] rounded-full text-[13px] font-semibold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] border ${
+  // ---- Compact unified header controls (Module 1, 2026-12-13) ----
+  // Every control: .sketch-nav-ctrl token (index.css) on white
+  // (charcoal in dark mode), h-[38px] at every width (Module 7:
+  // latest spec 38px wins over stage-1 34px desktop / 32px mobile;
+  // measured at 393px: controls span 283px + logo 30px + padding
+  // ~= 343px of 393px, no overflow — 38 fits cleanly on mobile),
+  // icons 15px strokeWidth 1.9.
+  const navCtrl = `sketch-nav-ctrl h-[38px] whitespace-nowrap flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
     isDarkMode
-      ? 'bg-[#1C1C1C]/90 hover:bg-[#262626] text-white border-[#262626] hover:border-[#3A3A3A]'
-      : 'bg-white/90 hover:bg-white text-[#141517] border-[#E6E3DC] hover:border-[#CBC7BE] shadow-[0_1px_2px_rgba(20,21,23,0.04)]'
+      ? 'bg-[#1C1C1C] hover:bg-[#262626] text-white'
+      : 'bg-white hover:bg-[#FAF9F6] text-[#141517]'
   }`;
-  const tierAIcon = `${tierA} w-[34px] lg:w-[38px] shrink-0`;
+  const navCtrlIcon = `${navCtrl} w-[38px] px-0`;
   const panel = `absolute top-full mt-2 z-50 max-w-[90vw] rounded-2xl border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
     isDarkMode
       ? 'bg-[#18181B] border-[#262626] text-white'
       : 'bg-white border-[#E6E3DC] text-[#141517]'
   }`;
-  const countPill = `min-w-[20px] h-[20px] px-1 rounded-full text-[11px] font-bold tabular-nums flex items-center justify-center ${
-    isDarkMode ? 'bg-[#F97316]/15 text-[#FB923C]' : 'bg-[#F97316]/12 text-[#EA580C]'
-  }`;
-  const langShort = lang === 'ar' ? 'ع' : lang.toUpperCase();
-
-  // Zone-2 frosted tray controls (language pill + theme icon):
-  // borderless pills inside the tray, hover wash only.
-  const trayBtn = `h-9 rounded-full text-[13px] font-semibold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] ${
-    isDarkMode ? 'text-white hover:bg-white/10' : 'text-[#141517] hover:bg-[#141517]/5'
+  const countPill = `min-w-[18px] h-[18px] px-1 rounded-full bg-[#F97316]/15 text-[11px] font-bold tabular-nums flex items-center justify-center ${
+    isDarkMode ? 'text-[#FB923C]' : 'text-[#EA580C]'
   }`;
 
-  // ---- Header controls (Module 9 zones) ----
+  // ---- Header controls (Module 1 zones) ----
   // Each control is built once and placed in its zone; the mobile
   // row reuses the same elements (only one row renders per width,
   // via hidden lg:grid / lg:hidden, so dropdown refs stay unique in
@@ -353,7 +348,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <img
         src={isDarkMode ? brushLogoWhite : brushLogoBlack}
         alt="SKETCH ORDER"
-        className="h-7 lg:h-9 w-auto object-contain transition-transform group-hover:scale-105"
+        className="h-7 lg:h-8 w-auto object-contain transition-transform group-hover:scale-105"
       />
     </a>
   );
@@ -370,18 +365,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           setAccountMenuOpen(false);
           setMySitesOpen((prev) => !prev);
         }}
-        className={`${tierA} px-2 lg:px-3.5`}
+        className={`${navCtrl} px-2 lg:px-3 text-[12px] font-bold`}
         title={t('nav.004')}
         aria-label={t('nav.005')}
         aria-expanded={mySitesOpen}
       >
-        <Store className="w-[15px] h-[15px]" strokeWidth={1.75} />
+        <Store className="w-[15px] h-[15px]" strokeWidth={1.9} />
         <span className="hidden lg:inline">{t('nav.005')}</span>
         <span className={countPill}>{myStores.length}</span>
-        <ChevronDown
-          className={`hidden lg:block w-3.5 h-3.5 transition-transform ${mySitesOpen ? 'rotate-180' : ''}`}
-          strokeWidth={1.75}
-        />
       </button>
 
       {mySitesOpen && (
@@ -461,8 +452,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     </div>
   );
 
-  // Language pill — globe + native label (desktop) / short label
-  // (mobile) + chevron; dropdown keeps all 5 languages.
+  // Language button — Globe icon at every width (the plain ع letter is
+  // deleted); desktop adds the native name + chevron. Dropdown keeps
+  // all 5 languages.
   const langEl = (
     <div className="relative" ref={langMenuRef}>
       <button
@@ -472,19 +464,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           setAccountMenuOpen(false);
           setLangMenuOpen((prev) => !prev);
         }}
-        className={`${trayBtn} px-2 lg:px-3`}
+        className={`${navCtrl} w-[38px] px-0 lg:w-auto lg:px-3 text-[12.5px] font-bold`}
         title={t('nav.049')}
         aria-label={t('nav.050')}
         aria-expanded={langMenuOpen}
       >
-        <Globe className="hidden lg:block w-[15px] h-[15px]" strokeWidth={1.75} />
-        <span className="lg:hidden">{langShort}</span>
+        <Globe className="w-[15px] h-[15px] shrink-0" strokeWidth={1.9} />
         <span className="hidden lg:inline">
           {LANGUAGES.find((l) => l.code === lang)?.nativeName}
         </span>
         <ChevronDown
           className={`hidden lg:block w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`}
-          strokeWidth={1.75}
+          strokeWidth={1.9}
         />
       </button>
 
@@ -517,39 +508,26 @@ export const Navbar: React.FC<NavbarProps> = ({
     </div>
   );
 
-  // Theme toggle — icon only (zone-2 tray on desktop).
+  // Theme toggle — icon only (zone 2 on desktop, no tray/oval).
   const themeEl = (
     <button
       onClick={() => {
         playClick();
         onToggleDarkMode();
       }}
-      className={`${trayBtn} w-8 lg:w-9 shrink-0`}
+      className={navCtrlIcon}
       title={isDarkMode ? t('nav.012') : t('nav.013')}
       aria-label={t('nav.014')}
     >
       {isDarkMode ? (
-        <Sun className="w-[15px] h-[15px] text-amber-400" strokeWidth={1.75} />
+        <Sun className="w-[15px] h-[15px] text-amber-400" strokeWidth={1.9} />
       ) : (
-        <Moon className="w-[15px] h-[15px]" strokeWidth={1.75} />
+        <Moon className="w-[15px] h-[15px]" strokeWidth={1.9} />
       )}
     </button>
   );
 
-  // Control-panel icon — desktop, signed-in only. Mobile path is
-  // the account-menu row (same handler).
-  const dashboardEl = clientProfile ? (
-    <button
-      onClick={handleDashboardClick}
-      className={`${tierAIcon} hidden lg:flex`}
-      title={t('nav.009')}
-      aria-label={t('nav.009')}
-    >
-      <LayoutDashboard className="w-[15px] h-[15px]" strokeWidth={1.75} />
-    </button>
-  ) : null;
-
-  // Admin entry — desktop shield, Tier A, zone 3. Visible ONLY when
+  // Admin entry — desktop shield, .sketch-nav-ctrl, zone 3. Visible ONLY when
   // the visitor is the admin (admin Google email, or this device
   // passed the #secret-admin gate) — gating unchanged. Mobile path
   // is the account-menu admin row.
@@ -559,17 +537,18 @@ export const Navbar: React.FC<NavbarProps> = ({
         playClick();
         onOpenOwnerAdmin();
       }}
-      className={`${tierAIcon} hidden lg:flex ${
+      className={`${navCtrlIcon} hidden lg:flex ${
         isDarkMode ? 'text-amber-400' : 'text-[#D9722B]'
       }`}
       title={t('nav.010')}
       aria-label={t('nav.010')}
     >
-      <ShieldCheck className="w-[15px] h-[15px]" strokeWidth={1.75} />
+      <ShieldCheck className="w-[15px] h-[15px]" strokeWidth={1.9} />
     </button>
   ) : null;
 
-  // Account — signed in: avatar Tier A circle opening the account
+  // Account — signed in: avatar in the .sketch-nav-ctrl ring (1.75px
+  // ink border + 2px micro-shadow) opening the account
   // menu (details + admin row when admin + control panel row on
   // mobile + switch + sign-out). Signed out: account icon opening
   // a panel with the official Google sign-in button, so sign-in is
@@ -584,7 +563,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           setLangMenuOpen(false);
           setAccountMenuOpen((prev) => !prev);
         }}
-        className={`${tierAIcon} overflow-hidden`}
+        className={`${navCtrlIcon} overflow-hidden p-0`}
         title={clientProfile ? t('nav.046', { name: clientProfile.name }) : t('nav.018')}
         aria-label={t('nav.018')}
         aria-expanded={accountMenuOpen}
@@ -595,16 +574,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             <img
               src={clientProfile.picture}
               alt={clientProfile.name}
-              className="w-full h-full rounded-full object-cover"
+              className="w-full h-full object-cover [border-radius:inherit]"
               referrerPolicy="no-referrer"
             />
           ) : (
-            <span className="w-full h-full rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+            <span className="w-full h-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center [border-radius:inherit]">
               {clientProfile.name.charAt(0)}
             </span>
           )
         ) : (
-          <CircleUserRound className="w-[15px] h-[15px]" strokeWidth={1.75} />
+          <CircleUserRound className="w-[15px] h-[15px]" strokeWidth={1.9} />
         )}
       </button>
 
@@ -635,21 +614,21 @@ export const Navbar: React.FC<NavbarProps> = ({
     </div>
   );
 
-  // Primary CTA — امتلك متجرك ← (SketchButton primary sm).
+  // Primary CTA — امتلك متجرك, compact .sketch-nav-ctrl button:
+  // h-[38px] both widths, desktop px-3.5 text-[12.5px], mobile px-3
+  // text-[11.5px]; ink fill + white text in both modes (the token's
+  // border/shadow ink flips to cream in dark mode).
   const ctaEl = (
-    <SketchButton
-      variant="primary"
-      size="sm"
+    <button
+      type="button"
       onClick={() => {
         playClick();
         onOpenOrderModal();
       }}
-      className="shrink-0"
-      style={isDesktop ? undefined : { paddingInline: 12 }}
+      className="sketch-nav-ctrl h-[38px] px-3 text-[11.5px] lg:px-3.5 lg:text-[12.5px] font-bold bg-[#141517] hover:bg-[#26282B] text-white whitespace-nowrap flex items-center justify-center shrink-0 cursor-pointer"
     >
-      <span>{t('nav.032')}</span>
-      <ArrowLeft className="w-[15px] h-[15px] shrink-0 rotate-180 rtl:rotate-0" strokeWidth={2} />
-    </SketchButton>
+      {t('nav.032')}
+    </button>
   );
 
   return (
@@ -661,41 +640,30 @@ export const Navbar: React.FC<NavbarProps> = ({
       }`}
     >
       {isDesktop ? (
-        /* Desktop 3-zone header (Module 9): brand+مواقعي | frosted
-           tray (language + theme) | shield/dashboard/account/CTA. */
-        <div className="max-w-7xl mx-auto h-[68px] px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        /* Desktop 3-zone header (Module 1): logo+مواقعي | language +
+           theme (no grey oval) | avatar + shield + compact CTA. */
+        <div className="max-w-7xl mx-auto h-[60px] px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
           <div className="justify-self-start flex items-center gap-3 min-w-0">
             {logoEl}
-            <span
-              aria-hidden="true"
-              className={`h-5 w-px shrink-0 ${isDarkMode ? 'bg-[#262626]' : 'bg-[#E6E3DC]'}`}
-            />
             {mySitesEl}
           </div>
 
-          <div
-            className={`justify-self-center flex items-center gap-1.5 rounded-full border px-2 py-1 shadow-sm backdrop-blur-md ${
-              isDarkMode
-                ? 'bg-[#1C1C1C]/80 border-[#262626]'
-                : 'bg-white/80 border-[#E6E3DC]'
-            }`}
-          >
+          <div className="justify-self-center flex items-center gap-2">
             {langEl}
             {themeEl}
           </div>
 
-          <div className="justify-self-end flex items-center gap-2.5">
-            {shieldEl}
-            {dashboardEl}
+          <div className="justify-self-end flex items-center gap-2">
             {accountEl}
+            {shieldEl}
             {ctaEl}
           </div>
         </div>
       ) : (
-        /* Mobile (<lg): previous single-row layout, same controls. */
-        <div className="max-w-7xl mx-auto px-3 h-[55px] flex items-center justify-between gap-1.5">
+        /* Mobile (<lg): logo + h-[38px] controls, gap-1.5. */
+        <div className="max-w-7xl mx-auto px-3 h-[54px] flex items-center justify-between gap-2">
           {logoEl}
-          <div className="flex items-center gap-1 shrink-0 min-w-0">
+          <div className="flex items-center gap-1.5 shrink-0 min-w-0">
             {mySitesEl}
             {langEl}
             {themeEl}

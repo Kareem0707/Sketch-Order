@@ -13,7 +13,7 @@
 //                          templateCardComposition.tsx)
 //
 // Desktop (>=1024px viewport, or >=64rem @container width in the mini):
-// h-[72px], sticky top-0 z-40, NEVER a lonely mobile hamburger — a full
+// h-[68px], sticky top-0 z-40, NEVER a lonely mobile hamburger — a full
 // 3-zone navbar (brand | real nav links الرئيسية/المنتجات/العروض + top 3
 // categories | search trigger 'ابحث في المتجر... ⌘K' + cart pill
 // 'السلة [2]' + optional WhatsApp icon). An optional slim announcement
@@ -36,11 +36,12 @@
 // props. Live cart counts use @number-flow/react.
 // ---------------------------------------------------------------------------
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { Menu, MessageCircle, Search, ShoppingBag } from 'lucide-react';
 import { useLanguage } from '../../i18n';
 import type { HeaderAxis } from '../../types';
+import { isHeaderStyle, type HeaderStyle } from '../sectionVariants';
 
 /** #rrggbb -> rgba() with the given alpha (falls back to the raw value
  *  for non-hex colours). Local copy — do NOT import withAlpha from
@@ -57,9 +58,15 @@ export type StorefrontHeaderPreset =
   | 'minimal-glass'
   | 'editorial-centered'
   | 'ecommerce-search'
-  | 'luxury-transparent';
+  | 'luxury-transparent'
+  // Module 4 header styles (2026-12-13) — the axis value IS the preset.
+  | HeaderStyle;
 
+/** Map a header-axis value onto its rendering preset. Module 4 styles
+ *  render as themselves; legacy values (old stored configs) keep the
+ *  four Phase 5 presets exactly as before. */
 export function headerPresetForAxis(header: HeaderAxis): StorefrontHeaderPreset {
+  if (isHeaderStyle(header)) return header;
   switch (header) {
     case 'centered':
     case 'logo-only':
@@ -84,6 +91,9 @@ export interface StorefrontHeaderProps {
   /** 'viewport' = lg: breakpoints (live store); 'container' = @[64rem]
    *  container queries (mini storefront). */
   mode?: 'viewport' | 'container';
+  /** Force the mobile or desktop bar regardless of width — Studio
+   *  phone frame (narrow frame, wide viewport) forces 'mobile'. */
+  forceBreakpoint?: 'mobile' | 'desktop';
   storeName: string;
   tagline?: string;
   logoUrl?: string | null;
@@ -125,10 +135,11 @@ const buzz = () => {
 export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   preset,
   mode = 'viewport',
+  forceBreakpoint,
   storeName,
-  tagline,
+  tagline: _tagline, // M2: never crammed into the 68px bar
   logoUrl,
-  categories,
+  categories: _categories, // M2: strip under hero owns categories
   activeCategory,
   navItems,
   activeNav,
@@ -151,11 +162,27 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   className = '',
 }) => {
   const { t } = useLanguage();
-  const desktopShow = mode === 'viewport' ? 'hidden lg:flex' : 'hidden @[64rem]:flex';
-  const bandPad = mode === 'viewport' ? 'px-6 lg:px-10' : 'px-6 @[64rem]:px-10';
-  const mobileShow = mode === 'viewport' ? 'flex lg:hidden' : 'flex @[64rem]:hidden';
+  const desktopShow =
+    forceBreakpoint === 'desktop' ? 'flex' : forceBreakpoint === 'mobile' ? 'hidden' : mode === 'viewport' ? 'hidden lg:flex' : 'hidden @[64rem]:flex';
+  const bandPad = mode === 'viewport' ? 'px-6 lg:px-8' : 'px-6 @[64rem]:px-8';
+  const mobileShow =
+    forceBreakpoint === 'mobile' ? 'flex' : forceBreakpoint === 'desktop' ? 'hidden' : mode === 'viewport' ? 'flex lg:hidden' : 'flex @[64rem]:hidden';
   const stickyCls = sticky ? 'sticky top-0 z-40' : 'relative z-40';
-  const isDarkPreset = preset === 'luxury-transparent';
+  const isDarkPreset = preset === 'luxury-transparent' || preset === 'obsidian-floating-bar';
+  // transparent-overlay-hero: clear over the hero, frosted glass once
+  // scrolled past 40px. Capture-phase listener catches the Studio
+  // frame / modal scroller as well as window scroll.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (preset !== 'transparent-overlay-hero') return;
+    const onScroll = (e: Event) => {
+      const t = e.target as HTMLElement | Document;
+      const y = t instanceof Document ? window.scrollY : (t.scrollTop ?? 0);
+      setScrolled(y > 40);
+    };
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [preset]);
   // Luxury-transparent is a dark glass bar (white text); every other
   // preset rides the store's own card bg at 92% + blur.
   const barText = isDarkPreset ? '#FFFFFF' : textColor;
@@ -188,21 +215,16 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         >
           {storeName}
         </span>
-        {size === 'desktop' && tagline && (
-          <span className="block truncate text-[11px] font-bold opacity-60" style={{ color: barText }}>
-            {tagline}
-          </span>
-        )}
       </span>
     </span>
   );
   const navLinks = (count?: number) => {
+    // M2 (Worker D): ONE nav — page links only. Categories render once,
+    // in the strip under the hero; repeating them here was the duplicate
+    // secondary nav (Naseem repro).
     const pages = navItems.slice(0, 3);
-    const cats = categories.filter((c) => c !== 'الكل').slice(0, 3);
-    const items: { id: string; label: string; kind: 'page' | 'cat' }[] = [
-      ...pages.map((p) => ({ ...p, kind: 'page' as const })),
-      ...cats.map((c) => ({ id: `cat:${c}`, label: c, kind: 'cat' as const })),
-    ].slice(0, count ?? 6);
+    const items: { id: string; label: string; kind: 'page' | 'cat' }[] =
+      pages.map((p) => ({ ...p, kind: 'page' as const })).slice(0, count ?? 3);
     return (
       <span className="flex min-w-0 items-center justify-center gap-5">
         {items.map((it) => {
@@ -234,14 +256,14 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     );
   };
   const searchTrigger = (size: 'mobile' | 'desktop') =>
-    size === 'desktop' && preset === 'ecommerce-search' ? (
+    size === 'desktop' && (preset === 'ecommerce-search' || preset === 'command-search-header') ? (
       <button
         type="button"
         onClick={() => {
           buzz();
           onSearch?.();
         }}
-        className="flex h-10 w-full max-w-[240px] items-center gap-2 rounded-full border px-3.5 text-xs font-bold"
+        className={`flex h-10 w-full items-center gap-2 rounded-full border px-3.5 text-xs font-bold ${preset === 'command-search-header' ? 'max-w-[520px] h-11 text-[13px] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)]' : 'max-w-[240px]'}`}
         style={{
           borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)',
           color: barText,
@@ -299,9 +321,228 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     </button>
   );
 
+  // ---------------------------------------------------------------------
+  // Module 4 header styles (2026-12-13). Each style is structurally
+  // distinct on desktop AND mobile; heights stay in the established
+  // slots (desktop 68px, mobile 46px bar) so sticky/tab offsets hold.
+  // Only announcement-ticker-glass renders an announcement (the ticker);
+  // every other style suppresses the strip — no duplicate شريط إعلان.
+  // ---------------------------------------------------------------------
+  const menuBtn = (
+    <button
+      type="button"
+      onClick={() => { buzz(); onMenu?.(); }}
+      aria-label={t('storeLayout.menu')}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+      style={{ color: barText }}
+    >
+      <Menu className="h-5 w-5" strokeWidth={2} />
+    </button>
+  );
+  const waBtn = whatsappUrl ? (
+    <a href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="WhatsApp"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ color: barText, opacity: 0.85 }}>
+      <MessageCircle className="h-5 w-5" />
+    </a>
+  ) : null;
+  const glassStyle: React.CSSProperties = opaque
+    ? { backgroundColor: cardBg, color: textColor }
+    : { backgroundColor: hexA(cardBg, 0.72), backdropFilter: 'blur(22px) saturate(1.6)', WebkitBackdropFilter: 'blur(22px) saturate(1.6)', color: textColor };
+  const obsidianStyle: React.CSSProperties = {
+    backgroundColor: opaque ? '#0B0B0F' : 'rgba(11,11,15,0.94)',
+    backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', color: '#FFFFFF',
+  };
+  const tickerText = announcement || _tagline || storeName;
+  const ticker = preset === 'announcement-ticker-glass' ? (
+    <div className="relative h-8 overflow-hidden" style={{ backgroundColor: accent, color: onAccent }} data-header-ticker>
+      <div className="header-ticker-track flex h-full w-max items-center gap-10 whitespace-nowrap text-[11px] font-black">
+        {[0, 1].map((half) => (
+          <span key={half} className="flex items-center gap-10" aria-hidden={half === 1}>
+            {[0, 1, 2, 3].map((i) => (<span key={i}>{tickerText} ✦</span>))}
+          </span>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  const styleDesktop = (): React.ReactNode => {
+    switch (preset) {
+      case 'apple-liquid-glass':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
+            <div className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-full border border-white/50 px-5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]" style={glassStyle}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+              <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'split-dynamic-island':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center gap-3 ${bandPad}`}>
+            <div className="flex h-12 shrink-0 items-center gap-2 rounded-full border border-black/10 px-4 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{menuBtn}{brand('desktop')}</div>
+            <div className="mx-auto flex h-12 items-center rounded-full border border-black/10 px-6 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{navLinks()}</div>
+            <div className="flex h-12 shrink-0 items-center gap-2 rounded-full border border-black/10 px-3 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+          </div>
+        );
+      case 'frosted-edge-glass':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b border-white/40 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.35)]`} style={glassStyle}>
+            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+              <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'obsidian-floating-bar':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
+            <div className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-[20px] border border-white/10 px-5 shadow-[0_22px_44px_-18px_rgba(0,0,0,0.65)]" style={obsidianStyle}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+              <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'luxury-centered-editorial':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-y border-double`} style={{ ...barStyle, borderColor: hexA(textColor, 0.35), borderTopWidth: 3, borderBottomWidth: 3 }}>
+            <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
+              <div className="flex min-w-0 items-center justify-start tracking-[0.14em] uppercase">{navLinks(4)}</div>
+              <div className="flex shrink-0 items-center justify-center tracking-[0.22em] uppercase">{brand('desktop')}</div>
+              <div className="flex shrink-0 items-center justify-end gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'announcement-ticker-glass':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b border-white/40`} style={glassStyle}>
+            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+              <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'command-search-header':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`} style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}>
+            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-5 ${bandPad}`}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{searchTrigger('desktop')}</div>
+              <div className="flex shrink-0 items-center gap-4">{navLinks(2)}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'broadsheet-ink-masthead':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] flex-col justify-center gap-1 border-b-[3px] border-t-[6px] border-double`} style={{ ...barStyle, borderColor: textColor }}>
+            <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
+              <div className="flex min-w-0 overflow-hidden items-center justify-start text-[11px] font-bold tracking-[0.18em] uppercase opacity-80">{_tagline ? <span className="truncate">{_tagline}</span> : navLinks(2)}</div>
+              <div className="flex shrink-0 items-center justify-center" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{brand('desktop')}</div>
+              <div className="flex shrink-0 items-center justify-end gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+            <div className={`mx-auto flex w-full max-w-[1280px] items-center justify-center border-t ${bandPad}`} style={{ borderColor: hexA(textColor, 0.3) }}>{navLinks(4)}</div>
+          </div>
+        );
+      case 'transparent-overlay-hero':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center transition-all duration-300 ${scrolled ? 'border-b border-white/40 shadow-[0_14px_34px_-20px_rgba(0,0,0,0.45)]' : ''}`}
+            style={scrolled ? glassStyle : { backgroundColor: 'transparent', color: textColor }} data-header-scrolled={scrolled || undefined}>
+            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+              <div className="flex shrink-0 items-center">{brand('desktop')}</div>
+              <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
+              <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+            </div>
+          </div>
+        );
+      case 'minimal-corner-docks':
+        return (
+          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center justify-between ${bandPad}`} style={{ color: textColor }}>
+            <div className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-black/10 px-4 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.4)]" style={glassStyle}>{menuBtn}{brand('desktop')}</div>
+            <div className="flex min-w-0 items-center justify-center">{navLinks()}</div>
+            <div className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-black/10 px-3 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.4)]" style={glassStyle}>{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const styleMobile = (): React.ReactNode => {
+    const row = (inner: React.ReactNode, cls: string, style: React.CSSProperties) => (
+      <div className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 px-3.5 py-0 ${cls}`} style={style}>{inner}</div>
+    );
+    const start = (<span className="flex min-w-0 items-center gap-1.5">{menuBtn}{brand('mobile')}</span>);
+    const end = (<span className="flex shrink-0 items-center gap-1.5">{searchTrigger('mobile')}{cartPill('mobile')}</span>);
+    switch (preset) {
+      case 'apple-liquid-glass':
+        return (
+          <div className={`${mobileShow} ${stickyCls} px-3 pt-2 pb-1`}>
+            <div className="flex h-[46px] w-full items-center justify-between gap-2 rounded-full border border-white/50 px-3 shadow-[0_16px_34px_-16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]" style={glassStyle}>{start}{end}</div>
+          </div>
+        );
+      case 'split-dynamic-island':
+        return (
+          <div className={`${mobileShow} ${stickyCls} items-center justify-between gap-2 px-3 pt-2 pb-1`}>
+            <div className="flex h-[46px] min-w-0 items-center gap-1 rounded-full border border-black/10 px-2.5 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{start}</div>
+            <div className="flex h-[46px] shrink-0 items-center rounded-full border border-black/10 px-2 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{end}</div>
+          </div>
+        );
+      case 'obsidian-floating-bar':
+        return (
+          <div className={`${mobileShow} ${stickyCls} px-3 pt-2 pb-1`}>
+            <div className="flex h-[46px] w-full items-center justify-between gap-2 rounded-[18px] border border-white/10 px-3 shadow-[0_20px_38px_-16px_rgba(0,0,0,0.65)]" style={obsidianStyle}>{start}{end}</div>
+          </div>
+        );
+      case 'minimal-corner-docks':
+        return (
+          <div className={`${mobileShow} ${stickyCls} items-center justify-between gap-2 px-3 pt-2 pb-1`} style={{ color: textColor }}>
+            <div className="flex h-[46px] min-w-0 items-center gap-1 rounded-2xl border border-black/10 px-2.5 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{start}</div>
+            <div className="flex h-[46px] shrink-0 items-center rounded-2xl border border-black/10 px-2 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{end}</div>
+          </div>
+        );
+      case 'luxury-centered-editorial':
+        return row(<>{menuBtn}<div className="flex min-w-0 flex-1 items-center justify-center tracking-[0.18em] uppercase">{brand('mobile')}</div>{end}</>,
+          'border-y border-double', { ...barStyle, borderColor: hexA(textColor, 0.35), borderTopWidth: 3, borderBottomWidth: 3 });
+      case 'broadsheet-ink-masthead':
+        return row(<>{menuBtn}<div className="flex min-w-0 flex-1 items-center justify-center" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{brand('mobile')}</div>{end}</>,
+          'border-b-[3px] border-t-[5px] border-double', { ...barStyle, borderColor: textColor });
+      case 'command-search-header':
+        return row(
+          <>{brand('mobile')}
+            <button type="button" onClick={() => { buzz(); onSearch?.(); }}
+              className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold"
+              style={{ borderColor: 'rgba(0,0,0,0.15)', color: barText, backgroundColor: 'rgba(0,0,0,0.04)' }}>
+              <Search className="h-4 w-4 shrink-0 opacity-60" />
+              <span className="flex-1 truncate text-start opacity-70">{t('storefrontHeader.search')}</span>
+            </button>
+            {cartPill('mobile')}</>,
+          'border-b', { ...barStyle, borderColor: 'rgba(0,0,0,0.08)' });
+      case 'transparent-overlay-hero':
+        return (
+          <div className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 px-3.5 py-0 transition-all duration-300 ${scrolled ? 'border-b border-white/40 shadow-[0_12px_28px_-18px_rgba(0,0,0,0.45)]' : ''}`}
+            style={scrolled ? glassStyle : { backgroundColor: 'transparent', color: textColor }} data-header-scrolled={scrolled || undefined}>
+            {start}{end}
+          </div>
+        );
+      case 'frosted-edge-glass':
+      case 'announcement-ticker-glass':
+        return row(<>{start}{end}</>, 'border-b border-white/40 shadow-[0_10px_26px_-18px_rgba(0,0,0,0.35)]', glassStyle);
+      default:
+        return null;
+    }
+  };
+
+  const isStyle = isHeaderStyle(preset);
   return (
     <div className={className} data-header-preset={preset}>
-      {announcement && (
+      {/* Announcement: ONLY the ticker style (its ticker) or a legacy
+          preset with an explicit announcement renders a strip — never
+          both, never duplicated (Module 4 dedupe). */}
+      {ticker}
+      {!isStyle && announcement && (
         <div
           className="flex h-9 items-center justify-center px-3 text-center text-[11px] font-black"
           style={{ backgroundColor: accent, color: onAccent }}
@@ -309,6 +550,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           <span className="truncate">{announcement}</span>
         </div>
       )}
+      {isStyle && styleDesktop()}
+      {isStyle && styleMobile()}
       {/* Desktop: full navbar — never a lonely hamburger. The four
           presets are structurally distinct at desktop widths (the card
           canvas, modal and live store all share this, so the miniature
@@ -320,13 +563,13 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           - luxury-transparent: centered luxury — same centred grid on
             the dark glass bar.
           - minimal-glass: floating glass pill — an inset rounded-full
-            capsule inside the same 72px sticky slot (header height is
+            capsule inside the same 68px sticky slot (header height is
             unchanged, so sticky/tab offsets measured from the rendered
             header do not move). */}
-      {preset === 'minimal-glass' ? (
-        <div className={`${desktopShow} ${stickyCls} h-[72px] items-center ${bandPad}`}>
+      {!isStyle && (preset === 'minimal-glass' ? (
+        <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
           <div
-            className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
+            className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
             style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.10)' }}
           >
             <div className="flex shrink-0 items-center">{brand('desktop')}</div>
@@ -351,10 +594,10 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         </div>
       ) : preset === 'editorial-centered' || preset === 'luxury-transparent' ? (
         <div
-          className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
+          className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`}
           style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
         >
-          <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[1fr_auto_1fr] items-center gap-6 ${bandPad}`}>
+          <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
             <div className="flex min-w-0 items-center justify-start">{navLinks(4)}</div>
             <div className="flex shrink-0 items-center justify-center">{brand('desktop')}</div>
             <div className="flex shrink-0 items-center justify-end gap-2">
@@ -377,7 +620,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         </div>
       ) : (
         <div
-          className={`${desktopShow} ${stickyCls} h-[72px] items-center border-b`}
+          className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`}
           style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}
         >
           <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
@@ -401,8 +644,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
             </div>
           </div>
         </div>
-      )}
+      ))}
       {/* Mobile: 46px bar, py-0 px-3.5 — menu trigger + brand | search + cart pill. */}
+      {!isStyle && (
       <div
         className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 border-b px-3.5 py-0`}
         style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
@@ -451,6 +695,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </>
         )}
       </div>
+      )}
     </div>
   );
 };
@@ -472,7 +717,7 @@ export const StorefrontCategoryStrip: React.FC<{
   textColor: string;
   bgPage: string;
 }> = ({ categories, activeCategory, onCategory, accent, onAccent, cardBg, textColor, bgPage }) => (
-  <div className="relative mx-auto w-full max-w-[1280px] px-3.5 py-2.5 lg:px-10">
+  <div className="relative mx-auto w-full max-w-[1280px] px-3.5 py-2.5 lg:px-8 lg:mt-10 lg:mb-5">
     <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
       {categories.map((c) => {
         const active = activeCategory === c;

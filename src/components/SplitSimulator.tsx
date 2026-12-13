@@ -4,6 +4,7 @@ import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playPencilScratch, playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 
 export const SplitSimulator: React.FC = () => {
   const { t } = useLanguage();
@@ -11,9 +12,12 @@ export const SplitSimulator: React.FC = () => {
  const [sliderPos, setSliderPos] = useState<number>(50);
  const containerRef = useRef<HTMLDivElement>(null);
  const isDragging = useRef<boolean>(false);
+ // Module 5 — pulsing orange halo on the handle until first grab.
+ const [hasGrabbed, setHasGrabbed] = useState<boolean>(false);
 
  const handlePointerDown = () => {
  isDragging.current = true;
+ setHasGrabbed(true);
  playPencilScratch();
  };
 
@@ -44,7 +48,7 @@ export const SplitSimulator: React.FC = () => {
  <div className="text-center max-w-3xl mx-auto mb-10">
  <div className="inline-block border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 px-3 py-1 sketch-border-tag text-xs font-black -rotate-2 mb-3 sketch-shadow-sm">{t('simulator.003')}</div>
 
- <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}{' '}<span className="font-curly">{t('simulator.005')}</span>{' '}{t('simulator.006')}</h2>
+ <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}{' '}<ScrollInkHighlight variant="scrub" className="font-curly">{t('simulator.005')}{' '}{t('simulator.006')}</ScrollInkHighlight></h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('simulator.007')}</p>
 
@@ -190,7 +194,10 @@ export const SplitSimulator: React.FC = () => {
  <div className="w-[3px] sm:w-[4px] h-full bg-[#0F0F0F] dark:bg-[#D9722B] shadow-sm"></div>
 
  {/* Central Pencil/Eraser Handle with gentle pulse */}
- <div className="absolute top-1/2 -translate-y-1/2 w-12 h-12 sm:w-14 sm:h-14 border-2 sm:border-3 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-zinc-400 rounded-full flex flex-col items-center justify-center sketch-shadow-lg cursor-ew-resize hover:scale-110 active:scale-95 transition-transform animate-pulse shadow-xl">
+ <div data-split-handle className="absolute top-1/2 -translate-y-1/2 w-12 h-12 sm:w-14 sm:h-14 border-2 sm:border-3 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-zinc-400 rounded-full flex flex-col items-center justify-center sketch-shadow-lg cursor-ew-resize hover:scale-110 active:scale-95 transition-transform shadow-xl">
+ {!hasGrabbed && (
+ <span data-split-halo aria-hidden="true" className="drafting-halo pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#F97316]"></span>
+ )}
  <span className="text-xl sm:text-2xl select-none leading-none -rotate-45"></span>
  <span className="text-[8px] font-mono font-black uppercase text-[#D9722B] dark:text-[#E88B4D] hidden sm:inline">{t('simulator.038')}</span>
  </div>

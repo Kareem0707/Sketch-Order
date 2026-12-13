@@ -571,6 +571,238 @@ export function productsForTemplate(
 }
 
 
+
+// ---------------------------------------------------------------------------
+// Module 5 niche audit (2026-12-13): subject-aware allocation.
+//
+// The old contiguous per-niche slices put protein tubs on the cycling
+// Darb, a graphic tee + men's suit on modest Sitra, laptops/phones on
+// audio Volt, steak/sushi on coffee Rashfa, etc. — pool cycle names
+// are broad-niche, templates are sub-niche. Allocation now:
+//   1. templates with a subject filter (below) claim matching pool
+//      entries FIRST (own niche first, then any pool — a coffee entry
+//      in the food pool belongs on the coffee store), priority order;
+//   2. everyone else takes the next unused entries of their own niche
+//      (then any pool), honouring hard excludes (kids tee on adult
+//      fashion, suit on streetwear, ...).
+// A single global used-set keeps every photo unique across templates
+// (auditor contract). Pool product category is stamped from the
+// template's OWN category list (keyword match, else first category)
+// instead of the broad niche label, so category pills populate.
+// ---------------------------------------------------------------------------
+
+interface SubjectFilter { any: string[]; none?: string[]; priority?: number }
+const F = (any: string[], none: string[] = [], priority = 0): SubjectFilter => ({ any, none, priority });
+
+export const TEMPLATE_SUBJECT_FILTERS: Record<string, SubjectFilter> = {
+  'darb-bikes': F(['دراجة', 'خوذة دراجة'], ['بروتين', 'فيتامين', 'سكيت', 'أثقال'], 100),
+  'pedalhub-bikes': F(['دراجة', 'خوذة دراجة'], ['بروتين', 'فيتامين', 'سكيت'], 90),
+  'sitra-modest': F(['عباية', 'فستان طويل', 'حجاب', 'طرحة', 'كافتان', 'إسدال'], ['جرافيك', 'بدلة', 'رجالي', 'سكيني', 'هودي', 'تيشيرت', 'أطفال', 'سنيكرز', 'كارجو', 'جينز'], 100),
+  naseej: F(['عباية', 'كافتان', 'فستان', 'طرحة'], ['جرافيك', 'بدلة', 'رجالي', 'سكيني', 'هودي', 'تيشيرت', 'أطفال', 'سنيكرز', 'كارجو', 'جينز', 'قميص جينز'], 95),
+  volt: F(['سماعة', 'سماعات', 'سبيكر', 'إيربودز'], ['لابتوب', 'موبايل', 'مايك'], 100),
+  'codebase-dev': F(['كيبورد', 'ماوس', 'ستاند', 'طقم مكتب', 'محطة عمل', 'سيت-أب'], ['كورس', 'اشتراك بث', 'كتاب', 'موبايل'], 80),
+  'sketch-order': F(['قالب', 'تصميم', 'وايرفريم'], ['كورس', 'اشتراك بث', 'كتاب إلكتروني'], 80),
+  'quantum-trade': F(['محفظة', 'شاشة', 'كرسي', 'مكتب', 'تحليلات'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
+  'payflow-tech': F(['دفع', 'نقاط بيع', 'شاحن', 'منظم', 'مكتب', 'إكسسوارات تقنية'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
+  'aura-store': F(['جراب', 'شاحن', 'سماعة', 'سماعات', 'ستاند', 'إكسسوارات'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 70),
+  cinehome: F(['بروجيكتور', 'سماعة', 'سماعات', 'إضاءة', 'سبيكر'], ['لابتوب', 'موبايل'], 70),
+  'volt-sport': F(['سنيكرز', 'تيشيرت', 'هودي', 'كاب', 'حذاء جري'], ['بروتين', 'فيتامين', 'سكيت', 'دراجة'], 70),
+  'palette-studio': F(['رسم', 'ألوان', 'سكتش', 'ماركر', 'ورق', 'فرش'], ['برجر', 'طعام كلاب', 'سنيكرز', 'عطر'], 70),
+  'daftar-paper': F(['دفتر', 'نوت', 'بلانر', 'أقلام', 'يوميات', 'كتاب'], ['رواية', 'مكتبة'], 60),
+  'playzone-gaming': F(['يد تحكم', 'جيمنج', 'سماعة', 'كيبورد', 'جهاز ألعاب'], ['عوامة', 'صابون', 'قطار', 'سجادة'], 80),
+  'roast-coffee': F(['بن', 'قهوة', 'كوب سيراميك', 'كرواسون'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 80),
+  rashfa: F(['ماتشا', 'بن', 'قهوة', 'شاي أخضر', 'شوكولاتة'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 85),
+  sarh: F(['ماكينة قهوة', 'إسبريسو', 'بن', 'أكواب', 'كوب', 'مج'], ['غسالة', 'حلة', 'زيت زيتون'], 80),
+  'beanie-coffee': F(['بن', 'قهوة', 'كوب', 'كرواسون'], ['ستيك', 'سوشي', 'برجر', 'شاورما'], 75),
+  'wingtea-tea': F(['شاي', 'إبريق'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 85),
+  'shawarma-spot': F(['شاورما', 'مشويات'], ['شاي', 'سوشي', 'بطيخ'], 80),
+  'sushi-asian': F(['سوشي', 'ساشيمي', 'نودلز'], ['شاي', 'برجر', 'بطيخ', 'كرواسون'], 85),
+  'oriental-sweets': F(['بسبوسة', 'كنافة', 'بقلاوة', 'كيك', 'حلويات', 'شوكولاتة'], ['بطيخ', 'بن', 'قهوة عربية'], 80),
+  'juice-smoothie': F(['سموزي', 'عصير', 'فواكه', 'بطيخ'], ['ستيك', 'سوشي', 'برجر', 'شاورما'], 80),
+  'burger-house': F(['برجر', 'بيتزا', 'فرايد', 'مشويات', 'شاورما'], ['شاي', 'بطيخ', 'بن'], 70),
+  'shopery-grocery': F(['خضار', 'فواكه', 'بطيخ', 'خبز', 'زيت'], ['ستيك', 'سوشي', 'برجر'], 70),
+  'delicious-bakery': F(['كيك', 'كرواسون', 'خبز'], ['بطيخ', 'بن', 'سوشي', 'برجر'], 80),
+  'protein-mart': F(['بروتين', 'كرياتين', 'فيتامين', 'أثقال', 'دمبل'], ['دراجة', 'سكيت'], 80),
+  voltlab: F(['بروتين', 'كرياتين', 'فيتامين', 'دمبل', 'أثقال'], ['دراجة', 'سكيت'], 75),
+  'skate-store': F(['سكيت', 'عجلات', 'خوذة'], ['بروتين', 'دراجة', 'فيتامين'], 85),
+  'active-wear': F(['تيشيرت أداء', 'شورت تدريب', 'حذاء جري', 'هودي جيم', 'تيشيرت رياضي', 'هودي تدريب', 'طقم تدريب', 'بنطلون تدريب', 'تيشيرت تدريب'], ['بروتين', 'سكيت', 'دراجة', 'فيتامين'], 70),
+  madar: F(['نظارة'], ['ساعة', 'كنبة', 'كرسي', 'ركن معيشة', 'طاولة'], 90),
+  'watch-studio': F(['ساعة'], ['نظارة'], 80),
+  fariq: F(['ساعة ذكية', 'سماعات', 'شاحن', 'سوار'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 70),
+  diya: F(['مصباح', 'نجفة', 'إضاءة', 'ثريا', 'أبليك', 'أباجورة'], [], 80),
+  hal: F(['تنظيف', 'فرشاة', 'مطبخ', 'منظم', 'خلاط', 'سكاكين', 'طهي'], ['غسالة', 'مزهرية'], 60),
+  'bayti-living': F(['طاولة', 'رفوف', 'كرسي', 'مصباح', 'كنبة'], ['غسالة', 'زيت زيتون', 'حلة'], 60),
+  'electra-ev': F(['سكوتر', 'كهربائية', 'شاحن', 'سمارت', 'باور'], ['سيارة رياضية', 'سيارة عضلية', 'سيارة سوبر'], 60),
+  kardone: F(['سير محرك', 'زيت محرك', 'قطع غيار'], [], 60),
+  'detailed-car-care': F(['سيارة', 'تلميع', 'سيراميك سيارات'], [], 50),
+  'flower-delivery': F(['باقة', 'بوكيه', 'ورد', 'زنبق'], ['شجرة صنوبر', 'أشجار غابة', 'غابة'], 85),
+  'nabta-plants': F(['نبات', 'أصيص', 'شتلات', 'نبتة', 'مزهرية مع نبتة'], ['باقة ورد', 'بوكيه', 'أشجار غابة', 'غابة أشجار'], 70),
+  'plantly-plants': F(['نبات', 'أصيص', 'شتلات', 'نبتة'], ['أشجار غابة', 'غابة'], 65),
+  'kiddo-fashion': F(['أطفال'], ['بدلة رجالي', 'بنطلون قماش رجالي'], 85),
+  'baby-toys': F(['رضّع', 'أطفال', 'لعبة دوارة', 'مكعبات', 'قطار'], ['يد تحكم احترافية', 'كاميرا تصوير احترافية', 'جهاز ألعاب منزلي'], 70),
+  numo: F(['خشبي', 'مكعبات', 'حلقات', 'أطفال', 'لعبة'], ['يد تحكم احترافية', 'كاميرا تصوير'], 65),
+  'glowy-skincare': F(['سيروم', 'كريم', 'ماسك', 'عناية بالبشرة', 'لوشن'], ['عطر', 'أحمر شفاه', 'مكياج', 'حلاقة'], 75),
+  safo: F(['سيروم', 'كريم', 'ماسك', 'عناية'], ['عطر', 'أحمر شفاه', 'مكياج', 'حلاقة'], 75),
+  nada: F(['سيروم', 'كريم', 'ماسك', 'عناية', 'غسول'], ['عطر', 'أحمر شفاه', 'مكياج'], 75),
+  'cryonix-saas': F(['اشتراك'], ['كورس تعليمي', 'وصفات', 'مايك'], 70),
+  helexa: F(['اشتراك', 'ذكاء اصطناعي', 'لوحة تحليلات'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 65),
+  'cluster-webflow': F(['اشتراك', 'لوحة تحليلات', 'قالب'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
+  'argon-cruip': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
+  'swiper-fintech-ui8': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
+  'synctra-ui8': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
+  'podcast-cruip': F(['بودكاست', 'مايك'], ['بث أفلام', 'وصفات', 'كورس تعليمي'], 75),
+  'transmit-tailwindplus': F(['بودكاست', 'مايك'], ['بث أفلام', 'وصفات'], 75),
+  'compass-tailwindplus': F(['كورس'], ['بث أفلام', 'وصفات'], 65),
+  'pocket-tailwindplus': F(['اشتراك', 'تطبيقات موبايل', 'قالب'], ['بث أفلام', 'وصفات'], 60),
+  'focal-point': F(['كاميرا', 'تصوير', 'عدسة'], ['سنيكرز', 'طعام كلاب', 'برجر'], 70),
+  'movers-framer': F(['نقل', 'تغليف', 'منظم', 'علب'], ['سنيكرز', 'طعام كلاب', 'برجر'], 50),
+  'mosaic-lite': F(['لوحة تحليلات', 'اشتراك', 'قالب إدارة'], ['سنيكرز', 'طعام كلاب', 'برجر'], 60),
+  'wix-events-vercel': F(['تيشيرت', 'حفلة', 'تذكرة'], ['طعام كلاب', 'خلاط'], 50),
+  'catalyst-bigcommerce-vercel': F(['عطر', 'عناية', 'هدية', 'سيروم'], ['سنيكرز', 'طعام كلاب'], 55),
+  'lens': F(['فستان', 'حذاء', 'جاكيت', 'تيشيرت'], ['أطفال', 'بدلة رجالي'], 50),
+  'graphic-tees': F(['تيشيرت قطن بطبعة جرافيك', 'تيشيرت قطن أوفر سايز', 'تيشيرت قطن أسود'], ['بدلة', 'أطفال', 'سنيكرز', 'قميص جينز'], 70),
+  'oversized-tees': F(['تيشيرت', 'هودي أوفر سايز'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
+  'basic-tees': F(['تيشيرت'], ['بدلة', 'أطفال', 'سنيكرز', 'جاكيت جلد'], 65),
+  'hoodie-store': F(['هودي', 'سويت شيرت'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
+  'joggers-pants': F(['بنطلون', 'جوجر', 'كارجو', 'جينز'], ['بدلة', 'أطفال', 'سنيكرز', 'تيشيرت قطن بطبعة'], 60),
+  'cargo-pants': F(['كارجو', 'بنطلون'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
+  'youth-shirts': F(['قميص'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
+  'summer-shorts': F(['شورت', 'تيشيرت قطن أوفر سايز', 'قميص كتان'], ['هودي', 'جاكيت جلد', 'بدلة', 'أطفال'], 60),
+  'bomber-jackets': F(['جاكيت'], ['بدلة', 'أطفال', 'سنيكرز', 'تيشيرت أطفال'], 65),
+  tracksuits: F(['طقم', 'هودي', 'سويت شيرت', 'بنطلون'], ['بدلة', 'أطفال', 'سنيكرز'], 60),
+  'denim-store': F(['جينز', 'دنيم'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
+  'warm-basics': F(['تيشيرت', 'بنطلون', 'قميص', 'سويت'], ['بدلة', 'أطفال', 'سنيكرز'], 55),
+  'clean-boutique': F(['بنطلون', 'هودي', 'تيشيرت', 'تريكو'], ['بدلة', 'أطفال', 'سنيكرز', 'جرافيك'], 55),
+  nasaq: F(['معطف', 'جاكيت', 'تريكو', 'سويتر', 'شنطة جلد', 'بوت'], ['تيشيرت أطفال', 'تيشيرت قطن بطبعة', 'سنيكرز رانر'], 65),
+  kadr: F(['جاكيت', 'دينم', 'تريكو', 'معطف', 'تيشيرت ثقيل'], ['أطفال', 'سنيكرز رانر'], 60),
+  'faucet-fixtures': F(['خلاط', 'حوض', 'دش', 'حمام'], ['شنيور', 'مثقاب', 'لحام', 'حفار', 'رافعة'], 85),
+  'ceramic-pottery': F(['سيراميك', 'فخار', 'وعاء', 'كوب', 'طبق', 'مج', 'مزهرية'], ['خاتم', 'ألوان وفرش'], 70),
+  'handmade-craft': F(['سيراميك', 'شمعة', 'مزهرية', 'كوب', 'مج'], ['خاتم ذهب'], 60),
+  'sanaa-handmade': F(['شمعة', 'سيراميك', 'كروشيه', 'خشب'], ['خاتم ذهب'], 60),
+  'chilso-jewelers': F(['خاتم', 'سوار', 'سلاسل', 'قلادة', 'حلق', 'ساعة'], ['لعبة'], 65),
+  'wamjewelry-ui8': F(['خاتم', 'سوار', 'سلاسل', 'قلادة', 'حلق'], ['ساعة ذكية'], 65),
+  'home-atelier': F(['منحوتة', 'مزهرية', 'لوحة', 'أصيص'], ['كنبة', 'طقم سفرة'], 65),
+  'decora-home': F(['مزهرية', 'لوحة', 'مصباح', 'منحوتة', 'أصيص'], [], 55),
+  riwaq: F(['مصباح', 'سيراميك', 'لوحة', 'مزهرية', 'سجادة'], ['كنبة', 'طقم سفرة'], 60),
+  diya2: F(['مصباح'], [], 0),
+  teko: F(['شاحن', 'مبرد', 'إضاءة', 'سماعة', 'إكسسوارات'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 65),
+  chroma: F(['سماعة', 'سماعات', 'ساعة ذكية', 'شاحن', 'كابل'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 65),
+  mihwar: F(['ساعة', 'سماعات', 'شنطة', 'شاحن', 'محفظة', 'نظارة'], ['لابتوب أعمال', 'موبايلان'], 60),
+  nawah: F(['كيبورد', 'سماعة', 'سماعات', 'مايك', 'شاحن', 'ماوس'], ['موبايل ذكي', 'لابتوب أعمال'], 65),
+  port: F(['ماوس', 'كيبورد', 'سماعة', 'سماعات', 'جيمنج'], ['لابتوب', 'موبايل'], 70),
+  'electronics-eshop': F(['سماعة', 'لابتوب', 'موبايل', 'باور', 'ساعة ذكية'], [], 40),
+  magicmart: F(['سماعات', 'موبايل', 'لابتوب', 'شاحن', 'ساعة'], [], 40),
+  stellar: F(['سماعة', 'سماعات', 'ساعة ذكية', 'شاحن'], [], 50),
+  'shoplite-store': F(['سماعة', 'موبايل', 'شاحن', 'لابتوب'], ['برجر', 'طعام كلاب'], 55),
+  goemart: F([], [], 0),
+};
+
+/** Hard excludes for every adult-fashion template (kids/suit/sneaker
+ *  pool entries only belong where the template actually sells them). */
+const FASHION_HARD_NONE = ['تيشيرت أطفال'];
+
+export interface CatalogProductRequest {
+  id: string;
+  niche: StoreNicheId;
+  explicit: CustomProduct[];
+  categories?: string[];
+}
+
+function entryUrl(e: PoolEntry): string { return e.url ?? U(e.img ?? ''); }
+
+function categoryFor(name: string, categories: string[] | undefined, niche: StoreNicheId, index = 0): string {
+  const cats = (categories ?? []).filter((c) => c !== 'الكل');
+  for (const c of cats) {
+    const key = c.replace(/ات$/, '').replace(/ين$/, '');
+    if (key.length >= 3 && name.includes(key)) return c;
+    if (name.includes(c)) return c;
+  }
+  return cats.length ? cats[index % cats.length] : NICHE_LABEL[niche];
+}
+
+/**
+ * Build every template's 20 products in one deterministic allocation
+ * (see Module 5 note above). Explicit products lead; pool top-up is
+ * subject-matched where a filter exists. Photos are globally unique.
+ */
+export function buildCatalogProducts(
+  requests: CatalogProductRequest[],
+): Record<string, CustomProduct[]> {
+  const used = new Set<string>();
+  const allEntries: { niche: StoreNicheId; entry: PoolEntry; index: number }[] = [];
+  (Object.keys(PRODUCT_POOLS) as StoreNicheId[]).forEach((niche) => {
+    PRODUCT_POOLS[niche].forEach((entry, index) => allEntries.push({ niche, entry, index }));
+  });
+  // Reserve explicit photos first so pool claims never collide.
+  const explicitById = new Map<string, CustomProduct[]>();
+  for (const r of requests) {
+    const seen = new Set<string>(); const list: CustomProduct[] = [];
+    for (const p of r.explicit ?? []) {
+      if (!p?.imageUrl || seen.has(canonicalPhotoKey(p.imageUrl))) continue;
+      seen.add(canonicalPhotoKey(p.imageUrl)); used.add(canonicalPhotoKey(p.imageUrl)); list.push(p);
+    }
+    explicitById.set(r.id, list);
+  }
+  const out = new Map<string, CustomProduct[]>();
+  const claim = (r: CatalogProductRequest, pred: (e: PoolEntry, niche: StoreNicheId) => boolean, uniqueOnly = false) => {
+    const list = out.get(r.id) ?? [...(explicitById.get(r.id) ?? [])];
+    out.set(r.id, list);
+    // own niche first, then other pools, each in pool order
+    const ordered = [
+      ...allEntries.filter((x) => x.niche === r.niche),
+      ...allEntries.filter((x) => x.niche !== r.niche),
+    ];
+    const nameSeen = new Set(list.map((p) => p.name));
+    for (const uniqueNamesOnly of uniqueOnly ? [true] : [true, false]) {
+    for (const { niche, entry, index } of ordered) {
+      if (list.length >= 20) break;
+      if (uniqueNamesOnly && nameSeen.has(entry.name)) continue;
+      const url = entryUrl(entry);
+      if (used.has(canonicalPhotoKey(url))) continue;
+      if (!pred(entry, niche)) continue;
+      nameSeen.add(entry.name);
+      used.add(canonicalPhotoKey(url));
+      const { rating, reviewsCount } = poolRating(entry.url ?? entry.img ?? entry.name);
+      const dupCount = list.filter((p) => p.name === entry.name || p.name.startsWith(`${entry.name} — إصدار `)).length;
+      list.push({
+        id: `${r.id}-pool-${niche}-${index}`,
+        name: dupCount ? `${entry.name} — إصدار ${dupCount + 1}` : entry.name,
+        price: entry.price,
+        category: entry.category ?? categoryFor(entry.name, r.categories, r.niche, list.length),
+        imageUrl: url,
+        rating,
+        reviewsCount,
+        ...(entry.sizes ? { sizes: entry.sizes } : {}),
+      });
+    }
+    }
+  };
+  const matches = (name: string, keys: string[]) => keys.some((k) => name.includes(k));
+  const filtered = requests
+    .filter((r) => (TEMPLATE_SUBJECT_FILTERS[r.id]?.any.length ?? 0) > 0)
+    .sort((a, b) => (TEMPLATE_SUBJECT_FILTERS[b.id].priority ?? 0) - (TEMPLATE_SUBJECT_FILTERS[a.id].priority ?? 0));
+  // Pass 1: subject-matched claims for filtered templates.
+  for (const r of filtered) {
+    const f = TEMPLATE_SUBJECT_FILTERS[r.id];
+    claim(r, (e) => matches(e.name, f.any) && !matches(e.name, f.none ?? []));
+  }
+  // Pass 2: everyone fills from own niche (hard excludes honoured),
+  // then any pool, then own niche ignoring excludes as last resort.
+  const noneFor = (r: CatalogProductRequest) => [
+    ...(TEMPLATE_SUBJECT_FILTERS[r.id]?.none ?? []),
+    ...(r.niche === 'fashion' && r.id !== 'kiddo-fashion' ? FASHION_HARD_NONE : []),
+  ];
+  // Own-niche fill for EVERY template before any cross-pool claim, so
+  // a late template never finds its own pool stolen by earlier ones.
+  for (const r of requests) claim(r, (e, niche) => niche === r.niche && !matches(e.name, noneFor(r)));
+  for (const r of requests) claim(r, (e) => !matches(e.name, noneFor(r)), true);
+  for (const r of requests) claim(r, (_e, niche) => niche === r.niche);
+  for (const r of requests) claim(r, () => true);
+  const result: Record<string, CustomProduct[]> = {};
+  for (const r of requests) result[r.id] = ensureDemoOffers(out.get(r.id) ?? []);
+  return result;
+}
+
 /**
  * Offers guarantee (fix 2026-12-12): every store's عروض اليوم /
  * offers page filters on `originalPrice > price`

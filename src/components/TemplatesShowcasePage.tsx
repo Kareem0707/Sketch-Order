@@ -58,12 +58,12 @@ import {
 } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
+import { TEMPLATE_CATALOG_INDEX, TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
 import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './storeCategories';
 import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard, templateCardTheme } from './templateCardComposition';
 import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
 import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
-import { interleaveTemplatesForDiversity } from '../utils/interleave-templates';
+import { interleaveWithFlagshipPins } from '../utils/interleave-templates';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
@@ -271,17 +271,13 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         return true;
       })
       .map(({ tmpl, niche, family, dark }) => ({ tmpl, niche, family, dark }));
-    // Most-used sorts largest niche first (stable: catalog order inside
-    // a niche is kept).
-    if (selectedCategoryFilter === 'most-used') {
-      out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
-    }
-    // Default "الكل" ONLY: interleave for grid diversity (no two
-    // horizontally adjacent cards share an archetype or a stage theme;
-    // see src/utils/interleave-templates.ts). Filtered views, search,
-    // favorites and "الأكثر استخداماً" keep their own order.
+    // Default "الكل" ONLY (Module 2, 2026-12-13): flagship top-6 pinned
+    // (Naseem, Sitra, Kicks, Codebase, Nabta, Sketch), the rest
+    // interleaved for grid diversity (no two horizontally adjacent cards
+    // share an archetype or a stage theme; see
+    // src/utils/interleave-templates.ts), Darb strictly last.
     if (selectedCategoryFilter === 'all' && !favoritesOnly && q === '') {
-      return interleaveTemplatesForDiversity(
+      return interleaveWithFlagshipPins(
         out.map(({ tmpl, family, dark }) => ({
           id: tmpl.id,
           family,
@@ -289,6 +285,20 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           tmpl,
         })),
       ).map((entry) => entry.tmpl);
+    }
+    // Filtered views, search, favorites and "الأكثر استخداماً" keep the
+    // raw catalog order (STUDIO_TEMPLATES itself is flagship-pinned, so
+    // restore catalog position explicitly — Darb is not forced last
+    // inside its own category).
+    out.sort(
+      (a, b) =>
+        (TEMPLATE_CATALOG_INDEX.get(a.tmpl.id) ?? 0) -
+        (TEMPLATE_CATALOG_INDEX.get(b.tmpl.id) ?? 0),
+    );
+    // Most-used sorts largest niche first (stable: catalog order inside
+    // a niche is kept).
+    if (selectedCategoryFilter === 'most-used') {
+      out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
     }
     return out.map(({ tmpl }) => tmpl);
   }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery]);
@@ -368,11 +378,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             }}
             title={t('hero.003')}
             aria-label={t('hero.003')}
-            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
-              isDarkMode
-                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
-                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
-            }`}
+            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
           >
             <ArrowRight className="h-4 w-4" />
           </button>
@@ -420,11 +426,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             title={t('gallery.searchTitle')}
             aria-label={t('gallery.searchTitle')}
             aria-expanded={searchSheetOpen}
-            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors lg:hidden ${
-              isDarkMode
-                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
-                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
-            }`}
+            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 lg:hidden ${isDarkMode ? 'text-slate-200' : ''}`}
           >
             <Search className="h-4 w-4" />
           </button>
@@ -437,11 +439,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             }}
             title={isDarkMode ? t('nav.012') : t('nav.013')}
             aria-label={isDarkMode ? t('nav.012') : t('nav.013')}
-            className={`fx-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
-              isDarkMode
-                ? 'border-[#2A2A2A] bg-[#1C1C1C] text-slate-200 hover:bg-[#262626]'
-                : 'border-[var(--mk-hairline)] bg-white text-[#141517] hover:bg-[#F97316]/10'
-            }`}
+            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
           >
             {isDarkMode ? <Sun className="h-4 w-4 text-[#D9722B]" /> : <Moon className="h-4 w-4 text-slate-800" />}
           </button>
@@ -481,9 +479,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 type="button"
                 onClick={() => setSearchSheetOpen(false)}
                 aria-label={t('gallery.modalClose')}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
-                  isDarkMode ? 'border-[#2A2A2A] text-slate-200' : 'border-[var(--mk-hairline)] text-slate-600'
-                }`}
+                className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : 'text-slate-600'}`}
               >
                 <X className="h-4 w-4" />
               </button>

@@ -31,7 +31,43 @@ const HEADER_BASE: Record<string, LayoutAxes['header']> = {
   'dark-bar': 'standard',
   compact: 'standard',
   announcement: 'standard',
+  // Module 4 header styles (2026-12-13) -> structural base. The base
+  // keeps every existing branch working (Studio mobile header, Tenant
+  // header, tabs offsets); the style's visible identity comes from
+  // StorefrontHeader (desktop + Studio/demo mobile) and the
+  // sv-header-* token rules in index.css (Tenant + legacy branches).
+  'apple-liquid-glass': 'minimal',
+  'split-dynamic-island': 'hamburger',
+  'frosted-edge-glass': 'minimal',
+  'obsidian-floating-bar': 'dark-bar',
+  'luxury-centered-editorial': 'centered',
+  'announcement-ticker-glass': 'announcement',
+  'command-search-header': 'standard',
+  'broadsheet-ink-masthead': 'centered',
+  'transparent-overlay-hero': 'transparent',
+  'minimal-corner-docks': 'logo-only',
 };
+
+/** The 10 Module 4 header styles, in Studio picker order. */
+export const HEADER_STYLES = [
+  'apple-liquid-glass',
+  'split-dynamic-island',
+  'frosted-edge-glass',
+  'obsidian-floating-bar',
+  'luxury-centered-editorial',
+  'announcement-ticker-glass',
+  'command-search-header',
+  'broadsheet-ink-masthead',
+  'transparent-overlay-hero',
+  'minimal-corner-docks',
+] as const;
+
+export type HeaderStyle = (typeof HEADER_STYLES)[number];
+
+/** True when the raw header value is a Module 4 style (not legacy). */
+export function isHeaderStyle(value: string): value is HeaderStyle {
+  return (HEADER_STYLES as readonly string[]).includes(value);
+}
 
 const HERO_BASE: Record<string, LayoutAxes['hero']> = {
   'minimal-text': 'banner',
@@ -112,7 +148,7 @@ export function normalizeAxes(raw: LayoutAxes): LayoutAxes {
 // ---------------------------------------------------------------------------
 
 const NEW_VALUES: Record<keyof LayoutAxes, readonly string[]> = {
-  header: ['centered', 'split-nav', 'dark-bar', 'compact', 'announcement'],
+  header: ['centered', 'split-nav', 'dark-bar', 'compact', 'announcement', ...HEADER_STYLES],
   hero: ['minimal-text', 'countdown', 'split-reverse', 'gradient'],
   categories: ['circles', 'chips-outline', 'scroll-cards', 'vertical'],
   products: ['grid-4', 'carousel', 'compact-rows', 'masonry'],

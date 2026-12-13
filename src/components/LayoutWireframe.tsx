@@ -117,6 +117,33 @@ const HeaderDiagram: React.FC<{ value: LayoutAxes['header']; s: Scale }> = ({ va
           <div className={bar} style={h}><span className={logo} /><span className={nav}><span className={navLine} /><span className={navLine} /></span><span className={cart} /></div>
         </div>
       );
+    // Module 4 header styles (2026-12-13) — each thumbnail draws the
+    // style's actual structure so the Studio picker is scannable.
+    case 'apple-liquid-glass':
+      return <div className="w-full flex items-center px-1" style={h}><div className="flex w-full items-center gap-1 rounded-full bg-slate-200/90 px-1.5 shadow-inner" style={{ height: Math.max(8, s.header - 3) }}><span className={logo} /><span className={nav}><span className={navLine} /><span className={navLine} /></span><span className={cart} /></div></div>;
+    case 'split-dynamic-island':
+      return <div className="w-full flex items-center gap-1" style={h}><span className="flex h-full items-center gap-1 rounded-full bg-slate-300 px-1"><span className={logo} /></span><span className="flex h-full flex-1 items-center justify-center gap-1 rounded-full bg-slate-300"><span className={navLine} /><span className={navLine} /></span><span className="flex h-full items-center rounded-full bg-slate-300 px-1"><span className={cart} /></span></div>;
+    case 'frosted-edge-glass':
+      return <div className="w-full rounded-[1px] bg-slate-200/70 border-b border-white flex items-center px-1 gap-1" style={h}><span className={logo} /><span className={nav}><span className={navLine} /><span className={navLine} /><span className={navLine} /></span><span className={cart} /></div>;
+    case 'obsidian-floating-bar':
+      return <div className="w-full flex items-center px-1" style={h}><div className="flex w-full items-center gap-1 rounded-[5px] bg-slate-900 px-1.5" style={{ height: Math.max(8, s.header - 3) }}><span className="w-2 h-2 rounded-[2px] bg-white/85 shrink-0" /><span className="flex-1 flex items-center justify-center gap-1"><span className="w-3 h-[3px] rounded-full bg-white/60" /><span className="w-3 h-[3px] rounded-full bg-white/60" /></span><span className="w-2 h-2 rounded-full bg-white/85 shrink-0" /></div></div>;
+    case 'luxury-centered-editorial':
+      return <div className="w-full border-y-2 border-double border-slate-500 bg-slate-100 flex items-center px-1 gap-1" style={h}><span className="flex gap-1"><span className={navLine} /><span className={navLine} /></span><span className="mx-auto flex items-center gap-1"><span className={logo} /><span className="w-6 h-[3px] rounded-full bg-slate-600" /></span><span className={cart} /></div>;
+    case 'announcement-ticker-glass':
+      return (
+        <div className="w-full space-y-[2px]">
+          <div className="w-full h-[5px] rounded-[2px] bg-slate-500 flex items-center gap-1 overflow-hidden px-1"><span className="w-4 h-[2px] rounded-full bg-white/85" /><span className="w-4 h-[2px] rounded-full bg-white/85" /><span className="w-4 h-[2px] rounded-full bg-white/85" /></div>
+          <div className="w-full rounded-[1px] bg-slate-200/70 border-b border-white flex items-center px-1 gap-1" style={h}><span className={logo} /><span className={nav}><span className={navLine} /><span className={navLine} /></span><span className={cart} /></div>
+        </div>
+      );
+    case 'command-search-header':
+      return <div className={bar} style={h}><span className={logo} /><span className="flex-1 flex items-center gap-1 rounded-full bg-white border border-slate-400/70 px-1.5" style={{ height: Math.max(7, s.header - 5) }}><span className="w-1.5 h-1.5 rounded-full border border-slate-500 shrink-0" /><span className="w-6 h-[2px] rounded-full bg-slate-400" /></span><span className={cart} /></div>;
+    case 'broadsheet-ink-masthead':
+      return <div className="w-full border-b-2 border-t-4 border-double border-slate-700 bg-slate-50 flex items-center px-1 gap-1" style={h}><span className="w-4 h-[2px] rounded-full bg-slate-400" /><span className="mx-auto w-8 h-[4px] rounded-full bg-slate-700" /><span className={cart} /></div>;
+    case 'transparent-overlay-hero':
+      return <div className="w-full rounded-[3px] bg-gradient-to-b from-slate-400/60 to-transparent flex items-center px-1 gap-1" style={h}><span className="w-2 h-2 rounded-[2px] bg-white shrink-0" /><span className="flex-1 flex items-center justify-center gap-1"><span className="w-3 h-[3px] rounded-full bg-white/85" /><span className="w-3 h-[3px] rounded-full bg-white/85" /></span><span className="w-2 h-2 rounded-full bg-white shrink-0" /></div>;
+    case 'minimal-corner-docks':
+      return <div className="w-full flex items-center justify-between" style={h}><span className="flex h-full items-center gap-1 rounded-[4px] bg-slate-300 px-1"><span className={logo} /><span className="w-4 h-[3px] rounded-full bg-slate-500" /></span><span className="flex h-full items-center gap-1 rounded-[4px] bg-slate-300 px-1"><span className={cart} /></span></div>;
     case 'standard':
     default:
       return <div className={bar} style={h}><span className={logo} /><span className={nav}><span className={navLine} /><span className={navLine} /><span className={navLine} /></span><span className={cart} /></div>;

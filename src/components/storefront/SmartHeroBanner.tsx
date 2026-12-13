@@ -245,7 +245,7 @@ export function SmartHeroBanner({
         dir="rtl"
         data-smart-hero="mode-b"
         {...dataAttrs}
-        className={`relative grid min-h-[460px] grid-cols-12 overflow-hidden rounded-[24px] ${className}`}
+        className={`relative grid h-[470px] grid-cols-12 overflow-hidden rounded-[24px] ${className}`}
         style={{ backgroundColor: surface }}
       >
         {/* Blurred ambient echo of the same image over the store surface. */}
@@ -266,6 +266,9 @@ export function SmartHeroBanner({
             src={src}
             slot={slot}
             alt={alt}
+            loading="eager"
+            decoding="sync"
+            fetchPriority="high"
             onLoad={handleLoad}
             className={`w-full max-w-[520px] overflow-hidden rounded-[20px] border border-white/15 object-cover shadow-2xl [animation:none] ${
               portrait ? 'aspect-[4/5] max-h-[520px]' : 'aspect-[4/3]'
@@ -308,19 +311,29 @@ export function SmartHeroBanner({
       {...dataAttrs}
       className={`relative shrink-0 overflow-hidden ${
         isDesktop
-          ? 'aspect-[16/7] max-h-[540px] min-h-[420px] rounded-[24px]'
+          ? 'h-[440px] min-h-[440px] rounded-[24px] @[80rem]:h-[470px] @[80rem]:min-h-[470px]'
           : mobileClassName
       } ${className}`}
       style={frameStyle}
     >
       {(containerW !== null || forceDesktop) && (
-        <SmartStoreImage
-          src={src}
-          slot={slot}
-          alt={alt}
-          onLoad={handleLoad}
-          className="absolute inset-0 h-full w-full overflow-hidden object-cover [animation:none]"
-        />
+        <>
+          {/* M1: themed surface shimmer while the hero photo loads —
+              never a black void (Naseem modal repro). */}
+          {natural === null && (
+            <div aria-hidden="true" className="worker-d-hero-shimmer absolute inset-0" style={{ backgroundColor: surface }} />
+          )}
+          <SmartStoreImage
+            src={src}
+            slot={slot}
+            alt={alt}
+            loading="eager"
+            decoding="sync"
+            fetchPriority="high"
+            onLoad={handleLoad}
+            className="absolute inset-0 h-full w-full overflow-hidden object-cover [animation:none]"
+          />
+        </>
       )}
       {scrimEl}
       {/* SVG micro-grain: kills banding on the scrim, near-invisible. */}

@@ -1,12 +1,12 @@
 // ---------------------------------------------------------------------------
-// EffectDemoPlayer (Module 4, 2026-12-13): mini-video demos for the 20
+// EffectDemoPlayer (Module 4, 2026-12-13): mini-video demos for the 30
 // Studio motion effects («الإيفيكتات والحركة»).
 //
 // Dual engine: if an effect ever gains a demoVideoUrl in the motion
 // config, the player streams that clip (muted, looping, playsInline);
 // otherwise it runs a built-in 60fps live motion reel — a 3.2s looped
 // choreography on a miniature storefront stage with an animated cursor
-// interacting with it. Each of the 20 effects has a bespoke, visually
+// interacting with it. Each of the 30 effects has a bespoke, visually
 // unmistakable choreography driven by a single phase value p in [0,1),
 // so play/pause/replay are exact and the loop is seamless.
 //
@@ -22,6 +22,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MOTION_EFFECTS, type MotionEffectId } from '../config/motion-effects';
 import type { TFunction } from '../i18n';
+import { ArrowLeft, Check, Pause, Play, RotateCcw, ShoppingCart, Sparkles, X } from 'lucide-react';
 
 export const DEMO_LOOP_MS = 3200;
 
@@ -349,7 +350,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
             className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-base shadow-lg"
             style={{ transform: `translateY(${-bounce * 5}px) scale(${1 + bounce * 0.12})` }}
           >
-            🛒
+            <ShoppingCart className="h-4.5 w-4.5 text-zinc-800" strokeWidth={1.75} />
             <span
               className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D9722B] text-[10px] font-black text-white"
               style={{ transform: `scale(${1 + bounce * 0.45})` }}
@@ -594,7 +595,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
     );
   },
 
-  // 19 add-to-cart-spark: click أضف للسلة, 8 orange sparks + ✓ morph.
+  // 19 add-to-cart-spark: click أضف للسلة, 8 orange sparks + check morph.
   'add-to-cart-spark': (p) => {
     const clickAt = 0.4;
     const burst = clamp01((p - clickAt) / 0.3);
@@ -612,7 +613,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
             className={`rounded-full px-6 py-2 text-xs font-black text-white shadow-lg transition-colors duration-200 ${done ? 'bg-emerald-500' : 'bg-[#D9722B]'}`}
             style={{ transform: `scale(${pressedAt(p, [clickAt]) ? 0.94 : 1})` }}
           >
-            {done ? '✓ تمت الإضافة' : '+ أضف للسلة'}
+            {done ? <span className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" strokeWidth={2.2} /> تمت الإضافة</span> : '+ أضف للسلة'}
           </button>
           {burst > 0 && burst < 1 &&
             Array.from({ length: 8 }).map((_, i) => {
@@ -648,6 +649,219 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <div className="mt-2.5 h-2 w-3/5 rounded-full bg-zinc-300" />
           <div className="mt-1.5 h-2 w-2/5 rounded-full bg-[#D9722B]/80" />
           <div className="mt-3 rounded-full bg-zinc-900 py-1.5 text-center text-[10px] font-black text-white">اطلب الآن</div>
+        </div>
+      </div>
+    );
+  },
+  // 21 bento-border-beam: beam travels bento card borders.
+  'bento-border-beam': (p) => {
+    const angle = p * 360;
+    const beam = (i: number): React.CSSProperties => ({
+      position: 'absolute', inset: 0, borderRadius: 12, padding: 2, pointerEvents: 'none',
+      background: `conic-gradient(from ${angle + i * 90}deg, transparent 0 70%, #D9722B 86%, #fff 92%, transparent 100%)`,
+      WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+      WebkitMaskComposite: 'xor', maskComposite: 'exclude',
+    } as React.CSSProperties);
+    return (
+      <div className="absolute inset-0 grid grid-cols-3 gap-2 p-4 pt-6" dir="rtl">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className={`relative rounded-xl bg-white p-1.5 shadow-lg ${i === 0 ? 'col-span-2' : ''}`}>
+            <Img h={i === 0 ? 52 : 38} tone={TONES[i]} />
+            <Lines />
+            <span style={beam(i)} />
+          </div>
+        ))}
+      </div>
+    );
+  },
+
+  // 22 kinetic-scroll-skew: page scrolls fast, cards skew then settle.
+  'kinetic-scroll-skew': (p) => {
+    const scroll = seg(p, 0.08, 0.62) * (1 - seg(p, 0.86, 1));
+    const skew = Math.sin(clamp01((p - 0.08) / 0.54) * Math.PI) * -3.2 * (p < 0.86 ? 1 : 0);
+    return (
+      <div className="absolute inset-0 overflow-hidden p-4 pt-6">
+        <div className="grid grid-cols-3 gap-2" dir="rtl" style={{ transform: `translateY(${-scroll * 44}px) skewY(${skew}deg)` }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => <MiniCard key={i} tone={TONES[i]} imgH={36} />)}
+        </div>
+        <span className="absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-black text-white">skew {skew.toFixed(1)}°</span>
+      </div>
+    );
+  },
+
+  // 23 clip-path-image-wipe: images wipe-reveal left-to-right stagger.
+  'clip-path-image-wipe': (p) => (
+    <div className="absolute inset-0 grid grid-cols-3 gap-2 p-4 pt-7" dir="rtl">
+      {[0, 1, 2].map((i) => {
+        const t = seg(p, 0.1 + i * 0.16, 0.5 + i * 0.16) * (1 - seg(p, 0.93, 1));
+        return (
+          <div key={i} className="rounded-xl bg-white p-1.5 shadow-lg">
+            <div style={{ clipPath: `inset(0 ${(1 - t) * 100}% 0 0)`, transform: `scale(${1.1 - t * 0.1})` }}>
+              <Img h={62} tone={TONES[i + 1]} />
+            </div>
+            <Lines />
+          </div>
+        );
+      })}
+    </div>
+  ),
+
+  // 24 split-word-blur-reveal: words unblur one by one.
+  'split-word-blur-reveal': (p) => {
+    const words = ['متجرك', 'الإلكتروني', 'بشكل', 'احترافي', 'تمامًا'];
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="flex flex-wrap justify-center gap-x-2.5" dir="rtl">
+          {words.map((w, i) => {
+            const t = seg(p, 0.08 + i * 0.13, 0.38 + i * 0.13) * (1 - seg(p, 0.93, 1));
+            return (
+              <span key={w} className="text-[21px] font-black text-white" style={{ opacity: t, filter: `blur(${(1 - t) * 9}px)`, transform: `translateY(${(1 - t) * 12}px)` }}>
+                {w}
+              </span>
+            );
+          })}
+        </div>
+        <span className="h-1 rounded-full bg-[#D9722B]" style={{ width: `${seg(p, 0.6, 0.85) * 76}px` }} />
+      </div>
+    );
+  },
+
+  // 25 ambient-mesh-aurora: drifting mesh blobs behind cards.
+  'ambient-mesh-aurora': (p) => {
+    const dx = Math.sin(p * Math.PI * 2) * 26;
+    const dy = Math.cos(p * Math.PI * 2) * 16;
+    return (
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute h-36 w-36 rounded-full bg-[#D9722B]/50 blur-3xl" style={{ left: `${8 + dx * 0.4}%`, top: `${-8 + dy * 0.4}%` }} />
+        <div className="absolute h-36 w-36 rounded-full bg-violet-500/45 blur-3xl" style={{ right: `${4 - dx * 0.3}%`, top: `${30 - dy * 0.3}%` }} />
+        <div className="absolute h-32 w-32 rounded-full bg-teal-400/40 blur-3xl" style={{ left: `${34 - dx * 0.35}%`, bottom: '-14%' }} />
+        <div className="relative grid grid-cols-3 gap-2 p-4 pt-8" dir="rtl">
+          {[0, 1, 2].map((i) => <MiniCard key={i} tone={TONES[i]} imgH={42} />)}
+        </div>
+      </div>
+    );
+  },
+
+  // 26 elastic-cart-drawer: sheet springs up with overshoot.
+  'elastic-cart-drawer': (p) => {
+    const t = seg(p, 0.12, 0.5);
+    const overshoot = Math.sin(clamp01((p - 0.12) / 0.5) * Math.PI) * (p < 0.62 ? 1 : 0);
+    const y = (1 - t) * 130 - overshoot * 9;
+    const out = seg(p, 0.86, 1) * 130;
+    const [cx, cy] = cursorAt(p, [[0, 20, 84], [0.1, 50, 74], [0.8, 50, 74], [1, 20, 84]]);
+    return (
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="grid grid-cols-3 gap-2 p-4 pt-6 opacity-70" dir="rtl">
+          {[0, 1, 2].map((i) => <MiniCard key={i} tone={TONES[i]} imgH={38} />)}
+        </div>
+        <div className="absolute inset-x-3 bottom-0 rounded-t-3xl bg-white p-3 pb-4 shadow-2xl" style={{ transform: `translateY(${y + out}px) scale(${1 + overshoot * 0.012})`, transformOrigin: '50% 100%' }}>
+          <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-zinc-300" />
+          <p className="text-[11px] font-black text-zinc-900" dir="rtl">سلة مشترياتك (2)</p>
+          <div className="mt-2 space-y-1.5">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex items-center gap-2" dir="rtl">
+                <div className="h-7 w-7 rounded-md" style={{ background: TONES[i] }} />
+                <div className="h-1.5 flex-1 rounded-full bg-zinc-200" />
+                <span className="text-[10px] font-black text-[#D9722B]">{i ? '499' : '899'} ج.م</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2.5 rounded-full bg-[#D9722B] py-1.5 text-center text-[11px] font-black text-white">إتمام الطلب</div>
+        </div>
+        <Cursor x={cx} y={cy} press={pressedAt(p, [0.12])} />
+      </div>
+    );
+  },
+
+  // 27 hover-product-angle-swap: cursor hover crossfades to second angle.
+  'hover-product-angle-swap': (p) => {
+    const swap = seg(p, 0.32, 0.58) * (1 - seg(p, 0.85, 0.98));
+    const [cx, cy] = cursorAt(p, [[0, 12, 84], [0.3, 50, 44], [0.84, 50, 44], [1, 12, 84]]);
+    return (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="relative w-40 overflow-hidden rounded-xl bg-white p-2 shadow-2xl">
+          <Img h={80} tone={TONES[1]} />
+          <div className="absolute inset-2" style={{ opacity: swap, transform: `scale(${1.14 - swap * 0.1}) rotate(${-2 + swap * 2}deg)`, filter: 'saturate(1.25) contrast(1.08)' }}>
+            <Img h={80} tone="linear-gradient(135deg,#7a4a21,#3a2210)" />
+          </div>
+          <span className="absolute end-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-black text-white">{swap > 0.5 ? 'زاوية 2' : 'زاوية 1'}</span>
+          <Lines w="60%" />
+        </div>
+        <Cursor x={cx} y={cy} />
+      </div>
+    );
+  },
+
+  // 28 price-number-roll: total counts 899 -> 1,398 with rolling digits.
+  'price-number-roll': (p) => {
+    const t = seg(p, 0.3, 0.72);
+    const value = Math.round(899 + (1398 - 899) * t);
+    const qty = p < 0.3 ? 1 : 2;
+    const [cx, cy] = cursorAt(p, [[0, 16, 84], [0.28, 62, 66], [0.85, 62, 66], [1, 16, 84]]);
+    return (
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="w-48 rounded-2xl bg-white p-3 shadow-2xl" dir="rtl">
+          <div className="flex items-center gap-2">
+            <div className="h-10 w-10 rounded-lg" style={{ background: TONES[4] }} />
+            <div className="flex-1 space-y-1.5"><div className="h-2 w-3/4 rounded-full bg-zinc-300" /><div className="h-2 w-1/2 rounded-full bg-zinc-200" /></div>
+            <span className="flex items-center gap-1.5 text-xs font-black text-zinc-800">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D9722B] text-white">+</span>{qty}
+            </span>
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t border-dashed border-zinc-200 pt-2.5">
+            <span className="text-[11px] font-black text-zinc-500">الإجمالي</span>
+            <span className="text-lg font-black text-[#D9722B]" style={{ transform: `translateY(${t > 0 && t < 1 ? Math.sin(t * Math.PI) * -3 : 0}px)`, display: 'inline-block' }}>
+              {value.toLocaleString('en-US')} ج.م
+            </span>
+          </div>
+        </div>
+        <Cursor x={cx} y={cy} press={pressedAt(p, [0.3])} />
+      </div>
+    );
+  },
+
+  // 29 checkout-celebration-burst: success check + confetti explosion.
+  'checkout-celebration-burst': (p) => {
+    const burst = clamp01((p - 0.34) / 0.5);
+    const check = seg(p, 0.2, 0.42);
+    const colors = ['#D9722B', '#16a34a', '#f5b301', '#7c5cff', '#22c3aa'];
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 overflow-hidden">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-[0_12px_30px_rgba(22,163,74,0.5)]" style={{ transform: `scale(${0.4 + check * 0.6})`, opacity: check }}>
+          <Check className="h-7 w-7" strokeWidth={2.4} />
+        </span>
+        <p className="text-sm font-black text-white" style={{ opacity: check }}>تم استلام طلبك بنجاح</p>
+        <p className="text-[10px] font-bold text-white/60" style={{ opacity: check }}>رقم الطلب SK-1042</p>
+        {burst > 0 && burst < 1 && Array.from({ length: 30 }).map((_, i) => {
+          const a = (i / 30) * Math.PI * 2;
+          const d = burst * (70 + (i % 5) * 16);
+          return (
+            <span key={i} className="absolute left-1/2 top-[38%] h-[11px] w-[7px] rounded-[2px]"
+              style={{ background: colors[i % colors.length], opacity: 1 - burst, transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.72 + burst * burst * 90}px) rotate(${burst * (360 + i * 37)}deg)` }} />
+          );
+        })}
+      </div>
+    );
+  },
+
+  // 30 adaptive-accent-backdrop: glow travels sections, hue shifts.
+  'adaptive-accent-backdrop': (p) => {
+    const s = seg(p, 0.06, 0.88);
+    return (
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0" style={{
+          background: `radial-gradient(300px circle at 82% ${10 + s * 68}%, rgba(217,114,43,0.42), transparent 65%), radial-gradient(260px circle at 12% ${34 + s * 52}%, rgba(124,92,255,0.3), transparent 65%)`,
+          filter: `hue-rotate(${s * 46 - 23}deg)`,
+        }} />
+        <div className="relative space-y-2.5 p-4 pt-6" style={{ transform: `translateY(${-s * 56}px)` }}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rounded-xl border border-white/15 bg-white/[0.06] p-2.5 backdrop-blur-sm">
+              <div className="h-2 w-2/5 rounded-full bg-white/70" />
+              <div className="mt-2 grid grid-cols-3 gap-2" dir="rtl">
+                {[0, 1, 2].map((j) => <MiniCard key={j} tone={TONES[(i + j) % TONES.length]} imgH={30} />)}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -762,10 +976,15 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
               </p>
               <span
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${
-                  def.group === 'signature' ? 'bg-[#D9722B] text-white' : 'bg-white/12 text-white/85'
+                  def.group === 'premium' ? 'bg-violet-600 text-white' : def.group === 'signature' ? 'bg-[#D9722B] text-white' : 'bg-white/12 text-white/85'
                 }`}
               >
-                {def.group === 'signature' ? `${t('motion.demo.signature')} ✨` : t('motion.demo.standard')}
+                {def.group === 'standard' ? t('motion.demo.standard') : (
+                  <span className="inline-flex items-center gap-1">
+                    <Sparkles className="h-3 w-3" strokeWidth={1.75} />
+                    {t(def.group === 'premium' ? 'motion.demo.premium' : 'motion.demo.signature')}
+                  </span>
+                )}
               </span>
               <button
                 type="button"
@@ -774,7 +993,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                 aria-label={t('motion.demo.close')}
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-black hover:bg-white/20"
               >
-                ✕
+                <X className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
             </div>
 
@@ -809,7 +1028,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                     onClick={togglePlay}
                     className="rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur hover:bg-black/80"
                   >
-                    {playing ? `⏸ ${t('motion.demo.pause')}` : `▶ ${t('motion.demo.play')}`}
+                    {playing ? <span className="inline-flex items-center gap-1"><Pause className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.pause')}</span> : <span className="inline-flex items-center gap-1"><Play className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.play')}</span>}
                   </button>
                   <button
                     type="button"
@@ -817,7 +1036,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                     onClick={replay}
                     className="rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur hover:bg-black/80"
                   >
-                    ↻ {t('motion.demo.replay')}
+                    <span className="inline-flex items-center gap-1"><RotateCcw className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.replay')}</span>
                   </button>
                 </div>
                 {/* Looping progress */}
@@ -849,7 +1068,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                     : 'bg-[#D9722B] text-white hover:bg-[#c4641f]'
                 }`}
               >
-                {active ? `✓ ${t('motion.demo.active')}` : `+ ${t('motion.demo.activate')}`}
+                {active ? <span className="inline-flex items-center justify-center gap-1"><Check className="h-3.5 w-3.5" strokeWidth={2} />{t('motion.demo.active')}</span> : `+ ${t('motion.demo.activate')}`}
               </button>
               <button
                 type="button"
@@ -857,7 +1076,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                 onClick={onNext}
                 className="shrink-0 rounded-full bg-white/10 px-3.5 py-2 text-xs font-black text-white hover:bg-white/20"
               >
-                {t('motion.demo.next')} ←
+                <span className="inline-flex items-center gap-1">{t('motion.demo.next')}<ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} /></span>
               </button>
             </div>
           </motion.div>

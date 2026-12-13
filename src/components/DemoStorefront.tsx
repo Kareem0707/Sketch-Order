@@ -53,6 +53,7 @@ import {
 } from './PreviewTopBar';
 import { useLanguage } from '../i18n';
 import { playClick } from '../utils/soundEffects';
+import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
 
 interface DemoStorefrontProps {
@@ -85,6 +86,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   const theme = templateCardTheme(template);
   const title = formatTemplateDisplayTitle(template.name, template.nameEn);
   const [mode, setMode] = useState<PreviewMode>(initialPreviewMode);
+  useZeroDelayFirstRow([template.id, mode]);
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
     setSheetBounds((prev) =>

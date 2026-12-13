@@ -38,6 +38,36 @@ import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
+import { useZeroDelayFirstRow } from './storefront/zeroDelay';
+import { getOptimizedImageAttrs } from '../utils/smart-image';
+
+// M1 preload (Worker D): no card hover hook exists in
+// templateCardComposition (another worker's file), so a document-level
+// pointerover listener in this module preloads the hero-desktop
+// candidate when a gallery card (.fx-tilt-card) is first hovered —
+// by click time the modal hero is already in cache. Deduped per src.
+const preloadedHeroes = new Set<string>();
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerover',
+    (e) => {
+      const card = (e.target as Element | null)?.closest?.('.fx-tilt-card');
+      const img = card?.querySelector('img');
+      const src = img?.currentSrc || img?.src;
+      if (!src || preloadedHeroes.has(src)) return;
+      preloadedHeroes.add(src);
+      const attrs = getOptimizedImageAttrs(src, 'hero-desktop');
+      const pre = new Image();
+      pre.decoding = 'sync';
+      if (attrs.srcSet) {
+        pre.srcset = attrs.srcSet;
+        pre.sizes = attrs.sizes;
+      }
+      pre.src = attrs.src;
+    },
+    { passive: true },
+  );
+}
 
 interface TemplateLivePreviewModalProps {
   template: StudioTemplateMeta;
@@ -170,6 +200,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // the page behind the preview can no longer scroll.
   // The modal is mounted ONLY while open, so the lock is always active.
   useBodyScrollLock(true);
+  useZeroDelayFirstRow([template.id, mode]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

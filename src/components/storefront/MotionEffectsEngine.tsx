@@ -68,6 +68,11 @@ const PARADIGM_SUPPRESSED: ReadonlySet<MotionEffectId> = new Set([
   'infinite-smooth-marquee',
   'floating-hero-badge',
   'section-blur-focus',
+  'bento-border-beam',
+  'kinetic-scroll-skew',
+  'clip-path-image-wipe',
+  'split-word-blur-reveal',
+  'hover-product-angle-swap',
 ]);
 
 export function effectiveMotionEffects(
@@ -131,6 +136,15 @@ export const MotionEffectsOverlays: React.FC<{
       )}
       {active.has('add-to-cart-spark') && (
         <div className="fx-spark-layer" data-fx-spark-layer aria-hidden="true" />
+      )}
+      {active.has('ambient-mesh-aurora') && (
+        <div className="fx-aurora" data-fx-aurora aria-hidden="true"><i /><i /><i /></div>
+      )}
+      {active.has('adaptive-accent-backdrop') && (
+        <div className="fx-accent-backdrop" data-fx-accent-backdrop aria-hidden="true" />
+      )}
+      {active.has('checkout-celebration-burst') && (
+        <div className="fx-celebrate-layer" data-fx-celebrate-layer aria-hidden="true" />
       )}
     </>
   );
@@ -248,6 +262,28 @@ function discover(root: HTMLElement): void {
       if (pill) (pill as HTMLElement).dataset.fxFloat = '';
     }
   }
+}
+
+const splitOriginals = new WeakMap<HTMLElement, string>();
+/** 24 split-word-blur-reveal: wrap headline words in .fx-word spans.
+ *  Only plain-text headlines are split (rich markup is left untouched);
+ *  original text is restored on engine cleanup. */
+function splitHeadlineWords(el: HTMLElement): void {
+  if (el.querySelector('.fx-word')) return;
+  if (el.children.length > 0) return;
+  const text = el.textContent || '';
+  if (!text.trim()) return;
+  if (!splitOriginals.has(el)) splitOriginals.set(el, text);
+  el.textContent = '';
+  text.split(/(\s+)/).forEach((part, i) => {
+    if (!part) return;
+    if (/^\s+$/.test(part)) { el.appendChild(document.createTextNode(' ')); return; }
+    const span = document.createElement('span');
+    span.className = 'fx-word';
+    span.style.setProperty('--fx-w', String(Math.min(i, 14)));
+    span.textContent = part;
+    el.appendChild(span);
+  });
 }
 
 function findScroller(root: HTMLElement): HTMLElement | Window {
@@ -388,7 +424,7 @@ export function useMotionEffects(
             }
           });
       }
-      if (has('stagger-product-grid')) {
+      if (has('stagger-product-grid') || has('clip-path-image-wipe')) {
         const cards = [...root.querySelectorAll('[data-fx-card]')] as HTMLElement[];
         cards.forEach((card, i) => {
           // Capped cascade: 6-step cycle, max delay 5 * 42ms = 210ms.
@@ -400,6 +436,16 @@ export function useMotionEffects(
         root
           .querySelectorAll('[data-fx-headline]')
           .forEach((el) => targets.push({ el: el as HTMLElement, card: false }));
+      }
+      if (!cardsOnly && has('split-word-blur-reveal')) {
+        root.querySelectorAll('[data-fx-headline]').forEach((el) => {
+          const node = el as HTMLElement;
+          if (node.classList.contains('fx-words-in') && node.querySelector('.fx-word')) return;
+          splitHeadlineWords(node);
+          node.classList.remove('fx-words-in');
+          // Release next frame so word transitions run from blur state.
+          requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('fx-words-in')));
+        });
       }
 
       const armed: HTMLElement[] = [];
@@ -515,6 +561,9 @@ export function useMotionEffects(
       ? (root.querySelector('.store-hero img, [data-fx-hero] img, [data-smart-hero] img') as HTMLElement | null)
       : null;
     let scrollRaf = 0;
+    let lastScrollTop = scrollTop();
+    let lastScrollAt = performance.now();
+    let skewDecay = 0;
     const onScroll = () => {
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
@@ -532,9 +581,24 @@ export function useMotionEffects(
           const y = Math.min(60, Math.max(0, top * 0.14));
           heroImg.style.translate = `0 ${y.toFixed(1)}px`;
         }
+        if (has('kinetic-scroll-skew')) {
+          const now = performance.now();
+          const velocity = (top - lastScrollTop) / Math.max(16, now - lastScrollAt); // px/ms
+          const skew = Math.max(-2.4, Math.min(2.4, velocity * 1.6));
+          root.style.setProperty('--fx-skew', `${skew.toFixed(2)}deg`);
+          window.clearTimeout(skewDecay);
+          skewDecay = window.setTimeout(() => root.style.setProperty('--fx-skew', '0deg'), 140);
+          lastScrollTop = top;
+          lastScrollAt = now;
+        }
+        if (has('adaptive-accent-backdrop')) {
+          const max = scrollMax();
+          const p = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0;
+          root.style.setProperty('--fx-backdrop-shift', `${(p * 14).toFixed(2)}%`);
+        }
       });
     };
-    if (has('sticky-glass-navbar') || progressFill || heroImg) {
+    if (has('sticky-glass-navbar') || progressFill || heroImg || has('kinetic-scroll-skew') || has('adaptive-accent-backdrop')) {
       scroller.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
       cleanups.push(() => {
@@ -542,6 +606,9 @@ export function useMotionEffects(
         if (scrollRaf) cancelAnimationFrame(scrollRaf);
         root.classList.remove('fx-scrolled');
         if (heroImg) heroImg.style.translate = '';
+        window.clearTimeout(skewDecay);
+        root.style.removeProperty('--fx-skew');
+        root.style.removeProperty('--fx-backdrop-shift');
       });
     }
 
@@ -707,6 +774,164 @@ export function useMotionEffects(
     armBadges();
     cleanups.push(() => badgeObservers.forEach((mo) => mo.disconnect()));
 
+    // ---- 21 bento-border-beam: beam only the first 8 cards (perf) ----
+    const markBeamCards = () => {
+      if (!has('bento-border-beam')) return;
+      root.querySelectorAll('[data-fx-card]').forEach((card, i) => {
+        if (i < 8) (card as HTMLElement).dataset.fxBeam = '';
+        else delete (card as HTMLElement).dataset.fxBeam;
+      });
+    };
+    if (has('bento-border-beam')) {
+      markBeamCards();
+      (root as unknown as { __fxMarkBeam?: () => void }).__fxMarkBeam = markBeamCards;
+      cleanups.push(() => root.querySelectorAll('[data-fx-beam]').forEach((el) => delete (el as HTMLElement).dataset.fxBeam));
+    }
+
+    // ---- 27 hover-product-angle-swap: second-angle clone layer --------
+    const syncAngleClones = () => {
+      if (!has('hover-product-angle-swap')) return;
+      [...root.querySelectorAll('[data-fx-card]')].slice(0, 12).forEach((card) => {
+        const node = card as HTMLElement;
+        const img = node.querySelector('img:not(.fx-angle-clone)') as HTMLImageElement | null;
+        if (!img) return;
+        let clone = node.querySelector('.fx-angle-clone') as HTMLImageElement | null;
+        if (!clone) {
+          clone = document.createElement('img');
+          clone.className = 'fx-angle-clone';
+          clone.alt = '';
+          clone.setAttribute('aria-hidden', 'true');
+          node.appendChild(clone);
+        }
+        if (clone.src === img.src && clone.style.width) return; // already synced — no layout reads
+        clone.src = img.src;
+        const cr = node.getBoundingClientRect();
+        const ir = img.getBoundingClientRect();
+        clone.style.left = `${ir.left - cr.left}px`;
+        clone.style.top = `${ir.top - cr.top}px`;
+        clone.style.width = `${ir.width}px`;
+        clone.style.height = `${ir.height}px`;
+      });
+    };
+    if (has('hover-product-angle-swap')) {
+      requestAnimationFrame(syncAngleClones);
+      cleanups.push(() => root.querySelectorAll('.fx-angle-clone').forEach((el) => el.remove()));
+      (root as unknown as { __fxSyncAngle?: () => void }).__fxSyncAngle = syncAngleClones;
+    }
+
+    // ---- 28 price-number-roll: count between old/new price text -------
+    const priceState = new WeakMap<HTMLElement, number>();
+    const PRICE_RE = /([\d][\d,\u0660-\u0669]*)/;
+    const rollPrice = (el: HTMLElement, from: number, to: number) => {
+      const template = el.textContent || '';
+      const start = performance.now();
+      el.classList.remove('fx-price-rolling');
+      void el.offsetWidth;
+      el.classList.add('fx-price-rolling');
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / 450);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const value = Math.round(from + (to - from) * eased);
+        el.textContent = template.replace(PRICE_RE, value.toLocaleString('en-US'));
+        if (t < 1) requestAnimationFrame(tick);
+        else later(() => el.classList.remove('fx-price-rolling'), 60);
+      };
+      requestAnimationFrame(tick);
+    };
+    let priceElsCache: HTMLElement[] = [];
+    let priceCardCount = -1;
+    const scanPrices = (rollChanged: boolean) => {
+      if (!has('price-number-roll')) return;
+      const cardCount = root.querySelectorAll('[data-fx-card]').length;
+      if (cardCount !== priceCardCount) {
+        priceCardCount = cardCount;
+        const els = new Set<HTMLElement>();
+        root.querySelectorAll('[data-cart-total], [data-preview-cart-total], [data-fx-price]').forEach((el) => els.add(el as HTMLElement));
+        root.querySelectorAll('[data-fx-card] *').forEach((el) => {
+          const node = el as HTMLElement;
+          if (node.children.length === 0 && /(ج\.م|EGP|ر\.س|\$)/.test(node.textContent || '')) els.add(node);
+        });
+        priceElsCache = [...els];
+      }
+      const els = priceElsCache.filter((el) => el.isConnected);
+      els.forEach((el) => {
+        if (el.classList.contains('fx-price-rolling')) return; // own roll writes
+        const m = (el.textContent || '').replace(/,/g, '').match(/[\d]+/);
+        if (!m) return;
+        const value = parseInt(m[0], 10);
+        const prev = priceState.get(el);
+        priceState.set(el, value);
+        if (rollChanged && prev !== undefined && prev !== value && !el.classList.contains('fx-price-rolling')) {
+          rollPrice(el, prev, value);
+          priceState.set(el, value);
+        }
+      });
+    };
+    if (has('price-number-roll')) scanPrices(false);
+
+    // ---- 29 checkout-celebration-burst --------------------------------
+    const celebrated = new WeakSet<Element>();
+    const celebrate = () => {
+      const layer = root.querySelector('[data-fx-celebrate-layer]') as HTMLElement | null;
+      const accent = getComputedStyle(root).getPropertyValue('--fx-accent').trim() || '#D9722B';
+      // DOM confetti pieces (no extra bundle; GPU transform/opacity).
+      if (layer) {
+        const colors = [accent, '#16a34a', '#f5b301', '#7c5cff', '#22c3aa'];
+        const w = layer.clientWidth || root.clientWidth;
+        for (let i = 0; i < 30; i++) {
+          const piece = document.createElement('span');
+          piece.className = 'fx-confetti-piece';
+          piece.style.left = `${w / 2 + (Math.random() - 0.5) * w * 0.5}px`;
+          piece.style.top = '18%';
+          piece.style.background = colors[i % colors.length];
+          piece.style.setProperty('--cx', `${(Math.random() - 0.5) * 340}px`);
+          piece.style.setProperty('--cy', `${180 + Math.random() * 260}px`);
+          piece.style.setProperty('--cr', `${360 + Math.random() * 540}deg`);
+          piece.style.animationDelay = `${Math.random() * 0.18}s`;
+          layer.appendChild(piece);
+          later(() => piece.remove(), 1900);
+        }
+      }
+      // canvas-confetti (already a platform dependency) for the big burst.
+      void import('canvas-confetti')
+        .then((mod) => {
+          const confetti = (mod as { default: (o: Record<string, unknown>) => void }).default;
+          confetti({ particleCount: 90, spread: 75, origin: { y: 0.3 }, colors: [accent, '#16a34a', '#f5b301'], disableForReducedMotion: true });
+        })
+        .catch(() => undefined);
+    };
+    const scanCelebration = () => {
+      if (!has('checkout-celebration-burst')) return;
+      root.querySelectorAll('h1, h2, h3, p, [data-order-success]').forEach((el) => {
+        if (celebrated.has(el)) return;
+        if (el.hasAttribute('data-order-success') || /تم استلام طلبك|تم تأكيد الطلب|order (confirmed|received)/i.test(el.textContent || '')) {
+          celebrated.add(el);
+          celebrate();
+        }
+      });
+    };
+    if (has('checkout-celebration-burst')) scanCelebration();
+
+    // ---- 26 elastic-cart-drawer: sheet portals outside the root -------
+    if (has('elastic-cart-drawer')) {
+      const seenSheets = new WeakSet<Element>();
+      const armSheet = () => {
+        document.querySelectorAll('[data-cart-sheet], [data-fx-cart-drawer]').forEach((sheet) => {
+          if (seenSheets.has(sheet)) return;
+          seenSheets.add(sheet);
+          const target = (sheet.parentElement || sheet) as HTMLElement;
+          target.classList.remove('fx-elastic-in');
+          void target.offsetWidth;
+          target.classList.add('fx-elastic-in');
+          later(() => target.classList.remove('fx-elastic-in'), 700);
+        });
+      };
+      armSheet();
+      const sheetMo = new MutationObserver(armSheet);
+      sheetMo.observe(document.body, { childList: true, subtree: true });
+      cleanups.push(() => sheetMo.disconnect());
+    }
+
     // ---- جرّب micro-triggers from the Studio panel ----------------------
     const onTry = (e: Event) => {
       const id = (e as CustomEvent<{ id?: MotionEffectId }>).detail?.id;
@@ -740,6 +965,33 @@ export function useMotionEffects(
           img.classList.add('fx-img-loading');
           later(() => img.classList.remove('fx-img-loading'), 900);
         });
+      } else if (id === 'clip-path-image-wipe') {
+        armEntrances(true, true);
+      } else if (id === 'split-word-blur-reveal') {
+        root.querySelectorAll('[data-fx-headline]').forEach((el) => {
+          const node = el as HTMLElement;
+          splitHeadlineWords(node);
+          node.classList.remove('fx-words-in');
+          requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('fx-words-in')));
+        });
+      } else if (id === 'kinetic-scroll-skew') {
+        root.style.setProperty('--fx-skew', '-2.2deg');
+        later(() => root.style.setProperty('--fx-skew', '0deg'), 420);
+      } else if (id === 'price-number-roll') {
+        root.querySelectorAll('[data-cart-total], [data-preview-cart-total], [data-fx-price]').forEach((el) => {
+          const node = el as HTMLElement;
+          const m = (node.textContent || '').replace(/,/g, '').match(/[\d]+/);
+          if (m) rollPrice(node, Math.round(parseInt(m[0], 10) * 0.8), parseInt(m[0], 10));
+        });
+      } else if (id === 'checkout-celebration-burst') {
+        celebrate();
+      } else if (id === 'elastic-cart-drawer') {
+        document.querySelectorAll('[data-cart-sheet]').forEach((sheet) => {
+          const target = (sheet.parentElement || sheet) as HTMLElement;
+          target.classList.remove('fx-elastic-in');
+          void target.offsetWidth;
+          target.classList.add('fx-elastic-in');
+        });
       }
       // Hover/pointer effects (zoom, lift, press, magnetic, tilt, sheen,
       // spotlight, float, glass, progress, parallax, morph) preview live
@@ -750,7 +1002,10 @@ export function useMotionEffects(
 
     // ---- Rescan on DOM changes (category switch, search, cart) ---------
     let rescanRaf = 0;
-    const mo = new MutationObserver(() => {
+    const mo = new MutationObserver((mutations) => {
+      const addedText = mutations.some((m) =>
+        [...m.addedNodes].some((n) => /تم استلام|تم تأكيد|order (confirmed|received)/i.test(n.textContent || '')),
+      );
       if (rescanRaf) return;
       rescanRaf = requestAnimationFrame(() => {
         rescanRaf = 0;
@@ -758,9 +1013,13 @@ export function useMotionEffects(
         armEntrances();
         armBadges();
         (root as unknown as { __fxArmImages?: () => void }).__fxArmImages?.();
+        (root as unknown as { __fxSyncAngle?: () => void }).__fxSyncAngle?.();
+        (root as unknown as { __fxMarkBeam?: () => void }).__fxMarkBeam?.();
+        scanPrices(true);
+        if (addedText) scanCelebration();
       });
     });
-    mo.observe(root, { childList: true, subtree: true });
+    mo.observe(root, { childList: true, subtree: true, characterData: has('price-number-roll') });
     cleanups.push(() => {
       mo.disconnect();
       if (rescanRaf) cancelAnimationFrame(rescanRaf);
@@ -771,6 +1030,12 @@ export function useMotionEffects(
       cleanups.forEach((fn) => fn());
       pending.clear();
       entering.clear();
+      root.querySelectorAll('[data-fx-headline]').forEach((el) => {
+        const node = el as HTMLElement;
+        const original = splitOriginals.get(node);
+        if (original !== undefined && node.querySelector('.fx-word')) node.textContent = original;
+        node.classList.remove('fx-words-in');
+      });
       root.querySelectorAll('.fx-pre, [data-fx-done]').forEach((el) => {
         el.classList.remove('fx-pre', 'fx-in', 'fx-force');
         delete (el as HTMLElement).dataset.fxDone;

@@ -415,3 +415,62 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 
   return placed.map((a) => a.item);
 }
+
+// ---------------------------------------------------------------------------
+// Flagship pins (Module 2, 2026-12-13) — default "الكل" ordering only.
+//
+// The default gallery (home showcase strip + /templates "الكل") opens with
+// six flagship templates in this exact order and closes with Darb strictly
+// last; everything between keeps the interleave above. #4 is Codebase
+// (codebase-dev), chosen over Aura (aura-store): Codebase's dark #0D1117
+// stage + green accent anchors the second row (row themes D-L-L / D-L-L),
+// while Aura's pale #F5F5F7 would leave Naseem as the only dark card in the
+// top 6. Category-filtered views, search, favorites and "الأكثر استخداماً"
+// do NOT use these pins — they keep raw catalog order (see
+// TEMPLATE_CATALOG_INDEX in studioData.ts), so Darb is not forced last
+// inside its own category.
+// ---------------------------------------------------------------------------
+
+/** Flagship top-6, in display order: Naseem, Sitra, Kicks, Codebase, Nabta, Sketch. */
+export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
+  'naseem-perfume',
+  'sitra-modest',
+  'kicks',
+  'codebase-dev',
+  'nabta-plants',
+  'sketch-order',
+];
+
+/** Pinned strictly last in the default "الكل" order: Darb. */
+export const FLAGSHIP_LAST_TEMPLATE_ID = 'darb-bikes';
+
+/**
+ * Pin the flagship top-6 first (in FLAGSHIP_TOP_TEMPLATE_IDS order) and
+ * Darb last; the middle keeps its input order untouched. Total and
+ * permutation-preserving: ids missing from the input are skipped, every
+ * input item appears exactly once.
+ */
+export function pinFlagshipTemplates<T extends { id: string }>(items: readonly T[]): T[] {
+  const byId = new Map(items.map((item) => [item.id, item] as const));
+  const pinned = new Set<string>([...FLAGSHIP_TOP_TEMPLATE_IDS, FLAGSHIP_LAST_TEMPLATE_ID]);
+  const top = FLAGSHIP_TOP_TEMPLATE_IDS.flatMap((id) => {
+    const item = byId.get(id);
+    return item ? [item] : [];
+  });
+  const middle = items.filter((item) => !pinned.has(item.id));
+  const lastItem = byId.get(FLAGSHIP_LAST_TEMPLATE_ID);
+  return [...top, ...middle, ...(lastItem ? [lastItem] : [])];
+}
+
+/**
+ * Default "الكل" gallery order: flagship top-6 pinned, the remaining
+ * templates interleaved for grid diversity (unchanged algorithm), Darb
+ * strictly last.
+ */
+export function interleaveWithFlagshipPins<T extends InterleavableTemplate>(
+  templates: readonly T[],
+): T[] {
+  const pinned = new Set<string>([...FLAGSHIP_TOP_TEMPLATE_IDS, FLAGSHIP_LAST_TEMPLATE_ID]);
+  const rest = templates.filter((t) => !pinned.has(t.id));
+  return pinFlagshipTemplates([...templates.filter((t) => pinned.has(t.id)), ...interleaveTemplatesForDiversity(rest)]);
+}

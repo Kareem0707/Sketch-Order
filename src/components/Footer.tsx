@@ -84,7 +84,7 @@ export const Footer: React.FC<FooterProps> = ({
                     playClick();
                     onOpenStudio();
                   }}
-                  className="mt-2"
+                  className="mt-2 w-full sm:w-auto"
                 >
                   <Hammer className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />
                   <span>{t('footer.011')}</span>

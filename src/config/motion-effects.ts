@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Motion effects registry (Module 2, Worker E, 2026-12-12).
 //
-// The 20 toggleable storefront motion effects the merchant picks in the
+// The 30 toggleable storefront motion effects the merchant picks in the
 // Studio accordion «الإيفيكتات والحركة». The chosen ids travel in
 // CustomStoreConfig.motionEffects through the whole persistence path:
 // Studio draft (localStorage sketch_studio_draft_v1, whole config) ->
@@ -48,11 +48,22 @@ export const MOTION_EFFECT_IDS = [
   'floating-hero-badge',
   'add-to-cart-spark',
   'section-blur-focus',
+  // Group C — إيفيكتات الجيل الجديد (21-30, 2026-12-13)
+  'bento-border-beam',
+  'kinetic-scroll-skew',
+  'clip-path-image-wipe',
+  'split-word-blur-reveal',
+  'ambient-mesh-aurora',
+  'elastic-cart-drawer',
+  'hover-product-angle-swap',
+  'price-number-roll',
+  'checkout-celebration-burst',
+  'adaptive-accent-backdrop',
 ] as const;
 
 export type MotionEffectId = (typeof MOTION_EFFECT_IDS)[number];
 
-export type MotionEffectGroup = 'standard' | 'signature';
+export type MotionEffectGroup = 'standard' | 'signature' | 'premium';
 
 export interface MotionEffectDef {
   id: MotionEffectId;
@@ -91,22 +102,31 @@ export const MOTION_EFFECTS: readonly MotionEffectDef[] = [
   { id: 'floating-hero-badge', group: 'signature', nameAr: 'طفو ناعم للشارات', descAr: 'شارات العروض تطفو بهدوء فوق الواجهة' },
   { id: 'add-to-cart-spark', group: 'signature', nameAr: 'شرارة احتفال الإضافة للسلة', descAr: 'شرارات صغيرة تحتفل بكل إضافة ناجحة للسلة' },
   { id: 'section-blur-focus', group: 'signature', nameAr: 'دخول بتركيز العدسة', descAr: 'الأقسام تدخل من ضباب خفيف إلى تركيز حاد كعدسة كاميرا' },
+  { id: 'bento-border-beam', group: 'premium', nameAr: 'شعاع حدود البينتو', descAr: 'خط ضوئي يدور حول حدود الكروت المميزة' },
+  { id: 'kinetic-scroll-skew', group: 'premium', nameAr: 'ميل حركي مع السكرول', descAr: 'المحتوى يميل بخفة مع سرعة التمرير ثم يستقر' },
+  { id: 'clip-path-image-wipe', group: 'premium', nameAr: 'كشف الصور بالمسح', descAr: 'الصور تُكشف بمسحة قصّ سينمائية عند الظهور' },
+  { id: 'split-word-blur-reveal', group: 'premium', nameAr: 'كشف الكلمات الضبابي', descAr: 'كلمات العنوان تظهر كلمة كلمة من ضباب ناعم' },
+  { id: 'ambient-mesh-aurora', group: 'premium', nameAr: 'هالة شبكية محيطية', descAr: 'تدرجات ضوئية ناعمة تتحرك خلف المحتوى' },
+  { id: 'elastic-cart-drawer', group: 'premium', nameAr: 'درج سلة مرن', descAr: 'درج السلة يدخل بارتداد مرن حيوي' },
+  { id: 'hover-product-angle-swap', group: 'premium', nameAr: 'تبديل زاوية المنتج', descAr: 'صورة المنتج تتبدل لزاوية ثانية عند التمرير' },
+  { id: 'price-number-roll', group: 'premium', nameAr: 'تدحرج أرقام الأسعار', descAr: 'الأسعار تعدّ وتتدحرج عند تغيّرها' },
+  { id: 'checkout-celebration-burst', group: 'premium', nameAr: 'احتفال إتمام الطلب', descAr: 'انفجار قصاصات عند نجاح الطلب' },
+  { id: 'adaptive-accent-backdrop', group: 'premium', nameAr: 'خلفية تتكيف مع لون المتجر', descAr: 'توهج خلفي يتنقل مع أقسام الصفحة بلون متجرك' },
 ];
 
-/** هادئ (3): the quiet essentials — reveal, tactile buttons, glass header. */
+/** هادئ (4): the quiet essentials — reveal, zoom, tactile, glass header. */
 export const CALM_MOTION_EFFECTS: readonly MotionEffectId[] = [
   'scroll-reveal-fade',
+  'image-hover-zoom',
   'button-tactile-press',
   'sticky-glass-navbar',
 ];
 
 /**
- * متوازن (6) — the default for new stores and for existing stores whose
- * config predates this module (undefined). Chosen as the professional
- * baseline every storefront benefits from with zero layout risk: section
- * reveal + product stagger (entrance), image zoom + card lift (hover
- * depth), tactile press (touch feedback), glass navbar (scroll chrome).
- * No pointer-tracking, no loops, no extra strips — safe on phones.
+ * متوازن (8) — default stamped explicitly on NEW stores
+ * (buildInitialStoreConfig). Old balanced 6 + skeleton shimmer +
+ * cart-badge bounce: entrance, hover depth, touch feedback, glass
+ * chrome, loading polish, cart feedback. No pointer-tracking/loops.
  */
 export const BALANCED_MOTION_EFFECTS: readonly MotionEffectId[] = [
   'scroll-reveal-fade',
@@ -115,22 +135,42 @@ export const BALANCED_MOTION_EFFECTS: readonly MotionEffectId[] = [
   'card-elevation-lift',
   'button-tactile-press',
   'sticky-glass-navbar',
-];
-
-/** فخم (12): balanced + loading/badge/progress polish + sheen, headline
- *  reveal and floating badges. Still no pointer-tracking effects. */
-export const LUXE_MOTION_EFFECTS: readonly MotionEffectId[] = [
-  ...BALANCED_MOTION_EFFECTS,
   'skeleton-shimmer-load',
   'cart-badge-bounce',
+];
+
+/**
+ * Pre-2026-12-13 balanced set (6). Stores whose config predates the
+ * module (motionEffects === undefined) keep resolving to exactly this —
+ * existing stamped/unstamped sets are unchanged by the 21-30 expansion;
+ * only new stores get the 8-effect balanced default stamped.
+ */
+export const LEGACY_DEFAULT_MOTION_EFFECTS: readonly MotionEffectId[] = [
+  'scroll-reveal-fade',
+  'stagger-product-grid',
+  'image-hover-zoom',
+  'card-elevation-lift',
+  'button-tactile-press',
+  'sticky-glass-navbar',
+];
+
+/** إبداعي (15): balanced + progress/sheen/headline/float + beam, wipe, price roll. */
+export const CREATIVE_MOTION_EFFECTS: readonly MotionEffectId[] = [
+  ...BALANCED_MOTION_EFFECTS,
   'scroll-progress-bar',
   'button-liquid-sheen',
   'masked-headline-reveal',
   'floating-hero-badge',
+  'bento-border-beam',
+  'clip-path-image-wipe',
+  'price-number-roll',
 ];
 
+/** @deprecated alias — إبداعي replaced فخم (2026-12-13). */
+export const LUXE_MOTION_EFFECTS = CREATIVE_MOTION_EFFECTS;
+
 export interface MotionPresetDef {
-  id: 'calm' | 'balanced' | 'luxe' | 'all' | 'off';
+  id: 'calm' | 'balanced' | 'creative' | 'all' | 'off';
   /** i18n key for the preset label (motion.preset.<id>). */
   labelKey: string;
   effects: readonly MotionEffectId[];
@@ -139,7 +179,7 @@ export interface MotionPresetDef {
 export const MOTION_PRESETS: readonly MotionPresetDef[] = [
   { id: 'calm', labelKey: 'motion.preset.calm', effects: CALM_MOTION_EFFECTS },
   { id: 'balanced', labelKey: 'motion.preset.balanced', effects: BALANCED_MOTION_EFFECTS },
-  { id: 'luxe', labelKey: 'motion.preset.luxe', effects: LUXE_MOTION_EFFECTS },
+  { id: 'creative', labelKey: 'motion.preset.creative', effects: CREATIVE_MOTION_EFFECTS },
   { id: 'all', labelKey: 'motion.preset.all', effects: MOTION_EFFECT_IDS },
   { id: 'off', labelKey: 'motion.preset.off', effects: [] },
 ];
@@ -155,14 +195,14 @@ export function sanitizeMotionEffects(value: unknown): MotionEffectId[] | undefi
 
 /**
  * The effects a storefront should actually run:
- * undefined (pre-module config) -> balanced defaults; [] -> none;
+ * undefined (pre-module config) -> legacy balanced 6 (unchanged); [] -> none;
  * otherwise the sanitized explicit list.
  */
 export function resolveMotionEffects(
   config: { motionEffects?: readonly MotionEffectId[] } | null | undefined,
 ): MotionEffectId[] {
-  if (!config || config.motionEffects === undefined) return [...BALANCED_MOTION_EFFECTS];
-  return sanitizeMotionEffects(config.motionEffects) ?? [...BALANCED_MOTION_EFFECTS];
+  if (!config || config.motionEffects === undefined) return [...LEGACY_DEFAULT_MOTION_EFFECTS];
+  return sanitizeMotionEffects(config.motionEffects) ?? [...LEGACY_DEFAULT_MOTION_EFFECTS];
 }
 
 /** True when the list exactly matches a named preset (for Studio chips). */

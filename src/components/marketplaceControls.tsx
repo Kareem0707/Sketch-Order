@@ -106,8 +106,11 @@ export const ModeSwitcher: React.FC<{
       activeIndex={activeIndex}
       pillInsetY={4}
       pillClassName="rounded-full bg-[#141517] shadow-[0_4px_12px_-4px_rgba(20,21,23,0.5)]"
-      className={`flex h-11 shrink-0 items-center rounded-full border p-1 ${
-        isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
+      // Module 7: frame wears the unified sketch family token
+      // (.sketch-seg-frame — 1.75px ink, organic radius, 2px hard
+      // shadow, same as .sketch-nav-ctrl); sliding pill unchanged.
+      className={`sketch-seg-frame flex h-11 shrink-0 items-center p-1 ${
+        isDarkMode ? 'bg-[#1C1C1C]' : 'bg-white'
       }`}
     >
       {options.map((opt, i) => {

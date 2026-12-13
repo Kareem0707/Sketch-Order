@@ -27,6 +27,10 @@ import { supabase } from './lib/supabase';
 import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useLanguage } from './i18n';
 import { SketchButton } from './components/ui/SketchButton';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
+import { DraftingScrollEngine } from './components/motion/DraftingScrollEngine';
+import { BlueprintCanvasParallax } from './components/motion/BlueprintCanvasParallax';
+import { DraftingSheetReveal } from './components/motion/DraftingSheetReveal';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
 // sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
@@ -848,6 +852,14 @@ export const App: React.FC = () => {
         isAdminAuthenticated={isAdminAuthenticated}
       />
 
+      {/* Modules 4+5 — living drafting pen (landing only): blueprint
+          dot-grid parallax, spine/ruler ink engine. LazyMotion +
+          MotionConfig reducedMotion="user" feed the m components. */}
+      <LazyMotion features={domAnimation}>
+      <MotionConfig reducedMotion="user">
+      <BlueprintCanvasParallax />
+      <DraftingScrollEngine rtl={lang === 'ar'} />
+
       {/* Main Content Sections */}
       <main>
         {/* Section: Hero Doodle & Problem/Solution */}
@@ -876,6 +888,7 @@ export const App: React.FC = () => {
 
         {/* Practical 3-Step Process Callout */}
         <section
+          id="drafting-steps"
           className={`py-12 border-y-2 select-none transition-colors ${
             isDarkMode
               ? 'bg-[#111111] border-[#333333]'
@@ -890,8 +903,9 @@ export const App: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Step 1 */}
+              <DraftingSheetReveal delay={0.0} rotateFrom={-1.2} className="h-full">
               <div
-                className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
+                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
                     ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
@@ -908,10 +922,12 @@ export const App: React.FC = () => {
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.020')}</div>
               </div>
+              </DraftingSheetReveal>
 
               {/* Step 2 */}
+              <DraftingSheetReveal delay={0.07} rotateFrom={1.2} className="h-full">
               <div
-                className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
+                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
                     ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
@@ -928,10 +944,12 @@ export const App: React.FC = () => {
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.024')}</div>
               </div>
+              </DraftingSheetReveal>
 
               {/* Step 3 */}
+              <DraftingSheetReveal delay={0.14} rotateFrom={-1.2} className="h-full">
               <div
-                className={`p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
+                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
                     ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
                     : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
@@ -948,6 +966,7 @@ export const App: React.FC = () => {
                 <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.028')}</div>
               </div>
+              </DraftingSheetReveal>
             </div>
 
             {/* Launch Actions */}
@@ -967,7 +986,9 @@ export const App: React.FC = () => {
         </section>
 
         {/* Section: Split-Page Simulator (Before & After) */}
-        <SplitSimulator />
+        <DraftingSheetReveal>
+          <SplitSimulator />
+        </DraftingSheetReveal>
 
         {/* Section: Official 3 Pricing Packages */}
         <PricingPackages onSelectPlan={handleOpenOrderWithPlan} />
@@ -978,6 +999,8 @@ export const App: React.FC = () => {
         {/* FAQs */}
         <FaqSection />
       </main>
+      </MotionConfig>
+      </LazyMotion>
 
       {/* Footer */}
       <Footer

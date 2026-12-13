@@ -95,8 +95,9 @@ import type { TemplateId, CustomProduct, CustomStoreConfig, LayoutAxes } from '.
 import { DEFAULT_SECTION_ORDER } from '../types';
 import type { ColorSchemeId } from './studioColorSchemes';
 import { storeNicheForTemplate } from './storeCategories';
-import { productsForTemplate, canonicalPhotoKey } from './productPools';
+import { buildCatalogProducts } from './productPools';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
+import { pinFlagshipTemplates } from '../utils/interleave-templates';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
 export type CardStyle = 'standard' | 'minimal' | 'editorial' | 'rounded';
@@ -237,6 +238,11 @@ export interface StudioTemplateMeta {
   // template's own scheme by default; the merchant can still pick any
   // other scheme in the Studio picker afterwards.
   colorSchemeId?: ColorSchemeId;
+  // Module 3 showcase cover (2026-12-13): palette-derived stage tint
+  // for the dual-phone mobile cover backdrop (TemplateMobileStage).
+  // Flagship templates carry a hand-derived tint (accent washed into
+  // bgPage); absent -> the stage derives one from accent/bgPage.
+  mobileStageTintHex?: string;
 }
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
@@ -282,8 +288,12 @@ export const templateDisplayName = (nameEn: string): string => {
     .join('');
 };
 
-export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
-  // Batch 12 (2026-12-07): the brand flagship FIRST — 'sketch-order' is
+// Raw catalog in authoring order. Internal consumers that depend on this
+// order (per-niche product-pool slice offsets below) read THIS array;
+// the exported STUDIO_TEMPLATES further down is the flagship-pinned
+// default order (Module 2, 2026-12-13).
+const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
+  // Batch 12 (2026-12-07): the brand flagship — 'sketch-order' is
   // the Sketch Order site's own identity as a storefront (cream #FAF8F5,
   // orange #D9722B, bold black borders, hard offset shadows, Cairo +
   // Marhey). It sells website templates + digital products (niche
@@ -297,6 +307,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'general',
     categoryBadge: 'قوالب مواقع',
     accentColor: '#D9722B',
+    mobileStageTintHex: '#FBE7D6', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#FAF8F5',
     cardBg: '#FFFFFF',
     textColor: '#0F0F0F',
@@ -373,6 +384,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     layout: 'easyOrders',
     eo: {
       heroLine: 'دراجات جبلية لكل تضاريس — اختر مقاس الفريم وابدأ الدرب',
+      heroCollectionLabel: 'تسوق الدراجات',
       announcement: 'none',
       header: 'standard',
       hero: 'slider',
@@ -417,6 +429,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'fashion',
     categoryBadge: 'محجبات',
     accentColor: '#8A6D4B',
+    mobileStageTintHex: '#EFE3D2', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#FAF6EF',
     cardBg: '#FFFFFF',
     textColor: '#2E2A24',
@@ -445,6 +458,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
       headerTagline: 'أناقة محتشمة',
       hero: 'collectionCard',
       heroLine: 'محتشمة وجميلة — على ذوقك',
+      heroCollectionLabel: 'تسوق العبايات',
       categoryTiles: 'tiles',
       detailSections: 'accordions',
       galleryThumbs: true,
@@ -474,6 +488,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'general',
     categoryBadge: 'نباتات',
     accentColor: '#2F6B3A',
+    mobileStageTintHex: '#DDEBD8', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#F4F7F0',
     cardBg: '#FFFFFF',
     textColor: '#1E2B1E',
@@ -510,6 +525,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'general',
     categoryBadge: 'عطور',
     accentColor: '#B98A2F',
+    mobileStageTintHex: '#2A1E0E', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#14100C',
     cardBg: '#1E1812',
     textColor: '#F3EBDD',
@@ -553,6 +569,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'electronics',
     categoryBadge: 'أدوات مبرمجين',
     accentColor: '#1F883D',
+    mobileStageTintHex: '#0E2417', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#0D1117',
     cardBg: '#161B22',
     textColor: '#E6EDF3',
@@ -663,6 +680,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'electronics',
     categoryBadge: 'إكسسوارات بريميوم',
     accentColor: '#0071E3',
+    mobileStageTintHex: '#DCEBFA', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#F5F5F7',
     cardBg: '#FFFFFF',
     textColor: '#1D1D1F',
@@ -1427,6 +1445,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
       navRow: true,
       hero: 'slider',
       heroLine: 'صوتيات ذكية — بطارية 60 ساعة',
+      heroCollectionLabel: 'تسوق الصوتيات',
       categoryTiles: 'tiles',
       detailSections: 'accordions',
       specRows: [
@@ -1456,6 +1475,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     category: 'fashion',
     categoryBadge: 'سنيكرز',
     accentColor: '#FF2E3B',
+    mobileStageTintHex: '#FFE3E6', // Module 3 stage tint (accent washed into bgPage)
     bgPage: '#FFFFFF',
     cardBg: '#EEF1F6',
     textColor: '#111111',
@@ -3238,7 +3258,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
       headerTagline: 'أزياء • إكسسوارات',
       hero: 'collectionCard',
       heroLine: 'قطع أساسية مختارة بعناية لدولابك اليومي',
-      heroCollectionLabel: 'كوليكشن شتوي',
+      heroCollectionLabel: 'تسوق الأزياء',
       galleryThumbs: false,
       cardQuickAdd: 'bag',
       cardColorDots: true,
@@ -5925,6 +5945,22 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
 
 ];
 
+// Module 2 (2026-12-13): the exported catalog is the flagship-pinned
+// default order — Naseem, Sitra, Kicks, Codebase, Nabta, Sketch first
+// (home showcase strip slices the first 6), Darb strictly last, the
+// middle in raw catalog order. The /templates default "الكل" view
+// additionally interleaves the middle (interleaveWithFlagshipPins).
+// Filtered views (category / search / favorites / most-used) sort by
+// TEMPLATE_CATALOG_INDEX to keep the exact pre-Module-2 catalog order,
+// so Darb is NOT forced last inside its own category.
+export const STUDIO_TEMPLATES: StudioTemplateMeta[] =
+  pinFlagshipTemplates(STUDIO_TEMPLATES_CATALOG);
+
+/** Raw catalog position per template id (filtered-view ordering). */
+export const TEMPLATE_CATALOG_INDEX: ReadonlyMap<string, number> = new Map(
+  STUDIO_TEMPLATES_CATALOG.map((meta, index) => [meta.id, index] as const),
+);
+
 // -------------------------------------------------------------
 // STOREFRONT LAYOUT FAMILIES — the structural skeleton of the store
 // itself (header/nav, hero, categories, product listing, cart place-
@@ -5932,7 +5968,7 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
 // these families vary the STORES, so two bought stores look genuinely
 // different, not just different colours.
 // -------------------------------------------------------------
-export type StoreLayout = 'classic' | 'editorial' | 'gallery' | 'market' | 'menu' | 'lookbook';
+export type StoreLayout = 'classic' | 'editorial' | 'gallery' | 'market' | 'menu' | 'lookbook' | 'paradigm';
 
 // Layout axes live in src/types/index.ts (single source of truth — see the
 // note there); re-exported here so renderers can import everything layout
@@ -5977,65 +6013,111 @@ export interface LayoutPreset {
  */
 export const LAYOUT_PRESETS: LayoutPreset[] = [
   // ---- Classic (7) ----
-  { id: 'classic-1', name: 'كلاسيك هادئ', nameEn: 'Calm Classic', desc: 'المتجر التقليدي الهادئ بسلايدر وبطاقات واضحة', family: 'classic', axes: { header: 'standard', hero: 'slider', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
-  { id: 'classic-2', name: 'كلاسيك أنيق', nameEn: 'Elegant Classic', desc: 'هيدر تقليدي وبنر مدمج وشبكة ثلاثية', family: 'classic', axes: { header: 'standard', hero: 'banner', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'trust' } },
-  { id: 'classic-3', name: 'كلاسيك عصري', nameEn: 'Modern Classic', desc: 'هيدر بسيط وهيرو مقسوم وروابط نصية', family: 'classic', axes: { header: 'minimal', hero: 'split', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
-  { id: 'classic-4', name: 'كلاسيك السوق', nameEn: 'Classic Market', desc: 'بلاطات تصنيفات كبيرة وصفوف منتجات متحركة', family: 'classic', axes: { header: 'standard', hero: 'slider', categories: 'tiles', products: 'rows', cart: 'sticky-bar', footer: 'trust' } },
-  { id: 'classic-5', name: 'كلاسيك خفيف', nameEn: 'Light Classic', desc: 'شعار فقط وبنر قصير وتنقّل سفلي', family: 'classic', axes: { header: 'logo-only', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'bottom-nav', footer: 'minimal' } },
-  { id: 'classic-6', name: 'كلاسيك القائمة', nameEn: 'Classic Menu', desc: 'قائمة همبرغر وهيرو مقسوم وشبكة ثلاثية', family: 'classic', axes: { header: 'hamburger', hero: 'split', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
-  { id: 'classic-7', name: 'كلاسيك فاخر', nameEn: 'Luxe Classic', desc: 'هيدر شفاف فوق هيرو عريض وكلمة علامة كبيرة', family: 'classic', axes: { header: 'transparent', hero: 'full-bleed', categories: 'pills', products: 'grid-2', cart: 'floating', footer: 'wordmark' } },
+  { id: 'classic-1', name: 'كلاسيك هادئ', nameEn: 'Calm Classic', desc: 'المتجر التقليدي الهادئ بسلايدر وبطاقات واضحة', family: 'classic', axes: { header: 'apple-liquid-glass', hero: 'slider', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
+  { id: 'classic-2', name: 'كلاسيك أنيق', nameEn: 'Elegant Classic', desc: 'هيدر تقليدي وبنر مدمج وشبكة ثلاثية', family: 'classic', axes: { header: 'frosted-edge-glass', hero: 'banner', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'trust' } },
+  { id: 'classic-3', name: 'كلاسيك عصري', nameEn: 'Modern Classic', desc: 'هيدر بسيط وهيرو مقسوم وروابط نصية', family: 'classic', axes: { header: 'minimal-corner-docks', hero: 'split', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
+  { id: 'classic-4', name: 'كلاسيك السوق', nameEn: 'Classic Market', desc: 'بلاطات تصنيفات كبيرة وصفوف منتجات متحركة', family: 'classic', axes: { header: 'command-search-header', hero: 'slider', categories: 'tiles', products: 'rows', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'classic-5', name: 'كلاسيك خفيف', nameEn: 'Light Classic', desc: 'شعار فقط وبنر قصير وتنقّل سفلي', family: 'classic', axes: { header: 'luxury-centered-editorial', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'classic-6', name: 'كلاسيك القائمة', nameEn: 'Classic Menu', desc: 'قائمة همبرغر وهيرو مقسوم وشبكة ثلاثية', family: 'classic', axes: { header: 'split-dynamic-island', hero: 'split', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'classic-7', name: 'كلاسيك فاخر', nameEn: 'Luxe Classic', desc: 'هيدر شفاف فوق هيرو عريض وكلمة علامة كبيرة', family: 'classic', axes: { header: 'transparent-overlay-hero', hero: 'full-bleed', categories: 'pills', products: 'grid-2', cart: 'floating', footer: 'wordmark' } },
   // ---- Editorial (7) ----
-  { id: 'editorial-1', name: 'مجلة هادئة', nameEn: 'Quiet Magazine', desc: 'هيرو عريض وبطاقات كبيرة وروابط نصية', family: 'editorial', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'minimal' } },
-  { id: 'editorial-2', name: 'مجلة جريئة', nameEn: 'Bold Magazine', desc: 'هيرو مقسوم وبطاقات كبيرة وكلمة علامة', family: 'editorial', axes: { header: 'standard', hero: 'split', categories: 'text-links', products: 'large-cards', cart: 'header-only', footer: 'wordmark' } },
-  { id: 'editorial-3', name: 'مجلة داكنة', nameEn: 'Dark Magazine', desc: 'هيرو داكن وشبكة ثلاثية ونشرة بريدية', family: 'editorial', axes: { header: 'minimal', hero: 'dark', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
-  { id: 'editorial-4', name: 'مجلة شفافة', nameEn: 'Sheer Magazine', desc: 'هيدر شفاف فوق هيرو عريض وقائمة منسدلة', family: 'editorial', axes: { header: 'transparent', hero: 'full-bleed', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
-  { id: 'editorial-5', name: 'مجلة خفيفة', nameEn: 'Light Magazine', desc: 'شعار فقط وهيرو مقسوم وشبكة ثنائية', family: 'editorial', axes: { header: 'logo-only', hero: 'split', categories: 'pills', products: 'grid-2', cart: 'header-only', footer: 'minimal' } },
-  { id: 'editorial-6', name: 'مجلة المعرض', nameEn: 'Gallery Magazine', desc: 'قائمة همبرغر وبنر ومعرض صور', family: 'editorial', axes: { header: 'hamburger', hero: 'banner', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
-  { id: 'editorial-7', name: 'مجلة يومية', nameEn: 'Daily Magazine', desc: 'سلايدر وروابط نصية وشريط سلة ثابت', family: 'editorial', axes: { header: 'minimal', hero: 'slider', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'editorial-1', name: 'مجلة هادئة', nameEn: 'Quiet Magazine', desc: 'هيرو عريض وبطاقات كبيرة وروابط نصية', family: 'editorial', axes: { header: 'broadsheet-ink-masthead', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'minimal' } },
+  { id: 'editorial-2', name: 'مجلة جريئة', nameEn: 'Bold Magazine', desc: 'هيرو مقسوم وبطاقات كبيرة وكلمة علامة', family: 'editorial', axes: { header: 'broadsheet-ink-masthead', hero: 'split', categories: 'text-links', products: 'large-cards', cart: 'header-only', footer: 'wordmark' } },
+  { id: 'editorial-3', name: 'مجلة داكنة', nameEn: 'Dark Magazine', desc: 'هيرو داكن وشبكة ثلاثية ونشرة بريدية', family: 'editorial', axes: { header: 'obsidian-floating-bar', hero: 'dark', categories: 'text-links', products: 'grid-3', cart: 'floating', footer: 'newsletter' } },
+  { id: 'editorial-4', name: 'مجلة شفافة', nameEn: 'Sheer Magazine', desc: 'هيدر شفاف فوق هيرو عريض وقائمة منسدلة', family: 'editorial', axes: { header: 'transparent-overlay-hero', hero: 'full-bleed', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
+  { id: 'editorial-5', name: 'مجلة خفيفة', nameEn: 'Light Magazine', desc: 'شعار فقط وهيرو مقسوم وشبكة ثنائية', family: 'editorial', axes: { header: 'luxury-centered-editorial', hero: 'split', categories: 'pills', products: 'grid-2', cart: 'header-only', footer: 'minimal' } },
+  { id: 'editorial-6', name: 'مجلة المعرض', nameEn: 'Gallery Magazine', desc: 'قائمة همبرغر وبنر ومعرض صور', family: 'editorial', axes: { header: 'split-dynamic-island', hero: 'banner', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'editorial-7', name: 'مجلة يومية', nameEn: 'Daily Magazine', desc: 'سلايدر وروابط نصية وشريط سلة ثابت', family: 'editorial', axes: { header: 'frosted-edge-glass', hero: 'slider', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
   // ---- Gallery (7) ----
-  { id: 'gallery-1', name: 'معرض بسيط', nameEn: 'Simple Gallery', desc: 'بلا هيرو، المنتجات أولاً بمعرض غير متماثل', family: 'gallery', axes: { header: 'hamburger', hero: 'none', categories: 'list', products: 'gallery', cart: 'floating', footer: 'minimal' } },
-  { id: 'gallery-2', name: 'معرض أنيق', nameEn: 'Elegant Gallery', desc: 'قائمة منسدلة ومعرض صور وكلمة علامة', family: 'gallery', axes: { header: 'minimal', hero: 'none', categories: 'select', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
-  { id: 'gallery-3', name: 'معرض السوق', nameEn: 'Market Gallery', desc: 'شعار فقط وشبكة ثلاثية وتنقّل سفلي', family: 'gallery', axes: { header: 'logo-only', hero: 'none', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'minimal' } },
-  { id: 'gallery-4', name: 'معرض كلاسيكي', nameEn: 'Classic Gallery', desc: 'هيرو مقسوم ومعرض صور وشريط ثقة', family: 'gallery', axes: { header: 'standard', hero: 'split', categories: 'pills', products: 'gallery', cart: 'header-only', footer: 'trust' } },
-  { id: 'gallery-5', name: 'معرض داكن', nameEn: 'Dark Gallery', desc: 'هيرو داكن بملء الشاشة ومعرض صور', family: 'gallery', axes: { header: 'transparent', hero: 'full-bleed', categories: 'text-links', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
-  { id: 'gallery-6', name: 'معرض ملوّن', nameEn: 'Vivid Gallery', desc: 'بنر وبلاطات تصنيفات وشبكة ثنائية', family: 'gallery', axes: { header: 'hamburger', hero: 'banner', categories: 'tiles', products: 'grid-2', cart: 'bottom-nav', footer: 'newsletter' } },
-  { id: 'gallery-7', name: 'معرض ليلي', nameEn: 'Night Gallery', desc: 'هيرو داكن وبطاقات كبيرة وهيدر بسيط', family: 'gallery', axes: { header: 'minimal', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'header-only', footer: 'minimal' } },
+  { id: 'gallery-1', name: 'معرض بسيط', nameEn: 'Simple Gallery', desc: 'بلا هيرو، المنتجات أولاً بمعرض غير متماثل', family: 'gallery', axes: { header: 'split-dynamic-island', hero: 'none', categories: 'list', products: 'gallery', cart: 'floating', footer: 'minimal' } },
+  { id: 'gallery-2', name: 'معرض أنيق', nameEn: 'Elegant Gallery', desc: 'قائمة منسدلة ومعرض صور وكلمة علامة', family: 'gallery', axes: { header: 'frosted-edge-glass', hero: 'none', categories: 'select', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
+  { id: 'gallery-3', name: 'معرض السوق', nameEn: 'Market Gallery', desc: 'شعار فقط وشبكة ثلاثية وتنقّل سفلي', family: 'gallery', axes: { header: 'minimal-corner-docks', hero: 'none', categories: 'list', products: 'grid-3', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'gallery-4', name: 'معرض كلاسيكي', nameEn: 'Classic Gallery', desc: 'هيرو مقسوم ومعرض صور وشريط ثقة', family: 'gallery', axes: { header: 'apple-liquid-glass', hero: 'split', categories: 'pills', products: 'gallery', cart: 'header-only', footer: 'trust' } },
+  { id: 'gallery-5', name: 'معرض داكن', nameEn: 'Dark Gallery', desc: 'هيرو داكن بملء الشاشة ومعرض صور', family: 'gallery', axes: { header: 'transparent-overlay-hero', hero: 'full-bleed', categories: 'text-links', products: 'gallery', cart: 'floating', footer: 'wordmark' } },
+  { id: 'gallery-6', name: 'معرض ملوّن', nameEn: 'Vivid Gallery', desc: 'بنر وبلاطات تصنيفات وشبكة ثنائية', family: 'gallery', axes: { header: 'announcement-ticker-glass', hero: 'banner', categories: 'tiles', products: 'grid-2', cart: 'bottom-nav', footer: 'newsletter' } },
+  { id: 'gallery-7', name: 'معرض ليلي', nameEn: 'Night Gallery', desc: 'هيرو داكن وبطاقات كبيرة وهيدر بسيط', family: 'gallery', axes: { header: 'obsidian-floating-bar', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'header-only', footer: 'minimal' } },
   // ---- Market (7) ----
-  { id: 'market-1', name: 'سوق مفتوح', nameEn: 'Open Market', desc: 'بلاطات تصنيفات وصفوف منتجات وتنقّل سفلي', family: 'market', axes: { header: 'logo-only', hero: 'none', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'minimal' } },
-  { id: 'market-2', name: 'سوق الحي', nameEn: 'Neighbourhood Market', desc: 'قائمة همبرغر وبلاطات وشبكة ثلاثية', family: 'market', axes: { header: 'hamburger', hero: 'none', categories: 'tiles', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
-  { id: 'market-3', name: 'سوق تقليدي', nameEn: 'Traditional Market', desc: 'هيدر تقليدي وبنر وشبكة ثنائية', family: 'market', axes: { header: 'standard', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
-  { id: 'market-4', name: 'سوق سريع', nameEn: 'Quick Market', desc: 'سلايدر وقائمة منسدلة وصفوف منتجات', family: 'market', axes: { header: 'minimal', hero: 'slider', categories: 'select', products: 'rows', cart: 'floating', footer: 'trust' } },
-  { id: 'market-5', name: 'سوق هادئ', nameEn: 'Calm Market', desc: 'شعار فقط وهيرو مقسوم وشبكة ثلاثية', family: 'market', axes: { header: 'logo-only', hero: 'split', categories: 'list', products: 'grid-3', cart: 'header-only', footer: 'minimal' } },
-  { id: 'market-6', name: 'سوق ليلي', nameEn: 'Night Market', desc: 'هيرو عريض وبلاطات وكلمة علامة', family: 'market', axes: { header: 'hamburger', hero: 'full-bleed', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'wordmark' } },
-  { id: 'market-7', name: 'سوق داكن', nameEn: 'Dark Market', desc: 'هيرو داكن وروابط نصية وشبكة ثنائية', family: 'market', axes: { header: 'standard', hero: 'dark', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'market-1', name: 'سوق مفتوح', nameEn: 'Open Market', desc: 'بلاطات تصنيفات وصفوف منتجات وتنقّل سفلي', family: 'market', axes: { header: 'minimal-corner-docks', hero: 'none', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'market-2', name: 'سوق الحي', nameEn: 'Neighbourhood Market', desc: 'قائمة همبرغر وبلاطات وشبكة ثلاثية', family: 'market', axes: { header: 'command-search-header', hero: 'none', categories: 'tiles', products: 'grid-3', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'market-3', name: 'سوق تقليدي', nameEn: 'Traditional Market', desc: 'هيدر تقليدي وبنر وشبكة ثنائية', family: 'market', axes: { header: 'command-search-header', hero: 'banner', categories: 'pills', products: 'grid-2', cart: 'sticky-bar', footer: 'newsletter' } },
+  { id: 'market-4', name: 'سوق سريع', nameEn: 'Quick Market', desc: 'سلايدر وقائمة منسدلة وصفوف منتجات', family: 'market', axes: { header: 'frosted-edge-glass', hero: 'slider', categories: 'select', products: 'rows', cart: 'floating', footer: 'trust' } },
+  { id: 'market-5', name: 'سوق هادئ', nameEn: 'Calm Market', desc: 'شعار فقط وهيرو مقسوم وشبكة ثلاثية', family: 'market', axes: { header: 'luxury-centered-editorial', hero: 'split', categories: 'list', products: 'grid-3', cart: 'header-only', footer: 'minimal' } },
+  { id: 'market-6', name: 'سوق ليلي', nameEn: 'Night Market', desc: 'هيرو عريض وبلاطات وكلمة علامة', family: 'market', axes: { header: 'transparent-overlay-hero', hero: 'full-bleed', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'wordmark' } },
+  { id: 'market-7', name: 'سوق داكن', nameEn: 'Dark Market', desc: 'هيرو داكن وروابط نصية وشبكة ثنائية', family: 'market', axes: { header: 'obsidian-floating-bar', hero: 'dark', categories: 'text-links', products: 'grid-2', cart: 'sticky-bar', footer: 'trust' } },
   // ---- Menu / food (7) ----
-  { id: 'menu-1', name: 'قائمة المطعم', nameEn: 'Restaurant Menu', desc: 'بنر مدمج وتبويبات ثابتة وقائمة طعام', family: 'menu', axes: { header: 'standard', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'sticky-bar', footer: 'minimal' } },
-  { id: 'menu-2', name: 'قائمة هادئة', nameEn: 'Calm Menu', desc: 'هيدر بسيط وتبويبات وقائمة طعام', family: 'menu', axes: { header: 'minimal', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'trust' } },
-  { id: 'menu-3', name: 'قائمة سريعة', nameEn: 'Quick Menu', desc: 'بلا هيرو، قائمة طعام مباشرة وتنقّل سفلي', family: 'menu', axes: { header: 'logo-only', hero: 'none', categories: 'list', products: 'menu-list', cart: 'bottom-nav', footer: 'minimal' } },
-  { id: 'menu-4', name: 'قائمة أنيقة', nameEn: 'Elegant Menu', desc: 'هيرو مقسوم وقائمة منسدلة ونشرة بريدية', family: 'menu', axes: { header: 'standard', hero: 'split', categories: 'select', products: 'menu-list', cart: 'header-only', footer: 'newsletter' } },
-  { id: 'menu-5', name: 'قائمة البقالة', nameEn: 'Grocery Menu', desc: 'بلاطات وصفوف منتجات للبقالة والماركت', family: 'menu', axes: { header: 'hamburger', hero: 'banner', categories: 'pills', products: 'rows', cart: 'bottom-nav', footer: 'trust' } },
-  { id: 'menu-6', name: 'قائمة ليلية', nameEn: 'Night Menu', desc: 'هيرو داكن شفاف وتبويبات وكلمة علامة', family: 'menu', axes: { header: 'transparent', hero: 'dark', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'wordmark' } },
-  { id: 'menu-7', name: 'قائمة مفتوحة', nameEn: 'Open Menu', desc: 'هيرو عريض وروابط نصية وصفوف منتجات', family: 'menu', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'rows', cart: 'sticky-bar', footer: 'minimal' } },
+  { id: 'menu-1', name: 'قائمة المطعم', nameEn: 'Restaurant Menu', desc: 'بنر مدمج وتبويبات ثابتة وقائمة طعام', family: 'menu', axes: { header: 'command-search-header', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'sticky-bar', footer: 'minimal' } },
+  { id: 'menu-2', name: 'قائمة هادئة', nameEn: 'Calm Menu', desc: 'هيدر بسيط وتبويبات وقائمة طعام', family: 'menu', axes: { header: 'frosted-edge-glass', hero: 'banner', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'trust' } },
+  { id: 'menu-3', name: 'قائمة سريعة', nameEn: 'Quick Menu', desc: 'بلا هيرو، قائمة طعام مباشرة وتنقّل سفلي', family: 'menu', axes: { header: 'minimal-corner-docks', hero: 'none', categories: 'list', products: 'menu-list', cart: 'bottom-nav', footer: 'minimal' } },
+  { id: 'menu-4', name: 'قائمة أنيقة', nameEn: 'Elegant Menu', desc: 'هيرو مقسوم وقائمة منسدلة ونشرة بريدية', family: 'menu', axes: { header: 'apple-liquid-glass', hero: 'split', categories: 'select', products: 'menu-list', cart: 'header-only', footer: 'newsletter' } },
+  { id: 'menu-5', name: 'قائمة البقالة', nameEn: 'Grocery Menu', desc: 'بلاطات وصفوف منتجات للبقالة والماركت', family: 'menu', axes: { header: 'announcement-ticker-glass', hero: 'banner', categories: 'pills', products: 'rows', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'menu-6', name: 'قائمة ليلية', nameEn: 'Night Menu', desc: 'هيرو داكن شفاف وتبويبات وكلمة علامة', family: 'menu', axes: { header: 'transparent-overlay-hero', hero: 'dark', categories: 'tabs', products: 'menu-list', cart: 'floating', footer: 'wordmark' } },
+  { id: 'menu-7', name: 'قائمة مفتوحة', nameEn: 'Open Menu', desc: 'هيرو عريض وروابط نصية وصفوف منتجات', family: 'menu', axes: { header: 'broadsheet-ink-masthead', hero: 'full-bleed', categories: 'text-links', products: 'rows', cart: 'sticky-bar', footer: 'minimal' } },
   // ---- Lookbook (7) ----
-  { id: 'lookbook-1', name: 'لوك بوك داكن', nameEn: 'Dark Lookbook', desc: 'هيرو داكن بملء الشاشة وكلمة علامة كبيرة', family: 'lookbook', axes: { header: 'transparent', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
-  { id: 'lookbook-2', name: 'لوك بوك هادئ', nameEn: 'Calm Lookbook', desc: 'هيرو عريض وبطاقات كبيرة وشريط سلة ثابت', family: 'lookbook', axes: { header: 'minimal', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'sticky-bar', footer: 'trust' } },
-  { id: 'lookbook-3', name: 'لوك بوك المعرض', nameEn: 'Gallery Lookbook', desc: 'قائمة همبرغر وهيرو داكن ومعرض صور', family: 'lookbook', axes: { header: 'hamburger', hero: 'dark', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
-  { id: 'lookbook-4', name: 'لوك بوك كلاسيكي', nameEn: 'Classic Lookbook', desc: 'هيرو مقسوم وشبكة ثلاثية ونشرة بريدية', family: 'lookbook', axes: { header: 'standard', hero: 'split', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'newsletter' } },
-  { id: 'lookbook-5', name: 'لوك بوك فاخر', nameEn: 'Luxe Lookbook', desc: 'هيرو عريض وشعار فقط وكلمة علامة', family: 'lookbook', axes: { header: 'logo-only', hero: 'full-bleed', categories: 'select', products: 'grid-2', cart: 'sticky-bar', footer: 'wordmark' } },
-  { id: 'lookbook-6', name: 'لوك بوك شفاف', nameEn: 'Sheer Lookbook', desc: 'هيدر شفاف وسلايدر وبطاقات كبيرة', family: 'lookbook', axes: { header: 'transparent', hero: 'slider', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'trust' } },
-  { id: 'lookbook-7', name: 'لوك بوك يومي', nameEn: 'Daily Lookbook', desc: 'بنر وبلاطات وصفوف منتجات', family: 'lookbook', axes: { header: 'minimal', hero: 'banner', categories: 'pills', products: 'rows', cart: 'header-only', footer: 'minimal' } },
+  { id: 'lookbook-1', name: 'لوك بوك داكن', nameEn: 'Dark Lookbook', desc: 'هيرو داكن بملء الشاشة وكلمة علامة كبيرة', family: 'lookbook', axes: { header: 'transparent-overlay-hero', hero: 'dark', categories: 'select', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
+  { id: 'lookbook-2', name: 'لوك بوك هادئ', nameEn: 'Calm Lookbook', desc: 'هيرو عريض وبطاقات كبيرة وشريط سلة ثابت', family: 'lookbook', axes: { header: 'luxury-centered-editorial', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'sticky-bar', footer: 'trust' } },
+  { id: 'lookbook-3', name: 'لوك بوك المعرض', nameEn: 'Gallery Lookbook', desc: 'قائمة همبرغر وهيرو داكن ومعرض صور', family: 'lookbook', axes: { header: 'obsidian-floating-bar', hero: 'dark', categories: 'list', products: 'gallery', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'lookbook-4', name: 'لوك بوك كلاسيكي', nameEn: 'Classic Lookbook', desc: 'هيرو مقسوم وشبكة ثلاثية ونشرة بريدية', family: 'lookbook', axes: { header: 'apple-liquid-glass', hero: 'split', categories: 'pills', products: 'grid-3', cart: 'header-only', footer: 'newsletter' } },
+  { id: 'lookbook-5', name: 'لوك بوك فاخر', nameEn: 'Luxe Lookbook', desc: 'هيرو عريض وشعار فقط وكلمة علامة', family: 'lookbook', axes: { header: 'luxury-centered-editorial', hero: 'full-bleed', categories: 'select', products: 'grid-2', cart: 'sticky-bar', footer: 'wordmark' } },
+  { id: 'lookbook-6', name: 'لوك بوك شفاف', nameEn: 'Sheer Lookbook', desc: 'هيدر شفاف وسلايدر وبطاقات كبيرة', family: 'lookbook', axes: { header: 'transparent-overlay-hero', hero: 'slider', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'trust' } },
+  { id: 'lookbook-7', name: 'لوك بوك يومي', nameEn: 'Daily Lookbook', desc: 'بنر وبلاطات وصفوف منتجات', family: 'lookbook', axes: { header: 'announcement-ticker-glass', hero: 'banner', categories: 'pills', products: 'rows', cart: 'header-only', footer: 'minimal' } },
 ];
 
 const LAYOUT_PRESETS_BY_ID: Record<string, LayoutPreset> = Object.fromEntries(
   LAYOUT_PRESETS.map((p) => [p.id, p]),
 );
 
+/**
+ * PARADIGM_PRESETS — Module 6 creative structures (2026-12-13): 12 named
+ * paradigms mapped onto the 42-preset system. Each is a LayoutPreset
+ * (same axes contract, so Studio -> order -> approval -> live store
+ * carries it in config.layoutPreset with zero schema change) plus
+ * distinguishing tokens: the `sv-paradigm-<id>` root class
+ * (paradigmClassFor) styled in index.css (radius / border / shadow /
+ * spacing / hero + card treatment per paradigm).
+ *
+ * Deliberately NOT part of LAYOUT_PRESETS: storeLayoutFor's hash pools
+ * stay the original 42, so no template's default layout moves. A
+ * paradigm is only ever chosen explicitly in the Studio picker.
+ * family 'paradigm' is picker grouping only (layoutFamilyForPreset
+ * falls back to 'classic' for paradigm ids via the map below).
+ */
+export const PARADIGM_PRESETS: LayoutPreset[] = [
+  { id: 'apple-bento-showcase', name: 'بينتو آبل', nameEn: 'Apple Bento Showcase', desc: 'زجاج سائل وبطاقات بينتو كبيرة مستديرة', family: 'paradigm', axes: { header: 'apple-liquid-glass', hero: 'split', categories: 'circles', products: 'gallery', cart: 'floating-pill', footer: 'minimal' } },
+  { id: 'luxury-runway-lookbook', name: 'منصة فاخرة', nameEn: 'Luxury Runway Lookbook', desc: 'هيدر مركّز فاخر وهيرو عريض وبطاقات كبيرة', family: 'paradigm', axes: { header: 'luxury-centered-editorial', hero: 'full-bleed', categories: 'text-links', products: 'large-cards', cart: 'floating', footer: 'wordmark' } },
+  { id: 'vault-drop-brutalist', name: 'خزنة بروتالست', nameEn: 'Vault Drop Brutalist', desc: 'أوبسيديان وهيرو داكن وحدود صريحة وعدّاد', family: 'paradigm', axes: { header: 'obsidian-floating-bar', hero: 'countdown', categories: 'chips-outline', products: 'grid-2', cart: 'checkout-bar', footer: 'dark' } },
+  { id: 'swiss-editorial-grid', name: 'شبكة سويسرية', nameEn: 'Swiss Editorial Grid', desc: 'ماست هيد صحفي وشبكة رباعية صارمة', family: 'paradigm', axes: { header: 'broadsheet-ink-masthead', hero: 'minimal-text', categories: 'text-links', products: 'grid-4', cart: 'header-only', footer: 'links-columns' } },
+  { id: 'botanical-organic-soft', name: 'نباتي ناعم', nameEn: 'Botanical Organic Soft', desc: 'زجاج مثلج ودوائر تصنيفات وبطاقات عضوية', family: 'paradigm', axes: { header: 'frosted-edge-glass', hero: 'gradient', categories: 'circles', products: 'masonry', cart: 'floating-pill', footer: 'social' } },
+  { id: 'magazine-story-shop', name: 'مجلة القصة', nameEn: 'Magazine Story Shop', desc: 'ماست هيد وهيرو مقسوم معكوس وكاروسيل قصص', family: 'paradigm', axes: { header: 'broadsheet-ink-masthead', hero: 'split-reverse', categories: 'scroll-cards', products: 'carousel', cart: 'mini-bar', footer: 'newsletter' } },
+  { id: 'spatial-liquid-glass', name: 'زجاج فضائي', nameEn: 'Spatial Liquid Glass', desc: 'جزيرة ديناميكية وهيرو شفاف ومعرض عائم', family: 'paradigm', axes: { header: 'split-dynamic-island', hero: 'full-bleed', categories: 'scroll-cards', products: 'gallery', cart: 'center-fab', footer: 'minimal' } },
+  { id: 'neo-brutalist-pop', name: 'نيو بروتالست بوب', nameEn: 'Neo Brutalist Pop', desc: 'شريط إعلانات متحرك وحدود سوداء وظلال صلبة', family: 'paradigm', axes: { header: 'announcement-ticker-glass', hero: 'banner', categories: 'chips-outline', products: 'grid-3', cart: 'sticky-bar', footer: 'big-cta' } },
+  { id: 'minimal-zen-commerce', name: 'زن بسيط', nameEn: 'Minimal Zen Commerce', desc: 'أركان هادئة ومساحات واسعة وبلا زخرفة', family: 'paradigm', axes: { header: 'minimal-corner-docks', hero: 'minimal-text', categories: 'text-links', products: 'large-cards', cart: 'mini-bar', footer: 'minimal' } },
+  { id: 'dark-cinema-theatre', name: 'سينما داكنة', nameEn: 'Dark Cinema Theatre', desc: 'هيرو شفاف فوق مشهد داكن وبطاقات سينمائية', family: 'paradigm', axes: { header: 'transparent-overlay-hero', hero: 'dark', categories: 'tabs', products: 'large-cards', cart: 'floating', footer: 'dark' } },
+  { id: 'artisan-craft-market', name: 'سوق حرفي', nameEn: 'Artisan Craft Market', desc: 'بحث أوامر وبلاطات تصنيفات وصفوف حرفية', family: 'paradigm', axes: { header: 'command-search-header', hero: 'banner', categories: 'tiles', products: 'rows', cart: 'bottom-nav', footer: 'trust' } },
+  { id: 'hyper-conversion-pop', name: 'تحويل سريع', nameEn: 'Hyper Conversion Pop', desc: 'إعلانات وعدّاد وشبكة كثيفة وشريط شراء ثابت', family: 'paradigm', axes: { header: 'announcement-ticker-glass', hero: 'countdown', categories: 'pills', products: 'grid-4', cart: 'checkout-bar', footer: 'payment' } },
+];
+
+const PARADIGM_PRESETS_BY_ID: Record<string, LayoutPreset> = Object.fromEntries(
+  PARADIGM_PRESETS.map((p) => [p.id, p]),
+);
+
+/** True when a preset id is a Module 6 paradigm. */
+export function isParadigmPreset(id: string | null | undefined): boolean {
+  return !!id && id in PARADIGM_PRESETS_BY_ID;
+}
+
+/** Root token class for the config's paradigm ('' when none). Applied
+ *  on the Studio preview root + live-store root next to
+ *  sectionVariantClasses; styled in index.css (PARADIGM TOKENS). */
+export function paradigmClassFor(config: CustomStoreConfig | null | undefined): string {
+  return isParadigmPreset(config?.layoutPreset) ? `sv-paradigm-${config!.layoutPreset}` : '';
+}
+
 const MENU_PRESETS = LAYOUT_PRESETS.filter((p) => p.family === 'menu');
 const NON_FOOD_PRESETS = LAYOUT_PRESETS.filter((p) => p.family !== 'menu');
 
 /** Preset for a preset id, or undefined when unknown. */
 export function layoutPresetById(id: string): LayoutPreset | undefined {
-  return LAYOUT_PRESETS_BY_ID[id];
+  return LAYOUT_PRESETS_BY_ID[id] ?? PARADIGM_PRESETS_BY_ID[id];
 }
 
 /** Family of a preset id; 'classic' for unknown ids. */
@@ -6151,7 +6233,7 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
 export function storeLayoutFor(templateId: string): string {
   const pinned = STORE_LAYOUT_PINS[templateId as TemplateId];
   if (pinned) return pinned;
-  const meta = STUDIO_TEMPLATES.find((t) => t.id === templateId);
+  const meta = STUDIO_TEMPLATES_CATALOG.find((t) => t.id === templateId);
   const h = storeLayoutHash(templateId);
   if (meta?.category === 'food') {
     return MENU_PRESETS[h % MENU_PRESETS.length].id;
@@ -6187,6 +6269,77 @@ export function isCustomLayout(config: CustomStoreConfig | null | undefined): bo
 // -------------------------------------------------------------
 
 const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
+  // Module 3 showcase cover (2026-12-13): flagship explicit products.
+  // Sitra / Sketch / Codebase had NO explicit products, so their covers
+  // showed generic pool slices — a graphic tee + men's suit on the
+  // modest-fashion Sitra, AI-subscription products on the Sketch
+  // template store, digital courses on the dev-gear Codebase. These 8
+  // explicit products per flagship lead the cover (hero-adjacent rows,
+  // category tiles, Phone 2 sheet, desktop pan rows); the niche pool
+  // still tops the store up to 20 behind them. Every photo is a NEW
+  // Pexels id absent from the unique-image registry, HEAD-checked 200
+  // AND viewed 2026-12-13 (garment-only modest pieces, no women, no
+  // brand logos; wireframe/template art with no AI-subscription
+  // imagery; dev desk gear). Auditor: scripts/verify-unique-images.ts.
+  'sitra-modest': [
+    { id: 'sitra-1', name: 'عباية ترنش بيج بحزام — كريب ثقيل', price: 1450, originalPrice: 1800, category: 'عبايات', description: 'عباية ترنش طويلة بحزام خصر وقصة واسعة محتشمة.', imageUrl: 'https://images.pexels.com/photos/5424917/pexels-photo-5424917.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 142, badge: 'الأكثر مبيعاً' },
+    { id: 'sitra-2', name: 'فستان طويل صدئي بأكمام واسعة', price: 1250, originalPrice: 1550, category: 'فساتين', description: 'فستان ماكسي واسع بأكمام طويلة وخامة مريحة.', imageUrl: 'https://images.pexels.com/photos/8274720/pexels-photo-8274720.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 98 },
+    { id: 'sitra-3', name: 'كولكشن عبايات وفساتين طويلة — ألوان هادية', price: 1350, category: 'عبايات', description: 'تشكيلة قطع طويلة محتشمة بألوان ترابية هادية.', imageUrl: 'https://images.pexels.com/photos/6461325/pexels-photo-6461325.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 76 },
+    { id: 'sitra-4', name: 'فساتين وعبايات كتان — تشكيلة الموسم', price: 1150, originalPrice: 1400, category: 'فساتين', description: 'قطع كتان طويلة بقصات واسعة تناسب كل يوم.', imageUrl: 'https://images.pexels.com/photos/5418890/pexels-photo-5418890.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 64 },
+    { id: 'sitra-5', name: 'طرحة وحجاب قطن — أبيض ومشجر', price: 280, category: 'حجاب', description: 'طرحة قطن خفيفة ثابتة، ألوان تناسب كل العبايات.', imageUrl: 'https://images.pexels.com/photos/4846383/pexels-photo-4846383.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 210 },
+    { id: 'sitra-6', name: 'بالطو طويل بني — صوف دافئ', price: 1650, originalPrice: 1950, category: 'عبايات', description: 'بالطو طويل دافئ بقصة محتشمة للشتاء.', imageUrl: 'https://images.pexels.com/photos/16008693/pexels-photo-16008693.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 53 },
+    { id: 'sitra-7', name: 'جاكيت طويل بيج بأزرار — تفاصيل خياطة', price: 1350, category: 'فساتين', description: 'جاكيت طويل بأزرار جانبية وخياطة نظيفة.', imageUrl: 'https://images.pexels.com/photos/9168856/pexels-photo-9168856.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 41 },
+    { id: 'sitra-8', name: 'طقم خروج محتشم + شنطة قماش', price: 1550, originalPrice: 1850, category: 'إسدال', description: 'طقم خروج واسع مع شنطة قماش عملية.', imageUrl: 'https://images.pexels.com/photos/18335270/pexels-photo-18335270.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 67 },
+    { id: 'sitra-9', name: 'كافتان مطرز طويل — ألوان هادية', price: 1350, originalPrice: 1600, category: 'عبايات', description: 'كافتان طويل مطرز بقصة واسعة محتشمة.', imageUrl: 'https://images.pexels.com/photos/19895963/pexels-photo-19895963.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-10', name: 'طرح قطن ملونة — تشكيلة حجاب', price: 320, category: 'حجاب', description: 'طرح قطن ناعمة بألوان تناسب كل العبايات.', imageUrl: 'https://images.pexels.com/photos/14525087/pexels-photo-14525087.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-11', name: 'معاطف طويلة محتشمة — تشكيلة الموسم', price: 1650, originalPrice: 1950, category: 'عبايات', description: 'معاطف طويلة بقصات واسعة وألوان دافئة.', imageUrl: 'https://images.pexels.com/photos/8311879/pexels-photo-8311879.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-12', name: 'فساتين طويلة واسعة — رف الموسم', price: 1250, category: 'فساتين', description: 'فساتين ماكسي واسعة بأكمام طويلة.', imageUrl: 'https://images.pexels.com/photos/37080697/pexels-photo-37080697.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-13', name: 'عبايات وفساتين سهرة محتشمة', price: 1750, originalPrice: 2100, category: 'عبايات', description: 'قطع سهرة طويلة محتشمة بتفاصيل راقية.', imageUrl: 'https://images.pexels.com/photos/1148957/pexels-photo-1148957.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-14', name: 'تشكيلة أزياء محتشمة — ألوان متعددة', price: 1150, category: 'فساتين', description: 'تشكيلة قطع طويلة بألوان متعددة.', imageUrl: 'https://images.pexels.com/photos/5490975/pexels-photo-5490975.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-15', name: 'طقم خروج محتشم — قطعتان', price: 1450, originalPrice: 1700, category: 'إسدال', description: 'طقم خروج واسع من قطعتين بخامة مريحة.', imageUrl: 'https://images.pexels.com/photos/8346027/pexels-photo-8346027.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-16', name: 'بالطو كتان طويل — بيج ورمادي', price: 1550, category: 'عبايات', description: 'بالطو كتان طويل بقصة محتشمة.', imageUrl: 'https://images.pexels.com/photos/14686151/pexels-photo-14686151.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-17', name: 'جاكيت طويل شتوي — قصات واسعة', price: 1490, originalPrice: 1800, category: 'فساتين', description: 'جاكيت طويل دافئ بقصة واسعة.', imageUrl: 'https://images.pexels.com/photos/31733950/pexels-photo-31733950.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-18', name: 'عبايات ملونة طويلة — كريب خفيف', price: 1290, category: 'عبايات', description: 'عبايات كريب خفيفة بألوان هادية.', imageUrl: 'https://images.pexels.com/photos/11585383/pexels-photo-11585383.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-19', name: 'معطف صوف طويل — بني دافئ', price: 1690, originalPrice: 1990, category: 'عبايات', description: 'معطف صوف طويل للشتاء بقصة محتشمة.', imageUrl: 'https://images.pexels.com/photos/10772702/pexels-photo-10772702.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'sitra-20', name: 'أقمشة طرح وحجاب — ألوان باستيل', price: 260, category: 'حجاب', description: 'أقمشة حجاب ناعمة بألوان باستيل.', imageUrl: 'https://images.pexels.com/photos/14525064/pexels-photo-14525064.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+  ],
+  // Module 5 niche audit: Darb 100% cycling — 12 explicit cycling
+  // products (Pexels, HEAD 200 + viewed 2026-12-13, no women/brands);
+  // pool top-up claims the remaining cycling entries. Zero protein.
+  'darb-bikes': [
+    { id: 'darb-1', name: 'دراجة جبلية تريل 29 بوصة — تعليق كامل', price: 18500, originalPrice: 21000, category: 'دراجات جبلية', description: 'دراجة تريل بتعليق كامل وفريم ألمنيوم خفيف.', imageUrl: 'https://images.pexels.com/photos/3880623/pexels-photo-3880623.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-2', name: 'دراجة جبلية إندورو — سفر 160مم', price: 24000, category: 'دراجات جبلية', description: 'إندورو بسفر طويل للنزول والتضاريس الصعبة.', imageUrl: 'https://images.pexels.com/photos/19545557/pexels-photo-19545557.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-3', name: 'دراجة غابات 27.5 بوصة — 12 سرعة', price: 14250, originalPrice: 16500, category: 'دراجات جبلية', description: 'دراجة غابات رشيقة بناقل 12 سرعة.', imageUrl: 'https://images.pexels.com/photos/8927281/pexels-photo-8927281.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-4', name: 'دراجة تريل حمراء — فريم ألمنيوم', price: 15800, category: 'دراجات جبلية', description: 'فريم ألمنيوم أحمر بإطارات عريضة للتريل.', imageUrl: 'https://images.pexels.com/photos/8926961/pexels-photo-8926961.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-5', name: 'دراجة جبلية قمم — فرامل هيدروليك', price: 19900, originalPrice: 22500, category: 'دراجات جبلية', description: 'فرامل هيدروليك وإطارات جبلية عريضة.', imageUrl: 'https://images.pexels.com/photos/20461699/pexels-photo-20461699.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-6', name: 'دراجة داونهيل — تعليق هوائي', price: 26500, category: 'دراجات جبلية', description: 'داونهيل بتعليق هوائي قابل للضبط.', imageUrl: 'https://images.pexels.com/photos/27600451/pexels-photo-27600451.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-7', name: 'دراجة صحراوية 29 بوصة — إطارات تريل', price: 17300, originalPrice: 19500, category: 'دراجات جبلية', description: 'مجهزة للمسارات الصخرية والصحراوية.', imageUrl: 'https://images.pexels.com/photos/12191135/pexels-photo-12191135.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-8', name: 'دراجة جبلية غابات — قفل تعليق', price: 14900, category: 'دراجات جبلية', description: 'قفل تعليق للصعود وتحكم أفضل.', imageUrl: 'https://images.pexels.com/photos/15979652/pexels-photo-15979652.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-9', name: 'دراجة تريل زرقاء — 1×12 سرعة', price: 16750, originalPrice: 18900, category: 'دراجات جبلية', description: 'ناقل 1×12 وفريم خفيف للتريل.', imageUrl: 'https://images.pexels.com/photos/30238931/pexels-photo-30238931.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-10', name: 'تشكيلة دراجات جبلية — مقاسات S إلى XL', price: 13500, category: 'دراجات جبلية', description: 'تشكيلة مقاسات كاملة حسب طول الراكب.', imageUrl: 'https://images.pexels.com/photos/11075610/pexels-photo-11075610.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-11', name: 'خوذة دراجة جبلية — تهوية ممتازة', price: 1450, originalPrice: 1750, category: 'خوذ', description: 'خوذة خفيفة بفتحات تهوية وحزام قابل للضبط.', imageUrl: 'https://images.pexels.com/photos/19351987/pexels-photo-19351987.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'darb-12', name: 'إطار دراجة جبلية 29×2.4 — نقشة تريل', price: 1850, category: 'قطع غيار', description: 'إطار تريل عريض بثبات عالٍ على الصخور.', imageUrl: 'https://images.pexels.com/photos/8718525/pexels-photo-8718525.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+  ],
+  'sketch-order': [
+    { id: 'sketch-1', name: 'قالب متجر إلكتروني — وايرفريم جاهز', price: 450, originalPrice: 650, category: 'قوالب مواقع', description: 'قالب متجر كامل: رئيسية ومنتجات وسلة وطلب عند الاستلام.', imageUrl: 'https://images.pexels.com/photos/196645/pexels-photo-196645.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 320, badge: 'الأكثر مبيعاً' },
+    { id: 'sketch-2', name: 'قالب صفحة هبوط — تخطيط مرسوم', price: 350, originalPrice: 500, category: 'قوالب مواقع', description: 'صفحة هبوط سريعة لمنتج واحد مع نموذج طلب.', imageUrl: 'https://images.pexels.com/photos/196644/pexels-photo-196644.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 214 },
+    { id: 'sketch-3', name: 'قالب متجر أزياء — معاينة حية', price: 550, category: 'قوالب متاجر', description: 'قالب أزياء بمعرض صور ومقاسات وألوان.', imageUrl: 'https://images.pexels.com/photos/285814/pexels-photo-285814.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 187 },
+    { id: 'sketch-4', name: 'باقة قوالب متاجر — 5 تصميمات', price: 1250, originalPrice: 1750, category: 'قوالب متاجر', description: 'خمسة قوالب متاجر مختلفة تختار منها ما يناسب نشاطك.', imageUrl: 'https://images.pexels.com/photos/251225/pexels-photo-251225.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 156 },
+    { id: 'sketch-5', name: 'قالب متجر موبايل أولاً — ألوان جريئة', price: 450, category: 'قوالب متاجر', description: 'تصميم مصمم للموبايل أولاً، سريع وخفيف.', imageUrl: 'https://images.pexels.com/photos/18538670/pexels-photo-18538670.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 98 },
+    { id: 'sketch-6', name: 'موقع شركة وخدمات — قالب احترافي', price: 650, originalPrice: 850, category: 'قوالب مواقع', description: 'موقع تعريفي للشركات والخدمات مع صفحات داخلية.', imageUrl: 'https://images.pexels.com/photos/7181184/pexels-photo-7181184.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 121 },
+    { id: 'sketch-7', name: 'قالب معرض أعمال — جاليري صور', price: 400, category: 'تصميم', description: 'معرض أعمال بصري للمصورين والمصممين.', imageUrl: 'https://images.pexels.com/photos/6672290/pexels-photo-6672290.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 74 },
+    { id: 'sketch-8', name: 'هوية بصرية + قالب سوشيال ميديا', price: 750, originalPrice: 950, category: 'تصميم', description: 'هوية بصرية وقوالب منشورات جاهزة للتعديل.', imageUrl: 'https://images.pexels.com/photos/37401979/pexels-photo-37401979.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 89 },
+  ],
+  'codebase-dev': [
+    { id: 'codebase-1', name: 'كيبورد ميكانيكي 75% — مفاتيح صفراء', price: 2850, originalPrice: 3400, category: 'كيبوردات', description: 'كيبورد ميكانيكي قابل للتبديل السريع مع مسند خشب.', imageUrl: 'https://images.pexels.com/photos/15372900/pexels-photo-15372900.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 176, badge: 'الأكثر مبيعاً' },
+    { id: 'codebase-2', name: 'طقم مكتب مبرمج — كيبورد وماوس وبادة', price: 3950, originalPrice: 4600, category: 'إكسسوارات', description: 'طقم مكتب كامل: كيبورد وماوس لاسلكي وبادة كبيرة.', imageUrl: 'https://images.pexels.com/photos/20391381/pexels-photo-20391381.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 132 },
+    { id: 'codebase-3', name: 'كيبورد ميكانيكي أسود — إضاءة بيضاء', price: 2450, category: 'كيبوردات', description: 'كيبورد أسود هادئ للكتابة الطويلة والبرمجة.', imageUrl: 'https://images.pexels.com/photos/19304049/pexels-photo-19304049.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 98 },
+    { id: 'codebase-4', name: 'ستاند شاشة + إضاءة مكتب LED', price: 1450, originalPrice: 1800, category: 'ستاندات', description: 'ستاند شاشة خشبي مع إضاءة خلفية مريحة للعين.', imageUrl: 'https://images.pexels.com/photos/13620262/pexels-photo-13620262.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 87 },
+    { id: 'codebase-5', name: 'محطة عمل مبرمج — شاشة وكيبوردين', price: 5200, category: 'إكسسوارات', description: 'تجهيزة مكتب كاملة للبرمجة والاجتماعات.', imageUrl: 'https://images.pexels.com/photos/17136623/pexels-photo-17136623.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 64 },
+    { id: 'codebase-6', name: 'سيت-أب ليلي — شاشة عريضة وكيبورد', price: 4800, originalPrice: 5500, category: 'ستاندات', description: 'شاشة عريضة وكيبورد ميكانيكي لجلسات الكود الطويلة.', imageUrl: 'https://images.pexels.com/photos/12786598/pexels-photo-12786598.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 71 },
+    { id: 'codebase-7', name: 'كيبورد 65% + ماوس جيمنج — بادة جلد', price: 3150, category: 'كيبوردات', description: 'كيبورد مدمج وماوس دقيق على بادة جلد فاخرة.', imageUrl: 'https://images.pexels.com/photos/18295021/pexels-photo-18295021.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.7, reviewsCount: 58 },
+    { id: 'codebase-8', name: 'محطة عمل ليلية — شاشة وكيبورد وإضاءة', price: 8900, originalPrice: 9900, category: 'ستاندات', description: 'مكتب وقوف كهربائي وشاشة منحنية وكيبورد مدمج.', imageUrl: 'https://images.pexels.com/photos/12369901/pexels-photo-12369901.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.9, reviewsCount: 43 },
+  ],
   'kaira-fashion': [
     {
       id: 'kaira-1',
@@ -7144,6 +7297,16 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
     },
   ],
   'pedalhub-bikes': [
+    { id: 'pedal-1', name: 'دراجة جبلية مسار ترابي — 29 بوصة', price: 15200, originalPrice: 17500, category: 'دراجات', description: 'دراجة مسار ترابي بإطارات عريضة.', imageUrl: 'https://images.pexels.com/photos/32480466/pexels-photo-32480466.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-2', name: 'عجلة دراجة مدينة — إطار ألومنيوم', price: 2400, category: 'إكسسوارات', description: 'عجلة خفيفة للمدينة والتنقل اليومي.', imageUrl: 'https://images.pexels.com/photos/15789164/pexels-photo-15789164.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-3', name: 'إطار دراجة هجين — نقشة مدينة', price: 1250, originalPrice: 1450, category: 'إكسسوارات', description: 'إطار هجين بثبات على الأسفلت.', imageUrl: 'https://images.pexels.com/photos/2194393/pexels-photo-2194393.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-4', name: 'إطار دراجة جبلية — جدار جانبي مقوى', price: 1650, category: 'إكسسوارات', description: 'إطار جبلي بجدار مقوى ضد الثقوب.', imageUrl: 'https://images.pexels.com/photos/7936301/pexels-photo-7936301.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-5', name: 'خوذة دراجة مدينة — أسود مطفي', price: 1150, originalPrice: 1350, category: 'إكسسوارات', description: 'خوذة مدينة خفيفة بتهوية جيدة.', imageUrl: 'https://images.pexels.com/photos/19351986/pexels-photo-19351986.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-6', name: 'دراجة غابات عند الغروب — تعليق أمامي', price: 13800, category: 'دراجات', description: 'تعليق أمامي قابل للقفل.', imageUrl: 'https://images.pexels.com/photos/10366205/pexels-photo-10366205.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-7', name: 'دراجة تريل غابات — 12 سرعة', price: 14600, originalPrice: 16800, category: 'دراجات', description: 'دراجة تريل بناقل 12 سرعة.', imageUrl: 'https://images.pexels.com/photos/3569754/pexels-photo-3569754.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-8', name: 'دراجة قمم جبلية — فريم كربون', price: 28500, category: 'دراجات', description: 'فريم كربون خفيف للقمم.', imageUrl: 'https://images.pexels.com/photos/34026724/pexels-photo-34026724.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-9', name: 'تشكيلة دراجات مدينة وهجين', price: 9800, originalPrice: 11200, category: 'دراجات', description: 'تشكيلة دراجات مدينة وهجين بمقاسات متعددة.', imageUrl: 'https://images.pexels.com/photos/28664108/pexels-photo-28664108.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
+    { id: 'pedal-10', name: 'دراجة هجين كهربائية — بطارية قابلة للفك', price: 32500, category: 'دراجات', description: 'هجين كهربائية ببطارية قابلة للفك.', imageUrl: 'https://images.pexels.com/photos/132695/pexels-photo-132695.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 52 },
     {
       id: 'pedal-1',
       name: 'دراجة جبلية 26 بوصة — 21 سرعة',
@@ -10095,6 +10258,11 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
   // 2026-12-10 for HEAD-200 + viewed glasses photos (see Batch 14
   // photo fix).
   'madar': [
+    { id: 'madar-9', name: 'نظارات شمسية — تشكيلة مدار', price: 1450, originalPrice: 1750, category: 'شمسية', description: 'تشكيلة نظارات شمسية بإطارات خفيفة.', imageUrl: 'https://images.pexels.com/photos/31259706/pexels-photo-31259706.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'madar-10', name: 'نظارة شمسية + طبية — طقم مدار', price: 1890, category: 'طبية', description: 'طقم نظارة شمسية وطبية بإطار رفيع.', imageUrl: 'https://images.pexels.com/photos/1499477/pexels-photo-1499477.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'madar-11', name: 'نظارة شمسية سوداء — عدسات مستقطبة', price: 1250, originalPrice: 1500, category: 'شمسية', description: 'عدسات مستقطبة بحماية كاملة من الشمس.', imageUrl: 'https://images.pexels.com/photos/6253858/pexels-photo-6253858.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'madar-12', name: 'نظارة طبية رفيعة — إطار معدني', price: 1350, category: 'طبية', description: 'إطار معدني رفيع خفيف للاستخدام اليومي.', imageUrl: 'https://images.pexels.com/photos/29248664/pexels-photo-29248664.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'madar-13', name: 'نظارة شمسية كلاسيك — أسود مطفي', price: 1190, originalPrice: 1450, category: 'شمسية', description: 'تصميم كلاسيك بأسود مطفي.', imageUrl: 'https://images.pexels.com/photos/31259697/pexels-photo-31259697.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
     {
       id: 'madar-1',
       name: 'مدار أرك — ARC',
@@ -10900,6 +11068,14 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
   // folds (reads red, not plum), naseej-5 pearly white satin.
   // naseej-6 verified dusty-pink silk drapes (fabric only).
   'naseej': [
+    { id: 'naseej-7', name: 'عبايات كريب ملونة — تشكيلة فاخرة', price: 2350, originalPrice: 2700, category: 'عبايات كريب', description: 'عبايات كريب فاخرة بألوان متعددة.', imageUrl: 'https://images.pexels.com/photos/35741386/pexels-photo-35741386.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-8', name: 'كافتانات على الرف — حرير وكتان', price: 1950, category: 'كافتانات حرير', description: 'كافتانات حرير وكتان بقصات انسيابية.', imageUrl: 'https://images.pexels.com/photos/8274726/pexels-photo-8274726.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-9', name: 'أقمشة عبايات — كريب ياباني ملون', price: 850, originalPrice: 990, category: 'عبايات كريب', description: 'أقمشة كريب ياباني بألوان غنية.', imageUrl: 'https://images.pexels.com/photos/365067/pexels-photo-365067.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-10', name: 'أقمشة حرير مطفي — لفائف ملونة', price: 920, category: 'كافتانات حرير', description: 'حرير مطفي بألوان زاهية للتفصيل.', imageUrl: 'https://images.pexels.com/photos/5504775/pexels-photo-5504775.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-11', name: 'تشكيلة أقمشة عبايات — سوق القماش', price: 780, originalPrice: 920, category: 'عبايات كريب', description: 'أقمشة عبايات مختارة بعناية.', imageUrl: 'https://images.pexels.com/photos/9415574/pexels-photo-9415574.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-12', name: 'طرح حرير مطابقة — باستيل', price: 420, category: 'قطع خروج', description: 'طرح حرير مطابقة للعبايات.', imageUrl: 'https://images.pexels.com/photos/14525088/pexels-photo-14525088.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-13', name: 'أقمشة كافتان — ألوان ترابية', price: 860, originalPrice: 1020, category: 'كافتانات حرير', description: 'أقمشة كافتان بألوان ترابية هادية.', imageUrl: 'https://images.pexels.com/photos/14525094/pexels-photo-14525094.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
+    { id: 'naseej-14', name: 'كريب مغسول — لفائف ألوان دافئة', price: 810, category: 'عبايات كريب', description: 'كريب مغسول مريح بألوان دافئة.', imageUrl: 'https://images.pexels.com/photos/31529336/pexels-photo-31529336.jpeg?auto=compress&cs=tinysrgb&w=800', rating: 4.8, reviewsCount: 64 },
     {
       id: 'naseej-1',
       name: 'عباية سُديم — كريب ياباني فاخر',
@@ -12254,7 +12430,7 @@ export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'ourfit-streetwear': 'ستريت وير جريء — هوديز وتيشيرتات وسنيكرز',
   'kiddo-fashion': 'أزياء أطفال مرحة ومريحة — لكل يوم',
   'ultras-fashion': 'ملابس كاجوال يومية — مريحة وأنيقة',
-  'clean-boutique': 'أزياء شتوية أنيقة بتصميم بسيط — هوديز وبناطيل وتيشيرتات',
+  'clean-boutique': 'أزياء مينيمال أنيقة بتصميم بسيط — هوديز وبناطيل وتيشيرتات',
   'warm-basics': 'أساسيات رجالي بألوان دافئة — خامة قطن مريحة وأسعار واضحة',
   'active-wear': 'ملابس رياضية بأداء عالٍ — تيشيرتات وشورتات وأحذية جري',
   'handmade-craft': 'قطع يدوية بروح مختلفة — أكواب ومزهريات وشموع',
@@ -12319,7 +12495,7 @@ export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'ourfit-streetwear': 'ستريت وير جريء — هوديز وتيشيرتات وسنيكرز',
   'kiddo-fashion': 'أزياء أطفال مرحة ومريحة — لكل يوم',
   'ultras-fashion': 'ملابس كاجوال يومية — مريحة وأنيقة',
-  'clean-boutique': 'أزياء شتوية أنيقة بتصميم بسيط — هوديز وبناطيل وتيشيرتات',
+  'clean-boutique': 'أزياء مينيمال أنيقة بتصميم بسيط — هوديز وبناطيل وتيشيرتات',
   'warm-basics': 'أساسيات رجالي بألوان دافئة — خامة قطن مريحة وأسعار واضحة',
   'active-wear': 'ملابس رياضية بأداء عالٍ — تيشيرتات وشورتات وأحذية جري',
   'handmade-craft': 'قطع يدوية بروح مختلفة — أكواب ومزهريات وشموع',
@@ -12617,7 +12793,7 @@ export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
 };
 
 export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
-  'sketch-order': ['الكل', 'قوالب مواقع', 'ذكاء اصطناعي', 'كورسات', 'برامج'],
+  'sketch-order': ['الكل', 'قوالب مواقع', 'قوالب متاجر', 'تصميم', 'برامج'], // Module 3: template categories only — no AI-subscription label on the Sketch cover
   'kaira-fashion': ['الكل', 'فساتين', 'بلوزات', 'جاكيتات', 'تيشيرتات'],
   'stardesign-fashion': ['الكل', 'بدل', 'قمصان', 'بناطيل', 'عبايات'],
   'sneaker-soul': ['الكل', 'رانر', 'ستريت', 'كلاسيك', 'إصدارات محدودة'],
@@ -12812,7 +12988,7 @@ export const buildFallbackProducts = (meta: StudioTemplateMeta): CustomProduct[]
 // hero or product photo appears in more than one template. Each niche
 // pool is sized to the niche's total top-up demand and every template
 // receives the next deterministic, non-overlapping slice (cumulative
-// per-niche offsets in STUDIO_TEMPLATES order, computed below from the
+// per-niche offsets in raw catalog order, computed below from the
 // deduped explicit count — the exact need productsForTemplate fills).
 // Templates without explicit products now take a full 20-product pool
 // slice instead of the old fallback (whose single hero photo repeated
@@ -12823,43 +12999,26 @@ export const buildFallbackProducts = (meta: StudioTemplateMeta): CustomProduct[]
 // "0 cross-template duplicate URLs" when the contract holds. The old
 // SKETCH_BRAND_PHOTO_REPLACEMENTS swap is gone: Sketch's pool slice and
 // Cryonix's explicit products now carry their own verified photos.
-const poolSliceOffsets = new Map<TemplateId, number>();
-{
-  const nextOffsetByNiche = new Map<string, number>();
-  for (const meta of STUDIO_TEMPLATES) {
-    const niche = storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id);
-    const seen = new Set<string>();
-    let explicitCount = 0;
-    for (const p of RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? []) {
-      if (!p?.imageUrl) continue;
-      const key = canonicalPhotoKey(p.imageUrl);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      explicitCount++;
-    }
-    const offset = nextOffsetByNiche.get(niche) ?? 0;
-    poolSliceOffsets.set(meta.id, offset);
-    nextOffsetByNiche.set(niche, offset + Math.max(0, 20 - explicitCount));
-  }
-}
-
-export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = Object.fromEntries(
-  STUDIO_TEMPLATES.map((meta) => [
-    meta.id,
-    productsForTemplate(
-      meta.id,
-      storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id),
-      RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? [],
-      poolSliceOffsets.get(meta.id) ?? 0,
-    ),
-  ]),
-) as Partial<Record<TemplateId, CustomProduct[]>>;
+// Module 5 niche audit (2026-12-13): subject-aware allocation in
+// productPools.buildCatalogProducts replaces the contiguous slices —
+// filtered templates (Darb cycling, Sitra modest, Volt audio, ...)
+// claim subject-matched pool entries first, photos stay globally
+// unique, pool categories stamp from each template's own list.
+export const DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> =
+  buildCatalogProducts(
+    STUDIO_TEMPLATES_CATALOG.map((meta) => ({
+      id: meta.id,
+      niche: storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id),
+      explicit: RAW_DEFAULT_PRODUCTS_MAP[meta.id] ?? [],
+      categories: DEFAULT_CATEGORIES_MAP[meta.id],
+    })),
+  ) as Partial<Record<TemplateId, CustomProduct[]>>;
 
 export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: CustomStoreConfig | null): CustomStoreConfig => {
   if (customConfig && customConfig.templateId === tmplId) {
     return customConfig;
   }
-  const meta = STUDIO_TEMPLATES.find((t) => t.id === tmplId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
+  const meta = STUDIO_TEMPLATES_CATALOG.find((t) => t.id === tmplId) || STUDIO_TEMPLATES_CATALOG.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES_CATALOG[0];
   const prods = DEFAULT_PRODUCTS_MAP[tmplId] || buildFallbackProducts(meta);
   const cats = DEFAULT_CATEGORIES_MAP[tmplId] || ['الكل'];
   // Countdown templates start with an offer ending 5 days ahead; the
@@ -12875,7 +13034,7 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // override it afterwards (see applyColorScheme / handleSelectTemplate).
     ...(meta.colorSchemeId ? { colorSchemeId: meta.colorSchemeId } : {}),
     storeName: templateDisplayName(meta.nameEn),
-    tagline: TEMPLATE_TAGLINES_MAP[tmplId] || meta.description,
+    tagline: TEMPLATE_TAGLINES_MAP[tmplId] || meta.eo?.heroLine || meta.description,
     niche: storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),
     templateId: meta.id,
     layoutPreset: storeLayoutFor(tmplId),
@@ -12926,7 +13085,7 @@ export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: Custom
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed.templateId !== 'string' || !parsed.storeConfig) return null;
-    if (!STUDIO_TEMPLATES.some((t) => t.id === parsed.templateId)) return null;
+    if (!STUDIO_TEMPLATES_CATALOG.some((t) => t.id === parsed.templateId)) return null;
     return parsed;
   } catch {
     return null;

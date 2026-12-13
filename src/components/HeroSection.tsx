@@ -19,6 +19,9 @@ import { setDockOverlayOpen } from '../lib/dockOverlay';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
+import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
+import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
 
 interface HeroSectionProps {
   onOpenOrderModal: () => void;
@@ -69,6 +72,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   // Home grid: the first 6 templates only. The full catalogue lives on
   // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
   // point (Item 9: the old show-all toggle is gone).
+  // Module 5 — mascot micro-interaction: hovering/focusing either hero
+  // CTA makes the mascot happy + speech bubble; clicking the mascot
+  // cycles a spark burst (3 variants) and the bubble line.
+  const [ctaHover, setCtaHover] = useState(false);
+  const [spark, setSpark] = useState(-1);
+  const sparkLines = ['يلا بينا!', 'متجرك قرب يخلص', 'بجرّة قلم واحدة!'];
+  const sparkColors = ['#F97316', '#D9722B', '#141517'];
+
   const visibleTemplates = STUDIO_TEMPLATES.slice(0, 6);
 
   return (
@@ -80,11 +91,42 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="site-reveal relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] sketch-stripes p-5 sm:p-7 overflow-hidden sketch-shadow">
           <div className="absolute inset-0 bg-white/85 dark:bg-[#111111]/90 pointer-events-none"></div>
+          <DraftingFrameCorners />
 
           <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
             {/* Mascot Silhouette Doodle */}
-            <div className="hidden lg:flex flex-col items-center justify-center shrink-0">
-              <StickmanDoodle size={100} />
+            <div className="relative hidden lg:flex flex-col items-center justify-center shrink-0">
+              {(ctaHover || spark >= 0) && (
+                <span
+                  data-mascot-bubble
+                  className="absolute -top-9 start-1/2 z-20 -translate-x-1/2 rtl:translate-x-1/2 whitespace-nowrap rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] px-2.5 py-1 text-[11px] font-black text-[#0F0F0F] dark:text-white shadow-[3px_3px_0px_#0F0F0F] dark:shadow-[3px_3px_0px_#000]"
+                >
+                  {sparkLines[Math.max(0, spark) % sparkLines.length]}
+                </span>
+              )}
+              <button
+                type="button"
+                data-mascot
+                aria-label={t('hero.007')}
+                onClick={() => setSpark((v) => (v + 1) % 3)}
+                className={`drafting-mascot relative cursor-pointer ${ctaHover ? 'drafting-mascot-happy' : ''}`}
+              >
+                <StickmanDoodle size={100} />
+                {spark >= 0 && (
+                  <svg
+                    key={spark}
+                    data-mascot-spark={spark}
+                    aria-hidden="true"
+                    className="drafting-spark absolute -top-2 -end-3"
+                    width="26"
+                    height="26"
+                    viewBox="0 0 24 24"
+                    fill={sparkColors[spark]}
+                  >
+                    <path d="M12 1 L14.2 9.8 L23 12 L14.2 14.2 L12 23 L9.8 14.2 L1 12 L9.8 9.8 Z" />
+                  </svg>
+                )}
+              </button>
               <span className="text-[10px] font-mono font-bold bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F] dark:border-[#333333] px-2 py-0.5 rounded-md mt-1">{t('hero.007')}</span>
             </div>
 
@@ -98,11 +140,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                         brand orange, instead of a plain text headline. */}
                     <div className="flex flex-col items-center md:items-start">
                       <h1 className="text-2xl sm:text-4xl md:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
-                        <span className="font-curly">{t('hero.008')}</span> • <span className="text-[#D9722B] dark:text-[#E88B4D] font-curly">{t('hero.009')}</span>
+                        <span className="font-curly">{t('hero.008')}</span> • <ScrollInkHighlight variant="mount" className="text-[#D9722B] dark:text-[#E88B4D] font-curly">{t('hero.009')}</ScrollInkHighlight>
                       </h1>
-                      <svg className="mt-1 block h-2 w-32 text-[#D9722B]" viewBox="0 0 120 8" fill="none" aria-hidden="true">
-                        <path d="M2 5 Q 12 1 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                      </svg>
                     </div>
                   </div>
                 </ComicSpeechBubble>
@@ -112,7 +151,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
 
             {/* Main Action Buttons */}
-            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 items-center justify-center w-full sm:w-auto">
+            <div
+              className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 items-center justify-center w-full sm:w-auto"
+              onMouseEnter={() => setCtaHover(true)}
+              onMouseLeave={() => setCtaHover(false)}
+              onFocus={() => setCtaHover(true)}
+              onBlur={() => setCtaHover(false)}
+            >
               {/* Module 10 copy cleanup: clean own-store CTA (hero.006). */}
               <SketchButton
                 variant="primary"
@@ -190,7 +235,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             fall below the locked 16:10 stage edge at 390px (measured
             2026-12-11: home card 320px, CTA slack -9, pills -24/-28;
             gallery card 358px, CTA +24, pills +5/+8). */}
-        <div id="store-playground" className="scroll-mt-24 rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
+        <DraftingSheetReveal>
+        <div id="store-playground" className="scroll-mt-24 relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
+          <DraftingFrameCorners />
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <Grid className="w-4 h-4 text-[#D9722B]" />
@@ -212,8 +259,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
             {visibleTemplates.map((template) => (
+              <div key={template.id} className="drafting-card-hover">
               <TemplateMarketplaceCard
-                key={template.id}
                 template={template}
                 previewMode={previewMode}
                 isFavorite={isFavorite(template.id)}
@@ -229,6 +276,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 onToggleFavorite={toggleFavorite}
               />
+              </div>
             ))}
           </div>
 
@@ -260,6 +308,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 so content fades cleanly under it. */}
           </div>
         </div>
+
+        </DraftingSheetReveal>
 
         {/* 4. SOCIAL PROOF & METRICS ROW                           */}
         {/* ======================================================== */}

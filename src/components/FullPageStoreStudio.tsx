@@ -50,6 +50,21 @@ import {
   ShoppingBag,
   Smartphone,
   Sparkles,
+  Wand2,
+  SlidersHorizontal,
+  Zap,
+  Play,
+  LayoutGrid,
+  Frame,
+  Wind,
+  Scissors,
+  Type,
+  Waves,
+  ShoppingCart,
+  Repeat,
+  Hash,
+  PartyPopper,
+  Droplets,
   Star,
   Store,
   Sun,
@@ -67,6 +82,8 @@ import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, 
 import { DEFAULT_SIZE_GUIDE, effectiveSectionOrder, effectiveSizeGuide, isClothingNiche, isSectionOn, normalizeStoreSections } from '../types';
 import {
   LAYOUT_PRESETS,
+  PARADIGM_PRESETS,
+  paradigmClassFor,
   STUDIO_DRAFT_KEY,
   STUDIO_TEMPLATES,
   TEMPLATE_NICHES_MAP,
@@ -257,7 +274,7 @@ import {
   getColorScheme,
   readSchemeIdFromDraft,
 } from './studioColorSchemes';
-import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
+import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
 import { contrastTextOn, templateCardTheme } from './templateCardComposition';
 import {
@@ -441,6 +458,8 @@ const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: 
 // display order, and the 6 axes with every value a dropdown may offer.
 // Preset names/descs come from LAYOUT_PRESETS itself, never locale keys.
 const LAYOUT_FAMILIES: { id: StoreLayout; labelKey: string }[] = [
+  // Module 6 paradigms first — the creative structures lead the picker.
+  { id: 'paradigm', labelKey: 'layoutChooser.family.paradigm' },
   { id: 'classic', labelKey: 'layoutChooser.family.classic' },
   { id: 'editorial', labelKey: 'layoutChooser.family.editorial' },
   { id: 'gallery', labelKey: 'layoutChooser.family.gallery' },
@@ -450,7 +469,9 @@ const LAYOUT_FAMILIES: { id: StoreLayout; labelKey: string }[] = [
 ];
 
 const LAYOUT_AXIS_OPTIONS: { key: keyof LayoutAxes; labelKey: string; values: string[] }[] = [
-  { key: 'header', labelKey: 'layoutAxis.header', values: ['standard', 'minimal', 'transparent', 'logo-only', 'hamburger', 'centered', 'split-nav', 'dark-bar', 'compact', 'announcement'] },
+  // Module 4: الهيدر offers the 10 header styles (legacy values in old
+  // configs still render; they are no longer offered as new choices).
+  { key: 'header', labelKey: 'layoutAxis.header', values: [...HEADER_STYLES] },
   { key: 'hero', labelKey: 'layoutAxis.hero', values: ['slider', 'banner', 'full-bleed', 'split', 'dark', 'none', 'minimal-text', 'countdown', 'split-reverse', 'gradient'] },
   { key: 'categories', labelKey: 'layoutAxis.categories', values: ['pills', 'text-links', 'tiles', 'tabs', 'select', 'list', 'circles', 'chips-outline', 'scroll-cards', 'vertical'] },
   { key: 'products', labelKey: 'layoutAxis.products', values: ['grid-2', 'grid-3', 'large-cards', 'rows', 'menu-list', 'gallery', 'grid-4', 'carousel', 'compact-rows', 'masonry'] },
@@ -797,7 +818,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const onAddToCart = useCallback(
     (prod: CustomProduct, size?: string, color?: string) => {
       onAddToCartProp(prod, size, color);
-      showPreviewToast('✓ تمت الإضافة');
+      showPreviewToast('تمت الإضافة');
     },
     [onAddToCartProp, showPreviewToast],
   );
@@ -1301,10 +1322,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       dir="rtl"
       {...previewFxAttrs}
       style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), '--fx-accent': previewAccent, color: meta.textColor } as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${paradigmClassFor(config)} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
  <MotionEffectsOverlays effects={previewMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
- {showMarquee && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
+ {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
  <span className="whitespace-nowrap px-2">{eo.marqueeText ?? features?.marqueeText}</span>
@@ -1315,7 +1336,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  {/* Header variant 'announcement': a slim offer bar above the header
  showing the store tagline. Cart variant 'top-bar': a slim bar above
  the header with the live cart summary + a button to the cart. */}
- {rawAxes.header === 'announcement' && isSectionOn(config, 'announcementBar') && (
+ {rawAxes.header === 'announcement' && !showMarquee && isSectionOn(config, 'announcementBar') && (
  <div className="py-1.5 px-3 text-center text-[11px] font-black" style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}>
  {config.tagline}
  </div>
@@ -1354,7 +1375,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  the branches below byte-identical. */}
  {widePreview ? (
  <StorefrontHeader
- preset={headerPresetForAxis(axes.header === 'transparent' && axes.hero === 'none' ? 'minimal' : axes.header)}
+ preset={headerPresetForAxis((rawAxes.header === 'transparent' || rawAxes.header === 'transparent-overlay-hero') && axes.hero === 'none' ? 'frosted-edge-glass' : rawAxes.header)}
  mode="viewport"
  opaque
  className="sticky top-0 z-40 store-header"
@@ -1382,14 +1403,55 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  cartCount={cartCount}
  cartTotal={cartTotal}
  currency="ج.م"
- announcement={null}
+ announcement={rawAxes.header === 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') ? config.tagline : null}
  accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
  onAccent={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
  cardBg={meta.cardBg}
  textColor={meta.textColor}
  />
  ) : null}
- {!widePreview && ((axes.header === 'minimal' || axes.header === 'hamburger') ? (
+ {/* Module 4: phone frame renders the shared StorefrontHeader forced
+     to its mobile bar, so every header style is live on mobile exactly
+     as on desktop. Legacy header values keep the branches below. */}
+ {!widePreview && isHeaderStyle(rawAxes.header) ? (
+ <StorefrontHeader
+ preset={headerPresetForAxis(rawAxes.header === 'transparent-overlay-hero' && axes.hero === 'none' ? 'frosted-edge-glass' : rawAxes.header)}
+ mode="viewport"
+ forceBreakpoint="mobile"
+ opaque
+ className="sticky top-0 z-40 store-header"
+ storeName={config.storeName}
+ tagline={config.tagline}
+ logoUrl={config.images?.logo ?? null}
+ categories={config.categories}
+ activeCategory={selectedCategory}
+ navItems={[
+ { id: 'home', label: t('hero.003') },
+ { id: 'products', label: t('studio.031') },
+ { id: 'offers', label: t('studio.030') },
+ ]}
+ activeNav={screen === 'offers' ? 'offers' : screen === 'products' ? 'products' : 'home'}
+ onNavigate={(id) => {
+ playClick();
+ if (id === 'products') { onScreenChange('products'); scrollToProducts(); }
+ else if (id === 'offers') { onScreenChange('offers'); scrollToProducts(); }
+ else { onScreenChange('home'); previewScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }
+ }}
+ onCategory={(c) => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
+ onOpenCart={() => { playClick(); onScreenChange('cart'); }}
+ onSearch={() => { playClick(); onSearchOpenChange(true); }}
+ onMenu={() => { playClick(); setLayoutMenuOpen(true); }}
+ cartCount={cartCount}
+ cartTotal={cartTotal}
+ currency="ج.م"
+ announcement={rawAxes.header === 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') ? config.tagline : null}
+ accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
+ onAccent={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
+ cardBg={meta.cardBg}
+ textColor={meta.textColor}
+ />
+ ) : null}
+ {!widePreview && !isHeaderStyle(rawAxes.header) && ((axes.header === 'minimal' || axes.header === 'hamburger') ? (
  <div className="store-header sticky top-0 z-10 flex h-[46px] items-center px-3.5 py-0 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
  <div className="flex w-full items-center gap-2">
  {axes.header === 'hamburger' ? (
@@ -1616,7 +1678,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       ))}
 
       {/* Fix 4 search bar: live instant filter under the header,
-          opened by the header 🔍 / bottom-bar بحث; ✕ clears the
+          opened by the header search / bottom-bar بحث; the clear button clears the
           query first, then closes. */}
       {searchOpen && screen !== 'cart' && (
         <div
@@ -1953,7 +2015,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   onClearCart();
                   setPreviewPayMethod('cod');
                   onScreenChange('home');
-                  showPreviewToast('محاكاة طلب تجريبي ناجحة ✓');
+                  showPreviewToast('محاكاة طلب تجريبي ناجحة');
                 }}
                 className="block w-full text-center py-2.5 rounded-xl text-[var(--on-acc,#FFFFFF)] text-sm font-black"
                 style={{ backgroundColor: 'var(--acc, #D9722B)' }}
@@ -3362,7 +3424,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 className="px-4 py-3 text-center text-sm font-black"
                 style={{ backgroundColor: meta.cardBg, color: meta.textColor }}
               >
-                ✓ تم الاشتراك بنجاح — كود الخصم: <span dir="ltr">WELCOME10</span>
+                تم الاشتراك بنجاح — كود الخصم: <span dir="ltr">WELCOME10</span>
               </p>
             )}
           </div>
@@ -4187,6 +4249,25 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // autosave persists it wholesale and it travels order -> approval ->
   // live store like layoutPreset. Undefined (old draft) reads as the
   // balanced default; the first toggle/preset stamps an explicit list. ----
+  const MOTION_FX_ICONS: Partial<Record<MotionEffectId, React.ReactNode>> = {
+    'bento-border-beam': <Frame className="h-4 w-4" strokeWidth={1.75} />,
+    'kinetic-scroll-skew': <Wind className="h-4 w-4" strokeWidth={1.75} />,
+    'clip-path-image-wipe': <Scissors className="h-4 w-4" strokeWidth={1.75} />,
+    'split-word-blur-reveal': <Type className="h-4 w-4" strokeWidth={1.75} />,
+    'ambient-mesh-aurora': <Waves className="h-4 w-4" strokeWidth={1.75} />,
+    'elastic-cart-drawer': <ShoppingCart className="h-4 w-4" strokeWidth={1.75} />,
+    'hover-product-angle-swap': <Repeat className="h-4 w-4" strokeWidth={1.75} />,
+    'price-number-roll': <Hash className="h-4 w-4" strokeWidth={1.75} />,
+    'checkout-celebration-burst': <PartyPopper className="h-4 w-4" strokeWidth={1.75} />,
+    'adaptive-accent-backdrop': <Droplets className="h-4 w-4" strokeWidth={1.75} />,
+  };
+  const MOTION_PRESET_ICONS: Record<string, React.ReactNode> = {
+    calm: <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />,
+    balanced: <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />,
+    creative: <Wand2 className="h-3.5 w-3.5" strokeWidth={1.75} />,
+    all: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={1.75} />,
+    off: <Zap className="h-3.5 w-3.5" strokeWidth={1.75} />,
+  };
   const activeMotionEffects = resolveMotionEffects(storeConfig);
   const activeMotionPreset = motionPresetFor(activeMotionEffects);
   const toggleMotionEffect = (id: MotionEffectId) => {
@@ -4210,7 +4291,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     playClick();
     setStoreConfig((p) => ({ ...p, motionEffects: [...effects] }));
   };
-  // EffectDemoPlayer (Module 4): clicking an effect card (or its ▶ عرض
+  // EffectDemoPlayer (Module 4): clicking an effect card (or its عرض
   // pill) opens the floating mini-video demo; the toggle switch toggles
   // immediately without opening. Fixed-position player, so the Studio
   // columns never shift (zero jitter).
@@ -4241,8 +4322,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     ? 'bg-[#111111] text-white border-zinc-700'
     : 'bg-[#FAF8F5] text-[#0F0F0F]';
 
+  // Module 7: Studio top-bar controls wear the unified compact token
+  // (.sketch-btn-sm — 1.75px ink, organic radius, 3px hard shadow,
+  // same family as .sketch-nav-ctrl). min-h overridden to 36px so
+  // the 56px top bar keeps its rhythm; white fill kept in both
+  // studio themes (studio dark is independent of site dark).
   const topBtn =
-    'fx-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-black/60 bg-white text-[#0F0F0F] text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B] whitespace-nowrap sketch-shadow-sm';
+    'sketch-btn-sm shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#D9722B] whitespace-nowrap';
 
   return (
     <div
@@ -4341,7 +4427,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           )}
 
           <div
-            className="flex items-center rounded-xl border-2 border-black/60 overflow-hidden shrink-0 bg-white"
+            className="sketch-seg-frame flex items-center overflow-hidden shrink-0 bg-white"
             role="group"
             aria-label={t('studio.083')}
           >
@@ -4387,7 +4473,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             onClick={() => saveStudioDraft(true)}
             className={
               saveFlash
-                ? 'shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
+                ? 'sketch-btn-sm shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
                 : topBtn
             }
             title={t('studio.089')}
@@ -4419,7 +4505,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               playClick();
               onBuyAndDeploy(storeConfig);
             }}
-            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black text-white bg-[#D9722B] hover:bg-[#C25E1D] border-2 border-[#D9722B] whitespace-nowrap"
+            className="sketch-btn-sm sketch-btn--accent shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-black whitespace-nowrap"
             title={t('studio.093')}
           >
             <Rocket className="w-4 h-4" />
@@ -4957,12 +5043,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 sideways scrolling hides any of them. Each card shows a
                 wireframe diagram of its structure, name only. */}
                 <div className="grid grid-cols-2 gap-2" role="group" aria-label={t(fam.labelKey)}>
-                  {LAYOUT_PRESETS.filter((p) => p.family === fam.id).map((p) => {
+                  {(fam.id === 'paradigm' ? PARADIGM_PRESETS : LAYOUT_PRESETS.filter((p) => p.family === fam.id)).map((p) => {
                     const active = p.id === activePresetId;
                     return (
                       <button
                         key={p.id}
                         type="button"
+                        data-layout-preset={p.id}
                         onClick={() => selectLayoutPreset(p.id)}
                         className={`w-full rounded-xl border-2 px-2 py-2 text-right transition-all ${
                           active
@@ -4975,6 +5062,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           <span className="truncate">{presetNameFor(p)}</span>
                         </span>
                         <LayoutWireframe axes={p.axes} accent={storeConfig.accentColor} className="mt-1.5 h-24" />
+                        {fam.id === 'paradigm' && (
+                          <span className="mt-1 block text-[10px] font-bold leading-snug opacity-60">{p.desc}</span>
+                        )}
                       </button>
                     );
                   })}
@@ -4997,6 +5087,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           <button
                             key={v}
                             type="button"
+                            data-layout-axis={`${def.key}:${v}`}
                             onClick={() => setLayoutAxis(def.key, v as LayoutAxes[typeof def.key])}
                             title={def.key === 'cart' ? t(bottomBarLabelKey(bottomBarStyleForCart(v as CartAxis))) : undefined}
                             className={`w-full rounded-xl border-2 px-1.5 py-1.5 text-center transition-all ${
@@ -5026,14 +5117,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </div>
           </Panel>
 
-          {/* Motion effects (Module 2, Worker E): 20 toggleable effects in
+          {/* Motion effects (Module 2 + 21-30): 30 toggleable effects in
               two groups + presets. Writes config.motionEffects (draft ->
               order -> approval -> live store). جرّب fires a micro-trigger
               into the preview engine; hover/pointer effects preview live
               the moment they are toggled on. */}
           <Panel
-            title={`✨ ${t('motion.title')} · ${t('motion.badge', { n: activeMotionEffects.length })}`}
-            icon={<Sparkles className="w-4 h-4" />}
+            title={`${t('motion.title')} · ${t('motion.badge', { n: activeMotionEffects.length })}`}
+            icon={<Sparkles className="w-4 h-4" strokeWidth={1.75} />}
             open={openSection === 'motion'}
             dark={dark}
             onToggle={() => setOpenSection(openSection === 'motion' ? '' : 'motion')}
@@ -5055,15 +5146,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         : 'border-black/40 hover:border-black'
                     }`}
                   >
-                    {t(preset.labelKey)} ({preset.effects.length})
+                    <span className="inline-flex items-center gap-1">
+                      {MOTION_PRESET_ICONS[preset.id]}
+                      {t(preset.labelKey)} ({preset.effects.length})
+                    </span>
                   </button>
                 );
               })}
             </div>
-            {(['standard', 'signature'] as const).map((group) => (
+            {(['standard', 'signature', 'premium'] as const).map((group) => (
               <div key={group}>
-                <p className="text-xs font-black opacity-70 mb-1.5">
-                  {t(group === 'standard' ? 'motion.groupStandard' : 'motion.groupSignature')}
+                <p className="flex items-center gap-1.5 text-xs font-black opacity-70 mb-1.5">
+                  {group === 'standard' ? <Layers className="h-3.5 w-3.5" strokeWidth={1.75} /> : group === 'signature' ? <Wand2 className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Palette className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                  {t(group === 'standard' ? 'motion.groupStandard' : group === 'signature' ? 'motion.groupSignature' : 'motion.groupPremium')}
                 </p>
                 <div className="space-y-1.5">
                   {MOTION_EFFECTS.filter((fx) => fx.group === group).map((fx) => {
@@ -5077,6 +5172,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           on ? 'border-[#D9722B]/70 bg-[#D9722B]/5' : 'border-black/15'
                         } ${demoEffectId === fx.id ? 'ring-2 ring-[#D9722B]/60' : ''}`}
                       >
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${on ? 'border-[#D9722B]/50 text-[#D9722B]' : 'border-black/15 opacity-60'}`} aria-hidden="true">
+                          {MOTION_FX_ICONS[fx.id] ?? <Sparkles className="h-4 w-4" strokeWidth={1.75} />}
+                        </span>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-black leading-snug">{t(`motion.fx.${fx.id}.name`)}</p>
                           <p className="text-[11px] font-bold leading-snug opacity-60">{t(`motion.fx.${fx.id}.desc`)}</p>
@@ -5090,7 +5188,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           }}
                           className="shrink-0 rounded-full border border-black/30 px-2 py-1 text-[10px] font-black hover:border-black"
                         >
-                          ▶ {t('motion.show')}
+                          <span className="inline-flex items-center gap-1"><Play className="h-3 w-3" strokeWidth={1.75} />{t('motion.show')}</span>
                         </button>
                         <button
                           type="button"

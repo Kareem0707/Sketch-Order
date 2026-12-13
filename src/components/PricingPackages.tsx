@@ -4,6 +4,8 @@ import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
 import { useLanguage, type TFunction } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
+import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 
 interface PricingPackagesProps {
  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
@@ -99,21 +101,32 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  <h2 className="text-3xl sm:text-5xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight mb-4">
- 3 <span className="font-curly">{t('pricing.005')}</span>{' '}{t('pricing.006')}</h2>
+ 3 <span className="font-curly">{t('pricing.005')}</span>{' '}{(() => {
+ const headline = t('pricing.006');
+ const phrase = 'يناسب حجم شغلك';
+ const at = headline.indexOf(phrase);
+ if (at < 0) return <ScrollInkHighlight variant="loop">{headline}</ScrollInkHighlight>;
+ return (<>{headline.slice(0, at)}<ScrollInkHighlight variant="loop">{phrase}</ScrollInkHighlight>{headline.slice(at + phrase.length)}</>);
+ })()}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
  </div>
 
  {/* 3 Packages Grid */}
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
- {getPricingPlans(t).map((plan) => {
+ {getPricingPlans(t).map((plan, planIndex) => {
  const isPro = plan.id === 'pro';
  const isCustom = plan.id === 'custom';
 
  return (
- <div
+ <DraftingSheetReveal
  key={plan.id}
- className={`relative overflow-visible p-6 sm:p-7 flex flex-col justify-between transition-all ${
+ delay={planIndex * 0.07}
+ rotateFrom={planIndex % 2 === 0 ? -1.2 : 1.2}
+ className="h-full"
+ >
+ <div
+ className={`relative h-full overflow-visible p-6 sm:p-7 flex flex-col justify-between transition-all ${
  isPro
  ? 'border-2 border-[#141517] dark:border-[#D9722B]/60 rounded-[24px] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white sketch-shadow-xl scale-100 lg:-translate-y-2'
  : isCustom
@@ -231,6 +244,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  </div>
+ </DraftingSheetReveal>
  );
  })}
  </div>

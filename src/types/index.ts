@@ -438,8 +438,16 @@ export interface StoreSectionToggle {
 // either './studioData' or '../types'.
 // ---------------------------------------------------------------------------
 
-/** Header structure. */
-export type HeaderAxis = 'standard' | 'minimal' | 'transparent' | 'logo-only' | 'hamburger' | 'centered' | 'split-nav' | 'dark-bar' | 'compact' | 'announcement';
+/** Header structure. The first 10 values are the legacy axis values
+ *  (pre-2026-12-13 configs may still store them; they keep rendering
+ *  via headerPresetForAxis). The last 10 are the Module 4 header
+ *  styles offered in Studio الهيكل → الهيدر; the 42 presets migrated
+ *  onto them (see studioData LAYOUT_PRESETS). */
+export type HeaderAxis =
+  | 'standard' | 'minimal' | 'transparent' | 'logo-only' | 'hamburger' | 'centered' | 'split-nav' | 'dark-bar' | 'compact' | 'announcement'
+  | 'apple-liquid-glass' | 'split-dynamic-island' | 'frosted-edge-glass' | 'obsidian-floating-bar'
+  | 'luxury-centered-editorial' | 'announcement-ticker-glass' | 'command-search-header'
+  | 'broadsheet-ink-masthead' | 'transparent-overlay-hero' | 'minimal-corner-docks';
 /** Hero structure. 'none' = no hero, products first. */
 export type HeroAxis = 'slider' | 'banner' | 'full-bleed' | 'split' | 'dark' | 'none' | 'minimal-text' | 'countdown' | 'split-reverse' | 'gradient';
 /** Category navigation structure. */
