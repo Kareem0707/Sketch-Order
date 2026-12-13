@@ -22,7 +22,7 @@ export const Footer: React.FC<FooterProps> = ({
   };
 
   // Module 6 — SINGLE-SOURCE bottom clearance: the footer carries ALL
-  // of it (88px mobile / 104px md+, + safe-area), so the copyright +
+  // of it (M4 2026-12-13: 96px mobile / 104px md+, + safe-area), so the copyright +
   // back-to-top end ~20px above the floating dock with zero dead void.
   // The old pb-32 here + pb-32 on the App root stacked to 256px of
   // blank. Do NOT add clearance anywhere else on this path (no root
@@ -30,7 +30,7 @@ export const Footer: React.FC<FooterProps> = ({
   // signature-footer variant was never wired, so this clearance
   // assumes no seal.
   return (
-    <footer className="bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-8 md:pt-12 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-[104px] paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
+    <footer className="relative z-10 w-full shrink-0 bg-white dark:bg-[#111111] border-t-3 border-[#0F0F0F] dark:border-[#262626] pt-8 md:pt-12 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-[calc(104px+env(safe-area-inset-bottom))] paper-grid text-[#0F0F0F] dark:text-white select-none transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Main Footer Grid: two columns even on mobile — text right, sections left */}

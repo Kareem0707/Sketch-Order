@@ -2,7 +2,7 @@
 // Presentation + local filter/search state only. Approve/reject/notes/
 // resend/receipt resolution are OwnerAdminPage handlers passed as props,
 // so the approve -> tenant_stores flow is byte-equivalent to before.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ExternalLink,
@@ -42,6 +42,10 @@ export interface OrdersModuleProps {
   orders: AdminOrder[];
   /** Search preset from ⌘K jump; applied when it changes. */
   presetQuery?: string;
+  /** M3 deep link (#/secret-admin?tab=orders&order=SK-XXXXXX): clear
+   *  filters to «الكل», scroll to the order, ring-highlight it and
+   *  auto-open its receipt once the order is loaded. */
+  highlightOrderCode?: string;
   /** Receipt thumbnail URL by order code (signed URL when available). */
   receiptThumbByCode: Record<string, string | undefined>;
   /** Resolve a fresh receipt URL for the lightbox (signed, 1h). */
@@ -67,6 +71,7 @@ const FILTERS: { id: FilterId; label: string }[] = [
 export const OrdersModule: React.FC<OrdersModuleProps> = ({
   orders,
   presetQuery,
+  highlightOrderCode,
   receiptThumbByCode,
   onResolveReceipt,
   onApprove,
@@ -95,6 +100,35 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
       setFilter('all');
     }
   }, [presetQuery]);
+
+  // M3 deep link: land on the exact order. Filters clear to «الكل»
+  // (a pending-only filter must never hide the linked order), then
+  // scroll + auto-open receipt once per code — orders load async, so
+  // this re-runs when they arrive but the ref stops repeat opens.
+  const deepLinkHandledRef = useRef<string>('');
+  const highlightCode = (highlightOrderCode ?? '').trim().toUpperCase();
+  useEffect(() => {
+    if (!highlightCode) return;
+    setSubTab('orders');
+    setFilter('all');
+    setQuery('');
+    if (deepLinkHandledRef.current === highlightCode) return;
+    const order = orders.find((o) => o.orderCode.toUpperCase() === highlightCode);
+    if (!order) return; // not loaded yet — effect re-runs with orders
+    deepLinkHandledRef.current = highlightCode;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`admin-order-${order.orderCode}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (order.receiptUrl || receiptThumbByCode[order.orderCode]) {
+        void openReceipt(order);
+      }
+    }, 80);
+    return () => window.clearTimeout(timer);
+    // openReceipt/receiptThumbByCode are stable enough per render;
+    // the handled-ref guarantees a single auto-open per code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightCode, orders]);
 
   const counts = useMemo(() => {
     const c: Record<FilterId, number> = {
@@ -244,8 +278,17 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
             );
             const busy = busyCode === order.orderCode;
             const notesValue = notesDraft[order.orderCode] ?? order.adminNotes ?? '';
+            const isHighlighted =
+              highlightCode !== '' && order.orderCode.toUpperCase() === highlightCode;
             return (
-              <article key={order.orderCode} className={`${cardPrimary} p-4 sm:p-5 space-y-4`}>
+              <article
+                key={order.orderCode}
+                id={`admin-order-${order.orderCode}`}
+                data-admin-order={order.orderCode}
+                className={`${cardPrimary} p-4 sm:p-5 space-y-4 scroll-mt-24 ${
+                  isHighlighted ? 'ring-2 ring-[#F97316]' : ''
+                }`}
+              >
                 {/* Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E3DC] pb-3">
                   <div className="flex items-center gap-2.5 flex-wrap min-w-0">

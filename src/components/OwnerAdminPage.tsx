@@ -730,6 +730,35 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const [searchOpen, setSearchOpen] = useState(false);
  const [syncOpen, setSyncOpen] = useState(false);
  const [ordersPresetQuery, setOrdersPresetQuery] = useState('');
+ // M3 admin deep link (2026-12-13): #/secret-admin?tab=orders&order=SK-XXXXXX
+ // (the link in the admin notification email). Parsed on mount — the
+ // hash survives the gate — and on hashchange while the panel is open.
+ const [deepLinkOrderCode, setDeepLinkOrderCode] = useState('');
+ useEffect(() => {
+   const applyDeepLink = () => {
+     const hash = window.location.hash || '';
+     const qIdx = hash.indexOf('?');
+     if (qIdx < 0) return;
+     const params = new URLSearchParams(hash.slice(qIdx + 1));
+     const tab = (params.get('tab') ?? '').trim().toLowerCase();
+     const order = (params.get('order') ?? '').trim().toUpperCase();
+     const sections: AdminSectionId[] = [
+       'overview', 'orders', 'customers', 'stores',
+       'template-editor', 'pricing', 'backups', 'audit', 'integrations',
+     ];
+     if (sections.includes(tab as AdminSectionId)) {
+       setAdminSection(tab as AdminSectionId);
+     }
+     if (/^SK-[A-Z0-9]{4,12}$/.test(order)) {
+       setAdminSection('orders');
+       setOrdersPresetQuery('');
+       setDeepLinkOrderCode(order);
+     }
+   };
+   applyDeepLink();
+   window.addEventListener('hashchange', applyDeepLink);
+   return () => window.removeEventListener('hashchange', applyDeepLink);
+ }, []);
  const [storesPresetQuery, setStoresPresetQuery] = useState('');
 
  // Template names render English one-word everywhere (2026-12-12 rule):
@@ -1093,6 +1122,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      <OrdersModule
        orders={adminOrders}
        presetQuery={ordersPresetQuery}
+       highlightOrderCode={deepLinkOrderCode || undefined}
        receiptThumbByCode={receiptThumbByCode}
        onResolveReceipt={async (adminOrder) => {
          const raw = rawOrderFor(adminOrder);

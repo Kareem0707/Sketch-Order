@@ -46,6 +46,9 @@ export interface StorefrontFooterProps {
   footerStyle?: FooterStyle | FooterAxisValue;
   /** Explicit mobile flag from a preview host; undefined = container width decides. */
   isMobileView?: boolean;
+  /** Floating bottom bar / cart pill renders over the page bottom:
+   *  footer carries 108px + safe-area clearance (M4). */
+  hasFloatingBottomDock?: boolean;
 }
 
 export function StorefrontFooter({
@@ -63,6 +66,7 @@ export function StorefrontFooter({
   onNewsletterSubscribe,
   footerStyle,
   isMobileView,
+  hasFloatingBottomDock,
 }: StorefrontFooterProps) {
   const discountPct = (() => {
     if (!instapayTag) return undefined;
@@ -87,6 +91,7 @@ export function StorefrontFooter({
     className,
     footerStyle,
     isMobileView,
+    hasFloatingBottomDock,
   };
   return <SketchSignatureFooter {...props} />;
 }

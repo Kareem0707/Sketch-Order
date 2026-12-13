@@ -60,12 +60,24 @@ export function adminNotificationEmail(): string {
   return EMAIL_RE.test(fromEnv) ? fromEnv : DEFAULT_NOTIFICATION_EMAIL;
 }
 
+/** Inline/regular attachment (Resend). `content` is base64; set
+ *  `contentId` to reference it from the HTML as `cid:<contentId>`
+ *  (receipts ride this way — never as a data: URI <img>, which mail
+ *  clients strip, and never via a public bucket URL). */
+export interface EmailAttachment {
+  filename: string;
+  content: string;
+  contentType?: string;
+  contentId?: string;
+}
+
 async function sendViaResend(
   to: string,
   subject: string,
   html: string,
   text: string,
   replyTo: string,
+  attachments: EmailAttachment[] = [],
 ): Promise<boolean> {
   const e = env();
   if (!e.RESEND_API_KEY) return false;
@@ -83,6 +95,16 @@ async function sendViaResend(
         html,
         text,
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(attachments.length
+          ? {
+              attachments: attachments.map((a) => ({
+                filename: a.filename,
+                content: a.content,
+                ...(a.contentType ? { content_type: a.contentType } : {}),
+                ...(a.contentId ? { content_id: a.contentId } : {}),
+              })),
+            }
+          : {}),
       }),
     });
     return res.ok;
@@ -135,6 +157,12 @@ export interface SendEmailOptions {
   replyTo?: string;
   /** EmailJS template params (to_email/subject are set by the helper). */
   emailJsParams?: Record<string, string>;
+  /**
+   * Resend attachments (e.g. the transfer receipt as CID inline).
+   * EmailJS cannot carry attachments — the fallback email notes the
+   * receipt lives in the admin panel instead.
+   */
+  attachments?: EmailAttachment[];
 }
 
 export async function sendNotificationEmail(opts: SendEmailOptions): Promise<EmailResult> {
@@ -166,13 +194,24 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // onboarding@resend.dev sandbox rejection of one recipient cannot
   // sink the other.
   let primaryDelivered = false;
-  if (await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo)) {
+  if (
+    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments)
+  ) {
     primaryDelivered = true;
     note('resend', primary);
   }
   let ownerCopyDelivered = primaryDelivered && primary === OWNER_COPY_EMAIL;
   if (copyToOwner && primary !== OWNER_COPY_EMAIL) {
-    if (await sendViaResend(OWNER_COPY_EMAIL, opts.subject, opts.html, opts.text, replyTo)) {
+    if (
+      await sendViaResend(
+        OWNER_COPY_EMAIL,
+        opts.subject,
+        opts.html,
+        opts.text,
+        replyTo,
+        opts.attachments,
+      )
+    ) {
       ownerCopyDelivered = true;
       note('resend', OWNER_COPY_EMAIL);
     }

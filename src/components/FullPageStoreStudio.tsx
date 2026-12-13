@@ -2061,11 +2061,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         /* ------------------------------ Home screen ------------------------------
            Phase 5 Modules 1+2 clearance: the bottom bar / floating pill
            is an absolute overlay over the frame, so the scroll content
-           carries pb-[96px] — the last product row + footer scroll fully
+           carries pb-[120px] (M4) — the last product row + footer scroll fully
            above the chrome instead of under it (the old pb-14 covered
            bottom-nav only; floating axes got 16px and the pill covered
            titles, audit §7). */
-        <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[96px]">
+        <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
           {/* Standard heroes (hero axis 'slider' / 'split' / 'full-bleed'
           for easyOrders; any non-'none'/non-'dark' axis for the other
           templates, where the template's own heroStyle fills in the
@@ -3371,6 +3371,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               ADAPTATION 4). */}
           {isSectionOn(config, 'footer') && (
           <div
+            className="relative z-10 w-full shrink-0"
             style={{
               order: 80,
               // --ft-* theme tokens for the signature footer (same values
@@ -3383,7 +3384,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               '--ft-muted': meta.dark ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
               '--ft-accent': previewAccent,
               '--ft-brand-orange': '#F97316',
-              '--ft-dock-clearance': '92px',
+              '--ft-dock-clearance': '108px',
             } as React.CSSProperties}
           >
             {/* Signature footer (variant="storefront"): drafting seam +
@@ -3408,7 +3409,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               signatureMode="standard"
               footerStyle={rawAxes.footer}
               isMobileView={!widePreview}
-              hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(config, 'floatingCart')) || !!features?.stickyBuyBar}
+              hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(config, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(config, 'floatingCart')) || !!features?.stickyBuyBar}
               scrollContainerRef={previewScrollRef}
               showNewsletter={isSectionOn(config, 'newsletter')}
               newsletterTitle={eo.newsletterTitle ?? t('studio.075')}
@@ -3444,7 +3445,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       (PreviewChromeNew below), one chrome per cart axis. The old bar
       rendered only for 'sticky-bar' on the home screen with items, so
       'sticky-bar' stores showed a second bar under the overlay nav on
-      other screens. Clearance is the home column's pb-[96px]. */}
+      other screens. Clearance is the home column's pb-[120px] (M4). */}
 
       {/* Dedicated product page (#4): when a product is tapped, the
       shared StoreProductPage covers the whole preview frame (its own
@@ -3538,7 +3539,7 @@ const StorefrontPreview = React.memo(StorefrontPreviewInner);
 // the `hidden` prop as well. The apple-liquid-glass bar (bottom-nav)
 // stays visible on the cart screen (it is navigation, like the old
 // bottom-nav); every other chrome hides there. Clearance is the preview
-// home column's pb-[96px], so content scrolls fully above the chrome.
+// home column's pb-[120px] (M4), so content scrolls fully above the chrome.
 // ---------------------------------------------------------------------------
 const PreviewChromeNew: React.FC<{
   cart: CartAxis;
@@ -4588,11 +4589,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <div
               dir="ltr"
               data-studio-phone-wrap
-              // Fix 8 mobile: fixed 540px preview wrapper (shrink-0,
+              // Fix 8 mobile: fixed preview wrapper (shrink-0,
               // layout/style containment) so accordion scrolling below
               // never resizes/jitters the preview. lg: 864px integer
               // (844 phone + 20 glow paint room).
-              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto max-lg:h-[540px] max-lg:[contain:layout_style] lg:h-[864px]"
+              // M4 (2026-12-13, Codebase footer cut off): mobile wrap is
+              // a 560px inner scroll with py-3 paint room — the full
+              // 844px iPhone frame scrolls inside it (never clipped by
+              // the sticky stage), and the storefront column's
+              // pb-[120px] lets footer + seal clear the bottom chrome.
+              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:h-[560px] max-lg:[contain:layout_style] lg:h-[864px]"
             >
               <div dir="rtl" className="relative mx-auto shrink-0" style={{ width: PHONE_W, height: PHONE_H }}>
                 <div

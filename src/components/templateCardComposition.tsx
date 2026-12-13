@@ -3092,7 +3092,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
     // observer, so the footer's .reveal would stay opacity:0 forever
     // (measured: full footer in DOM, black void on screen).
     <div
-      className="studio-no-reveal"
+      className="studio-no-reveal relative z-10 w-full shrink-0"
       style={
         {
           '--ft-bg': theme.cardBg,
@@ -3102,7 +3102,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
           '--ft-muted': theme.dark ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
           '--ft-accent': theme.accent,
           '--ft-brand-orange': '#F97316',
-          '--ft-dock-clearance': '92px',
+          '--ft-dock-clearance': '108px',
         } as React.CSSProperties
       }
     >
@@ -3115,6 +3115,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         whatsappNumber="01090678070"
         paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
         signatureMode="standard"
+        hasFloatingBottomDock
         footerStyle={theme.axes.footer}
         showNewsletter
         newsletterSubscribed={subscribed}

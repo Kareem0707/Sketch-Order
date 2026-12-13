@@ -49,6 +49,8 @@ import {
 } from './checkout/egyptian-phone';
 import {
   dataUrlToBase64,
+  fallbackDirectOrderSubmit,
+  OrderSubmitError,
   postOrderSubmit,
   type CheckoutSubmitPayload,
 } from './checkout/submit-order';
@@ -390,6 +392,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    'idle' | 'compressing' | 'sending' | 'notifying' | 'error'
  >('idle');
  const [submitError, setSubmitError] = useState<string>('');
+ // M1: raw server/fallback detail behind the «التفاصيل التقنية»
+ // collapsible in the red error card (never shown expanded by default).
+ const [submitErrorDetail, setSubmitErrorDetail] = useState<string>('');
  const [notifyWarning, setNotifyWarning] = useState<string>('');
  const orderIdRef = useRef<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
@@ -433,6 +438,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setStepErrors({});
    setSubmitStage('idle');
    setSubmitError('');
+   setSubmitErrorDetail('');
    setNotifyWarning('');
    setGeneratedOrderId('');
    orderIdRef.current = '';
@@ -676,6 +682,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    // Stage line 1 appears immediately on submit, before any await.
    setSubmitStage('compressing');
    setSubmitError('');
+   setSubmitErrorDetail('');
    setNotifyWarning('');
 
    if (!validateStep1()) {
@@ -791,14 +798,62 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
      // Stage 2 — send + cloud save (15s timeout inside postOrderSubmit).
      setSubmitStage('sending');
-     const saved = await postOrderSubmit(payload);
-
-     // Stage 3 — server already emailed admin inside /api/orders/submit
-     // (Resend + EmailJS fallback); surface warning only if it failed.
-     setSubmitStage('notifying');
-     const emailInfo = (saved.raw as any)?.email;
-     if (emailInfo && emailInfo.notified === false) {
-       setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
+     let savedOrderId = orderId;
+     try {
+       const saved = await postOrderSubmit(payload);
+       savedOrderId = saved.orderId;
+       // Stage 3 — server already emailed admin inside
+       // /api/orders/submit (Resend + EmailJS fallback); surface a
+       // warning only if it failed.
+       setSubmitStage('notifying');
+       const emailInfo = (saved.raw as any)?.email;
+       if (emailInfo && emailInfo.notified === false) {
+         setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
+       }
+     } catch (primaryErr) {
+       // M1 fallback (2026-12-13): before any red card, try BOTH a
+       // direct Supabase upsert and POST /api/notify-admin-order.
+       // The red card shows only if both legs fail; one leg landing
+       // is a real submission, with an amber warning naming the leg
+       // that failed. Technical detail from every attempt is kept
+       // for the «التفاصيل التقنية» collapsible.
+       // Definitive rejections (validation / slug or code taken /
+       // cross-origin) are not fallback cases: re-saving or emailing
+       // the same payload would only duplicate a refused order.
+       if (
+         primaryErr instanceof OrderSubmitError &&
+         primaryErr.status !== null &&
+         [400, 403, 409].includes(primaryErr.status)
+       ) {
+         throw primaryErr;
+       }
+       const primaryDetail =
+         primaryErr instanceof OrderSubmitError
+           ? [primaryErr.message, primaryErr.detail].filter(Boolean).join('\n')
+           : primaryErr instanceof Error
+             ? primaryErr.message
+             : String(primaryErr);
+       const fallback = await fallbackDirectOrderSubmit(payload);
+       if (!fallback.savedToCloud && !fallback.emailNotified) {
+         const err = new OrderSubmitError(
+           primaryErr instanceof Error && primaryErr.message
+             ? primaryErr.message
+             : 'حدث خطأ غير متوقع أثناء إرسال الطلب — لم يُحفظ الطلب بعد.',
+           primaryErr instanceof OrderSubmitError ? primaryErr.status : null,
+           [primaryDetail, fallback.detail].filter(Boolean).join('\n'),
+         );
+         throw err;
+       }
+       savedOrderId = fallback.orderId;
+       setSubmitStage('notifying');
+       if (fallback.savedToCloud && !fallback.emailNotified) {
+         setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
+       } else if (!fallback.savedToCloud && fallback.emailNotified) {
+         setNotifyWarning('طلبك وصل للإدارة بالإيميل، لكن الحفظ السحابي تعذّر — ابعتلنا واتساب برقم الطلب للتأكيد السريع.');
+       }
+       if (fallback.warnings.length) {
+         setNotifyWarning((prev) => [prev, ...fallback.warnings].filter(Boolean).join(' '));
+       }
      }
 
      // Real cloud-saved order only: count the promo use.
@@ -827,7 +882,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        colors: ['#3F3F46', '#10B981', '#FFBD24', '#0F172A'],
        shapes: ['square', 'circle'],
      });
-     setGeneratedOrderId(saved.orderId);
+     setGeneratedOrderId(savedOrderId);
      setStampDate(new Date().toLocaleDateString('ar-EG'));
      setSubmitStage('idle');
      setIsSubmitted(true);
@@ -837,6 +892,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        err instanceof Error && err.message
          ? err.message
          : 'حدث خطأ غير متوقع أثناء إرسال الطلب — لم يُحفظ الطلب بعد.',
+     );
+     setSubmitErrorDetail(
+       err instanceof OrderSubmitError && err.detail
+         ? err.detail
+         : err instanceof Error
+           ? `${err.name}: ${err.message}`
+           : '',
      );
    }
  };
@@ -1707,6 +1769,12 @@ ${t('order.155')}`;
  <AlertCircle className="w-5 h-5 shrink-0" />
  <span>لم يُرسل طلبك بعد — {submitError}</span>
  </p>
+ {submitErrorDetail && (
+ <details className="text-[11px] font-bold text-red-700/90 dark:text-red-300/90">
+ <summary className="cursor-pointer select-none font-black">التفاصيل التقنية</summary>
+ <pre dir="ltr" className="mt-1.5 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left font-mono text-[10px] leading-relaxed max-h-40 overflow-y-auto">{submitErrorDetail}</pre>
+ </details>
+ )}
  <div className="flex flex-col sm:flex-row gap-2">
  <button
  type="button"

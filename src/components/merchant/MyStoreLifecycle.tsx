@@ -6,12 +6,13 @@
 // Template names render English one-word only (Kareem 2026-12-12):
 // resolved from the catalog by template id; a stored Arabic name is
 // never displayed.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
   ExternalLink,
   KeyRound,
+  Loader2,
   Lock,
   MessageCircle,
   RefreshCw,
@@ -27,6 +28,7 @@ import {
 import { findTemplateBySlug } from '../../lib/templateLookup';
 import { templateDisplayName } from '../studioData';
 import { playClick } from '../../utils/soundEffects';
+import { compressReceiptImage } from '../../utils/compress-receipt';
 
 /** English one-word template name for an entry, never Arabic. */
 export function entryTemplateNameEn(entry: MyStoreEntry): string {
@@ -88,6 +90,234 @@ export const PendingTracker: React.FC = () => (
     ))}
   </ol>
 );
+
+// ---------------------------------------------------------------------------
+// M2 (2026-12-13) — «إعادة إرسال الطلب للأدمن» for a pending order.
+// POST /api/orders/resend with the stored order details; contract:
+//   { orderCode, storeName, storeSlug, templateSlug, planId, amountEgp,
+//     paymentMethod, customerName, customerEmail, customerPhone,
+//     receiptUrl, notes, studioConfig }
+//   -> { ok, resendCount, email:{notified,...}, emailSent, messageAr,
+//        warnings[] }  (ok = re-synced; email.notified = email sent)
+// 60s cooldown after a successful resend (persisted per order code so
+// closing/reopening مواقعي cannot bypass it). No stored receipt ->
+// prompt to attach one; the picked image is compressed and sent as a
+// data URL in receiptUrl, then the resend fires automatically.
+// ---------------------------------------------------------------------------
+
+const RESEND_COOLDOWN_MS = 60_000;
+const resendCooldownKey = (entry: MyStoreEntry) =>
+  `sketch_order_resend_at_${entry.orderCode ?? entry.slug}`;
+
+function resendCooldownLeftMs(entry: MyStoreEntry): number {
+  try {
+    const at = Number(localStorage.getItem(resendCooldownKey(entry)) ?? 0);
+    if (!Number.isFinite(at) || at <= 0) return 0;
+    return Math.max(0, at + RESEND_COOLDOWN_MS - Date.now());
+  } catch {
+    return 0;
+  }
+}
+
+interface ResendResponse {
+  ok?: boolean;
+  resendCount?: number;
+  email?: { notified?: boolean; receiptAttached?: boolean };
+  /** Alias of email.notified; read notified first, this as fallback. */
+  emailSent?: boolean;
+  messageAr?: string;
+  warnings?: string[];
+  errorAr?: string;
+}
+
+export const ResendOrderButton: React.FC<{
+  entry: MyStoreEntry;
+  isDarkMode: boolean;
+}> = ({ entry, isDarkMode }) => {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [needReceipt, setNeedReceipt] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(() =>
+    Math.ceil(resendCooldownLeftMs(entry) / 1000),
+  );
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSec(Math.ceil(resendCooldownLeftMs(entry) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+    // entry identity is stable per card; cooldownSec>0 arms the ticker.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cooldownSec > 0]);
+
+  const doResend = async (receiptUrl: string) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      const amountNum =
+        typeof entry.amount === 'number' ? entry.amount : Number(entry.amount);
+      const res = await fetch('/api/orders/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderCode: entry.orderCode ?? '',
+          storeName: entry.brandName,
+          storeSlug: entry.slug,
+          templateSlug: entry.templateId ?? '',
+          planId: entry.plan ?? '',
+          amountEgp: Number.isFinite(amountNum) ? amountNum : null,
+          paymentMethod: entry.paymentMethod ?? 'instapay',
+          customerName: entry.customerName ?? entry.brandName,
+          customerEmail: entry.customerEmail ?? '',
+          customerPhone: entry.whatsapp ?? '',
+          receiptUrl,
+          notes: entry.notes ?? '',
+          studioConfig: entry.studioConfig ?? null,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as ResendResponse | null;
+      if (!res.ok || !body?.ok) {
+        throw new Error(
+          body?.messageAr ||
+            body?.errorAr ||
+            `تعذّرت إعادة إرسال الطلب (HTTP ${res.status}) — جرّب تاني أو كلّمنا واتساب.`,
+        );
+      }
+      try {
+        localStorage.setItem(resendCooldownKey(entry), String(Date.now()));
+      } catch {}
+      setCooldownSec(Math.ceil(RESEND_COOLDOWN_MS / 1000));
+      setNeedReceipt(false);
+      // ok:true means re-synced; the email itself is email.notified
+      // (emailSent is the flat alias / older-backend fallback).
+      const emailSent = body.email?.notified ?? body.emailSent;
+      const countText = body.resendCount ? ` (مرة رقم ${body.resendCount})` : '';
+      if (emailSent === false) {
+        setNote({
+          ok: false,
+          text:
+            body.messageAr ||
+            `تمت إعادة مزامنة الطلب${countText}، بس إيميل الأدمن ما اتبعتش — جرّب تاني بعد شوية أو كلّمنا واتساب.`,
+        });
+      } else {
+        setNote({
+          ok: true,
+          text: `تمت إعادة إرسال الطلب للأدمن بنجاح ✓${countText}`,
+        });
+      }
+    } catch (err) {
+      setNote({
+        ok: false,
+        text:
+          err instanceof Error && err.message
+            ? err.message
+            : 'تعذّرت إعادة إرسال الطلب — اتأكد من الاتصال وجرّب تاني.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClick = () => {
+    playClick();
+    if (busy || cooldownSec > 0) return;
+    if (!entry.receiptUrl) {
+      // Receipt-missing prompt: attach first, resend after the pick.
+      setNeedReceipt(true);
+      setNote({ ok: false, text: 'أرفق صورة إيصال التحويل لإعادة الإرسال' });
+      return;
+    }
+    void doResend(entry.receiptUrl);
+  };
+
+  const handleReceiptPick = async (file: File | undefined) => {
+    if (!file || busy) return;
+    if (!file.type.startsWith('image/')) {
+      setNote({ ok: false, text: 'أرفق صورة إيصال التحويل لإعادة الإرسال' });
+      return;
+    }
+    try {
+      const compressed = await compressReceiptImage(file);
+      await doResend(compressed.dataUrl);
+    } catch {
+      setNote({ ok: false, text: 'تعذّر تجهيز صورة الإيصال — جرّب صورة تانية.' });
+    }
+  };
+
+  const cooling = cooldownSec > 0;
+  return (
+    <div className="space-y-1.5">
+      <input
+        ref={receiptInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        aria-label="أرفق صورة إيصال التحويل لإعادة الإرسال"
+        onChange={(e) => {
+          void handleReceiptPick(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      <button
+        type="button"
+        disabled={busy || cooling}
+        onClick={handleClick}
+        aria-live="polite"
+        className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black transition-colors ${
+          note?.ok
+            ? 'bg-emerald-500 text-white'
+            : 'bg-[#D9722B] hover:bg-[#C25E1D] text-white'
+        } disabled:opacity-70 ${busy || cooling ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+      >
+        {busy ? (
+          <>
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            جاري إعادة إرسال الطلب للأدمن…
+          </>
+        ) : cooling ? (
+          <>إعادة الإرسال متاحة بعد {cooldownSec} ثانية</>
+        ) : (
+          <>
+            <RefreshCw className="w-3.5 h-3.5" />
+            إعادة إرسال الطلب للأدمن
+          </>
+        )}
+      </button>
+      {needReceipt && !busy && (
+        <button
+          type="button"
+          onClick={() => {
+            playClick();
+            receiptInputRef.current?.click();
+          }}
+          className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black border-2 border-dashed transition-colors cursor-pointer ${
+            isDarkMode
+              ? 'border-zinc-600 text-zinc-200 hover:bg-zinc-800'
+              : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+          }`}
+        >
+          <Upload className="w-3.5 h-3.5" />
+          أرفق صورة إيصال التحويل لإعادة الإرسال
+        </button>
+      )}
+      {note && (
+        <p
+          role="status"
+          className={`text-[11px] font-bold leading-relaxed ${
+            note.ok
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-red-600 dark:text-red-400'
+          }`}
+        >
+          {note.text}
+        </p>
+      )}
+    </div>
+  );
+};
 
 interface MyStoreCardProps {
   entry: MyStoreEntry;
@@ -220,6 +450,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
               <span className="font-bold opacity-80">— تتفتح بعد الموافقة (أقل من 15 دقيقة عادةً)</span>
             </button>
           </div>
+          <ResendOrderButton entry={entry} isDarkMode={isDarkMode} />
         </>
       )}
 

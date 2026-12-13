@@ -73,6 +73,12 @@ export interface MyStoreEntry {
   customerName?: string;
   customerEmail?: string;
   whatsapp?: string;
+  /** Stored receipt reference (https URL, storage path or data URL)
+   *  for «إعادة إرسال الطلب للأدمن»; absent = prompt to attach one. */
+  receiptUrl?: string;
+  notes?: string;
+  /** Ordered Studio config (store_config) when the source row has it. */
+  studioConfig?: unknown;
 }
 
 type Row = Record<string, unknown>;
@@ -168,6 +174,16 @@ export function rowToMyStoreEntry(row: Row, source: MyStoreSource): MyStoreEntry
     customerName: pick(row, ['customer_name', 'client_name', 'owner_name', 'customerName', 'clientName']),
     customerEmail: pick(row, ['customer_email', 'owner_email', 'email', 'customerEmail', 'ownerEmail']),
     whatsapp: pick(row, ['whatsapp_number', 'customer_phone', 'owner_phone', 'whatsappNumber']),
+    receiptUrl: pick(row, [
+      'receipt_url',
+      'receipt_path',
+      'receiptImageUrl',
+      'receiptUrl',
+      'receiptPath',
+    ]),
+    notes: pick(row, ['notes']),
+    studioConfig:
+      row.store_config ?? row.customStoreConfig ?? row.studioConfig ?? undefined,
   };
 }
 
@@ -211,6 +227,9 @@ export function mergeMyStoreEntries(entries: MyStoreEntry[]): MyStoreEntry[] {
     customerName: winner.customerName ?? loser.customerName,
     customerEmail: winner.customerEmail ?? loser.customerEmail,
     whatsapp: winner.whatsapp ?? loser.whatsapp,
+    receiptUrl: winner.receiptUrl ?? loser.receiptUrl,
+    notes: winner.notes ?? loser.notes,
+    studioConfig: winner.studioConfig ?? loser.studioConfig,
   });
   for (const entry of entries) {
     const prev = bySlug.get(entry.slug);

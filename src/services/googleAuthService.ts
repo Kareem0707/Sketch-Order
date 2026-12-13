@@ -167,8 +167,24 @@ export const isGoogleSdkReady = (): boolean => {
 };
 
 /**
- * Initialize Google Identity Services with active Client ID
+ * Initialize Google Identity Services with active Client ID.
+ *
+ * GSI singleton (2026-12-13): google.accounts.id.initialize() must run
+ * ONCE per page — GIS warns ("initialize() is called multiple times")
+ * and each extra call silently replaces the credential callback, so a
+ * button rendered by an earlier surface (navbar / order modal / admin
+ * gate) would fire the LATEST surface's handler. The SDK is therefore
+ * initialized exactly once behind `gsiInitialized`, with a dispatcher
+ * callback that routes the credential to whichever surface most
+ * recently asked (the one whose button the user is looking at).
+ * renderButton/prompt stay per-surface and are unaffected.
  */
+let gsiInitialized = false;
+let gsiClientId = '';
+let gsiOnSuccess:
+  | ((profile: GoogleUserProfile, rawCredential: string) => void)
+  | null = null;
+
 export const initGoogleIdentity = (
   onSuccess: (profile: GoogleUserProfile, rawCredential: string) => void,
   clientIdOverride?: string
@@ -183,6 +199,12 @@ export const initGoogleIdentity = (
     return false;
   }
 
+  // Latest surface wins the credential; the SDK itself is untouched.
+  gsiOnSuccess = onSuccess;
+  if (gsiInitialized && gsiClientId === clientId) {
+    return true;
+  }
+
   try {
     window.google!.accounts.id.initialize({
       client_id: clientId,
@@ -191,7 +213,7 @@ export const initGoogleIdentity = (
           try {
             const profile = decodeGoogleCredentialJwt(response.credential);
             storeGoogleProfile(profile);
-            onSuccess(profile, response.credential);
+            gsiOnSuccess?.(profile, response.credential);
           } catch (e) {
             console.error('Failed to decode Google JWT:', e);
           }
@@ -200,6 +222,8 @@ export const initGoogleIdentity = (
       auto_select: false,
       cancel_on_tap_outside: true,
     });
+    gsiInitialized = true;
+    gsiClientId = clientId;
     return true;
   } catch (err) {
     console.error('Failed to initialize Google accounts:', err);

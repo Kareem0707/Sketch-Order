@@ -368,7 +368,7 @@ export function SketchSignatureFooter({
   paymentConfig,
   signatureMode = 'standard',
   hasFloatingBottomDock = false,
-  dockClearancePx = 92,
+  dockClearancePx = 108,
   scrollContainerRef,
   onNavigate,
   onBackToTop,
@@ -944,22 +944,25 @@ export function SketchSignatureFooter({
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
         {/* @container/store: responsive classes key off render width. */}
-        <div className="@container/store w-full">
+        <div className="@container/store relative z-10 w-full shrink-0">
           <footer
             role="contentinfo"
             data-theme={resolvedTheme}
             data-footer-variant={variant}
             data-footer-style={style ?? 'signature'}
             data-mobile-view={isMobileView === undefined ? 'auto' : String(isMobileView)}
-            className={`store-footer reveal relative overflow-hidden ${mob ? 'ft-force-mobile' : desk ? 'ft-force-desktop' : ''} ${className ?? ''}`}
+            className={`store-footer relative z-10 w-full shrink-0 ${mob ? 'ft-force-mobile' : desk ? 'ft-force-desktop' : ''} ${className ?? ''}`}
             style={
               {
                 backgroundColor: darkContrast ? '#0E1014' : 'var(--ft-bg, #FFFFFF)',
                 color: darkContrast ? '#FFFFFF' : 'var(--ft-text, #111111)',
                 '--ft-dock-clearance': `${dockClearancePx}px`,
+                // M4 (2026-12-13): 108px + safe-area clears the floating
+                // bottom bar / floating cart pill so Band 4 + mascot seal
+                // sit fully above it; 36px when no bottom chrome renders.
                 paddingBottom: hasFloatingBottomDock
-                  ? 'calc(var(--ft-dock-clearance, 92px) + env(safe-area-inset-bottom))'
-                  : 'calc(28px + env(safe-area-inset-bottom))',
+                  ? 'calc(var(--ft-dock-clearance, 108px) + env(safe-area-inset-bottom))'
+                  : 'calc(36px + env(safe-area-inset-bottom))',
                 ...darkTokens,
               } as CSSProperties
             }

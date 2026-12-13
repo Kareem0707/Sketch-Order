@@ -3231,6 +3231,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      Powered-by (Phase 4, ADAPTATION 4). */}
  {isSectionOn(storeConfig, 'footer') && (
  <div
+ className="relative z-10 w-full shrink-0"
  style={{
  order: 80,
  // --ft-* theme tokens for the signature footer (Phase 4 replaces the
@@ -3245,7 +3246,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  '--ft-muted': isDarkTemplate ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
  '--ft-accent': liveAccent,
  '--ft-brand-orange': '#F97316',
- '--ft-dock-clearance': '92px',
+ '--ft-dock-clearance': '108px',
  } as React.CSSProperties}
  >
  {/* Signature footer (variant="storefront"): drafting seam + brand/
@@ -3267,7 +3268,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  whatsappNumber={contactPhone}
  paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
  signatureMode="standard"
- hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
+ hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
  showNewsletter={isSectionOn(storeConfig, 'newsletter')}
  newsletterTitle={eo.newsletterTitle ?? 'اشترك واحصل على خصم 10%'}
  newsletterSubtitle={eo.newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
@@ -3399,7 +3400,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  </div>
  )}
- {isEasyOrders && axes.cart === 'sticky-bar' && (eo.stickyBuyBar ?? false) && (
+ {isEasyOrders && axes.cart === 'sticky-bar' && (eo.stickyBuyBar ?? false) && !isSectionOn(storeConfig, 'footer') && (
  <div className="h-16" aria-hidden="true" style={{ order: 90 }} />
  )}
 
@@ -3467,7 +3468,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
              hidden={isBottomBarCart(rawAxes.cart, showFloating)}
            />
          </div>
-         <div className="h-24" aria-hidden="true" style={{ order: 90 }} />
+         {!isSectionOn(storeConfig, 'footer') && <div className="h-24" aria-hidden="true" style={{ order: 90 }} />}
        </>
      );
    }
@@ -3495,7 +3496,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
            whatsappUrl={`https://wa.me/${waDigits}`}
          />
        </div>
-       <div className="h-[96px]" aria-hidden="true" style={{ order: 90 }} />
+       {!isSectionOn(storeConfig, 'footer') && <div className="h-[96px]" aria-hidden="true" style={{ order: 90 }} />}
      </>
    );
  })()}

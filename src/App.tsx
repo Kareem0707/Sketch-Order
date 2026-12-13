@@ -241,12 +241,16 @@ export const App: React.FC = () => {
         return;
       }
 
-      // 5. Secret Admin Vault & Authentication: #secret-admin or #/secret-admin
+      // 5. Secret Admin Vault & Authentication: #secret-admin or
+      // #/secret-admin, optionally with an in-hash deep link query
+      // (#/secret-admin?tab=orders&order=SK-XXXXXX — OwnerAdminPage
+      // parses tab/order; here only the path part routes).
+      const hashPath = cleanHash.split('?')[0];
       const isSecretTriggered =
-        cleanHash === '#secret-admin' ||
-        cleanHash === '#/secret-admin' ||
-        cleanHash === '#admin-vault' ||
-        cleanHash === '#admin' ||
+        hashPath === '#secret-admin' ||
+        hashPath === '#/secret-admin' ||
+        hashPath === '#admin-vault' ||
+        hashPath === '#admin' ||
         params.get('admin') === 'secret' ||
         params.has('admin_key');
 
