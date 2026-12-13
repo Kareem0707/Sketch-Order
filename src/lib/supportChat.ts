@@ -396,3 +396,15 @@ export function replyAdminSupport(input: {
     body: JSON.stringify(input),
   });
 }
+
+
+export interface SupportCustomerProfile {
+  name: string; email: string | null; phone: string | null;
+  orders: { code: string|null; brandName: string; slug: string; templateName: string; plan: string; status: string; amount: number|null; createdAt: string }[];
+  stores: { slug: string; brandName: string; plan: string; status: string; templateId: string; createdAt: string; ordersCount: number; url: string }[];
+  purchasedTemplates: { orderCode?: string; storeSlug?: string; storeName?: string; templateSlug?: string; planId?: string; status?: string; purchasedAt?: string }[];
+  supportConversations: number;
+}
+export function fetchAdminCustomerProfile(conversationId: string): Promise<{ profile: SupportCustomerProfile }> {
+  return apiJson(`/api/admin/support/conversations?profile=${encodeURIComponent(conversationId)}`);
+}

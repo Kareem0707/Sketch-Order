@@ -65,7 +65,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
         onError={() => {
           if (src !== MASCOT_FALLBACK_SRC) setSrc(MASCOT_FALLBACK_SRC);
         }}
-        className="block w-full h-full object-cover scale-[1.18] [object-position:50%_14%]"
+        className="block w-full h-full object-cover scale-[1.08] [object-position:50%_14%]"
       />
     </span>
   );

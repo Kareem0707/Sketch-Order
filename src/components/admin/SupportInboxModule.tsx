@@ -15,6 +15,8 @@ import {
   MessageCircle,
   RefreshCw,
   Search,
+  UserRound,
+  X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import {
@@ -22,36 +24,23 @@ import {
   MASCOT_SRC,
   fetchAdminConversations,
   fetchAdminThread,
+  fetchAdminCustomerProfile,
   replyAdminSupport,
   setAdminConversationStatus,
   uploadSupportFiles,
   type SupportConversationView,
   type SupportMessageView,
+  type SupportCustomerProfile,
   type SupportStatus,
 } from '../../lib/supportChat';
 import { SupportAttachments } from '../support/SupportAttachments';
 import { SupportComposer, type ComposerFile } from '../support/SupportComposer';
 import { cardSoft, fmtNum, inputCls } from './adminUi';
 
-type Filter = SupportStatus | 'all';
-
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'الكل' },
-  { id: 'open', label: 'مفتوحة' },
-  { id: 'pending', label: 'بانتظار العميل' },
-  { id: 'closed', label: 'مغلقة' },
-];
-
 const STATUS_LABEL: Record<SupportStatus, string> = {
   open: 'مفتوحة',
   pending: 'بانتظار العميل',
   closed: 'مغلقة',
-};
-
-const STATUS_PILL: Record<SupportStatus, string> = {
-  open: 'bg-orange-50 text-orange-800 border-orange-200',
-  pending: 'bg-sky-50 text-sky-800 border-sky-200',
-  closed: 'bg-[#FAF9F6] text-[#5A5E68] border-[#E6E3DC]',
 };
 
 const whenLabel = (iso: string | null): string => {
@@ -81,7 +70,6 @@ export const SupportInboxModule: React.FC<{
   onUnreadChange?: (unreadTotal: number) => void;
   onToast: (message: string, ok: boolean) => void;
 }> = ({ initialConversationId, onUnreadChange, onToast }) => {
-  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [conversations, setConversations] = useState<SupportConversationView[]>([]);
   const [counts, setCounts] = useState({ all: 0, open: 0, pending: 0, closed: 0, unread: 0 });
@@ -93,18 +81,18 @@ export const SupportInboxModule: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
+  const [profile, setProfile] = useState<SupportCustomerProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
   const scrollRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
-  const filterRef = useRef(filter);
-  filterRef.current = filter;
 
   const refreshList = useCallback(async () => {
     try {
-      const result = await fetchAdminConversations(filterRef.current, queryRef.current);
+      const result = await fetchAdminConversations('all', queryRef.current);
       setConversations(result.conversations);
       setCounts(result.counts);
       onUnreadChange?.(result.unreadTotal);
@@ -137,7 +125,7 @@ export const SupportInboxModule: React.FC<{
       if (selectedRef.current) void refreshThread(selectedRef.current);
     }, 8000);
     return () => window.clearInterval(tick);
-  }, [refreshList, refreshThread, filter]);
+  }, [refreshList, refreshThread]);
 
   useEffect(() => {
     const t = window.setTimeout(() => void refreshList(), 350);
@@ -176,6 +164,13 @@ export const SupportInboxModule: React.FC<{
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, selectedId]);
+
+  const openProfile = async (id: string) => {
+    setProfileLoading(true);
+    try { const r = await fetchAdminCustomerProfile(id); setProfile(r.profile); }
+    catch (err) { onToast(err instanceof Error ? err.message : 'بروفايل العميل ما اتحملش.', false); }
+    finally { setProfileLoading(false); }
+  };
 
   const selectConversation = (id: string) => {
     setSelectedId(id);
@@ -238,9 +233,6 @@ export const SupportInboxModule: React.FC<{
     }
   };
 
-  const countFor = (f: Filter): number =>
-    f === 'all' ? counts.all : counts[f];
-
   return (
     <div className={`${cardSoft} overflow-hidden`}>
       <div className="flex items-center justify-between gap-2 border-b border-[#E6E3DC] px-4 py-3">
@@ -290,23 +282,6 @@ export const SupportInboxModule: React.FC<{
                 className={`${inputCls} ps-9`}
               />
             </label>
-            <div className="flex flex-wrap gap-1.5">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  aria-pressed={filter === f.id}
-                  className={`rounded-full px-2.5 py-1.5 text-[11px] font-black border transition-colors ${
-                    filter === f.id
-                      ? 'bg-[#141517] text-white border-[#141517]'
-                      : 'bg-white text-[#5A5E68] border-[#E6E3DC] hover:border-[#141517] hover:text-[#141517]'
-                  }`}
-                >
-                  {f.label} ({fmtNum(countFor(f.id))})
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto max-h-[640px] lg:max-h-none">
@@ -351,16 +326,6 @@ export const SupportInboxModule: React.FC<{
                           ) : null}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5">
-                          <span
-                            className={`shrink-0 rounded-full border px-1.5 py-px text-[10px] font-black ${STATUS_PILL[c.status]}`}
-                          >
-                            {STATUS_LABEL[c.status]}
-                          </span>
-                          {c.identitySource === 'google' ? (
-                            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[10px] font-black text-emerald-800">
-                              Google
-                            </span>
-                          ) : null}
                           <span className="min-w-0 flex-1 truncate text-xs font-bold text-[#5A5E68]">
                             {c.lastSenderType === 'admin' ? 'أنت: ' : ''}
                             {c.lastMessagePreview ?? 'محادثة جديدة'}
@@ -381,7 +346,7 @@ export const SupportInboxModule: React.FC<{
         >
           {!thread ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <img src={MASCOT_SRC} alt="" className="w-20 h-20 rounded-full border border-[#E6E3DC] object-cover scale-[1.18] [object-position:50%_14%] bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
+              <img src={MASCOT_SRC} alt="" className="w-20 h-20 rounded-full border border-[#E6E3DC] object-cover scale-[1.08] [object-position:50%_14%] bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
               <p className="font-black text-sm text-[#141517]">اختار محادثة من القائمة</p>
               <p className="text-xs font-bold text-[#5A5E68] leading-relaxed max-w-xs">
                 رسائل العملاء من زر الدعم بتتجمع هنا، والرد بيوصّل للعميل في نفس المحادثة على الموقع.
@@ -399,20 +364,19 @@ export const SupportInboxModule: React.FC<{
                     ← المحادثات
                   </button>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-black text-sm text-[#141517]">
+                    <button type="button" onClick={() => void openProfile(thread.id)} className="truncate font-black text-sm text-[#141517] hover:text-[#F97316] text-start" title="بروفايل العميل">
                       {thread.customerName || 'زائر'}
-                      {thread.identitySource === 'google' ? (
-                        <span className="ms-2 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[10px] font-black text-emerald-800 align-middle">
-                          Google
-                        </span>
-                      ) : null}
-                    </p>
+                    </button>
                     <p className="truncate text-[11px] font-bold text-[#5A5E68]" dir="auto">
                       {[thread.customerEmail, thread.customerPhone]
                         .filter(Boolean)
                         .join(' • ') || 'من غير بيانات تواصل'}
                     </p>
                   </div>
+                  <button type="button" disabled={profileLoading} onClick={() => void openProfile(thread.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E3DC] bg-white px-3 py-1.5 text-xs font-black text-[#141517] hover:border-[#141517] disabled:opacity-60">
+                    {profileLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserRound className="w-3.5 h-3.5" strokeWidth={2} />}
+                    بروفايل العميل
+                  </button>
                   <label className="flex items-center gap-1.5 text-xs font-black text-[#5A5E68]">
                     الحالة
                     <select
@@ -458,7 +422,7 @@ export const SupportInboxModule: React.FC<{
                         <img
                           src={MASCOT_SRC}
                           alt=""
-                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-cover scale-[1.18] [object-position:50%_14%] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
+                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-cover scale-[1.08] [object-position:50%_14%] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
                         />
                         <div className="max-w-[78%] rounded-2xl rounded-ee-md bg-[#141517] text-white px-3 py-2.5 shadow-sm">
                           {m.body ? (
@@ -515,6 +479,47 @@ export const SupportInboxModule: React.FC<{
           )}
         </section>
       </div>
+
+      {profile ? (
+        <div className="fixed inset-0 z-[90] bg-black/40" onClick={() => setProfile(null)}>
+          <aside onClick={(e) => e.stopPropagation()} className="absolute inset-y-0 end-0 w-[min(420px,94vw)] overflow-y-auto bg-white shadow-2xl p-5 space-y-5" dir="rtl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-black text-lg text-[#141517]">{profile.name || 'عميل'}</h3>
+                <p className="text-xs font-bold text-[#5A5E68]" dir="auto">{[profile.email, profile.phone].filter(Boolean).join(' • ') || 'من غير بيانات تواصل'}</p>
+                <p className="mt-1 text-xs font-bold text-[#5A5E68]">محادثات دعم: {fmtNum(profile.supportConversations)}</p>
+              </div>
+              <button type="button" onClick={() => setProfile(null)} aria-label="إغلاق" className="rounded-xl border border-[#E6E3DC] p-2 hover:border-[#141517]"><X className="w-4 h-4" /></button>
+            </div>
+            <section>
+              <h4 className="font-black text-sm mb-2">طلبات الويب ({fmtNum(profile.orders.length)})</h4>
+              {profile.orders.length === 0 ? <p className="text-xs font-bold text-[#5A5E68]">لسه ما طلبش ويب.</p> : profile.orders.map((o, i) => (
+                <div key={i} className="rounded-2xl border border-[#E6E3DC] p-3 mb-2 text-xs font-bold leading-relaxed">
+                  <p className="font-black text-[13px]">{o.brandName} {o.code ? <span dir="ltr">#{o.code}</span> : null}</p>
+                  <p className="text-[#5A5E68]">القالب: {o.templateName} • الباقة: {o.plan} • الحالة: {o.status}</p>
+                  <p className="text-[#5A5E68]">{fullWhen(o.createdAt)}{o.amount != null ? ` • ${fmtNum(o.amount)} ج.م` : ''}</p>
+                </div>
+              ))}
+            </section>
+            <section>
+              <h4 className="font-black text-sm mb-2">متاجره ({fmtNum(profile.stores.length)})</h4>
+              {profile.stores.length === 0 ? <p className="text-xs font-bold text-[#5A5E68]">معندوش متجر لسه.</p> : profile.stores.map((t) => (
+                <div key={t.slug} className="rounded-2xl border border-[#E6E3DC] p-3 mb-2 text-xs font-bold leading-relaxed">
+                  <p className="font-black text-[13px]">{t.brandName}</p>
+                  <p className="text-[#5A5E68]">الباقة: {t.plan} • الحالة: {t.status} • طلبات المتجر: {fmtNum(t.ordersCount)}</p>
+                  <a href={t.url} target="_blank" rel="noreferrer" className="text-[#F97316] font-black break-all" dir="ltr">{t.url}</a>
+                </div>
+              ))}
+            </section>
+            <section>
+              <h4 className="font-black text-sm mb-2">قوالب اشتراها ({fmtNum(profile.purchasedTemplates.length)})</h4>
+              {profile.purchasedTemplates.length === 0 ? <p className="text-xs font-bold text-[#5A5E68]">مفيش قوالب مشتراة مسجلة.</p> : profile.purchasedTemplates.map((t, i) => (
+                <p key={i} className="rounded-2xl border border-[#E6E3DC] p-3 mb-2 text-xs font-bold">{t.storeName || t.storeSlug} — {t.templateSlug} ({t.planId}) • {t.status}</p>
+              ))}
+            </section>
+          </aside>
+        </div>
+      ) : null}
     </div>
   );
 };

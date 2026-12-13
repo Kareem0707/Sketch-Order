@@ -112,8 +112,41 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  // --- GET one thread ------------------------------------------------
+  // --- GET customer profile -------------------------------------------
   const query = req.query ?? {};
+  const profileId = str(query.profile, 60);
+  if (profileId) {
+    const conv = await fetchConversation(cfg, profileId);
+    if (!conv) { res.status(404).json({ ok:false, errorCode:'conversation_not_found', messageAr:'المحادثة دي مش موجودة.' }); return; }
+    const email = str(conv.customer_email,160).toLowerCase();
+    const phoneDigits = str(conv.customer_phone,40).replace(/\D/g,'');
+    const localPhone = phoneDigits.startsWith('20') ? '0'+phoneDigits.slice(2) : phoneDigits;
+    const orParts = (emailCol:string, phoneCol:string) => {
+      const parts:string[]=[];
+      if (email) parts.push(`${emailCol}.eq.${encodeURIComponent(email)}`);
+      if (localPhone) parts.push(`${phoneCol}.ilike.*${encodeURIComponent(localPhone.slice(-9))}*`);
+      return parts.length ? `&or=(${parts.join(',')})` : '&id=eq.__none__';
+    };
+    const [ordersRes, storesRes, profileRes, supportRes] = await Promise.all([
+      supabaseRest(cfg, `website_orders?select=display_id,brand_name,subdomain,template_name,selected_plan,plan_name,status,amount,created_at${orParts('customer_email','whatsapp_number')}&order=created_at.desc&limit=50`),
+      supabaseRest(cfg, `tenant_stores?select=subdomain,brand_name,plan_tier,status,template_id,created_at,orders_count${orParts('owner_email','owner_phone')}&order=created_at.desc&limit=50`),
+      email ? supabaseRest(cfg, `user_profiles?email=eq.${encodeURIComponent(email)}&select=email,name,phone,purchased_templates&limit=1`) : Promise.resolve({ok:true,data:[]}),
+      supabaseRest(cfg, `support_conversations?select=id,created_at,last_message_at${email?`&customer_email=eq.${encodeURIComponent(email)}`:`&visitor_id=eq.${encodeURIComponent(str(conv.visitor_id,80))}`}&limit=100`),
+    ]);
+    const rows=(r:any)=>r.ok&&Array.isArray(r.data)?r.data:[];
+    const prof=rows(profileRes)[0]??null;
+    res.status(200).json({ ok:true, profile:{
+      name:str(conv.customer_name,160)||str(prof?.name,160), email:email||null,
+      phone:str(conv.customer_phone,40)||str(prof?.phone,40)||null,
+      orders:rows(ordersRes).map((o:any)=>({code:o.display_id,brandName:o.brand_name,slug:o.subdomain,templateName:o.template_name,plan:o.plan_name||o.selected_plan,status:o.status,amount:o.amount,createdAt:o.created_at})),
+      stores:rows(storesRes).map((t:any)=>({slug:t.subdomain,brandName:t.brand_name,plan:t.plan_tier,status:t.status,templateId:t.template_id,createdAt:t.created_at,ordersCount:t.orders_count,url:`https://sketchorder.vercel.app/#/store/${t.subdomain}`})),
+      purchasedTemplates:Array.isArray(prof?.purchased_templates)?prof.purchased_templates:[],
+      supportConversations:rows(supportRes).length,
+    }});
+    return;
+  }
+
+  // --- GET one thread ------------------------------------------------
   const id = str(query.id, 60);
   if (id) {
     const conversation = await fetchConversation(cfg, id);
