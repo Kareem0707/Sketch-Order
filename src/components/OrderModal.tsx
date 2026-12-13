@@ -19,9 +19,10 @@ import {
  ExternalLink,
  Settings,
  BadgePercent,
+ Loader2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import type { BlueprintFormData, CustomStoreConfig, ClientOrderRequest } from '../types';
+import type { BlueprintFormData, CustomStoreConfig } from '../types';
 import { playStampSlam, playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import {
@@ -32,10 +33,29 @@ import {
   getStoredGoogleProfile,
 } from '../services/googleAuthService';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
-import { submitWebsiteOrder } from '../lib/storePersistence';
 import { generateOrderId } from '../lib/orderIds';
-import { buildAdminNotifyPayload, notifyAdminNewOrder } from '../lib/adminOrderNotify';
-import { STUDIO_TEMPLATES, templateDisplayName } from './studioData';
+import {
+  STUDIO_TEMPLATES,
+  TEMPLATE_NICHES_MAP,
+  buildInitialStoreConfig,
+  templateDisplayName,
+} from './studioData';
+import { CustomQuoteModal } from './CustomQuoteModal';
+import { TemplatePicker } from './checkout/TemplatePicker';
+import {
+  PHONE_HELPER_AR,
+  normalizeEgyptianPhone,
+  validateEgyptianPhone,
+} from './checkout/egyptian-phone';
+import {
+  dataUrlToBase64,
+  postOrderSubmit,
+  type CheckoutSubmitPayload,
+} from './checkout/submit-order';
+import {
+  RECEIPT_TARGET_BYTES,
+  compressReceiptImage,
+} from '../utils/compress-receipt';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
@@ -43,6 +63,7 @@ import { useLanguage, type TFunction } from '../i18n';
 import {
   LEGACY_TO_PRICING_ID,
   applyPromo,
+  defaultPlan,
   redeemPromoCode,
   usePricingState,
   validatePromoCode,
@@ -79,39 +100,33 @@ interface OrderModalProps {
  initialPlan?: 'standard' | 'pro' | 'custom';
 }
 
-const getBasePlanInfo = (t: TFunction) => ({
- standard: {
- name: t('order.001'),
- price: 1250,
- priceDisplay: t('order.002'),
- badge: t('order.003'),
- features: [t('order.004'), t('order.005'), t('order.006'), t('order.007')],
- },
- pro: {
- name: t('order.008'),
- price: 2400,
- priceDisplay: t('order.009'),
- badge: t('order.010'),
- features: [t('order.011'), t('order.012'), t('order.013'), t('order.014')],
- },
- custom: {
- name: t('order.015'),
- price: 'custom' as const,
- priceDisplay: t('order.016'),
- badge: t('order.017'),
- features: [t('order.018'), t('order.019'), t('order.020'), t('order.021')],
- },
-});
-
-// Admin OS M8: published pricing (admin panel) overrides the base
-// price/name here too, so checkout always charges what the pricing
-// section shows. Nothing published = the base 1250/2400/custom.
+// Checkout M2 (2026-12-13): plan prices come ONLY from the pricing
+// store (usePricingState + defaultPlan in lib/pricingPlans — the same
+// source the pricing section renders). Nothing is hardcoded here:
+// a published admin price wins, otherwise the store default applies,
+// so checkout always charges exactly what the pricing section shows.
 const getPlanInfo = (
  t: TFunction,
  published?: Partial<Record<PricingPlanId, PublishedPlan>>,
  lang = 'ar',
 ) => {
- const base = getBasePlanInfo(t);
+ const copy = {
+   standard: {
+     name: t('order.001'),
+     badge: t('order.003'),
+     features: [t('order.004'), t('order.005'), t('order.006'), t('order.007')],
+   },
+   pro: {
+     name: t('order.008'),
+     badge: t('order.010'),
+     features: [t('order.011'), t('order.012'), t('order.013'), t('order.014')],
+   },
+   custom: {
+     name: t('order.015'),
+     badge: t('order.017'),
+     features: [t('order.018'), t('order.019'), t('order.020'), t('order.021')],
+   },
+ };
  type PlanInfo = {
    name: string;
    price: number | 'custom';
@@ -119,21 +134,21 @@ const getPlanInfo = (
    badge: string;
    features: string[];
  };
- const merged: Record<'standard' | 'pro' | 'custom', PlanInfo> = { ...base };
- (Object.keys(base) as ('standard' | 'pro' | 'custom')[]).forEach((key) => {
-   const pub = published?.[LEGACY_TO_PRICING_ID[key]];
-   if (!pub) return;
-   const price = pub.isCustomPrice ? ('custom' as const) : (pub.currentPriceEgp ?? base[key].price);
+ const merged = {} as Record<'standard' | 'pro' | 'custom', PlanInfo>;
+ (Object.keys(copy) as ('standard' | 'pro' | 'custom')[]).forEach((key) => {
+   const plan = published?.[LEGACY_TO_PRICING_ID[key]] ?? defaultPlan(LEGACY_TO_PRICING_ID[key]);
+   const price: number | 'custom' =
+     plan.isCustomPrice || plan.currentPriceEgp === null ? 'custom' : plan.currentPriceEgp;
    merged[key] = {
-     ...base[key],
-     name: lang === 'ar' && pub.nameAr ? pub.nameAr : base[key].name,
+     ...copy[key],
+     name: lang === 'ar' && plan.nameAr ? plan.nameAr : copy[key].name,
      price,
      priceDisplay:
        typeof price === 'number'
          ? `${price.toLocaleString('en-US')} ج.م`
-         : lang === 'ar' && pub.customPriceLabelAr
-           ? pub.customPriceLabelAr
-           : base[key].priceDisplay,
+         : lang === 'ar' && plan.customPriceLabelAr
+           ? plan.customPriceLabelAr
+           : t('order.016'),
    };
  });
  return merged;
@@ -146,8 +161,45 @@ const getPlanInfo = (
 const INSTAPAY_NUMBER = '01116610361';
 const INSTAPAY_LINK = 'https://www.instapay.eg/';
 const VODAFONE_CASH_NUMBER = '01090678070';
-// Receipt preview only in browser, max 2MB. Do NOT persist large base64 in localStorage; upload to storage in Phase 2.
-const RECEIPT_MAX_BYTES = 2 * 1024 * 1024;
+// Receipt: the picked image is compressed in-browser (max 1200px,
+// WebP/JPEG q0.78, target <180KB — utils/compress-receipt) and sent
+// base64 inside the POST /api/orders/submit payload. The original
+// pick may be a multi-MB phone screenshot; 15MB is the sanity cap.
+const RECEIPT_MAX_BYTES = 15 * 1024 * 1024;
+
+// ---------------------------------------------------------------------
+// Checkout M1 (2026-12-13) — explicit-only prefill.
+// ownerPhone / storeName / slug start EMPTY. They are prefilled only
+// when checkout is launched explicitly from the Studio (an
+// initialStoreConfig is handed in) AND the value is one the client
+// actually typed there: the Studio draft defaults (dummy phone
+// 01012345678, storeName = template display name, slug = template
+// id) are template placeholders, not client data, so they are
+// stripped back to '' instead of leaking into a real order.
+// ---------------------------------------------------------------------
+const explicitStudioStoreName = (cfg: CustomStoreConfig): string => {
+  const name = cfg.storeName?.trim() ?? '';
+  if (!name) return '';
+  const meta = STUDIO_TEMPLATES.find((tpl) => tpl.id === cfg.templateId);
+  if (meta && (name === templateDisplayName(meta.nameEn) || name === meta.name)) return '';
+  return name;
+};
+
+const explicitStudioPhone = (cfg: CustomStoreConfig): string => {
+  const result = validateEgyptianPhone(cfg.whatsappNumber ?? '');
+  return result.ok ? result.normalized : '';
+};
+
+const explicitStudioSlug = (cfg: CustomStoreConfig): string => {
+  if (!cfg.customDomain) return '';
+  // customDomain is a full working link
+  // (https://sketchorder.vercel.app/#/store/<sub>) or a legacy
+  // "<sub>.sketchorder.store" value — extract the subdomain either way.
+  const fromLink = cfg.customDomain.split('#/store/').pop() || cfg.customDomain;
+  const slug = fromLink.split(/[/?#]/)[0].replace(/\..+$/, '').toLowerCase();
+  if (!slug || slug === cfg.templateId || slug === 'mybrand') return '';
+  return slug.replace(/[^a-z0-9-]/g, '');
+};
 
 export const OrderModal: React.FC<OrderModalProps> = ({
  isOpen,
@@ -202,25 +254,29 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  };
  const [customStoreType, setCustomStoreType] = useState('');
 
+ // M1: storeName / whatsapp / notes ALWAYS init '' (never the Studio
+ // draft defaults). Explicit Studio-launch values are applied by the
+ // open-reset effect below; template + slug are structured fields of
+ // their own (selectedTemplateId / desiredSubdomain), never notes.
  const [formData, setFormData] = useState<BlueprintFormData>({
  fullName: storedGoogle?.name || '',
  customerEmail: storedGoogle?.email || '',
  isGoogleVerified: !!storedGoogle,
  googleProfile: storedGoogle || undefined,
- storeName: initialStoreConfig ? initialStoreConfig.storeName : '',
- storeType: initialStoreConfig
- ? NICHE_TO_FIELD[initialStoreConfig.niche] || t('order.030')
- : t('order.023'),
- whatsapp: initialStoreConfig ? initialStoreConfig.whatsappNumber : '',
- governorate: initialStoreConfig ? initialStoreConfig.governorate : t('order.031'),
+ storeName: '',
+ storeType: t('order.023'),
+ whatsapp: '',
+ governorate: t('order.031'),
  paymentMethod: t('order.032'),
- selectedPlan: initialPlan,
- notes: initialStoreConfig
- ? t('order.139', { template: initialStoreConfig.templateId, domain: initialStoreConfig.customDomain })
- : '',
+ // The custom plan never enters checkout — it opens CustomQuoteModal.
+ selectedPlan: initialPlan === 'custom' ? 'pro' : initialPlan,
+ notes: '',
  selectedFeatures: preselectedFeatures,
- customStoreConfig: initialStoreConfig || undefined,
+ customStoreConfig: undefined,
  });
+ const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+ const [customQuoteOpen, setCustomQuoteOpen] = useState<boolean>(false);
+ const [quoteFromInitialPlan, setQuoteFromInitialPlan] = useState<boolean>(false);
 
  // Effective field value: the one word, or the typed text when 'أخرى' is
  // picked. This is what flows into the order (WhatsApp message) exactly
@@ -324,7 +380,18 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptFileName, setReceiptFileName] = useState<string>('');
  const [receiptError, setReceiptError] = useState<string>('');
- const [submitWarning, setSubmitWarning] = useState<string>('');
+ const [receiptCompressed, setReceiptCompressed] = useState<boolean>(false);
+ const [receiptCompressing, setReceiptCompressing] = useState<boolean>(false);
+ // M3 submit stages: set immediately on submit (line 1 =
+ // compressing), then sending -> notifying. 'error' keeps the exact
+ // reason in submitError; success only after the API confirms
+ // { ok: true, savedToCloud: true } — never a local fallback.
+ const [submitStage, setSubmitStage] = useState<
+   'idle' | 'compressing' | 'sending' | 'notifying' | 'error'
+ >('idle');
+ const [submitError, setSubmitError] = useState<string>('');
+ const [notifyWarning, setNotifyWarning] = useState<string>('');
+ const orderIdRef = useRef<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  const [generatedOrderId, setGeneratedOrderId] = useState<string>('');
  const [copiedField, setCopiedField] = useState<'instapay' | 'vodafone_cash' | null>(null);
@@ -339,30 +406,63 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [promoError, setPromoError] = useState('');
  const [promoChecking, setPromoChecking] = useState(false);
 
+ // Launch props are read through a ref so the open-reset below runs
+ // exactly when the modal opens (not whenever App re-renders with a
+ // new config object identity while the client is typing).
+ const launchRef = useRef({ initialStoreConfig, initialPlan, preselectedFeatures });
  useEffect(() => {
- if (initialStoreConfig) {
- setFormData((prev) => ({
- ...prev,
- storeName: initialStoreConfig.storeName || prev.storeName,
- whatsapp: initialStoreConfig.whatsappNumber || prev.whatsapp,
- governorate: initialStoreConfig.governorate || prev.governorate,
- notes: t('order.139', { template: initialStoreConfig.templateId, domain: initialStoreConfig.customDomain }),
- customStoreConfig: initialStoreConfig,
- }));
- if (initialStoreConfig.customDomain) {
- // customDomain is a full working link (https://sketchorder.vercel.app/#/store/<sub>)
- // or a legacy "<sub>.sketchorder.store" value — extract the subdomain either way.
- const fromLink = initialStoreConfig.customDomain.split('#/store/').pop() || initialStoreConfig.customDomain;
- setDesiredSubdomain(fromLink.split(/[/?#]/)[0].replace(/\..+$/, ''));
- }
- }
- }, [initialStoreConfig]);
+   launchRef.current = { initialStoreConfig, initialPlan, preselectedFeatures };
+ });
 
+ // M1/M2 open-reset: every open starts clean at step 1 with
+ // storeName / ownerPhone / slug / notes empty and NO template
+ // selected — unless checkout was launched explicitly from the
+ // Studio, in which case only the values the client actually typed
+ // there prefill (template defaults are stripped by the explicit*
+ // helpers above) and that template arrives selected. A custom
+ // initial plan opens the quote modal instead of checkout.
  useEffect(() => {
- if (initialPlan) {
- setFormData((prev) => ({ ...prev, selectedPlan: initialPlan }));
- }
- }, [initialPlan]);
+   if (!isOpen) return;
+   const {
+     initialStoreConfig: cfg,
+     initialPlan: plan,
+     preselectedFeatures: feats,
+   } = launchRef.current;
+   setCurrentStep(1);
+   setIsSubmitted(false);
+   setStepErrors({});
+   setSubmitStage('idle');
+   setSubmitError('');
+   setNotifyWarning('');
+   setGeneratedOrderId('');
+   orderIdRef.current = '';
+   setReceiptBase64(null);
+   setReceiptFile(null);
+   setReceiptFileName('');
+   setReceiptError('');
+   setReceiptCompressed(false);
+   setPromoInput('');
+   setAppliedPromo(null);
+   setPromoError('');
+   setSelectedTemplateId(cfg ? cfg.templateId : null);
+   setDesiredSubdomain(cfg ? explicitStudioSlug(cfg) : '');
+   setQuoteFromInitialPlan(plan === 'custom');
+   setCustomQuoteOpen(plan === 'custom');
+   setFormData((prev) => ({
+     ...prev,
+     storeName: cfg ? explicitStudioStoreName(cfg) : '',
+     whatsapp: cfg ? explicitStudioPhone(cfg) : '',
+     notes: '',
+     storeType: cfg
+       ? NICHE_TO_FIELD[cfg.niche] || t('order.030')
+       : t('order.023'),
+     governorate: cfg?.governorate || t('order.031'),
+     selectedPlan: plan === 'custom' ? 'pro' : plan,
+     selectedFeatures: feats,
+     customStoreConfig: cfg || undefined,
+   }));
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [isOpen]);
 
  // Lock scrolling only while the modal is actually open. The component
  // stays mounted (it returns null when closed), so locking
@@ -417,10 +517,52 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    );
  };
 
- // Subdomain sanitization
- const cleanSubdomain = desiredSubdomain.trim()
- ? desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '')
- : formData.storeName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') || 'mybrand';
+ // Slug is a structured field the client types (M1): no derivation
+ // from the store name and no 'mybrand' fallback — empty stays empty
+ // until the client writes their link.
+ const cleanSubdomain = desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+ const selectedTemplate =
+   STUDIO_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? null;
+ const isSubmitting =
+   submitStage === 'compressing' ||
+   submitStage === 'sending' ||
+   submitStage === 'notifying';
+ const submitStageLabel =
+   submitStage === 'compressing'
+     ? 'جاري ضغط صورة التحويل…'
+     : submitStage === 'sending'
+       ? 'جاري إرسال طلبك وحفظه سحابياً…'
+       : submitStage === 'notifying'
+         ? 'جاري إشعار فريق سكتش أوردر بطلبك…'
+         : '';
+
+ const handleSelectTemplate = (templateId: string) => {
+   setSelectedTemplateId(templateId);
+   if (stepErrors.template) {
+     setStepErrors((prev) => ({ ...prev, template: '' }));
+   }
+   const legacyNiche = TEMPLATE_NICHES_MAP[templateId as keyof typeof TEMPLATE_NICHES_MAP];
+   const field = legacyNiche ? NICHE_TO_FIELD[legacyNiche] : undefined;
+   if (field) {
+     setFormData((prev) => ({ ...prev, storeType: field }));
+   }
+ };
+
+ const handleOpenStudio = () => {
+   onClose();
+   window.location.hash = '#/studio';
+   window.scrollTo({ top: 0, behavior: 'smooth' });
+ };
+
+ const handleOpenMySites = () => {
+   playClick();
+   onClose();
+   window.location.hash = '';
+   window.scrollTo({ top: 0, behavior: 'smooth' });
+   // «مواقعي» lives in the navbar dropdown; this event lets it open
+   // itself when a listener is wired (Navbar is outside this batch).
+   window.dispatchEvent(new Event('sketch_open_my_sites'));
+ };
 
  // Copy helper with feedback
  const handleCopyText = (text: string, type: 'instapay' | 'vodafone_cash') => {
@@ -433,206 +575,292 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  }, 2500);
  };
 
- // Receipt is REQUIRED. Preview only in browser, max 2MB. Upload to storage in Phase 2; never persist large base64 in localStorage.
-const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
- const file = e.target.files?.[0];
- if (!file) return;
- if (!file.type.startsWith('image/')) { setReceiptError(t('order.034')); return; }
- if (file.size > RECEIPT_MAX_BYTES) { setReceiptError(t('order.035')); return; }
- setReceiptError('');
- setReceiptFileName(file.name);
- setReceiptFile(file);
- const reader = new FileReader();
- reader.onloadend = () => {
- setReceiptBase64(reader.result as string);
- playClick();
- };
- reader.readAsDataURL(file);
+ // Receipt is REQUIRED and compressed on pick (M3): max 1200px,
+ // WebP/JPEG q0.78, target <180KB — the submit payload never carries
+ // a multi-MB phone screenshot.
+ const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+   const file = e.target.files?.[0];
+   e.target.value = '';
+   if (!file) return;
+   if (!file.type.startsWith('image/')) { setReceiptError(t('order.034')); return; }
+   if (file.size > RECEIPT_MAX_BYTES) {
+     setReceiptError('حجم صورة التحويل أكبر من 15MB — اختر سكرين شوت أصغر وحاول تاني.');
+     return;
+   }
+   setReceiptError('');
+   setReceiptCompressing(true);
+   try {
+     const compressed = await compressReceiptImage(file);
+     setReceiptFile(compressed.file);
+     setReceiptFileName(compressed.file.name);
+     setReceiptBase64(compressed.dataUrl);
+     setReceiptCompressed(true);
+     if (stepErrors.receipt) {
+       setStepErrors((prev) => ({ ...prev, receipt: '' }));
+     }
+     playClick();
+   } catch (err) {
+     setReceiptError(
+       err instanceof Error ? err.message : 'تعذّر تجهيز صورة التحويل — حاول تاني.',
+     );
+   } finally {
+     setReceiptCompressing(false);
+   }
  };
 
- // Step 1 Validation
+ // Step 1 validation: template (M2 gate) + store name + slug.
  const validateStep1 = () => {
- const errors: { [key: string]: string } = {};
- if (!formData.storeName.trim()) {
- errors.storeName = t('order.036');
- }
- if (!cleanSubdomain.trim()) {
- errors.subdomain = t('order.037');
- }
- setStepErrors(errors);
- return Object.keys(errors).length === 0;
+   const errors: { [key: string]: string } = {};
+   if (!selectedTemplateId || !selectedTemplate) {
+     errors.template = 'اختر قالب متجرك أولاً للمتابعة.';
+   }
+   if (!formData.storeName.trim()) {
+     errors.storeName = t('order.036');
+   }
+   if (!cleanSubdomain) {
+     errors.subdomain = t('order.037');
+   } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSubdomain) || cleanSubdomain.length < 3) {
+     errors.subdomain = 'اسم اللينك: حروف إنجليزية صغيرة وأرقام وشرطات فقط (3 حروف على الأقل)، مثال: sitra-store';
+   }
+   setStepErrors(errors);
+   return Object.keys(errors).length === 0;
  };
 
- // Step 2 Validation (WhatsApp regex for Egypt + Verified Email)
+ // Step 2 validation: owner name + REAL Egyptian WhatsApp (M1:
+ // /^01[0125]\d{8}$/ after +20/space/dash normalization, dummy
+ // numbers rejected) + email.
  const validateStep2 = () => {
- const errors: { [key: string]: string } = {};
- if (!formData.fullName.trim()) {
- errors.fullName = t('order.038');
- }
- const cleanPhone = formData.whatsapp.replace(/\D/g, '');
- const isEgyptianPhone = /^(010|011|012|015)[0-9]{8}$/.test(cleanPhone) || /^201[0-9]{9}$/.test(cleanPhone);
- if (!formData.whatsapp.trim()) {
- errors.whatsapp = t('order.039');
- } else if (!isEgyptianPhone && cleanPhone.length < 10) {
- errors.whatsapp = t('order.040');
- }
- const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
- if (!formData.customerEmail || !formData.customerEmail.trim()) {
- errors.customerEmail = t('order.041');
- } else if (!emailRegex.test(formData.customerEmail.trim())) {
- errors.customerEmail = t('order.042');
- }
- setStepErrors(errors);
- return Object.keys(errors).length === 0;
+   const errors: { [key: string]: string } = {};
+   if (!formData.fullName.trim()) {
+     errors.fullName = t('order.038');
+   }
+   const phone = validateEgyptianPhone(formData.whatsapp);
+   if (!phone.ok) {
+     errors.whatsapp = phone.reason === 'empty' ? t('order.039') : PHONE_HELPER_AR;
+   }
+   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+   if (!formData.customerEmail || !formData.customerEmail.trim()) {
+     errors.customerEmail = t('order.041');
+   } else if (!emailRegex.test(formData.customerEmail.trim())) {
+     errors.customerEmail = t('order.042');
+   }
+   setStepErrors(errors);
+   return Object.keys(errors).length === 0;
  };
 
  const handleGoToStep2 = () => {
- playClick();
- if (validateStep1()) {
- setCurrentStep(2);
- setStepErrors({});
- }
+   playClick();
+   if (validateStep1()) {
+     setCurrentStep(2);
+     setStepErrors({});
+   }
  };
 
  const handleGoToStep3 = () => {
- playClick();
- if (validateStep2()) {
- setCurrentStep(3);
- setStepErrors({});
- }
+   playClick();
+   if (validateStep2()) {
+     setCurrentStep(3);
+     setStepErrors({});
+   }
  };
 
- const handleSubmit = async (e: React.FormEvent) => {
- e.preventDefault();
- if (!receiptBase64) {
- setStepErrors({ receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043') });
- return;
- }
- playStampSlam();
+ // M3 submit: stages compressing -> sending -> notifying, double
+ // submit locked, POST /api/orders/submit with a 15s timeout, and
+ // success ONLY on { ok: true, savedToCloud: true }. Any failure
+ // lands in the red error card with the exact reason + retry (same
+ // order id = idempotency key) + WhatsApp fallback. There is NO
+ // localStorage order fallback and NO fake success anymore.
+ const handleSubmit = async (e?: React.FormEvent) => {
+   e?.preventDefault();
+   if (isSubmitting || receiptCompressing) return;
+   // Stage line 1 appears immediately on submit, before any await.
+   setSubmitStage('compressing');
+   setSubmitError('');
+   setNotifyWarning('');
 
- const orderId = generateOrderId('SK');
- setGeneratedOrderId(orderId);
-
- const fullSubdomain = cleanSubdomain;
-
- // Save the order so it appears in the Owner Admin Dashboard.
- // Phase 2: Supabase first (order row + receipt upload); on any failure
- // the order is saved to localStorage instead and a warning is shown.
- const newOrder: ClientOrderRequest = {
- id: orderId,
- createdAt: new Date().toLocaleString('ar-EG'),
- clientName: formData.fullName,
- customerEmail: formData.customerEmail,
- isGoogleVerified: formData.isGoogleVerified,
- whatsappNumber: formData.whatsapp,
- brandName: formData.storeName,
- subdomain: fullSubdomain,
- selectedPlan: formData.selectedPlan,
- planName: currentPlan.name,
- amount: promoTotals ? promoTotals.totalEgp : currentPlan.price,
- promoCode: promoTotals && appliedPromo ? appliedPromo.code : undefined,
- originalAmount: promoTotals ? promoTotals.originalEgp : undefined,
- discountPct: promoTotals && appliedPromo ? appliedPromo.discountPct : undefined,
- templateId: initialStoreConfig ? initialStoreConfig.templateId : 'kaira-fashion',
- templateName: initialStoreConfig ? initialStoreConfig.storeName : t('order.044'),
- paymentMethod: selectedPaymentMethod, // The method the client actually picked (row tap or number copy).
- // NOTE: the receipt base64 is deliberately NOT stored on the order.
- // The in-browser preview uses the receiptBase64 state transiently;
- // in Supabase mode only the Storage path is stored (receipt_path),
- // and the local fallback keeps just the file name — a base64 receipt
- // would bloat localStorage and leak the image into every saved copy.
- receiptImageName: receiptFileName || undefined,
-    receiptUploadedAt: new Date().toISOString(),
- // The governorate the client picked — approval stamps it into the
- // deployed store (it also rides inside customStoreConfig so it
- // survives the Supabase round-trip; see storePersistence.ts).
- governorate: formData.governorate,
- notes: formData.notes,
- status: 'pending_review',
- // The Studio draft config (template, products, accent, colorSchemeId):
- // persisted to website_orders.store_config so approval can carry the
- // color-scheme choice into the deployed store.
- customStoreConfig: formData.customStoreConfig
-   ? { ...formData.customStoreConfig, governorate: formData.governorate }
-   : undefined,
- };
-
- const result = await submitWebsiteOrder(newOrder, receiptFile);
- // Real order saved (cloud or local fallback): count the promo use.
- // This is the ONLY redeem call site — demo/tenant checkout
- // simulation never increments or writes promo state.
- if (promoTotals && appliedPromo) {
-   void redeemPromoCode(appliedPromo.code);
- }
- if (result.error) {
- setSubmitWarning(t('order.045'));
- } else {
- setSubmitWarning('');
- }
- // Admin OS: notify the platform admin by email (fire-and-forget —
- // a failed/unconfigured email service never blocks or loses the
- // order; the admin inbox badge + retry cover failures). This is a
- // real website order only; demo/tenant checkout never calls this.
- const templateMeta = STUDIO_TEMPLATES.find((tpl) => tpl.id === newOrder.templateId);
- void notifyAdminNewOrder(
-   buildAdminNotifyPayload(
-     newOrder,
-     templateMeta ? templateDisplayName(templateMeta.nameEn) : newOrder.templateId,
-   ),
- );
- window.dispatchEvent(new Event('sketch_order_new_request'));
-
- // Remember this client on the device so the navbar "مواقعي" menu can
- // list their stores (loaded by owner email from Supabase when configured,
- // or from the local stores record otherwise).
- try {
-   if (formData.customerEmail?.trim()) {
-     localStorage.setItem('sketch_client_email', formData.customerEmail.trim());
+   if (!validateStep1()) {
+     setSubmitStage('idle');
+     setCurrentStep(1);
+     return;
    }
-   if (!localStorage.getItem('sketch_logged_merchant')) {
-     localStorage.setItem('sketch_logged_merchant', fullSubdomain);
+   if (!validateStep2()) {
+     setSubmitStage('idle');
+     setCurrentStep(2);
+     return;
    }
- } catch {}
+   if (!receiptBase64 || !receiptFile || !selectedTemplate) {
+     setSubmitStage('idle');
+     setCurrentStep(3);
+     setStepErrors({
+       receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043'),
+     });
+     return;
+   }
+   const phone = validateEgyptianPhone(formData.whatsapp);
+   if (!phone.ok || typeof currentPlan.price !== 'number') {
+     setSubmitStage('idle');
+     setSubmitError(
+       !phone.ok
+         ? PHONE_HELPER_AR
+         : 'سعر الباقة المختارة غير متاح حالياً — اختر باقة أخرى أو تواصل عبر الواتساب.',
+     );
+     setSubmitStage('error');
+     return;
+   }
 
- // (Vercel domain auto-provisioning removed: the browser stub is disabled
- // in Phase 2 — stores live at sketchorder.vercel.app/#/store/<name>.)
+   const orderId = orderIdRef.current || generateOrderId('SK');
+   orderIdRef.current = orderId;
+   setGeneratedOrderId(orderId);
 
- confetti({
- particleCount: 90,
- spread: 75,
- origin: { y: 0.6 },
- colors: ['#3F3F46', '#10B981', '#FFBD24', '#0F172A'],
- shapes: ['square', 'circle'],
- });
+   try {
+     // Stage 1 — compress (already done on pick in the normal path;
+     // re-checked here so a retry/legacy file is still <180KB target).
+     let finalReceiptFile = receiptFile;
+     let finalReceiptDataUrl = receiptBase64;
+     if (!receiptCompressed || receiptFile.size > RECEIPT_TARGET_BYTES) {
+       const compressed = await compressReceiptImage(receiptFile);
+       finalReceiptFile = compressed.file;
+       finalReceiptDataUrl = compressed.dataUrl;
+       setReceiptFile(compressed.file);
+       setReceiptFileName(compressed.file.name);
+       setReceiptBase64(compressed.dataUrl);
+       setReceiptCompressed(true);
+     }
 
- setStampDate(new Date().toLocaleDateString('ar-EG'));
- setIsSubmitted(true);
+     // The Studio draft config travels with the order when the client
+     // customized there; a picker-only choice builds the template's
+     // default config. Either way the client's own store name, real
+     // phone, slug and governorate overwrite any template defaults.
+     const baseConfig =
+       formData.customStoreConfig &&
+       formData.customStoreConfig.templateId === selectedTemplate.id
+         ? formData.customStoreConfig
+         : buildInitialStoreConfig(selectedTemplate.id);
+     const storeConfig: CustomStoreConfig = {
+       ...baseConfig,
+       storeName: formData.storeName.trim(),
+       whatsappNumber: phone.normalized,
+       customDomain: `https://sketchorder.vercel.app/#/store/${cleanSubdomain}`,
+       governorate: formData.governorate,
+     };
+     const templateNameEn = templateDisplayName(selectedTemplate.nameEn);
+
+     const newOrder: CheckoutSubmitPayload['order'] = {
+       id: orderId,
+       createdAt: new Date().toLocaleString('ar-EG'),
+       clientName: formData.fullName.trim(),
+       customerEmail: formData.customerEmail?.trim(),
+       isGoogleVerified: formData.isGoogleVerified,
+       whatsappNumber: phone.normalized,
+       ownerPhone: phone.normalized,
+       brandName: formData.storeName.trim(),
+       storeName: formData.storeName.trim(),
+       subdomain: cleanSubdomain,
+       slug: cleanSubdomain,
+       selectedPlan: formData.selectedPlan,
+       planName: currentPlan.name,
+       amount: promoTotals ? promoTotals.totalEgp : currentPlan.price,
+       promoCode: promoTotals && appliedPromo ? appliedPromo.code : undefined,
+       originalAmount: promoTotals ? promoTotals.originalEgp : undefined,
+       discountPct: promoTotals && appliedPromo ? appliedPromo.discountPct : undefined,
+       templateId: selectedTemplate.id,
+       templateName: templateNameEn,
+       templateNameEn,
+       storeType: effectiveStoreType,
+       paymentMethod: selectedPaymentMethod,
+       receiptImageName: finalReceiptFile.name,
+       receiptUploadedAt: new Date().toISOString(),
+       governorate: formData.governorate,
+       // Notes are the client's own words only — template/slug/phone
+       // are structured fields above, never buried in notes.
+       notes: formData.notes.trim(),
+       status: 'pending_review',
+       customStoreConfig: storeConfig,
+     };
+
+     const payload: CheckoutSubmitPayload = {
+       idempotencyKey: orderId,
+       order: newOrder,
+       receipt: {
+         fileName: finalReceiptFile.name,
+         mimeType: finalReceiptFile.type || 'image/jpeg',
+         sizeBytes: finalReceiptFile.size,
+         dataBase64: dataUrlToBase64(finalReceiptDataUrl),
+       },
+     };
+
+     // Stage 2 — send + cloud save (15s timeout inside postOrderSubmit).
+     setSubmitStage('sending');
+     const saved = await postOrderSubmit(payload);
+
+     // Stage 3 — server already emailed admin inside /api/orders/submit
+     // (Resend + EmailJS fallback); surface warning only if it failed.
+     setSubmitStage('notifying');
+     const emailInfo = (saved.raw as any)?.email;
+     if (emailInfo && emailInfo.notified === false) {
+       setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
+     }
+
+     // Real cloud-saved order only: count the promo use.
+     if (promoTotals && appliedPromo) {
+       void redeemPromoCode(appliedPromo.code);
+     }
+     window.dispatchEvent(new Event('sketch_order_new_request'));
+
+     // Remember this client on the device so the navbar «مواقعي» menu
+     // can list their stores by owner email. Identity hint only —
+     // the order itself lives in the cloud, never in localStorage.
+     try {
+       if (formData.customerEmail?.trim()) {
+         localStorage.setItem('sketch_client_email', formData.customerEmail.trim());
+       }
+       if (!localStorage.getItem('sketch_logged_merchant')) {
+         localStorage.setItem('sketch_logged_merchant', cleanSubdomain);
+       }
+     } catch {}
+
+     playStampSlam();
+     confetti({
+       particleCount: 90,
+       spread: 75,
+       origin: { y: 0.6 },
+       colors: ['#3F3F46', '#10B981', '#FFBD24', '#0F172A'],
+       shapes: ['square', 'circle'],
+     });
+     setGeneratedOrderId(saved.orderId);
+     setStampDate(new Date().toLocaleDateString('ar-EG'));
+     setSubmitStage('idle');
+     setIsSubmitted(true);
+   } catch (err) {
+     setSubmitStage('error');
+     setSubmitError(
+       err instanceof Error && err.message
+         ? err.message
+         : 'حدث خطأ غير متوقع أثناء إرسال الطلب — لم يُحفظ الطلب بعد.',
+     );
+   }
  };
 
  const handleSendToWhatsApp = () => {
- playClick();
- const domainPart = `\n${t('order.140', { subdomain: cleanSubdomain })}`;
- const templatePart = initialStoreConfig ? `\n${t('order.141', { template: initialStoreConfig.templateId })}` : '';
- const receiptPart = receiptBase64 ? `\n${t('order.142', { file: receiptFileName || '—' })}` : '';
- const emailPart = formData.customerEmail
-   ? `\n${t('order.143', { email: formData.customerEmail })}`
-   : '';
- const message = `${t('order.144')} 
-${t('order.145')} (${generatedOrderId}):
+   playClick();
+   const normalizedPhone = normalizeEgyptianPhone(formData.whatsapp) || formData.whatsapp;
+   const message = `${t('order.144')}
+${t('order.145')} (${generatedOrderId || orderIdRef.current}):
 - ${t('order.146')}: ${currentPlan.name} (${totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${promoTotals.discountAmountEgp.toLocaleString('en-US')} ج.م (${appliedPromo.discountPct}٪)` : ''}
-- ${t('order.147')}: ${formData.fullName}${emailPart}
+- ${t('order.147')}: ${formData.fullName}${formData.customerEmail ? `\n${t('order.143', { email: formData.customerEmail })}` : ''}
 - ${t('order.148')}: ${formData.storeName}
+- القالب: ${selectedTemplate ? templateDisplayName(selectedTemplate.nameEn) : '—'}
 - ${t('order.149')}: ${effectiveStoreType}
-- ${t('order.150')}: ${formData.governorate}${domainPart}${templatePart}
-- ${t('order.151')}: ${selectedPaymentMethod === 'vodafone_cash' ? t('studio.002') : t('order.032')}${receiptPart}
-- ${t('order.152')}: ${formData.whatsapp}
-- ${t('order.153')}: ${formData.notes || t('order.154')}
+- ${t('order.150')}: ${formData.governorate}
+${t('order.140', { subdomain: cleanSubdomain })}
+- ${t('order.151')}: ${selectedPaymentMethod === 'vodafone_cash' ? t('studio.002') : t('order.032')}${receiptBase64 ? `\n${t('order.142', { file: receiptFileName || '—' })}` : ''}
+- ${t('order.152')}: ${normalizedPhone}
+- ${t('order.153')}: ${formData.notes.trim() || t('order.154')}
 
 ${t('order.155')}`;
-
- const encoded = encodeURIComponent(message);
- if (!ADMIN_WHATSAPP_NUMBER) return;
- window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encoded}`, '_blank');
+   const encoded = encodeURIComponent(message);
+   if (!ADMIN_WHATSAPP_NUMBER) return;
+   window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encoded}`, '_blank');
  };
 
  return (
@@ -642,10 +870,12 @@ ${t('order.155')}`;
  {/* Close Button */}
  <button
  onClick={() => {
+ if (isSubmitting) return;
  playClick();
  onClose();
  }}
- className="absolute top-4 left-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95"
+ disabled={isSubmitting}
+ className="absolute top-4 left-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
  aria-label={t('order.046')}
  >
  <X className="w-5 h-5" />
@@ -678,10 +908,15 @@ ${t('order.155')}`;
  </span>
  </div>
 
- {initialStoreConfig && (
- <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60/50 sketch-border-tag bg-zinc-100 dark:bg-zinc-800/60 text-xs font-bold text-zinc-900 dark:text-zinc-300 flex items-center justify-center gap-1.5">
+ {selectedTemplate && formData.customStoreConfig?.templateId === selectedTemplate.id && (
+ <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B]/60 sketch-border-tag bg-zinc-100 dark:bg-zinc-800/60 text-xs font-bold text-zinc-900 dark:text-zinc-300 flex items-center justify-center gap-1.5">
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('order.156', { store: initialStoreConfig.storeName })}</span>
+ <span>
+   قالبك المخصص من الاستوديو:{' '}
+   <span dir="ltr" className="font-heading font-black">
+     {templateDisplayName(selectedTemplate.nameEn)}
+   </span>
+ </span>
  </div>
  )}
  </div>
@@ -793,8 +1028,21 @@ ${t('order.155')}`;
  {/* ---------------------------------------------------- */}
  {currentStep === 1 && (
  <div className="space-y-4 animate-in fade-in duration-200">
- 
- {/* Plan Selection */}
+ <h3 className="text-base sm:text-lg font-black font-heading text-[#0F0F0F] dark:text-white">
+   اختر القالب والباقة
+ </h3>
+
+ {/* M2 visual template picker — no default template, متابعة is
+     gated until the client picks one. */}
+ <TemplatePicker
+   key={selectedTemplateId ?? 'none'}
+   selectedId={selectedTemplateId}
+   onSelect={handleSelectTemplate}
+   onOpenStudio={handleOpenStudio}
+   error={stepErrors.template}
+ />
+
+ {/* Plan Selection (prices from the pricing store) */}
  <div>
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">{t('order.071')}</label>
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -807,6 +1055,12 @@ ${t('order.155')}`;
  type="button"
  onClick={() => {
  playClick();
+ if (planKey === 'custom') {
+   // Custom plan = quote request, never checkout (M2).
+   setQuoteFromInitialPlan(false);
+   setCustomQuoteOpen(true);
+   return;
+ }
  setFormData({ ...formData, selectedPlan: planKey });
  }}
  className={`p-3 text-right border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${
@@ -836,22 +1090,17 @@ ${t('order.155')}`;
  <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
  <input
  type="text"
- required
- placeholder={t('order.047')}
+ placeholder="مثال: متجر سترة للأزياء"
  value={formData.storeName}
  onChange={(e) => {
- const val = e.target.value;
- setFormData({ ...formData, storeName: val });
- if (!desiredSubdomain || desiredSubdomain === formData.storeName.toLowerCase().replace(/[^a-z0-9]/g, '')) {
- setDesiredSubdomain(val.toLowerCase().replace(/[^a-z0-9]/g, ''));
- }
+ setFormData({ ...formData, storeName: e.target.value });
  if (stepErrors.storeName) {
  setStepErrors((prev) => ({ ...prev, storeName: '' }));
  }
  }}
  className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold border-2 ${
  stepErrors.storeName ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden`}
+ } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 focus:outline-hidden`}
  />
  </div>
  {stepErrors.storeName && (
@@ -874,8 +1123,7 @@ ${t('order.155')}`;
  </span>
  <input
  type="text"
- required
- placeholder="mybrand"
+ placeholder="مثال: sitra-store"
  value={desiredSubdomain}
  onChange={(e) => {
  setDesiredSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
@@ -883,11 +1131,18 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className="min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-left focus:outline-hidden"
+ className={`min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 text-left focus:outline-hidden`}
  />
  </div>
 
- {/* LIVE SUBDOMAIN AVAILABILITY BADGE */}
+ {stepErrors.subdomain && (
+ <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+ <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.subdomain}
+ </p>
+ )}
+ {/* Slug availability badge (existing checker) — only once the
+     client has actually typed a slug. */}
+ {cleanSubdomain ? (
  <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold text-zinc-900 dark:text-zinc-300">
  <div className="flex items-center gap-1.5 min-w-0 shrink-0">
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
@@ -897,6 +1152,11 @@ ${t('order.155')}`;
  sketchorder.vercel.app/#/store/{cleanSubdomain}
  </span>
  </div>
+ ) : (
+ <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+   اكتب اسم اللينك اللي هيظهر لعملائك — حروف إنجليزية وشرطات فقط.
+ </p>
+ )}
  </div>
  </div>
 
@@ -905,7 +1165,9 @@ ${t('order.155')}`;
  <button
  type="button"
  onClick={handleGoToStep2}
- className="btn-sketch btn-sketch-primary w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1"
+ disabled={!selectedTemplateId}
+ title={!selectedTemplateId ? 'اختر قالب متجرك أولاً للمتابعة' : undefined}
+ className="btn-sketch btn-sketch-primary w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 disabled:opacity-40 disabled:pointer-events-none"
  >
  <span>{t('order.076')}</span>
  <ArrowLeft className="w-4 h-4" />
@@ -1046,9 +1308,10 @@ ${t('order.155')}`;
  <Phone className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
  <input
  type="tel"
- required
+ inputMode="tel"
+ autoComplete="tel"
  dir="ltr"
- placeholder="01012345678"
+ placeholder="مثال: 01012345678"
  value={formData.whatsapp}
  onChange={(e) => {
  setFormData({ ...formData, whatsapp: e.target.value });
@@ -1056,18 +1319,29 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, whatsapp: '' }));
  }
  }}
+ onBlur={() => {
+ // +20 / spaces / dashes collapse to the local 01xxxxxxxxx form.
+ const normalized = normalizeEgyptianPhone(formData.whatsapp);
+ if (normalized && normalized !== formData.whatsapp) {
+   setFormData((prev) => ({ ...prev, whatsapp: normalized }));
+ }
+ }}
  className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold font-mono border-2 ${
  stepErrors.whatsapp ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-right focus:outline-hidden`}
+ } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 text-right focus:outline-hidden`}
  />
  </div>
  {stepErrors.whatsapp ? (
  <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
- <AlertCircle className="w-3.5 h-3.5" /> {stepErrors.whatsapp}
+ <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.whatsapp}
  </p>
- ) : formData.whatsapp && (
+ ) : validateEgyptianPhone(formData.whatsapp).ok ? (
  <p className="text-[11px] text-[#D9722B] dark:text-[#E88B4D] font-bold mt-1 flex items-center gap-1">
  <CheckCircle2 className="w-3.5 h-3.5" />{t('order.087')}</p>
+ ) : (
+ <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mt-1">
+ {PHONE_HELPER_AR}
+ </p>
  )}
  </div>
 
@@ -1309,20 +1583,33 @@ ${t('order.155')}`;
  <div>
  <span className="text-xs font-black text-[#D9722B] dark:text-[#E88B4D] flex items-center gap-1">
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />{t('order.105')}</span>
- <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">{t('order.106')}</span>
+ <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+ {receiptFile ? `${Math.max(1, Math.round(receiptFile.size / 1024))}KB — ` : ''}{t('order.106')}
+ </span>
  </div>
  </div>
  <button
  type="button"
- onClick={() => { setReceiptBase64(null); setReceiptFile(null); }}
- className="text-xs text-red-600 dark:text-red-400 font-bold hover:underline px-2 py-1"
+ disabled={isSubmitting}
+ onClick={() => {
+   setReceiptBase64(null);
+   setReceiptFile(null);
+   setReceiptFileName('');
+   setReceiptCompressed(false);
+   setReceiptError('');
+ }}
+ className="text-xs text-red-600 dark:text-red-400 font-bold hover:underline px-2 py-1 disabled:opacity-40"
  >{t('order.107')}</button>
  </div>
  ) : (
- <label className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-white dark:bg-[#1C1C1C] hover:bg-neutral-50 dark:hover:bg-[#262626] cursor-pointer text-xs font-black transition-colors">
- <Upload className="w-4 h-4 text-[#0F0F0F] dark:text-slate-200" />
- <span>{t('order.108')}</span>
- <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" />
+ <label className={`flex items-center justify-center gap-2 p-3 border-2 border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-white dark:bg-[#1C1C1C] hover:bg-neutral-50 dark:hover:bg-[#262626] text-xs font-black transition-colors ${receiptCompressing ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}>
+ {receiptCompressing ? (
+   <Loader2 className="w-4 h-4 animate-spin text-[#D9722B]" />
+ ) : (
+   <Upload className="w-4 h-4 text-[#0F0F0F] dark:text-slate-200" />
+ )}
+ <span>{receiptCompressing ? 'جاري ضغط صورة التحويل…' : t('order.108')}</span>
+ <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" disabled={receiptCompressing} />
  </label>
  )}
  </div>
@@ -1335,7 +1622,7 @@ ${t('order.155')}`;
  placeholder={t('order.058')}
  value={formData.notes}
  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
- className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden resize-none"
+ className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 focus:outline-hidden resize-none"
  ></textarea>
  </div>
 
@@ -1402,15 +1689,55 @@ ${t('order.155')}`;
  </div>
  </div>
 
+ {/* M3 submit stage line — appears immediately on submit */}
+ {isSubmitting && (
+ <div
+   aria-live="polite"
+   className="flex items-center justify-center gap-2 p-3 border-2 border-[#D9722B] sketch-border-2 bg-orange-500/10 text-sm font-black text-[#0F0F0F] dark:text-white"
+ >
+ <Loader2 className="w-5 h-5 animate-spin text-[#D9722B] shrink-0" />
+ <span>{submitStageLabel}</span>
+ </div>
+ )}
+
+ {/* M3 failure: exact reason + retry + WhatsApp — never fake success */}
+ {submitStage === 'error' && submitError && (
+ <div className="p-3.5 border-2 border-red-600 sketch-border-2 bg-red-50 dark:bg-red-950/40 space-y-2.5">
+ <p className="text-sm font-black text-red-700 dark:text-red-300 flex items-start gap-1.5">
+ <AlertCircle className="w-5 h-5 shrink-0" />
+ <span>لم يُرسل طلبك بعد — {submitError}</span>
+ </p>
+ <div className="flex flex-col sm:flex-row gap-2">
+ <button
+ type="button"
+ onClick={() => void handleSubmit()}
+ className="btn-sketch btn-sketch-primary flex-1 text-sm py-2.5 font-heading"
+ >
+ ↻ إعادة المحاولة الآن
+ </button>
+ {ADMIN_WHATSAPP_NUMBER ? (
+ <button
+ type="button"
+ onClick={handleSendToWhatsApp}
+ className="btn-sketch flex-1 text-sm py-2.5 font-heading"
+ >
+ متابعة فورية عبر الواتساب
+ </button>
+ ) : null}
+ </div>
+ </div>
+ )}
+
  {/* Step 3 Actions (Back & Submit) */}
  <div className="pt-2 flex items-center gap-2">
  <button
  type="button"
+ disabled={isSubmitting}
  onClick={() => {
  playClick();
  setCurrentStep(2);
  }}
- className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5"
+ className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5 disabled:opacity-40"
  >
  <ArrowRight className="w-4 h-4" />
  <span>{t('order.090')}</span>
@@ -1418,10 +1745,15 @@ ${t('order.155')}`;
 
  <button
  type="submit"
- className="btn-sketch btn-sketch-primary w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2"
+ disabled={isSubmitting || receiptCompressing}
+ className="btn-sketch btn-sketch-primary w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
  >
- <Send className="w-4 h-4" />
- <span>{t('order.112')}</span>
+ {isSubmitting ? (
+   <Loader2 className="w-4 h-4 animate-spin" />
+ ) : (
+   <Send className="w-4 h-4" />
+ )}
+ <span>{isSubmitting ? submitStageLabel : t('order.112')}</span>
  </button>
  </div>
 
@@ -1436,6 +1768,12 @@ ${t('order.155')}`;
  /* VIEW 2: SUCCESS WITH APPROVED RUBBER STAMP (5% REDUCED) */
  /* ======================================================== */
  <div className="text-center py-3 space-y-4 animate-in zoom-in-95 duration-300">
+ <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white leading-relaxed">
+ تم إرسال طلبك بنجاح — قيد المراجعة{' '}
+ <span className="font-mono text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
+   #{generatedOrderId}
+ </span>
+ </h3>
  
  {/* Rubber Stamp Card - Scaled to 0.95 for comfortable breathing room */}
  <div className="inline-block border-4 border-[#0F0F0F] dark:border-[#3A3A3A] p-4 sm:p-5 sketch-border-2 bg-white dark:bg-[#1C1C1C] animate-stamp sketch-shadow-lg rotate-[-2.5deg] scale-[0.95] max-w-md mx-auto">
@@ -1444,7 +1782,7 @@ ${t('order.155')}`;
  <span className="text-xs font-black text-[#0F0F0F] dark:text-white">{t('order.114')}</span>
  </div>
  <div className="text-2xl sm:text-3xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight">
- {t('order.157', { id: generatedOrderId })} <Check className="w-6 h-6 inline text-emerald-500" />
+ <span dir="ltr">#{generatedOrderId}</span> <Check className="w-6 h-6 inline text-emerald-500" />
  </div>
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-slate-300">
  {t('order.158', { date: stampDate, plan: currentPlan.name, price: totalPriceDisplay })}
@@ -1464,39 +1802,42 @@ ${t('order.155')}`;
  )}
  </div>
 
- {submitWarning ? (
+ {notifyWarning ? (
  <div className="max-w-md mx-auto p-3 rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold">
- {submitWarning}
+ {notifyWarning}
  </div>
  ) : null}
 
  <div className="space-y-1.5 px-2">
- <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white">
- {t('order.159', { name: formData.fullName })} 
- </h3>
  <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
  {t('order.160', { store: formData.storeName })} <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+ <button
+ onClick={handleOpenMySites}
+ className="btn-sketch btn-sketch-primary w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
+ >
+ <span>متابعة حالة متجري في «مواقعي» ←</span>
+ </button>
+
  {ADMIN_WHATSAPP_NUMBER ? (
  <button
  onClick={handleSendToWhatsApp}
- className="btn-sketch btn-sketch-primary w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
+ className="btn-sketch w-full sm:w-auto text-xs sm:text-sm py-2.5 px-5 rotate-1 flex items-center justify-center gap-2"
  >
- <span>{t('order.118')}</span>
+ <span>متابعة فورية عبر الواتساب</span>
  <Send className="w-4 h-4" />
  </button>
  ) : null}
-
+ </div>
  <button
  onClick={() => {
  playClick();
  onClose();
  }}
- className="btn-sketch w-full sm:w-auto text-xs sm:text-sm py-2.5 px-5 rotate-1"
+ className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:underline"
  >{t('order.119')}</button>
- </div>
 
  </div>
  )}
@@ -1710,6 +2051,14 @@ ${t('order.155')}`;
    </div>
  )}
 
+ {/* Custom plan quote request (M2) — opens instead of checkout */}
+ <CustomQuoteModal
+   isOpen={customQuoteOpen}
+   onClose={() => {
+     setCustomQuoteOpen(false);
+     if (quoteFromInitialPlan) onClose();
+   }}
+ />
  </div>
  </div>
  );

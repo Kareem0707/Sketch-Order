@@ -1,0 +1,408 @@
+// Sketch Order — customer lifecycle UI (M4): one card per store in
+// مواقعي (Navbar dropdown) + the merchant-portal pending screen.
+// States: pending ⏳ (tracker + template preview + WhatsApp reminder
+// + locked dashboard), approved ✓ (live link + portal + studio),
+// rejected ✕ (reason + fresh receipt upload -> back to pending).
+// Template names render English one-word only (Kareem 2026-12-12):
+// resolved from the catalog by template id; a stored Arabic name is
+// never displayed.
+import React, { useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  Lock,
+  MessageCircle,
+  RefreshCw,
+  Upload,
+} from 'lucide-react';
+import {
+  liveStoreLink,
+  pendingTrackerSteps,
+  resubmitReceipt,
+  whatsappReminderLink,
+  type MyStoreEntry,
+} from '../../hooks/useMyStores';
+import { findTemplateBySlug } from '../../lib/templateLookup';
+import { templateDisplayName } from '../studioData';
+import { playClick } from '../../utils/soundEffects';
+
+/** English one-word template name for an entry, never Arabic. */
+export function entryTemplateNameEn(entry: MyStoreEntry): string {
+  const meta = findTemplateBySlug(entry.templateId ?? entry.templateNameRaw);
+  if (meta) return templateDisplayName(meta.nameEn);
+  const raw = (entry.templateNameRaw ?? '').trim();
+  // Stored name is already Latin (English display name) — first word.
+  if (raw && !/[\u0600-\u06FF]/.test(raw)) return templateDisplayName(raw);
+  if (entry.templateId) return templateDisplayName(entry.templateId);
+  return '';
+}
+
+const PLAN_LABEL_AR: Record<string, string> = {
+  standard: 'الباقة الاقتصادية',
+  economy: 'الباقة الاقتصادية',
+  pro: 'باقة المحترفين والنمو',
+  custom: 'الباقة المخصصة',
+  custom_3d: 'الباقة المخصصة',
+};
+
+export function entryPlanLabelAr(entry: MyStoreEntry): string {
+  if (!entry.plan) return '';
+  return PLAN_LABEL_AR[entry.plan.trim().toLowerCase()] ?? entry.plan;
+}
+
+const STATUS_META = {
+  pending: {
+    badge: '⏳ قيد المراجعة والموافقة',
+    cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40',
+  },
+  approved: {
+    badge: '✓ مفعّل ونشط',
+    cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/40',
+  },
+  rejected: {
+    badge: '✕ تعذّر التحقق من التحويل',
+    cls: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/40',
+  },
+} as const;
+
+export const PendingTracker: React.FC = () => (
+  <ol className="space-y-1.5" aria-label="حالة طلب المتجر">
+    {pendingTrackerSteps().map((step) => (
+      <li key={step.label} className="flex items-center gap-2 text-[11px] font-bold">
+        <span
+          aria-hidden="true"
+          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center text-[9px] shrink-0 ${
+            step.state === 'done'
+              ? 'bg-emerald-500 border-emerald-500 text-white'
+              : step.state === 'current'
+                ? 'border-amber-500 text-amber-500 animate-pulse'
+                : 'border-zinc-300 dark:border-zinc-600 text-transparent'
+          }`}
+        >
+          {step.state === 'done' ? '✓' : '●'}
+        </span>
+        <span className={step.state === 'todo' ? 'opacity-50' : ''}>{step.label}</span>
+      </li>
+    ))}
+  </ol>
+);
+
+interface MyStoreCardProps {
+  entry: MyStoreEntry;
+  isDarkMode: boolean;
+  onOpenPortal: (slug: string) => void;
+  /** Called after a successful receipt re-submission (refetch). */
+  onChanged?: () => void;
+}
+
+export const MyStoreCard: React.FC<MyStoreCardProps> = ({
+  entry,
+  isDarkMode,
+  onOpenPortal,
+  onChanged,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptNote, setReceiptNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const templateEn = entryTemplateNameEn(entry);
+  const planAr = entryPlanLabelAr(entry);
+  const meta = STATUS_META[entry.status];
+  const link = liveStoreLink(entry.slug);
+
+  const handleCopy = () => {
+    try {
+      void navigator.clipboard.writeText(link);
+    } catch {}
+    playClick();
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleReceiptFile = async (file: File | undefined) => {
+    if (!file || receiptBusy) return;
+    setReceiptBusy(true);
+    setReceiptNote(null);
+    const result = await resubmitReceipt(entry, file, templateEn);
+    setReceiptBusy(false);
+    if (result.ok) {
+      setReceiptNote({
+        ok: true,
+        text: 'تم رفع الإيصال الجديد وإعادة الإرسال — الطلب رجع قيد المراجعة ⏳',
+      });
+      onChanged?.();
+    } else {
+      setReceiptNote({ ok: false, text: result.errorAr ?? 'تعذّر رفع الإيصال.' });
+    }
+  };
+
+  const btn =
+    'flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black transition-colors cursor-pointer';
+  const btnGhost = `${btn} border-2 ${
+    isDarkMode
+      ? 'border-zinc-700 text-zinc-200 hover:bg-zinc-800'
+      : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+  }`;
+  const btnPrimary = `${btn} bg-[#D9722B] hover:bg-[#C25E1D] text-white`;
+
+  return (
+    <div
+      className={`p-3 rounded-xl border space-y-2.5 ${
+        isDarkMode ? 'border-zinc-700 bg-zinc-900/60' : 'border-zinc-200 bg-zinc-50'
+      }`}
+      dir="rtl"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-black truncate">{entry.brandName}</p>
+          <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
+            {link}
+          </p>
+          {(templateEn || planAr || entry.orderCode) && (
+            <p className="text-[10px] font-bold opacity-70 mt-0.5">
+              {entry.orderCode && (
+                <span dir="ltr" className="font-mono">{`#${entry.orderCode}`}</span>
+              )}
+              {entry.orderCode && (templateEn || planAr) ? ' · ' : ''}
+              {templateEn && <span dir="ltr">{templateEn}</span>}
+              {templateEn && planAr ? ' · ' : ''}
+              {planAr}
+            </p>
+          )}
+        </div>
+        <span
+          className={`shrink-0 px-2 py-1 rounded-full border text-[10px] font-black ${meta.cls}`}
+        >
+          {meta.badge}
+        </span>
+      </div>
+
+      {entry.status === 'pending' && (
+        <>
+          <PendingTracker />
+          <div className="grid grid-cols-2 gap-1.5">
+            {entry.templateId ? (
+              <a
+                href={`#/demo/${entry.templateId}`}
+                onClick={() => playClick()}
+                className={btnGhost}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                معاينة القالب
+              </a>
+            ) : (
+              <span />
+            )}
+            <a
+              href={whatsappReminderLink(entry)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => playClick()}
+              className={btnGhost}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              إرسال تذكير واتساب
+            </a>
+            <button
+              type="button"
+              disabled
+              title="لوحة التحكم تتفتح بعد موافقة الإدارة — عادةً خلال أقل من 15 دقيقة"
+              aria-label="لوحة التحكم مقفولة حتى الموافقة — عادةً خلال أقل من 15 دقيقة"
+              className={`${btn} col-span-2 border-2 border-dashed ${
+                isDarkMode ? 'border-zinc-700 text-zinc-500' : 'border-zinc-300 text-zinc-400'
+              } cursor-not-allowed`}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              لوحة التحكم 🔒
+              <span className="font-bold opacity-80">— تتفتح بعد الموافقة (أقل من 15 دقيقة عادةً)</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {entry.status === 'approved' && (
+        <div className="grid grid-cols-2 gap-1.5">
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => playClick()}
+            className={btnPrimary}
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            فتح المتجر
+          </a>
+          <button type="button" onClick={handleCopy} className={btnGhost}>
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            نسخ الرابط
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              onOpenPortal(entry.slug);
+            }}
+            className={btnGhost}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            لوحة التحكم
+          </button>
+          <a href="#/studio" onClick={() => playClick()} className={btnGhost}>
+            الاستوديو
+          </a>
+        </div>
+      )}
+
+      {entry.status === 'rejected' && (
+        <>
+          {entry.rejectionReason && (
+            <p className="text-[11px] font-bold text-red-600 dark:text-red-400 leading-relaxed">
+              سبب الرفض: {entry.rejectionReason}
+            </p>
+          )}
+          <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+            ارفع صورة إيصال التحويل من جديد وهنعيد مراجعة الطلب على طول.
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            aria-label="رفع صورة إيصال جديدة"
+            onChange={(e) => {
+              void handleReceiptFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              disabled={receiptBusy}
+              onClick={() => {
+                playClick();
+                fileRef.current?.click();
+              }}
+              className={`${btnPrimary} disabled:opacity-60`}
+            >
+              {receiptBusy ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
+              {receiptBusy ? 'جاري الرفع...' : 'رفع صورة إيصال جديدة وإعادة الإرسال'}
+            </button>
+            <a
+              href={whatsappReminderLink(entry)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => playClick()}
+              className={btnGhost}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              التواصل واتساب
+            </a>
+          </div>
+          {receiptNote && (
+            <p
+              className={`text-[11px] font-bold leading-relaxed ${
+                receiptNote.ok
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-red-600 dark:text-red-400'
+              }`}
+              role="status"
+            >
+              {receiptNote.text}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
+interface PendingStatusScreenProps {
+  entries: MyStoreEntry[];
+  isDarkMode: boolean;
+  refreshing?: boolean;
+  onRefresh: () => void;
+  onOpenPortal: (slug: string) => void;
+  onChanged?: () => void;
+}
+
+/**
+ * Merchant-dashboard screen for a client whose stores are all still
+ * pending/rejected: status tracker + manual refresh + WhatsApp,
+ * instead of an empty "choose store" gate.
+ */
+export const PendingStatusScreen: React.FC<PendingStatusScreenProps> = ({
+  entries,
+  isDarkMode,
+  refreshing = false,
+  onRefresh,
+  onOpenPortal,
+  onChanged,
+}) => (
+  <div
+    className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl space-y-5 text-start ${
+      isDarkMode
+        ? 'bg-[#1C1C1C] border-[#333333] shadow-[6px_6px_0px_#262626]'
+        : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
+    }`}
+    dir="rtl"
+  >
+    <div className="text-center space-y-2">
+      <div className="text-4xl" aria-hidden="true">⏳</div>
+      <h2 className="font-heading font-black text-2xl">متجرك قيد المراجعة والموافقة</h2>
+      <p className="text-xs font-bold opacity-70 leading-relaxed">
+        استلمنا طلبك والإيصال، والإدارة بتراجع التحويل دلوقتي. أول ما تتم الموافقة
+        هيتفعّل رابط متجرك وتتفتح لوحة التحكم هنا — عادةً خلال أقل من 15 دقيقة.
+      </p>
+    </div>
+
+    <div className="space-y-2">
+      {entries.map((entry) => (
+        <MyStoreCard
+          key={entry.key}
+          entry={entry}
+          isDarkMode={isDarkMode}
+          onOpenPortal={onOpenPortal}
+          onChanged={onChanged}
+        />
+      ))}
+    </div>
+
+    <button
+      type="button"
+      onClick={() => {
+        playClick();
+        onRefresh();
+      }}
+      disabled={refreshing}
+      className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+    >
+      <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+      تحديث الحالة الآن ↻
+    </button>
+    {entries[0] && (
+      <a
+        href={whatsappReminderLink(entries[0])}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => playClick()}
+        className={`w-full py-3 rounded-2xl border-2 font-black text-sm flex items-center justify-center gap-2 ${
+          isDarkMode ? 'border-zinc-700 hover:bg-zinc-800' : 'border-zinc-300 hover:bg-zinc-100'
+        }`}
+      >
+        <MessageCircle className="w-4 h-4" />
+        إرسال تذكير واتساب للإدارة
+      </a>
+    )}
+  </div>
+);

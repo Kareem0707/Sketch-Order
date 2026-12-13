@@ -81,6 +81,8 @@ import {
   syncStockMovement, type StoreExpense,
 } from '../lib/merchantOsSync';
 import { PlanPreviewSwitcher, LockedFeature, QuotaMeter } from './merchant/MerchantPlanUi';
+import { useMyStores } from '../hooks/useMyStores';
+import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
 import type { MerchantStoreSettings } from '../types';
 
 interface ClientMerchantPortalProps {
@@ -121,6 +123,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [isAdminEntry, setIsAdminEntry] = useState(false);
  const [myStores, setMyStores] = useState<TenantStoreAccount[]>([]);
  const [storesReady, setStoresReady] = useState(false);
+ // M4 lifecycle: a pending-only client gets the status screen
+ // (tracker + refresh + WhatsApp) instead of the empty choose gate.
+ const lifecycle = useMyStores();
+ const [lifecycleRefreshing, setLifecycleRefreshing] = useState(false);
 
  // STRICT MERCHANT AUTH (2026-12-02): the portal signs in with Google
  // THROUGH Supabase Auth — the Supabase session is the authoritative
@@ -430,7 +436,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setOrders([]);
  };
 
- const runGate = async () => {
+ const runGate = async (storesOverride?: Record<string, TenantStoreAccount>) => {
  const profile = getStoredGoogleProfile();
  // Keep the profile object identity stable when the email is unchanged,
  // otherwise the gate effect below would loop on every re-evaluation.
@@ -442,7 +448,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const candidateSub = (initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
  .trim()
  .toLowerCase();
- const candidate = candidateSub ? allStores[candidateSub] : undefined;
+ const candidate = candidateSub ? (storesOverride ?? allStores)[candidateSub] : undefined;
 
  if (candidate) {
  const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
@@ -505,7 +511,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // Platform admin with no target store: offer EVERY store to choose from,
  // so the admin can enter any client's portal for support.
  if (isPlatformAdminEmail(googleEmail)) {
- const all = Object.values(allStores);
+ const all = Object.values(storesOverride ?? allStores);
  if (all.length === 1) {
  openStore(all[0], true);
  return;
@@ -1242,7 +1248,40 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // VIEW A: OWNER-ONLY GATE (sign-in / denied / choose store)
  // The dashboard below renders only when gate === 'open'.
  // ==========================================================
- if (gate !== 'open' || !activeSubdomain || !currentStore) {
+ // M4 pending-only dashboard: signed-in client whose stores are all
+ // still pending/rejected (or an opened tenant store still pending)
+ // sees the lifecycle status screen, never an empty choose gate.
+ const lifecyclePendingOnly =
+ !!gateEmail &&
+ !isPlatformAdminEmail(gateEmail) &&
+ !lifecycle.loading &&
+ lifecycle.entries.length > 0 &&
+ !lifecycle.entries.some((e) => e.status === 'approved');
+ const openedStorePending = gate === 'open' && currentStore?.status === 'pending';
+ const pendingScreenEntries = openedStorePending && currentStore
+ ? (lifecycle.entries.filter((e) => e.slug === currentStore.subdomain).length > 0
+   ? lifecycle.entries.filter((e) => e.slug === currentStore.subdomain)
+   : [{
+       key: `tenant:${currentStore.subdomain}`,
+       slug: currentStore.subdomain,
+       brandName: currentStore.brandName,
+       status: 'pending' as const,
+       templateId: currentStore.templateId,
+       plan: currentStore.planTier,
+       source: 'tenant_stores' as const,
+     }])
+ : lifecycle.entries;
+ const handleLifecycleRefresh = async () => {
+ setLifecycleRefreshing(true);
+ try {
+ await lifecycle.refresh();
+ const stores = await loadStores();
+ await runGate(stores);
+ } finally {
+ setLifecycleRefreshing(false);
+ }
+ };
+ if (gate !== 'open' || !activeSubdomain || !currentStore || openedStorePending) {
  return (
  <div
  className={`min-h-screen flex flex-col justify-between transition-colors ${
@@ -1283,7 +1322,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Owner-only access gate */}
  <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-fadeIn">
- {gate === 'checking' ? (
+ {(lifecyclePendingOnly || openedStorePending) ? (
+ <PendingStatusScreen
+ entries={pendingScreenEntries}
+ isDarkMode={isDarkMode}
+ refreshing={lifecycleRefreshing}
+ onRefresh={() => void handleLifecycleRefresh()}
+ onOpenPortal={(slug) => void handleChooseStore(slug)}
+ onChanged={() => void handleLifecycleRefresh()}
+ />
+ ) : gate === 'checking' ? (
  <div
  className={`p-8 rounded-3xl border-2 shadow-2xl text-center space-y-4 ${
  isDarkMode

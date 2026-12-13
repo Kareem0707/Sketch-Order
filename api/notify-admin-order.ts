@@ -34,6 +34,13 @@
 // Plain req/res typing on purpose: @vercel/node is not a dependency
 // and Stage A adds none.
 
+import {
+  configuredProviders,
+  sendNotificationEmail,
+  type EmailChannel,
+} from './_lib/email.ts';
+import { markEmailNotified } from './_lib/server.ts';
+
 interface ApiRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
@@ -52,16 +59,13 @@ const env = (): Record<string, string | undefined> =>
 const ADMIN_PANEL_URL = 'https://sketchorder.vercel.app/#secret-admin';
 const SITE_URL = 'https://sketchorder.vercel.app';
 const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
-const DEFAULT_RESEND_FROM = 'Sketch Order <onboarding@resend.dev>';
 // Existing EmailJS account (see src/lib/emailNotifications.ts): the
 // new-order template's params are mapped onto the admin order below.
-const DEFAULT_EMAILJS_SERVICE_ID = 'service_2a9qka8';
-const DEFAULT_EMAILJS_TEMPLATE_ID = 'template_kq9qd4e';
 const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;
 
-type Provider = 'resend' | 'emailjs' | 'none';
+type Provider = EmailChannel;
 
 interface AdminOrderPayload {
   orderCode: string;
@@ -287,14 +291,6 @@ async function fetchWebsiteOrder(orderCode: string): Promise<AdminOrderPayload |
   }
 }
 
-/** Best-effort admin_orders.email_notified = true (row may not exist yet). */
-async function markEmailNotified(orderCode: string): Promise<void> {
-  await supabaseRest(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ email_notified: true }),
-  });
-}
 
 /**
  * Test mode guard: when the caller sends a Supabase session token and
@@ -324,13 +320,6 @@ async function testModeAuthorized(req: ApiRequest): Promise<boolean> {
 // Providers
 // ---------------------------------------------------------------------------
 
-function configuredProviders(): Provider[] {
-  const e = env();
-  const list: Provider[] = [];
-  if (e.RESEND_API_KEY) list.push('resend');
-  if (e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY) list.push('emailjs');
-  return list;
-}
 
 function emailSubject(order: AdminOrderPayload): string {
   return `طلب متجر جديد #${order.orderCode} — ${order.storeName || 'متجر جديد'} (${order.amountLabel})`;
@@ -410,47 +399,21 @@ interface SendResult {
   errorAr?: string;
 }
 
-async function sendViaResend(
+/**
+ * Delegates to the shared email layer (api/_lib/email.ts): Resend to
+ * the admin email AND a copy to karimo07zsc@gmail.com (the only
+ * address onboarding@resend.dev reaches until a domain is verified),
+ * EmailJS fallback when Resend does not reach the admin email.
+ * Test mode with an explicit recipient gets no owner copy.
+ */
+async function sendEmail(
   to: string,
   subject: string,
   html: string,
   text: string,
-  replyTo: string,
-): Promise<boolean> {
-  const e = env();
-  try {
-    const res = await fetchWithTimeout('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${e.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        // Default sender is Resend's shared onboarding address — it
-        // only delivers to the Resend account owner's email until a
-        // domain is verified and RESEND_FROM is set. Documented.
-        from: e.RESEND_FROM || DEFAULT_RESEND_FROM,
-        to: [to],
-        subject,
-        html,
-        text,
-        ...(replyTo ? { reply_to: replyTo } : {}),
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function sendViaEmailJs(
-  to: string,
-  subject: string,
   order: AdminOrderPayload | null,
-): Promise<boolean> {
-  const e = env();
-  const publicKey = e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY || '';
-  if (!publicKey) return false;
+  copyToOwner = true,
+): Promise<SendResult> {
   const items = order
     ? [
         `الباقة: ${order.planLabel}`,
@@ -460,67 +423,30 @@ async function sendViaEmailJs(
         `طريقة الدفع: ${order.paymentLabel}`,
       ].join('\n')
     : 'إيميل تجريبي من لوحة أدمن Sketch Order — إشعارات الطلبات شغالة.';
-  try {
-    const res = await fetchWithTimeout('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        service_id: e.EMAILJS_SERVICE_ID || e.VITE_EMAILJS_SERVICE_ID || DEFAULT_EMAILJS_SERVICE_ID,
-        template_id:
-          e.EMAILJS_ADMIN_TEMPLATE_ID || e.EMAILJS_TEMPLATE_ID || DEFAULT_EMAILJS_TEMPLATE_ID,
-        user_id: publicKey,
-        // EmailJS blocks non-browser API calls unless the account
-        // allows them or the private key rides as accessToken.
-        ...(e.EMAILJS_PRIVATE_KEY ? { accessToken: e.EMAILJS_PRIVATE_KEY } : {}),
-        template_params: {
-          to_email: to,
-          subject,
-          owner_name: 'Sketch Order',
-          store_name: order?.storeName || 'Sketch Order',
-          order_id: order?.orderCode || 'TEST',
-          customer_name: order?.customerName || 'إيميل تجريبي',
-          customer_phone: order?.whatsapp || '—',
-          customer_address: order?.governorate || '—',
-          items,
-          total: order?.amountLabel || '—',
-          order_link: order?.storeUrl || SITE_URL,
-          portal_link: ADMIN_PANEL_URL,
-        },
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function sendEmail(
-  to: string,
-  subject: string,
-  html: string,
-  text: string,
-  order: AdminOrderPayload | null,
-): Promise<SendResult> {
-  const providers = configuredProviders();
-  if (!providers.length) {
-    return {
-      ok: false,
-      provider: 'none',
-      errorAr:
-        'خدمة إشعارات الإيميل مش مهيأة لسه — ضيف RESEND_API_KEY أو مفاتيح EmailJS في إعدادات Vercel. الطلب نفسه محفوظ وسليم.',
-    };
-  }
-  for (const provider of providers) {
-    const sent =
-      provider === 'resend'
-        ? await sendViaResend(to, subject, html, text, order?.customerEmail ?? '')
-        : await sendViaEmailJs(to, subject, order);
-    if (sent) return { ok: true, provider };
-  }
+  const result = await sendNotificationEmail({
+    to,
+    copyToOwner,
+    subject,
+    html,
+    text,
+    replyTo: order?.customerEmail ?? '',
+    emailJsParams: {
+      owner_name: 'Sketch Order',
+      store_name: order?.storeName || 'Sketch Order',
+      order_id: order?.orderCode || 'TEST',
+      customer_name: order?.customerName || 'إيميل تجريبي',
+      customer_phone: order?.whatsapp || '—',
+      customer_address: order?.governorate || '—',
+      items,
+      total: order?.amountLabel || '—',
+      order_link: order?.storeUrl || SITE_URL,
+      portal_link: ADMIN_PANEL_URL,
+    },
+  });
   return {
-    ok: false,
-    provider: providers[0],
-    errorAr: 'إرسال إشعار الإيميل فشل من مزوّد الخدمة — الطلب محفوظ، جرّب إعادة الإرسال من لوحة الأدمن.',
+    ok: result.ok,
+    provider: result.provider,
+    ...(result.errorAr ? { errorAr: result.errorAr } : {}),
   };
 }
 
@@ -600,6 +526,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         testHtml(),
         `إيميل تجريبي من لوحة أدمن Sketch Order. لوحة الأدمن: ${ADMIN_PANEL_URL}`,
         null,
+        !toRaw,
       );
       res.status(200).json({ ...result, test: true });
       return;
@@ -659,7 +586,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       orderText(order),
       order,
     );
-    if (result.ok) await markEmailNotified(order.orderCode);
+    await markEmailNotified('admin_orders', 'order_code', order.orderCode, result.ok, result.provider);
     res.status(200).json({ ...result, orderCode: order.orderCode });
   } catch {
     // Graceful by contract: an email failure must never look like a

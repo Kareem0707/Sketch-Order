@@ -21,6 +21,9 @@
 // confirmation email to the customer (Resend reply_to = admin,
 // else EmailJS). ok=true when the quote was saved OR emailed.
 
+import { sendNotificationEmail, type EmailChannel } from './_lib/email.ts';
+import { markEmailNotified } from './_lib/server.ts';
+
 interface ApiRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
@@ -39,12 +42,9 @@ const env = (): Record<string, string | undefined> =>
 const ADMIN_PANEL_URL = 'https://sketchorder.vercel.app/#secret-admin';
 const SITE_URL = 'https://sketchorder.vercel.app';
 const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
-const DEFAULT_RESEND_FROM = 'Sketch Order <onboarding@resend.dev>';
-const DEFAULT_EMAILJS_SERVICE_ID = 'service_2a9qka8';
-const DEFAULT_EMAILJS_TEMPLATE_ID = 'template_kq9qd4e';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Provider = 'resend' | 'emailjs' | 'none';
+type Provider = EmailChannel;
 
 interface Quote {
   code: string;
@@ -153,42 +153,11 @@ async function saveQuote(quote: Quote): Promise<boolean> {
   }
 }
 
-async function markEmailNotified(code: string): Promise<void> {
-  const e = env();
-  const url = (e.SUPABASE_URL || e.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-  const key = e.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!url || !key) return;
-  try {
-    await fetchWithTimeout(
-      `${url}/rest/v1/admin_custom_quotes?quote_code=eq.${encodeURIComponent(code)}`,
-      {
-        method: 'PATCH',
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
-        body: JSON.stringify({ email_notified: true }),
-      },
-      5000,
-    );
-  } catch {
-    // Best-effort flag only.
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Email (Resend first with reply_to, EmailJS fallback)
 // ---------------------------------------------------------------------------
 
-function configuredProviders(): Provider[] {
-  const e = env();
-  const list: Provider[] = [];
-  if (e.RESEND_API_KEY) list.push('resend');
-  if (e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY) list.push('emailjs');
-  return list;
-}
 
 function adminRecipient(): string {
   const fromEnv = str(env().ADMIN_NOTIFICATION_EMAIL, 200);
@@ -246,75 +215,13 @@ function confirmationHtml(q: Quote): string {
 </div></body></html>`;
 }
 
-async function sendViaResend(
-  to: string,
-  subject: string,
-  html: string,
-  text: string,
-  replyTo: string,
-): Promise<boolean> {
-  const e = env();
-  try {
-    const res = await fetchWithTimeout('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${e.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: e.RESEND_FROM || DEFAULT_RESEND_FROM,
-        to: [to],
-        subject,
-        html,
-        text,
-        ...(replyTo ? { reply_to: replyTo } : {}),
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function sendViaEmailJs(to: string, subject: string, q: Quote): Promise<boolean> {
-  const e = env();
-  const publicKey = e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY || '';
-  if (!publicKey) return false;
-  try {
-    const res = await fetchWithTimeout('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        service_id: e.EMAILJS_SERVICE_ID || e.VITE_EMAILJS_SERVICE_ID || DEFAULT_EMAILJS_SERVICE_ID,
-        template_id:
-          e.EMAILJS_ADMIN_TEMPLATE_ID || e.EMAILJS_TEMPLATE_ID || DEFAULT_EMAILJS_TEMPLATE_ID,
-        user_id: publicKey,
-        ...(e.EMAILJS_PRIVATE_KEY ? { accessToken: e.EMAILJS_PRIVATE_KEY } : {}),
-        template_params: {
-          to_email: to,
-          subject,
-          owner_name: 'Sketch Order',
-          store_name: q.storeType || 'متجر مخصص',
-          order_id: q.code,
-          customer_name: q.name,
-          customer_phone: q.whatsapp,
-          customer_address: q.email,
-          items: quoteRows(q)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join('\n'),
-          total: q.budget || 'سعر مخصص',
-          order_link: ADMIN_PANEL_URL,
-          portal_link: ADMIN_PANEL_URL,
-          reply_to: q.email,
-        },
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * Delegates to the shared email layer (api/_lib/email.ts): admin
+ * mail goes Resend to the admin email AND a copy to
+ * karimo07zsc@gmail.com (only address onboarding@resend.dev reaches
+ * until a domain is verified), EmailJS fallback when Resend does
+ * not reach the admin email. Customer confirmation gets no copy.
+ */
 async function sendEmail(
   to: string,
   subject: string,
@@ -322,15 +229,32 @@ async function sendEmail(
   text: string,
   replyTo: string,
   q: Quote,
+  copyToOwner: boolean,
 ): Promise<Provider> {
-  for (const provider of configuredProviders()) {
-    const sent =
-      provider === 'resend'
-        ? await sendViaResend(to, subject, html, text, replyTo)
-        : await sendViaEmailJs(to, subject, q);
-    if (sent) return provider;
-  }
-  return 'none';
+  const result = await sendNotificationEmail({
+    to,
+    copyToOwner,
+    subject,
+    html,
+    text,
+    replyTo,
+    emailJsParams: {
+      owner_name: 'Sketch Order',
+      store_name: q.storeType || 'متجر مخصص',
+      order_id: q.code,
+      customer_name: q.name,
+      customer_phone: q.whatsapp,
+      customer_address: q.email,
+      items: quoteRows(q)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n'),
+      total: q.budget || 'سعر مخصص',
+      order_link: ADMIN_PANEL_URL,
+      portal_link: ADMIN_PANEL_URL,
+      reply_to: q.email,
+    },
+  });
+  return result.provider;
 }
 
 // ---------------------------------------------------------------------------
@@ -402,8 +326,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       ].join('\n'),
       quote.email, // reply_to = customer
       quote,
+      true, // admin notification: owner copy too
     );
-    if (provider !== 'none' && saved) await markEmailNotified(quote.code);
+    if (saved) await markEmailNotified('admin_custom_quotes', 'quote_code', quote.code, provider !== 'none', provider);
 
     let confirmationSent = false;
     if (provider !== 'none') {
@@ -414,6 +339,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         `أهلاً ${quote.name}، وصلنا طلب عرض السعر ${quote.code} للباقة المخصصة، وهنرجعلك بعرض سعر ومدة تنفيذ حسب تفاصيل مشروعك.`,
         adminTo,
         quote,
+        false, // customer confirmation: no owner copy
       );
       confirmationSent = confProvider !== 'none';
     }

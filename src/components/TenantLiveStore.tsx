@@ -50,6 +50,7 @@ import {
 import { resolveMotionEffects } from '../config/motion-effects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { loadTenantStore, loadTenantOrders, submitTenantOrder } from '../lib/storePersistence';
+import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
 import { generateOrderId } from '../lib/orderIds';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import type { EasyOrdersOptions } from './studioData';
@@ -139,6 +140,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 }) => {
  const [store, setStore] = useState<TenantStoreAccount | null>(null);
  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
+ // M4 holding page: set when this slug belongs to a store still
+ // pending approval (brand name for the branded holding copy).
+ const [pendingHolding, setPendingHolding] = useState<string | null>(null);
  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
  const [searchQuery, setSearchQuery] = useState<string>('');
  const [cart, setCart] = useState<CartItem[]>([]);
@@ -253,17 +257,39 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const load = async () => {
  const found = await loadTenantStore(subdomain);
  if (cancelled) return;
- if (found) {
+ if (found && found.status !== 'pending') {
  setStore(found);
  setStoreNotFound(false);
+ setPendingHolding(null);
  return;
  }
- // Store not found: do NOT build a fake default store. Show a clear not-found state.
+ if (found && found.status === 'pending') {
+ // Owner-readable pending tenant store: holding page, not the
+ // storefront (it is not approved/live yet).
+ setStore(null);
+ setStoreNotFound(false);
+ setPendingHolding(found.brandName);
+ return;
+ }
+ // Not a live store. If this slug is a PENDING store (order under
+ // review), show the branded holding page; unknown slugs keep the
+ // existing not-found state (template slugs never reach here — App
+ // renders the demo fallback for them first).
+ const pending = await fetchPendingStoreBySlug(subdomain);
+ if (cancelled) return;
+ if (pending) {
+ setStore(null);
+ setStoreNotFound(false);
+ setPendingHolding(pending.brandName);
+ return;
+ }
  setStoreNotFound(true);
  setStore(null);
+ setPendingHolding(null);
  };
  setStore(null);
  setStoreNotFound(false);
+ setPendingHolding(null);
  void load();
  return () => {
  cancelled = true;
@@ -375,6 +401,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    ro.observe(el);
    return () => ro.disconnect();
  }, [activePage, store]);
+
+ if (pendingHolding) {
+ return (
+ <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6" dir="rtl">
+ <div className="text-center space-y-4 max-w-md">
+ <div className="text-5xl" aria-hidden="true">⏳</div>
+ <p className="text-3xl sm:text-4xl font-black leading-snug">متجر {pendingHolding} قيد التجهيز والتفعيل قريباً</p>
+ <p className="font-bold text-zinc-600 leading-relaxed">الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول — عادةً خلال أقل من 15 دقيقة.</p>
+ <p className="text-xs font-bold text-zinc-500" dir="ltr">https://sketchorder.vercel.app/#/store/{subdomain}</p>
+ <div className="flex items-center justify-center gap-2">
+ <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">تحديث الحالة الآن ↻</button>
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">الرجوع للرئيسية</button>
+ </div>
+ <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
+ </div>
+ </div>
+ );
+ }
 
  if (storeNotFound) {
  return (

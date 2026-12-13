@@ -3,10 +3,7 @@ import {
   Store,
   Sun,
   Moon,
-  Copy,
   Check,
-  ExternalLink,
-  KeyRound,
   ChevronDown,
   Globe,
   ShieldCheck,
@@ -14,7 +11,6 @@ import {
 } from 'lucide-react';
 import { AccountMenuContent } from './MobileMenuDrawer';
 import { playClick } from '../utils/soundEffects';
-import { loadTenantStoresByOwnerEmail } from '../lib/storePersistence';
 import {
   ClientGoogleSignIn,
   CLIENT_GOOGLE_CHANGE_EVENT,
@@ -23,8 +19,8 @@ import {
 } from './ClientGoogleSignIn';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
-import { isSupabaseConfigured } from '../lib/supabase';
-import type { TenantStoreAccount } from '../types';
+import { useMyStores, myStoresBadgeCount } from '../hooks/useMyStores';
+import { MyStoreCard } from './merchant/MyStoreLifecycle';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
@@ -41,11 +37,6 @@ interface NavbarProps {
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   isAdminAuthenticated?: boolean;
-}
-
-interface MyStoreItem {
-  subdomain: string;
-  brandName: string;
 }
 
 // Module 1 (2026-12-13): compact unified header. EVERY control wears
@@ -138,15 +129,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, []);
 
-  // "مواقعي" (My Sites): every store this client owns.
-  // Supabase path: load by the stored client email (owner_email).
-  // Local fallback: the local stores record, filtered to the logged
-  // merchant when one is set, else every store on this device.
-  const [myStores, setMyStores] = useState<MyStoreItem[]>([]);
+  // "مواقعي" (My Sites): every store this client owns, full M4
+  // lifecycle (pending + approved + rejected; badge counts all).
+  // Data: useMyStores (merchant_stores/admin_orders/tenant_stores/
+  // website_orders by authenticated email or user_id + local device
+  // records, realtime + 20s visibility-aware polling).
+  const { entries: myStores, loading: myStoresLoading, error: myStoresError, refresh: refreshMyStores } = useMyStores();
   const [mySitesOpen, setMySitesOpen] = useState(false);
+  useEffect(() => {
+    const open = () => { setMySitesOpen(true); void refreshMyStores(); };
+    window.addEventListener('sketch_open_my_sites', open);
+    return () => window.removeEventListener('sketch_open_my_sites', open);
+  }, [refreshMyStores]);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [copiedSubdomain, setCopiedSubdomain] = useState<string | null>(null);
 
   // Desktop 3-zone vs mobile single-row (Module 9). Rendered
   // conditionally (not CSS-hidden twins) so each dropdown ref
@@ -199,67 +195,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [mySitesOpen, langMenuOpen, accountMenuOpen]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const loadMyStores = async () => {
-      try {
-        const email = localStorage.getItem('sketch_client_email');
-        if (isSupabaseConfigured && email) {
-          const stores = await loadTenantStoresByOwnerEmail(email);
-          if (cancelled) return;
-          setMyStores(
-            Object.values(stores).map((s) => ({ subdomain: s.subdomain, brandName: s.brandName })),
-          );
-          return;
-        }
-        const raw = localStorage.getItem('sketch_tenant_stores');
-        const parsed: Record<string, TenantStoreAccount> = raw ? JSON.parse(raw) : {};
-        const all = Object.values(parsed);
-        // Prefer stores owned by the stored client email (set at order
-        // time); otherwise show every store on this device so a second
-        // purchase is not hidden behind the first login.
-        const emailNorm = (email || '').trim().toLowerCase();
-        const byEmail = emailNorm
-          ? all.filter((s) => (s.ownerEmail || '').trim().toLowerCase() === emailNorm)
-          : [];
-        const filtered = byEmail.length > 0 ? byEmail : all;
-        if (cancelled) return;
-        setMyStores(filtered.map((s) => ({ subdomain: s.subdomain, brandName: s.brandName })));
-      } catch {
-        if (!cancelled) setMyStores([]);
-      }
-    };
-    void loadMyStores();
-    window.addEventListener('storage', loadMyStores);
-    window.addEventListener('sketch_tenant_store_activated', loadMyStores as any);
-    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, loadMyStores as any);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('storage', loadMyStores);
-      window.removeEventListener('sketch_tenant_store_activated', loadMyStores as any);
-      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, loadMyStores as any);
-    };
-  }, []);
-
-  const cleanStoreSubdomain = (subdomain: string) => {
-    let s = subdomain.trim().toLowerCase();
-    const hashIdx = s.indexOf('#/store/');
-    if (hashIdx >= 0) s = s.slice(hashIdx + 8);
-    s = s.replace(/^https?:\/\//, '').split('/')[0].split('?')[0].split('#')[0];
-    return s.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '');
-  };
-  const getStoreLink = (subdomain: string) =>
-    `https://sketchorder.vercel.app/#/store/${cleanStoreSubdomain(subdomain)}`;
-  const handleCopyStoreLink = (subdomain: string) => {
-    try { navigator.clipboard.writeText(getStoreLink(subdomain)); } catch {}
-    playClick();
-    setCopiedSubdomain(subdomain);
-    setTimeout(() => setCopiedSubdomain((prev) => (prev === subdomain ? null : prev)), 2500);
-  };
-  const handleOpenStore = (subdomain: string) => {
-    playClick();
-    window.open(getStoreLink(subdomain), '_blank');
-  };
   const handleOpenStorePortal = (subdomain: string) => {
     playClick();
     setMySitesOpen(false);
@@ -274,7 +209,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     playClick();
     setAccountMenuOpen(false);
     if (myStores.length === 1) {
-      handleOpenStorePortal(myStores[0].subdomain);
+      handleOpenStorePortal(myStores[0].slug);
     } else {
       setMySitesOpen(true);
     }
@@ -372,13 +307,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         <Store className="w-[15px] h-[15px]" strokeWidth={1.9} />
         <span className="hidden lg:inline">{t('nav.005')}</span>
-        <span className={countPill}>{myStores.length}</span>
+        <span className={countPill}>{myStoresBadgeCount(myStores)}</span>
       </button>
 
       {mySitesOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
-          <div className={`${panel} start-0 w-72 max-h-96 overflow-y-auto space-y-1.5`}>
+          <div className={`${panel} start-0 w-[340px] max-w-[92vw] max-h-[80vh] overflow-y-auto space-y-1.5`}>
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
               {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
             </p>
@@ -390,7 +325,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </div>
             )}
-            {clientProfile && myStores.length === 0 && (
+            {myStoresLoading && myStores.length === 0 && (
+              <p className="px-2 py-3 text-center text-xs font-bold opacity-70">جاري تحميل متاجرك...</p>
+            )}
+            {myStoresError && (
+              <div className="px-2 py-2 text-center space-y-2">
+                <p className="text-xs font-bold text-red-500 leading-relaxed">{myStoresError}</p>
+                <button
+                  onClick={() => { playClick(); void refreshMyStores(); }}
+                  className="px-3 py-1.5 rounded-xl border-2 border-[#D9722B] text-[#D9722B] text-[11px] font-black"
+                >تحديث الحالة الآن ↻</button>
+              </div>
+            )}
+            {clientProfile && !myStoresLoading && myStores.length === 0 && (
               <div className="px-2 py-3 text-center space-y-2">
                 <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.030')}</p>
                 <button
@@ -403,48 +350,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >{t('nav.031')}</button>
               </div>
             )}
-            {myStores.map((store) => (
-              <div
-                key={store.subdomain}
-                className={`flex items-center gap-2 p-2 rounded-lg border ${
-                  isDarkMode ? 'border-zinc-700 bg-zinc-900/60' : 'border-zinc-200 bg-zinc-50'
-                }`}
-              >
-                <div className="flex-1 min-w-0 text-right">
-                  <p className="text-xs font-black truncate">{store.brandName}</p>
-                  <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
-                    {getStoreLink(store.subdomain)}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleOpenStore(store.subdomain)}
-                  className="p-1.5 rounded-lg border-2 border-[#D9722B] text-[#D9722B] hover:bg-[#D9722B]/10 shrink-0"
-                  title={t('nav.006')}
-                  aria-label={t('nav.043', { name: store.brandName })}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => handleCopyStoreLink(store.subdomain)}
-                  className="p-1.5 rounded-lg border-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shrink-0"
-                  title={t('nav.007')}
-                  aria-label={t('nav.044', { name: store.brandName })}
-                >
-                  {copiedSubdomain === store.subdomain ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-                <button
-                  onClick={() => handleOpenStorePortal(store.subdomain)}
-                  className="p-1.5 rounded-lg bg-[#D9722B] text-white hover:bg-[#C25E1D] shrink-0"
-                  title={t('nav.008')}
-                  aria-label={t('nav.045', { name: store.brandName })}
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            {myStores.map((entry) => (
+              <MyStoreCard
+                key={entry.key}
+                entry={entry}
+                isDarkMode={isDarkMode}
+                onOpenPortal={(slug) => handleOpenStorePortal(slug)}
+                onChanged={() => void refreshMyStores()}
+              />
             ))}
           </div>
         </>
