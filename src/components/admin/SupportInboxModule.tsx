@@ -381,7 +381,7 @@ export const SupportInboxModule: React.FC<{
         >
           {!thread ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <img src={MASCOT_SRC} alt="" className="w-16 h-16 rounded-full border border-[#E6E3DC] object-contain p-1 bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
+              <img src={MASCOT_SRC} alt="" className="w-20 h-20 rounded-full border border-[#E6E3DC] object-cover scale-[1.18] [object-position:50%_14%] bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
               <p className="font-black text-sm text-[#141517]">اختار محادثة من القائمة</p>
               <p className="text-xs font-bold text-[#5A5E68] leading-relaxed max-w-xs">
                 رسائل العملاء من زر الدعم بتتجمع هنا، والرد بيوصّل للعميل في نفس المحادثة على الموقع.
@@ -458,7 +458,7 @@ export const SupportInboxModule: React.FC<{
                         <img
                           src={MASCOT_SRC}
                           alt=""
-                          className="w-7 h-7 rounded-full border border-[#E6E3DC] object-contain p-[2px] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
+                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-cover scale-[1.18] [object-position:50%_14%] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
                         />
                         <div className="max-w-[78%] rounded-2xl rounded-ee-md bg-[#141517] text-white px-3 py-2.5 shadow-sm">
                           {m.body ? (

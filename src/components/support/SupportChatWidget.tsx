@@ -65,7 +65,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
         onError={() => {
           if (src !== MASCOT_FALLBACK_SRC) setSrc(MASCOT_FALLBACK_SRC);
         }}
-        className="block w-full h-full object-contain p-[2px]"
+        className="block w-full h-full object-cover scale-[1.18] [object-position:50%_14%]"
       />
     </span>
   );
@@ -293,7 +293,7 @@ export const SupportChatWidget: React.FC = () => {
             className="hidden lg:flex fixed bottom-5 end-5 z-[70] items-center gap-2.5 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_36px_rgba(20,21,23,0.22),inset_0_1px_0_rgba(255,255,255,0.7)] ps-1.5 pe-4 py-1.5 hover:scale-[1.03] active:scale-95 transition-transform"
           >
             <span className="relative shrink-0">
-              <MascotAvatar size={40} />
+              <MascotAvatar size={52} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
             <span className="text-sm font-black text-[#141517] dark:text-white">الدعم</span>
@@ -309,10 +309,10 @@ export const SupportChatWidget: React.FC = () => {
             type="button"
             onClick={openPanel}
             aria-label="فتح محادثة الدعم"
-            className="lg:hidden fixed bottom-[82px] end-3.5 z-[70] w-14 h-14 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
+            className="lg:hidden fixed bottom-[82px] end-3.5 z-[70] w-16 h-16 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
           >
             <span className="relative">
-              <MascotAvatar size={44} />
+              <MascotAvatar size={56} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
             {unread > 0 ? (
@@ -333,7 +333,7 @@ export const SupportChatWidget: React.FC = () => {
           {/* Header */}
           <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] text-white px-3.5 py-3">
             <span className="relative shrink-0">
-              <MascotAvatar size={40} />
+              <MascotAvatar size={48} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#141517]" />
             </span>
             <div className="min-w-0 flex-1">
@@ -364,7 +364,7 @@ export const SupportChatWidget: React.FC = () => {
           <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2.5">
             {/* Greeting */}
             <div className="flex items-end gap-2">
-              <MascotAvatar size={28} />
+              <MascotAvatar size={32} />
               <div className="max-w-[82%] rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
                 <p className="text-[13px] font-bold leading-relaxed text-[#141517]">
                   {GREETING}
@@ -411,7 +411,7 @@ export const SupportChatWidget: React.FC = () => {
               if (m.senderType === 'system') {
                 return (
                   <div key={m.id} className="flex items-end gap-2">
-                    <MascotAvatar size={28} />
+                    <MascotAvatar size={32} />
                     <div className="max-w-[82%] rounded-2xl rounded-es-md bg-emerald-50 border border-emerald-200 px-3 py-2.5">
                       <p className="text-[13px] font-bold leading-relaxed text-emerald-900 whitespace-pre-wrap break-words">
                         {m.body}
@@ -443,7 +443,7 @@ export const SupportChatWidget: React.FC = () => {
               }
               return (
                 <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
-                  <MascotAvatar size={28} />
+                  <MascotAvatar size={32} />
                   <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
                     <p className="text-[10px] font-black text-[#F97316] mb-0.5">
                       فريق Sketch Order
@@ -464,7 +464,7 @@ export const SupportChatWidget: React.FC = () => {
 
             {typing ? (
               <div className="flex items-end gap-2" aria-label="الدعم بيكتب">
-                <MascotAvatar size={28} />
+                <MascotAvatar size={32} />
                 <div className="rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3.5 py-3 shadow-sm flex items-center gap-1">
                   {[0, 1, 2].map((i) => (
                     <span
