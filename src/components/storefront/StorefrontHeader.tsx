@@ -107,6 +107,10 @@ export interface StorefrontHeaderProps {
   cardBg: string;
   textColor: string;
   sticky?: boolean;
+  /** Fully opaque bar (no glass translucency) — Studio live preview,
+   *  where content scrolling under the sticky navbar must not ghost
+   *  through beneath the preview back bar. Live store keeps glass. */
+  opaque?: boolean;
   className?: string;
 }
 
@@ -143,6 +147,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   cardBg,
   textColor,
   sticky = true,
+  opaque = false,
   className = '',
 }) => {
   const { t } = useLanguage();
@@ -154,9 +159,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   // Luxury-transparent is a dark glass bar (white text); every other
   // preset rides the store's own card bg at 92% + blur.
   const barText = isDarkPreset ? '#FFFFFF' : textColor;
-  const barStyle: React.CSSProperties = isDarkPreset
-    ? { backgroundColor: 'rgba(17,17,17,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: '#FFFFFF' }
-    : { backgroundColor: hexA(cardBg, 0.92), backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: textColor };
+  const barStyle: React.CSSProperties = opaque
+    ? { backgroundColor: isDarkPreset ? '#111111' : cardBg, color: barText }
+    : isDarkPreset
+      ? { backgroundColor: 'rgba(17,17,17,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: '#FFFFFF' }
+      : { backgroundColor: hexA(cardBg, 0.92), backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: textColor };
   const brand = (size: 'mobile' | 'desktop') => (
     <span className={`flex min-w-0 items-center gap-2 ${size === 'desktop' ? 'max-w-[280px]' : ''}`}>
       {logoUrl ? (

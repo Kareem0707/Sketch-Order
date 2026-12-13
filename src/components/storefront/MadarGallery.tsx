@@ -1064,7 +1064,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         </div>
         {isMobile && (
           <div className="sticky bottom-0 bg-white border-t border-black/10 p-3 flex items-center gap-3">
-            <span className="font-black text-lg flex-1">
+            <span className="font-black text-lg min-w-0 flex-1 truncate">
               <CountUp value={preview.price} format={fmt} />
             </span>
             <button
@@ -1072,7 +1072,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
               onClick={() =>
                 codFormRef.current?.scrollIntoView({ behavior: 'smooth' })
               }
-              className="px-6 py-3 rounded-full text-white font-black text-sm"
+              className="shrink-0 whitespace-nowrap px-6 py-3 rounded-full text-white font-black text-sm"
               style={{ backgroundColor: violet }}
             >
               اطلب الآن

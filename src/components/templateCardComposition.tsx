@@ -1391,7 +1391,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
                 demo?.setQuickView(p0);
               }
             }}
-            className={`relative col-span-3 cursor-pointer overflow-hidden rounded-2xl ${stage ? 'h-[18cqw]' : fill ? 'min-h-0' : thumbAspect(theme)}`}
+            className={`relative col-span-3 cursor-pointer overflow-hidden rounded-2xl ${stage ? 'h-[13cqw]' : fill ? 'min-h-0' : thumbAspect(theme)}`}
             data-demo-product={p0.id}
             aria-label={p0.name}
           >
@@ -1485,7 +1485,7 @@ const InteractiveFeatureCard: React.FC<{
           demo?.setQuickView(p0);
         }
       }}
-      className={`grid cursor-pointer grid-cols-5 gap-2 overflow-hidden rounded-2xl border @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[900px] ${stage ? '' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}
+      className={`grid cursor-pointer grid-cols-5 gap-2 overflow-hidden rounded-2xl border @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[900px] ${stage ? 'h-[13cqw]' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}
       style={{ borderColor: withAlpha(theme.accent, 0.45), backgroundColor: theme.cardBg }}
       data-demo-product={p0.id}
       aria-label={p0.name}
@@ -1880,10 +1880,10 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, t, stage, interactive }
   // 480px at 1280 — wins over SmartHeroBanner Mode A aspect/max-h and
   // the old 520/460 desktop min-heights. Cards/stage keep theirs.
   const deskCap = '@[64rem]:min-h-[440px] @[80rem]:min-h-[480px]';
-  const tall = stage ? 'min-h-[20cqw]' : `min-h-[clamp(72px,30cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(72px,30cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[520px]'}`;
-  const short = stage ? 'min-h-[16cqw]' : `min-h-[clamp(56px,22cqw,320px)] @[22rem]:min-h-[205px] @[40rem]:min-h-[clamp(56px,22cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
+  const tall = stage ? 'min-h-[15cqw]' : `min-h-[clamp(72px,30cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(72px,30cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[520px]'}`;
+  const short = stage ? 'min-h-[13cqw]' : `min-h-[clamp(56px,22cqw,320px)] @[22rem]:min-h-[205px] @[40rem]:min-h-[clamp(56px,22cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
   const textOnly = stage ? 'min-h-[12cqw]' : `min-h-[clamp(48px,16cqw,140px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
-  const countdownH = stage ? 'min-h-[18cqw]' : `min-h-[clamp(64px,26cqw,260px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(64px,26cqw,260px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
+  const countdownH = stage ? 'min-h-[14cqw]' : `min-h-[clamp(64px,26cqw,260px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(64px,26cqw,260px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
   // Full-scale image-led hero via SmartHeroBanner. Mobile geometry is
   // the existing mini-hero height class (its @[64rem] part is inert
   // below a 1024px container); desktop geometry is Mode A/B. The CTA
@@ -2454,7 +2454,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
       const p0 = prods[0];
       return (
         <div
-          className={`grid grid-cols-5 gap-2 overflow-hidden rounded-2xl border @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[900px] ${stage ? '' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}
+          className={`grid grid-cols-5 gap-2 overflow-hidden rounded-2xl border @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[900px] ${stage ? 'h-[13cqw]' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}
           style={{ borderColor: withAlpha(theme.accent, 0.45), backgroundColor: theme.cardBg }}
         >
           <SmartStoreImage
@@ -2540,7 +2540,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
       return (
         <div className={`grid grid-cols-5 ${gap} ${fillGrid}`}>
           <div
-            className={`relative col-span-3 overflow-hidden rounded-2xl ${stage ? 'h-[18cqw]' : fill ? 'min-h-0' : thumbAspect(theme)}`}
+            className={`relative col-span-3 overflow-hidden rounded-2xl ${stage ? 'h-[13cqw]' : fill ? 'min-h-0' : thumbAspect(theme)}`}
           >
             <SmartStoreImage
               src={p0.imageUrl}

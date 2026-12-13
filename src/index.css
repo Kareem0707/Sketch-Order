@@ -1876,7 +1876,11 @@ html.dark .marketplace-liquid-glass {
     clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1),
     translate 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
-[data-fx-root] .fx-pre.fx-in {
+/* Specificity must beat the .fx-pre from-state rules above (attr+attr+
+   class+:not(attr)+:not(attr) = 5 class-level) or fx-in never wins and
+   entrances stay invisible until the engine cleanup strips the classes
+   at 4.5s (Darb demo hero void, 2026-12-13). Repeated .fx-in = 6. */
+[data-fx-root][data-fx] .fx-pre.fx-in.fx-in.fx-in {
   opacity: 1;
   translate: 0 0;
   scale: 1;
@@ -1949,6 +1953,15 @@ html.dark .marketplace-liquid-glass {
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   background-color: color-mix(in srgb, var(--fx-accent) 7%, rgb(255 255 255 / 0.72));
   box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.3);
+}
+/* Studio live preview (desktop): the store navbar sits under the 54px
+   preview back bar — no glass ghosting there. The header bar itself is
+   rendered opaque (StorefrontHeader `opaque` prop); neutralise the
+   glass wrapper tint so scrolled content never shows through. */
+[data-live-preview-desktop] [data-fx-root][data-fx~='sticky-glass-navbar'].fx-scrolled .store-header {
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* --- 7 smooth-category-morph (pill colours/shape ease between states;

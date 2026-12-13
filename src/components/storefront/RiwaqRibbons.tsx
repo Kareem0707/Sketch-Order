@@ -305,7 +305,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
           {p.rating ? ` · ★ ${p.rating.toFixed(1)}` : ''}
         </p>
         <div className="mt-2 flex items-center justify-between gap-1">
-          <span className="text-sm font-black" style={{ color: BRONZE }}>{formatPrice(p.price)}</span>
+          <span className="min-w-0 truncate text-sm font-black whitespace-nowrap" style={{ color: BRONZE }}>{formatPrice(p.price)}</span>
           {inCart ? (
             <span className="flex items-center gap-1">
               <button
@@ -711,8 +711,8 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                       {p.category}
                       {p.rating ? ` · ★ ${p.rating.toFixed(1)}` : ''}
                     </p>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-sm font-black" style={{ color: BRONZE }}>{formatPrice(p.price)}</span>
+                    <div className="mt-2 flex items-center justify-between gap-1">
+                      <span className="min-w-0 truncate text-sm font-black whitespace-nowrap" style={{ color: BRONZE }}>{formatPrice(p.price)}</span>
                       {inCart ? (
                         <span className="flex items-center gap-1">
                           <button

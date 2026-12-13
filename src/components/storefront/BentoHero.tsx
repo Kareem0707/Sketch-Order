@@ -83,7 +83,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
   };
 
   return (
-    <section className="@container mx-auto w-full max-w-[1280px] space-y-4 px-4 pt-6 sm:px-6 lg:px-10">
+    <section className="@container mx-auto w-full max-w-[1280px] space-y-4 px-[clamp(16px,3.125cqw,40px)] pt-6">
       <div className="grid grid-cols-1 gap-4 @[40rem]:grid-cols-5">
         {/* Media tile: hero product + demo button + deal badge. */}
         <div className="relative min-h-[280px] overflow-hidden rounded-3xl border border-slate-200 bg-white @sm:min-h-[360px] @[40rem]:col-span-3">
@@ -149,7 +149,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             <button
               type="button"
               onClick={() => onOpenProduct(product)}
-              className="h-11 flex-1 rounded-xl px-5 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95 @[40rem]:flex-none"
+              className="h-11 min-w-0 flex-1 rounded-xl px-4 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95 @[40rem]:flex-none @[40rem]:px-5"
               style={{ backgroundColor: accent, color: onAccText }}
             >
               اطلب الآن — الدفع عند الاستلام

@@ -60,7 +60,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
 
   return (
-    <section className="@container mx-auto w-full max-w-[1280px] px-4 pt-4 sm:px-6 lg:px-10">
+    <section className="@container mx-auto w-full max-w-[1280px] px-[clamp(16px,3.125cqw,40px)] pt-4">
       <div
         className="rounded-3xl overflow-hidden border border-black/10"
         style={{ backgroundColor: '#EEF1F6' }}
@@ -163,21 +163,21 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <span className="flex items-baseline gap-2 whitespace-nowrap">
-                <span className="text-2xl font-black whitespace-nowrap" style={{ color: accent }}>
-                  {fmt(product.price)}
-                </span>
+            <div className="flex w-full min-w-0 items-center gap-3 pt-2">
+              <span className="flex shrink-0 flex-col items-start leading-none">
                 {product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-sm font-bold whitespace-nowrap opacity-50 line-through">
+                  <span className="text-xs font-bold whitespace-nowrap opacity-50 line-through">
                     {fmt(product.originalPrice)}
                   </span>
                 )}
+                <span className="text-2xl font-black whitespace-nowrap" style={{ color: accent }}>
+                  {fmt(product.price)}
+                </span>
               </span>
               <button
                 type="button"
                 onClick={() => onAddToCart(product, size, colorLabel, 1)}
-                className="h-11 flex-1 rounded-xl px-5 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95"
+                className="h-11 min-w-0 flex-1 rounded-xl px-4 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95"
                 style={{ backgroundColor: '#FF2E3B', color: '#FFFFFF' }}
               >
                 اطلب الآن ←

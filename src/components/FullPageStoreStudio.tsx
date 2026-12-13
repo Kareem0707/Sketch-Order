@@ -1354,6 +1354,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  <StorefrontHeader
  preset={headerPresetForAxis(axes.header === 'transparent' && axes.hero === 'none' ? 'minimal' : axes.header)}
  mode="viewport"
+ opaque
  className="sticky top-0 z-40 store-header"
  storeName={config.storeName}
  tagline={config.tagline}

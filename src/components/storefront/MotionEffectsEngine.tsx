@@ -338,6 +338,19 @@ export function useMotionEffects(
         if (io) io.observe(el);
         else el.classList.add('fx-in');
       }
+      // In-view at arm time (hero on load, esp. inside the demo phone
+      // frame / preview scroll container): release next frame so the
+      // entrance still animates but content never sits invisible
+      // waiting on the IO rootMargin/threshold or the safety timer.
+      requestAnimationFrame(() => {
+        for (const el of targets) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) {
+            el.classList.add('fx-in');
+            io?.unobserve(el);
+          }
+        }
+      });
       // Safety net: nothing may stay hidden (mirrors reveal.ts), then the
       // entrance classes come off entirely so the stagger transition-delay
       // can never leak into hover transitions (card lift / press).

@@ -40,6 +40,16 @@ export function useRevealOnScroll(
       { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
     );
     root.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    // Already in view at mount (hero on load): reveal immediately —
+    // never leave above-the-fold content invisible waiting on the
+    // observer threshold/rootMargin or the safety timer.
+    root.querySelectorAll('.reveal').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) {
+        el.classList.add('is-visible');
+        io.unobserve(el);
+      }
+    });
     const safetyTimer = window.setTimeout(revealAll, 1200);
     return () => {
       io.disconnect();
