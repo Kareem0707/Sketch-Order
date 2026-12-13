@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ClientOrderRequest, TenantStoreAccount } from '../../types';
 import type { AdminOrder } from '../../lib/admin/adminTypes';
+import { formatNum } from '../../utils/format-numbers';
 import {
   BACKUP_DOMAIN_LABELS_AR,
   BACKUP_TRIGGER_LABELS_AR,
@@ -73,8 +74,8 @@ function downloadSnapshot(snapshot: AdminBackupSnapshot): void {
 function fmtSize(sizeBytes: number | null): string {
   if (sizeBytes === null) return '—';
   const kb = sizeBytes / 1024;
-  if (kb < 1024) return `${kb.toLocaleString('ar-EG', { maximumFractionDigits: 1 })} KB`;
-  return `${(kb / 1024).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} MB`;
+  if (kb < 1024) return `${formatNum(kb, { maximumFractionDigits: 1 })} KB`;
+  return `${formatNum(kb / 1024, { maximumFractionDigits: 2 })} MB`;
 }
 
 const CountsLine: React.FC<{ counts: BackupCounts | null }> = ({ counts }) => {
@@ -262,7 +263,7 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
           <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
             نسخة واحدة فيها الطلبات والعملاء والمتاجر وباقات الأسعار وأكواد الخصم وتعديلات
             القوالب والإعدادات. بتتحفظ في السحابة (admin_backups) وبينزل ملف JSON على جهازك
-            في نفس اللحظة. قبل أي مزامنة سحابية بتتعمل نسخة تلقائية (مرة كل ٦ ساعات بالكتير)،
+            في نفس اللحظة. قبل أي مزامنة سحابية بتتعمل نسخة تلقائية (مرة كل 6 ساعات بالكتير)،
             وقبل أي استعادة بتتعمل نسخة من الحالة الحالية.
           </p>
         </div>

@@ -1,52 +1,50 @@
-// Sketch Order — M3 admin password change (2026-12-13).
+// Sketch Order — M4 admin password change (2026-12-13).
 //   POST /api/admin/change-password { newPassword, confirmPassword }
-//        -> 200 { ok, method:'supabase_auth'|'scrypt_fallback',
-//                 degraded, targetEmail, hashStored, auditLogged,
-//                 messageAr, warnings }
-//        -> 400 validation (Arabic) / 401 no session / 403 non-admin
-//           or cross-origin / 405 / 429 / 502 both paths failed.
+//        -> 200 { ok, method:'cloud_credentials', degraded,
+//                 targetEmail, hashStored, authSynced, authAction,
+//                 auditLogged, messageAr, warnings }
+//        -> 400 validation (Arabic) / 401 no credential / 403
+//           non-admin or cross-origin / 405 / 429 / 500 exact
+//           (stage/code/message/details/hint) when the cloud write
+//           or its readback fails — mandatory, never fake success.
 //
-// Primary path: Supabase Auth admin API with the service-role key —
-// listUsers, match karimo07zsc@gmail.com (the platform owner account
-// whose password the panel manages), updateUserById. Fallback /
-// companion record: a scrypt hash in admin_settings key
-// 'admin_password_hash' (see api/_lib/admin-password.ts), written on
-// every change — as the ONLY record when the Auth admin API cannot
-// run (no service key, user not found, Auth API error), in which
-// case the response is degraded:true and messageAr says plainly
-// that the Supabase login password itself did NOT change.
-// Every landed change writes an admin_audit_logs row
-// (PASSWORD_CHANGED; metadata carries method only — never the
-// password or its hash). Cache-Control: no-store on everything.
-
+// CLOUD SINGLE SOURCE: the new password is written to
+// admin_settings.admin_credentials { email: kelshafie8743@gmail.com,
+// password_hash: '<saltHex>:<scryptHex>', updated_at } with upsert
+// + READBACK verification. Only after that lands is the Supabase
+// Auth user for the same email updated (or created) so the panel
+// session uses the same password; Auth sync failure is degraded
+// (login still follows the cloud hash). Audit: PASSWORD_CHANGED
+// (metadata carries method/target only — never password or hash).
+// Caller must be THE platform admin (HMAC login token or Supabase
+// JWT for kelshafie8743@gmail.com — M3 lock).
+// Cache-Control: no-store on everything.
+import { PLATFORM_ADMIN_EMAIL } from '../../config/admin-auth.ts';
 import {
-  fetchWithTimeout,
+  dbErrorBody,
+  envNotConfiguredBody,
   isSameOrigin,
   parseBody,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
-  type SupabaseConfig,
 } from '../_lib/server.ts';
 import {
   adminAuthFailure,
   logAdminAudit,
-  upsertAdminSettings,
   verifyAdminDefensive,
 } from '../_lib/admin-guard.ts';
 import {
-  ADMIN_PASSWORD_HASH_KEY,
   ADMIN_PASSWORD_MAX_BYTES,
   ADMIN_PASSWORD_MIN_LENGTH,
-  hashAdminPassword,
 } from '../_lib/admin-password.ts';
+import {
+  syncSupabaseAuthAdminUser,
+  writeAdminCredentials,
+} from '../_lib/admin-credentials.ts';
 
-/** The account whose password this endpoint manages. */
-const TARGET_EMAIL = 'karimo07zsc@gmail.com';
-
-// Best-effort in-memory throttle (serverless instances are
-// ephemeral, so this only slows bursts on a warm instance — the
-// real gate is the verified admin session).
+// Best-effort in-memory throttle (warm-instance burst brake; the
+// real gate is the verified admin credential).
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const attempts = new Map<string, number[]>();
@@ -58,78 +56,6 @@ function rateLimited(actorEmail: string): boolean {
   attempts.set(actorEmail, recent);
   return recent.length > RATE_LIMIT_MAX;
 }
-
-interface AuthUpdateResult {
-  ok: boolean;
-  status: number;
-  reason: 'updated' | 'no_service_role' | 'user_not_found' | 'list_failed' | 'update_failed';
-}
-
-async function updateSupabaseAuthPassword(
-  cfg: SupabaseConfig | null,
-  newPassword: string,
-): Promise<AuthUpdateResult> {
-  if (!cfg) return { ok: false, status: 0, reason: 'no_service_role' };
-  const headers = {
-    apikey: cfg.serviceKey,
-    Authorization: `Bearer ${cfg.serviceKey}`,
-    'Content-Type': 'application/json',
-  };
-  // listUsers (paginated) -> match the owner email exactly.
-  let userId = '';
-  for (let page = 1; page <= 10 && !userId; page += 1) {
-    let res: Response;
-    try {
-      res = await fetchWithTimeout(
-        `${cfg.url}/auth/v1/admin/users?page=${page}&per_page=200`,
-        { headers },
-        8000,
-      );
-    } catch {
-      return { ok: false, status: 0, reason: 'list_failed' };
-    }
-    if (!res.ok) return { ok: false, status: res.status, reason: 'list_failed' };
-    const data = (await res.json().catch(() => null)) as {
-      users?: { id?: unknown; email?: unknown }[];
-    } | null;
-    const users = Array.isArray(data?.users) ? data.users : [];
-    for (const user of users) {
-      if (
-        typeof user.email === 'string' &&
-        user.email.toLowerCase() === TARGET_EMAIL &&
-        typeof user.id === 'string'
-      ) {
-        userId = user.id;
-        break;
-      }
-    }
-    if (users.length < 200) break;
-  }
-  if (!userId) return { ok: false, status: 404, reason: 'user_not_found' };
-
-  // updateUserById
-  try {
-    const res = await fetchWithTimeout(
-      `${cfg.url}/auth/v1/admin/users/${encodeURIComponent(userId)}`,
-      { method: 'PUT', headers, body: JSON.stringify({ password: newPassword }) },
-      8000,
-    );
-    return res.ok
-      ? { ok: true, status: res.status, reason: 'updated' }
-      : { ok: false, status: res.status, reason: 'update_failed' };
-  } catch {
-    return { ok: false, status: 0, reason: 'update_failed' };
-  }
-}
-
-const FALLBACK_REASON_AR: Record<AuthUpdateResult['reason'], string> = {
-  updated: '',
-  no_service_role:
-    'مفتاح SUPABASE_SERVICE_ROLE_KEY مش موجود في إعدادات Vercel، فالسيرفر ما يقدرش يغيّر كلمة سر Supabase مباشرة.',
-  user_not_found: `حساب ${TARGET_EMAIL} مش موجود في Supabase Auth.`,
-  list_failed: 'الاتصال بواجهة Supabase Auth الإدارية فشل أثناء البحث عن الحساب.',
-  update_failed: 'Supabase Auth رفض تحديث كلمة السر.',
-};
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
@@ -163,7 +89,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(400).json({
       ok: false,
       errorCode: 'password_too_short',
-      messageAr: 'كلمة السر الجديدة لازم تكون ٨ حروف على الأقل.',
+      messageAr: 'كلمة السر الجديدة لازم تكون 8 حروف على الأقل.',
     });
     return;
   }
@@ -171,11 +97,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(400).json({
       ok: false,
       errorCode: 'password_too_long',
-      messageAr: 'كلمة السر طويلة زيادة — الحد الأقصى ٧٢ بايت (Supabase بيقصّ اللي بعد كده).',
+      messageAr: 'كلمة السر طويلة زيادة — الحد الأقصى 72 بايت (Supabase بيقصّ اللي بعد كده).',
     });
     return;
   }
-  if (confirmPassword !== null && confirmPassword !== newPassword) {
+  if (confirmPassword === null || confirmPassword !== newPassword) {
     res.status(400).json({
       ok: false,
       errorCode: 'password_mismatch',
@@ -201,63 +127,80 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     const cfg = supabaseServiceConfig();
-    const auth = await updateSupabaseAuthPassword(cfg, newPassword);
-
-    // Companion/fallback scrypt hash — always attempted so the
-    // admin_settings record never lags the real password.
-    const hashWrite = await upsertAdminSettings(req, [
-      { key: ADMIN_PASSWORD_HASH_KEY, value: hashAdminPassword(newPassword) },
-    ]);
-
-    if (!auth.ok && !hashWrite.ok) {
-      res.status(502).json({
-        ok: false,
-        errorCode: 'password_change_failed',
-        authStatus: auth.status,
-        authReason: auth.reason,
-        messageAr: `تغيير كلمة السر فشل بالكامل — ${FALLBACK_REASON_AR[auth.reason]} وحفظ الهاش الاحتياطي في admin_settings فشل كمان. كلمة السر الحالية زي ما هي.`,
-      });
+    if (!cfg) {
+      // The cloud record is the single source — without the service
+      // key there is nowhere honest to write it. Exact 500.
+      res.status(500).json(envNotConfiguredBody({ stage: 'env' }));
       return;
     }
 
-    const degraded = !auth.ok;
-    const warnings: string[] = [];
-    if (auth.ok && !hashWrite.ok) {
-      warnings.push('كلمة سر Supabase اتغيّرت، بس حفظ الهاش الاحتياطي (admin_password_hash) فشل.');
+    // 1) Cloud credentials: upsert + mandatory readback.
+    const written = await writeAdminCredentials(cfg, newPassword);
+    if (!written.ok) {
+      res.status(500).json(
+        dbErrorBody(written.error, {
+          stage: written.stage,
+          errorCode: 'password_change_failed',
+        }),
+      );
+      return;
     }
+
+    // 2) Supabase Auth user (same email): update or create.
+    const authSync = await syncSupabaseAuthAdminUser(cfg, newPassword);
+    const degraded = !authSync.ok;
+    const warnings: string[] = [];
+    if (degraded) {
+      warnings.push(
+        `كلمة السر اتحفظت في السحابة (admin_credentials) وهي دي اللي تسجيل الدخول بيتحقق منها، بس مزامنة حساب Supabase Auth فشلت (${authSync.reason}${authSync.status ? ` HTTP ${authSync.status}` : ''}) — غيّرها تاني بعد إصلاح السبب عشان جلسة اللوحة تبقى بنفس كلمة السر.`,
+      );
+    }
+
+    // 3) Audit (never carries password/hash).
     const auditLogged = await logAdminAudit(
       req,
       adminEmail,
       'PASSWORD_CHANGED',
       'settings',
-      'admin_password',
+      'admin_credentials',
       degraded
-        ? 'تغيير كلمة سر الأدمن (هاش احتياطي بس — Supabase ما اتغيّرش)'
+        ? 'تغيير كلمة سر الأدمن في السحابة (مزامنة Supabase Auth فشلت)'
         : 'تغيير كلمة سر حساب الأدمن',
       {
-        method: degraded ? 'scrypt_fallback' : 'supabase_auth',
-        targetEmail: TARGET_EMAIL,
-        hashStored: hashWrite.ok,
-        ...(degraded ? { authReason: auth.reason, authStatus: auth.status } : {}),
+        method: 'cloud_credentials',
+        targetEmail: PLATFORM_ADMIN_EMAIL,
+        hashStored: true,
+        authSynced: authSync.ok,
+        authAction: authSync.action,
+        ...(degraded ? { authReason: authSync.reason, authStatus: authSync.status } : {}),
       },
     );
+    if (!auditLogged) {
+      warnings.push('كلمة السر اتغيّرت، بس تسجيل العملية في سجل التدقيق (admin_audit_logs) فشل.');
+    }
 
     res.status(200).json({
       ok: true,
-      method: degraded ? 'scrypt_fallback' : 'supabase_auth',
+      method: 'cloud_credentials',
       degraded,
-      targetEmail: TARGET_EMAIL,
-      hashStored: hashWrite.ok,
+      targetEmail: PLATFORM_ADMIN_EMAIL,
+      hashStored: true,
+      authSynced: authSync.ok,
+      authAction: authSync.action,
       auditLogged,
       warnings,
       messageAr: degraded
-        ? `اتحفظت كلمة السر الجديدة كهاش احتياطي في admin_settings، لكن كلمة سر دخول Supabase نفسها ما اتغيّرتش — ${FALLBACK_REASON_AR[auth.reason]} صلّح السبب وغيّرها تاني عشان تسجيل الدخول يبقى بالجديدة.`
+        ? 'اتغيّرت كلمة سر الأدمن في السحابة — استخدم الجديدة في تسجيل الدخول الجاي. (مزامنة Supabase Auth لسه محتاجة إصلاح، شوف التحذير.)'
         : 'اتغيّرت كلمة سر حساب الأدمن — استخدم الجديدة في تسجيل الدخول الجاي.',
     });
   } catch {
-    res.status(502).json({
+    res.status(500).json({
       ok: false,
-      errorCode: 'server_error',
+      stage: 'admin_change_password',
+      code: 'server_error',
+      message: 'Unexpected failure during admin password change',
+      details: '',
+      hint: '',
       messageAr: 'حصلت مشكلة على السيرفر أثناء تغيير كلمة السر — حاول تاني.',
     });
   }

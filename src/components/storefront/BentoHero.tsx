@@ -19,6 +19,7 @@
 import React, { useState } from 'react';
 import { Plug, Snowflake, Plane, Play, Star, Truck, ShieldCheck, BadgeCheck } from 'lucide-react';
 import type { CustomProduct } from '../../types';
+import { formatNum } from '../../utils/format-numbers';
 import { DemoVideoModal } from './DemoVideoModal';
 
 interface BentoHeroProps {
@@ -131,9 +132,9 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
           <p className="line-clamp-2 text-xs leading-relaxed font-bold text-slate-600 @sm:text-sm">
             شاحن تيكو المغناطيسي 3 في 1 القابل للطي بقوة 25W وشحن سريع آمن
           </p>
-          <p className="text-xs font-black text-slate-500">
+          <p className="text-xs font-black text-slate-500 tabular-nums">
             <span className="text-amber-500">★</span> 4.9 (
-            {product.reviewsCount ? `${product.reviewsCount.toLocaleString('ar-EG')} تقييم موثّق` : 'تقييم موثّق'})
+            {product.reviewsCount ? `${formatNum(product.reviewsCount)} تقييم موثّق` : 'تقييم موثّق'})
           </p>
           <p className="flex items-baseline gap-2">
             <span className="text-2xl font-black whitespace-nowrap" style={{ color: accent }}>

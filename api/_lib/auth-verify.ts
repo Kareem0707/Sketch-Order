@@ -1,40 +1,46 @@
-// Sketch Order — admin request verification (M1 cloud-sync overhaul,
-// 2026-12-13).
+// Sketch Order — admin request verification (M3+M4, 2026-12-13).
 //
-// verifyAdminRequest(req) accepts exactly two proofs, fail-closed:
+// SINGLE-ADMIN LOCK: the only platform admin is
+// kelshafie8743@gmail.com (config/admin-auth.ts). Every other
+// authenticated email — karimo07zsc@gmail.com included — is
+// 'not_admin' here and gets 403 from /api/admin/*.
 //
-//   1. Supabase JWT — `Authorization: Bearer <access_token>` whose
-//      verified user email is a platform admin (ADMIN_EMAILS, the
-//      same two emails every RLS policy checks). The token is
-//      verified against Supabase Auth (auth.getUser), never decoded
-//      and trusted locally.
+// verifyAdminRequest(req) accepts exactly three proofs, fail-closed:
 //
-//   2. x-admin-session — a shared-secret header for server-to-server
-//      / tooling calls that have no browser session. It is honoured
-//      ONLY when ADMIN_SESSION_SECRET (or ADMIN_API_SECRET) is set in
-//      the server env and the header matches it (constant-time
-//      compare). With no secret configured the header grants
-//      NOTHING — sending `x-admin-session: anything` is not a login.
-//      An optional `x-admin-email` header names which admin is
-//      acting; it is accepted only if it is in ADMIN_EMAILS,
-//      otherwise the result email is null (via still reports
-//      'x-admin-session').
+//   1. HMAC session token — minted by POST /api/admin/login after
+//      the cloud-credential check (api/_lib/admin-session.ts).
+//      Sent as `x-admin-session: v1.…` or `Authorization: Bearer v1.…`.
+//      Signature + expiry + admin email are all verified.
 //
-// This complements server.ts verifyAdmin() (JWT-only, returns the
-// email or null) — existing endpoints keep using that; new endpoints
-// that also accept the session secret use this and branch on `via`.
-import { ADMIN_EMAILS, env, header, type ApiRequest } from './server.ts';
+//   2. Supabase JWT — `Authorization: Bearer <access_token>` whose
+//      verified user email IS the platform admin. Verified against
+//      Supabase Auth (auth.getUser), never decoded and trusted.
+//
+//   3. x-admin-session shared secret — server-to-server tooling.
+//      Honoured ONLY when ADMIN_SESSION_SECRET (or ADMIN_API_SECRET)
+//      is set and the header matches it (constant-time). With no
+//      secret configured the header grants NOTHING. The actor is
+//      always the platform admin; an x-admin-email naming anyone
+//      else is ignored (never widens access).
+import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth.ts';
+import { env, header, type ApiRequest } from './server.ts';
+import {
+  isAdminSessionTokenShape,
+  verifyAdminSessionToken,
+} from './admin-session.ts';
 import {
   createSupabaseAdminClient,
   createSupabaseAnonClient,
 } from './supabase-admin.ts';
 
-export { ADMIN_EMAILS };
+export { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail };
+/** Compat: the admin list now has exactly one member. */
+export const ADMIN_EMAILS = [PLATFORM_ADMIN_EMAIL];
 
-export type AdminAuthVia = 'supabase-jwt' | 'x-admin-session';
+export type AdminAuthVia = 'admin-session-token' | 'supabase-jwt' | 'x-admin-session';
 
 export type VerifyAdminResult =
-  | { ok: true; email: string | null; via: AdminAuthVia }
+  | { ok: true; email: string; via: AdminAuthVia }
   | {
       ok: false;
       email: null;
@@ -44,16 +50,16 @@ export type VerifyAdminResult =
         | 'no_credentials'
         | 'invalid_jwt'
         | 'not_admin'
+        | 'invalid_admin_session_token'
         | 'admin_session_not_configured'
         | 'invalid_admin_session'
         | 'supabase_not_configured';
     };
 
-export const isAdminEmail = (email: string | null | undefined): boolean =>
-  Boolean(email) && ADMIN_EMAILS.includes((email as string).trim().toLowerCase());
+export const isAdminEmail = isPlatformAdminEmail;
 
 /** Constant-time string compare (lengths leak, contents do not). */
-function timingSafeEqual(a: string, b: string): boolean {
+function timingSafeEqualStr(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i += 1) {
@@ -80,10 +86,10 @@ async function verifySupabaseJwt(token: string): Promise<VerifyAdminResult> {
     if (error || !email) {
       return { ok: false, email: null, via: null, reason: 'invalid_jwt' };
     }
-    if (!isAdminEmail(email)) {
+    if (!isPlatformAdminEmail(email)) {
       return { ok: false, email: null, via: null, reason: 'not_admin' };
     }
-    return { ok: true, email, via: 'supabase-jwt' };
+    return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'supabase-jwt' };
   } catch {
     return { ok: false, email: null, via: null, reason: 'invalid_jwt' };
   }
@@ -95,28 +101,36 @@ async function verifySupabaseJwt(token: string): Promise<VerifyAdminResult> {
  * Never throws; every failure is `{ ok: false, reason }`.
  */
 export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminResult> {
-  // 1) Supabase JWT (browser admin session).
   const auth = header(req, 'authorization').trim();
-  if (auth.toLowerCase().startsWith('bearer ') && auth.length > 20) {
-    return verifySupabaseJwt(auth.slice(7).trim());
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  const sessionHeader = header(req, 'x-admin-session').trim();
+
+  // 1) HMAC session token (login-minted), either header.
+  for (const candidate of [sessionHeader, bearer]) {
+    if (candidate && isAdminSessionTokenShape(candidate)) {
+      const claims = verifyAdminSessionToken(candidate);
+      if (!claims) {
+        return { ok: false, email: null, via: null, reason: 'invalid_admin_session_token' };
+      }
+      return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'admin-session-token' };
+    }
   }
 
-  // 2) x-admin-session shared secret (tooling / server-to-server).
-  const session = header(req, 'x-admin-session').trim();
-  if (session) {
+  // 2) Supabase JWT (browser admin session).
+  if (bearer.length > 20) {
+    return verifySupabaseJwt(bearer);
+  }
+
+  // 3) x-admin-session shared secret (tooling / server-to-server).
+  if (sessionHeader) {
     const secret = adminSessionSecret();
     if (!secret) {
       return { ok: false, email: null, via: null, reason: 'admin_session_not_configured' };
     }
-    if (!timingSafeEqual(session, secret)) {
+    if (!timingSafeEqualStr(sessionHeader, secret)) {
       return { ok: false, email: null, via: null, reason: 'invalid_admin_session' };
     }
-    const claimed = header(req, 'x-admin-email').trim().toLowerCase();
-    return {
-      ok: true,
-      email: isAdminEmail(claimed) ? claimed : null,
-      via: 'x-admin-session',
-    };
+    return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'x-admin-session' };
   }
 
   return { ok: false, email: null, via: null, reason: 'no_credentials' };

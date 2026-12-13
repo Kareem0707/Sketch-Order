@@ -49,6 +49,7 @@ export const USER_SCOPED_LOCAL_KEYS = [
   // back into an authenticated list — see userSync.ts).
   'sketch_user_stores_cache',
   'sketch_user_orders_cache',
+  'sketch_user_purchased_templates_cache',
   'sketch_user_state_cache',
   // Identity.
   ...USER_IDENTITY_LOCAL_KEYS,

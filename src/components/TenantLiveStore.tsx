@@ -40,6 +40,7 @@ import { effectiveSectionOrder, effectiveSizeGuide, isSectionOn } from '../types
 import { playClick, playCashSound, playButtonPop, setSoundEnabled } from '../utils/soundEffects';
 import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
+import { formatDateArLatin, formatNum } from '../utils/format-numbers';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import {
   MotionEffectsOverlays,
@@ -748,7 +749,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const newOrder: TenantCustomerOrder = {
  id: orderId,
  tenantSubdomain: subdomain,
- createdAt: new Date().toLocaleString('ar-EG'),
+ createdAt: formatDateArLatin(new Date()),
  customerName,
  customerPhone,
  customerGovernorate: customerGov,
@@ -799,7 +800,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const newOrder: TenantCustomerOrder = {
  id: orderId,
  tenantSubdomain: subdomain,
- createdAt: new Date().toLocaleString('ar-EG'),
+ createdAt: formatDateArLatin(new Date()),
  customerName: fields.name,
  customerPhone: fields.phone,
  customerGovernorate: fields.governorate,
@@ -1160,7 +1161,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  currency: storeConfig.currency,
  accent: paradigmAccent,
  onAccText: liveOnAcc,
- formatPrice: (n: number) => `${n.toLocaleString('en-US')} ${storeConfig.currency}`,
+ formatPrice: (n: number) => `${formatNum(n)} ${storeConfig.currency}`,
  layout: (isDesktopLayout ? 'desktop' : 'mobile') as 'desktop' | 'mobile',
  cart,
  onAddToCart: (p: CustomProduct, size?: string, color?: string) => handleAddToCart(p, size ?? '', color ?? '', 1),

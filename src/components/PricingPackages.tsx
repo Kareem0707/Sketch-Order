@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap, Check } from 'lucide-react';
 import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
+import { formatNum } from '../utils/format-numbers';
 import { useLanguage, type TFunction } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
 import {
@@ -23,7 +24,7 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  name: t('pricing.plan.standard.name'),
  nameEn: 'Economy Store',
  price: 1250,
- priceDisplay: t('common.currency', { amount: (1250).toLocaleString('en-US') }),
+ priceDisplay: t('common.currency', { amount: formatNum(1250) }),
  description: t('pricing.plan.standard.description'),
  features: [
  t('pricing.plan.standard.feature.1'),
@@ -41,7 +42,7 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  name: t('pricing.plan.pro.name'),
  nameEn: 'Growth & Analytics Pro',
  price: 2400,
- priceDisplay: t('common.currency', { amount: (2400).toLocaleString('en-US') }),
+ priceDisplay: t('common.currency', { amount: formatNum(2400) }),
  isPopular: true,
  badge: t('pricing.plan.pro.badge'),
  description: t('pricing.plan.pro.description'),
@@ -148,14 +149,14 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
  {typeof plan.price === 'number' ? (
  <>
- <span className={`text-4xl font-black font-mono tracking-tight ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
- {plan.price.toLocaleString()}
+ <span className={`text-4xl font-black font-mono tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
+ {formatNum(plan.price)}
  </span>
  <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
  </span>
  {plan.showDiscountBadge && plan.compareAtPrice ? (
- <span className="text-base font-black font-mono text-[#0F0F0F]/45 dark:text-slate-500 line-through decoration-2">
- {plan.compareAtPrice.toLocaleString()}
+ <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/45 dark:text-slate-500 line-through decoration-2">
+ {formatNum(plan.compareAtPrice)}
  </span>
  ) : null}
  </>
@@ -168,12 +169,12 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  </div>
  {plan.showDiscountBadge && plan.discountPct ? (
  <div className="mt-2 flex flex-wrap items-center gap-1.5">
- <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black border border-[#0F0F0F] dark:border-[#333333]">
- {t('pricing.savePct', { pct: plan.discountPct.toLocaleString('en-US') })}
+ <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-[#333333]">
+ {t('pricing.savePct', { pct: formatNum(plan.discountPct) })}
  </span>
  {plan.saveAmountEgp ? (
- <span className="px-2.5 py-1 rounded-full bg-orange-50 dark:bg-[#262626] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black border border-orange-200 dark:border-[#333333]">
- {t('pricing.saveAmount', { amount: plan.saveAmountEgp.toLocaleString('en-US') })}
+ <span className="px-2.5 py-1 rounded-full tabular-nums bg-orange-50 dark:bg-[#262626] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black border border-orange-200 dark:border-[#333333]">
+ {t('pricing.saveAmount', { amount: formatNum(plan.saveAmountEgp) })}
  </span>
  ) : null}
  </div>

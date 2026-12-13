@@ -3,7 +3,12 @@
 //        { email_notifications: { notificationEmail, autoNotify } }
 //        (flat { notificationEmail|email, autoNotify } also accepted)
 //        -> 200 { ok, settings:{ notificationEmail, autoNotify },
-//                 persistedVia, auditLogged, messageAr }
+//                 senderPath, persistedVia, auditLogged, messageAr }
+// Sender path (Kareem 23:03): PRIMARY EmailJS from
+// sketchorder.eg@gmail.com (from_name 'Sketch Order', reply_to
+// customer) to notificationEmail; SECONDARY Resend copy to
+// karimo07zsc@gmail.com ONLY until a domain is verified, receipt
+// CID attached. This endpoint only saves the recipient/auto flag.
 //        -> 400 validation (Arabic) / 401 / 403 / 405 / 502 write
 //           failed (exact PostgREST code surfaced, never fake-saved).
 //
@@ -31,6 +36,7 @@ import {
   upsertAdminSettings,
   verifyAdminDefensive,
 } from '../_lib/admin-guard.ts';
+import { senderPath } from '../_lib/email.ts';
 
 export const EMAIL_NOTIFICATIONS_KEY = 'email_notifications';
 
@@ -128,9 +134,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(200).json({
       ok: true,
       settings: { notificationEmail, autoNotify },
+      senderPath: senderPath(notificationEmail),
       persistedVia: write.via,
       auditLogged,
-      messageAr: 'اتحفظت إعدادات إشعارات الإيميل في السحابة.',
+      messageAr:
+        'اتحفظت إعدادات إشعارات الإيميل في السحابة. مسار الإرسال: EmailJS أساسي من sketchorder.eg@gmail.com، ونسخة Resend ثانوية على karimo07zsc@gmail.com لحد ما يتوثق دومين.',
     });
   } catch {
     res.status(502).json({

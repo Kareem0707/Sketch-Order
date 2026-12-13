@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { formatDateArLatin } from '../../utils/format-numbers';
 import {
   NASAQ_CONFIG,
   nasaqBundleTotal,
@@ -235,7 +236,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
 
   const todayAr = useMemo(
     () =>
-      new Date().toLocaleDateString('ar-EG', {
+      formatDateArLatin(new Date(), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -457,7 +458,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
       <header className="sticky top-0 z-30 w-full border-b" style={{ backgroundColor: 'rgba(247,243,235,0.96)', borderColor: 'rgba(28,26,23,0.25)' }}>
         <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold" style={{ color: '#6B645A' }}>
-            <span>{todayAr}</span>
+            <span className="tabular-nums">{todayAr}</span>
             <span className="hidden sm:inline">{NASAQ_CONFIG.issueLabel}</span>
             <span>القاهرة · شتاء 2026</span>
           </div>

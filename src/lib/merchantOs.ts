@@ -21,6 +21,7 @@ import type {
   MerchantStoreSettings,
   TenantCustomerOrder,
 } from '../types';
+import { formatCurrencyEGP, formatNum, toLatinDigits } from '../utils/format-numbers';
 
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -296,7 +297,7 @@ export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCust
 }
 
 /** Orders per hour of day (0–23), cancelled excluded. createdAt may be
- *  an ISO string or the legacy ar-EG locale string — unparseable rows
+ *  an ISO string or the legacy Arabic locale string — unparseable rows
  *  are skipped, never guessed. */
 export function peakHours(orders: TenantCustomerOrder[]): Array<{ hour: number; orders: number }> {
   const counts = new Array<number>(24).fill(0);
@@ -374,7 +375,7 @@ export function whatsappTemplateAr(
   order: TenantCustomerOrder,
   storeName: string,
 ): string {
-  const total = order.totalAmount.toLocaleString('ar-EG');
+  const total = formatNum(order.totalAmount);
   switch (kind) {
     case 'confirmed':
       return `أهلاً ${order.customerName} 👋 تم تأكيد طلبك #${order.id} من ${storeName} بمبلغ ${total} ج.م، وجاري تجهيزه للشحن إلى ${order.customerGovernorate}. شكراً لثقتك!`;
@@ -400,7 +401,7 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
   const rows = order.items
     .map(
       (i) =>
-        `<tr><td>${esc(i.name)}${i.selectedSize ? ` (${esc(i.selectedSize)})` : ''}${i.selectedColor ? ` — ${esc(i.selectedColor)}` : ''}</td><td>${i.quantity}</td><td>${i.price.toLocaleString('ar-EG')}</td><td>${(i.price * i.quantity).toLocaleString('ar-EG')}</td></tr>`,
+        `<tr><td>${esc(i.name)}${i.selectedSize ? ` (${esc(i.selectedSize)})` : ''}${i.selectedColor ? ` — ${esc(i.selectedColor)}` : ''}</td><td>${i.quantity}</td><td>${formatNum(i.price)}</td><td>${formatNum(i.price * i.quantity)}</td></tr>`,
     )
     .join('');
   const pay =
@@ -409,7 +410,7 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
       : order.paymentMethod === 'instapay'
         ? 'إنستاباي'
         : 'فودافون كاش';
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(order.createdAt)}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${order.shippingFee.toLocaleString('ar-EG')} ج.م</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${order.discountAmount.toLocaleString('ar-EG')} ج.م</p>` : ''}<p class="total">الإجمالي: ${order.totalAmount.toLocaleString('ar-EG')} ج.م (${pay})</p><script>window.print()</script></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${formatCurrencyEGP(order.shippingFee)}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${formatCurrencyEGP(order.discountAmount)}</p>` : ''}<p class="total">الإجمالي: ${formatCurrencyEGP(order.totalAmount)} (${pay})</p><script>window.print()</script></body></html>`;
 }
 
 /** Orders CSV (UTF-8 BOM so Excel reads Arabic). */
@@ -418,7 +419,7 @@ export function ordersToCsv(orders: TenantCustomerOrder[]): string {
   const cell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
   const lines = orders.map((o) =>
     [
-      o.id, o.createdAt, o.customerName, o.customerPhone, o.customerGovernorate,
+      o.id, toLatinDigits(o.createdAt), o.customerName, o.customerPhone, o.customerGovernorate,
       o.customerAddress,
       o.items.map((i) => `${i.name} ×${i.quantity}`).join(' + '),
       o.totalAmount, o.paymentMethod, o.status,

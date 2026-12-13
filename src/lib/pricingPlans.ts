@@ -26,6 +26,7 @@
 import { useSyncExternalStore } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
 import type { PricingPlan } from '../types';
+import { formatCurrencyEGP } from '../utils/format-numbers';
 
 export type PricingPlanId = 'economy' | 'pro' | 'custom_3d';
 export type LegacyPricingPlanId = 'standard' | 'pro' | 'custom';
@@ -858,7 +859,7 @@ export function mergePlanViewModel(
     price,
     priceDisplay:
       typeof price === 'number'
-        ? `${price.toLocaleString('en-US')} ج.م`
+        ? formatCurrencyEGP(price)
         : ar && published.customPriceLabelAr
           ? published.customPriceLabelAr
           : base.priceDisplay,
@@ -896,7 +897,7 @@ export function draftToViewModel(plan: PublishedPlan): PricingPlan {
     price: plan.isCustomPrice ? 'custom' : (plan.currentPriceEgp ?? 0),
     priceDisplay: plan.isCustomPrice
       ? (plan.customPriceLabelAr ?? 'سعر مخصص حسب المطلوب')
-      : `${(plan.currentPriceEgp ?? 0).toLocaleString('en-US')} ج.م`,
+      : formatCurrencyEGP(plan.currentPriceEgp ?? 0),
     badge: plan.badgeAr ?? undefined,
     description: plan.subtitleAr ?? '',
     features: plan.features,

@@ -36,7 +36,19 @@
 -- WHAT THIS ADDS:
 --   user_profiles (email PK, lower-cased) — Google identity, phone,
 --     governorate, niche, favorites_slugs, studio_drafts_json,
---     last_active_template; owner-scoped RLS + admin full access.
+--     last_active_template, purchased_templates (M5 jsonb array);
+--     owner-scoped RLS + admin full access.
+--   M3 SINGLE-ADMIN LOCK: every admin policy re-asserted below
+--     names kelshafie8743@gmail.com ONLY (karimo07zsc@gmail.com
+--     loses platform-admin RLS access; merchant owner policies are
+--     untouched). NOTE: re-running the older schema.sql /
+--     admin-schema.sql / merchant-os-schema.sql AFTER this file
+--     would re-widen those policies — always run this file last.
+--   M4: admin_settings key 'admin_credentials' holds the cloud
+--     password hash {email,password_hash:'<saltHex>:<scryptHex>',
+--     updated_at} written by /api/admin/change-password — no DDL
+--     needed (key/value row), and it must NEVER be seeded by hand
+--     with a plaintext password.
 --   admin_orders / website_orders: resend_count, last_resent_at,
 --     email_channel, rejection_reason (+ governorate on admin_orders).
 --   tenant_stores: is_live, approved_at, rejection_reason, updated_at
@@ -44,6 +56,9 @@
 --   admin_settings: updated_by + cloud_sync_version marker row.
 --     NOTE: the Resend API key is NEVER stored here — it stays in
 --     Vercel server env (RESEND_API_KEY) only.
+--   M7 support chat: support_conversations / support_messages +
+--     PRIVATE support-attachments bucket (signed URLs only;
+--     see supabase/support-chat-schema.sql).
 --   Normalized (lower(btrim(...))) email/slug indexes, realtime
 --     publication for the sync tables, private receipts enforced.
 --   Table-privilege GRANTs re-asserted at the bottom (FIX3) +
@@ -83,6 +98,11 @@ create table if not exists public.user_profiles (
   favorites_slugs text[] not null default '{}',
   studio_drafts_json jsonb not null default '{}'::jsonb,
   last_active_template text,
+  -- M5: [{orderCode,storeSlug,storeName,templateSlug,planId,
+  -- status,purchasedAt}] appended on order submit + admin approve,
+  -- deduped by orderCode (api/_lib/purchased-templates.ts).
+  purchased_templates jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(purchased_templates) = 'array'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -99,6 +119,13 @@ alter table public.user_profiles
 alter table public.user_profiles
   add column if not exists studio_drafts_json jsonb not null default '{}'::jsonb;
 alter table public.user_profiles add column if not exists last_active_template text;
+-- M5 purchased templates (see create-table note above).
+alter table public.user_profiles
+  add column if not exists purchased_templates jsonb not null default '[]'::jsonb;
+update public.user_profiles
+   set purchased_templates = '[]'::jsonb
+ where purchased_templates is null
+    or jsonb_typeof(purchased_templates) <> 'array';
 alter table public.user_profiles
   add column if not exists created_at timestamptz not null default now();
 alter table public.user_profiles
@@ -128,6 +155,8 @@ create index if not exists user_profiles_favorites_gin_idx
   on public.user_profiles using gin (favorites_slugs);
 create index if not exists user_profiles_niche_idx
   on public.user_profiles (niche);
+create index if not exists user_profiles_purchased_templates_gin_idx
+  on public.user_profiles using gin (purchased_templates);
 create index if not exists user_profiles_updated_at_idx
   on public.user_profiles (updated_at desc);
 
@@ -154,8 +183,8 @@ create policy "owner update own profile" on public.user_profiles
 drop policy if exists "admin full access user_profiles" on public.user_profiles;
 create policy "admin full access user_profiles" on public.user_profiles
   for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 revoke all on public.user_profiles from anon;
 grant select, insert, update on public.user_profiles to authenticated;
@@ -255,7 +284,10 @@ end $$;
 -- ---------- admin_settings: audit column + version marker ----------
 -- Settings stay key/value rows (notification_email,
 -- auto_notify_admin_email, ...). Secrets (Resend key, service-role
--- key) NEVER go in this table — Vercel server env only.
+-- key) NEVER go in this table — Vercel server env only. ONE
+-- exception by design (M4): key 'admin_credentials' holds the
+-- scrypt password HASH (never plaintext) — the login single
+-- source, written/read only by the service-role API.
 do $$
 begin
   if to_regclass('public.admin_settings') is not null then
@@ -421,24 +453,24 @@ drop policy if exists "admin can read order receipts" on storage.objects;
 create policy "admin can read order receipts"
   on storage.objects for select to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can write order receipts" on storage.objects;
 create policy "admin can write order receipts"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can update order receipts" on storage.objects;
 create policy "admin can update order receipts"
   on storage.objects for update to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can delete order receipts" on storage.objects;
 create policy "admin can delete order receipts"
   on storage.objects for delete to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- receipts (legacy client attach): admin read/update/delete,
 -- upload-only insert for anon/authenticated, broad updates dropped.
@@ -446,19 +478,19 @@ drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
   on storage.objects for select to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can update receipts" on storage.objects;
 create policy "admin can update receipts"
   on storage.objects for update to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   with check (bucket_id = 'receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can delete receipts" on storage.objects;
 create policy "admin can delete receipts"
   on storage.objects for delete to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "anon can upload receipts" on storage.objects;
 create policy "anon can upload receipts"
   on storage.objects for insert to anon
@@ -470,6 +502,121 @@ create policy "authenticated can upload receipts"
 drop policy if exists "anon can update receipts" on storage.objects;
 drop policy if exists "authenticated can update receipts" on storage.objects;
 
+
+-- ============================================================
+-- M3 SINGLE-ADMIN LOCK (2026-12-13): re-assert every known admin
+-- policy with kelshafie8743@gmail.com ONLY. Owner/merchant
+-- policies keep their owner_email arm untouched; only the admin
+-- arm narrows. Existence-guarded per table; idempotent.
+-- ============================================================
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'admin_orders','admin_customers','admin_pricing_plans',
+    'admin_promo_codes','admin_template_overrides','admin_backups',
+    'admin_audit_logs','admin_settings','admin_custom_quotes',
+    'website_orders','tenant_stores','tenant_orders','user_profiles'
+  ]
+  loop
+    if to_regclass('public.' || t) is not null then
+      execute format('alter table public.%I enable row level security', t);
+      execute format('drop policy if exists %I on public.%I',
+                     'admin full access ' || t, t);
+      execute format($f$
+        create policy %I on public.%I
+          for all to authenticated
+          using ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+          with check ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+      $f$, 'admin full access ' || t, t);
+    end if;
+  end loop;
+
+  -- user_state admin read (cloud-sync-m4-m5-migration.sql).
+  if to_regclass('public.user_state') is not null then
+    execute 'drop policy if exists "admin reads user_state" on public.user_state';
+    execute $f$
+      create policy "admin reads user_state" on public.user_state
+        for select to authenticated
+        using ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+    $f$;
+  end if;
+
+  -- Owner-or-admin arms (schema.sql): owner arm unchanged.
+  if to_regclass('public.tenant_orders') is not null
+     and to_regclass('public.tenant_stores') is not null then
+    execute 'drop policy if exists "owner or admin can read tenant orders" on public.tenant_orders';
+    execute $f$
+      create policy "owner or admin can read tenant orders"
+        on public.tenant_orders for select to authenticated using (
+          exists (select 1 from public.tenant_stores s
+                  where s.subdomain = tenant_orders.tenant_subdomain
+                    and (s.owner_email = (auth.jwt() ->> 'email')
+                         or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')))
+    $f$;
+    execute 'drop policy if exists "owner or admin can update tenant order status" on public.tenant_orders';
+    execute $f$
+      create policy "owner or admin can update tenant order status"
+        on public.tenant_orders for update to authenticated
+        using (exists (select 1 from public.tenant_stores s
+                  where s.subdomain = tenant_orders.tenant_subdomain
+                    and (s.owner_email = (auth.jwt() ->> 'email')
+                         or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')))
+        with check (exists (select 1 from public.tenant_stores s
+                  where s.subdomain = tenant_orders.tenant_subdomain
+                    and (s.owner_email = (auth.jwt() ->> 'email')
+                         or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')))
+    $f$;
+    execute 'drop policy if exists "owner or admin can read tenant stores" on public.tenant_stores';
+    execute $f$
+      create policy "owner or admin can read tenant stores"
+        on public.tenant_stores for select to authenticated using (
+          owner_email = (auth.jwt() ->> 'email')
+          or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+    $f$;
+    execute 'drop policy if exists "owner or admin can update tenant stores" on public.tenant_stores';
+    execute $f$
+      create policy "owner or admin can update tenant stores"
+        on public.tenant_stores for update to authenticated
+        using (owner_email = (auth.jwt() ->> 'email')
+               or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+        with check (owner_email = (auth.jwt() ->> 'email')
+               or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+    $f$;
+    execute 'drop policy if exists "owner or admin can insert tenant stores" on public.tenant_stores';
+    execute $f$
+      create policy "owner or admin can insert tenant stores"
+        on public.tenant_stores for insert to authenticated
+        with check (owner_email = (auth.jwt() ->> 'email')
+               or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+    $f$;
+  end if;
+
+  -- Merchant-OS owner-or-admin (merchant-os-schema.sql), if present.
+  foreach t in array array[
+    'store_categories','store_products','store_orders',
+    'inventory_logs','store_expenses'
+  ]
+  loop
+    if to_regclass('public.' || t) is not null
+       and to_regclass('public.tenant_stores') is not null then
+      execute format('drop policy if exists "owner or admin merchant os" on public.%I', t);
+      execute format($f$
+        create policy "owner or admin merchant os" on public.%I
+          for all to authenticated
+          using (exists (select 1 from public.tenant_stores s
+                    where s.subdomain = %I.store_subdomain
+                      and (s.owner_email = (auth.jwt() ->> 'email')
+                           or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')))
+          with check (exists (select 1 from public.tenant_stores s
+                    where s.subdomain = %I.store_subdomain
+                      and (s.owner_email = (auth.jwt() ->> 'email')
+                           or (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')))
+      $f$, t, t, t);
+    end if;
+  end loop;
+end $$;
+
 -- ============================================================
 -- VERIFICATION (run separately in the SQL Editor after applying):
 --
@@ -479,7 +626,15 @@ drop policy if exists "authenticated can update receipts" on storage.objects;
 --  order by ordinal_position;
 -- -- EXPECTED: email, google_sub, name, avatar, phone, governorate,
 -- -- niche, favorites_slugs (ARRAY), studio_drafts_json (jsonb),
--- -- last_active_template, created_at, updated_at.
+-- -- last_active_template, purchased_templates (jsonb, default []),
+-- -- created_at, updated_at.
+-- --
+-- -- (a2) M3 lock: NO policy may name karimo07zsc as admin.
+-- select schemaname, tablename, policyname from pg_policies
+--  where coalesce(qual,'') || coalesce(with_check,'')
+--        like '%karimo07zsc%';
+-- -- EXPECTED: 0 rows. (Owner policies match by owner_email value,
+-- -- never by that literal.)
 --
 -- -- (b) Resend / sync columns landed.
 -- select table_name, column_name from information_schema.columns
@@ -529,6 +684,260 @@ drop policy if exists "authenticated can update receipts" on storage.objects;
 -- -- website_orders_customer_email_norm_idx,
 -- -- website_orders_subdomain_norm_idx.
 -- ============================================================
+
+
+-- ============================================================
+-- M7 mascot support chat (2026-12-13) — merged from
+-- supabase/support-chat-schema.sql (keep the two in sync).
+-- support_conversations + support_messages + PRIVATE
+-- support-attachments bucket (signed URLs only, never public).
+-- RLS: support admin kelshafie8743@gmail.com only; guests have
+-- NO direct table access (anon revoked) — /api/support/* scopes
+-- by visitor_id / verified email with the service-role key.
+-- ============================================================
+-- pgcrypto for gen_random_uuid() (already present on Supabase,
+-- asserted so this file also runs on a bare Postgres).
+create extension if not exists pgcrypto;
+
+-- ---------- shared updated_at trigger (same as master file) ----------
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- ============================================================
+-- support_conversations
+-- ============================================================
+create table if not exists public.support_conversations (
+  id uuid primary key default gen_random_uuid(),
+  visitor_id text not null check (char_length(visitor_id) between 8 and 80),
+  customer_name text,
+  customer_email text
+    check (customer_email is null or customer_email = lower(btrim(customer_email))),
+  customer_phone text,
+  google_sub text,
+  identity_source text not null default 'guest'
+    check (identity_source in ('guest', 'google')),
+  status text not null default 'open'
+    check (status in ('open', 'pending', 'closed')),
+  unread_for_admin integer not null default 0 check (unread_for_admin >= 0),
+  unread_for_customer integer not null default 0 check (unread_for_customer >= 0),
+  last_message_at timestamptz,
+  last_message_preview text,
+  last_sender_type text check (last_sender_type in ('customer', 'admin', 'system')),
+  page_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Top up columns if the table pre-existed from an earlier draft.
+alter table public.support_conversations
+  add column if not exists customer_name text;
+alter table public.support_conversations
+  add column if not exists customer_email text;
+alter table public.support_conversations
+  add column if not exists customer_phone text;
+alter table public.support_conversations
+  add column if not exists google_sub text;
+alter table public.support_conversations
+  add column if not exists identity_source text not null default 'guest';
+alter table public.support_conversations
+  add column if not exists status text not null default 'open';
+alter table public.support_conversations
+  add column if not exists unread_for_admin integer not null default 0;
+alter table public.support_conversations
+  add column if not exists unread_for_customer integer not null default 0;
+alter table public.support_conversations
+  add column if not exists last_message_at timestamptz;
+alter table public.support_conversations
+  add column if not exists last_message_preview text;
+alter table public.support_conversations
+  add column if not exists last_sender_type text;
+alter table public.support_conversations
+  add column if not exists page_url text;
+alter table public.support_conversations
+  add column if not exists created_at timestamptz not null default now();
+alter table public.support_conversations
+  add column if not exists updated_at timestamptz not null default now();
+
+create index if not exists support_conversations_visitor_idx
+  on public.support_conversations (visitor_id, last_message_at desc);
+create index if not exists support_conversations_status_idx
+  on public.support_conversations (status, last_message_at desc);
+create index if not exists support_conversations_email_idx
+  on public.support_conversations (lower(btrim(customer_email)))
+  where customer_email is not null;
+create index if not exists support_conversations_unread_idx
+  on public.support_conversations (unread_for_admin)
+  where unread_for_admin > 0;
+
+drop trigger if exists support_conversations_set_updated_at
+  on public.support_conversations;
+create trigger support_conversations_set_updated_at
+  before insert or update on public.support_conversations
+  for each row execute function public.set_updated_at();
+
+-- ============================================================
+-- support_messages
+-- ============================================================
+create table if not exists public.support_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null
+    references public.support_conversations (id) on delete cascade,
+  sender_type text not null check (sender_type in ('customer', 'admin', 'system')),
+  sender_email text,
+  body text not null default '' check (char_length(body) <= 4000),
+  attachments jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(attachments) = 'array' and jsonb_array_length(attachments) <= 4),
+  is_read_by_admin boolean not null default false,
+  is_read_by_customer boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.support_messages
+  add column if not exists sender_email text;
+alter table public.support_messages
+  add column if not exists body text not null default '';
+alter table public.support_messages
+  add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.support_messages
+  add column if not exists is_read_by_admin boolean not null default false;
+alter table public.support_messages
+  add column if not exists is_read_by_customer boolean not null default false;
+alter table public.support_messages
+  add column if not exists created_at timestamptz not null default now();
+
+create index if not exists support_messages_conversation_idx
+  on public.support_messages (conversation_id, created_at asc);
+
+-- ============================================================
+-- RLS: support admin (kelshafie8743@gmail.com) only.
+-- Guests/customers have NO direct table access at all — the
+-- /api/support/* endpoints scope by visitor_id / verified email
+-- and write with the service-role key. Do NOT add an anon policy:
+-- it would expose every visitor's thread via PostgREST/Realtime.
+-- ============================================================
+alter table public.support_conversations enable row level security;
+alter table public.support_messages enable row level security;
+
+drop policy if exists "support admin full access conversations"
+  on public.support_conversations;
+create policy "support admin full access conversations"
+  on public.support_conversations
+  for all to authenticated
+  using ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+
+drop policy if exists "support admin full access messages"
+  on public.support_messages;
+create policy "support admin full access messages"
+  on public.support_messages
+  for all to authenticated
+  using ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+
+-- Table privileges: RLS filters rows only for roles that hold the
+-- privilege. anon is revoked outright; authenticated holds the
+-- privilege but the policy above limits it to the support admin
+-- (this is also what admin Realtime needs).
+revoke all on public.support_conversations from anon;
+revoke all on public.support_messages from anon;
+grant select, insert, update, delete
+  on public.support_conversations to authenticated;
+grant select, insert, update, delete
+  on public.support_messages to authenticated;
+grant all on public.support_conversations to postgres, service_role;
+grant all on public.support_messages to postgres, service_role;
+
+-- ============================================================
+-- support-attachments bucket: PRIVATE, enforced.
+-- on conflict ... do update flips an accidentally-public bucket
+-- back to private and re-asserts the 10MB limit + mime allowlist
+-- (images + pdf/doc/docx/xls/xlsx/txt/zip — same list the API
+-- validates in api/_lib/support.ts). Downloads happen only via
+-- short-lived signed URLs minted by the API; uploads only via
+-- signed upload URLs. The storage policies below are admin-only
+-- defence in depth (signed URLs bypass RLS by design, which is
+-- exactly why the API checks ownership before minting one).
+-- ============================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'support-attachments', 'support-attachments', false, 10485760,
+  array[
+    'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif',
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain',
+    'application/zip', 'application/x-zip-compressed'
+  ]
+)
+on conflict (id) do update
+  set public = false,
+      file_size_limit = 10485760,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "support admin can read attachments" on storage.objects;
+create policy "support admin can read attachments"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'support-attachments'
+         and (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+drop policy if exists "support admin can write attachments" on storage.objects;
+create policy "support admin can write attachments"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'support-attachments'
+              and (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+drop policy if exists "support admin can update attachments" on storage.objects;
+create policy "support admin can update attachments"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'support-attachments'
+         and (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com')
+  with check (bucket_id = 'support-attachments'
+              and (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+drop policy if exists "support admin can delete attachments" on storage.objects;
+create policy "support admin can delete attachments"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'support-attachments'
+         and (auth.jwt() ->> 'email') = 'kelshafie8743@gmail.com');
+
+-- ============================================================
+-- Realtime: publish both tables (idempotent). REPLICA IDENTITY
+-- FULL so UPDATE payloads carry the old row; RLS still gates
+-- delivery — in practice only the support admin's authenticated
+-- session receives events, guests poll /api/support/messages.
+-- ============================================================
+do $$
+declare
+  t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['support_conversations', 'support_messages']
+    loop
+      if to_regclass('public.' || t) is not null then
+        execute format('alter table public.%I replica identity full', t);
+        if not exists (
+          select 1 from pg_publication_tables
+           where pubname = 'supabase_realtime'
+             and schemaname = 'public'
+             and tablename = t
+        ) then
+          execute format('alter publication supabase_realtime add table public.%I', t);
+        end if;
+      end if;
+    end loop;
+  end if;
+end $$;
+
+-- Make PostgREST pick up the new tables/privileges immediately.
+notify pgrst, 'reload schema';
 
 -- ============================================================
 -- GRANTS (FIX3, 2026-12-13) — table privileges re-asserted.

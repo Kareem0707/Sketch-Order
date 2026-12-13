@@ -135,7 +135,7 @@ export const AnalyticsModule: React.FC<AnalyticsModuleProps> = ({ orders, active
   const paymentMax = Math.max(1, ...analytics.paymentSplit.map((p) => p.approvedRevenueEgp));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 tabular-nums">
       {/* Range + export */}
       <div className={`${cardPrimary} p-3 sm:p-4 flex flex-wrap items-center gap-2`}>
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
@@ -155,7 +155,7 @@ export const AnalyticsModule: React.FC<AnalyticsModuleProps> = ({ orders, active
             </button>
           ))}
         </div>
-        <span className="text-xs font-bold text-[#5A5E68] mr-auto">
+        <span className="text-xs font-bold text-[#5A5E68] mr-auto tabular-nums">
           {fmtNum(analytics.totalOrders)} طلب في الفترة
         </span>
         <button
@@ -179,8 +179,8 @@ export const AnalyticsModule: React.FC<AnalyticsModuleProps> = ({ orders, active
                 {kpi.icon}
               </span>
             </div>
-            <p className="font-black text-lg sm:text-xl text-[#141517] leading-tight break-words">{kpi.value}</p>
-            <p className="text-[11px] font-bold text-[#5A5E68] mt-1">{kpi.hint}</p>
+            <p className="font-black text-lg sm:text-xl text-[#141517] leading-tight break-words tabular-nums">{kpi.value}</p>
+            <p className="text-[11px] font-bold text-[#5A5E68] mt-1 tabular-nums">{kpi.hint}</p>
           </div>
         ))}
       </section>

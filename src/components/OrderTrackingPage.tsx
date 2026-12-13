@@ -34,6 +34,7 @@ import {
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
+import { formatDateArLatin } from '../utils/format-numbers';
 
 interface TrackOrder extends SyncedOrder {
   rawStatus?: string;
@@ -51,7 +52,7 @@ const STATUS_META: Record<TrackOrder['status'], { label: string; cls: string }> 
 const fmtDate = (iso: string | null): string => {
   if (!iso) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG');
+  return Number.isNaN(d.getTime()) ? '' : formatDateArLatin(d, { day: 'numeric', month: 'numeric', year: 'numeric' });
 };
 
 const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
@@ -101,7 +102,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
         {order.templateName || order.templateId ? (
           <span dir="ltr">{order.templateName || order.templateId}</span>
         ) : null}
-        {order.createdAt ? <span>تاريخ الطلب: {fmtDate(order.createdAt)}</span> : null}
+        {order.createdAt ? <span className="tabular-nums">تاريخ الطلب: {fmtDate(order.createdAt)}</span> : null}
         {order.emailMasked ? <span dir="ltr">{order.emailMasked}</span> : null}
         {order.phoneMasked ? <span dir="ltr">{order.phoneMasked}</span> : null}
       </div>

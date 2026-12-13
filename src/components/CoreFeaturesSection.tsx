@@ -118,14 +118,18 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
           <p className="text-xs sm:text-sm font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{t('features.019')}</p>
         </div>
 
-        {/* 3 Compact Feature Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+        {/* M6 (2026-12-13): 3 equal-height cards, NO per-card CTA —
+            one unified banner below the grid carries the single
+            booking button. Grid + banner share this wrapper so the
+            banner is exactly the grid's width with mt-6 between. */}
+        <div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
           {features.map((feature, idx) => {
             const Icon = feature.icon;
             return (
               <div
                 key={feature.id}
-                className={`rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#111111] overflow-hidden sketch-shadow transition-transform hover:-translate-y-1.5 flex flex-col justify-between ${
+                className={`rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#111111] overflow-hidden sketch-shadow transition-transform hover:-translate-y-1.5 flex flex-col h-full ${
                   idx === 0 ? 'sketch-border-1' : idx === 1 ? 'sketch-border-2' : 'sketch-border-3'
                 }`}
               >
@@ -184,7 +188,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                 </div>
 
                 {/* Card Body */}
-                <div className="p-4 sm:p-5 space-y-3 flex-1 flex flex-col justify-between">
+                <div className="p-4 sm:p-5 flex-1 flex flex-col">
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-lg bg-[#D9722B]/15 text-[#D9722B] flex items-center justify-center shrink-0">
@@ -205,22 +209,6 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                       ))}
                     </ul>
                   </div>
-
-                  {/* Card Bottom CTA */}
-                  <div className="pt-3 border-t-2 border-dashed border-[#0F0F0F]/15 dark:border-[#333333]/80 space-y-2">
-                    <SketchButton
-                      variant="primary"
-                      size="md"
-                      onClick={() => {
-                        playClick();
-                        onOpenOrderModal();
-                      }}
-                      className="w-full"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('features.020')}</span>
-                    </SketchButton>
-                  </div>
                 </div>
 
               </div>
@@ -228,30 +216,32 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
           })}
         </div>
 
-        {/* Bottom Trust Guarantee Strip */}
-        <div className="rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] p-3.5 sm:p-4 sketch-shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-right">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm -rotate-2">
+        {/* Unified banner: exact grid width, reassurance + the ONE
+            booking CTA for all three features (opens checkout). */}
+        <div className="mt-6 w-full rounded-[20px] border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] p-4 sm:p-5 shadow-[4px_4px_0_#0F0F0F] dark:shadow-[4px_4px_0_#262626] flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm -rotate-2">
               <Award className="w-5 h-5" />
             </div>
-            <div>
-              <h4 className="font-heading font-black text-sm text-[#0F0F0F] dark:text-white">{t('features.021')}</h4>
-              <p className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">{t('features.022')}</p>
+            <div className="min-w-0">
+              <h4 className="font-heading font-black text-sm sm:text-base text-[#0F0F0F] dark:text-white">{t('features.021')}</h4>
+              <p className="text-[11px] sm:text-xs font-bold text-zinc-600 dark:text-zinc-400 leading-relaxed">{t('features.022')}</p>
             </div>
           </div>
 
           <SketchButton
-            variant="secondary"
-            size="sm"
+            variant="primary"
+            size="md"
             onClick={() => {
               playClick();
               onOpenOrderModal();
             }}
-            className="shrink-0"
+            className="shrink-0 w-full md:w-auto"
           >
-            <span>{t('nav.031')}</span>
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('features.020')}</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
           </SketchButton>
+        </div>
         </div>
 
       </div>

@@ -13,8 +13,15 @@ import {
   saveGoogleClientId,
   isGoogleSdkReady,
 } from '../services/googleAuthService';
-import { setDeviceAdminAuthenticated } from './SecretAdminGateModal';
+import {
+  adminLoginViaApi,
+  getAdminSessionToken,
+  setDeviceAdminAuthenticated,
+  storeAdminSession,
+} from './SecretAdminGateModal';
+import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth';
 import { playClick, playCashSound } from '../utils/soundEffects';
+import { formatDateArLatin, formatTimeArLatin } from '../utils/format-numbers';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -27,7 +34,6 @@ import {
   saveTenantStore,
   deleteTenantStore,
 } from '../lib/storePersistence';
-import { sendStoreActivatedEmail } from '../lib/emailNotifications';
 import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
 import { TEMPLATE_TAGLINES_MAP, templateDisplayName } from './studioData';
 import { useLanguage } from '../i18n';
@@ -46,6 +52,8 @@ import { AuditModule } from './admin/AuditModule';
 import { TemplateEditorModule } from './admin/TemplateEditorModule';
 import { CustomersModule } from './admin/CustomersModule';
 import { PricingModule } from './admin/PricingModule';
+import { SupportInboxModule } from './admin/SupportInboxModule';
+import { fetchAdminConversations } from '../lib/supportChat';
 import type { AdminSectionId } from './admin/adminUi';
 import { loadAdminOrders, loadCustomersDerived, mapLocalOrder } from '../lib/admin/adminData';
 import type { AdminOrder } from '../lib/admin/adminTypes';
@@ -106,54 +114,74 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     errorTimeoutRef.current = window.setTimeout(() => setActionErrorMessage(null), hideAfterMs);
   };
 
-  // Supabase admin sign-in (Phase 2). The admin panel reads website orders
-  // and writes tenant stores, which RLS allows only for signed-in users.
-  // The admin user is created in Supabase Auth (see supabase/schema.sql).
-  // Session persists per device; the local master-password gate stays as-is.
+  // Admin sign-in (M3+M4): THE platform admin is
+  // kelshafie8743@gmail.com ONLY. Login goes through
+  // POST /api/admin/login first (cloud credential single source,
+  // mints the HMAC session token), then Supabase sign-in with the
+  // same password for the panel's RLS data session. A Supabase
+  // session for any other email (merchant/customer/karimo07zsc)
+  // is ignored here — never renders the panel, never signed out
+  // from under its owner.
   const [sbSession, setSbSession] = useState<Session | null>(null);
-  const [sbAuthEmail, setSbAuthEmail] = useState('');
+  const [sbAuthEmail, setSbAuthEmail] = useState(PLATFORM_ADMIN_EMAIL);
   const [sbAuthPassword, setSbAuthPassword] = useState('');
   const [sbAuthError, setSbAuthError] = useState('');
   const [sbAuthBusy, setSbAuthBusy] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSbSession(data.session));
+    const applySession = (session: Session | null) =>
+      setSbSession(
+        session && isPlatformAdminEmail(session.user.email) ? session : null,
+      );
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSbSession(session);
+      applySession(session);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Admin emails allowed into this panel. Any other Supabase user who
-  // somehow signs in here is signed straight back out — RLS is the
-  // real enforcement, this is the client-side gate so a non-admin
-  // account never sees the panel at all.
-  const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
-
   const handleSupabaseSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
+    const email = sbAuthEmail.trim().toLowerCase();
+    if (!isPlatformAdminEmail(email)) {
+      setSbAuthError(t('gate.019', { email, owner: PLATFORM_ADMIN_EMAIL }));
+      return;
+    }
     setSbAuthBusy(true);
     setSbAuthError('');
+    // 1) Cloud single source: /api/admin/login verifies the
+    //    password against admin_credentials and mints the token.
+    const login = await adminLoginViaApi({ email, password: sbAuthPassword });
+    if (!login.ok || !login.token) {
+      setSbAuthBusy(false);
+      setSbAuthError(login.messageAr || t('admin.001'));
+      return;
+    }
+    storeAdminSession(login.token, login.expiresAt || '', true);
+    // 2) Supabase session for RLS panel data (same password — the
+    //    Auth user is synced by change-password / bootstrap).
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: sbAuthEmail.trim(),
+      email,
       password: sbAuthPassword,
     });
     setSbAuthBusy(false);
     if (error) {
-      setSbAuthError(t('admin.001'));
+      setSbAuthError(
+        'تسجيل دخول الأدمن بالسحابة نجح، بس جلسة Supabase للوحة فشلت — غيّر كلمة السر من الإعدادات عشان الحسابين يتزامنوا، أو حاول تاني.',
+      );
       return;
     }
     const signedInEmail = (data.user?.email || '').toLowerCase().trim();
-    if (!ADMIN_EMAILS.includes(signedInEmail)) {
-      // Not an admin account: end the session immediately and deny access.
+    if (!isPlatformAdminEmail(signedInEmail)) {
       await supabase.auth.signOut();
-      setSbAuthError(t('gate.019', { email: signedInEmail, owner: ADMIN_EMAILS.join(' / ') }));
+      setSbAuthError(t('gate.019', { email: signedInEmail, owner: PLATFORM_ADMIN_EMAIL }));
       return;
     }
+    setSbAuthPassword('');
     void logAdminAction('ADMIN_LOGIN', 'settings', `تسجيل دخول أدمن (${signedInEmail})`, {
-      via: 'supabase',
+      via: 'cloud+supabase',
     });
   };
 
@@ -481,7 +509,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playCashSound();
  
  // 1. Update order status
- const approvedAtDisplay = new Date().toLocaleString('ar-EG');
+ const approvedAtDisplay = formatDateArLatin(new Date());
  const updated = orders.map((o) =>
  o.id === order.id
  ? {
@@ -669,25 +697,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }
 
  const storeLink = `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
- // Merchant control panel link for this store. The #/portal/<sub> hash
- // route already exists in App.tsx and opens the portal behind the
- // owner/admin gate — the link only deep-links to it; a non-owner
- // opening it still gets the gate/denied screen. Sent in the approval
- // email as {{portal_link}} so the client gets his panel link too.
- const portalLink = `https://sketchorder.vercel.app/#/portal/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
- // Confirmation email (EmailJS, free tier): fire-and-forget — it never
- // blocks or fails the approval. The banner first shows the link, then
- // updates with the email result once the send resolves.
+ // Customer congrats email is sent SERVER-side by
+ // POST /api/admin/orders (approve action, EmailJS primary from
+ // sketchorder.eg@gmail.com + live/dashboard links) — the old
+ // client-side EmailJS send was removed to avoid a duplicate.
  showSuccess(t('admin.151', { name: order.brandName, link: storeLink }));
- sendStoreActivatedEmail(order, storeLink, portalLink).then((sent) => {
-   showSuccess(
-     sent
-       ? t('admin.152', { name: order.brandName, link: storeLink })
-       : t('admin.153', { name: order.brandName, link: storeLink }),
-   );
- }).catch(() => {
-   // sendStoreActivatedEmail never throws; this is purely defensive.
- });
  };
 
  const handleDeleteOrder = async (id: string) => {
@@ -739,6 +753,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // (the link in the admin notification email). Parsed on mount — the
  // hash survives the gate — and on hashchange while the panel is open.
  const [deepLinkOrderCode, setDeepLinkOrderCode] = useState('');
+ // M7 support deep link: #/secret-admin?tab=support&conv=<uuid>
+ // (the link in the support notification email).
+ const [deepLinkConvId, setDeepLinkConvId] = useState('');
+ const [supportUnreadCount, setSupportUnreadCount] = useState(0);
  useEffect(() => {
    const applyDeepLink = () => {
      const hash = window.location.hash || '';
@@ -749,10 +767,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      const order = (params.get('order') ?? '').trim().toUpperCase();
      const sections: AdminSectionId[] = [
        'overview', 'orders', 'customers', 'stores',
-       'template-editor', 'pricing', 'backups', 'audit', 'integrations',
+       'template-editor', 'pricing', 'backups', 'audit', 'integrations', 'support',
      ];
      if (sections.includes(tab as AdminSectionId)) {
        setAdminSection(tab as AdminSectionId);
+     }
+     const conv = (params.get('conv') ?? '').trim();
+     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conv)) {
+       setAdminSection('support');
+       setDeepLinkConvId(conv);
      }
      if (/^SK-[A-Z0-9]{4,12}$/.test(order)) {
        setAdminSection('orders');
@@ -764,6 +787,26 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    window.addEventListener('hashchange', applyDeepLink);
    return () => window.removeEventListener('hashchange', applyDeepLink);
  }, []);
+ // M7 support unread badge: poll the inbox summary while signed in
+ // (the endpoint is kelshafie-only; a refusal just leaves the badge
+ // at 0 and the inbox itself shows the exact reason).
+ useEffect(() => {
+   if (!sbSession) return;
+   let cancelled = false;
+   const load = () => {
+     fetchAdminConversations('all', '')
+       .then((r) => {
+         if (!cancelled) setSupportUnreadCount(r.unreadTotal);
+       })
+       .catch(() => undefined);
+   };
+   load();
+   const tick = window.setInterval(load, 30000);
+   return () => {
+     cancelled = true;
+     window.clearInterval(tick);
+   };
+ }, [sbSession, adminSection]);
  const [storesPresetQuery, setStoresPresetQuery] = useState('');
 
  // Template names render English one-word everywhere (2026-12-12 rule):
@@ -804,7 +847,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    const result = await loadAdminOrders();
    setOrdersSource(result.source);
    setOrdersSourceError(result.errorAr);
-   setOrdersLastRefreshAt(new Date().toLocaleTimeString('ar-EG'));
+   setOrdersLastRefreshAt(formatTimeArLatin(new Date()));
    if (result.orders.length > 0) {
      setAdminOrders(mergeLocalNotes(enrichTemplateNames(result.orders)));
      return;
@@ -960,14 +1003,18 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    orderCode: string,
    extra: Record<string, unknown> = {},
  ): Promise<{ ok: boolean; atomic?: boolean; messageAr?: string; warnings?: string[] } | null> => {
-   if (!sbSession?.access_token) return null;
+   const adminToken = getAdminSessionToken();
+   if (!sbSession?.access_token && !adminToken) return null;
    try {
      const res = await fetch('/api/admin/orders', {
        method: 'POST',
        cache: 'no-store',
        headers: {
          'Content-Type': 'application/json',
-         Authorization: `Bearer ${sbSession.access_token}`,
+         ...(sbSession?.access_token
+           ? { Authorization: `Bearer ${sbSession.access_token}` }
+           : {}),
+         ...(adminToken ? { 'x-admin-session': adminToken } : {}),
        },
        body: JSON.stringify({ action, orderCode, ...extra }),
      });
@@ -1330,6 +1377,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    section={adminSection}
    onSectionChange={setAdminSection}
    pendingCount={pendingAdminCount}
+   supportUnreadCount={supportUnreadCount}
    cloudConfigured={isSupabaseConfigured}
    lastSyncAt={lastSyncAt}
    schemaHealth={schemaHealth}
@@ -1452,6 +1500,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    )}
    {adminSection === 'audit' && (
      <AuditModule
+       onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
+     />
+   )}
+   {adminSection === 'support' && (
+     <SupportInboxModule
+       initialConversationId={deepLinkConvId || undefined}
+       onUnreadChange={setSupportUnreadCount}
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
      />
    )}

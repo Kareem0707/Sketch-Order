@@ -27,9 +27,10 @@
 //           code, freeing slug + code. confirmCode must equal the
 //           normalized orderCode or the call is refused.
 //
-// AUTH: Supabase session Bearer token whose email is a platform
-// admin (karimo07zsc@gmail.com / kelshafie8743@gmail.com — same rule
-// as every RLS policy). No token -> 401, non-admin -> 403, missing
+// AUTH: HMAC login token (POST /api/admin/login) or Supabase
+// session Bearer whose email is THE platform admin
+// (kelshafie8743@gmail.com ONLY — M3 lock; karimo07zsc@gmail.com
+// and every other email get 403). Missing
 // SUPABASE_SERVICE_ROLE_KEY -> 503 missing_service_role (honest,
 // never fake data).
 //
@@ -42,15 +43,19 @@
 
 import {
   isSameOrigin,
+  markEmailNotified,
   parseBody,
   str,
   supabaseRest,
   supabaseServiceConfig,
-  verifyAdmin,
+  withTimeout,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../_lib/server.ts';
+import { verifyAdminRequest } from '../_lib/auth-verify.ts';
+import { appendPurchasedTemplate } from '../_lib/purchased-templates.ts';
+import { sendCustomerDecisionEmail } from '../_lib/send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../_lib/normalize.ts';
 
 const LIST_LIMIT = 200;
@@ -408,6 +413,142 @@ async function runAdminAction(
   return { ok: true, atomic: false, storeSlug, warnings };
 }
 
+/**
+ * M5: on approve, append/update the purchase on
+ * user_profiles.purchased_templates (status 'approved', deduped by
+ * orderCode against the submit-time 'pending' entry). Best-effort:
+ * the approval already landed; failure is an exact warning.
+ */
+async function syncPurchasedOnApprove(
+  cfg: SupabaseConfig,
+  orderCode: string,
+): Promise<{ synced: boolean; warningAr: string }> {
+  const found = await supabaseRest(
+    cfg,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=customer_email,brand_name,subdomain,selected_plan,template_id,created_at,approved_at&limit=1`,
+  );
+  const order =
+    found.ok && Array.isArray(found.data) && found.data.length
+      ? (found.data[0] as Row)
+      : null;
+  let email = str(order?.customer_email, 200).toLowerCase();
+  let entry = order
+    ? {
+        orderCode,
+        storeSlug: str(order.subdomain, 80),
+        storeName: str(order.brand_name, 120),
+        templateSlug: str(order.template_id, 80),
+        planId: str(order.selected_plan, 40),
+        status: 'approved',
+        purchasedAt: str(order.created_at, 60) || new Date().toISOString(),
+      }
+    : null;
+  if (!entry || !email) {
+    const mirrorRes = await supabaseRest(
+      cfg,
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=customer_email,store_name,store_slug,plan_id,template_slug,created_at&limit=1`,
+    );
+    const mirror =
+      mirrorRes.ok && Array.isArray(mirrorRes.data) && mirrorRes.data.length
+        ? (mirrorRes.data[0] as Row)
+        : null;
+    if (mirror) {
+      email = email || str(mirror.customer_email, 200).toLowerCase();
+      entry = entry ?? {
+        orderCode,
+        storeSlug: str(mirror.store_slug, 80),
+        storeName: str(mirror.store_name, 120),
+        templateSlug: str(mirror.template_slug, 80),
+        planId: str(mirror.plan_id, 40),
+        status: 'approved',
+        purchasedAt: str(mirror.created_at, 60) || new Date().toISOString(),
+      };
+    }
+  }
+  if (!entry || !email) {
+    return {
+      synced: false,
+      warningAr: 'ما قدرناش نحدد إيميل العميل عشان نسجل القالب المشترى على ملفه — الاعتماد نفسه تم.',
+    };
+  }
+  const appended = await appendPurchasedTemplate(cfg, email, entry);
+  return { synced: appended.ok, warningAr: appended.warningAr };
+}
+
+/**
+ * Customer decision email (Kareem 23:06): approve -> congrats +
+ * live store + dashboard links; reject -> reason + re-upload/track
+ * link. EmailJS primary from sketchorder.eg@gmail.com, Resend
+ * secondary. NON-BLOCKING: 6s cap, failure recorded on
+ * email_notified/email_channel/email_error (both order tables)
+ * and returned as a warning — the admin action never fails on it.
+ */
+async function fireCustomerDecisionEmail(
+  cfg: SupabaseConfig,
+  orderCode: string,
+  decision: 'approved' | 'rejected',
+  rejectionReason = '',
+): Promise<{ notified: boolean; provider: string; errorAr: string }> {
+  const found = await supabaseRest(
+    cfg,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=customer_email,client_name,brand_name,subdomain,plan_name,rejection_reason&limit=1`,
+  );
+  const order =
+    found.ok && Array.isArray(found.data) && found.data.length
+      ? (found.data[0] as Row)
+      : null;
+  let customerEmail = str(order?.customer_email, 200);
+  let clientName = str(order?.client_name, 120);
+  let brandName = str(order?.brand_name, 120);
+  let storeSlug = str(order?.subdomain, 80);
+  let planName = str(order?.plan_name, 120);
+  const storedReason = str(order?.rejection_reason, 500);
+  if (!customerEmail) {
+    const mirrorRes = await supabaseRest(
+      cfg,
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=customer_email,customer_name,store_name,store_slug,rejection_reason&limit=1`,
+    );
+    const mirror =
+      mirrorRes.ok && Array.isArray(mirrorRes.data) && mirrorRes.data.length
+        ? (mirrorRes.data[0] as Row)
+        : null;
+    if (mirror) {
+      customerEmail = str(mirror.customer_email, 200);
+      clientName = clientName || str(mirror.customer_name, 120);
+      brandName = brandName || str(mirror.store_name, 120);
+      storeSlug = storeSlug || str(mirror.store_slug, 80);
+    }
+  }
+
+  const timeoutResult = {
+    ok: false,
+    provider: 'none' as const,
+    errorAr: 'إيميل القرار للعميل أخد وقت أطول من ٦ ثواني — القرار نفسه اتسجل.',
+  };
+  const result = await withTimeout(
+    sendCustomerDecisionEmail({
+      decision,
+      orderCode,
+      clientName,
+      customerEmail,
+      brandName,
+      storeSlug,
+      planName,
+      rejectionReason: rejectionReason || storedReason,
+    }).then((r) => ({
+      ok: r.ok && r.deliveredTo.includes(customerEmail.trim().toLowerCase()),
+      provider: r.provider,
+      errorAr: r.ok ? '' : r.errorAr || 'إرسال إيميل القرار للعميل فشل.',
+    })),
+    6000,
+    timeoutResult,
+  );
+  const error = result.ok ? null : result.errorAr;
+  await markEmailNotified('admin_orders', 'order_code', orderCode, result.ok, result.provider, error);
+  await markEmailNotified('website_orders', 'display_id', orderCode, result.ok, result.provider, error);
+  return { notified: result.ok, provider: result.provider, errorAr: result.ok ? '' : result.errorAr };
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
   if (!isSameOrigin(req)) {
@@ -429,8 +570,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const adminEmail = await verifyAdmin(req);
-  if (!adminEmail) {
+  const adminAuth = await verifyAdminRequest(req);
+  if (!adminAuth.ok) {
     res.status(403).json({
       ok: false,
       errorCode: 'admin_required',
@@ -517,6 +658,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
       const statusAr =
         action === 'reject' ? 'اترفض' : action === 'archive' ? 'اتأرشف ومش هيظهر للعميل' : 'اتحذف نهائياً واتحرر رابطه';
+      // Reject -> customer decision email (reason + re-upload/track
+      // link), non-blocking, recorded on email_notified/error.
+      const customerEmail =
+        action === 'reject'
+          ? await fireCustomerDecisionEmail(cfg, orderCode, 'rejected', reason)
+          : null;
+      const warnings = [...result.warnings];
+      if (customerEmail && !customerEmail.notified && customerEmail.errorAr) {
+        warnings.push(customerEmail.errorAr);
+      }
       res.status(200).json({
         ok: true,
         action,
@@ -524,8 +675,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         storeSlug: result.storeSlug,
         status: action === 'reject' ? 'rejected' : action === 'archive' ? 'archived' : 'deleted',
         atomic: result.atomic,
+        ...(customerEmail ? { customerEmail } : {}),
         messageAr: `طلب ${orderCode} ${statusAr}.`,
-        warnings: result.warnings,
+        warnings,
       });
       return;
     }
@@ -550,6 +702,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    // M5: purchased_templates append (approved) on the customer
+    // profile, deduped against the submit-time pending entry.
+    const purchased = await syncPurchasedOnApprove(cfg, orderCode);
+    const warnings = [...outcome.warnings];
+    if (!purchased.synced && purchased.warningAr) warnings.push(purchased.warningAr);
+    // Approve -> customer congrats email (live store + dashboard
+    // links + order code), non-blocking, recorded email_notified.
+    const customerEmail = await fireCustomerDecisionEmail(cfg, orderCode, 'approved');
+    if (!customerEmail.notified && customerEmail.errorAr) warnings.push(customerEmail.errorAr);
     res.status(200).json({
       ok: true,
       orderCode,
@@ -559,8 +720,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // Full store_config stamping lives in the admin client
       // (OwnerAdminPage.handleApproveAndDeploy) — it must still run.
       stampingRequired: true,
+      purchasedTemplateSynced: purchased.synced,
+      customerEmail,
       messageAr: 'الطلب اتعتمد والمتجر بقى لايف — كمّل خطوة تجهيز المتجر من لوحة الأدمن.',
-      warnings: outcome.warnings,
+      warnings,
     });
   } catch {
     res.status(502).json({

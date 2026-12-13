@@ -91,6 +91,7 @@ import {
   type SupabaseConfig,
 } from '../_lib/server.ts';
 import { sendAdminOrderEmail } from '../_lib/send-admin-order-email.ts';
+import { adminNotificationEmail, senderPath } from '../_lib/email.ts';
 import {
   normalizeEmail,
   normalizeOrderCode,
@@ -328,8 +329,9 @@ async function storeReceipt(
 // ---------------------------------------------------------------------------
 // Email (non-blocking; shared builder/sender in
 // api/_lib/send-admin-order-email.ts — RTL table, top admin CTA,
-// WhatsApp button, receipt as CID attachment, reply_to customer,
-// Resend + karimo07zsc@gmail.com copy, EmailJS fallback)
+// WhatsApp button, reply_to customer; sender path: EmailJS primary
+// from sketchorder.eg@gmail.com + Resend secondary copy to
+// karimo07zsc@gmail.com with receipt CID)
 // ---------------------------------------------------------------------------
 
 /**
@@ -610,7 +612,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // that could double-write.
     const sync = {
       websiteOrders: false, adminOrders: false, merchantStore: false,
-      customer: false, userProfile: false,
+      customer: false, userProfile: false, purchasedTemplate: false,
     };
     let atomic = false;
     const rpcWrite = await supabaseRest(
@@ -794,11 +796,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         governorate: order.governorate,
         amount: order.amount,
         storeSlug: order.subdomain,
+        // M5: purchased_templates append (pending; approve updates
+        // the same orderCode entry to approved, deduped).
+        purchasedTemplate: {
+          orderCode: order.orderCode,
+          storeSlug: order.subdomain,
+          storeName: order.brandName,
+          templateSlug: order.templateId,
+          planId: order.plan,
+          status: 'pending',
+          purchasedAt: new Date().toISOString(),
+        },
       },
       { countOrder: true },
     );
     sync.customer = customerSync.customer;
     sync.userProfile = customerSync.userProfile;
+    sync.purchasedTemplate = customerSync.purchasedTemplate;
     warnings.push(...customerSync.warnings);
 
     // Email (shared M3 builder: CID receipt, top admin CTA,
@@ -815,7 +829,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       deliveredTo: [] as string[],
       adminDelivered: false,
       ownerCopyDelivered: false,
-      errorAr: 'إشعار الإيميل أخد وقت أطول من ٦ ثواني — الطلب محفوظ، جرّب إعادة الإرسال من لوحة الأدمن.',
+      senderPath: senderPath(adminNotificationEmail(), order.customerEmail),
+      errorAr: 'إشعار الإيميل أخد وقت أطول من 6 ثواني — الطلب محفوظ، جرّب إعادة الإرسال من لوحة الأدمن.',
       subject: '',
       adminUrl: '',
       receiptAttached: false,

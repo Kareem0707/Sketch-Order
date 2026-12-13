@@ -1,0 +1,534 @@
+// Sketch Order — M7 mascot support chat widget (2026-12-13).
+//
+// Launcher: desktop liquid-glass capsule (mascot + emerald online
+// dot + «الدعم» + unread badge) fixed at the inline-end corner
+// beside the dock; mobile mascot orb at bottom-[82px] end-3.5,
+// clear of the thumb dock. Panel is 360x510 (clamped to the
+// viewport on phones): greeting, quick chips, identity capture
+// (guest form, or Google auto when signed in), bubbles with the
+// mascot avatar on admin replies, attachment thumbnails/lightbox
+// + file cards, typing indicator before the system auto-ack, and
+// a composer with previews/remove/progress.
+//
+// Freshness: polling every 8s while open (30s closed, for the
+// unread badge) plus a Realtime subscription attempt — guests get
+// no Realtime events by design (RLS gives anon nothing, so another
+// visitor's thread can never leak), polling is the reliable path.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import {
+  MASCOT_SRC,
+  fetchSupportThread,
+  getStoredConversationId,
+  getVisitorId,
+  markSupportThreadRead,
+  readSupportIdentity,
+  saveGuestIdentity,
+  sendSupportMessage,
+  storeConversationId,
+  uploadSupportFiles,
+  type SupportConversationView,
+  type SupportIdentity,
+  type SupportMessageView,
+} from '../../lib/supportChat';
+import { SupportAttachments } from './SupportAttachments';
+import { SupportComposer, type ComposerFile } from './SupportComposer';
+
+const QUICK_CHIPS = [
+  'عايز أعمل متجر لمنتجاتي',
+  'أسعار الباقات إيه؟',
+  'طلبت موقع وعايز أتابع طلبي',
+  'عندي مشكلة في الدفع',
+];
+
+const GREETING =
+  'أهلاً بيك في Sketch Order 👋 أنا مساعد الدعم، اسألني عن الباقات أو متجرك أو طلبك، ولو محتاج تبعت صورة أو ملف ارفقه هنا على طول.';
+
+const timeLabel = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+};
+
+const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => (
+  <span
+    className="relative block shrink-0 rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
+    style={{ width: size, height: size }}
+  >
+    <img src={MASCOT_SRC} alt="" className="block w-full h-full object-cover" />
+  </span>
+);
+
+export const SupportChatWidget: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  const [visitorId] = useState(getVisitorId);
+  const [conversation, setConversation] = useState<SupportConversationView | null>(null);
+  const [messages, setMessages] = useState<SupportMessageView[]>([]);
+  const [identity, setIdentity] = useState<SupportIdentity>(() => readSupportIdentity());
+  const [identityDraft, setIdentityDraft] = useState<SupportIdentity>(() =>
+    readSupportIdentity(),
+  );
+  const [files, setFiles] = useState<ComposerFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const openRef = useRef(open);
+  openRef.current = open;
+  const conversationRef = useRef<SupportConversationView | null>(null);
+  conversationRef.current = conversation;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const typingTimer = useRef<number | null>(null);
+
+  const identityComplete = Boolean(
+    identity.name.trim() && (identity.email.trim() || identity.phone.trim()),
+  );
+  const unread = conversation?.unreadForCustomer ?? 0;
+
+  const scrollToBottom = useCallback((smooth = true) => {
+    requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    });
+  }, []);
+
+  const applyThread = useCallback(
+    (conv: SupportConversationView | null, msgs: SupportMessageView[]) => {
+      setConversation(conv);
+      if (conv) storeConversationId(conv.id);
+      setMessages((prev) => {
+        const byId = new Map(prev.map((m) => [m.id, m]));
+        for (const m of msgs) byId.set(m.id, m);
+        return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      });
+    },
+    [],
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      const result = await fetchSupportThread(
+        visitorId,
+        conversationRef.current?.id || getStoredConversationId() || undefined,
+      );
+      applyThread(result.conversation, result.messages);
+      setLoaded(true);
+      if (openRef.current && result.conversation && result.unreadForCustomer > 0) {
+        const marked = await markSupportThreadRead(visitorId, result.conversation.id);
+        setConversation(marked.conversation);
+      }
+    } catch {
+      // Polling failures stay silent; the next tick retries. The
+      // send path surfaces real errors to the customer.
+      setLoaded(true);
+    }
+  }, [visitorId, applyThread]);
+
+  // Initial load (badge) + polling: 8s open, 30s closed.
+  useEffect(() => {
+    void refresh();
+    const tick = window.setInterval(
+      () => void refresh(),
+      open ? 8000 : 30000,
+    );
+    return () => window.clearInterval(tick);
+  }, [refresh, open]);
+
+  // Realtime attempt (admin replies land instantly when the session
+  // is allowed to receive them; polling covers guests).
+  useEffect(() => {
+    if (!supabase || !conversation?.id) return;
+    const channel = supabase
+      .channel(`support-${conversation.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'support_messages',
+          filter: `conversation_id=eq.${conversation.id}`,
+        },
+        () => void refresh(),
+      )
+      .subscribe();
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [conversation?.id, refresh]);
+
+  useEffect(() => {
+    if (open) scrollToBottom(false);
+  }, [open, scrollToBottom]);
+
+  useEffect(() => {
+    if (open) scrollToBottom();
+  }, [messages.length, typing, open, scrollToBottom]);
+
+  useEffect(
+    () => () => {
+      if (typingTimer.current) window.clearTimeout(typingTimer.current);
+    },
+    [],
+  );
+
+  const openPanel = () => {
+    setOpen(true);
+    setError(null);
+    // Identity may have appeared since mount (Google sign-in).
+    const fresh = readSupportIdentity();
+    if (fresh.fromGoogle && !identity.fromGoogle) {
+      setIdentity(fresh);
+      setIdentityDraft(fresh);
+    }
+    void refresh();
+  };
+
+  const saveIdentity = () => {
+    const name = identityDraft.name.trim();
+    const email = identityDraft.email.trim().toLowerCase();
+    const phone = identityDraft.phone.trim();
+    if (!name || (!email && !phone)) {
+      setError('اكتب اسمك وإيميلك أو رقم موبايلك عشان نعرف نرد عليك.');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('الإيميل ده مش صالح — راجعه وحاول تاني.');
+      return;
+    }
+    const saved: SupportIdentity = { name, email, phone, fromGoogle: false };
+    saveGuestIdentity(saved);
+    setIdentity(saved);
+    setError(null);
+  };
+
+  const handleSend = async (text: string) => {
+    if (busy) return;
+    if (!identityComplete && !conversation) {
+      setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول عشان نعرف نرد عليك.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      let attachments: { path: string; name: string; mime: string; size: number }[] = [];
+      if (files.length) {
+        const uploaded = await uploadSupportFiles(
+          { visitorId },
+          files.map((f) => f.file),
+          (idx, pct) =>
+            setFiles((prev) =>
+              prev.map((f, i) => (i === idx ? { ...f, progress: pct } : f)),
+            ),
+        );
+        attachments = uploaded.map(({ path, name, mime, size }) => ({
+          path,
+          name,
+          mime,
+          size,
+        }));
+      }
+      const result = await sendSupportMessage({
+        visitorId,
+        conversationId: conversation?.id || getStoredConversationId() || undefined,
+        identity,
+        body: text,
+        attachments,
+      });
+      setFiles([]);
+      setConversation(result.conversation);
+      storeConversationId(result.conversation.id);
+      setMessages((prev) => {
+        const next = prev.some((m) => m.id === result.message.id)
+          ? prev
+          : [...prev, result.message];
+        return next;
+      });
+      if (result.ack) {
+        // Typing indicator, then the stored system auto-ack.
+        const ack = result.ack;
+        setTyping(true);
+        typingTimer.current = window.setTimeout(() => {
+          setTyping(false);
+          setMessages((prev) =>
+            prev.some((m) => m.id === ack.id) ? prev : [...prev, ack],
+          );
+          void markSupportThreadRead(visitorId, result.conversation.id)
+            .then((marked) => setConversation(marked.conversation))
+            .catch(() => undefined);
+        }, 1200);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
+      setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const showChips = loaded && messages.length === 0;
+  const showIdentityForm = !conversation && !identityComplete;
+
+  return (
+    <div dir="rtl" className="font-body">
+      {/* ---------- Launcher: desktop liquid-glass capsule ---------- */}
+      {!open ? (
+        <>
+          <button
+            type="button"
+            onClick={openPanel}
+            aria-label="فتح محادثة الدعم"
+            className="hidden lg:flex fixed bottom-5 end-5 z-[70] items-center gap-2.5 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_36px_rgba(20,21,23,0.22),inset_0_1px_0_rgba(255,255,255,0.7)] ps-1.5 pe-4 py-1.5 hover:scale-[1.03] active:scale-95 transition-transform"
+          >
+            <span className="relative shrink-0">
+              <MascotAvatar size={40} />
+              <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+            </span>
+            <span className="text-sm font-black text-[#141517] dark:text-white">الدعم</span>
+            {unread > 0 ? (
+              <span className="min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            ) : null}
+          </button>
+
+          {/* ---------- Launcher: mobile orb above the thumb dock ---------- */}
+          <button
+            type="button"
+            onClick={openPanel}
+            aria-label="فتح محادثة الدعم"
+            className="lg:hidden fixed bottom-[82px] end-3.5 z-[70] w-14 h-14 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
+          >
+            <span className="relative">
+              <MascotAvatar size={44} />
+              <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+            </span>
+            {unread > 0 ? (
+              <span className="absolute -top-1 -start-1 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center border-2 border-white">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            ) : null}
+          </button>
+        </>
+      ) : null}
+
+      {/* ---------- Panel 360x510 ---------- */}
+      {open ? (
+        <section
+          aria-label="محادثة الدعم"
+          className="fixed z-[80] bottom-[148px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-164px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
+        >
+          {/* Header */}
+          <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] text-white px-3.5 py-3">
+            <span className="relative shrink-0">
+              <MascotAvatar size={40} />
+              <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#141517]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-black text-sm leading-tight">دعم Sketch Order</p>
+              <p className="text-[11px] font-bold text-white/70 leading-tight">
+                متاح دلوقتي — بنرد عادة خلال دقائق
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="تصغير المحادثة"
+              onClick={() => setOpen(false)}
+              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+            >
+              <ChevronDown className="w-4.5 h-4.5" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              aria-label="إغلاق المحادثة"
+              onClick={() => setOpen(false)}
+              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+            >
+              <X className="w-4.5 h-4.5" strokeWidth={2} />
+            </button>
+          </header>
+
+          {/* Thread */}
+          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-2.5">
+            {/* Greeting */}
+            <div className="flex items-end gap-2">
+              <MascotAvatar size={28} />
+              <div className="max-w-[82%] rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
+                <p className="text-[13px] font-bold leading-relaxed text-[#141517]">
+                  {GREETING}
+                </p>
+              </div>
+            </div>
+
+            {showChips ? (
+              <div className="flex flex-wrap gap-1.5 ps-9">
+                {QUICK_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!identityComplete && !conversation) {
+                        setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول، وبعدين دوس على السؤال.');
+                        return;
+                      }
+                      void handleSend(chip);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#F97316]/50 bg-orange-50 px-2.5 py-1.5 text-[11px] font-black text-[#9A3412] hover:bg-orange-100 transition-colors disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3 h-3" strokeWidth={2} />
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {identity.fromGoogle && !conversation ? (
+              <p className="mx-auto w-fit max-w-full truncate rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-black text-emerald-800">
+                هتتكلم باسم {identity.name || identity.email} (حساب Google)
+              </p>
+            ) : null}
+
+            {conversation?.status === 'closed' ? (
+              <p className="mx-auto w-fit rounded-full bg-[#141517]/5 border border-[#E6E3DC] px-3 py-1 text-[11px] font-black text-[#5A5E68]">
+                المحادثة دي مقفولة — ابعت رسالة جديدة وهتتفتح تاني
+              </p>
+            ) : null}
+
+            {messages.map((m) => {
+              if (m.senderType === 'system') {
+                return (
+                  <div key={m.id} className="flex items-end gap-2">
+                    <MascotAvatar size={28} />
+                    <div className="max-w-[82%] rounded-2xl rounded-es-md bg-emerald-50 border border-emerald-200 px-3 py-2.5">
+                      <p className="text-[13px] font-bold leading-relaxed text-emerald-900 whitespace-pre-wrap break-words">
+                        {m.body}
+                      </p>
+                      <p className="mt-1 text-[10px] font-bold text-emerald-700/70">
+                        {timeLabel(m.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+              if (m.senderType === 'customer') {
+                return (
+                  <div key={m.id} className="flex justify-start">
+                    <div className="max-w-[82%] rounded-2xl rounded-ss-md bg-[#F97316] text-white px-3 py-2.5 shadow-sm">
+                      {m.body ? (
+                        <p className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
+                          {m.body}
+                        </p>
+                      ) : null}
+                      <SupportAttachments attachments={m.attachments} tone="customer" />
+                      <p className="mt-1 text-[10px] font-bold text-white/75">
+                        {timeLabel(m.createdAt)}
+                        {m.isReadByAdmin ? ' • اتشافت' : ''}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
+                  <MascotAvatar size={28} />
+                  <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
+                    <p className="text-[10px] font-black text-[#F97316] mb-0.5">
+                      فريق Sketch Order
+                    </p>
+                    {m.body ? (
+                      <p className="text-[13px] font-bold leading-relaxed text-[#141517] whitespace-pre-wrap break-words">
+                        {m.body}
+                      </p>
+                    ) : null}
+                    <SupportAttachments attachments={m.attachments} tone="admin" />
+                    <p className="mt-1 text-[10px] font-bold text-[#5A5E68]">
+                      {timeLabel(m.createdAt)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+
+            {typing ? (
+              <div className="flex items-end gap-2" aria-label="الدعم بيكتب">
+                <MascotAvatar size={28} />
+                <div className="rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3.5 py-3 shadow-sm flex items-center gap-1">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="w-1.5 h-1.5 rounded-full bg-[#5A5E68] animate-bounce"
+                      style={{ animationDelay: `${i * 160}ms` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {error ? (
+            <p className="shrink-0 mx-3 mb-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[12px] font-black text-rose-800 leading-relaxed">
+              {error}
+            </p>
+          ) : null}
+
+          {/* Identity capture (guest) */}
+          {showIdentityForm ? (
+            <div className="shrink-0 border-t border-[#E6E3DC] bg-white px-3 py-3 space-y-2">
+              <p className="flex items-center gap-1.5 text-xs font-black text-[#141517]">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" strokeWidth={2} />
+                قبل ما نبدأ، عرّفنا بنفسك
+              </p>
+              <input
+                value={identityDraft.name}
+                onChange={(e) => setIdentityDraft((d) => ({ ...d, name: e.target.value }))}
+                placeholder="اسمك"
+                aria-label="اسمك"
+                className="w-full rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={identityDraft.email}
+                  onChange={(e) => setIdentityDraft((d) => ({ ...d, email: e.target.value }))}
+                  placeholder="الإيميل"
+                  aria-label="الإيميل"
+                  dir="ltr"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white text-left"
+                />
+                <input
+                  value={identityDraft.phone}
+                  onChange={(e) => setIdentityDraft((d) => ({ ...d, phone: e.target.value }))}
+                  placeholder="رقم الموبايل"
+                  aria-label="رقم الموبايل"
+                  dir="ltr"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white text-left"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={saveIdentity}
+                className="w-full rounded-xl bg-[#141517] text-white py-2.5 text-sm font-black hover:bg-[#2a2c30] transition-colors"
+              >
+                حفظ وبدء المحادثة
+              </button>
+              <p className="text-[10px] font-bold text-[#5A5E68] leading-relaxed">
+                بياناتك بتستخدم للرد عليك بس، والمرفقات بتتخزن بشكل خاص ومش بتتفتح غير من فريق الدعم.
+              </p>
+            </div>
+          ) : (
+            <SupportComposer
+              placeholder="اكتب رسالتك هنا…"
+              busy={busy}
+              files={files}
+              onFilesChange={setFiles}
+              onSend={(text) => void handleSend(text)}
+              onError={setError}
+              autoFocus
+            />
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+};

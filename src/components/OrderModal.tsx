@@ -25,6 +25,7 @@ import confetti from 'canvas-confetti';
 import type { BlueprintFormData, CustomStoreConfig } from '../types';
 import { playStampSlam, playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format-numbers';
 import {
   getActiveGoogleClientId,
   saveGoogleClientId,
@@ -152,7 +153,7 @@ const getPlanInfo = (
      price,
      priceDisplay:
        typeof price === 'number'
-         ? `${price.toLocaleString('en-US')} ج.م`
+         ? formatCurrencyEGP(price)
          : lang === 'ar' && plan.customPriceLabelAr
            ? plan.customPriceLabelAr
            : t('order.016'),
@@ -513,7 +514,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      ? applyPromo(currentPlan.price, appliedPromo.discountPct)
      : null;
  const totalPriceDisplay = promoTotals
-   ? `${promoTotals.totalEgp.toLocaleString('en-US')} ج.م`
+   ? formatCurrencyEGP(promoTotals.totalEgp)
    : currentPlan.priceDisplay;
  const handleApplyPromo = async () => {
    if (typeof currentPlan.price !== 'number') {
@@ -774,7 +775,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
      const newOrder: CheckoutSubmitPayload['order'] = {
        id: orderId,
-       createdAt: new Date().toLocaleString('ar-EG'),
+       createdAt: formatDateArLatin(new Date()),
        clientName: formData.fullName.trim(),
        customerEmail: formData.customerEmail?.trim(),
        isGoogleVerified: formData.isGoogleVerified,
@@ -903,7 +904,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        shapes: ['square', 'circle'],
      });
      setGeneratedOrderId(savedOrderId);
-     setStampDate(new Date().toLocaleDateString('ar-EG'));
+     setStampDate(formatDateArLatin(new Date(), { day: 'numeric', month: 'numeric', year: 'numeric' }));
      setSubmitStage('idle');
      setIsSubmitted(true);
    } catch (err) {
@@ -928,7 +929,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    const normalizedPhone = normalizeEgyptianPhone(formData.whatsapp) || formData.whatsapp;
    const message = `${t('order.144')}
 ${t('order.145')} (${generatedOrderId || orderIdRef.current}):
-- ${t('order.146')}: ${currentPlan.name} (${totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${promoTotals.discountAmountEgp.toLocaleString('en-US')} ج.م (${appliedPromo.discountPct}٪)` : ''}
+- ${t('order.146')}: ${currentPlan.name} (${totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${formatCurrencyEGP(promoTotals.discountAmountEgp)} (${formatNum(appliedPromo.discountPct)}٪)` : ''}
 - ${t('order.147')}: ${formData.fullName}${formData.customerEmail ? `\n${t('order.143', { email: formData.customerEmail })}` : ''}
 - ${t('order.148')}: ${formData.storeName}
 - القالب: ${selectedTemplate ? templateDisplayName(selectedTemplate.nameEn) : '—'}
@@ -1533,7 +1534,7 @@ ${t('order.155')}`;
              </span>
              {promoTotals ? (
                <span className="text-xs font-black font-mono text-zinc-500 dark:text-zinc-400 line-through block">
-                 {promoTotals.originalEgp.toLocaleString('en-US')} ج.م
+                 {formatCurrencyEGP(promoTotals.originalEgp)}
                </span>
              ) : null}
              <span className="text-[10px] block font-bold text-zinc-500 dark:text-zinc-400">{t('order.094')}</span>
@@ -1750,11 +1751,11 @@ ${t('order.155')}`;
  <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
  <div className="flex items-center justify-between">
  <span>{t('promo.originalPrice')}</span>
- <span className="font-mono line-through">{promoTotals.originalEgp.toLocaleString('en-US')} ج.م</span>
+ <span className="font-mono line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
  </div>
  <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
  <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
- <span className="font-mono">-{promoTotals.discountAmountEgp.toLocaleString('en-US')} ج.م</span>
+ <span className="font-mono tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
  </div>
  </div>
  ) : null}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
+import { SupportChatWidget } from './components/support/SupportChatWidget';
 import { PageScrollBar } from './components/ScrollBar';
 import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
@@ -581,6 +582,9 @@ export const App: React.FC = () => {
           onSelectTab={handleSelectBottomTab}
         />
 
+        {/* M7 mascot support chat (capsule/orb + panel). */}
+        <SupportChatWidget />
+
         {/* Page scrollbar (right-edge progress thumb). Mounted once per
             view branch — App has no single wrapper; branches are
             exclusive, so exactly one instance is ever in the DOM. */}
@@ -1085,6 +1089,9 @@ export const App: React.FC = () => {
           replaces the old dark pill dock that used to render inside
           HeroSection. */}
       <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
+
+      {/* M7 mascot support chat (capsule/orb + panel). */}
+      <SupportChatWidget />
 
       {/* Page scrollbar (right-edge progress thumb). */}
       <PageScrollBar />

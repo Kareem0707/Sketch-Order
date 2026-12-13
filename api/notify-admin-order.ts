@@ -19,8 +19,10 @@
 //        -> 400 only for a malformed payload, 403 cross-origin,
 //           405 wrong method.
 //
-// Provider chain: Resend REST (RESEND_API_KEY) first; on absence or
-// failure, EmailJS REST fallback (service/template/public-key from
+// Sender path (Kareem 23:03): EmailJS PRIMARY from
+// sketchorder.eg@gmail.com; Resend SECONDARY copy to
+// karimo07zsc@gmail.com only until a domain is verified
+// (service/template/public-key from
 // EMAILJS_* env, falling back to the existing VITE_EMAILJS_* env vars
 // Vercel also exposes to functions, and to the known service/template
 // ids service_2a9qka8 / template_kq9qd4e). No SDK dependencies.
@@ -61,7 +63,10 @@ const SITE_URL = 'https://sketchorder.vercel.app';
 const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
 // Existing EmailJS account (see src/lib/emailNotifications.ts): the
 // new-order template's params are mapped onto the admin order below.
-const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
+// M3 single-admin lock (config/admin-auth.ts): test-mode auth is
+// kelshafie8743@gmail.com ONLY. (The Resend owner copy to
+// karimo07zsc@gmail.com elsewhere is email delivery, not access.)
+const ADMIN_EMAILS = ['kelshafie8743@gmail.com'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;
 
@@ -400,11 +405,10 @@ interface SendResult {
 }
 
 /**
- * Delegates to the shared email layer (api/_lib/email.ts): Resend to
- * the admin email AND a copy to karimo07zsc@gmail.com (the only
- * address onboarding@resend.dev reaches until a domain is verified),
- * EmailJS fallback when Resend does not reach the admin email.
- * Test mode with an explicit recipient gets no owner copy.
+ * Delegates to the shared email layer (api/_lib/email.ts): EmailJS
+ * primary from sketchorder.eg@gmail.com to the admin email +
+ * Resend secondary copy to karimo07zsc@gmail.com only until a
+ * domain is verified. Test mode: no owner copy.
  */
 async function sendEmail(
   to: string,
@@ -441,6 +445,16 @@ async function sendEmail(
       total: order?.amountLabel || '—',
       order_link: order?.storeUrl || SITE_URL,
       portal_link: ADMIN_PANEL_URL,
+      from_name: 'Sketch Order',
+      from_email: 'sketchorder.eg@gmail.com',
+      customer_email: order?.customerEmail || '—',
+      receipt_link: ADMIN_PANEL_URL,
+      receipt_url: order?.receiptUrl || ADMIN_PANEL_URL,
+      receipt_details: order?.receiptUrl
+        ? `إيصال التحويل: ${order.receiptUrl}`
+        : 'إيصال التحويل موجود في لوحة الأدمن (وCID في نسخة Resend).',
+      admin_order_link: ADMIN_PANEL_URL,
+      reply_to: order?.customerEmail || 'sketchorder.eg@gmail.com',
     },
   });
   return {

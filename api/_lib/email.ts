@@ -3,20 +3,26 @@
 // and api/custom-quote-inquiry.ts so the delivery rules live in ONE
 // place. No SDK dependencies; Resend + EmailJS over REST.
 //
-// LIVE SETUP (2026-12-13): RESEND_API_KEY is set in Vercel and
-// ADMIN_NOTIFICATION_EMAIL=sketchorder.eg@gmail.com.
-// LIMITATION: until a custom domain is verified in Resend, the sender
-// is onboarding@resend.dev, which Resend only delivers to the Resend
-// account owner's email (karimo07zsc@gmail.com). A send to
-// sketchorder.eg@gmail.com is REJECTED by Resend in that state.
-// (kasedkarim.com is NOT Kareem's domain — never configure it.)
+// LIVE SETUP: EmailJS service connected to sketchorder.eg@gmail.com;
+// RESEND_API_KEY set in Vercel; ADMIN_NOTIFICATION_EMAIL defaults to
+// sketchorder.eg@gmail.com. (kasedkarim.com is NOT Kareem's domain —
+// never configure it as a Resend sender.)
 //
-// Delivery strategy for admin notifications, in order:
-//   1. Resend to the admin notification email (separate call).
-//   2. Resend copy to karimo07zsc@gmail.com (separate call, so a
-//      sandbox rejection of recipient #1 cannot sink the copy).
-//   3. If the admin email was NOT delivered by Resend, EmailJS
-//      fallback to the admin email (EmailJS can reach it today).
+// EXACT SENDER PATH (Kareem 2026-12-13 23:03, admin notifications
+// + test email + support):
+//   1. PRIMARY — EmailJS: sender account sketchorder.eg@gmail.com
+//      (the connected EmailJS service), from_name 'Sketch Order',
+//      to the admin notification email, reply_to = customer.
+//      Template variables carry order + receipt link/details
+//      (EmailJS cannot attach the receipt file).
+//   2. SECONDARY COPY — Resend to karimo07zsc@gmail.com ONLY,
+//      from 'Sketch Order <onboarding@resend.dev>' (or RESEND_FROM),
+//      receipt as CID inline attachment, reply_to = customer.
+//      Until a domain is verified in Resend (RESEND_FROM set to a
+//      non-onboarding address) Resend NEVER sends to the primary;
+//      after verification it is also the primary fallback when
+//      EmailJS fails.
+//
 // email_notified must reflect ACTUAL delivery: callers record
 // result.ok / result.provider from here, never assume success.
 // Email failure NEVER fails an order — callers treat this as
@@ -25,7 +31,11 @@
 import { EMAIL_RE, env, fetchWithTimeout, str } from './server.ts';
 
 export const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
-/** Resend account owner — the only address onboarding@resend.dev reaches. */
+/** Primary sender account (EmailJS service) + default recipient. */
+export const PRIMARY_SENDER_EMAIL = 'sketchorder.eg@gmail.com';
+export const SENDER_FROM_NAME = 'Sketch Order';
+/** Resend account owner — secondary copy recipient ONLY until a
+ *  domain is verified; not a platform admin (M3 lock). */
 export const OWNER_COPY_EMAIL = 'karimo07zsc@gmail.com';
 const DEFAULT_RESEND_FROM = 'Sketch Order <onboarding@resend.dev>';
 // Existing EmailJS account (see src/lib/emailNotifications.ts).
@@ -45,13 +55,60 @@ export interface EmailResult {
   adminDelivered: boolean;
   ownerCopyDelivered: boolean;
   errorAr?: string;
+  /** Exact sender path (primary EmailJS / secondary Resend copy). */
+  senderPath: SenderPath;
 }
 
+export interface SenderPath {
+  primary: { provider: 'emailjs'; fromName: string; fromEmail: string; to: string };
+  secondary: {
+    provider: 'resend';
+    from: string;
+    copyTo: string;
+    domainVerified: boolean;
+    receipt: 'cid-attachment';
+  };
+  replyTo: string;
+}
+
+/** Resend From with the Sketch Order display name enforced. */
+export function resendFrom(): string {
+  const raw = str(env().RESEND_FROM, 200);
+  if (!raw) return DEFAULT_RESEND_FROM;
+  return raw.includes('<') ? raw : `${SENDER_FROM_NAME} <${raw}>`;
+}
+
+/** True once RESEND_FROM names a verified custom domain. */
+export function resendDomainVerified(): boolean {
+  const raw = str(env().RESEND_FROM, 200).toLowerCase();
+  return Boolean(raw) && !raw.includes('onboarding@resend.dev');
+}
+
+export function senderPath(primaryTo: string, replyTo = ''): SenderPath {
+  return {
+    primary: {
+      provider: 'emailjs',
+      fromName: SENDER_FROM_NAME,
+      fromEmail: PRIMARY_SENDER_EMAIL,
+      to: primaryTo,
+    },
+    secondary: {
+      provider: 'resend',
+      from: resendFrom(),
+      copyTo: OWNER_COPY_EMAIL,
+      domainVerified: resendDomainVerified(),
+      receipt: 'cid-attachment',
+    },
+    replyTo,
+  };
+}
+
+/** In sender-path order: EmailJS primary, Resend secondary. */
 export function configuredProviders(): EmailProvider[] {
   const e = env();
   const list: EmailProvider[] = [];
-  if (e.RESEND_API_KEY) list.push('resend');
   if (e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY) list.push('emailjs');
+  if (e.RESEND_API_KEY) list.push('resend');
   return list;
 }
 
@@ -78,9 +135,18 @@ async function sendViaResend(
   text: string,
   replyTo: string,
   attachments: EmailAttachment[] = [],
+  fromName = '',
 ): Promise<boolean> {
   const e = env();
   if (!e.RESEND_API_KEY) return false;
+  // From-name override keeps the configured address: 'Name <addr>'
+  // with the name swapped, or 'Name <bare-addr>'.
+  const configuredFrom = e.RESEND_FROM || DEFAULT_RESEND_FROM;
+  const from = fromName
+    ? configuredFrom.includes('<')
+      ? configuredFrom.replace(/^[^<]*/, `${fromName} `)
+      : `${fromName} <${configuredFrom.trim()}>`
+    : configuredFrom;
   try {
     const res = await fetchWithTimeout('https://api.resend.com/emails', {
       method: 'POST',
@@ -89,7 +155,7 @@ async function sendViaResend(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: e.RESEND_FROM || DEFAULT_RESEND_FROM,
+        from,
         to: [to],
         subject,
         html,
@@ -117,6 +183,8 @@ async function sendViaEmailJs(
   to: string,
   subject: string,
   templateParams: Record<string, string>,
+  fromName = '',
+  replyTo = '',
 ): Promise<boolean> {
   const e = env();
   const publicKey = e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY || '';
@@ -133,7 +201,16 @@ async function sendViaEmailJs(
         // EmailJS blocks non-browser API calls unless the account
         // allows them or the private key rides as accessToken.
         ...(e.EMAILJS_PRIVATE_KEY ? { accessToken: e.EMAILJS_PRIVATE_KEY } : {}),
-        template_params: { ...templateParams, to_email: to, subject },
+        template_params: {
+          ...templateParams,
+          to_email: to,
+          subject,
+          from_name: fromName || SENDER_FROM_NAME,
+          from_email: PRIMARY_SENDER_EMAIL,
+          sender_email: PRIMARY_SENDER_EMAIL,
+          owner_name: templateParams.owner_name || SENDER_FROM_NAME,
+          reply_to: replyTo || templateParams.reply_to || PRIMARY_SENDER_EMAIL,
+        },
       }),
     });
     return res.ok;
@@ -155,12 +232,22 @@ export interface SendEmailOptions {
    */
   copyToOwner?: boolean;
   replyTo?: string;
+  /** Display From name (EmailJS from_name + Resend From name). */
+  fromName?: string;
+  /**
+   * Sender path. Default AND 'emailjs-primary' (Kareem 23:03):
+   * EmailJS primary from sketchorder.eg@gmail.com, Resend ONLY as
+   * the secondary copy to karimo07zsc@gmail.com (plus primary
+   * fallback after Resend domain verification). 'default' is the
+   * legacy Resend-first chain, kept only if explicitly requested.
+   */
+  delivery?: 'default' | 'emailjs-primary';
   /** EmailJS template params (to_email/subject are set by the helper). */
   emailJsParams?: Record<string, string>;
   /**
-   * Resend attachments (e.g. the transfer receipt as CID inline).
-   * EmailJS cannot carry attachments — the fallback email notes the
-   * receipt lives in the admin panel instead.
+   * Resend attachments (transfer receipt CID inline on the
+   * secondary copy). EmailJS cannot attach — its template
+   * variables carry the receipt link/details instead.
    */
   attachments?: EmailAttachment[];
 }
@@ -185,8 +272,71 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       deliveredTo,
       adminDelivered: false,
       ownerCopyDelivered: false,
+      senderPath: senderPath(primary, replyTo),
       errorAr:
         'خدمة إشعارات الإيميل مش مهيأة لسه — ضيف RESEND_API_KEY أو مفاتيح EmailJS في إعدادات Vercel. الطلب نفسه محفوظ وسليم.',
+    };
+  }
+
+  const fromName = (opts.fromName ?? '').trim() || SENDER_FROM_NAME;
+
+  if ((opts.delivery ?? 'emailjs-primary') === 'emailjs-primary') {
+    // 1. PRIMARY: EmailJS to the admin notification email, sent
+    //    from the sketchorder.eg@gmail.com-connected service with
+    //    from_name + reply_to (customer) as template params.
+    let primaryDelivered = false;
+    if (
+      await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo)
+    ) {
+      primaryDelivered = true;
+      note('emailjs', primary);
+    }
+    // 2. SECONDARY: Resend copy to karimo07zsc@gmail.com ONLY —
+    //    no Resend attempt to the primary recipient.
+    let ownerCopyDelivered = false;
+    if (copyToOwner && primary !== OWNER_COPY_EMAIL) {
+      if (
+        await sendViaResend(
+          OWNER_COPY_EMAIL,
+          opts.subject,
+          opts.html,
+          opts.text,
+          replyTo,
+          opts.attachments,
+          fromName,
+        )
+      ) {
+        ownerCopyDelivered = true;
+        note('resend', OWNER_COPY_EMAIL);
+      }
+    }
+    // Domain verified + EmailJS missed: Resend may reach primary.
+    if (!primaryDelivered && resendDomainVerified()) {
+      if (
+        await sendViaResend(
+          primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName,
+        )
+      ) {
+        primaryDelivered = true;
+        note('resend', primary);
+      }
+    }
+    const provider: EmailChannel =
+      channels.length === 2 ? 'resend+emailjs' : (channels[0] ?? 'none');
+    return {
+      ok: deliveredTo.length > 0,
+      provider,
+      channels,
+      deliveredTo,
+      adminDelivered: primaryDelivered,
+      ownerCopyDelivered,
+      senderPath: senderPath(primary, replyTo),
+      ...(deliveredTo.length
+        ? {}
+        : {
+            errorAr:
+              'إرسال إشعار الإيميل فشل من مزوّد الخدمة — الطلب/الرسالة محفوظة في لوحة الأدمن.',
+          }),
     };
   }
 
@@ -195,7 +345,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // sink the other.
   let primaryDelivered = false;
   if (
-    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments)
+    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName)
   ) {
     primaryDelivered = true;
     note('resend', primary);
@@ -210,6 +360,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
         opts.text,
         replyTo,
         opts.attachments,
+        fromName,
       )
     ) {
       ownerCopyDelivered = true;
@@ -221,7 +372,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // not reach it (the expected path for sketchorder.eg@gmail.com
   // until a Resend domain is verified).
   if (!primaryDelivered) {
-    if (await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {})) {
+    if (await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo)) {
       primaryDelivered = true;
       note('emailjs', primary);
     }
@@ -236,6 +387,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     deliveredTo,
     adminDelivered: primaryDelivered,
     ownerCopyDelivered,
+    senderPath: senderPath(primary, replyTo),
     ...(deliveredTo.length
       ? {}
       : {

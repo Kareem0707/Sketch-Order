@@ -13,6 +13,11 @@
     font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: var(--paper);
     color: var(--ink);
+    /* M1 (2026-12-13): Western digits everywhere, tabular so KPIs,
+       charts, badges, prices, dates and order counts never jitter
+       as values change. Inherited by every surface; key numeric
+       elements also carry the tabular-nums class explicitly. */
+    font-variant-numeric: tabular-nums;
   }
 
   /* Phone stability (2026-12-06): the page must never shift or scroll

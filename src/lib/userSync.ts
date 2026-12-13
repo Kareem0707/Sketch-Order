@@ -50,6 +50,8 @@ export type { UnsyncedLocalOrder } from './userScope';
 
 export const USER_STORES_CACHE_KEY = 'sketch_user_stores_cache';
 export const USER_ORDERS_CACHE_KEY = 'sketch_user_orders_cache';
+export const USER_PURCHASED_TEMPLATES_CACHE_KEY =
+  'sketch_user_purchased_templates_cache';
 export const USER_STATE_CACHE_KEY = 'sketch_user_state_cache';
 export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
 export const USER_SYNCED_EVENT = 'sketch-user-synced';
@@ -93,6 +95,17 @@ export interface SyncedOrder {
   timeline: { id: string; labelAr: string; state: string }[];
 }
 
+/** M5 purchased template (user_profiles.purchased_templates). */
+export interface PurchasedTemplate {
+  orderCode: string;
+  storeSlug: string;
+  storeName: string;
+  templateSlug: string;
+  planId: string;
+  status: string;
+  purchasedAt: string;
+}
+
 interface SyncResponse {
   ok: boolean;
   email?: string;
@@ -103,6 +116,7 @@ interface SyncResponse {
   drafts?: Record<string, Record<string, unknown>>;
   stores?: SyncedStore[];
   orders?: SyncedOrder[];
+  purchasedTemplates?: PurchasedTemplate[];
   warnings?: string[];
   messageAr?: string;
 }
@@ -148,6 +162,7 @@ interface CloudMemory {
   email: string;
   stores: SyncedStore[];
   orders: SyncedOrder[];
+  purchasedTemplates: PurchasedTemplate[];
   syncedAt: number;
 }
 
@@ -189,6 +204,38 @@ export function readSyncedStores(): SyncedStore[] {
 
 export function readSyncedOrders(): SyncedOrder[] {
   return memoryMatchesCurrentProfile() ? (cloudMemory?.orders ?? []) : [];
+}
+
+/**
+ * Purchased templates — CLOUD-ONLY (M5): only the /api/user/sync
+ * response populates this (in-memory overwrite); the localStorage
+ * cache is never read back into a list and is wiped on sign-out /
+ * account switch (userScope enumeration).
+ */
+export function readPurchasedTemplates(): PurchasedTemplate[] {
+  return memoryMatchesCurrentProfile()
+    ? (cloudMemory?.purchasedTemplates ?? [])
+    : [];
+}
+
+/** Client-side dedupe by orderCode (server already dedupes). */
+function dedupePurchasedTemplates(
+  entries: PurchasedTemplate[] | undefined,
+): PurchasedTemplate[] {
+  if (!Array.isArray(entries)) return [];
+  const byKey = new Map<string, PurchasedTemplate>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const code = String(entry.orderCode ?? '').trim().toUpperCase();
+    const key =
+      code ||
+      `${String(entry.storeSlug ?? '').trim().toLowerCase()}|${String(entry.templateSlug ?? '').trim().toLowerCase()}`;
+    if (!key || key === '|') continue;
+    if (!byKey.has(key)) byKey.set(key, entry);
+  }
+  return [...byKey.values()].filter(
+    (entry) => String(entry.status ?? '').trim().toLowerCase() !== 'archived',
+  );
 }
 
 /** Quarantined local pending orders for the signed-in email. */
@@ -392,11 +439,13 @@ function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
       (s) => (s.status ?? '').trim().toLowerCase() !== 'archived',
     );
     const orders = res.orders.filter((o) => o.status !== 'archived');
-    cloudMemory = { email, stores, orders, syncedAt: Date.now() };
+    const purchasedTemplates = dedupePurchasedTemplates(res.purchasedTemplates);
+    cloudMemory = { email, stores, orders, purchasedTemplates, syncedAt: Date.now() };
     lastSyncAt = cloudMemory.syncedAt;
     lastSyncError = null;
     writeJson(USER_STORES_CACHE_KEY, stores);
     writeJson(USER_ORDERS_CACHE_KEY, orders);
+    writeJson(USER_PURCHASED_TEMPLATES_CACHE_KEY, purchasedTemplates);
 
     const cloudOrderCodes = new Set(
       orders.map((o) => (o.orderCode ?? '').trim().toUpperCase()).filter(Boolean),
@@ -454,6 +503,7 @@ function syntheticFromMemory(email: string): SyncResponse | null {
     email,
     stores: cloudMemory.stores,
     orders: cloudMemory.orders,
+    purchasedTemplates: cloudMemory.purchasedTemplates,
   };
 }
 

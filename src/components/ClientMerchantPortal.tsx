@@ -38,8 +38,9 @@ import type {
 import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { formatNum, formatTimeArLatin, toLatinDigits } from '../utils/format-numbers';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
-import { AUTHORIZED_OWNER_EMAIL } from './SecretAdminGateModal';
+import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
   getStoredGoogleProfile,
   storeGoogleProfile,
@@ -110,13 +111,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  
  // Owner-only access gate: only the store owner (Google email == owner_email)
  // may enter the portal. The old subdomain-typing login is gone.
- // PLATFORM ADMIN OVERRIDE: the platform admin (Kareem) may enter ANY
- // store's portal to support clients. Admin emails are his Supabase admin
- // account and the admin Google gate's AUTHORIZED_OWNER_EMAIL. An admin
- // entry shows a "دخول أدمن" badge in the portal header.
- const PLATFORM_ADMIN_EMAILS = ['karimo07zsc@gmail.com', AUTHORIZED_OWNER_EMAIL];
- const isPlatformAdminEmail = (email: string) =>
- PLATFORM_ADMIN_EMAILS.includes((email || '').trim().toLowerCase());
+ // PLATFORM ADMIN OVERRIDE (M3 single-admin lock): only
+ // kelshafie8743@gmail.com may enter ANY store's portal to support
+ // clients (config/admin-auth.ts). karimo07zsc@gmail.com keeps
+ // normal merchant access to stores it owns, nothing more. An
+ // admin entry shows a "دخول أدمن" badge in the portal header.
  const [googleProfile, setGoogleProfile] = useState<GoogleUserProfile | null>(() =>
  getStoredGoogleProfile(),
  );
@@ -1623,7 +1622,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  return (
  <div
- className={`min-h-screen transition-colors ${
+ className={`min-h-screen tabular-nums transition-colors ${
  isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F]'
  } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-20`}
  >
@@ -1839,7 +1838,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          <div className="flex-1 space-y-0.5">
            <div className="font-bold">{liveDnsResult.message}</div>
            <div className="text-[10px] opacity-75">
-             {t('portal.153', { ips: liveDnsResult.resolvedIps.join(', ') || t('portal.038'), time: new Date(liveDnsResult.checkedAt).toLocaleTimeString('ar-EG') })}
+             {t('portal.153', { ips: liveDnsResult.resolvedIps.join(', ') || t('portal.038'), time: formatTimeArLatin(liveDnsResult.checkedAt) })}
            </div>
          </div>
        </div>
@@ -1863,8 +1862,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.091')}</span>
  <DollarSign className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
- {totalSales.toLocaleString()} <span className="text-sm font-heading">{t('pricing.008')}</span>
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ {formatNum(totalSales)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.092')}</p>
  </div>
@@ -1881,7 +1880,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.093')}</span>
  <Clock className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
  {newOrdersCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.095')}</p>
@@ -1899,7 +1898,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.096')}</span>
  <Package className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
  {currentStore.storeConfig.products.length} <span className="text-sm font-heading">{t('portal.097')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.098')}</p>
@@ -2002,7 +2001,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <h3 className="font-heading font-black text-base">حدود باقتك</h3>
  <QuotaMeter labelAr="المنتجات" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" />
  <QuotaMeter labelAr="التصنيفات" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" />
- <p className="text-[11px] font-bold opacity-60">طلبات جديدة: {newOrdersCount} — إجمالي المبيعات: {totalSales.toLocaleString()} {t('pricing.008')}</p>
+ <p className="text-[11px] font-bold opacity-60">طلبات جديدة: {newOrdersCount} — إجمالي المبيعات: {formatNum(totalSales)} {t('pricing.008')}</p>
  </div>
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">صحة المخزون</h3>
@@ -2023,8 +2022,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-cogs-panel>
  <h3 className="font-heading font-black text-base">صافي الربح (COGS مجمّد على الطلبات)</h3>
  {hasFrozenProfit ? (
- <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#D9722B]">{frozenProfit.toLocaleString()} {t('pricing.008')}</span>
- {expensesTotal > 0 && <> — مصروفات: {expensesTotal.toLocaleString()} — الصافي: <span className="font-mono font-black">{(frozenProfit - expensesTotal).toLocaleString()} {t('pricing.008')}</span></>}</p>
+ <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#D9722B]">{formatNum(frozenProfit)} {t('pricing.008')}</span>
+ {expensesTotal > 0 && <> — مصروفات: {formatNum(expensesTotal)} — الصافي: <span className="font-mono font-black">{formatNum(frozenProfit - expensesTotal)} {t('pricing.008')}</span></>}</p>
  ) : (
  <p className="text-xs font-bold opacity-70">لسه مفيش طلبات بسعر تكلفة معروف — ضيف سعر التكلفة لمنتجاتك وهيتحسب الربح تلقائياً مع تأكيد كل طلب.</p>
  )}
@@ -2099,7 +2098,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="font-heading font-black text-base">
  {t('portal.157', { name: order.customerName })}
  </div>
- <span className="text-xs font-mono opacity-50">{order.createdAt}</span>
+ <span className="text-xs font-mono opacity-50 tabular-nums">{toLatinDigits(order.createdAt)}</span>
  </div>
 
  {/* Status Selector */}
@@ -2208,7 +2207,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="text-xs space-y-1 font-bold">
  <p>{drawerOrder.customerName} — <span className="font-mono">{drawerOrder.customerPhone}</span></p>
  <p className="opacity-70">{drawerOrder.customerGovernorate} — {drawerOrder.customerAddress}</p>
- <p className="opacity-70">{drawerOrder.createdAt} — {STATUS_LABELS[drawerOrder.status]}</p>
+ <p className="opacity-70 tabular-nums">{toLatinDigits(drawerOrder.createdAt)} — {STATUS_LABELS[drawerOrder.status]}</p>
  </div>
  <div className="space-y-2">
  {drawerOrder.items.map((item, idx) => (
@@ -2218,16 +2217,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="line-clamp-1">{item.name}</div>
  <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
  {caps.cogsProfit && typeof item.netProfit === 'number' && (
- <div className="text-emerald-600 dark:text-emerald-400">ربح: {item.netProfit.toLocaleString()} (تكلفة {item.cogs?.toLocaleString()})</div>
+ <div className="text-emerald-600 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
  )}
  </div>
- <span className="font-mono font-black">{(item.price * item.quantity).toLocaleString()}</span>
+ <span className="font-mono font-black">{formatNum(item.price * item.quantity)}</span>
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{drawerOrder.totalAmount.toLocaleString()} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
- <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {drawerOrder.netProfit.toLocaleString()} {t('pricing.008')} (COGS {drawerOrder.cogsTotal?.toLocaleString()})</p>
+ <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (COGS {formatNum(drawerOrder.cogsTotal)})</p>
  )}
  <div className="space-y-2">
  <label className="block text-xs font-black">رسالة واتساب للعميل</label>
@@ -2354,7 +2353,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-500' : h.health === 'low' ? 'bg-amber-500/15 text-amber-600' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
  ); })()}
  {caps.cogsProfit && typeof prod.costPrice === 'number' && (
- <span className="block text-[10px] font-bold opacity-60 mt-1">تكلفة {prod.costPrice.toLocaleString()} — ربح القطعة {(prod.price - prod.costPrice).toLocaleString()}</span>
+ <span className="block text-[10px] font-bold opacity-60 mt-1">تكلفة {formatNum(prod.costPrice)} — ربح القطعة {formatNum(prod.price - prod.costPrice)}</span>
  )}
  </div>
 
@@ -2477,7 +2476,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب</span>
  </div>
  <div className="flex items-center gap-3">
- <span className="font-mono font-black text-[#D9722B]">{c.totalSpent.toLocaleString()} {t('pricing.008')}</span>
+ <span className="font-mono font-black text-[#D9722B]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
  <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#16A34A] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
  </div>
  </div>
@@ -2521,8 +2520,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.117')}</span>
  <DollarSign className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
- {analyticsRevenue.toLocaleString()} <span className="text-sm font-heading">{t('pricing.008')}</span>
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ {formatNum(analyticsRevenue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.118')}</p>
  </div>
@@ -2538,7 +2537,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.119')}</span>
  <ShoppingBag className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
  {analyticsBillableOrders.length} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.162', { count: deliveredCount })}</p>
@@ -2555,8 +2554,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.120')}</span>
  <TrendingUp className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
- {avgOrderValue.toLocaleString()} <span className="text-sm font-heading">{t('pricing.008')}</span>
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ {formatNum(avgOrderValue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.121')}</p>
  </div>
@@ -2572,7 +2571,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-mono font-black opacity-75">{t('portal.122')}</span>
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
  {deliveredCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.163', { count: orders.length })}</p>
@@ -2583,7 +2582,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {(Object.keys(statusCounts) as TenantCustomerOrder['status'][]).map((st) => (
  <span
  key={st}
- className="px-3 py-1.5 rounded-full border-2 border-inherit/20 text-xs font-black"
+ className="px-3 py-1.5 rounded-full border-2 border-inherit/20 text-xs font-black tabular-nums"
  >
  {STATUS_LABELS[st]}: <span className="font-mono">{statusCounts[st]}</span>
  </span>
@@ -2617,7 +2616,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="text-[11px] opacity-60">{t('portal.164', { count: p.units })}</div>
  </div>
  <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]">
- {t('common.currency', { amount: p.revenue.toLocaleString() })}
+ {t('common.currency', { amount: formatNum(p.revenue) })}
  </div>
  </div>
  ))
@@ -2644,7 +2643,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="flex items-center gap-2 shrink-0">
  <span className="font-bold opacity-70">{STATUS_LABELS[o.status]}</span>
  <span className="font-mono font-black text-[#D9722B] dark:text-[#E88B4D]">
- {t('common.currency', { amount: o.totalAmount.toLocaleString() })}
+ {t('common.currency', { amount: formatNum(o.totalAmount) })}
  </span>
  </div>
  </div>
@@ -2746,7 +2745,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  {expenses.slice(0, 8).map((e) => (
  <div key={e.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
- <span>{e.label}</span><span className="font-mono font-black">{e.amount.toLocaleString()} {t('pricing.008')}</span>
+ <span>{e.label}</span><span className="font-mono font-black">{formatNum(e.amount)} {t('pricing.008')}</span>
  </div>
  ))}
  </div>

@@ -1,15 +1,19 @@
-// Sketch Order — admin password scrypt hash (M3, 2026-12-13).
+// Sketch Order — admin password scrypt hash (M4 cloud single
+// source, 2026-12-13; supersedes the M3 fallback-only record).
 //
-// Fallback credential record for the admin gate: the hash string is
-// stored in admin_settings under key 'admin_password_hash' (value is
-// the plain string below, jsonb string) by
-// api/admin/change-password.ts. The primary credential stays the
-// Supabase Auth user password (updateUserById); this hash exists so
-// a password change still lands somewhere verifiable when the Auth
-// admin API is unreachable / unconfigured.
+// The ONE credential record lives in admin_settings under key
+// 'admin_credentials' with value:
+//   { email: 'kelshafie8743@gmail.com',
+//     password_hash: '<saltHex>:<scryptHex>',
+//     updated_at: '<ISO>' }
+// POST /api/admin/change-password writes it (upsert + mandatory
+// readback); POST /api/admin/login verifies against it FIRST and,
+// once the row exists, never falls back to any env/bootstrap
+// password. The Supabase Auth user of the same email is kept in
+// sync by change-password so the panel's RLS session uses the same
+// password — but this cloud hash is the login source of truth.
 //
-// Format: scrypt$<N>$<r>$<p>$<salt base64>$<derived key base64>
-// Params: N=16384, r=8, p=1, keylen=64, 16-byte random salt
+// scrypt params: N=16384, r=8, p=1, keylen=64, 16-byte random salt
 // (interactive-login profile; ~16 MiB, tens of ms server-side).
 // Node built-in crypto only — no new dependency. The plaintext is
 // never stored, logged, or returned.
@@ -22,11 +26,21 @@ const SCRYPT_P = 1;
 const KEY_LEN = 64;
 const SALT_LEN = 16;
 
+export const ADMIN_CREDENTIALS_KEY = 'admin_credentials';
+/** Legacy M3 fallback key — no longer written or read for login. */
 export const ADMIN_PASSWORD_HASH_KEY = 'admin_password_hash';
 /** Supabase Auth (bcrypt) silently truncates past 72 bytes. */
 export const ADMIN_PASSWORD_MAX_BYTES = 72;
 export const ADMIN_PASSWORD_MIN_LENGTH = 8;
 
+export interface AdminCredentialsRecord {
+  email: string;
+  /** '<saltHex>:<scryptHex>' */
+  password_hash: string;
+  updated_at: string;
+}
+
+/** Hash as '<saltHex>:<scryptHex>' (the stored password_hash). */
 export function hashAdminPassword(password: string): string {
   const salt = randomBytes(SALT_LEN);
   const derived = scryptSync(password, salt, KEY_LEN, {
@@ -34,39 +48,48 @@ export function hashAdminPassword(password: string): string {
     r: SCRYPT_R,
     p: SCRYPT_P,
   });
-  return [
-    'scrypt',
-    String(SCRYPT_N),
-    String(SCRYPT_R),
-    String(SCRYPT_P),
-    salt.toString('base64'),
-    derived.toString('base64'),
-  ].join('$');
+  return `${salt.toString('hex')}:${derived.toString('hex')}`;
 }
 
+const HEX_RE = /^[0-9a-f]+$/i;
+
 /**
- * Constant-time verify against a stored hash string. Returns false
- * for anything malformed; parameter bounds are enforced so a
- * tampered admin_settings row cannot turn verify into a CPU/memory
- * denial of service.
+ * Constant-time verify against a stored '<saltHex>:<scryptHex>'.
+ * Returns false for anything malformed; salt/derived lengths are
+ * bounded so a tampered admin_settings row cannot turn verify into
+ * a CPU/memory denial of service.
  */
 export function verifyAdminPasswordHash(password: string, stored: unknown): boolean {
   try {
     if (typeof stored !== 'string' || !password) return false;
-    const parts = stored.split('$');
-    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
-    const n = Number(parts[1]);
-    const r = Number(parts[2]);
-    const p = Number(parts[3]);
-    const powerOfTwo = n > 1 && (n & (n - 1)) === 0;
-    if (!powerOfTwo || n > 131072 || r < 1 || r > 32 || p < 1 || p > 16) return false;
-    const salt = Buffer.from(parts[4], 'base64');
-    const expected = Buffer.from(parts[5], 'base64');
+    const parts = stored.split(':');
+    if (parts.length !== 2) return false;
+    const [saltHex, derivedHex] = parts;
+    if (!HEX_RE.test(saltHex) || !HEX_RE.test(derivedHex)) return false;
+    if (saltHex.length % 2 !== 0 || derivedHex.length % 2 !== 0) return false;
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(derivedHex, 'hex');
     if (salt.length < 8 || salt.length > 64) return false;
     if (expected.length < 16 || expected.length > 128) return false;
-    const derived = scryptSync(password, salt, expected.length, { N: n, r, p });
+    const derived = scryptSync(password, salt, expected.length, {
+      N: SCRYPT_N,
+      r: SCRYPT_R,
+      p: SCRYPT_P,
+    });
     return derived.length === expected.length && timingSafeEqual(derived, expected);
   } catch {
     return false;
   }
+}
+
+/** Parse an admin_settings value into a credentials record, or null. */
+export function parseAdminCredentials(value: unknown): AdminCredentialsRecord | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const email = typeof row.email === 'string' ? row.email.trim().toLowerCase() : '';
+  const passwordHash =
+    typeof row.password_hash === 'string' ? row.password_hash.trim() : '';
+  const updatedAt = typeof row.updated_at === 'string' ? row.updated_at : '';
+  if (!email || !passwordHash) return null;
+  return { email, password_hash: passwordHash, updated_at: updatedAt };
 }

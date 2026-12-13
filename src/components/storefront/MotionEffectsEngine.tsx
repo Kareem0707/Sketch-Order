@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import React, { useEffect, useRef } from 'react';
+import { formatNum } from '../../utils/format-numbers';
 import {
   fxMap,
   resolveMotionEffects,
@@ -859,7 +860,7 @@ export function useMotionEffects(
         const t = Math.min(1, (now - start) / 450);
         const eased = 1 - Math.pow(1 - t, 3);
         const value = Math.round(from + (to - from) * eased);
-        el.textContent = template.replace(PRICE_RE, value.toLocaleString('en-US'));
+        el.textContent = template.replace(PRICE_RE, formatNum(value));
         if (t < 1) requestAnimationFrame(tick);
         else later(() => el.classList.remove('fx-price-rolling'), 60);
       };

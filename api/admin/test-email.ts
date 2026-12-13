@@ -1,27 +1,20 @@
-// Sketch Order — M3 admin test email (2026-12-13).
+// Sketch Order — admin test email (sender path Kareem 23:03).
 //   POST /api/admin/test-email { to? }
-//        -> 200 { ok:true, provider:'resend'|'emailjs', deliveredTo,
-//                 resend:{...}|null, messageAr, guidanceAr? }
-//        -> 502 { ok:false, provider:'none', resend:{status,
-//                 errorCode, messageAr, guidanceAr}, emailjs:{...},
-//                 messageAr } — exact provider status surfaced
-//        -> 400 / 401 / 403 / 405 / 503 nothing configured.
+//        -> 200 { ok, provider, deliveredTo, copyDeliveredTo,
+//                 emailjs:{...}, resend:{...}, senderPath, messageAr }
+//        -> 502/503 exact provider verdicts when nothing delivered
+//        -> 400 / 401 / 403 / 405.
 //
-// Resend is primary and its verdict is reported EXACTLY (status +
-// error name/message, sanitized): 403/422 from Resend almost always
-// mean the sending domain is not verified (or the sandbox sender
-// onboarding@resend.dev, which only delivers to the Resend account
-// owner karimo07zsc@gmail.com) — guidanceAr walks through verifying
-// a domain and setting RESEND_FROM. EmailJS is the fallback when
-// Resend does not deliver. Recipient: explicit `to`, else the saved
-// admin_settings email_notifications / notification_email, else
-// ADMIN_NOTIFICATION_EMAIL / the public default. Admin session
-// required (a test-send to an arbitrary address is a spam vector).
-// Audit: SETTINGS_TEST_EMAIL with provider/status only.
-// Cache-Control: no-store. Provider calls are implemented here
-// (not via _lib/email.ts booleans) because the exact Resend status
-// is the whole point of this endpoint; env names/defaults mirror
-// _lib/email.ts.
+// EXACT ORDER, mirroring admin notifications:
+//   1. PRIMARY EmailJS from sketchorder.eg@gmail.com (from_name
+//      'Sketch Order') to the recipient (explicit `to`, else saved
+//      notification email, else sketchorder.eg@gmail.com).
+//   2. SECONDARY Resend copy to karimo07zsc@gmail.com ONLY (until
+//      a domain is verified; then Resend also falls back to the
+//      primary if EmailJS failed). Resend verdict reported exactly
+//      (403/422 = unverified domain guidance).
+// Admin session required (test-send = spam vector otherwise).
+// Audit: SETTINGS_TEST_EMAIL. Cache-Control: no-store.
 
 import {
   EMAIL_RE,
@@ -39,9 +32,16 @@ import {
   readAdminSettings,
   verifyAdminDefensive,
 } from '../_lib/admin-guard.ts';
-import { adminNotificationEmail, OWNER_COPY_EMAIL } from '../_lib/email.ts';
+import {
+  adminNotificationEmail,
+  resendDomainVerified,
+  resendFrom,
+  senderPath,
+  OWNER_COPY_EMAIL,
+  PRIMARY_SENDER_EMAIL,
+  SENDER_FROM_NAME,
+} from '../_lib/email.ts';
 
-const DEFAULT_RESEND_FROM = 'Sketch Order <onboarding@resend.dev>';
 const DEFAULT_EMAILJS_SERVICE_ID = 'service_2a9qka8';
 const DEFAULT_EMAILJS_TEMPLATE_ID = 'template_kq9qd4e';
 
@@ -127,7 +127,7 @@ async function sendViaResendDetailed(to: string): Promise<ProviderVerdict> {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: e.RESEND_FROM || DEFAULT_RESEND_FROM,
+        from: resendFrom(),
         to: [to],
         subject: SUBJECT,
         html: HTML,
@@ -176,14 +176,25 @@ async function sendViaEmailJsDetailed(to: string): Promise<ProviderVerdict> {
         template_params: {
           to_email: to,
           subject: SUBJECT,
-          owner_name: 'Sketch Order',
+          from_name: SENDER_FROM_NAME,
+          from_email: PRIMARY_SENDER_EMAIL,
+          sender_email: PRIMARY_SENDER_EMAIL,
+          reply_to: PRIMARY_SENDER_EMAIL,
+          owner_name: SENDER_FROM_NAME,
           store_name: 'إيميل تجريبي',
           order_id: 'TEST',
+          order_code: 'TEST',
           customer_name: 'اختبار من لوحة الأدمن',
+          customer_email: to,
           customer_phone: '—',
           customer_address: '—',
           items: TEXT,
           message: TEXT,
+          receipt_link: 'https://sketchorder.vercel.app/#secret-admin',
+          receipt_url: 'https://sketchorder.vercel.app/#secret-admin',
+          receipt_details: 'إيميل تجريبي — مفيش إيصال تحويل؛ في الطلبات الحقيقية الإيصال بيبقى CID في نسخة Resend ورابطه هنا.',
+          receipt_status: 'test',
+          admin_order_link: 'https://sketchorder.vercel.app/#secret-admin',
         },
       }),
     });
@@ -253,67 +264,93 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     const to = await resolveRecipient(req, explicit);
-    const resend = await sendViaResendDetailed(to);
-    if (resend.ok) {
-      const auditLogged = await logAdminAudit(
-        req, adminEmail, 'SETTINGS_TEST_EMAIL', 'settings', 'email_notifications',
-        'إرسال إيميل تجريبي (Resend)', { provider: 'resend', status: resend.status, to },
-      );
-      res.status(200).json({
-        ok: true,
-        provider: 'resend',
-        deliveredTo: to,
-        resend,
-        emailjs: null,
-        auditLogged,
-        messageAr: `اتبعت إيميل تجريبي على ${to} عبر Resend — شيّك على الإنبوكس (والسبام).`,
-      });
-      return;
-    }
+    const path = senderPath(to, PRIMARY_SENDER_EMAIL);
 
+    // 1. PRIMARY: EmailJS from sketchorder.eg@gmail.com.
     const emailjs = await sendViaEmailJsDetailed(to);
-    if (emailjs.ok) {
-      const auditLogged = await logAdminAudit(
-        req, adminEmail, 'SETTINGS_TEST_EMAIL', 'settings', 'email_notifications',
-        'إرسال إيميل تجريبي (EmailJS بعد فشل Resend)',
-        { provider: 'emailjs', status: emailjs.status, resendStatus: resend.status, to },
-      );
+    // 2. SECONDARY: Resend copy to karimo07zsc@gmail.com ONLY
+    //    (skipped when the recipient already is that address; after
+    //    domain verification Resend also retries the primary).
+    let resend: ProviderVerdict = {
+      attempted: false,
+      ok: false,
+      status: 0,
+      errorCode: 'resend_copy_skipped',
+      messageAr: 'نسخة Resend الثانوية ما اتبعتتش (المستلم هو نفسه عنوان النسخة).',
+    };
+    let copyDeliveredTo: string | null = null;
+    if (to !== OWNER_COPY_EMAIL) {
+      resend = await sendViaResendDetailed(OWNER_COPY_EMAIL);
+      if (resend.ok) copyDeliveredTo = OWNER_COPY_EMAIL;
+    }
+    let primaryViaResend = false;
+    if (!emailjs.ok && resendDomainVerified() && to !== OWNER_COPY_EMAIL) {
+      const fallback = await sendViaResendDetailed(to);
+      if (fallback.ok) {
+        primaryViaResend = true;
+        resend = fallback;
+      }
+    }
+    const primaryDelivered = emailjs.ok || primaryViaResend;
+    const provider = emailjs.ok
+      ? copyDeliveredTo
+        ? 'resend+emailjs'
+        : 'emailjs'
+      : primaryViaResend || copyDeliveredTo
+        ? 'resend'
+        : 'none';
+    const auditLogged = await logAdminAudit(
+      req, adminEmail, 'SETTINGS_TEST_EMAIL', 'settings', 'email_notifications',
+      primaryDelivered
+        ? 'إرسال إيميل تجريبي (EmailJS أساسي + نسخة Resend)'
+        : 'فشل إرسال إيميل تجريبي',
+      {
+        provider,
+        to,
+        copyTo: OWNER_COPY_EMAIL,
+        emailjsStatus: emailjs.status,
+        resendStatus: resend.status,
+        domainVerified: resendDomainVerified(),
+      },
+    );
+
+    if (primaryDelivered || copyDeliveredTo) {
       res.status(200).json({
         ok: true,
-        provider: 'emailjs',
-        deliveredTo: to,
-        resend,
+        provider,
+        deliveredTo: primaryDelivered ? to : copyDeliveredTo,
+        primaryDelivered,
+        copyDeliveredTo,
         emailjs,
+        resend,
+        senderPath: path,
         auditLogged,
-        messageAr: `اتبعت إيميل تجريبي على ${to} عبر EmailJS (البديل) — شيّك على الإنبوكس (والسبام).`,
-        ...(resend.attempted
-          ? { warningAr: `${resend.messageAr} ${resend.guidanceAr ?? ''}`.trim() }
+        messageAr: primaryDelivered
+          ? `اتبعت إيميل تجريبي على ${to} عبر EmailJS من ${PRIMARY_SENDER_EMAIL} (الأساسي)${copyDeliveredTo ? ` + نسخة Resend على ${OWNER_COPY_EMAIL}` : ''} — شيّك على الإنبوكس (والسبام).`
+          : `EmailJS الأساسي ما وصّلش لـ ${to}، بس نسخة Resend الثانوية وصلت ${OWNER_COPY_EMAIL} — راجع إعدادات EmailJS.`,
+        ...(!emailjs.ok
+          ? { warningAr: `${emailjs.messageAr} ${resend.guidanceAr ?? ''}`.trim() }
           : {}),
       });
       return;
     }
 
-    const auditLogged = await logAdminAudit(
-      req, adminEmail, 'SETTINGS_TEST_EMAIL', 'settings', 'email_notifications',
-      'فشل إرسال إيميل تجريبي',
-      { provider: 'none', resendStatus: resend.status, emailjsStatus: emailjs.status, to },
-    );
-    const nothingConfigured = !resend.attempted && !emailjs.attempted;
+    const nothingConfigured = !emailjs.attempted && !resend.attempted;
     res.status(nothingConfigured ? 503 : 502).json({
       ok: false,
       provider: 'none',
       deliveredTo: null,
-      resend,
+      primaryDelivered: false,
+      copyDeliveredTo: null,
       emailjs,
+      resend,
+      senderPath: path,
       auditLogged,
       errorCode: nothingConfigured ? 'email_not_configured' : 'test_email_failed',
       messageAr: nothingConfigured
-        ? 'خدمة إشعارات الإيميل مش مهيأة لسه — ضيف RESEND_API_KEY أو مفاتيح EmailJS في إعدادات Vercel واعمل Redeploy.'
-        : `الإيميل التجريبي ما اتبعتش على ${to}. ${resend.messageAr} ${emailjs.messageAr}`,
+        ? 'خدمة إشعارات الإيميل مش مهيأة لسه — ضيف مفاتيح EmailJS (الأساسي من sketchorder.eg@gmail.com) وRESEND_API_KEY (النسخة الثانوية) في Vercel واعمل Redeploy.'
+        : `الإيميل التجريبي ما اتبعتش على ${to}. EmailJS: ${emailjs.messageAr} Resend (نسخة ${OWNER_COPY_EMAIL}): ${resend.messageAr}`,
       ...(resend.guidanceAr ? { guidanceAr: resend.guidanceAr } : {}),
-      ...(to !== OWNER_COPY_EMAIL && resend.status === 403
-        ? { ownerCopyHintAr: `جرّب تبعت على ${OWNER_COPY_EMAIL} — ده العنوان الوحيد اللي المرسل التجريبي بيوصّله قبل توثيق دومين.` }
-        : {}),
     });
   } catch {
     res.status(502).json({

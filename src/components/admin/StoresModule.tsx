@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { ExternalLink, Globe, KeyRound, Power, Search, Store, Trash2 } from 'lucide-react';
 import type { TenantStoreAccount } from '../../types';
+import { formatDateArLatin } from '../../utils/format-numbers';
 import { EmptyState, Pill, btnAccent, btnGhost, cardPrimary, fmtEgp, fmtNum, inputCls } from './adminUi';
 
 interface StoresModuleProps {
@@ -130,7 +131,7 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                     { label: 'القالب', value: store.templateId, ltr: true },
                     {
                       label: 'تاريخ التفعيل',
-                      value: new Date(store.createdAt).toLocaleDateString('ar-EG'),
+                      value: formatDateArLatin(store.createdAt, { day: 'numeric', month: 'numeric', year: 'numeric' }),
                       ltr: false,
                     },
                     { label: 'إجمالي مبيعات المتجر', value: fmtEgp(store.salesTotal || 0), ltr: false },
@@ -138,7 +139,7 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                   ].map((cell) => (
                     <div key={cell.label} className="bg-[#FAF9F6] border border-[#E6E3DC] rounded-xl px-3 py-2.5 min-w-0">
                       <p className="font-black text-[#5A5E68] text-[11px]">{cell.label}</p>
-                      <p className="font-black text-[#141517] mt-0.5 truncate" dir={cell.ltr ? 'ltr' : undefined}>
+                      <p className="font-black text-[#141517] mt-0.5 truncate tabular-nums" dir={cell.ltr ? 'ltr' : undefined}>
                         {cell.value}
                       </p>
                     </div>

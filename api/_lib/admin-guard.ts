@@ -3,9 +3,10 @@
 // 2026-12-13). Canonical tables only: admin_settings (key/value
 // jsonb) and admin_audit_logs — no new tables.
 //
-// Auth: Worker A's api/_lib/auth-verify.ts verifyAdminRequest()
-// (Supabase JWT for a platform admin email, or the x-admin-session
-// shared secret when configured — fail closed either way). If that
+// Auth: api/_lib/auth-verify.ts verifyAdminRequest() — HMAC login
+// token, Supabase JWT for THE platform admin
+// (kelshafie8743@gmail.com only, M3 lock), or the x-admin-session
+// shared secret when configured — fail closed either way. If that
 // module ever throws, fall back to server.ts verifyAdmin() (the
 // same JWT check) rather than failing open or closed on a bug.
 
@@ -28,25 +29,25 @@ export function bearerToken(req: ApiRequest): string {
 }
 
 /**
- * Verified platform-admin actor for this request, or null
- * (no/invalid credentials, non-admin — fail closed either way).
- * The x-admin-session path may carry no email; the actor is then
- * the literal 'x-admin-session' so audit rows stay honest about
- * how the caller authenticated.
+ * Verified platform-admin actor for this request
+ * (kelshafie8743@gmail.com), or null (no/invalid credentials,
+ * non-admin — fail closed either way).
  */
 export async function verifyAdminDefensive(req: ApiRequest): Promise<string | null> {
   try {
     const result = await verifyAdminRequest(req);
     if (!result.ok) return null;
-    return result.email ?? 'x-admin-session';
+    return result.email;
   } catch {
     return verifyAdmin(req);
   }
 }
 
-/** 401 when no token was sent at all, 403 when it is not an admin. */
+/** 401 when no credential was sent at all; 403 for every other
+ *  caller (non-admin email, bad/expired token — M3: /api/admin/*
+ *  answers 403 to everyone who is not the platform admin). */
 export function adminAuthFailure(req: ApiRequest): { status: number; body: Record<string, unknown> } {
-  return bearerToken(req)
+  return bearerToken(req) || header(req, 'x-admin-session').trim()
     ? {
         status: 403,
         body: {
@@ -68,8 +69,8 @@ export function adminAuthFailure(req: ApiRequest): { status: number; body: Recor
 // ---------------------------------------------------------------------------
 // admin_settings / admin_audit_logs writes. Service role when
 // configured; otherwise the caller's own admin session token via
-// PostgREST (RLS "admin full access" policies allow exactly the two
-// platform admin emails) so the endpoints still work before
+// PostgREST (RLS "admin full access" policies allow exactly the
+// one platform admin email) so the endpoints still work before
 // SUPABASE_SERVICE_ROLE_KEY lands in Vercel. Never throws.
 // ---------------------------------------------------------------------------
 

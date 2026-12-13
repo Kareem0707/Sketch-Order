@@ -28,6 +28,7 @@ import type {
   CartItem,
 } from '../types';
 import { effectiveSectionOrder } from '../types';
+import { formatDateArLatin } from '../utils/format-numbers';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -108,13 +109,12 @@ export interface TenantOrderRow {
 // ---------------------------------------------------------------------------
 // Mappers
 // ---------------------------------------------------------------------------
-const toLocaleString = (iso: string | null): string => {
+// Stored/displayed timestamp: Arabic date+time, Western digits (M1).
+// Shape is unchanged from the old Arabic-locale string, so
+// parseOrderDate keeps reading both old and new values.
+const formatStoredTimestamp = (iso: string | null): string => {
   if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleString('ar-EG');
-  } catch {
-    return iso;
-  }
+  return formatDateArLatin(iso);
 };
 
 export function websiteOrderRowToClientOrder(
@@ -126,7 +126,7 @@ export function websiteOrderRowToClientOrder(
     // Keep the row uuid: update/delete match on it, never on the
     // display id alone (2026-12-10 — 4-digit display ids collided).
     uuid: row.id,
-    createdAt: toLocaleString(row.created_at),
+    createdAt: formatStoredTimestamp(row.created_at),
     clientName: row.client_name,
     customerEmail: row.customer_email ?? undefined,
     isGoogleVerified: row.is_google_verified,
@@ -157,7 +157,7 @@ export function websiteOrderRowToClientOrder(
     originalAmount: row.original_amount ?? undefined,
     discountPct: row.discount_pct ?? undefined,
     status: row.status as ClientOrderRequest['status'],
-    approvedAt: row.approved_at ? toLocaleString(row.approved_at) : undefined,
+    approvedAt: row.approved_at ? formatStoredTimestamp(row.approved_at) : undefined,
     customStoreConfig: row.store_config ?? undefined,
   };
 }
@@ -253,7 +253,7 @@ export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustom
     // display id alone (2026-12-10 — 4-digit display ids collided).
     uuid: row.id,
     tenantSubdomain: row.tenant_subdomain,
-    createdAt: toLocaleString(row.created_at),
+    createdAt: formatStoredTimestamp(row.created_at),
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     customerGovernorate: row.customer_governorate,

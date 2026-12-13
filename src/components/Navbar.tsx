@@ -25,6 +25,7 @@ import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
+import { isPlatformAdminEmail } from '../../config/admin-auth';
 
 interface NavbarProps {
   onOpenOrderModal: () => void;
@@ -96,20 +97,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Signed-in client (Google, any account — no email restriction).
   const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
 
-  // Admin entry gating — the entry (desktop shield, account-menu row)
-  // shows ONLY when the visitor is the admin, via either signal:
-  // (a) the live signed-in Google account is an admin email
-  // (kelshafie8743 / karimo07zsc — the moment Kareem signs in with his
-  // admin Google account the entry appears), or (b) this device already
-  // passed the #secret-admin gate (remembered session, via the
-  // isAdminAuthenticated prop from App). Signed-out visitors and
-  // non-admin signed-in users get neither signal and never see it.
-  // No auto-navigation: the entry appearing is the requirement; opening
-  // the panel stays a tap on the entry.
-  const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
-  const isAdminEmail = (email?: string | null) =>
-    !!email && ADMIN_EMAILS.includes(email.trim().toLowerCase());
-  const isAdminSignedIn = isAdminEmail(clientProfile?.email) || isAdminAuthenticated === true;
+  // Admin entry gating (M3 single-admin lock): the لوحة تحكم
+  // المنصة entry is ABSENT FROM THE DOM for everyone except
+  // kelshafie8743@gmail.com — shown only when (a) the signed-in
+  // Google account IS the platform admin, or (b) no Google account
+  // is signed in and this device holds a live /api/admin/login
+  // session (isAdminAuthenticated prop, token-checked in App/gate).
+  // A different signed-in Google email (karimo07zsc included)
+  // suppresses the entry even if a device session exists.
+  const profileEmail = clientProfile?.email?.trim().toLowerCase() ?? '';
+  const isAdminSignedIn =
+    isPlatformAdminEmail(profileEmail) ||
+    (!profileEmail && isAdminAuthenticated === true);
 
   // Admin entry tap from a menu: close the menus, then open the panel
   // through the existing gate flow (App opens the panel directly when
@@ -455,10 +454,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     </button>
   );
 
-  // Admin entry — desktop shield, .sketch-nav-ctrl, zone 3. Visible ONLY when
-  // the visitor is the admin (admin Google email, or this device
-  // passed the #secret-admin gate) — gating unchanged. Mobile path
-  // is the account-menu admin row.
+  // Admin entry — desktop shield, .sketch-nav-ctrl, zone 3. Rendered
+  // ONLY for the platform admin (M3 lock above); otherwise null —
+  // absent from the DOM, not CSS-hidden. Mobile path is the
+  // account-menu admin row (same isAdminSignedIn gate).
   const shieldEl = isAdminSignedIn ? (
     <button
       onClick={() => {

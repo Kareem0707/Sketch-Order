@@ -3,7 +3,7 @@
 //
 // loadAdminOrders() reads website_orders DIRECTLY (not via
 // storePersistence.loadWebsiteOrders) because that mapper converts
-// created_at to an ar-EG locale string, which analytics cannot parse
+// created_at to an Arabic locale string, which analytics cannot parse
 // reliably. Here createdAt stays the raw ISO timestamp. Local-only
 // orders (offline fallback in localStorage) are merged in by order
 // code, cloud winning, so an order that never reached Supabase still
@@ -162,7 +162,7 @@ export function mapLocalOrder(order: LocalOrderSource): AdminOrder {
     emailNotified: false,
     governorate: order.governorate ?? null,
     transactionRef: order.transactionRef ?? null,
-    // Local orders store an ar-EG locale string; parseOrderDate copes.
+    // Local orders store an Arabic locale string; parseOrderDate copes.
     createdAt: order.createdAt,
     updatedAt: order.approvedAt ?? null,
     source: 'local',
@@ -321,7 +321,7 @@ export function mapTemplateOverrideRow(row: AdminTemplateOverrideRow): AdminTemp
 }
 
 // ---------------------------------------------------------------------------
-// Date parsing (ISO + ar-EG locale strings from local orders)
+// Date parsing (ISO + Arabic locale strings from local orders)
 // ---------------------------------------------------------------------------
 
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -331,8 +331,9 @@ function normalizeDigits(value: string): string {
 
 /**
  * Parse an order timestamp: ISO strings (cloud), epoch numbers, and
- * the ar-EG locale strings local orders store ("١٣/١٢/٢٠٢٦، ٦:٠٠ م"
- * or "13/12/2026, 6:00 PM" — day/month/year). Returns null when the
+ * the Arabic locale strings local orders store ("13/12/2026, 6:00 م"
+ * in Western digits since M1; pre-M1 Arabic-Indic digits are also
+ * accepted — day/month/year). Returns null when the
  * value cannot be understood; analytics treat null as "undated"
  * (counted in totals for range 'all', excluded from dated ranges).
  */
@@ -349,7 +350,7 @@ export function parseOrderDate(value: string | number | null | undefined): Date 
     return Number.isNaN(d.getTime()) ? null : d;
   }
   const normalized = normalizeDigits(trimmed)
-    .replace(/[‏‎]/g, '') // bidi marks ar-EG output carries
+    .replace(/[‏‎]/g, '') // bidi marks Arabic-locale output carries
     .replace(/،/g, ',');
   const m = normalized.match(
     /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(ص|م|AM|PM)?)?/i,

@@ -241,7 +241,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
             <CloudOff className="w-4 h-4" strokeWidth={1.75} />
           )}
           {cloudStatus.source === 'cloud'
-            ? 'الطلبات من السحابة — بتتحدث تلقائياً (realtime + كل ١٥ ثانية)'
+            ? 'الطلبات من السحابة — بتتحدث تلقائياً (realtime + كل 15 ثانية)'
             : cloudStatus.source === 'cloud+local'
               ? 'في طلبات محلية على الجهاز ده مش في السحابة لسه — المعروض دمج من الاتنين'
               : cloudStatus.source === 'local'

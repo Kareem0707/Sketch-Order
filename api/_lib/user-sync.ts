@@ -26,6 +26,13 @@ import {
   type SanitizedOrder,
   type SanitizedStore,
 } from './order-view.ts';
+import {
+  loadPurchasedTemplates,
+  mergePurchasedTemplates,
+  type PurchasedTemplate,
+} from './purchased-templates.ts';
+
+export type { PurchasedTemplate };
 
 type Row = Record<string, unknown>;
 
@@ -142,6 +149,10 @@ export async function mergeAndSaveUserState(
 export interface OwnerData {
   stores: SanitizedStore[];
   orders: SanitizedOrder[];
+  /** M5: deduped purchased templates (profile column reconciled
+   *  with the owner's orders, so status is always current). */
+  purchasedTemplates: PurchasedTemplate[];
+  purchasedSchemaMissing: boolean;
 }
 
 /**
@@ -169,10 +180,18 @@ export async function loadOwnerStoresAndOrders(
     }),
   ]);
 
-  const stores = storeRows
+  // Dedupe stores by slug (legacy duplicate tenant rows for one
+  // slug must hydrate as ONE store; live row wins).
+  const storeBySlugDedupe = new Map<string, SanitizedStore>();
+  for (const store of storeRows
     .map(sanitizedStore)
     .filter((s): s is SanitizedStore => Boolean(s))
-    .filter(isStoreCustomerVisible);
+    .filter(isStoreCustomerVisible)) {
+    const key = store.slug.trim().toLowerCase();
+    const prior = storeBySlugDedupe.get(key);
+    if (!prior || (store.isLive && !prior.isLive)) storeBySlugDedupe.set(key, store);
+  }
+  const stores = [...storeBySlugDedupe.values()];
   const storeBySlug = new Map(storeRows.map((r) => [str(r.subdomain, 80).toLowerCase(), r]));
   const adminByCode = new Map(
     adminRows.map((r) => [str(r.order_code, 40).toUpperCase(), r]),
@@ -202,5 +221,38 @@ export async function loadOwnerStoresAndOrders(
     if (order) orders.push(order);
   }
   orders.sort((x, y) => (y.createdAt ?? '').localeCompare(x.createdAt ?? ''));
-  return { stores, orders: orders.filter(isCustomerVisible) };
+  const visibleOrders = orders.filter(isCustomerVisible);
+  // Dedupe orders by code (mirror twins already merged above; this
+  // also collapses any duplicate website rows for one code).
+  const orderByCode = new Map<string, SanitizedOrder>();
+  for (const order of visibleOrders) {
+    const key = order.orderCode.trim().toUpperCase() || `${order.slug}|${order.createdAt ?? ''}`;
+    if (!orderByCode.has(key)) orderByCode.set(key, order);
+  }
+  const dedupedOrders = [...orderByCode.values()];
+
+  // M5 purchased_templates: stored profile entries reconciled with
+  // entries derived from the owner's orders — deduped by orderCode,
+  // order-derived status wins (approve/reject/archive stay current
+  // even if an append was missed), earliest purchasedAt kept.
+  // Archived purchases drop out with their orders.
+  const stored = await loadPurchasedTemplates(cfg, email);
+  const derived = dedupedOrders.map((order) => ({
+    orderCode: order.orderCode,
+    storeSlug: order.slug,
+    storeName: order.brandName,
+    templateSlug: order.templateId,
+    planId: order.plan,
+    status: order.status,
+    purchasedAt: order.createdAt ?? order.approvedAt ?? '',
+  }));
+  const purchasedTemplates = mergePurchasedTemplates(stored.entries, derived).filter(
+    (entry) => entry.status !== 'archived',
+  );
+  return {
+    stores,
+    orders: dedupedOrders,
+    purchasedTemplates,
+    purchasedSchemaMissing: stored.schemaMissing,
+  };
 }

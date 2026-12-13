@@ -395,7 +395,7 @@ export const es: LocaleDict = {
   "features.017": "Funciones exclusivas de Sketch Order",
   "features.018": "para que vendas con tranquilidad",
   "features.019": "Diseñamos el sistema especialmente para comerciantes para acabar con el drenaje de las suscripciones mensuales y garantizar la estabilidad de tu tienda para siempre.",
-  "features.020": "Reserva tu tienda con esta función",
+  "features.020": "Reserva tu tienda con estas funciones",
   "features.021": "Soporte técnico directo después de la entrega",
   "features.022": "El equipo de soporte está contigo paso a paso después de recibir tu tienda, y cualquier cambio que necesites lo hacemos contigo.",
   "features.023": "Reserva tu tienda ahora",

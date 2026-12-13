@@ -26,6 +26,11 @@ import {
   SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR,
   detectSupabaseKeyRole,
 } from './supabase-admin.ts';
+import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth.ts';
+import {
+  appendPurchasedTemplate,
+  type PurchasedTemplate,
+} from './purchased-templates.ts';
 
 export interface ApiRequest {
   method?: string;
@@ -43,7 +48,10 @@ export interface ApiResponse {
 export const env = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
-export const ADMIN_EMAILS = ['karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'];
+// M3 single-admin lock: exactly one platform admin
+// (config/admin-auth.ts). karimo07zsc@gmail.com is NOT an admin.
+export const ADMIN_EMAILS = [PLATFORM_ADMIN_EMAIL];
+export { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail };
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;
 export const SITE_URL = 'https://sketchorder.vercel.app';
@@ -647,10 +655,12 @@ export async function supabaseStorageDownloadBase64(
 }
 
 /**
- * Verify the caller's Supabase session token belongs to a platform
- * admin (same two emails as every RLS policy in supabase/*.sql).
+ * Verify the caller's Supabase session token belongs to THE
+ * platform admin (kelshafie8743@gmail.com only — M3 lock; every
+ * other email, karimo07zsc@gmail.com included, is not admin).
  * Returns the admin email, or null (no/invalid token, non-admin, or
- * the auth endpoint unreachable — fail closed).
+ * the auth endpoint unreachable — fail closed). The HMAC login
+ * token is verified by auth-verify.ts verifyAdminRequest().
  */
 export async function verifyAdmin(req: ApiRequest): Promise<string | null> {
   const auth = header(req, 'authorization');
@@ -667,7 +677,7 @@ export async function verifyAdmin(req: ApiRequest): Promise<string | null> {
     if (!res.ok) return null;
     const user = (await res.json()) as { email?: string };
     const email = (user.email ?? '').toLowerCase();
-    return ADMIN_EMAILS.includes(email) ? email : null;
+    return isPlatformAdminEmail(email) ? PLATFORM_ADMIN_EMAIL : null;
   } catch {
     return null;
   }
@@ -728,11 +738,15 @@ export interface CustomerSyncInput {
   governorate?: string;
   amount?: number | null;
   storeSlug: string;
+  /** M5: append/update this purchase on
+   *  user_profiles.purchased_templates (deduped by orderCode). */
+  purchasedTemplate?: PurchasedTemplate;
 }
 
 export interface CustomerSyncResult {
   customer: boolean;
   userProfile: boolean;
+  purchasedTemplate: boolean;
   warnings: string[];
 }
 
@@ -745,7 +759,7 @@ export async function syncCustomerRecords(
   const email = input.email.trim().toLowerCase();
   if (!EMAIL_RE.test(email)) {
     warnings.push('مفيش إيميل صالح للعميل — سجل العميل (admin_customers) وملفه (user_profiles) ما اتعملوش.');
-    return { customer: false, userProfile: false, warnings };
+    return { customer: false, userProfile: false, purchasedTemplate: false, warnings };
   }
 
   // --- admin_customers ---------------------------------------------
@@ -837,7 +851,18 @@ export async function syncCustomerRecords(
     warnings.push('ملف العميل (user_profiles) اتحفظ بالبيانات الأساسية بس — أعمدة الملف الكاملة لسه مش في قاعدة البيانات.');
   }
 
-  return { customer, userProfile, warnings };
+  // --- purchased_templates (M5) --------------------------------------
+  // Append/update the bought template on the profile, deduped by
+  // orderCode. Runs after the profile upsert so the row exists;
+  // failure is an exact warning, never a lost order.
+  let purchasedTemplate = false;
+  if (input.purchasedTemplate) {
+    const appended = await appendPurchasedTemplate(cfg, email, input.purchasedTemplate);
+    purchasedTemplate = appended.ok;
+    if (!appended.ok && appended.warningAr) warnings.push(appended.warningAr);
+  }
+
+  return { customer, userProfile, purchasedTemplate, warnings };
 }
 
 // ---------------------------------------------------------------------------

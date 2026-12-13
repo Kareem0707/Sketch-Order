@@ -22,6 +22,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MOTION_EFFECTS, type MotionEffectId } from '../config/motion-effects';
 import type { TFunction } from '../i18n';
+import { formatCurrencyEGP } from '../utils/format-numbers';
 import { ArrowLeft, Check, Pause, Play, RotateCcw, ShoppingCart, Sparkles, X } from 'lucide-react';
 
 export const DEMO_LOOP_MS = 3200;
@@ -836,8 +837,8 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-dashed border-zinc-200 pt-2.5">
             <span className="text-[11px] font-black text-zinc-500">الإجمالي</span>
-            <span className="text-lg font-black text-[#D9722B]" style={{ transform: `translateY(${t > 0 && t < 1 ? Math.sin(t * Math.PI) * -3 : 0}px)`, display: 'inline-block' }}>
-              {value.toLocaleString('en-US')} ج.م
+            <span className="text-lg font-black tabular-nums text-[#D9722B]" style={{ transform: `translateY(${t > 0 && t < 1 ? Math.sin(t * Math.PI) * -3 : 0}px)`, display: 'inline-block' }}>
+              {formatCurrencyEGP(value)}
             </span>
           </div>
         </div>

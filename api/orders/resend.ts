@@ -34,7 +34,7 @@
 // order that never reached the DB.
 //
 // Auth: same-origin; when an Authorization bearer token is sent it
-// must belong to a platform admin (verifyAdmin) or the call is 403.
+// must belong to THE platform admin (verifyAdminRequest) or 403.
 // (No token = same-origin only, same residual as notify-admin-order;
 // the frontend should send the admin session token when it has one.)
 //
@@ -77,11 +77,11 @@ import {
   supabaseStorageDownloadBase64,
   supabaseStorageUploadDetailed,
   syncCustomerRecords,
-  verifyAdmin,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../_lib/server.ts';
+import { verifyAdminRequest } from '../_lib/auth-verify.ts';
 import { sendAdminOrderEmail } from '../_lib/send-admin-order-email.ts';
 
 const PLAN_NAMES: Record<string, string> = {
@@ -174,8 +174,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
-    // A sent token must be a platform admin's; no token = same-origin.
-    if (header(req, 'authorization') && !(await verifyAdmin(req))) {
+    // A sent credential must be THE platform admin's (HMAC login
+    // token or kelshafie8743@gmail.com Supabase JWT — M3 lock);
+    // no credential = same-origin only (customer resend path).
+    if (
+      (header(req, 'authorization') || header(req, 'x-admin-session')) &&
+      !(await verifyAdminRequest(req)).ok
+    ) {
       res.status(403).json({
         ok: false, stage: 'auth', code: 'not_admin', details: 'Bearer token is not a platform admin',
         errorCode: 'not_admin', messageAr: 'إعادة الإرسال للأدمن بس.',

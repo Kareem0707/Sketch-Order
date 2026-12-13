@@ -18,18 +18,24 @@
 //     public bucket URL (receipt buckets stay private; callers pass
 //     the bytes they already hold or downloaded server-side).
 //   - reply_to = the customer email, so replying reaches the buyer.
-//   - Delivery: api/_lib/email.ts — Resend to the admin notification
-//     email + a Resend copy to karimo07zsc@gmail.com (the only
-//     address onboarding@resend.dev reaches until a custom domain is
-//     verified in Resend), EmailJS fallback for the admin email.
-//     EmailJS cannot carry attachments; its template params point at
-//     the admin panel for the receipt instead.
+//   - Delivery (Kareem 23:03 sender path, api/_lib/email.ts):
+//     PRIMARY EmailJS from sketchorder.eg@gmail.com (from_name
+//     'Sketch Order', reply_to customer) to the admin notification
+//     email, template variables carrying receipt link/details;
+//     SECONDARY Resend copy to karimo07zsc@gmail.com ONLY until a
+//     domain is verified, receipt CID attached, reply_to customer.
 //
 // buildAdminOrderEmail() is pure (fixture-tested); only
 // sendAdminOrderEmail() touches the network. Email failure NEVER
 // fails an order — callers record result.ok / result.provider.
 
-import { sendNotificationEmail, type EmailAttachment, type EmailResult } from './email.ts';
+import {
+  adminNotificationEmail,
+  sendNotificationEmail,
+  senderPath,
+  type EmailAttachment,
+  type EmailResult,
+} from './email.ts';
 import { SITE_URL, adminOrderUrl, esc, str, waLink } from './server.ts';
 
 export const RECEIPT_CONTENT_ID = 'transfer-receipt';
@@ -217,7 +223,7 @@ ${
 }
 <div style="padding:18px 24px 22px;text-align:center">
 <a href="${esc(adminUrl)}" style="color:#C2410C;font-weight:900;text-decoration:none">مراجعة الطلب واعتماده من لوحة الأدمن ←</a>
-<p style="margin:14px 0 0;color:#8A8F98;font-size:11px;line-height:1.7">نسخة من الإيميل ده بتوصلك على karimo07zsc@gmail.com لحد ما يتوثق دومين إرسال خاص في Resend — المرسل الحالي onboarding@resend.dev ما بيوصّلش غير لصاحب حساب Resend.</p>
+<p style="margin:14px 0 0;color:#8A8F98;font-size:11px;line-height:1.7">الإشعار الأساسي بيتبعت عبر EmailJS من sketchorder.eg@gmail.com، ودي نسخة Resend الثانوية على karimo07zsc@gmail.com لحد ما يتوثق دومين إرسال خاص في Resend.</p>
 </div>
 </div></body></html>`;
 
@@ -236,12 +242,33 @@ ${
     whatsappUrl,
     attachment,
     emailJsParams: {
+      // Sender identity + reply path (enforced again in email.ts).
+      from_name: 'Sketch Order',
+      from_email: 'sketchorder.eg@gmail.com',
+      sender_email: 'sketchorder.eg@gmail.com',
       owner_name: 'Sketch Order',
       store_name: brandName,
+      store_slug: subdomain || '—',
       order_id: orderCode,
+      order_code: orderCode,
       customer_name: str(input.clientName, 120),
+      customer_email: str(input.customerEmail, 200) || '—',
       customer_phone: input.whatsapp || '—',
+      customer_whatsapp: whatsappUrl || input.whatsapp || '—',
       customer_address: str(input.governorate, 80) || '—',
+      governorate: str(input.governorate, 80) || '—',
+      plan_name: str(input.planName, 120),
+      template_name: str(input.templateName, 80),
+      payment_method: payment,
+      amount: amount,
+      transaction_ref: str(input.transactionRef, 120) || '—',
+      // Receipt: EmailJS cannot attach files, so the variables
+      // carry the link + details (CID attachment rides Resend copy).
+      receipt_link: adminUrl,
+      receipt_url: adminUrl,
+      receipt_details: `${receiptLabel} — فتح الطلب والإيصال: ${adminUrl}`,
+      receipt_status: attachment ? 'مرفق CID في نسخة Resend الثانوية' : 'موجود في لوحة الأدمن',
+      admin_order_link: adminUrl,
       items: [
         `الباقة: ${str(input.planName, 120)}`,
         `القالب: ${str(input.templateName, 80)}`,
@@ -266,8 +293,9 @@ export interface AdminOrderEmailResult extends EmailResult {
 }
 
 /**
- * Build + send. Resend (admin email + karimo07zsc@gmail.com copy,
- * receipt CID attached) with EmailJS fallback — see _lib/email.ts.
+ * Build + send via the 23:03 sender path: EmailJS primary from
+ * sketchorder.eg@gmail.com + Resend secondary copy to
+ * karimo07zsc@gmail.com with receipt CID — see _lib/email.ts.
  * Never throws.
  */
 export async function sendAdminOrderEmail(
@@ -298,6 +326,7 @@ export async function sendAdminOrderEmail(
       deliveredTo: [],
       adminDelivered: false,
       ownerCopyDelivered: false,
+      senderPath: senderPath(adminNotificationEmail(), str(input.customerEmail, 200)),
       errorAr: 'إرسال إشعار الإيميل فشل — الطلب محفوظ، جرّب إعادة الإرسال من لوحة الأدمن.',
       subject: built.subject,
       adminUrl: built.adminUrl,

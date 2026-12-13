@@ -11,7 +11,8 @@
 // Body: { credential?, profile?, favorites?, drafts?,
 //         favoritesReplace?, favoritesAllowEmpty? }
 // 200:  { ok, email, authSource, cloudState, saved, profile,
-//         favorites, drafts, stores, orders, warnings[] }
+//         favorites, drafts, stores, orders, purchasedTemplates,
+//         warnings[] }  (stores/orders/purchasedTemplates deduped)
 // 401:  no verifiable token/session. 503: server env missing.
 import {
   envNotConfiguredBody,
@@ -64,6 +65,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       mergeAndSaveUserState(cfg, user.email, incoming, { name: user.name, picture: user.picture }),
       loadOwnerStoresAndOrders(cfg, user.email),
     ]);
+    if (owner.purchasedSchemaMissing) {
+      warnings.push('عمود purchased_templates لسه مش مهيأ على السيرفر — القوالب المشتراة معروضة من طلباتك لحد ما المايجريشن يشتغل.');
+    }
     if (!saved.tableReady) {
       warnings.push('جدول مزامنة المستخدم لسه مش مهيأ على السيرفر — متاجرك وطلباتك اتحمّلت، والمفضلة/المسودات لسه على جهازك.');
     } else if (!saved.saved) {
@@ -81,6 +85,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       drafts: saved.state.drafts,
       stores: owner.stores,
       orders: owner.orders,
+      purchasedTemplates: owner.purchasedTemplates,
       warnings,
     });
   } catch {

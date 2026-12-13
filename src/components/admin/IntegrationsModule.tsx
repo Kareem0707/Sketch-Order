@@ -9,7 +9,7 @@
 // (change-password / settings / test-email) with the admin session
 // Bearer token; results render inline in Arabic, including the
 // exact Resend 403/422 domain guidance and the degraded
-// scrypt-fallback password warning.
+// Auth-sync password warning (cloud hash is the single source).
 import React from 'react';
 import {
   Activity,
@@ -53,6 +53,7 @@ import {
 } from '../../lib/adminOrderNotify';
 import type { LiveDnsCheckResult, VercelDomainRecord } from '../../types';
 import { Pill, btnAccent, btnGhost, cardPrimary, cardSoft, fmtNum, inputCls } from './adminUi';
+import { getAdminSessionToken } from '../SecretAdminGateModal';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -133,6 +134,10 @@ async function postAdminJson(
     const token = data?.session?.access_token;
     if (token) headers.Authorization = `Bearer ${token}`;
   }
+  // M4: HMAC login token — accepted by verifyAdminRequest even
+  // without a Supabase session.
+  const adminToken = getAdminSessionToken();
+  if (adminToken) headers['x-admin-session'] = adminToken;
   const res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   return { status: res.status, data };
@@ -554,8 +559,9 @@ const EmailNotificationsSection: React.FC<{
     }
     setTesting(true);
     try {
-      // M3: Resend primary with exact 403/422 domain guidance,
-      // EmailJS fallback — verdict rendered inline below.
+      // Sender path (23:03): EmailJS primary from
+      // sketchorder.eg@gmail.com + Resend secondary copy to
+      // karimo07zsc@gmail.com — verdict rendered inline below.
       const { data } = await postAdminJson('/api/admin/test-email', { to: clean });
       if (data?.ok) {
         const warning = strField(data, 'warningAr');
@@ -593,19 +599,21 @@ const EmailNotificationsSection: React.FC<{
           </h2>
           <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
             كل طلب متجر جديد يوصلك إيميل فيه بيانات العميل والباقة والقالب والمبلغ وإيصال التحويل.
-            العنوان الافتراضي <span dir="ltr" className="font-mono">{DEFAULT_ADMIN_NOTIFICATION_EMAIL}</span> —
+            الإرسال الأساسي عبر EmailJS من <span dir="ltr" className="font-mono">sketchorder.eg@gmail.com</span> باسم
+            Sketch Order والرد على العميل، ونسخة Resend ثانوية على <span dir="ltr" className="font-mono">karimo07zsc@gmail.com</span> فيها
+            الإيصال مرفق لحد ما يتوثق دومين. العنوان الافتراضي للاستقبال <span dir="ltr" className="font-mono">{DEFAULT_ADMIN_NOTIFICATION_EMAIL}</span> —
             الإعداد المحفوظ هنا يغلبه لما السيرفر يقدر يقرأ admin_settings.
           </p>
         </div>
-        {provider === 'resend' ? (
+        {provider === 'emailjs' ? (
           <Pill tone="emerald">
             <MailCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
-            Resend متصل
+            EmailJS أساسي + Resend نسخة
           </Pill>
-        ) : provider === 'emailjs' ? (
-          <Pill tone="emerald">
+        ) : provider === 'resend' ? (
+          <Pill tone="amber">
             <MailCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
-            EmailJS متصل
+            Resend نسخة بس — EmailJS ناقص
           </Pill>
         ) : provider === 'none' ? (
           <Pill tone="amber">
@@ -746,26 +754,27 @@ const SessionSecuritySection: React.FC<{
 
   const handleChangePassword = async () => {
     if (newPassword.length < 8) {
-      report('كلمة السر الجديدة لازم تكون ٨ حروف على الأقل.', 'error');
+      report('كلمة السر الجديدة لازم تكون 8 حروف على الأقل.', 'error');
       return;
     }
     if (new TextEncoder().encode(newPassword).length > 72) {
-      report('كلمة السر طويلة زيادة — الحد الأقصى ٧٢ بايت (Supabase بيقصّ اللي بعد كده).', 'error');
+      report('كلمة السر طويلة زيادة — الحد الأقصى 72 بايت (Supabase بيقصّ اللي بعد كده).', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
       report('كلمة السر وتأكيدها مش متطابقين — راجعهم وحاول تاني.', 'error');
       return;
     }
-    if (!isSupabaseConfigured || !supabase) {
-      report('Supabase مش متوصّل — تغيير كلمة السر محتاج جلسة أدمن سحابية.', 'error');
-      return;
-    }
     setChanging(true);
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
-        report('مفيش جلسة Supabase نشطة — سجّل دخول الأدمن الأول وبعدين غيّر كلمة السر.', 'error');
+      // M4: the cloud credential is the single source; the server
+      // accepts the HMAC login token OR the Supabase admin session.
+      const sessionData =
+        isSupabaseConfigured && supabase
+          ? (await supabase.auth.getSession()).data
+          : { session: null };
+      if (!sessionData.session && !getAdminSessionToken()) {
+        report('مفيش جلسة أدمن نشطة — سجّل دخول الأدمن الأول وبعدين غيّر كلمة السر.', 'error');
         return;
       }
       const { data } = await postAdminJson('/api/admin/change-password', {
@@ -867,7 +876,7 @@ const SessionSecuritySection: React.FC<{
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <PasswordField
             id="admin-new-password"
-            label="كلمة السر الجديدة (٨ حروف على الأقل)"
+            label="كلمة السر الجديدة (8 حروف على الأقل)"
             value={newPassword}
             onChange={setNewPassword}
             disabled={changing}

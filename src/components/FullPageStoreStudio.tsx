@@ -20,6 +20,7 @@
 // templates (neutral branding, no Figma credit shown) + 20 youth/restaurant
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
 import {
   ArrowRight,
   Check,
@@ -460,7 +461,7 @@ const SECTION_GROUPS: { id: SectionGroupId; labelKey: string }[] = [
   { id: 'cart', labelKey: 'studio.212' },
 ];
 
-const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: n.toLocaleString('en-US') });
+const fmtWith = (t: TFunction) => (n: number) => t('common.currency', { amount: formatNum(n) });
 
 // Layout chooser data (Studio controls panel): the 6 preset families in
 // display order, and the 6 axes with every value a dropdown may offer.
@@ -3773,7 +3774,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     };
     try {
       localStorage.setItem(STUDIO_DRAFT_KEY, JSON.stringify(draft));
-      setLastSavedAt(new Date().toLocaleTimeString('ar-EG'));
+      setLastSavedAt(formatTimeArLatin(new Date()));
       if (showFlash) {
         playCheckmark();
         setSaveFlash(true);

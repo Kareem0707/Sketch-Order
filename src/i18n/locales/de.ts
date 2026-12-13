@@ -395,7 +395,7 @@ export const de: LocaleDict = {
   "features.017": "Exklusive Sketch-Order-Funktionen",
   "features.018": "damit Sie sorgenfrei verkaufen",
   "features.019": "Wir haben das System speziell für Händler entwickelt, um den Abfluss monatlicher Abonnements zu beenden und die Stabilität Ihres Shops für immer zu garantieren.",
-  "features.020": "Reservieren Sie Ihren Shop mit dieser Funktion",
+  "features.020": "Reservieren Sie Ihren Shop mit diesen Funktionen",
   "features.021": "Direkter technischer Support nach der Lieferung",
   "features.022": "Das Support-Team begleitet Sie Schritt für Schritt nach Erhalt Ihres Shops, und jede Änderung, die Sie brauchen, machen wir mit Ihnen.",
   "features.023": "Reservieren Sie jetzt Ihren Shop",

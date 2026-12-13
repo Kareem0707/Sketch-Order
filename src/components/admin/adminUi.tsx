@@ -7,6 +7,13 @@
 import React from 'react';
 import type { AdminOrderStatus, AdminPaymentMethod, AdminPlanId } from '../../lib/admin/adminTypes';
 import { parseOrderDate } from '../../lib/admin/adminData';
+import {
+  formatCurrencyEGP,
+  formatDateArLatin,
+  formatNum,
+  formatPercent,
+  toLatinDigits,
+} from '../../utils/format-numbers';
 
 export type AdminSectionId =
   | 'overview'
@@ -17,7 +24,8 @@ export type AdminSectionId =
   | 'pricing'
   | 'backups'
   | 'audit'
-  | 'integrations';
+  | 'integrations'
+  | 'support';
 
 export const ADMIN_SECTION_TITLES: Record<AdminSectionId, string> = {
   overview: 'نظرة عامة والمبيعات',
@@ -29,6 +37,7 @@ export const ADMIN_SECTION_TITLES: Record<AdminSectionId, string> = {
   backups: 'النسخ الاحتياطية',
   audit: 'سجل التدقيق',
   integrations: 'التكاملات والإشعارات والأمان',
+  support: 'رسائل الدعم',
 };
 
 /** Primary card: white, 1.5px ink border, hard offset shadow. */
@@ -61,7 +70,7 @@ export const Pill: React.FC<{ tone?: PillTone; children: React.ReactNode; classN
   className = '',
 }) => (
   <span
-    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-black whitespace-nowrap ${PILL_TONES[tone]} ${className}`}
+    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-black whitespace-nowrap tabular-nums ${PILL_TONES[tone]} ${className}`}
   >
     {children}
   </span>
@@ -95,28 +104,29 @@ export function paymentLabel(method: AdminPaymentMethod | null): string {
   return method ? PAYMENT_LABELS_AR[method] : '—';
 }
 
-/** EGP amount, Arabic-Indic grouping via ar-EG, never NaN. */
+/** EGP amount, Western digits, whole pounds, never NaN. */
 export function fmtEgp(value: number | null | undefined): string {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return `${Math.round(n).toLocaleString('ar-EG')} ج.م`;
+  return formatCurrencyEGP(Math.round(n));
 }
 
 export function fmtNum(value: number | null | undefined): string {
-  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return n.toLocaleString('ar-EG');
+  return formatNum(value);
 }
 
 export function fmtPct(ratio: number | null | undefined): string {
-  const n = typeof ratio === 'number' && Number.isFinite(ratio) ? ratio : 0;
-  return `${(n * 100).toLocaleString('ar-EG', { maximumFractionDigits: 1 })}٪`;
+  return formatPercent(ratio, { isRatio: true });
 }
 
-/** Order timestamp for cards: date + time, ar-EG; raw string fallback. */
+/**
+ * Order timestamp for cards: Arabic date + time, Western digits.
+ * Unparseable legacy strings still render, digits Westernised.
+ */
 export function fmtOrderDate(value: string | null | undefined): string {
   if (!value) return '—';
   const d = parseOrderDate(value);
-  if (!d) return value;
-  return d.toLocaleString('ar-EG', {
+  if (!d) return toLatinDigits(value);
+  return formatDateArLatin(d, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -133,11 +143,11 @@ export function relativeSyncAr(iso: string | null): string | null {
   const diffMs = Math.max(0, Date.now() - then);
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return 'الآن';
-  if (mins < 60) return `منذ ${mins.toLocaleString('ar-EG')} دقيقة`;
+  if (mins < 60) return `منذ ${formatNum(mins)} دقيقة`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `منذ ${hours.toLocaleString('ar-EG')} ساعة`;
+  if (hours < 24) return `منذ ${formatNum(hours)} ساعة`;
   const days = Math.floor(hours / 24);
-  return `منذ ${days.toLocaleString('ar-EG')} يوم`;
+  return `منذ ${formatNum(days)} يوم`;
 }
 
 /** wa.me link from an Egyptian number in any local/international shape. */

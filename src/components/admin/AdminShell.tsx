@@ -18,6 +18,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MessageCircle,
   Moon,
   PanelRightClose,
   PanelRightOpen,
@@ -55,6 +56,8 @@ interface AdminShellProps {
   section: AdminSectionId;
   onSectionChange: (section: AdminSectionId) => void;
   pendingCount: number;
+  /** M7 support inbox unread total (sidebar badge). */
+  supportUnreadCount?: number;
   /** Cloud status for the top bar. */
   cloudConfigured: boolean;
   lastSyncAt: string | null;
@@ -79,10 +82,13 @@ interface AdminShellProps {
   children: React.ReactNode;
 }
 
-const NAV_GROUPS: { title: string; items: (pending: number) => NavItem[] }[] = [
+const NAV_GROUPS: {
+  title: string;
+  items: (pending: number, supportUnread: number) => NavItem[];
+}[] = [
   {
     title: 'العمليات والمبيعات',
-    items: (pending) => [
+    items: (pending, supportUnread) => [
       { id: 'overview', label: 'نظرة عامة والمبيعات', icon: <BarChart3 className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
       {
         id: 'orders',
@@ -92,6 +98,12 @@ const NAV_GROUPS: { title: string; items: (pending: number) => NavItem[] }[] = [
       },
       { id: 'customers', label: 'سجل العملاء', icon: <UserRound className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
       { id: 'stores', label: 'المتاجر والدومينات', icon: <Store className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
+      {
+        id: 'support',
+        label: 'رسائل الدعم',
+        icon: <MessageCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />,
+        badge: supportUnread,
+      },
     ],
   },
   {
@@ -116,6 +128,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
     section,
     onSectionChange,
     pendingCount,
+    supportUnreadCount = 0,
     cloudConfigured,
     lastSyncAt,
     schemaHealth,
@@ -187,6 +200,26 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
     setMobileOpen(false);
   };
 
+  // M2 (2026-12-13): «العودة للموقع» lives at the TOP — under the
+  // brand in the RTL sidebar (desktop + mobile drawer) and as a
+  // full-width row under the mobile top bar, so it is visible at
+  // scroll 0 on both. It no longer sits at the sidebar bottom.
+  const backToSiteButton = (isCollapsed: boolean) => (
+    <button
+      type="button"
+      onClick={onBackToHome}
+      title={isCollapsed ? 'العودة للموقع' : undefined}
+      aria-label="العودة للموقع"
+      data-admin-back-to-site
+      className={`w-full h-[38px] flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[2px_2px_0_#141517] text-[13px] font-black text-[#141517] transition-colors hover:bg-[#F97316] hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none ${
+        isCollapsed ? 'justify-center px-0' : 'px-2.5 text-right'
+      }`}
+    >
+      <ChevronRight className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+      {!isCollapsed ? <span>العودة للموقع</span> : null}
+    </button>
+  );
+
   const sidebarBody = (isCollapsed: boolean) => (
     <div className="flex flex-col h-full">
       <div className={`h-[60px] shrink-0 flex items-center gap-2.5 border-b border-[#E6E3DC] ${isCollapsed ? 'justify-center px-2' : 'px-4'}`}>
@@ -205,6 +238,8 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
         ) : null}
       </div>
 
+      <div className="shrink-0 px-2.5 pt-2.5">{backToSiteButton(isCollapsed)}</div>
+
       <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5" aria-label="أقسام لوحة التحكم">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
@@ -212,7 +247,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
               <p className="px-2 pb-1.5 text-[11px] font-black text-[#5A5E68]">{group.title}</p>
             ) : null}
             <ul className="space-y-0.5">
-              {group.items(pendingCount).map((item) => {
+              {group.items(pendingCount, supportUnreadCount).map((item) => {
                 const active = section === item.id;
                 return (
                   <li key={item.id}>
@@ -233,7 +268,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                       {!isCollapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
                       {item.badge && item.badge > 0 ? (
                         <span
-                          className={`min-w-5 h-5 px-1 rounded-full text-[11px] font-black flex items-center justify-center ${
+                          className={`min-w-5 h-5 px-1 rounded-full text-[11px] font-black tabular-nums flex items-center justify-center ${
                             isCollapsed ? 'absolute -top-1 -left-1' : ''
                           } ${active ? 'bg-[#F97316] text-white' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}
                         >
@@ -250,17 +285,6 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
       </nav>
 
       <div className="shrink-0 border-t border-[#E6E3DC] p-2.5 space-y-0.5">
-        <button
-          type="button"
-          onClick={onBackToHome}
-          title={isCollapsed ? 'العودة للموقع' : undefined}
-          className={`w-full flex items-center gap-2.5 rounded-xl text-[13px] font-black text-[#5A5E68] hover:bg-[#FAF9F6] hover:text-[#141517] transition-colors ${
-            isCollapsed ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2.5 text-right'
-          }`}
-        >
-          <ChevronRight className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          {!isCollapsed ? <span>العودة للموقع</span> : null}
-        </button>
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
@@ -283,7 +307,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="min-h-screen text-[#141517] font-body antialiased"
+      className="min-h-screen text-[#141517] font-body antialiased tabular-nums"
       style={{
         backgroundColor: '#FAF9F6',
         backgroundImage: 'radial-gradient(circle, rgba(20,21,23,0.35) 1px, transparent 1px)',
@@ -324,8 +348,8 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
 
       <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:pr-[76px]' : 'lg:pr-[260px]'}`}>
         {/* Top bar */}
-        <header className="sticky top-0 z-30 h-[60px] bg-[#FAF9F6]/85 backdrop-blur-md border-b border-[#E6E3DC]">
-          <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-30 bg-[#FAF9F6]/85 backdrop-blur-md border-b border-[#E6E3DC]">
+          <div className="h-[60px] px-3 sm:px-5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -477,6 +501,9 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
               </div>
             </div>
           </div>
+          {/* M2 mobile: back-to-site visible at scroll 0 without
+              opening the drawer (desktop uses the sidebar button). */}
+          <div className="lg:hidden px-3 pb-2.5">{backToSiteButton(false)}</div>
         </header>
 
         <main className="px-3 sm:px-5 py-5 max-w-[1400px] mx-auto space-y-4 pb-16">

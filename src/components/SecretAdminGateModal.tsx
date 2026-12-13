@@ -8,6 +8,7 @@ import {
   getActiveGoogleClientId,
 } from '../services/googleAuthService';
 import { useLanguage } from '../i18n';
+import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth';
 
 interface SecretAdminGateModalProps {
   isOpen: boolean;
@@ -18,13 +19,14 @@ interface SecretAdminGateModalProps {
 
 const STORAGE_ADMIN_AUTH = 'sketch_admin_authenticated';
 const STORAGE_ADMIN_EMAIL = 'sketch_admin_email';
-// Remembered-device expiry: a remembered admin session lasts 30 days,
-// then the gate comes back. Stored alongside the flag so a stale flag
-// can never grant access forever.
+// M4: the HMAC session token minted by POST /api/admin/login. The
+// password itself is NEVER stored or checked in the browser —
+// login is an API call only, against the cloud credential.
+const STORAGE_ADMIN_TOKEN = 'sketch_admin_session_token';
 const STORAGE_ADMIN_AUTH_EXPIRES = 'sketch_admin_auth_expires';
-const REMEMBER_DEVICE_DAYS = 30;
 
-export const AUTHORIZED_OWNER_EMAIL = 'kelshafie8743@gmail.com';
+/** M3 single-admin lock (config/admin-auth.ts). Compat alias. */
+export const AUTHORIZED_OWNER_EMAIL = PLATFORM_ADMIN_EMAIL;
 
 const GoogleGIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -47,62 +49,154 @@ const GoogleGIcon = () => (
   </svg>
 );
 
+/** Decode (NOT verify — the server verifies) the token payload. */
+const decodeAdminTokenClaims = (
+  token: string,
+): { email: string; exp: number } | null => {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3 || parts[0] !== 'v1') return null;
+    const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const claims = JSON.parse(json) as { email?: unknown; exp?: unknown };
+    if (typeof claims.email !== 'string' || typeof claims.exp !== 'number') return null;
+    return { email: claims.email.trim().toLowerCase(), exp: claims.exp };
+  } catch {
+    return null;
+  }
+};
+
+/** Email of the Google account currently signed in on this device. */
+const currentGoogleEmail = (): string => {
+  try {
+    const raw = localStorage.getItem('sketch_customer_google_account');
+    if (!raw) return '';
+    const profile = JSON.parse(raw) as { email?: unknown };
+    return typeof profile.email === 'string' ? profile.email.trim().toLowerCase() : '';
+  } catch {
+    return '';
+  }
+};
+
+/** The stored HMAC admin session token ('' when none/expired). */
+export const getAdminSessionToken = (): string => {
+  try {
+    const token =
+      localStorage.getItem(STORAGE_ADMIN_TOKEN) ||
+      sessionStorage.getItem(STORAGE_ADMIN_TOKEN) ||
+      '';
+    if (!token) return '';
+    const claims = decodeAdminTokenClaims(token);
+    if (!claims || !isPlatformAdminEmail(claims.email) || Date.now() > claims.exp) {
+      return '';
+    }
+    return token;
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Device admin session check (M3+M4): true ONLY with a live
+ * /api/admin/login token for kelshafie8743@gmail.com, and never
+ * while a DIFFERENT Google account is signed in on this device
+ * (no auto access for other Google emails — the لوحة تحكم المنصة
+ * entry stays out of the DOM for them). A legacy remembered flag
+ * without a token grants nothing.
+ */
 export const isDeviceAdminAuthenticated = (): boolean => {
   try {
-    if (localStorage.getItem(STORAGE_ADMIN_AUTH) !== 'true') return false;
-    // A remembered session expires after REMEMBER_DEVICE_DAYS. A flag
-    // written before expiry tracking existed has no timestamp, so it
-    // is treated as expired — the admin signs in once more and the new
-    // flag carries an expiry from then on.
-    const expiresRaw = localStorage.getItem(STORAGE_ADMIN_AUTH_EXPIRES);
-    const expiresAt = expiresRaw ? Number(expiresRaw) : NaN;
-    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+    if (!getAdminSessionToken()) {
+      // Legacy flag / expired token: clear so it can never revive.
       localStorage.removeItem(STORAGE_ADMIN_AUTH);
       localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
-      localStorage.removeItem(STORAGE_ADMIN_EMAIL);
+      localStorage.removeItem(STORAGE_ADMIN_TOKEN);
+      sessionStorage.removeItem(STORAGE_ADMIN_TOKEN);
       return false;
     }
+    const googleEmail = currentGoogleEmail();
+    if (googleEmail && !isPlatformAdminEmail(googleEmail)) return false;
     return true;
   } catch {
     return false;
   }
 };
 
-export const setDeviceAdminAuthenticated = (auth: boolean, rememberDevice = true): void => {
+/** Persist a login-minted token (remember = local, else session). */
+export const storeAdminSession = (
+  token: string,
+  expiresAt: string,
+  rememberDevice = true,
+): void => {
   try {
-    if (auth) {
-      if (rememberDevice) {
-        localStorage.setItem(STORAGE_ADMIN_AUTH, 'true');
-        localStorage.setItem(
-          STORAGE_ADMIN_AUTH_EXPIRES,
-          String(Date.now() + REMEMBER_DEVICE_DAYS * 24 * 60 * 60 * 1000),
-        );
-      } else {
-        // Session-only sign-in: the current session proceeds via the
-        // modal's onSuccess callback, but nothing is persisted, so the
-        // gate comes back on the next visit.
-        localStorage.removeItem(STORAGE_ADMIN_AUTH);
-        localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
-      }
-    } else {
-      localStorage.removeItem(STORAGE_ADMIN_AUTH);
-      localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
-      localStorage.removeItem(STORAGE_ADMIN_EMAIL);
-    }
+    const claims = decodeAdminTokenClaims(token);
+    if (!claims || !isPlatformAdminEmail(claims.email)) return;
+    const store = rememberDevice ? localStorage : sessionStorage;
+    const other = rememberDevice ? sessionStorage : localStorage;
+    other.removeItem(STORAGE_ADMIN_TOKEN);
+    store.setItem(STORAGE_ADMIN_TOKEN, token);
+    localStorage.setItem(STORAGE_ADMIN_AUTH, 'true');
+    localStorage.setItem(STORAGE_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL);
+    localStorage.setItem(
+      STORAGE_ADMIN_AUTH_EXPIRES,
+      String(Date.parse(expiresAt) || claims.exp),
+    );
   } catch {}
 };
 
- // TODO Phase 2: Master-password login must be verified server-side. Do not store passwords in localStorage.
-export const getAdminMasterPassword = (): string => {
-  const envPwd = (import.meta as any).env?.VITE_ADMIN_MASTER_PASSWORD;
-  return (envPwd || '').trim();
+export const setDeviceAdminAuthenticated = (auth: boolean): void => {
+  if (auth) return; // access is granted only via storeAdminSession()
+  try {
+    localStorage.removeItem(STORAGE_ADMIN_AUTH);
+    localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
+    localStorage.removeItem(STORAGE_ADMIN_EMAIL);
+    localStorage.removeItem(STORAGE_ADMIN_TOKEN);
+    sessionStorage.removeItem(STORAGE_ADMIN_TOKEN);
+  } catch {}
 };
 
- // TODO Phase 2: Do not store admin passwords in the browser. Set a new admin password server-side only.
-export const setAdminMasterPassword = (_newPwd: string): void => {
-  console.warn('Admin password change is disabled in the browser. Use server-side admin setup in Phase 2.');
-};
+/**
+ * POST /api/admin/login — the ONLY frontend login path. The server
+ * enforces the single admin email and verifies the password
+ * against the cloud credential (admin_settings.admin_credentials);
+ * no password is stored or compared in the browser.
+ */
+export interface AdminLoginResult {
+  ok: boolean;
+  messageAr: string;
+  token?: string;
+  expiresAt?: string;
+}
 
+export const adminLoginViaApi = async (
+  payload: { email: string; password: string } | { credential: string },
+): Promise<AdminLoginResult> => {
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      token?: string;
+      expiresAt?: string;
+      messageAr?: string;
+    } | null;
+    if (!res.ok || !data?.ok || !data.token) {
+      return {
+        ok: false,
+        messageAr: data?.messageAr || 'تسجيل دخول الأدمن فشل — حاول تاني.',
+      };
+    }
+    return { ok: true, messageAr: '', token: data.token, expiresAt: data.expiresAt || '' };
+  } catch {
+    return {
+      ok: false,
+      messageAr: 'خدمة تسجيل دخول الأدمن مش متاحة دلوقتي — اتأكد من الاتصال وحاول تاني.',
+    };
+  }
+};
 
 // M10 audit: record the gate login (dynamic import keeps the audit
 // module out of the public bundle's critical path; local mirror
@@ -128,7 +222,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
 }) => {
   const { t, lang } = useLanguage();
 
+  const [adminEmail, setAdminEmail] = useState(PLATFORM_ADMIN_EMAIL);
   const [password, setPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -150,36 +246,41 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     let mounted = true;
     const clientId = getActiveGoogleClientId();
 
-    const handleGoogleSuccess = (profile: any) => {
+    const handleGoogleSuccess = (profile: any, credential?: string) => {
       if (!mounted) return;
       const email = (profile.email || '').toLowerCase().trim();
 
-      // Strict Whitelist Check
-      if (email === AUTHORIZED_OWNER_EMAIL.toLowerCase().trim()) {
+      // M3 single-admin lock: any other Google email is refused
+      // here AND by /api/admin/login (403) — no auto access.
+      if (!isPlatformAdminEmail(email)) {
+        setErrorMsg(t('gate.019', { email, owner: AUTHORIZED_OWNER_EMAIL }));
+        return;
+      }
+      // Mint the HMAC session token server-side (credential is
+      // verified by the API; the browser never grants itself).
+      void (async () => {
+        setLoginBusy(true);
+        const result = credential
+          ? await adminLoginViaApi({ credential })
+          : { ok: false, messageAr: t('gate.002') };
+        if (!mounted) return;
+        setLoginBusy(false);
+        if (!result.ok || !result.token) {
+          setErrorMsg(result.messageAr || t('gate.002'));
+          return;
+        }
         playCashSound();
         setIsSuccess(true);
         setSuccessUser(`${profile.name} (${email})`);
-        // Honors the remember-device choice, like the password path:
-        // unchecked means this session only, no persisted flag.
-        setDeviceAdminAuthenticated(true, rememberDevice);
-        localStorage.setItem(STORAGE_ADMIN_EMAIL, email);
+        storeAdminSession(result.token, result.expiresAt || '', rememberDevice);
         logGateLogin('google-gate', email);
-        // FIX1 single identity: the GIS callback already stored this
-        // profile + session credential; dispatch the change so an
-        // account switch wipes the previous client's local state and
-        // مواقعي/track/dashboard overwrite from /api/user/sync.
         window.dispatchEvent(
           new CustomEvent('sketch-client-google-change', { detail: profile }),
         );
-
         setTimeout(() => {
           onSuccess();
         }, 1200);
-      } else {
-        setErrorMsg(
-          t('gate.019', { email, owner: AUTHORIZED_OWNER_EMAIL })
-        );
-      }
+      })();
     };
 
     const tryInitGoogle = () => {
@@ -211,25 +312,30 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-
-    const currentExpected = getAdminMasterPassword();
-
-    if (currentExpected && password.trim() === currentExpected) {
+    // M4: API-only login. The server enforces the single admin
+    // email and verifies against the cloud credential; nothing is
+    // compared or stored in localStorage here.
+    void (async () => {
+      setLoginBusy(true);
+      const result = await adminLoginViaApi({
+        email: adminEmail.trim().toLowerCase(),
+        password,
+      });
+      setLoginBusy(false);
+      if (!result.ok || !result.token) {
+        setErrorMsg(result.messageAr || t('gate.002'));
+        return;
+      }
       playCashSound();
       setIsSuccess(true);
       setSuccessUser(t('gate.001'));
-
-      // Session-only when rememberDevice is off: nothing is persisted
-      // and the gate returns on the next visit.
-      setDeviceAdminAuthenticated(true, rememberDevice);
-      logGateLogin('password-gate');
-
+      storeAdminSession(result.token, result.expiresAt || '', rememberDevice);
+      setPassword('');
+      logGateLogin('password-gate', PLATFORM_ADMIN_EMAIL);
       setTimeout(() => {
         onSuccess();
       }, 900);
-    } else {
-      setErrorMsg(t('gate.002'));
-    }
+    })();
   };
 
   const secretLinkFull = `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#secret-admin`;
@@ -369,9 +475,26 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
             {activeTab === 'password' && (
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
                 <div>
+                  <label className="block text-xs font-black mb-1.5">
+                    <span>{t('admin.022')}</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    required
+                    dir="ltr"
+                    autoComplete="username"
+                    className={`w-full px-4 py-3 rounded-2xl border-2 text-sm font-mono transition-all focus:outline-hidden ${
+                      isDarkMode
+                        ? 'bg-zinc-900 border-zinc-700 text-white focus:border-amber-500'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-amber-500'
+                    }`}
+                  />
+                </div>
+                <div>
                   <label className="block text-xs font-black mb-1.5 flex items-center justify-between">
                     <span>{t('gate.015')}</span>
-                    <span className="text-[10px] text-zinc-400 font-normal">TODO: set a new admin password server-side in Phase 2</span>
                   </label>
                   <div className="relative">
                     <input
@@ -410,7 +533,8 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 <div className="pt-2 flex gap-2">
                   <button
                     type="submit"
-                    className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 font-black rounded-2xl border-2 border-amber-600 shadow-md transition-all flex items-center justify-center gap-2 text-sm"
+                    disabled={loginBusy}
+                    className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 font-black rounded-2xl border-2 border-amber-600 shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
                   >
                     <KeyRound className="w-4 h-4" />
                     <span>{t('gate.017')}</span>

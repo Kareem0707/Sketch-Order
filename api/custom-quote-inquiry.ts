@@ -216,11 +216,10 @@ function confirmationHtml(q: Quote): string {
 }
 
 /**
- * Delegates to the shared email layer (api/_lib/email.ts): admin
- * mail goes Resend to the admin email AND a copy to
- * karimo07zsc@gmail.com (only address onboarding@resend.dev reaches
- * until a domain is verified), EmailJS fallback when Resend does
- * not reach the admin email. Customer confirmation gets no copy.
+ * Delegates to the shared email layer (api/_lib/email.ts): EmailJS
+ * primary from sketchorder.eg@gmail.com + Resend secondary copy
+ * to karimo07zsc@gmail.com only until a domain is verified.
+ * Customer confirmation gets no copy.
  */
 async function sendEmail(
   to: string,
