@@ -186,6 +186,28 @@ export const MOTION_PRESETS: readonly MotionPresetDef[] = [
 
 const KNOWN = new Set<string>(MOTION_EFFECT_IDS);
 
+/** FIX2 (14-point): THE single source of truth for effect gating.
+ *  Every surface (Hero/Header/Grid/Card/Detail/Cart/BottomBar) asks
+ *  hasFx — never a local boolean, never a hardcoded animation class. */
+export function hasFx(
+  effects: readonly MotionEffectId[] | null | undefined,
+  id: MotionEffectId,
+): boolean {
+  return !!effects && effects.includes(id);
+}
+
+/** data-fx map for a storefront root: every id -> on/off, so CSS and
+ *  headless probes can read the full gating state from one place. */
+export function fxMap(
+  effects: readonly MotionEffectId[],
+): Record<MotionEffectId, boolean> {
+  const on = new Set(effects);
+  return Object.fromEntries(MOTION_EFFECT_IDS.map((id) => [id, on.has(id)])) as Record<
+    MotionEffectId,
+    boolean
+  >;
+}
+
 /** Validate + dedupe an untrusted config value, preserving registry order. */
 export function sanitizeMotionEffects(value: unknown): MotionEffectId[] | undefined {
   if (!Array.isArray(value)) return undefined;

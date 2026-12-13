@@ -482,7 +482,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {langMenuOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
-          <div className={`${panel} end-0 w-48 space-y-0.5`}>
+          <div data-lang-dropdown="" className={`${panel} !fixed !mt-0 inset-x-4 !top-[60px] !z-[70] mx-auto w-auto max-w-[360px] space-y-0.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:end-0 lg:mx-0 lg:w-56`}>
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">{t('nav.049')}</p>
             {LANGUAGES.map((l) => (
               <button
@@ -498,7 +498,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                <span>{l.nativeName}</span>
+                <span className="flex items-center gap-2">
+                  <span>{l.nativeName}</span>
+                  <span className="rounded-full border border-current px-1.5 py-px text-[9px] font-black uppercase opacity-60" dir="ltr">{l.code}</span>
+                </span>
                 {l.code === lang && <Check className="w-4 h-4" />}
               </button>
             ))}

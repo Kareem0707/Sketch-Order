@@ -36,6 +36,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import {
+  fxMap,
   resolveMotionEffects,
   type MotionEffectId,
 } from '../../config/motion-effects';
@@ -89,10 +90,15 @@ export function motionRootAttrs(
   opts?: MotionEffectsOptions,
 ): { [key: string]: string | React.CSSProperties | undefined; style?: React.CSSProperties } {
   const active = effectiveMotionEffects(effects, opts?.paradigm);
-  if (active.length === 0) return {};
+  // FIX2: attrs are ALWAYS stamped — an absent root used to mean both
+  // "gallery card" and "merchant turned everything off", so hardcoded
+  // animations leaked through إيقاف الكل. Empty list => data-fx="" +
+  // data-fx-off, and the CSS kill-switch makes the store 100% static.
   return {
     'data-fx-root': '',
     'data-fx': active.join(' '),
+    'data-fx-map': JSON.stringify(fxMap(active)),
+    ...(active.length === 0 ? { 'data-fx-off': '' } : {}),
     ...(opts?.paradigm ? { 'data-fx-paradigm': '' } : {}),
     style: { '--fx-accent': accent || '#D9722B' } as React.CSSProperties,
   };
@@ -330,6 +336,17 @@ export function useMotionEffects(
     };
 
     discover(root);
+
+    // FIX9: hero cascade replays on every effect toggle (this effect
+    // re-runs when the resolved list changes). Restart the CSS
+    // animations in place; delays 0/90/160ms live in index.css.
+    root
+      .querySelectorAll<HTMLElement>('.hero-cascade-0, .hero-cascade-90, .hero-cascade-160')
+      .forEach((el) => {
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        el.style.animation = '';
+      });
 
     // ---- Entrances: reveal / stagger / blur-focus / headline ----------
     // Module 2 fix (2026-12-13, Codebase Studio void): the old engine
@@ -645,17 +662,27 @@ export function useMotionEffects(
         }
         if (has('card-3d-tilt-glare')) {
           const card = target.closest?.('[data-fx-card]') as HTMLElement | null;
+          // FIX4 static hitbox: tilt lands on the INNER visual only;
+          // the outer [data-fx-card] wrapper (pointer target) never
+          // transforms, so the click target can't slide out from
+          // under the finger/cursor. ±3.5deg max.
+          const visualOf = (el: HTMLElement) =>
+            (el.querySelector('[data-fx-card-inner]') as HTMLElement | null) ?? el;
           root.querySelectorAll('[data-fx-card]').forEach((el) => {
             const node = el as HTMLElement;
-            if (node !== card && node.style.transform) node.style.transform = '';
+            if (node !== card) {
+              const v = visualOf(node);
+              if (v.style.transform) v.style.transform = '';
+            }
           });
           if (card) {
             const r = card.getBoundingClientRect();
             const px = (e.clientX - r.left) / r.width;
             const py = (e.clientY - r.top) / r.height;
-            card.style.transform = `perspective(900px) rotateX(${((0.5 - py) * 8).toFixed(2)}deg) rotateY(${((px - 0.5) * 8).toFixed(2)}deg)`;
-            card.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
-            card.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+            const visual = visualOf(card);
+            visual.style.transform = `perspective(900px) rotateX(${((0.5 - py) * 7).toFixed(2)}deg) rotateY(${((px - 0.5) * 7).toFixed(2)}deg)`;
+            visual.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+            visual.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
           }
         }
       };
@@ -664,7 +691,7 @@ export function useMotionEffects(
         if (!pointerRaf) pointerRaf = requestAnimationFrame(applyPointer);
       };
       const onPointerLeave = () => {
-        root.querySelectorAll('[data-fx-cta], [data-fx-card]').forEach((el) => {
+        root.querySelectorAll('[data-fx-cta], [data-fx-card], [data-fx-card-inner]').forEach((el) => {
           (el as HTMLElement).style.translate = '';
           (el as HTMLElement).style.transform = '';
         });

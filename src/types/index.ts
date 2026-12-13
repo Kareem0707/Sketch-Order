@@ -364,6 +364,9 @@ export interface ProductColorVariant {
   nameAr: string;
   hex: string;
   images: string[];
+  /** M5 Merchant OS: per-colour stock (Pro variant-stock). Absent =
+   *  fall back to the product-level stockQuantity / untracked. */
+  stock?: number;
 }
 
 /** Stock state set in the pro editor. Absent = 'in-stock' (old products). */
@@ -420,6 +423,40 @@ export interface CustomProduct {
   visible?: boolean;
   /** Optional merchant SKU / product code. */
   sku?: string;
+  /** M5 Merchant OS: per-variant stock keyed by variantKey(size,color)
+   *  (see src/lib/merchantOs.ts). Absent key = untracked for that
+   *  variant. Only meaningful when the plan has variantStock (Pro). */
+  variantStock?: Record<string, number>;
+}
+
+/** M5 Merchant OS promo code (merchant's own store codes, Pro). */
+export interface MerchantPromoCode {
+  code: string;
+  discountPct: number;
+  active: boolean;
+  minSubtotal?: number;
+}
+
+/** M5 Merchant OS store settings. Travels inside store_config so the
+ *  live checkout reads the merchant's own shipping/payment config.
+ *  Absent = today's behaviour exactly (flat 50 shipping, all three
+ *  payment methods, no promo codes). Payment numbers are the
+ *  MERCHANT's own — never platform numbers. */
+export interface MerchantStoreSettings {
+  /** Default shipping fee (EGP). Absent = 50 (legacy flat fee). */
+  shippingFeeDefault?: number;
+  /** Per-governorate shipping fee overrides (EGP). */
+  shippingFees?: Record<string, number>;
+  /** Free-shipping threshold override (EGP subtotal). */
+  freeShippingThreshold?: number;
+  payments?: {
+    cod: boolean;
+    instapay: boolean;
+    instapayNumber?: string;
+    vodafoneCash: boolean;
+    vodafoneNumber?: string;
+  };
+  promoCodes?: MerchantPromoCode[];
 }
 
 export interface StoreSectionToggle {
@@ -549,6 +586,8 @@ export interface CustomStoreConfig {
   // Absent (pre-module stores) -> balanced defaults on render; an explicit
   // empty array -> no effects. See resolveMotionEffects.
   motionEffects?: import('../config/motion-effects').MotionEffectId[];
+  /** M5 Merchant OS settings (shipping / payments / promo codes). */
+  merchantSettings?: MerchantStoreSettings;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 
@@ -565,12 +604,30 @@ export interface PricingPlan {
   features: string[];
   limitations?: string;
   isPopular?: boolean;
+  // Admin OS M8 (published pricing merge, src/lib/pricingPlans.ts).
+  // All optional: absent = the pre-M8 card, byte for byte. A discount
+  // badge renders only when showDiscountBadge is true AND a real
+  // compare-at price above the current price was published.
+  compareAtPrice?: number | null;
+  discountPct?: number | null;
+  saveAmountEgp?: number | null;
+  showDiscountBadge?: boolean;
+  shimmerEnabled?: boolean;
+  ctaText?: string;
+  highlightPills?: string[];
+  customNote?: string;
+  customPriceLabel?: string;
 }
 
 export interface CartItem extends CustomProduct {
   quantity: number;
   selectedSize?: string;
   selectedColor?: string;
+  /** M5 COGS freeze at order time (unit cost snapshot). Later cost
+   *  edits never rewrite a placed order's profit. */
+  unitCost?: number;
+  cogs?: number;
+  netProfit?: number;
 }
 
 export interface FeatureItem {
@@ -640,6 +697,11 @@ export interface ClientOrderRequest {
   // websiteOrderRowToClientOrder / clientOrderToWebsiteOrderRow.
   governorate?: string;
   notes?: string;
+  // Admin OS M8 promo: amount above is the DISCOUNTED total actually
+  // paid; these record how it was reached. Absent = no promo used.
+  promoCode?: string;
+  originalAmount?: number;
+  discountPct?: number;
   status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
   approvedAt?: string;
   // The Studio draft config the client ordered with (template, products,
@@ -666,6 +728,15 @@ export interface TenantCustomerOrder {
   paymentMethod: 'cash_on_delivery' | 'instapay' | 'vodafone_cash';
   status: 'new' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   notes?: string;
+  /** M5: true once stock was deducted for this order (portal status
+   *  flow). Cancel restores + clears it. Guards double-deduct. */
+  stockApplied?: boolean;
+  shippingFee?: number;
+  promoCode?: string;
+  discountAmount?: number;
+  /** M5 frozen totals from item COGS freeze. */
+  cogsTotal?: number;
+  netProfit?: number;
 }
 
 export interface TenantStoreAccount {

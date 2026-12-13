@@ -73,11 +73,11 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
       aria-label={hasItems ? `السلة — ${cartCount}` : 'السلة'}
       initial={false}
       animate={{
-        width: hasItems ? 'auto' : 48,
+        width: hasItems ? 'auto' : 44,
         backgroundColor: hasItems ? accent : 'rgba(255,255,255,0.72)',
       }}
       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-      className={`flex h-12 items-center justify-center gap-2 overflow-hidden rounded-full shadow-xl backdrop-blur-xl ${className}`}
+      className={`flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full shadow-xl backdrop-blur-xl ${hasItems ? 'px-[18px]' : ''} ${className}`}
       style={
         hasItems
           ? { color: onAccent, boxShadow: '0 0 0 1px rgba(255,255,255,0.25), 0 12px 28px rgba(0,0,0,0.28)' }
@@ -102,7 +102,7 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
             <NumberFlow value={cartCount} />
           </motion.span>
           <span aria-hidden="true" className="text-[12px] font-black opacity-70">
-            •
+            |
           </span>
           <span className="whitespace-nowrap text-[13px] font-black tabular-nums" dir="ltr">
             <NumberFlow value={cartTotal} locales="en-US" format={{ useGrouping: true }} />

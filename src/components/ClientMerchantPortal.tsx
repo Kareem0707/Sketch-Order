@@ -67,6 +67,21 @@ import {
 import { useLanguage } from '../i18n';
 import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
 import { nearestCuratedColor, newVariantId } from './storefront/productVariants';
+import {
+  merchantPlanOf, capabilitiesFor, productQuota, categoryQuota,
+  MERCHANT_PLAN_LABEL_AR, type MerchantPlanId,
+} from '../config/merchant-plans';
+import {
+  applyOrderToProducts, freezeOrderCogs, inventoryHealth, customersFromOrders,
+  peakHours, whatsappTemplateAr, whatsappLinkFor, invoiceHtml, ordersToCsv,
+  variantKey, type InventoryLogEntry, type WhatsAppTemplateKind,
+} from '../lib/merchantOs';
+import {
+  loadInventoryLogs, appendInventoryLogs, loadExpenses, saveExpenses,
+  syncStockMovement, type StoreExpense,
+} from '../lib/merchantOsSync';
+import { PlanPreviewSwitcher, LockedFeature, QuotaMeter } from './merchant/MerchantPlanUi';
+import type { MerchantStoreSettings } from '../types';
 
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
@@ -197,7 +212,24 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }, []);
 
  // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
- const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'analytics' | 'settings'>('orders');
+ const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'categories' | 'customers' | 'analytics' | 'settings'>('overview');
+ // M5 Merchant OS: plan PREVIEW (never changes the real plan; ?plan=
+ // deep-links a preview for demos/support) + OS local state.
+ const [previewPlan, setPreviewPlan] = useState<MerchantPlanId | null>(() => {
+   try {
+     const q = new URLSearchParams(window.location.search).get('plan');
+     return q ? merchantPlanOf(q) : null;
+   } catch { return null; }
+ });
+ const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
+ const [waTemplate, setWaTemplate] = useState<WhatsAppTemplateKind>('confirmed');
+ const [inventoryLogs, setInventoryLogs] = useState<InventoryLogEntry[]>([]);
+ const [expenses, setExpenses] = useState<StoreExpense[]>([]);
+ const [newCategoryName, setNewCategoryName] = useState('');
+ const [settingsDraft, setSettingsDraft] = useState<MerchantStoreSettings>({});
+ const [settingsSavedNote, setSettingsSavedNote] = useState(false);
+ const [promoDraft, setPromoDraft] = useState({ code: '', discountPct: '10' });
+ const [expenseDraft, setExpenseDraft] = useState({ label: '', amount: '' });
 
  // Tenant customer orders
  const [orders, setOrders] = useState<TenantCustomerOrder[]>([]);
@@ -385,6 +417,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  localStorage.setItem('sketch_logged_merchant', store.subdomain);
  } catch {}
  setGate('open');
+ setInventoryLogs(loadInventoryLogs(store.subdomain));
+ setExpenses(loadExpenses(store.subdomain));
+ setSettingsDraft(store.storeConfig.merchantSettings ?? {});
  void loadOrders(store.subdomain);
  };
 
@@ -730,7 +765,47 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  playClick();
  if (!activeSubdomain) return;
  const previous = orders;
- const updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
+ const target = orders.find((o) => o.id === orderId);
+ let updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
+ // M5 stock flow (transition-based so a reload can never double-deduct:
+ // tenant_orders has no stock_applied column yet): entering
+ // confirmed/shipped/delivered from new/cancelled deducts; entering
+ // cancelled from a deducted state restores. COGS freezes at deduct.
+ if (target && currentStore && target.status !== newStatus) {
+   const deductedStates = ['confirmed', 'shipped', 'delivered'];
+   const shouldDeduct = deductedStates.includes(newStatus) && !deductedStates.includes(target.status);
+   const shouldRestore = newStatus === 'cancelled' && deductedStates.includes(target.status);
+   if (shouldDeduct || shouldRestore) {
+     const frozen = shouldDeduct
+       ? freezeOrderCogs(target.items, currentStore.storeConfig.products)
+       : null;
+     const orderForStock = frozen ? { ...target, items: frozen.items } : target;
+     const { products, logs } = applyOrderToProducts(
+       currentStore.storeConfig.products, orderForStock,
+       shouldDeduct ? 'deduct' : 'restore',
+     );
+     const updatedStore: TenantStoreAccount = {
+       ...currentStore,
+       storeConfig: { ...currentStore.storeConfig, products },
+     };
+     setCurrentStore(updatedStore);
+     void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
+     setInventoryLogs(appendInventoryLogs(activeSubdomain, logs));
+     void syncStockMovement(
+       activeSubdomain, shouldDeduct ? 'deduct' : 'restore', target.id,
+       orderForStock.items.map((i) => ({
+         productId: i.id,
+         variantKey: variantKey(i.selectedSize, i.selectedColor),
+         qty: i.quantity, unitCost: i.unitCost, unitPrice: i.price,
+       })),
+     );
+     updated = updated.map((o) => o.id === orderId ? {
+       ...o,
+       stockApplied: shouldDeduct,
+       ...(frozen ? { items: frozen.items, cogsTotal: frozen.cogsTotal ?? undefined, netProfit: frozen.netProfit ?? undefined } : {}),
+     } : o);
+   }
+ }
  setOrders(updated);
  if (isSupabaseConfigured) {
  // The update goes to Supabase (anon may update status only — see
@@ -797,6 +872,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  const openAddProduct = () => {
  playClick();
+ // M5 quota: economy catalog cap (config/merchant-plans.ts). At the
+ // limit the merchant lands on the products tab lock/upgrade CTA,
+ // never a dead button.
+ if (currentStore) {
+   const plan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+   if (productQuota(plan, currentStore.storeConfig.products.length).atLimit) {
+     setActiveTab('products');
+     return;
+   }
+ }
  resetProductForm();
  setIsProductFormOpen(true);
  };
@@ -931,6 +1016,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  soldCount: formSoldCount.trim() || undefined,
  };
 
+ // M5 quotas (economy): new product / new category beyond the plan
+ // limit is refused with a clear message; editing stays allowed.
+ const effectivePlan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+ if (!editingProductId && productQuota(effectivePlan, currentStore.storeConfig.products.length).atLimit) {
+   setFormError('وصلت للحد الأقصى للمنتجات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
+   return;
+ }
+ if (!currentStore.storeConfig.categories.includes(category)
+   && categoryQuota(effectivePlan, currentStore.storeConfig.categories.length).atLimit) {
+   setFormError('وصلت للحد الأقصى للتصنيفات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
+   return;
+ }
  let updatedProducts: CustomProduct[];
  if (editingProductId) {
  const prev = currentStore.storeConfig.products.find((p) => p.id === editingProductId);
@@ -1079,6 +1176,67 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     // Run live DNS check immediately
     checkDomainLiveDns(clean, t).then((res) => setLiveDnsResult(res));
   };
+
+ // ---- M5 Merchant OS helpers ----
+ const saveStoreConfig = (patch: Partial<TenantStoreAccount['storeConfig']>) => {
+   if (!currentStore || !activeSubdomain) return;
+   const updatedStore: TenantStoreAccount = {
+     ...currentStore,
+     storeConfig: { ...currentStore.storeConfig, ...patch },
+   };
+   setCurrentStore(updatedStore);
+   void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
+ };
+ const handleAddCategory = () => {
+   const name = newCategoryName.trim();
+   if (!name || !currentStore) return;
+   const plan = previewPlan ?? merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
+   if (currentStore.storeConfig.categories.includes(name)) { setNewCategoryName(''); return; }
+   if (categoryQuota(plan, currentStore.storeConfig.categories.length).atLimit) return;
+   playClick();
+   saveStoreConfig({ categories: [...currentStore.storeConfig.categories, name] });
+   setNewCategoryName('');
+ };
+ const handleDeleteCategory = (name: string) => {
+   if (!currentStore) return;
+   const inUse = currentStore.storeConfig.products.some((prod) => prod.category === name);
+   if (inUse) { alert('التصنيف مستخدم في منتجات — انقل المنتجات لتصنيف تاني الأول.'); return; }
+   if (!confirm(`حذف تصنيف «${name}»؟`)) return;
+   saveStoreConfig({ categories: currentStore.storeConfig.categories.filter((c) => c !== name) });
+ };
+ const handleSaveMerchantSettings = () => {
+   playClick();
+   saveStoreConfig({ merchantSettings: settingsDraft });
+   setSettingsSavedNote(true);
+   window.setTimeout(() => setSettingsSavedNote(false), 3000);
+ };
+ const handleExportOrders = () => {
+   const blob = new Blob([ordersToCsv(orders)], { type: 'text/csv;charset=utf-8' });
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement('a');
+   a.href = url;
+   a.download = `orders-${activeSubdomain ?? 'store'}.csv`;
+   a.click();
+   URL.revokeObjectURL(url);
+ };
+ const handlePrintInvoice = (order: TenantCustomerOrder) => {
+   const win = window.open('', '_blank', 'width=800,height=900');
+   if (!win || !currentStore) return;
+   win.document.write(invoiceHtml(order, currentStore.brandName));
+   win.document.close();
+ };
+ const handleVariantStockChange = (productId: string, key: string, raw: string) => {
+   if (!currentStore) return;
+   const qty = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
+   const products = currentStore.storeConfig.products.map((prod) => {
+     if (prod.id !== productId) return prod;
+     const variantStock = { ...(prod.variantStock ?? {}) };
+     if (qty === undefined) delete variantStock[key];
+     else variantStock[key] = qty;
+     return { ...prod, variantStock: Object.keys(variantStock).length ? variantStock : undefined };
+   });
+   saveStoreConfig({ products });
+ };
 
  // ==========================================================
  // VIEW A: OWNER-ONLY GATE (sign-in / denied / choose store)
@@ -1264,19 +1422,38 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  .reduce((sum, o) => sum + o.totalAmount, 0);
  const newOrdersCount = orders.filter((o) => o.status === 'new').length;
 
- // ---- Plan gating: the bought plan decides the portal's features ----
- // Standard = orders + products. Pro/Custom = + real Analytics.
- // Stores provisioned before plans were recorded default to Standard —
- // Pro features are never granted by default.
- const rawPlan = currentStore.planTier ?? currentStore.storeConfig.planTier;
+ // ---- Plan gating (M5 capability engine, config/merchant-plans.ts) ----
+ // Real plan from the bought planTier (standard=economy 1250, pro 2400,
+ // custom). previewPlan only re-renders locks/quotas for preview —
+ // it never grants or removes real features server-side, and the
+ // banner below says so whenever it differs from the real plan.
+ // ⚠️ Economy quotas/locks differ from the 2026-12-01 definitions;
+ // Kareem confirmation pending (see merchant-plans.ts FLAG).
+ const realPlan: MerchantPlanId = merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
  const planTier: 'standard' | 'pro' | 'custom' =
- rawPlan === 'pro' || rawPlan === 'custom' ? rawPlan : 'standard';
- const hasAnalytics = planTier === 'pro' || planTier === 'custom';
+ realPlan === 'economy' ? 'standard' : realPlan;
+ const effectivePlan: MerchantPlanId = previewPlan ?? realPlan;
+ const caps = capabilitiesFor(effectivePlan);
+ const hasAnalytics = caps.analytics;
  const PLAN_AR_NAME: Record<typeof planTier, string> = {
  standard: t('order.001'),
  pro: t('order.008'),
  custom: t('order.015'),
  };
+ const isPreviewingOtherPlan = previewPlan !== null && previewPlan !== realPlan;
+ const prodQuota = productQuota(effectivePlan, currentStore.storeConfig.products.length);
+ const catQuota = categoryQuota(effectivePlan, currentStore.storeConfig.categories.length);
+ const customers = customersFromOrders(orders);
+ const peak = peakHours(orders);
+ const peakMax = Math.max(1, ...peak.map((h) => h.orders));
+ const billable = orders.filter((o) => o.status !== 'cancelled');
+ const frozenProfit = billable.reduce((sum, o) => sum + (o.netProfit ?? 0), 0);
+ const hasFrozenProfit = billable.some((o) => typeof o.netProfit === 'number');
+ const expensesTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
+ const lowStockProducts = currentStore.storeConfig.products.filter(
+   (prod) => ['out', 'low'].includes(inventoryHealth(prod).health),
+ );
+ const drawerOrder = drawerOrderId ? orders.find((o) => o.id === drawerOrderId) ?? null : null;
 
  // ---- Real Analytics (Pro/Custom only) — computed ONLY from the store's
  // real orders. No demo figures, no invented numbers: empty means empty. ----
@@ -1623,77 +1800,41 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* 3. TABS: ORDERS / PRODUCTS / SETTINGS */}
  {/* ======================================================== */}
  <section className="space-y-6">
- {/* Navigation Bar for Merchant */}
+ {/* Navigation Bar for Merchant — M5 six sections + analytics */}
  <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4 border-inherit/20">
- <div className="flex items-center gap-2">
+ <div className="flex flex-wrap items-center gap-2" data-portal-tabs>
+ {([
+   ['overview', 'نظرة عامة'],
+   ['orders', t('portal.154', { count: orders.length })],
+   ['products', t('portal.156', { count: currentStore.storeConfig.products.length })],
+   ['categories', `التصنيفات (${currentStore.storeConfig.categories.length})`],
+   ['customers', `العملاء (${customers.length})`],
+   ['analytics', t('portal.101')],
+   ['settings', t('portal.167')],
+ ] as const).map(([tab, label]) => (
  <button
- onClick={() => {
- playClick();
- setActiveTab('orders');
- }}
- className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border ${
- activeTab === 'orders'
+ key={tab}
+ data-portal-tab={tab}
+ onClick={() => { playClick(); setActiveTab(tab); }}
+ className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border flex items-center gap-1.5 ${
+ activeTab === tab
  ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
  : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
  }`}
  >
- <span>{t('portal.154', { count: orders.length })}</span>
- {newOrdersCount > 0 && (
- <span className="mr-1.5 px-2 py-0.5 rounded-full bg-slate-950 text-white text-[10px] font-mono">
+ {tab === 'analytics' && (hasAnalytics ? <BarChart3 className="w-4 h-4" /> : <Lock className="w-4 h-4" />)}
+ <span>{label}</span>
+ {tab === 'orders' && newOrdersCount > 0 && (
+ <span className="px-2 py-0.5 rounded-full bg-slate-950 text-white text-[10px] font-mono">
  {t('portal.155', { count: newOrdersCount })}
  </span>
  )}
- </button>
-
- <button
- onClick={() => {
- playClick();
- setActiveTab('products');
- }}
- className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border ${
- activeTab === 'products'
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
- : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
- }`}
- >
- <span>{t('portal.156', { count: currentStore.storeConfig.products.length })}</span>
- </button>
-
- <button
- onClick={() => {
- playClick();
- setActiveTab('analytics');
- }}
- className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border flex items-center gap-1.5 ${
- activeTab === 'analytics'
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
- : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
- }`}
- title={hasAnalytics ? t('portal.039') : t('portal.040')}
- >
- {hasAnalytics ? <BarChart3 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
- <span>{t('portal.101')}</span>
- {!hasAnalytics && (
+ {tab === 'analytics' && !hasAnalytics && (
  <span className="text-[10px] font-bold opacity-70">{t('portal.102')}</span>
  )}
  </button>
-
- <button
- onClick={() => {
- playClick();
- setActiveTab('settings');
- }}
- className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border ${
- activeTab === 'settings'
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
- : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
- }`}
- >
- <span>{t('portal.167')}</span>
- </button>
+ ))}
  </div>
-
- {/* Quick Actions per Tab */}
  {activeTab === 'products' && (
  <button
  onClick={openAddProduct}
@@ -1705,12 +1846,103 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
 
+ {/* M5 plan preview switcher + preview banner */}
+ <div className="flex flex-wrap items-center gap-3">
+ <PlanPreviewSwitcher
+   value={effectivePlan}
+   realPlan={realPlan}
+   dark={isDarkMode}
+   onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan ? null : plan); }}
+ />
+ <span className="text-[11px] font-black opacity-70">
+   باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
+ </span>
+ {isPreviewingOtherPlan && (
+ <span data-plan-preview-banner className="rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-700 dark:text-amber-300 px-3 py-1 text-[11px] font-black">
+   دي معاينة لباقة {MERCHANT_PLAN_LABEL_AR[effectivePlan]} بس — باقتك الحقيقية ما اتغيرتش
+ </span>
+ )}
+ </div>
+
+ {/* TAB 0: OVERVIEW (M5 — real KPIs only) */}
+ {activeTab === 'overview' && (
+ <div className="space-y-4 animate-fadeIn" data-overview>
+ {ordersErrorBanner}
+ <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+ <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ <h3 className="font-heading font-black text-base">حدود باقتك</h3>
+ <QuotaMeter labelAr="المنتجات" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" />
+ <QuotaMeter labelAr="التصنيفات" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" />
+ <p className="text-[11px] font-bold opacity-60">طلبات جديدة: {newOrdersCount} — إجمالي المبيعات: {totalSales.toLocaleString()} {t('pricing.008')}</p>
+ </div>
+ <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ <h3 className="font-heading font-black text-base">صحة المخزون</h3>
+ {lowStockProducts.length === 0 ? (
+ <p className="text-xs font-bold opacity-70">مفيش منتجات قربت تخلص. 👌</p>
+ ) : lowStockProducts.slice(0, 6).map((prod) => {
+ const h = inventoryHealth(prod);
+ return (
+ <div key={prod.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <span className="line-clamp-1">{prod.name}</span>
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'}`}>{h.labelAr}</span>
+ </div>
+ );
+ })}
+ </div>
+ </div>
+ {caps.cogsProfit ? (
+ <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-cogs-panel>
+ <h3 className="font-heading font-black text-base">صافي الربح (COGS مجمّد على الطلبات)</h3>
+ {hasFrozenProfit ? (
+ <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#D9722B]">{frozenProfit.toLocaleString()} {t('pricing.008')}</span>
+ {expensesTotal > 0 && <> — مصروفات: {expensesTotal.toLocaleString()} — الصافي: <span className="font-mono font-black">{(frozenProfit - expensesTotal).toLocaleString()} {t('pricing.008')}</span></>}</p>
+ ) : (
+ <p className="text-xs font-bold opacity-70">لسه مفيش طلبات بسعر تكلفة معروف — ضيف سعر التكلفة لمنتجاتك وهيتحسب الربح تلقائياً مع تأكيد كل طلب.</p>
+ )}
+ </div>
+ ) : (
+ <LockedFeature featureAr="حساب التكلفة وصافي الربح COGS" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5 space-y-2"><h3 className="font-heading font-black">صافي الربح</h3><p className="font-mono text-2xl font-black">12,480 ج.م</p><p className="text-xs">COGS — هامش الربح — المصروفات</p></div>
+ </LockedFeature>
+ )}
+ {caps.peakHours ? (
+ <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-peak-hours>
+ <h3 className="font-heading font-black text-base">ساعات الذروة</h3>
+ {billable.length === 0 ? (
+ <p className="text-xs font-bold opacity-70">هتظهر هنا أكتر ساعات بييجي فيها طلبات أول ما توصلك طلبات.</p>
+ ) : (
+ <div className="flex items-end gap-1 h-24" dir="ltr">
+ {peak.map((h) => (
+ <div key={h.hour} className="flex-1 flex flex-col items-center gap-1">
+ <div className="w-full rounded-t bg-[#D9722B]" style={{ height: `${Math.max(4, (h.orders / peakMax) * 72)}px` }} title={`${h.hour}:00 — ${h.orders}`} />
+ <span className="text-[8px] font-mono opacity-60">{h.hour}</span>
+ </div>
+ ))}
+ </div>
+ )}
+ </div>
+ ) : (
+ <LockedFeature featureAr="تحليل ساعات الذروة" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5"><h3 className="font-heading font-black">ساعات الذروة</h3><div className="flex items-end gap-1 h-16 mt-2">{[20,45,80,60,95,40].map((h,i)=>(<div key={i} className="flex-1 bg-[#D9722B] rounded-t" style={{height:`${h}%`}} />))}</div></div>
+ </LockedFeature>
+ )}
+ </div>
+ )}
+
  {/* ======================================================== */}
  {/* TAB 1: CUSTOMER ORDERS LIST */}
  {/* ======================================================== */}
  {activeTab === 'orders' && (
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <p className="text-xs font-bold opacity-70">تأكيد الطلب بيخصم من المخزون، والإلغاء بيرجّعه تلقائياً.</p>
+ {caps.exportData ? (
+ <button type="button" onClick={handleExportOrders} data-export-orders className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تصدير الطلبات CSV</button>
+ ) : (
+ <a href={`https://wa.me/201090678070?text=${encodeURIComponent(`أهلاً، أنا صاحب متجر «${currentStore.brandName}» وعايز أرقّي للاحترافية Pro عشان أفعّل تصدير البيانات.`)}`} target="_blank" rel="noreferrer" data-upgrade-cta="whatsapp" className="px-3.5 py-2 rounded-xl border-2 border-dashed border-inherit/30 font-black text-xs inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> تصدير CSV — Pro</a>
+ )}
+ </div>
  {orders.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
@@ -1743,6 +1975,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Status Selector */}
  <div className="flex items-center gap-2">
+ <button type="button" data-order-details={order.id} onClick={() => { playClick(); setDrawerOrderId(order.id); }} className="px-3 py-2 rounded-xl bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] border border-[#D9722B]/40 font-black text-xs">التفاصيل</button>
  <span className="text-xs font-bold opacity-70">{t('portal.107')}</span>
  <select
  value={order.status}
@@ -1835,11 +2068,71 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  )}
 
+ {/* M5 order drawer */}
+ {drawerOrder && (
+ <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-fadeIn" onClick={() => setDrawerOrderId(null)}>
+ <aside data-order-drawer={drawerOrder.id} onClick={(e) => e.stopPropagation()} className={`absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto p-5 space-y-4 shadow-2xl ${isDarkMode ? 'bg-[#1C1C1C] text-white' : 'bg-white text-[#0F0F0F]'}`}>
+ <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
+ <h3 className="font-heading font-black text-base">طلب #{drawerOrder.id}</h3>
+ <button type="button" onClick={() => setDrawerOrderId(null)} className="p-1 rounded-full opacity-60 hover:opacity-100" aria-label="إغلاق"><X className="w-5 h-5" /></button>
+ </div>
+ <div className="text-xs space-y-1 font-bold">
+ <p>{drawerOrder.customerName} — <span className="font-mono">{drawerOrder.customerPhone}</span></p>
+ <p className="opacity-70">{drawerOrder.customerGovernorate} — {drawerOrder.customerAddress}</p>
+ <p className="opacity-70">{drawerOrder.createdAt} — {STATUS_LABELS[drawerOrder.status]}</p>
+ </div>
+ <div className="space-y-2">
+ {drawerOrder.items.map((item, idx) => (
+ <div key={idx} className="flex items-center gap-2 text-xs font-bold border-b border-inherit/10 pb-2">
+ <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-lg object-cover border" />
+ <div className="flex-1 min-w-0">
+ <div className="line-clamp-1">{item.name}</div>
+ <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
+ {caps.cogsProfit && typeof item.netProfit === 'number' && (
+ <div className="text-emerald-600 dark:text-emerald-400">ربح: {item.netProfit.toLocaleString()} (تكلفة {item.cogs?.toLocaleString()})</div>
+ )}
+ </div>
+ <span className="font-mono font-black">{(item.price * item.quantity).toLocaleString()}</span>
+ </div>
+ ))}
+ </div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{drawerOrder.totalAmount.toLocaleString()} {t('pricing.008')}</span></div>
+ {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
+ <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {drawerOrder.netProfit.toLocaleString()} {t('pricing.008')} (COGS {drawerOrder.cogsTotal?.toLocaleString()})</p>
+ )}
+ <div className="space-y-2">
+ <label className="block text-xs font-black">رسالة واتساب للعميل</label>
+ <div className="flex flex-wrap gap-1.5">
+ {([['confirmed', 'تأكيد'], ['shipped', 'تم الشحن'], ['delivered', 'تم التسليم'], ['reminder', 'تذكير']] as const).map(([kind, label]) => (
+ <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
+ ))}
+ </div>
+ <p className="text-[11px] font-bold opacity-70 leading-relaxed rounded-xl border border-inherit/20 p-3">{whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName)}</p>
+ <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#16A34A] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
+ <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
+ <div className="flex flex-wrap gap-1.5 pt-1">
+ {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
+ <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
+ ))}
+ </div>
+ </div>
+ </aside>
+ </div>
+ )}
+
  {/* ======================================================== */}
  {/* TAB 2: PRODUCTS MANAGEMENT (CRUD) */}
  {/* ======================================================== */}
  {activeTab === 'products' && (
  <div className="space-y-4 animate-fadeIn">
+ <div className={`p-4 rounded-2xl border-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ <QuotaMeter labelAr="منتجات المتجر" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" />
+ </div>
+ {prodQuota.atLimit && (
+ <LockedFeature featureAr="منتجات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5"><p className="font-heading font-black">ضيف منتجات بلا حدود</p><p className="text-xs mt-1">كتالوج كامل + مخزون لكل مقاس ولون + أكواد خصم</p></div>
+ </LockedFeature>
+ )}
  {/* Size guide (B11) — clothing stores only. The merchant edits
  every cell; saving writes storeConfig.sizeGuide, which the live
  storefront shows in the product detail. */}
@@ -1928,6 +2221,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div>
  <span className="text-[10px] font-bold opacity-60 uppercase">{prod.category}</span>
  <h4 className="font-heading font-black text-sm line-clamp-1">{prod.name}</h4>
+ {(() => { const h = inventoryHealth(prod); return (
+ <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-500' : h.health === 'low' ? 'bg-amber-500/15 text-amber-600' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
+ ); })()}
+ {caps.cogsProfit && typeof prod.costPrice === 'number' && (
+ <span className="block text-[10px] font-bold opacity-60 mt-1">تكلفة {prod.costPrice.toLocaleString()} — ربح القطعة {(prod.price - prod.costPrice).toLocaleString()}</span>
+ )}
  </div>
 
  <div className="flex items-baseline justify-between pt-2 border-t border-inherit/20">
@@ -1956,8 +2255,109 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ))}
  </div>
+ {/* M5 variant stock grid (Pro) + inventory logs */}
+ {caps.variantStock ? (
+ <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-variant-stock-grid>
+ <h3 className="font-heading font-black text-base">مخزون المقاسات والألوان</h3>
+ {currentStore.storeConfig.products.filter((prod) => (prod.sizes?.length ?? 0) > 0 || (prod.colorVariants?.length ?? 0) > 0 || (prod.colors?.length ?? 0) > 0).slice(0, 8).map((prod) => {
+ const sizes = prod.sizes?.length ? prod.sizes : [''];
+ const colors = prod.colorVariants?.length ? prod.colorVariants.map((v) => v.nameAr) : (prod.colors?.map((c) => c.name) ?? ['']);
+ const colorList = colors.length ? colors : [''];
+ return (
+ <div key={prod.id} className="space-y-2 border-b border-inherit/10 pb-3 last:border-0">
+ <p className="text-xs font-black">{prod.name}</p>
+ <div className="flex flex-wrap gap-2">
+ {sizes.flatMap((size) => colorList.map((color) => {
+ const key = variantKey(size, color);
+ return (
+ <label key={key} className="text-[10px] font-black space-y-1">
+ <span className="block opacity-70">{[size, color].filter(Boolean).join(' / ') || 'الكل'}</span>
+ <input type="number" min="0" data-variant-stock={`${prod.id}:${key}`} defaultValue={prod.variantStock?.[key] ?? ''} placeholder="∞" onBlur={(e) => handleVariantStockChange(prod.id, key, e.target.value)} className="w-20 p-2 rounded-lg border border-inherit/30 bg-inherit font-mono font-bold text-xs" />
+ </label>
+ );
+ }))}
+ </div>
+ </div>
+ );
+ })}
+ <p className="text-[11px] font-bold opacity-60">سيب الخانة فاضية = مخزون غير متتبّع للمتغير ده. الحفظ عند الخروج من الخانة.</p>
+ </div>
+ ) : (
+ <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5"><p className="font-heading font-black">مخزون المقاسات والألوان</p><div className="flex gap-2 mt-2">{['S','M','L','XL'].map((z)=>(<span key={z} className="px-3 py-2 rounded-lg border font-mono text-xs">{z}: 12</span>))}</div></div>
+ </LockedFeature>
+ )}
+ <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-inventory-logs>
+ <h3 className="font-heading font-black text-base">سجل حركة المخزون</h3>
+ {inventoryLogs.length === 0 ? (
+ <p className="text-xs font-bold opacity-70">لسه مفيش حركة — تأكيد أي طلب هيخصم من المخزون ويتسجل هنا.</p>
+ ) : inventoryLogs.slice(0, 12).map((log) => (
+ <div key={log.id} className="flex items-center justify-between text-[11px] font-bold border-b border-inherit/10 pb-1.5 last:border-0">
+ <span className="line-clamp-1">{log.productName}{log.variantKey && log.variantKey !== '|' ? ` (${log.variantKey.replace('|', ' / ')})` : ''} — {log.reason === 'order_deduct' ? 'خصم طلب' : log.reason === 'order_restore' ? 'استرجاع إلغاء' : 'تعديل يدوي'}{log.orderId ? ` #${log.orderId}` : ''}</span>
+ <span className={`font-mono font-black ${log.delta < 0 ? 'text-red-500' : 'text-emerald-600'}`}>{log.delta > 0 ? '+' : ''}{log.delta}{log.balanceAfter !== null ? ` → ${log.balanceAfter}` : ''}</span>
+ </div>
+ ))}
+ </div>
  </div>
  )}
+
+ {/* TAB: CATEGORIES (M5 quota) */}
+ {activeTab === 'categories' && (
+ <div className="space-y-4 animate-fadeIn" data-categories>
+ <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ <QuotaMeter labelAr="تصنيفات المتجر" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" />
+ <div className="flex gap-2">
+ <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} placeholder="اسم تصنيف جديد" data-new-category className="flex-1 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold text-xs" />
+ <button type="button" onClick={handleAddCategory} disabled={catQuota.atLimit} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black text-xs disabled:opacity-40">إضافة</button>
+ </div>
+ {catQuota.atLimit && (
+ <LockedFeature featureAr="تصنيفات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5"><p className="font-heading font-black">تصنيفات بلا حدود في Pro</p></div>
+ </LockedFeature>
+ )}
+ <div className="space-y-2">
+ {currentStore.storeConfig.categories.map((cat) => {
+ const count = currentStore.storeConfig.products.filter((prod) => prod.category === cat).length;
+ return (
+ <div key={cat} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <span>{cat} <span className="opacity-60">({count} منتج)</span></span>
+ <button type="button" onClick={() => handleDeleteCategory(cat)} className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10" aria-label={`حذف ${cat}`}><Trash2 className="w-4 h-4" /></button>
+ </div>
+ );
+ })}
+ </div>
+ </div>
+ </div>
+ )}
+
+ {/* TAB: CUSTOMERS (M5 — from real orders) */}
+ {activeTab === 'customers' && (
+ <div className="space-y-4 animate-fadeIn" data-customers>
+ {customers.length === 0 ? (
+ <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
+ <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
+ <h3 className="font-heading font-black text-lg">لسه مفيش عملاء</h3>
+ <p className="text-xs opacity-70">عملاؤك هيظهروا هنا تلقائياً من طلبات متجرك الحقيقية.</p>
+ </div>
+ ) : (
+ <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ {customers.map((c) => (
+ <div key={c.phone} className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <div>
+ <span className="font-black">{c.name}</span>
+ <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب</span>
+ </div>
+ <div className="flex items-center gap-3">
+ <span className="font-mono font-black text-[#D9722B]">{c.totalSpent.toLocaleString()} {t('pricing.008')}</span>
+ <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#16A34A] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
+ </div>
+ </div>
+ ))}
+ </div>
+ )}
+ </div>
+ )}
+
  {/* ======================================================== */}
  {/* TAB 3: ANALYTICS (Pro/Custom only — real orders only) */}
  {/* ======================================================== */}
@@ -1965,14 +2365,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
  {!hasAnalytics ? (
- <div className="p-8 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-4">
- <Lock className="w-10 h-10 mx-auto opacity-40" />
+ <LockedFeature featureAr="تحليلات المبيعات" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-6 space-y-3">
  <h3 className="font-heading font-black text-lg">{t('portal.113')}</h3>
- <p className="text-xs font-bold opacity-70 max-w-md mx-auto leading-relaxed">
- {t('portal.161', { plan: PLAN_AR_NAME[planTier] })}
- </p>
- <p className="text-[11px] font-bold opacity-60">{t('portal.114')}</p>
+ <p className="text-xs font-bold opacity-70">{t('portal.161', { plan: PLAN_AR_NAME[planTier] })}</p>
+ <div className="grid grid-cols-3 gap-3">{['الإيرادات','متوسط الطلب','الأكثر مبيعاً'].map((x)=>(<div key={x} className="rounded-xl border p-3"><p className="text-[10px] font-black opacity-60">{x}</p><p className="font-mono font-black">8,450</p></div>))}</div>
  </div>
+ </LockedFeature>
  ) : orders.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
  <BarChart3 className="w-10 h-10 mx-auto opacity-30" />
@@ -2132,7 +2531,97 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* TAB 4: SETTINGS — storefront layout chooser */}
  {/* ======================================================== */}
  {activeTab === 'settings' && currentStore && (
- <div className="space-y-4 animate-fadeIn">
+ <div className="space-y-4 animate-fadeIn" data-settings-os>
+ {/* M5 shipping + payments + promo + expenses */}
+ <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
+ <h3 className="font-heading font-black text-base">الشحن وطرق الدفع</h3>
+ {settingsSavedNote && <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">اتحفظت الإعدادات — هتظهر في متجرك فوراً.</p>}
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+ <label className="font-bold space-y-1"><span className="block">رسوم الشحن الافتراضية (ج.م)</span>
+ <input type="number" min="0" data-shipping-default value={settingsDraft.shippingFeeDefault ?? ''} placeholder="50" onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFeeDefault: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+ <label className="font-bold space-y-1"><span className="block">شحن مجاني من (ج.م)</span>
+ <input type="number" min="0" value={settingsDraft.freeShippingThreshold ?? ''} placeholder="—" onChange={(e) => setSettingsDraft((d) => ({ ...d, freeShippingThreshold: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+ {['القاهرة', 'الجيزة', 'الإسكندرية'].map((gov) => (
+ <label key={gov} className="font-bold space-y-1"><span className="block">شحن {gov} (ج.م)</span>
+ <input type="number" min="0" data-shipping-gov={gov} value={settingsDraft.shippingFees?.[gov] ?? ''} placeholder="الافتراضي" onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFees: { ...(d.shippingFees ?? {}), [gov]: e.target.value === '' ? undefined as unknown as number : Math.max(0, Number(e.target.value) || 0) } }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+ ))}
+ </div>
+ {caps.paymentsConfig ? (
+ <div className="space-y-3 text-xs" data-payments-config>
+ {([['cod', 'الدفع عند الاستلام', null], ['instapay', 'إنستاباي (−5% دفع مسبق)', 'instapayNumber'], ['vodafoneCash', 'فودافون كاش (−5% دفع مسبق)', 'vodafoneNumber']] as const).map(([key, label, numKey]) => {
+ const payments = settingsDraft.payments ?? { cod: true, instapay: true, vodafoneCash: true };
+ return (
+ <div key={key} className="flex flex-wrap items-center gap-3">
+ <label className="flex items-center gap-2 font-black min-w-44">
+ <input type="checkbox" data-payment-toggle={key} checked={payments[key]} onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [key]: e.target.checked } }))} className="h-4 w-4 accent-[#D9722B]" />
+ {label}
+ </label>
+ {numKey && payments[key] && (
+ <input dir="ltr" data-payment-number={key} value={payments[numKey] ?? ''} placeholder="رقمك أنت (المحفظة/الحساب)" onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [numKey]: e.target.value } }))} className="flex-1 min-w-48 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ )}
+ </div>
+ );
+ })}
+ <p className="text-[11px] font-bold opacity-60">الأرقام دي أرقامك أنت كتاجر — العميل هيحوّل عليها مباشرة.</p>
+ </div>
+ ) : (
+ <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5 space-y-2 text-xs font-black"><p>الدفع عند الاستلام ✓</p><p>إنستاباي — 0100•••0000</p><p>فودافون كاش — 0100•••0000</p></div>
+ </LockedFeature>
+ )}
+ <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
+ </div>
+
+ {caps.promoCodes ? (
+ <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>
+ <h3 className="font-heading font-black text-base">أكواد الخصم</h3>
+ <div className="flex flex-wrap gap-2 text-xs">
+ <input dir="ltr" value={promoDraft.code} onChange={(e) => setPromoDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))} placeholder="CODE10" data-promo-code className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <input type="number" min="1" max="90" value={promoDraft.discountPct} onChange={(e) => setPromoDraft((d) => ({ ...d, discountPct: e.target.value }))} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" aria-label="نسبة الخصم %" />
+ <button type="button" onClick={() => {
+   const code = promoDraft.code.trim().toUpperCase();
+   const pct = Math.min(90, Math.max(1, Number(promoDraft.discountPct) || 0));
+   if (!code || !pct) return;
+   const next = { ...settingsDraft, promoCodes: [...(settingsDraft.promoCodes ?? []).filter((c) => c.code !== code), { code, discountPct: pct, active: true }] };
+   setSettingsDraft(next);
+   saveStoreConfig({ merchantSettings: next });
+   setPromoDraft({ code: '', discountPct: '10' });
+ }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black">إضافة كود</button>
+ </div>
+ {(settingsDraft.promoCodes ?? []).map((c) => (
+ <div key={c.code} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <span className="font-mono font-black" dir="ltr">{c.code}</span><span>خصم {c.discountPct}%</span>
+ <button type="button" onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).filter((x) => x.code !== c.code) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10" aria-label={`حذف ${c.code}`}><Trash2 className="w-4 h-4" /></button>
+ </div>
+ ))}
+ </div>
+ ) : (
+ <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode}>
+ <div className="p-5"><p className="font-heading font-black">أكواد الخصم</p><p className="font-mono text-sm mt-1" dir="ltr">WELCOME10 — 10%</p></div>
+ </LockedFeature>
+ )}
+
+ {caps.cogsProfit && (
+ <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-expenses>
+ <h3 className="font-heading font-black text-base">المصروفات</h3>
+ <div className="flex flex-wrap gap-2 text-xs">
+ <input value={expenseDraft.label} onChange={(e) => setExpenseDraft((d) => ({ ...d, label: e.target.value }))} placeholder="بند المصروف (إعلان، تغليف…)" className="flex-1 min-w-40 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
+ <input type="number" min="0" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="المبلغ" className="w-28 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <button type="button" onClick={() => {
+   const amount = Math.max(0, Number(expenseDraft.amount) || 0);
+   if (!expenseDraft.label.trim() || !amount || !activeSubdomain) return;
+   const next = [{ id: `exp-${Date.now()}`, at: new Date().toISOString(), label: expenseDraft.label.trim(), amount }, ...expenses];
+   setExpenses(next); saveExpenses(activeSubdomain, next);
+   setExpenseDraft({ label: '', amount: '' });
+ }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black">تسجيل</button>
+ </div>
+ {expenses.slice(0, 8).map((e) => (
+ <div key={e.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <span>{e.label}</span><span className="font-mono font-black">{e.amount.toLocaleString()} {t('pricing.008')}</span>
+ </div>
+ ))}
+ </div>
+ )}
  <div
  className={`p-5 rounded-2xl border-2 space-y-3 ${
  isDarkMode

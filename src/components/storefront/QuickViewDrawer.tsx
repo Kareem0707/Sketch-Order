@@ -9,7 +9,7 @@
 // the modal's StoreCartProvider, never any real order path.
 // ---------------------------------------------------------------------------
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Drawer } from 'vaul';
 import { motion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
@@ -17,6 +17,7 @@ import { useDemoStore } from './DemoStoreContext';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './productVariants';
+import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../../lib/merchantOs';
 
 type AngleId = 'main' | 'detail' | 'context';
 
@@ -66,6 +67,12 @@ export const QuickViewDrawer: React.FC = () => {
   const [colorTouched, setColorTouched] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  // FIX3: dedicated scroll container — reset on every product change so
+  // details never open mid-scroll over a black void.
+  const detailsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (detailsRef.current) detailsRef.current.scrollTop = 0;
+  }, [product?.id]);
 
   // Reset the selectors whenever a different product opens.
   useEffect(() => {
@@ -121,7 +128,7 @@ export const QuickViewDrawer: React.FC = () => {
           }
         />
         <Drawer.Content
-          className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
+          className={`fixed z-[90] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] shadow-2xl outline-none ${
             bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-xl'
           }`}
           style={{
@@ -139,7 +146,7 @@ export const QuickViewDrawer: React.FC = () => {
             تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.
           </Drawer.Description>
           {product && (
-            <div className="@container flex flex-col gap-4 px-3.5 pt-3 pb-8" data-quick-view>
+            <div ref={detailsRef} className="@container flex h-full min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-24" data-quick-view data-product-details="">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[18px] leading-snug font-extrabold">{product.name}</p>
@@ -159,7 +166,7 @@ export const QuickViewDrawer: React.FC = () => {
               <div className="relative aspect-square w-full overflow-hidden rounded-[18px]" style={{ backgroundColor: ink(0.06) }} data-qv-gallery>
                 <motion.div
                   key={angle}
-                  initial={{ opacity: 0.4 }}
+                  initial={false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.25 }}
                   className="h-full w-full overflow-hidden"
@@ -327,6 +334,9 @@ export const QuickViewDrawer: React.FC = () => {
                 </div>
               )}
 
+              {(() => { const tracked = stockOf(product, size, color ?? undefined); return tracked !== null && tracked > 0 && tracked <= LOW_STOCK_THRESHOLD ? (
+                <p data-stock-remaining className="text-[11px] font-black text-amber-600">متبقي {tracked} فقط — اطلب قبل ما يخلص</p>
+              ) : null; })()}
               {/* Qty + add to cart. */}
               <div className="flex items-center gap-2.5 pt-1">
                 <span className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border px-2" style={{ borderColor: ink(0.15) }} data-qv-stepper>
@@ -342,7 +352,7 @@ export const QuickViewDrawer: React.FC = () => {
                   <button
                     type="button"
                     aria-label="زيادة الكمية"
-                    onClick={() => setQty((q) => Math.min(9, q + 1))}
+                    onClick={() => setQty((q) => clampQtyToStock(product, Math.min(99, q + 1), size, color ?? undefined))}
                     className="flex h-8 w-8 items-center justify-center rounded-full"
                   >
                     <Plus className="h-4 w-4" />

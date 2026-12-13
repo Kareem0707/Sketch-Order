@@ -115,6 +115,10 @@ import { SarhConfigurator } from './storefront/SarhConfigurator';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
+import {
+  validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
+  freezeOrderCogs, shippingFeeFor, enabledPaymentMethods, promoDiscountFor,
+} from '../lib/merchantOs';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 
 // Easy-orders shared constants (data, not per-template copy):
@@ -239,6 +243,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [customerAddress, setCustomerAddress] = useState<string>('');
  const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'instapay' | 'vodafone_cash'>('cash_on_delivery');
  const [orderNotes, setOrderNotes] = useState<string>('');
+ // M5 Merchant OS checkout: promo code + stock validation message.
+ const [promoCodeInput, setPromoCodeInput] = useState<string>('');
+ const [stockError, setStockError] = useState<string>('');
 
  // Load store config: Supabase when configured, localStorage otherwise.
  useEffect(() => {
@@ -525,13 +532,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const isProductsGallery = axes.products === 'gallery';
  // Product grid classes per products axis. grid-2 keeps the classic
  // 2/3/4-col responsive grid (classic-1 unchanged); grid-3 caps at 3.
+ // FIX1 mobile cap: never >=3 cols on a phone (3 starts at md/tablet);
+ // editorial card style = 1 col mobile. gap-3 px-3.5 native.
  const productGridClass = isProductsLargeCards
   ? 'grid grid-cols-1 max-w-2xl mx-auto gap-6 flex-1 min-w-0'
   : axes.products === 'grid-3'
-  ? 'grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6 lg:gap-7 flex-1 min-w-0'
+  ? `grid ${templateMeta?.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'} md:grid-cols-3 gap-3 px-3.5 md:gap-6 lg:gap-7 flex-1 min-w-0`
   : isProductsGallery
-  ? 'grid grid-cols-2 gap-4 sm:gap-6 flex-1 min-w-0'
-  : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 flex-1 min-w-0';
+  ? 'grid grid-cols-2 gap-3 px-3.5 md:gap-6 flex-1 min-w-0'
+  : `grid ${templateMeta?.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'} md:grid-cols-3 lg:grid-cols-4 gap-3 px-3.5 md:gap-6 flex-1 min-w-0`;
  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
  const eoBuyLabel = eo.buyCtaLabel ?? 'إتمام الطلب';
  const eoHeroSlides = storeConfig.products.slice(0, 3);
@@ -567,6 +576,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor, qty = 1) => {
  if (isSoldOut(product)) return; // Module 7: نفذت الكمية never enters the cart
+ // M5: clamp to tracked stock (variant-aware); untracked = unlimited.
+ const tracked = stockOf(product, size, color);
+ if (tracked !== null && tracked <= 0) { setStockError(`«${product.name}» نفذت الكمية`); return; }
+ const inCart = cart.filter((i) => i.id === product.id && i.selectedSize === size && i.selectedColor === color)
+   .reduce((sum, i) => sum + i.quantity, 0);
+ qty = clampQtyToStock(product, qty, size, color);
+ if (tracked !== null) qty = Math.max(0, Math.min(qty, tracked - inCart));
+ if (qty <= 0) { setStockError(`«${product.name}» متبقي ${tracked} فقط — دي كل الكمية المتاحة`); return; }
+ setStockError('');
  playCashSound();
  setAddedToast(true);
  if (addedToastTimer.current) window.clearTimeout(addedToastTimer.current);
@@ -616,7 +634,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  playClick();
  setCart((prev) => {
  const updated = [...prev];
- updated[index].quantity += delta;
+ const line = updated[index];
+ const catalogProduct = storeConfig.products.find((prod) => prod.id === line.id) ?? line;
+ const nextQty = line.quantity + delta;
+ updated[index] = { ...line, quantity: delta > 0 ? clampQtyToStock(catalogProduct, nextQty, line.selectedSize, line.selectedColor) : nextQty };
  if (updated[index].quantity <= 0) {
  return updated.filter((_, i) => i !== index);
  }
@@ -633,14 +654,25 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // the bundle deal itself (Kicks 2-pair deal grants free shipping).
  const freeShipThreshold = eo.freeShippingThreshold ?? features?.freeShippingThreshold;
  const eoFreeShipReached = ((isEasyOrders || !!features) && (freeShipThreshold ?? 0) > 0 && cartSubtotal >= (freeShipThreshold ?? 0)) || (bundleResult.freeShipping ?? false);
- const shippingFee = cartSubtotal > 0 ? (eoFreeShipReached ? 0 : 50) : 0;
- const grandTotal = cartSubtotal + shippingFee;
+ // M5: merchant's own shipping config when set (per-governorate /
+ // default / free threshold); absent settings = legacy flat 50.
+ const merchantSettings = storeConfig.merchantSettings;
+ const shippingFee = eoFreeShipReached
+   ? 0
+   : shippingFeeFor(merchantSettings, customerGov, cartSubtotal, freeShipThreshold);
+ const promo = promoDiscountFor(merchantSettings, promoCodeInput, cartSubtotal);
+ const promoDiscount = promo?.discount ?? 0;
+ const discountedSubtotal = Math.max(0, cartSubtotal - promoDiscount);
+ const grandTotal = discountedSubtotal + shippingFee;
  // Wave-2: prepaid (InstaPay / Vodafone Cash) really is -5% on the
  // goods subtotal — the checkout display AND the saved order total use
  // checkoutTotal, so the discount the copy promises actually applies.
  const checkoutTotal = paymentMethod !== 'cash_on_delivery'
- ? prepaidPrice(cartSubtotal, 5) + shippingFee
+ ? prepaidPrice(discountedSubtotal, 5) + shippingFee
  : grandTotal;
+ const availablePayMethods = enabledPaymentMethods(merchantSettings);
+ const cartStockIssues = validateCartStock(cart, storeConfig.products);
+ const cartStockBlocked = blockingStockIssues(cartStockIssues);
  const scrollToProducts = () => {
  const el = document.getElementById('products-section');
  if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -656,9 +688,19 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const handleCompleteOrder = async (e: React.FormEvent) => {
  e.preventDefault();
  if (cart.length === 0) return;
+ // M5 pre-checkout stock validation against the live catalog:
+ // نفذت الكمية / over-stock blocks with a clear message.
+ const issues = blockingStockIssues(validateCartStock(bundleResult.lines, storeConfig.products));
+ if (issues.length > 0) {
+ setStockError(issues.map((i) => i.messageAr).join(' — '));
+ return;
+ }
+ setStockError('');
  playCashSound();
 
  const orderId = generateOrderId('ORD');
+ // M5 COGS freeze at placement (unit-cost snapshot per line).
+ const frozen = freezeOrderCogs(bundleResult.lines, storeConfig.products);
  const newOrder: TenantCustomerOrder = {
  id: orderId,
  tenantSubdomain: subdomain,
@@ -667,11 +709,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  customerPhone,
  customerGovernorate: customerGov,
  customerAddress,
- items: bundleResult.lines,
+ items: frozen.items,
  totalAmount: checkoutTotal,
  paymentMethod,
  status: 'new',
  notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
+ shippingFee,
+ promoCode: promo?.code,
+ discountAmount: promoDiscount || undefined,
+ cogsTotal: frozen.cogsTotal ?? undefined,
+ netProfit: frozen.netProfit ?? undefined,
  };
 
  // 1. Save the order (Supabase tenant_orders when configured, with
@@ -697,6 +744,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // can show its success state. COD is storefront quick-order UX, NOT
  // a new platform payment method (InstaPay / Vodafone Cash untouched).
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+ const codIssues = blockingStockIssues(validateCartStock(
+   order.lines.map((l) => ({ id: l.product.id, name: l.product.name, quantity: l.qty, selectedSize: l.size, selectedColor: l.color })),
+   storeConfig.products,
+ ));
+ if (codIssues.length > 0) {
+ return { ok: false, error: codIssues.map((i) => i.messageAr).join(' — ') };
+ }
  const orderId = generateOrderId('ORD');
  const newOrder: TenantCustomerOrder = {
  id: orderId,
@@ -706,13 +760,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  customerPhone: fields.phone,
  customerGovernorate: fields.governorate,
  customerAddress: fields.address,
- items: order.lines.map((l) => ({
+ items: freezeOrderCogs(order.lines.map((l) => ({
  ...l.product,
  quantity: l.qty,
  selectedSize: l.size,
  selectedColor: l.color,
  price: l.unitPrice,
- })),
+ })), storeConfig.products).items,
  totalAmount: order.total,
  paymentMethod: 'cash_on_delivery',
  status: 'new',
@@ -1793,7 +1847,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  textColor={liveScheme?.textColor ?? '#0F172A'}
  scrim="rtl"
  align="center"
- className="reveal-instant store-hero lg:h-[440px] lg:min-h-0 xl:h-[470px]"
+ className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
  mobileClassName="h-28 rounded-2xl"
  />
  </section>
@@ -1817,7 +1871,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  textColor="#FFFFFF"
  scrim="dark"
  align="center"
- className="reveal-instant store-hero lg:h-[440px] lg:min-h-0 xl:h-[470px]"
+ className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
  mobileClassName="h-[420px] sm:h-[520px]"
  >
  {showOverlayHeader && (
@@ -1871,7 +1925,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  textColor={liveScheme?.textColor ?? '#0F172A'}
  scrim="rtl"
  align="center"
- className="reveal-instant store-hero lg:h-[440px] lg:min-h-0 xl:h-[470px]"
+ className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
  mobileClassName="h-28 rounded-2xl"
  />
  </section>
@@ -1887,7 +1941,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </p>
  <div className={`reveal-instant store-hero rounded-3xl bg-[#F5F0EB] text-slate-900 px-5 py-8 sm:py-10 text-center space-y-3 ${axes.hero === 'full-bleed' ? 'min-h-[420px] flex flex-col items-center justify-center' : ''}`} >
  {collectionHeroImg ? (
- <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] lg:h-[440px] xl:h-[470px] object-cover rounded-2xl [animation:none]" />
+ <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] lg:h-[480px] xl:h-[540px] object-cover rounded-2xl [animation:none]" />
  ) : null}
  <p className="font-black text-2xl sm:text-4xl lg:text-5xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
  {storeConfig.storeName}
@@ -1913,7 +1967,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind !== 'collectionCard')) && eoHeroSlide && isSectionOn(storeConfig, 'heroBanner') && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4" style={{ order: liveOrderOf('heroBanner') }}>
  <div className="reveal-instant store-hero relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
- <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className={`w-full ${axes.hero === 'full-bleed' ? 'aspect-[4/3] sm:aspect-[21/9]' : 'aspect-[4/3] sm:aspect-[16/7]'} lg:h-[440px] xl:h-[470px] object-cover [animation:none]`} />
+ <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className={`w-full ${axes.hero === 'full-bleed' ? 'aspect-[4/3] sm:aspect-[21/9]' : 'aspect-[4/3] sm:aspect-[16/7]'} lg:h-[480px] xl:h-[540px] object-cover [animation:none]`} />
  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
  <button
  disabled={eoHeroIdx <= 0}
@@ -1959,7 +2013,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  copy. The badge and the line under the title are real store data
  (template category + product/category counts). */}
  <div
- className={`reveal-instant store-hero relative rounded-3xl p-5 sm:p-12 lg:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px] lg:min-h-[440px] xl:min-h-[470px]' : 'lg:min-h-[440px] xl:min-h-[470px]'} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
+ className={`reveal-instant store-hero relative rounded-3xl p-5 sm:p-12 lg:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px] lg:min-h-[480px] xl:min-h-[540px]' : 'lg:min-h-[480px] xl:min-h-[540px]'} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
  >
  <div className="max-w-xl space-y-4 text-right min-w-0">
  <span
@@ -3033,7 +3087,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div>
  <label className="block font-bold mb-1">طريقة الدفع:</label>
  <div data-checkout-pay-methods className="flex flex-wrap gap-1.5" role="group" aria-label="طريقة الدفع">
- {([['cash_on_delivery', 'الدفع عند الاستلام'], ['instapay', 'تحويل إنستاباي −5%'], ['vodafone_cash', 'فودافون كاش −5%']] as const).map(([v, label]) => (
+ {([['cash_on_delivery', 'الدفع عند الاستلام'], ['instapay', 'تحويل إنستاباي −5%'], ['vodafone_cash', 'فودافون كاش −5%']] as const).filter(([v]) => availablePayMethods.includes(v)).map(([v, label]) => (
  <button
  key={v}
  type="button"
@@ -3070,6 +3124,27 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  </div>
 
+ {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
+ <div>
+ <label className="block font-bold mb-1">كود الخصم (اختياري):</label>
+ <input type="text" dir="ltr" data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>اتطبق خصم {promoDiscount} {storeConfig.currency} بكود {promo.code} ✓</p>}
+ </div>
+ )}
+ {paymentMethod === 'instapay' && merchantSettings?.payments?.instapayNumber && (
+ <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>حوّل على إنستاباي المتجر: <span className="font-mono" dir="ltr">{merchantSettings.payments.instapayNumber}</span></p>
+ )}
+ {paymentMethod === 'vodafone_cash' && merchantSettings?.payments?.vodafoneNumber && (
+ <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>حوّل على فودافون كاش المتجر: <span className="font-mono" dir="ltr">{merchantSettings.payments.vodafoneNumber}</span></p>
+ )}
+ {cartStockIssues.length > 0 && (
+ <div data-stock-warnings className="space-y-1">
+ {cartStockIssues.map((issue) => (
+ <p key={issue.productId + issue.messageAr} className={`text-[11px] font-black rounded-xl p-2.5 border ${issue.level === 'out' ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400' : 'bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300'}`}>{issue.messageAr}</p>
+ ))}
+ </div>
+ )}
+ {stockError && <p data-stock-error className="text-[11px] font-black rounded-xl p-2.5 border bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400">{stockError}</p>}
  <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#D9722B]/30 font-bold flex justify-between items-center text-xs">
  <span>المبلغ المطلوب تسليمه:</span>
  <span data-checkout-total className="text-base font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
@@ -3084,7 +3159,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <button
  type="submit"
- className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
+ disabled={cartStockBlocked.length > 0}
+ className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
  >
  <Send className="w-4 h-4" />
  <span>تأكيد وإرسال الطلب الآن </span>

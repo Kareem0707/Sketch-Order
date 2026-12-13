@@ -103,6 +103,23 @@ export const setAdminMasterPassword = (_newPwd: string): void => {
   console.warn('Admin password change is disabled in the browser. Use server-side admin setup in Phase 2.');
 };
 
+
+// M10 audit: record the gate login (dynamic import keeps the audit
+// module out of the public bundle's critical path; local mirror
+// records it even without a Supabase session).
+const logGateLogin = (via: string, email?: string): void => {
+  void import('../lib/admin/auditLog')
+    .then(({ logAdminAction }) =>
+      logAdminAction(
+        'ADMIN_LOGIN',
+        'settings',
+        email ? `تسجيل دخول أدمن من البوابة (${email})` : 'تسجيل دخول أدمن من البوابة',
+        { via },
+      ),
+    )
+    .catch(() => undefined);
+};
+
 export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   isOpen,
   onClose,
@@ -146,6 +163,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
         // unchecked means this session only, no persisted flag.
         setDeviceAdminAuthenticated(true, rememberDevice);
         localStorage.setItem(STORAGE_ADMIN_EMAIL, email);
+        logGateLogin('google-gate', email);
 
         setTimeout(() => {
           onSuccess();
@@ -197,6 +215,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       // Session-only when rememberDevice is off: nothing is persisted
       // and the gate returns on the next visit.
       setDeviceAdminAuthenticated(true, rememberDevice);
+      logGateLogin('password-gate');
 
       setTimeout(() => {
         onSuccess();

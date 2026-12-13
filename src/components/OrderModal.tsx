@@ -18,6 +18,7 @@ import {
  Mail,
  ExternalLink,
  Settings,
+ BadgePercent,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { BlueprintFormData, CustomStoreConfig, ClientOrderRequest } from '../types';
@@ -33,10 +34,21 @@ import {
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { submitWebsiteOrder } from '../lib/storePersistence';
 import { generateOrderId } from '../lib/orderIds';
+import { buildAdminNotifyPayload, notifyAdminNewOrder } from '../lib/adminOrderNotify';
+import { STUDIO_TEMPLATES, templateDisplayName } from './studioData';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 import { useLanguage, type TFunction } from '../i18n';
+import {
+  LEGACY_TO_PRICING_ID,
+  applyPromo,
+  redeemPromoCode,
+  usePricingState,
+  validatePromoCode,
+  type PublishedPlan,
+  type PricingPlanId,
+} from '../lib/pricingPlans';
 
 const GoogleGIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -67,7 +79,7 @@ interface OrderModalProps {
  initialPlan?: 'standard' | 'pro' | 'custom';
 }
 
-const getPlanInfo = (t: TFunction) => ({
+const getBasePlanInfo = (t: TFunction) => ({
  standard: {
  name: t('order.001'),
  price: 1250,
@@ -84,12 +96,48 @@ const getPlanInfo = (t: TFunction) => ({
  },
  custom: {
  name: t('order.015'),
- price: 'custom',
+ price: 'custom' as const,
  priceDisplay: t('order.016'),
  badge: t('order.017'),
  features: [t('order.018'), t('order.019'), t('order.020'), t('order.021')],
  },
 });
+
+// Admin OS M8: published pricing (admin panel) overrides the base
+// price/name here too, so checkout always charges what the pricing
+// section shows. Nothing published = the base 1250/2400/custom.
+const getPlanInfo = (
+ t: TFunction,
+ published?: Partial<Record<PricingPlanId, PublishedPlan>>,
+ lang = 'ar',
+) => {
+ const base = getBasePlanInfo(t);
+ type PlanInfo = {
+   name: string;
+   price: number | 'custom';
+   priceDisplay: string;
+   badge: string;
+   features: string[];
+ };
+ const merged: Record<'standard' | 'pro' | 'custom', PlanInfo> = { ...base };
+ (Object.keys(base) as ('standard' | 'pro' | 'custom')[]).forEach((key) => {
+   const pub = published?.[LEGACY_TO_PRICING_ID[key]];
+   if (!pub) return;
+   const price = pub.isCustomPrice ? ('custom' as const) : (pub.currentPriceEgp ?? base[key].price);
+   merged[key] = {
+     ...base[key],
+     name: lang === 'ar' && pub.nameAr ? pub.nameAr : base[key].name,
+     price,
+     priceDisplay:
+       typeof price === 'number'
+         ? `${price.toLocaleString('en-US')} ج.م`
+         : lang === 'ar' && pub.customPriceLabelAr
+           ? pub.customPriceLabelAr
+           : base[key].priceDisplay,
+   };
+ });
+ return merged;
+};
 
 // Payment numbers — given explicitly by Kareem (InstaPay 2026-11-29,
 // Vodafone Cash 2026-12-06; the Vodafone Cash number is the same as his
@@ -109,6 +157,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  initialPlan = 'pro',
 }) => {
   const { t, lang } = useLanguage();
+  const pricingState = usePricingState();
 
  // Wizard Step state: 1, 2, or 3
  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -281,6 +330,14 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [copiedField, setCopiedField] = useState<'instapay' | 'vodafone_cash' | null>(null);
  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'instapay' | 'vodafone_cash'>('instapay');
  const [stepErrors, setStepErrors] = useState<{ [key: string]: string }>({});
+ // Admin OS M8 promo code (step 3). Applied promo discounts the real
+ // order total and is recorded on the saved order; used_count is
+ // incremented only after a real order saves (never in demo checkout,
+ // which is a different component and never touches promo codes).
+ const [promoInput, setPromoInput] = useState('');
+ const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPct: number } | null>(null);
+ const [promoError, setPromoError] = useState('');
+ const [promoChecking, setPromoChecking] = useState(false);
 
  useEffect(() => {
  if (initialStoreConfig) {
@@ -324,7 +381,41 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  if (!isOpen) return null;
 
- const currentPlan = getPlanInfo(t)[formData.selectedPlan];
+ const currentPlan = getPlanInfo(t, pricingState.plans, lang)[formData.selectedPlan];
+ const promoTotals =
+   appliedPromo && typeof currentPlan.price === 'number'
+     ? applyPromo(currentPlan.price, appliedPromo.discountPct)
+     : null;
+ const totalPriceDisplay = promoTotals
+   ? `${promoTotals.totalEgp.toLocaleString('en-US')} ج.م`
+   : currentPlan.priceDisplay;
+ const handleApplyPromo = async () => {
+   if (typeof currentPlan.price !== 'number') {
+     setPromoError(t('promo.customPlan'));
+     return;
+   }
+   setPromoChecking(true);
+   setPromoError('');
+   const result = await validatePromoCode(promoInput);
+   setPromoChecking(false);
+   if (result.status === 'ok' && result.discountPct !== null) {
+     setAppliedPromo({ code: result.code, discountPct: result.discountPct });
+     playCashSound();
+     return;
+   }
+   setAppliedPromo(null);
+   setPromoError(
+     t(
+       result.status === 'inactive'
+         ? 'promo.inactive'
+         : result.status === 'expired'
+           ? 'promo.expired'
+           : result.status === 'exhausted'
+             ? 'promo.exhausted'
+             : 'promo.invalid',
+     ),
+   );
+ };
 
  // Subdomain sanitization
  const cleanSubdomain = desiredSubdomain.trim()
@@ -438,7 +529,10 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  subdomain: fullSubdomain,
  selectedPlan: formData.selectedPlan,
  planName: currentPlan.name,
- amount: currentPlan.price,
+ amount: promoTotals ? promoTotals.totalEgp : currentPlan.price,
+ promoCode: promoTotals && appliedPromo ? appliedPromo.code : undefined,
+ originalAmount: promoTotals ? promoTotals.originalEgp : undefined,
+ discountPct: promoTotals && appliedPromo ? appliedPromo.discountPct : undefined,
  templateId: initialStoreConfig ? initialStoreConfig.templateId : 'kaira-fashion',
  templateName: initialStoreConfig ? initialStoreConfig.storeName : t('order.044'),
  paymentMethod: selectedPaymentMethod, // The method the client actually picked (row tap or number copy).
@@ -464,11 +558,28 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
  };
 
  const result = await submitWebsiteOrder(newOrder, receiptFile);
+ // Real order saved (cloud or local fallback): count the promo use.
+ // This is the ONLY redeem call site — demo/tenant checkout
+ // simulation never increments or writes promo state.
+ if (promoTotals && appliedPromo) {
+   void redeemPromoCode(appliedPromo.code);
+ }
  if (result.error) {
  setSubmitWarning(t('order.045'));
  } else {
  setSubmitWarning('');
  }
+ // Admin OS: notify the platform admin by email (fire-and-forget —
+ // a failed/unconfigured email service never blocks or loses the
+ // order; the admin inbox badge + retry cover failures). This is a
+ // real website order only; demo/tenant checkout never calls this.
+ const templateMeta = STUDIO_TEMPLATES.find((tpl) => tpl.id === newOrder.templateId);
+ void notifyAdminNewOrder(
+   buildAdminNotifyPayload(
+     newOrder,
+     templateMeta ? templateDisplayName(templateMeta.nameEn) : newOrder.templateId,
+   ),
+ );
  window.dispatchEvent(new Event('sketch_order_new_request'));
 
  // Remember this client on the device so the navbar "مواقعي" menu can
@@ -508,7 +619,7 @@ const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
    : '';
  const message = `${t('order.144')} 
 ${t('order.145')} (${generatedOrderId}):
-- ${t('order.146')}: ${currentPlan.name} (${currentPlan.priceDisplay})
+- ${t('order.146')}: ${currentPlan.name} (${totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${promoTotals.discountAmountEgp.toLocaleString('en-US')} ج.م (${appliedPromo.discountPct}٪)` : ''}
 - ${t('order.147')}: ${formData.fullName}${emailPart}
 - ${t('order.148')}: ${formData.storeName}
 - ${t('order.149')}: ${effectiveStoreType}
@@ -688,7 +799,7 @@ ${t('order.155')}`;
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">{t('order.071')}</label>
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
  {(['standard', 'pro', 'custom'] as const).map((planKey) => {
- const plan = getPlanInfo(t)[planKey];
+ const plan = getPlanInfo(t, pricingState.plans, lang)[planKey];
  const isSelected = formData.selectedPlan === planKey;
  return (
  <button
@@ -1062,8 +1173,13 @@ ${t('order.155')}`;
 
            <div className="text-right sm:text-left shrink-0">
              <span className="text-xl sm:text-2xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
-               {currentPlan.priceDisplay}
+               {totalPriceDisplay}
              </span>
+             {promoTotals ? (
+               <span className="text-xs font-black font-mono text-zinc-500 dark:text-zinc-400 line-through block">
+                 {promoTotals.originalEgp.toLocaleString('en-US')} ج.م
+               </span>
+             ) : null}
              <span className="text-[10px] block font-bold text-zinc-500 dark:text-zinc-400">{t('order.094')}</span>
            </div>
          </div>
@@ -1223,16 +1339,66 @@ ${t('order.155')}`;
  ></textarea>
  </div>
 
- {/* Price Summary Box */}
- <div className="p-3 border-2 border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] sketch-border-1 flex items-center justify-between">
+ {/* Promo Code (Admin OS M8) */}
  <div>
- <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">{t('order.110')}</span>
+ <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white" htmlFor="order-promo-code">
+ <span className="inline-flex items-center gap-1.5"><BadgePercent className="w-4 h-4 text-[#D9722B]" />{t('promo.label')}</span>
+ </label>
+ {appliedPromo && promoTotals ? (
+ <div className="flex items-center justify-between gap-2 p-3 border-2 border-emerald-600 bg-emerald-500/10 sketch-border-2">
+ <span className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400">
+ {t('promo.applied', { pct: appliedPromo.discountPct, code: appliedPromo.code })}
+ </span>
+ <button type="button" onClick={() => { setAppliedPromo(null); setPromoInput(''); setPromoError(''); }} className="text-xs font-black text-red-600 dark:text-red-400 hover:underline shrink-0">
+ {t('promo.remove')}
+ </button>
+ </div>
+ ) : (
+ <div className="flex gap-2">
+ <input
+ id="order-promo-code"
+ dir="ltr"
+ value={promoInput}
+ onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }}
+ placeholder={t('promo.placeholder')}
+ className="flex-1 min-w-0 p-2.5 text-sm font-mono font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
+ />
+ <button type="button" disabled={promoChecking || !promoInput.trim()} onClick={() => void handleApplyPromo()} className="btn-sketch btn-sketch-primary px-4 text-sm font-heading disabled:opacity-50 shrink-0">
+ {promoChecking ? t('promo.checking') : t('promo.apply')}
+ </button>
+ </div>
+ )}
+ {promoError ? (
+ <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1.5 flex items-center gap-1">
+ <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {promoError}
+ </p>
+ ) : null}
+ </div>
+
+ {/* Price Summary Box */}
+ <div className="p-3 border-2 border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] sketch-border-1">
+ {promoTotals && appliedPromo ? (
+ <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
+ <div className="flex items-center justify-between">
+ <span>{t('promo.originalPrice')}</span>
+ <span className="font-mono line-through">{promoTotals.originalEgp.toLocaleString('en-US')} ج.م</span>
+ </div>
+ <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+ <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
+ <span className="font-mono">-{promoTotals.discountAmountEgp.toLocaleString('en-US')} ج.م</span>
+ </div>
+ </div>
+ ) : null}
+ <div className="flex items-center justify-between">
+ <div>
+ <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">{promoTotals ? t('promo.totalAfter') : t('order.110')}</span>
  <div className="text-xl font-black font-heading text-[#0F0F0F] dark:text-white">
- {currentPlan.priceDisplay}
+ {totalPriceDisplay}
  </div>
  </div>
  <div className="text-right">
  <span className="text-xs font-black text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-[#D9722B]">{t('order.111')}</span>
+ </div>
  </div>
  </div>
 
@@ -1281,7 +1447,7 @@ ${t('order.155')}`;
  {t('order.157', { id: generatedOrderId })} <Check className="w-6 h-6 inline text-emerald-500" />
  </div>
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-slate-300">
- {t('order.158', { date: stampDate, plan: currentPlan.name, price: currentPlan.priceDisplay })}
+ {t('order.158', { date: stampDate, plan: currentPlan.name, price: totalPriceDisplay })}
  </div>
  <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B] break-all" dir="ltr">
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}

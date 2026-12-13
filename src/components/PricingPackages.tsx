@@ -1,17 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap, Check } from 'lucide-react';
 import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
 import { useLanguage, type TFunction } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import {
+  LEGACY_TO_PRICING_ID,
+  mergePlanViewModel,
+  usePricingState,
+} from '../lib/pricingPlans';
 import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
+import { CustomQuoteModal } from './CustomQuoteModal';
 
 interface PricingPackagesProps {
  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
 }
 
-export const getPricingPlans = (t: TFunction): PricingPlan[] => [
+const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  {
  id: 'standard',
  name: t('pricing.plan.standard.name'),
@@ -72,59 +78,41 @@ export const getPricingPlans = (t: TFunction): PricingPlan[] => [
  },
 ];
 
-export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }) => {
+/**
+ * Production pricing plans: i18n base merged with the admin-published
+ * plans (Admin OS M8). With nothing published this is exactly the
+ * pre-M8 list (1250 / 2400 / custom, no discount badge).
+ */
+export const getPricingPlans = (
+  t: TFunction,
+  published?: ReturnType<typeof usePricingState>['plans'],
+  lang = 'ar',
+): PricingPlan[] =>
+  getBasePricingPlans(t).map((base) =>
+    mergePlanViewModel(base, published?.[LEGACY_TO_PRICING_ID[base.id]], lang),
+  );
+
+
+interface PricingCardProps {
+  plan: PricingPlan;
+  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
+  /** M4: custom card CTA opens the quote modal (never checkout).
+   *  Admin pricing preview omits it — its CTA stays a no-op there. */
+  onCustomQuote?: () => void;
+}
+
+/**
+ * THE production pricing card (Admin OS M8): the public pricing
+ * section and the admin pricing editor preview render this exact
+ * component, so the preview can never drift from what visitors see.
+ * Discount elements render only when a real compare-at price was
+ * published with the badge toggle on — never by default.
+ */
+export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, onCustomQuote }) => {
   const { t } = useLanguage();
-
- return (
- <section id="pricing-plans" className="scroll-mt-24 py-16 bg-white dark:bg-[#111111] border-t-2 border-[#0F0F0F] dark:border-[#262626] select-none transition-colors">
- <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
- 
- {/* Header */}
- <div className="text-center max-w-3xl mx-auto mb-12">
- 
- {/* Guarantees Tag */}
- <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill text-xs font-black mb-4 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 -rotate-1">
- <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
- <CheckCircle2 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('pricing.003')}</span>
- </span>
- <span className="text-slate-300 dark:text-slate-600">•</span>
- <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
- <ShieldCheck className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('order.066')}</span>
- </span>
- <span className="text-slate-300 dark:text-slate-600">•</span>
- <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
- <Zap className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('pricing.004')}</span>
- </span>
- </div>
-
- <h2 className="text-3xl sm:text-5xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight mb-4">
- 3 <span className="font-curly">{t('pricing.005')}</span>{' '}{(() => {
- const headline = t('pricing.006');
- const phrase = 'يناسب حجم شغلك';
- const at = headline.indexOf(phrase);
- if (at < 0) return <ScrollInkHighlight variant="loop">{headline}</ScrollInkHighlight>;
- return (<>{headline.slice(0, at)}<ScrollInkHighlight variant="loop">{phrase}</ScrollInkHighlight>{headline.slice(at + phrase.length)}</>);
- })()}</h2>
-
- <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
- </div>
-
- {/* 3 Packages Grid */}
- <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
- {getPricingPlans(t).map((plan, planIndex) => {
- const isPro = plan.id === 'pro';
- const isCustom = plan.id === 'custom';
-
- return (
- <DraftingSheetReveal
- key={plan.id}
- delay={planIndex * 0.07}
- rotateFrom={planIndex % 2 === 0 ? -1.2 : 1.2}
- className="h-full"
- >
+  const isPro = plan.id === 'pro';
+  const isCustom = plan.id === 'custom';
+  return (
  <div
  className={`relative h-full overflow-visible p-6 sm:p-7 flex flex-col justify-between transition-all ${
  isPro
@@ -157,22 +145,39 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </h3>
 
  {/* Price in EGP */}
- <div className="mt-3 flex items-baseline gap-1">
+ <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
  {typeof plan.price === 'number' ? (
  <>
- <span className={`text-4xl font-black font-mono tracking-tight ${isPro ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
+ <span className={`text-4xl font-black font-mono tracking-tight ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
  {plan.price.toLocaleString()}
  </span>
  <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
  </span>
+ {plan.showDiscountBadge && plan.compareAtPrice ? (
+ <span className="text-base font-black font-mono text-[#0F0F0F]/45 dark:text-slate-500 line-through decoration-2">
+ {plan.compareAtPrice.toLocaleString()}
+ </span>
+ ) : null}
  </>
  ) : (
  <div className="space-y-0.5">
- <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{t('order.016')}</span>
- <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{t('pricing.customNote')}</span>
+ <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{plan.customPriceLabel ?? t('order.016')}</span>
+ <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{plan.customNote ?? t('pricing.customNote')}</span>
  </div>
  )}
  </div>
+ {plan.showDiscountBadge && plan.discountPct ? (
+ <div className="mt-2 flex flex-wrap items-center gap-1.5">
+ <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black border border-[#0F0F0F] dark:border-[#333333]">
+ {t('pricing.savePct', { pct: plan.discountPct.toLocaleString('en-US') })}
+ </span>
+ {plan.saveAmountEgp ? (
+ <span className="px-2.5 py-1 rounded-full bg-orange-50 dark:bg-[#262626] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black border border-orange-200 dark:border-[#333333]">
+ {t('pricing.saveAmount', { amount: plan.saveAmountEgp.toLocaleString('en-US') })}
+ </span>
+ ) : null}
+ </div>
+ ) : null}
 
  <p className="text-xs font-bold text-[#0F0F0F]/75 dark:text-slate-300 mt-2 leading-relaxed">
  {plan.description}
@@ -183,19 +188,19 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  <div className="py-2 mb-3 grid grid-cols-2 gap-2 text-[11px] font-bold text-[#0F0F0F]/80 dark:text-slate-300">
  <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
  <Database className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('pricing.011')}</span>
+ <span>{plan.highlightPills?.[0] ?? t('pricing.011')}</span>
  </div>
 
  <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
  {isCustom ? (
  <>
  <Box className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{t('pricing.012')}</span>
+ <span>{plan.highlightPills?.[1] ?? t('pricing.012')}</span>
  </>
  ) : (
  <>
  <BarChart3 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
- <span>{isPro ? t('pricing.001') : t('pricing.002')}</span>
+ <span>{plan.highlightPills?.[1] ?? (isPro ? t('pricing.001') : t('pricing.002'))}</span>
  </>
  )}
  </div>
@@ -224,15 +229,22 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  {/* Plan Action CTA Button */}
  <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-[#333333] mt-4">
  <SketchButton
+ data-pricing-cta={plan.id}
  onClick={() => {
  playClick();
- onSelectPlan(plan.id);
+ if (isCustom && onCustomQuote) onCustomQuote();
+ else onSelectPlan(plan.id);
  }}
  variant={isCustom || isPro ? 'primary' : 'secondary'}
  size="md"
  className="w-full"
  >
- {isCustom ? (
+ {plan.ctaText ? (
+ <>
+ <span>{plan.ctaText}</span>
+ {!isCustom ? <ArrowLeft className="w-4 h-4" /> : null}
+ </>
+ ) : isCustom ? (
  <span>{t('pricing.customCta')}</span>
  ) : (
  <>
@@ -244,16 +256,72 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  </div>
+  );
+};
+
+export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }) => {
+  const { t, lang } = useLanguage();
+  const pricingState = usePricingState();
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const isDarkMode =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+ return (
+ <section id="pricing-plans" className="scroll-mt-24 py-16 bg-white dark:bg-[#111111] border-t-2 border-[#0F0F0F] dark:border-[#262626] select-none transition-colors">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+ {/* Header */}
+ <div className="text-center max-w-3xl mx-auto mb-12">
+
+ {/* Guarantees Tag */}
+ <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill text-xs font-black mb-4 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 -rotate-1">
+ <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
+ <CheckCircle2 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span>{t('pricing.003')}</span>
+ </span>
+ <span className="text-slate-300 dark:text-slate-600">•</span>
+ <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
+ <ShieldCheck className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span>{t('order.066')}</span>
+ </span>
+ <span className="text-slate-300 dark:text-slate-600">•</span>
+ <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+ <Zap className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span>{t('pricing.004')}</span>
+ </span>
+ </div>
+
+ <h2 className="text-3xl sm:text-5xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight mb-4">
+ 3 <span className="font-curly">{t('pricing.005')}</span>{' '}{(() => {
+ const headline = t('pricing.006');
+ const phrase = 'يناسب حجم شغلك';
+ const at = headline.indexOf(phrase);
+ if (at < 0) return <ScrollInkHighlight variant="loop">{headline}</ScrollInkHighlight>;
+ return (<>{headline.slice(0, at)}<ScrollInkHighlight variant="loop">{phrase}</ScrollInkHighlight>{headline.slice(at + phrase.length)}</>);
+ })()}</h2>
+
+ <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
+ </div>
+
+ {/* 3 Packages Grid */}
+ <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+ {getPricingPlans(t, pricingState.plans, lang).map((plan, planIndex) => (
+ <DraftingSheetReveal
+ key={plan.id}
+ delay={planIndex * 0.07}
+ rotateFrom={planIndex % 2 === 0 ? -1.2 : 1.2}
+ className="h-full"
+ >
+ <PricingCard plan={plan} onSelectPlan={onSelectPlan} onCustomQuote={() => setQuoteOpen(true)} />
  </DraftingSheetReveal>
- );
- })}
+ ))}
  </div>
 
  {/* Ownership Guarantee Callout */}
  <div className="mt-12 p-4 sm:p-6 border-2 border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-1 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
  <div className="flex items-center gap-3">
  <div className="w-12 h-12 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle flex items-center justify-center font-black text-xl bg-white dark:bg-[#1C1C1C] shrink-0">
- 
+
  </div>
  <div>
  <h4 className="font-heading font-black text-base sm:text-lg">{t('pricing.014')}</h4>
@@ -263,6 +331,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  </div>
+ <CustomQuoteModal isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} isDarkMode={isDarkMode} />
  </section>
  );
 };

@@ -1,0 +1,907 @@
+// Sketch Order — Pricing plans + promo codes (Admin OS M8, 2026-12-13).
+//
+// Public-safe registry, same contract as templateOverrides (M6):
+//   - DEFAULT_PLANS mirror the LIVE pricing exactly (economy 1250,
+//     pro 2400, custom = custom price). compareAtPriceEgp / discountPct
+//     are null and showDiscountBadge is false — NO before-price or
+//     offer is invented; a discount badge appears only after Kareem
+//     sets one in the admin panel and publishes.
+//   - Published plans live in Supabase `admin_pricing_plans` (public
+//     SELECT on active rows) with a localStorage mirror. A successful
+//     cloud fetch replaces the mirror; a failed fetch (unconfigured /
+//     table missing / offline) keeps it, so the public pricing section
+//     and the checkout modal always render.
+//   - Promo codes live in `admin_promo_codes`. Public validation goes
+//     through the SECURITY DEFINER RPCs in supabase/admin-schema.sql
+//     (validate_promo_code / redeem_promo_code) because the public
+//     SELECT policy only exposes active, unexpired codes — without the
+//     RPC an expired/inactive code is indistinguishable from a typo,
+//     and anon has no UPDATE grant to increment used_count. Before the
+//     SQL is run, validation falls back to the public SELECT + the
+//     local mirror (codes Kareem created on this device), and redeem
+//     increments the local mirror only. Redeem is called ONLY after a
+//     real website order is saved — the demo/tenant checkout
+//     simulation never touches this module.
+//   - This module must never import admin-only UI or the admin SQL.
+import { useSyncExternalStore } from 'react';
+import { supabase, isSupabaseConfigured } from './supabase';
+import type { PricingPlan } from '../types';
+
+export type PricingPlanId = 'economy' | 'pro' | 'custom_3d';
+export type LegacyPricingPlanId = 'standard' | 'pro' | 'custom';
+
+export const LEGACY_TO_PRICING_ID: Record<LegacyPricingPlanId, PricingPlanId> = {
+  standard: 'economy',
+  pro: 'pro',
+  custom: 'custom_3d',
+};
+export const PRICING_TO_LEGACY_ID: Record<PricingPlanId, LegacyPricingPlanId> = {
+  economy: 'standard',
+  pro: 'pro',
+  custom_3d: 'custom',
+};
+
+/** One published plan (admin_pricing_plans row, camelCase). */
+export interface PublishedPlan {
+  id: PricingPlanId;
+  nameAr: string;
+  nameEn: string;
+  subtitleAr: string | null;
+  badgeAr: string | null;
+  currentPriceEgp: number | null;
+  compareAtPriceEgp: number | null;
+  discountPct: number | null;
+  showDiscountBadge: boolean;
+  isCustomPrice: boolean;
+  customPriceLabelAr: string | null;
+  shimmerEnabled: boolean;
+  ctaTextAr: string | null;
+  features: string[];
+  highlightPills: string[];
+  noteAr: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  updatedAt: string | null;
+}
+
+export interface PromoCode {
+  id: string | null;
+  code: string;
+  discountPct: number;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Defaults — the live prices, no invented offers (schema seed verbatim)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_PLANS: PublishedPlan[] = [
+  {
+    id: 'economy',
+    nameAr: 'الباقة الاقتصادية',
+    nameEn: 'Economy Store',
+    subtitleAr:
+      'مناسبة للمشاريع الناشئة والبدايات البسيطة اللي محتاجة متجر سريع ومنظم لاستقبال الأوردرات بدون تعقيد.',
+    badgeAr: null,
+    currentPriceEgp: 1250,
+    compareAtPriceEgp: null,
+    discountPct: null,
+    showDiscountBadge: false,
+    isCustomPrice: false,
+    customPriceLabelAr: null,
+    shimmerEnabled: false,
+    ctaTextAr: 'اختر هذه الباقة واستلم في أقل من 15 دقيقة',
+    features: [
+      'استقبال وتنظيم الأوردرات أوتوماتيك على الواتساب',
+      'قاعدة بيانات سريعة (DataBase) لحفظ بيانات الزباين والطلبات',
+      'لوحة تحكم سهلة لإضافة وتعديل المنتجات والأسعار',
+      'إمكانية إضافة حتى 4 أقسام/تصنيفات فقط',
+      'لينك خاص بمتجرك مجاناً',
+      'الدفع مرة واحدة فقط والضمان مدى الحياة',
+      'تسليم وتفعيل المتجر في أقل من 15 دقيقة',
+    ],
+    highlightPills: ['داتابيز للطلبات', 'لوحة تحكم'],
+    noteAr: 'حد أقصى 4 أقسام داخل المتجر',
+    sortOrder: 1,
+    isActive: true,
+    updatedAt: null,
+  },
+  {
+    id: 'pro',
+    nameAr: 'باقة المحترفين والنمو',
+    nameEn: 'Growth & Analytics Pro',
+    subtitleAr:
+      'الحل الشامل لبراندات الملابس، الكوتشيات، والمطاعم اللي محتاجة سيستم إدارة متكامل وتحليل أرباح احترافي.',
+    badgeAr: 'الأكثر طلباً واختياراً',
+    currentPriceEgp: 2400,
+    compareAtPriceEgp: null,
+    discountPct: null,
+    showDiscountBadge: false,
+    isCustomPrice: false,
+    customPriceLabelAr: null,
+    shimmerEnabled: true,
+    ctaTextAr: 'اختر هذه الباقة واستلم في أقل من 15 دقيقة',
+    features: [
+      'عدد لا نهائي من إضافة الأقسام والمنتجات والصور بدون أي حدود',
+      'سيستم ذكي متكامل لتحليل المبيعات وصافي الأرباح (Analytics Dashboard)',
+      'تقارير إجمالي الأرباح، التكاليف، وحساب صافي الربح الحقيقي',
+      'معرفة أكثر المنتجات مبيعاً وأوقات الذروة في الأوردرات',
+      'ربط الدفع الإلكتروني: إنستاباي، فودافون كاش، وكروت ميزة وفيزا',
+      'تحديد مقاسات وألوان ديناميكية مع فحص فوري للمخزون',
+      'الدفع مرة واحدة فقط والضمان مدى الحياة لمتجرك',
+      'سرعة فائقة في التواصل مع الدعم الفني المباشر',
+      'تسليم وتفعيل المتجر في أقل من 15 دقيقة',
+    ],
+    highlightPills: ['داتابيز للطلبات', 'سيستم الأرباح'],
+    noteAr: null,
+    sortOrder: 2,
+    isActive: true,
+    updatedAt: null,
+  },
+  {
+    id: 'custom_3d',
+    nameAr: 'الباقة المخصصة (Custom 3D)',
+    nameEn: 'VIP Custom Experience',
+    subtitleAr:
+      'تصميم واجهة مخصصة بالكامل لعلامتك التجارية من الصفر مع عناصر 3D تفاعلية وأنيميشن (السعر يختلف على حسب المطلوب ومتطلبات براندك).',
+    badgeAr: 'واجهة خاصة بالكامل',
+    currentPriceEgp: null,
+    compareAtPriceEgp: null,
+    discountPct: null,
+    showDiscountBadge: false,
+    isCustomPrice: true,
+    customPriceLabelAr: 'سعر مخصص حسب المطلوب',
+    shimmerEnabled: false,
+    ctaTextAr: 'اطلب عرض سعر لمتجرك المخصص ←',
+    features: [
+      'كل مميزات باقة الـ Pro (أقسام لا نهائية + سيستم الأرباح وDataBase متطورة)',
+      'تصميم واجهة مخصصة بالكامل (Custom UI/UX) مش مجرد تيمبليت جاهز',
+      'عناصر ثلاثية الأبعاد تفاعلية (3D Interactive Models) للمنتجات',
+      'إمكانية دوران المنتج 360 درجة وتفاعل حركي فائق السلاسة',
+      'أنيميشن سينمائي مخصص ومؤثرات صوتية فريدة لشخصية براندك',
+      'ربط مباشر مع شركات الشحن المصرية (بوالص شحن بنقرة واحدة)',
+      'أولوية دعم فني VIP وتحديثات مستمرة لمتجرك',
+      'الضمان مدى الحياة وتواصل فوري ومباشر مع الدعم',
+    ],
+    highlightPills: ['داتابيز للطلبات', '3D تفاعلي مخصص'],
+    noteAr: 'يتم تحديد مدة التنفيذ والسعر حسب تفاصيل مشروعك',
+    sortOrder: 3,
+    isActive: true,
+    updatedAt: null,
+  },
+];
+
+export function defaultPlan(id: PricingPlanId): PublishedPlan {
+  const found = DEFAULT_PLANS.find((p) => p.id === id) ?? DEFAULT_PLANS[0];
+  return { ...found, features: [...found.features], highlightPills: [...found.highlightPills] };
+}
+
+// ---------------------------------------------------------------------------
+// Pure pricing / promo math (fixture-tested)
+// ---------------------------------------------------------------------------
+
+/** Whole-EGP rounding — prices on the site are always whole pounds. */
+export function roundEgp(value: number): number {
+  // Epsilon guards float dust: 1250 * 0.67 = 837.4999… must round to 838.
+  return Math.round(value + 1e-9);
+}
+
+/** Discount % from before/current, 1 decimal; null when not a discount. */
+export function discountPctFromPrices(
+  compareAtEgp: number | null | undefined,
+  currentEgp: number | null | undefined,
+): number | null {
+  if (
+    typeof compareAtEgp !== 'number' ||
+    typeof currentEgp !== 'number' ||
+    !Number.isFinite(compareAtEgp) ||
+    !Number.isFinite(currentEgp) ||
+    compareAtEgp <= 0 ||
+    currentEgp < 0 ||
+    currentEgp >= compareAtEgp
+  ) {
+    return null;
+  }
+  return Math.round(((compareAtEgp - currentEgp) / compareAtEgp) * 1000) / 10;
+}
+
+/** Current price from before + discount % (whole EGP). */
+export function currentFromDiscount(
+  compareAtEgp: number | null | undefined,
+  discountPct: number | null | undefined,
+): number | null {
+  if (
+    typeof compareAtEgp !== 'number' ||
+    typeof discountPct !== 'number' ||
+    !Number.isFinite(compareAtEgp) ||
+    !Number.isFinite(discountPct) ||
+    compareAtEgp <= 0 ||
+    discountPct < 0 ||
+    discountPct > 100
+  ) {
+    return null;
+  }
+  return roundEgp(compareAtEgp * (1 - discountPct / 100));
+}
+
+export interface PromoApplication {
+  originalEgp: number;
+  discountPct: number;
+  discountAmountEgp: number;
+  totalEgp: number;
+}
+
+/** Apply a promo % to an amount. Total never goes below 0. */
+export function applyPromo(amountEgp: number, discountPct: number): PromoApplication {
+  const originalEgp = Math.max(0, roundEgp(amountEgp));
+  const pct = Math.min(100, Math.max(0, discountPct));
+  const totalEgp = Math.max(0, roundEgp(originalEgp * (1 - pct / 100)));
+  return {
+    originalEgp,
+    discountPct: pct,
+    discountAmountEgp: originalEgp - totalEgp,
+    totalEgp,
+  };
+}
+
+export type PromoStatus = 'ok' | 'not_found' | 'inactive' | 'expired' | 'exhausted';
+
+/** Pure promo validation against a known record (local mirror / tests). */
+export function validatePromoRecord(
+  promo: PromoCode | null | undefined,
+  now: Date = new Date(),
+): PromoStatus {
+  if (!promo) return 'not_found';
+  if (!promo.isActive) return 'inactive';
+  if (promo.expiresAt) {
+    const expiry = new Date(promo.expiresAt).getTime();
+    if (!Number.isNaN(expiry) && expiry <= now.getTime()) return 'expired';
+  }
+  if (promo.maxUses !== null && promo.usedCount >= promo.maxUses) return 'exhausted';
+  return 'ok';
+}
+
+/** Normalize a typed/created code: trim + uppercase, inner spaces out. */
+export function normalizePromoCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/\s+/g, '');
+}
+
+// ---------------------------------------------------------------------------
+// Sanitizers (cloud rows / localStorage are untrusted input)
+// ---------------------------------------------------------------------------
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asStringArray(value: unknown, cap = 30): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    .map((v) => v.slice(0, 300))
+    .slice(0, cap);
+}
+
+export function sanitizePlan(raw: unknown): PublishedPlan | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const id = r.id;
+  if (id !== 'economy' && id !== 'pro' && id !== 'custom_3d') return null;
+  const fallback = defaultPlan(id);
+  const str = (v: unknown, fb: string | null): string | null =>
+    typeof v === 'string' && v.trim() !== '' ? v.slice(0, 600) : fb;
+  const features = asStringArray(r.features ?? r.features_json);
+  const pills = asStringArray(r.highlightPills ?? r.highlight_pills_json, 4);
+  return {
+    id,
+    nameAr: str(r.nameAr ?? r.name_ar, fallback.nameAr) ?? fallback.nameAr,
+    nameEn: str(r.nameEn ?? r.name_en, fallback.nameEn) ?? fallback.nameEn,
+    subtitleAr: str(r.subtitleAr ?? r.subtitle_ar, fallback.subtitleAr),
+    badgeAr: str(r.badgeAr ?? r.badge_ar, null),
+    currentPriceEgp: asNumber(r.currentPriceEgp ?? r.current_price_egp),
+    compareAtPriceEgp: asNumber(r.compareAtPriceEgp ?? r.compare_at_price_egp),
+    discountPct: asNumber(r.discountPct ?? r.discount_pct),
+    showDiscountBadge: Boolean(r.showDiscountBadge ?? r.show_discount_badge),
+    isCustomPrice: Boolean(r.isCustomPrice ?? r.is_custom_price),
+    customPriceLabelAr: str(r.customPriceLabelAr ?? r.custom_price_label_ar, null),
+    shimmerEnabled: Boolean(r.shimmerEnabled ?? r.shimmer_enabled),
+    ctaTextAr: str(r.ctaTextAr ?? r.cta_text_ar, null),
+    features: features.length ? features : fallback.features,
+    highlightPills: pills.length ? pills : fallback.highlightPills,
+    noteAr: str(r.noteAr ?? r.note_ar, null),
+    sortOrder: asNumber(r.sortOrder ?? r.sort_order) ?? fallback.sortOrder,
+    isActive: (r.isActive ?? r.is_active) !== false,
+    updatedAt: typeof (r.updatedAt ?? r.updated_at) === 'string'
+      ? ((r.updatedAt ?? r.updated_at) as string)
+      : null,
+  };
+}
+
+export function sanitizePromo(raw: unknown): PromoCode | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const code = typeof r.code === 'string' ? normalizePromoCode(r.code) : '';
+  const discountPct = asNumber(r.discountPct ?? r.discount_pct);
+  if (!code || discountPct === null) return null;
+  return {
+    id: typeof r.id === 'string' ? r.id : null,
+    code,
+    discountPct: Math.min(100, Math.max(0, discountPct)),
+    maxUses: asNumber(r.maxUses ?? r.max_uses),
+    usedCount: Math.max(0, asNumber(r.usedCount ?? r.used_count) ?? 0),
+    expiresAt: typeof (r.expiresAt ?? r.expires_at) === 'string'
+      ? ((r.expiresAt ?? r.expires_at) as string)
+      : null,
+    isActive: (r.isActive ?? r.is_active) !== false,
+    createdAt: typeof (r.createdAt ?? r.created_at) === 'string'
+      ? ((r.createdAt ?? r.created_at) as string)
+      : null,
+    updatedAt: typeof (r.updatedAt ?? r.updated_at) === 'string'
+      ? ((r.updatedAt ?? r.updated_at) as string)
+      : null,
+  };
+}
+
+function planToRow(plan: PublishedPlan): Record<string, unknown> {
+  return {
+    id: plan.id,
+    name_ar: plan.nameAr,
+    name_en: plan.nameEn,
+    subtitle_ar: plan.subtitleAr,
+    badge_ar: plan.badgeAr,
+    current_price_egp: plan.isCustomPrice ? null : plan.currentPriceEgp,
+    compare_at_price_egp: plan.compareAtPriceEgp,
+    discount_pct: plan.discountPct,
+    show_discount_badge: plan.showDiscountBadge,
+    is_custom_price: plan.isCustomPrice,
+    custom_price_label_ar: plan.customPriceLabelAr,
+    shimmer_enabled: plan.shimmerEnabled,
+    cta_text_ar: plan.ctaTextAr,
+    features_json: plan.features,
+    highlight_pills_json: plan.highlightPills,
+    note_ar: plan.noteAr,
+    sort_order: plan.sortOrder,
+    is_active: plan.isActive,
+  };
+}
+
+function promoToRow(promo: PromoCode): Record<string, unknown> {
+  const row: Record<string, unknown> = {
+    code: promo.code,
+    discount_pct: promo.discountPct,
+    max_uses: promo.maxUses,
+    used_count: promo.usedCount,
+    expires_at: promo.expiresAt,
+    is_active: promo.isActive,
+  };
+  if (promo.id) row.id = promo.id;
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// Registry: published plans + local promo mirror
+// ---------------------------------------------------------------------------
+
+export const PRICING_PLANS_STORAGE_KEY = 'sketch_pricing_plans_v1';
+export const PROMO_CODES_STORAGE_KEY = 'sketch_promo_codes_v1';
+
+interface PricingState {
+  /** Published plans by id; empty = nothing published, use defaults. */
+  plans: Partial<Record<PricingPlanId, PublishedPlan>>;
+  /** Local promo mirror (admin device / pre-SQL fallback). */
+  promos: PromoCode[];
+  /** Where the current plans came from. */
+  source: 'defaults' | 'local' | 'cloud';
+}
+
+function storageGet(key: string): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  } catch {
+    // Private mode / quota: registry still works in-memory.
+  }
+}
+
+function readLocalPlans(): Partial<Record<PricingPlanId, PublishedPlan>> {
+  try {
+    const raw = storageGet(PRICING_PLANS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    const list = Array.isArray(parsed) ? parsed : [];
+    const out: Partial<Record<PricingPlanId, PublishedPlan>> = {};
+    for (const item of list) {
+      const plan = sanitizePlan(item);
+      if (plan) out[plan.id] = plan;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function readLocalPromos(): PromoCode[] {
+  try {
+    const raw = storageGet(PROMO_CODES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(sanitizePromo)
+      .filter((p): p is PromoCode => p !== null);
+  } catch {
+    return [];
+  }
+}
+
+const localPlansAtBoot = readLocalPlans();
+let state: PricingState = {
+  plans: localPlansAtBoot,
+  promos: readLocalPromos(),
+  source: Object.keys(localPlansAtBoot).length ? 'local' : 'defaults',
+};
+const listeners = new Set<() => void>();
+let cloudFetchStarted = false;
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+function persistPlans(): void {
+  storageSet(PRICING_PLANS_STORAGE_KEY, JSON.stringify(Object.values(state.plans)));
+}
+
+function persistPromos(): void {
+  storageSet(PROMO_CODES_STORAGE_KEY, JSON.stringify(state.promos));
+}
+
+export function getPricingState(): PricingState {
+  return state;
+}
+
+/** Effective plan: published override or the live default. */
+export function effectivePlan(id: PricingPlanId): PublishedPlan {
+  return state.plans[id] ?? defaultPlan(id);
+}
+
+export function effectivePlans(): PublishedPlan[] {
+  return (['economy', 'pro', 'custom_3d'] as PricingPlanId[]).map(effectivePlan);
+}
+
+/** Fetch published plans from the cloud once; failure keeps local. */
+export async function refreshPricingFromCloud(): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false;
+  try {
+    const { data, error } = await supabase
+      .from('admin_pricing_plans')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (error || !data || data.length === 0) return false;
+    const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
+    for (const row of data) {
+      const plan = sanitizePlan(row);
+      if (plan) plans[plan.id] = plan;
+    }
+    if (Object.keys(plans).length === 0) return false;
+    state = { ...state, plans, source: 'cloud' };
+    persistPlans();
+    emit();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Replace the registry from already-fetched cloud rows (sync engine). */
+export function applyCloudPlans(rows: unknown[]): void {
+  const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
+  for (const row of rows) {
+    const plan = sanitizePlan(row);
+    if (plan) plans[plan.id] = plan;
+  }
+  if (Object.keys(plans).length === 0) return;
+  state = { ...state, plans, source: 'cloud' };
+  persistPlans();
+  emit();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!cloudFetchStarted) {
+    cloudFetchStarted = true;
+    void refreshPricingFromCloud();
+  }
+  return () => listeners.delete(listener);
+}
+
+/** React hook: re-renders when published pricing / local promos change. */
+export function usePricingState(): PricingState {
+  return useSyncExternalStore(subscribe, getPricingState, getPricingState);
+}
+
+// ---------------------------------------------------------------------------
+// Admin publish / promo CRUD (cloud first, local mirror always)
+// ---------------------------------------------------------------------------
+
+export interface PersistResult {
+  /** True when the row reached Supabase. */
+  cloud: boolean;
+  errorAr?: string;
+}
+
+/** Publish one plan: upsert admin_pricing_plans + local mirror. */
+export async function publishPlan(plan: PublishedPlan): Promise<PersistResult> {
+  const clean = sanitizePlan(plan) ?? plan;
+  state = { ...state, plans: { ...state.plans, [clean.id]: clean } };
+  persistPlans();
+  emit();
+  if (!isSupabaseConfigured || !supabase) {
+    return { cloud: false, errorAr: 'Supabase مش متوصّل — النشر محلي على الجهاز ده بس.' };
+  }
+  try {
+    const { error } = await supabase
+      .from('admin_pricing_plans')
+      .upsert(planToRow(clean), { onConflict: 'id' });
+    if (error) throw error;
+    state = { ...state, source: 'cloud' };
+    emit();
+    return { cloud: true };
+  } catch (err) {
+    return {
+      cloud: false,
+      errorAr: `النشر على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — محفوظ محلياً، شغّل كود SQL وسجّل دخول الأدمن وبعدين انشر تاني.`,
+    };
+  }
+}
+
+/** Admin load: all cloud plans (incl. inactive) merged over local. */
+export async function loadPlansForAdmin(): Promise<{
+  plans: PublishedPlan[];
+  source: 'cloud' | 'local' | 'defaults';
+  errorAr?: string;
+}> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('admin_pricing_plans')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      if (error) throw error;
+      if (data && data.length > 0) {
+        const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
+        for (const row of data) {
+          const plan = sanitizePlan(row);
+          if (plan) plans[plan.id] = plan;
+        }
+        state = { ...state, plans: { ...state.plans, ...plans }, source: 'cloud' };
+        persistPlans();
+        emit();
+        return { plans: effectivePlans(), source: 'cloud' };
+      }
+    } catch (err) {
+      return {
+        plans: effectivePlans(),
+        source: state.source === 'cloud' ? 'local' : state.source,
+        errorAr: `تحميل الباقات من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض من النسخة المحلية/الافتراضية.`,
+      };
+    }
+  }
+  return { plans: effectivePlans(), source: state.source };
+}
+
+/** Admin load: cloud promo codes merged with the local mirror. */
+export async function loadPromosForAdmin(): Promise<{
+  promos: PromoCode[];
+  source: 'cloud' | 'local';
+  errorAr?: string;
+}> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('admin_promo_codes')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      const cloud = (data ?? [])
+        .map(sanitizePromo)
+        .filter((p): p is PromoCode => p !== null);
+      const cloudCodes = new Set(cloud.map((p) => p.code));
+      const localOnly = state.promos.filter((p) => !cloudCodes.has(p.code));
+      // Auto-sync: codes created locally before the SQL existed are
+      // pushed up once the table is reachable (best effort).
+      for (const promo of localOnly) {
+        try {
+          await supabase.from('admin_promo_codes').upsert(promoToRow(promo), {
+            onConflict: 'code',
+          });
+        } catch {
+          // Keep it local; the next load retries.
+        }
+      }
+      state = { ...state, promos: [...cloud, ...localOnly] };
+      persistPromos();
+      emit();
+      return { promos: state.promos, source: 'cloud' };
+    } catch (err) {
+      return {
+        promos: state.promos,
+        source: 'local',
+        errorAr: `تحميل أكواد الخصم من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض من النسخة المحلية.`,
+      };
+    }
+  }
+  return { promos: state.promos, source: 'local' };
+}
+
+/** Create/update a promo code (cloud upsert by code + local mirror). */
+export async function savePromo(promo: PromoCode): Promise<PersistResult> {
+  const clean = sanitizePromo({ ...promo, code: normalizePromoCode(promo.code) });
+  if (!clean) return { cloud: false, errorAr: 'بيانات الكود مش صالحة.' };
+  const rest = state.promos.filter((p) => p.code !== clean.code);
+  state = { ...state, promos: [clean, ...rest] };
+  persistPromos();
+  emit();
+  if (!isSupabaseConfigured || !supabase) {
+    return { cloud: false, errorAr: 'Supabase مش متوصّل — الكود محلي على الجهاز ده بس.' };
+  }
+  try {
+    const { data, error } = await supabase
+      .from('admin_promo_codes')
+      .upsert(promoToRow(clean), { onConflict: 'code' })
+      .select('id')
+      .single();
+    if (error) throw error;
+    if (data?.id) {
+      state = {
+        ...state,
+        promos: state.promos.map((p) => (p.code === clean.code ? { ...p, id: data.id } : p)),
+      };
+      persistPromos();
+      emit();
+    }
+    return { cloud: true };
+  } catch (err) {
+    return {
+      cloud: false,
+      errorAr: `حفظ الكود على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — محفوظ محلياً.`,
+    };
+  }
+}
+
+/** Delete a promo code (cloud delete by code + local mirror). */
+export async function deletePromo(code: string): Promise<PersistResult> {
+  const normalized = normalizePromoCode(code);
+  state = { ...state, promos: state.promos.filter((p) => p.code !== normalized) };
+  persistPromos();
+  emit();
+  if (!isSupabaseConfigured || !supabase) {
+    return { cloud: false, errorAr: 'Supabase مش متوصّل — اتمسح محلياً بس.' };
+  }
+  try {
+    const { error } = await supabase
+      .from('admin_promo_codes')
+      .delete()
+      .eq('code', normalized);
+    if (error) throw error;
+    return { cloud: true };
+  } catch (err) {
+    return {
+      cloud: false,
+      errorAr: `مسح الكود من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — اتمسح محلياً.`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public promo validation + redeem (checkout modal)
+// ---------------------------------------------------------------------------
+
+export interface PromoValidation {
+  status: PromoStatus;
+  code: string;
+  discountPct: number | null;
+  /** Where the verdict came from. */
+  source: 'rpc' | 'cloud' | 'local' | 'none';
+}
+
+/**
+ * Validate a typed code. Order: SECURITY DEFINER RPC (authoritative,
+ * distinguishes inactive/expired/exhausted) → public SELECT (active +
+ * unexpired only, pre-SQL) → local mirror (same-device codes).
+ */
+export async function validatePromoCode(rawCode: string): Promise<PromoValidation> {
+  const code = normalizePromoCode(rawCode);
+  if (!code) return { status: 'not_found', code, discountPct: null, source: 'none' };
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.rpc('validate_promo_code', { p_code: code });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const row = data[0] as { status?: string; discount_pct?: number | string | null };
+        const status = (['ok', 'not_found', 'inactive', 'expired', 'exhausted'].includes(
+          row.status ?? '',
+        )
+          ? row.status
+          : 'not_found') as PromoStatus;
+        return {
+          status,
+          code,
+          discountPct: status === 'ok' ? asNumber(row.discount_pct) : null,
+          source: 'rpc',
+        };
+      }
+    } catch {
+      // RPC missing (SQL not run yet) — fall through to SELECT/local.
+    }
+    try {
+      const { data, error } = await supabase
+        .from('admin_promo_codes')
+        .select('*')
+        .eq('code', code)
+        .maybeSingle();
+      if (!error && data) {
+        const promo = sanitizePromo(data);
+        const status = validatePromoRecord(promo);
+        return {
+          status,
+          code,
+          discountPct: status === 'ok' && promo ? promo.discountPct : null,
+          source: 'cloud',
+        };
+      }
+    } catch {
+      // Table missing — local mirror below.
+    }
+  }
+
+  const local = state.promos.find((p) => p.code === code) ?? null;
+  if (local) {
+    const status = validatePromoRecord(local);
+    return {
+      status,
+      code,
+      discountPct: status === 'ok' ? local.discountPct : null,
+      source: 'local',
+    };
+  }
+  return { status: 'not_found', code, discountPct: null, source: 'none' };
+}
+
+/**
+ * Increment used_count after a REAL website order was saved. Never
+ * call this from a demo/simulation checkout. Best effort: RPC first
+ * (atomic, re-checks limits), local mirror increment as fallback.
+ */
+export async function redeemPromoCode(rawCode: string): Promise<boolean> {
+  const code = normalizePromoCode(rawCode);
+  if (!code) return false;
+  let redeemed = false;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.rpc('redeem_promo_code', { p_code: code });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        redeemed = (data[0] as { status?: string }).status === 'ok';
+      }
+    } catch {
+      redeemed = false;
+    }
+  }
+  // Mirror the increment locally when this device knows the code, so
+  // the admin list on this device stays truthful pre-SQL too.
+  if (state.promos.some((p) => p.code === code)) {
+    state = {
+      ...state,
+      promos: state.promos.map((p) =>
+        p.code === code ? { ...p, usedCount: p.usedCount + 1 } : p,
+      ),
+    };
+    persistPromos();
+    emit();
+    redeemed = true;
+  }
+  return redeemed;
+}
+
+// ---------------------------------------------------------------------------
+// View-model merge (public pricing section + admin live preview)
+// ---------------------------------------------------------------------------
+
+/**
+ * Merge a published plan over the i18n base plan. Price / discount /
+ * shimmer / custom-price apply in every language; Arabic copy (name,
+ * subtitle, badge, CTA, features, pills, note) applies only in Arabic
+ * so other locales keep their translations. With no published plan
+ * the base renders exactly as before.
+ */
+export function mergePlanViewModel(
+  base: PricingPlan,
+  published: PublishedPlan | undefined,
+  lang: string,
+): PricingPlan {
+  if (!published) return base;
+  const ar = lang === 'ar';
+  const isCustom = published.isCustomPrice;
+  const price = isCustom ? 'custom' : (published.currentPriceEgp ?? base.price);
+  const compareAt =
+    !isCustom &&
+    published.showDiscountBadge &&
+    typeof published.compareAtPriceEgp === 'number' &&
+    typeof price === 'number' &&
+    published.compareAtPriceEgp > price
+      ? published.compareAtPriceEgp
+      : null;
+  const pct = compareAt !== null && typeof price === 'number'
+    ? (published.discountPct ?? discountPctFromPrices(compareAt, price))
+    : null;
+  return {
+    ...base,
+    name: ar && published.nameAr ? published.nameAr : base.name,
+    nameEn: published.nameEn || base.nameEn,
+    price,
+    priceDisplay:
+      typeof price === 'number'
+        ? `${price.toLocaleString('en-US')} ج.م`
+        : ar && published.customPriceLabelAr
+          ? published.customPriceLabelAr
+          : base.priceDisplay,
+    badge: ar ? (published.badgeAr ?? undefined) : base.badge,
+    description: ar && published.subtitleAr ? published.subtitleAr : base.description,
+    features: ar && published.features.length ? published.features : base.features,
+    limitations:
+      published.id === 'custom_3d'
+        ? base.limitations
+        : ar
+          ? (published.noteAr ?? undefined)
+          : base.limitations,
+    compareAtPrice: compareAt,
+    discountPct: pct,
+    saveAmountEgp:
+      compareAt !== null && typeof price === 'number' ? compareAt - price : null,
+    showDiscountBadge: compareAt !== null,
+    shimmerEnabled: published.shimmerEnabled,
+    ctaText: ar ? (published.ctaTextAr ?? undefined) : undefined,
+    highlightPills: ar && published.highlightPills.length ? published.highlightPills : undefined,
+    customNote:
+      published.id === 'custom_3d' && ar ? (published.noteAr ?? undefined) : undefined,
+    customPriceLabel:
+      isCustom && ar ? (published.customPriceLabelAr ?? undefined) : undefined,
+  };
+}
+
+/** Arabic base view model for the admin live preview (exact card). */
+export function draftToViewModel(plan: PublishedPlan): PricingPlan {
+  const legacyId = PRICING_TO_LEGACY_ID[plan.id];
+  const base: PricingPlan = {
+    id: legacyId,
+    name: plan.nameAr,
+    nameEn: plan.nameEn,
+    price: plan.isCustomPrice ? 'custom' : (plan.currentPriceEgp ?? 0),
+    priceDisplay: plan.isCustomPrice
+      ? (plan.customPriceLabelAr ?? 'سعر مخصص حسب المطلوب')
+      : `${(plan.currentPriceEgp ?? 0).toLocaleString('en-US')} ج.م`,
+    badge: plan.badgeAr ?? undefined,
+    description: plan.subtitleAr ?? '',
+    features: plan.features,
+    limitations: plan.id === 'custom_3d' ? undefined : (plan.noteAr ?? undefined),
+    isPopular: plan.id === 'pro',
+  };
+  return mergePlanViewModel(base, plan, 'ar');
+}

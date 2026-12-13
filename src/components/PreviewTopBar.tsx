@@ -73,7 +73,7 @@ export const PreviewTopBar: React.FC<PreviewTopBarProps> = ({
   return (
     <div
       {...dataAttrs}
-      className={`sticky top-0 z-50 flex h-[54px] shrink-0 items-center justify-between gap-3 px-4 md:px-6 ${
+      className={`sticky top-0 z-50 flex h-12 shrink-0 items-center justify-between gap-3 px-4 md:px-6 ${
         dark
           ? 'border-b border-white/10 bg-[#141517] text-white'
           : 'border-b-2 border-black bg-white text-[#0F0F0F]'
@@ -91,6 +91,222 @@ export const PreviewTopBar: React.FC<PreviewTopBarProps> = ({
         isDarkMode={dark}
       />
       <div className="flex shrink-0 items-center justify-end gap-2">{end}</div>
+    </div>
+  );
+};
+
+
+// ---------------------------------------------------------------------------
+// previewDevice (M1, 5-module production upgrade 2026-12-13) — ONE
+// device model for every preview surface (demo route, preview modal,
+// Studio live preview, Studio in-page preview). isMobileView derives
+// STRICTLY from the chosen preview mode, never from the real viewport:
+// a phone showing desktop mode renders the true 1280px desktop canvas
+// as a scaled miniature (DesktopPreviewFrame below), and a desktop
+// browser showing mobile mode renders the 390px phone. The Studio's
+// Fix14 in-page scaling uses previewDeviceForViewport (tablet 768).
+// ---------------------------------------------------------------------------
+
+export interface PreviewDevice {
+  mode: PreviewMode | 'tablet';
+  /** True canvas width the storefront lays out against. */
+  virtualWidth: number;
+  /** Measured stage/container width (0 until measured). */
+  stageWidth: number;
+  /** STRICTLY mode-derived: mobile mode only. */
+  isMobileView: boolean;
+  /** fitScale = min(1, stage/virtual); 1 for native mobile. */
+  fitScale: number;
+}
+
+export function previewDeviceForViewport(
+  mode: PreviewMode | 'tablet',
+  stageWidth = 0,
+): PreviewDevice {
+  const virtualWidth = mode === 'desktop' ? 1280 : mode === 'tablet' ? 768 : 390;
+  const fitScale =
+    mode === 'mobile' || stageWidth <= 0 ? 1 : Math.min(1, stageWidth / virtualWidth);
+  return { mode, virtualWidth, stageWidth, isMobileView: mode === 'mobile', fitScale };
+}
+
+export function previewDeviceFor(mode: PreviewMode, stageWidth = 0): PreviewDevice {
+  return previewDeviceForViewport(mode, stageWidth);
+}
+
+/** Desktop-on-phone miniature scale: exactly (vw - 16) / 1280. */
+export function desktopMiniatureScale(viewportWidth: number): number {
+  return Math.min(1, Math.max(0.05, (viewportWidth - 16) / 1280));
+}
+
+/** Below this container width desktop mode becomes the miniature. */
+export const DESKTOP_MINIATURE_MAX_WIDTH = 768;
+
+// ---------------------------------------------------------------------------
+// DesktopPreviewFrame — desktop mode of demo / modal / Studio live
+// preview. Wide container (>=768): native full-width scroll column
+// (content bands cap themselves; optional browser-chrome bar when
+// browserLabel is set — the preview modal). Phone-width container:
+// the storefront lays out on a true 1280px canvas inside a miniature
+// browser frame, transform-scaled by (vw-16)/1280, with the
+// وضع الديسكتوب (1280px) — معاينة مصغّرة pill above it. The inner
+// 1280px column scrolls vertically inside the frame, so sticky
+// storefront headers and container queries see a real desktop.
+// ---------------------------------------------------------------------------
+
+export const DesktopPreviewFrame: React.FC<{
+  /** Browser-chrome label (template/store name); native chrome bar
+   *  renders only when set. The miniature always shows its chrome. */
+  browserLabel?: string;
+  /** Show the chrome bar in native (wide) mode too. Default: only
+   *  when browserLabel is set AND nativeChrome is not false. The
+   *  miniature frame always shows its chrome. */
+  nativeChrome?: boolean;
+  /** Direction for the storefront content inside the miniature. */
+  contentDir?: 'rtl' | 'ltr';
+  /** Bottom chrome overlay (Studio PreviewChromeNew), unscaled. */
+  overlay?: React.ReactNode;
+  dataAttrs?: Record<string, string>;
+  children: React.ReactNode;
+}> = ({ browserLabel, nativeChrome, contentDir = 'rtl', overlay, dataAttrs, children }) => {
+  const { t } = useLanguage();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () =>
+      setBox((prev) =>
+        prev.w === body.clientWidth && prev.h === body.clientHeight
+          ? prev
+          : { w: body.clientWidth, h: body.clientHeight },
+      );
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(body);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  const device = previewDeviceFor('desktop', box.w);
+  const miniature = box.w > 0 && box.w < DESKTOP_MINIATURE_MAX_WIDTH;
+  const scale = desktopMiniatureScale(box.w || 393);
+  // Frame box inside the padded body: pill row (~40px incl. gaps) is
+  // outside the frame; the frame itself is measured for exact height.
+  const [frameH, setFrameH] = useState(0);
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const measure = () => setFrameH(el.clientHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [miniature]);
+
+  if (!miniature) {
+    return (
+      <div
+        ref={bodyRef}
+        {...dataAttrs}
+        data-preview-device="desktop"
+        data-is-mobile-view={String(device.isMobileView)}
+        className="relative flex min-h-0 flex-1 flex-col"
+      >
+        {browserLabel !== undefined && nativeChrome !== false && (
+          <div
+            className="flex shrink-0 items-center gap-2 border-b border-black/10 bg-black/[0.03] px-3 py-2"
+            dir="ltr"
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <span className="mx-auto truncate rounded-full bg-black/5 px-3 py-1 text-[11px] font-bold text-slate-500">
+              {browserLabel}
+            </span>
+            <span className="font-mono text-[11px] font-bold text-slate-400">1280px</span>
+          </div>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto" data-desktop-preview-scroll="">
+          <div className="@container min-h-full w-full">{children}</div>
+        </div>
+        {overlay && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
+            <div className="@container pointer-events-auto mx-auto w-full max-w-[1200px]">
+              {overlay}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const innerH = frameH > 0 ? Math.max(320, Math.round(frameH / scale)) : 1600;
+  return (
+    <div
+      ref={bodyRef}
+      {...dataAttrs}
+      data-preview-device="desktop"
+      data-desktop-miniature=""
+      data-is-mobile-view={String(device.isMobileView)}
+      className="flex min-h-0 flex-1 flex-col bg-[#ECE8E1]"
+    >
+      <div className="flex shrink-0 items-center justify-center px-2 pt-2.5 pb-2">
+        <span
+          data-desktop-miniature-pill
+          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 text-[11px] font-black whitespace-nowrap text-[#141517] shadow-sm"
+        >
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
+          {t('preview.desktopMiniature')}
+        </span>
+      </div>
+      <div
+        ref={frameRef}
+        className="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-2xl border border-black/20 bg-white shadow-[0_18px_40px_-18px_rgba(20,21,23,0.45)]"
+        data-desktop-miniature-frame
+        data-miniature-scale={scale.toFixed(4)}
+      >
+        {/* dir=ltr wrapper: the 1280px canvas overflows the scaled box;
+            LTR aligns it left (same trap as the phone frame). Content
+            direction is restored on the canvas itself. */}
+        <div dir="ltr" className="relative" style={{ width: 1280 * scale, height: frameH || undefined }}>
+          <div
+            style={{
+              width: 1280,
+              height: innerH,
+              transform: `scale(${scale})`,
+              transformOrigin: 'top left',
+            }}
+          >
+            <div className="flex h-full flex-col" dir={contentDir}>
+              <div
+                className="flex shrink-0 items-center gap-2 border-b border-black/10 bg-[#F4F1EA] px-4 py-2.5"
+                dir="ltr"
+              >
+                <span className="h-3 w-3 rounded-full bg-red-400" />
+                <span className="h-3 w-3 rounded-full bg-amber-400" />
+                <span className="h-3 w-3 rounded-full bg-emerald-400" />
+                <span className="mx-auto truncate rounded-full bg-black/5 px-4 py-1 text-[13px] font-bold text-slate-500">
+                  {browserLabel ?? 'Sketch Order'}
+                </span>
+                <span className="font-mono text-[13px] font-bold text-slate-400">1280px</span>
+              </div>
+              <div className="@container min-h-0 flex-1 overflow-y-auto" data-desktop-preview-scroll="">
+                {children}
+              </div>
+            </div>
+          </div>
+        </div>
+        {overlay && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
+            <div className="pointer-events-auto">{overlay}</div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
@@ -206,7 +422,7 @@ export const PhonePreviewFrame: React.FC<{
 
   if (!framed) {
     return (
-      <div ref={bodyRef} className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={bodyRef} data-preview-device="mobile" data-is-mobile-view="true" data-mobile-native="" className="relative flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
         {overlay && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
@@ -338,7 +554,7 @@ export const StudioLivePreviewShell: React.FC<StudioLivePreviewShellProps> = ({
               playClick();
               onOwnStore();
             }}
-            className="fx-btn flex shrink-0 items-center gap-1.5 rounded-full bg-[#D9722B] px-3.5 py-2 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#C25E1D] active:scale-95"
+            className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#D9722B] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#C25E1D] active:scale-95"
           >
             <span>{t('studio.168')}</span>
             <span aria-hidden="true">←</span>
@@ -346,24 +562,17 @@ export const StudioLivePreviewShell: React.FC<StudioLivePreviewShellProps> = ({
         }
       />
       {mode === 'desktop' ? (
-        <div className="relative flex min-h-0 flex-1 flex-col" data-live-preview-desktop>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {/* Module 1 band: content constrained to 1280, centred, no
-                border. @container so the bottom chrome's container mode
-                hides the mobile bar at this width; hero cap via
-                descendant max-h (440 / lg:480) — see file header. */}
-            <div className="@container mx-auto min-h-full w-full max-w-[1280px] bg-white [&_.store-hero]:max-h-[440px] lg:[&_.store-hero]:max-h-[480px]">
-              {children('desktop')}
-            </div>
-          </div>
-          {chrome && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
-              <div className="@container pointer-events-auto mx-auto w-full max-w-[1280px]">
-                {chrome('desktop')}
-              </div>
-            </div>
-          )}
-        </div>
+        /* M1: wide container = native full-width desktop; phone-width
+           container = scaled 1280 miniature browser frame. Either way
+           isMobileView is false — strictly from previewDevice. */
+        <DesktopPreviewFrame
+          browserLabel={storeName}
+          nativeChrome={false}
+          overlay={chrome?.('desktop')}
+          dataAttrs={{ 'data-live-preview-desktop': '' }}
+        >
+          <div className="min-h-full w-full bg-white">{children('desktop')}</div>
+        </DesktopPreviewFrame>
       ) : (
         <PhonePreviewFrame overlay={chrome?.('mobile')}>{children('mobile')}</PhonePreviewFrame>
       )}

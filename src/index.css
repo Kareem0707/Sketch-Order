@@ -2429,12 +2429,12 @@ html.dark .sketch-nav-ctrl {
 @container (min-width: 64rem) {
   [data-demo-storefront] [data-smart-hero],
   [data-demo-storefront] [data-fx-hero]:has(img) {
-    height: 440px; min-height: 440px; margin-top: 20px; border-radius: 24px;
-    margin-inline: auto; width: calc(100% - 64px); max-width: 1216px;
+    height: 480px; min-height: 480px; margin-top: 20px; border-radius: 24px;
+    margin-inline: auto; width: calc(100% - 64px); max-width: 1200px;
   }
   [data-demo-storefront] [data-demo-categories] {
     margin-top: 40px; margin-bottom: 20px; margin-inline: auto;
-    width: 100%; max-width: 1280px; padding-inline: 32px;
+    width: 100%; max-width: 1200px; padding-inline: 32px;
     justify-content: flex-end;
   }
   [data-demo-storefront] [data-demo-categories]::before {
@@ -2442,7 +2442,7 @@ html.dark .sketch-nav-ctrl {
     color: #8A8378; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap;
   }
   [data-demo-storefront] [data-demo-products] {
-    margin-inline: auto; width: 100%; max-width: 1280px; padding-inline: 32px;
+    margin-inline: auto; width: 100%; max-width: 1200px; padding-inline: 32px;
   }
   /* Equal card heights: grid rows stretch, cards fill, price/CTA pinned. */
   [data-demo-storefront] [data-demo-products] .grid { align-items: stretch; }
@@ -2450,7 +2450,7 @@ html.dark .sketch-nav-ctrl {
   [data-demo-storefront] [data-demo-products] .grid > * > :last-child { margin-top: auto; }
 }
 @container (min-width: 80rem) {
-  [data-demo-storefront] [data-smart-hero], [data-demo-storefront] [data-fx-hero]:has(img) { height: 470px; min-height: 470px; }
+  [data-demo-storefront] [data-smart-hero], [data-demo-storefront] [data-fx-hero]:has(img) { height: 540px; min-height: 540px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .reveal-instant, [data-demo-storefront] [data-smart-hero],
@@ -2712,3 +2712,127 @@ html.dark .sketch-nav-ctrl {
 .sv-paradigm-minimal-zen-commerce .store-hero { padding-block: 2rem; }
 .sv-paradigm-luxury-runway-lookbook .store-hero { letter-spacing: 0.04em; }
 /* ===== END WORKER H BLOCK ===== */
+
+/* ==========================================================================
+   14-POINT ROOT STABILIZATION (2026-12-13)
+   FIX2 strict gating: every hardcoded animation in the storefront is
+   owned by exactly one toggle. Negation rules below strip the built-in
+   Tailwind/CSS motion when its toggle is OFF; إيقاف الكل (data-fx-off,
+   stamped by motionRootAttrs) is 100% static.
+   ========================================================================== */
+/* إيقاف الكل = 100% static, no exceptions inside the storefront root. */
+[data-fx-root][data-fx-off] *,
+[data-fx-root][data-fx-off] *::before,
+[data-fx-root][data-fx-off] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+[data-fx-root][data-fx-off] *:hover,
+[data-fx-root][data-fx-off] *:active {
+  scale: none !important;
+  translate: none !important;
+}
+/* hover zoom -> image-hover-zoom only */
+[data-fx-root]:not([data-fx~='image-hover-zoom']) [data-fx-card]:hover img,
+[data-fx-root]:not([data-fx~='image-hover-zoom']) .group:hover img {
+  scale: none !important;
+  transform: none !important;
+}
+/* card lift -> card-elevation-lift only, and on the INNER visual (FIX4) */
+[data-fx-root]:not([data-fx~='card-elevation-lift']) [data-fx-card]:hover,
+[data-fx-root]:not([data-fx~='card-elevation-lift']) [data-fx-card-inner]:hover {
+  translate: none !important;
+}
+[data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card]:hover { translate: none; }
+@media (hover: hover) {
+  [data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card]:hover [data-fx-card-inner] {
+    translate: 0 -6px;
+    box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.28);
+  }
+}
+[data-fx-card-inner] { transition: translate 0.35s cubic-bezier(0.22,1,0.36,1), box-shadow 0.35s cubic-bezier(0.22,1,0.36,1), transform 0.25s cubic-bezier(0.22,1,0.36,1); will-change: auto; }
+/* button press -> button-tactile-press only */
+[data-fx-root]:not([data-fx~='button-tactile-press']) button:active,
+[data-fx-root]:not([data-fx~='button-tactile-press']) a:active {
+  scale: none !important;
+  transform: none !important;
+}
+/* marquee -> infinite-smooth-marquee only; otherwise a static centred bar */
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .eo-marquee-track,
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .header-ticker-track,
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .fx-marquee-track {
+  animation: none !important;
+  transform: none !important;
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .eo-marquee-track > span[aria-hidden='true'],
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .header-ticker-track > span[aria-hidden='true'] {
+  display: none;
+}
+/* floating badge -> floating-hero-badge only */
+[data-fx-root]:not([data-fx~='floating-hero-badge']) [data-fx-float] { animation: none !important; }
+/* glass navbar -> sticky-glass-navbar only (solid bar otherwise) */
+[data-fx-root]:not([data-fx~='sticky-glass-navbar']) [data-header-preset] *,
+[data-fx-root]:not([data-fx~='sticky-glass-navbar']) .store-header {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* aurora -> ambient-mesh-aurora only */
+[data-fx-root]:not([data-fx~='ambient-mesh-aurora']) .fx-aurora { display: none !important; }
+/* FIX1: no permanent will-change / fractional scale on native 390 */
+[data-fx-root] * { will-change: auto; }
+[data-fx-root] [data-fx-card]:hover [data-fx-card-inner] { will-change: transform; }
+
+/* FIX9 hero cascade: headline 0ms, description 90ms, CTA 160ms.
+   Fill-mode both ends at opacity 1 — never stuck at opacity 0.
+   Replays when the engine re-arms on an effect toggle (root key change
+   remounts the cascade via data-fx change + animation restart below). */
+@keyframes hero-cascade-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-fx-root]:not([data-fx-off]) .hero-cascade-0 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 0ms both; }
+[data-fx-root]:not([data-fx-off]) .hero-cascade-90 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 90ms both; }
+[data-fx-root]:not([data-fx-off]) .hero-cascade-160 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 160ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-cascade-0, .hero-cascade-90, .hero-cascade-160 { animation: none !important; opacity: 1 !important; }
+}
+
+/* FIX1 compare price: muted, never dark red on black */
+.compare-price { opacity: 0.65; color: inherit; text-decoration: line-through; }
+
+/* FIX10 carousel */
+.storefront-carousel { scrollbar-width: none; -ms-overflow-style: none; cursor: grab; }
+.storefront-carousel::-webkit-scrollbar { display: none; }
+.storefront-carousel.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.storefront-carousel > * { scroll-snap-align: start; }
+
+/* FIX11 header name protection + transparent/floating hero clearance */
+[data-store-name] { min-width: min(160px, 42vw); }
+.store-hero[data-transparent-header='true'] { padding-top: 76px; }
+@container (min-width: 64rem) {
+  .store-hero[data-transparent-header='true'] { padding-top: 92px; }
+  /* FIX6/7 desktop hero proportions */
+  .store-hero { min-height: 480px; }
+}
+@media (min-width: 1280px) {
+  [data-live-preview-desktop] .store-hero, [data-demo-desktop] .store-hero { min-height: 540px; }
+}
+
+/* FIX3 product details: dedicated scroll container, never a black void */
+[data-product-details] {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+[data-product-details] .reveal,
+[data-product-details] [data-fx-card] { opacity: 1 !important; }
+
+/* FIX2 residual hardcoded animations owned by toggles */
+[data-fx-root]:not([data-fx~='card-3d-tilt-glare']) .effect-tilt:hover { transform: none !important; }
+[data-fx-root]:not([data-fx~='floating-hero-badge']) .discount-pulse { animation: none !important; }
+[data-fx-root]:not([data-fx~='skeleton-shimmer-load']) .worker-d-hero-shimmer { animation: none !important; }

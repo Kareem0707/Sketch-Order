@@ -14,7 +14,7 @@
 // real number.
 // ---------------------------------------------------------------------------
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +33,7 @@ import { playClick } from '../utils/soundEffects';
 import { Hotspots } from './storefront/Hotspots';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './storefront/ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './storefront/productVariants';
+import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../lib/merchantOs';
 import { SizeCalculator } from './storefront/SizeCalculator';
 import { OutfitBuilder } from './storefront/OutfitBuilder';
 import {
@@ -177,6 +178,9 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
     variants.some((v) => v.images.length > 0) ||
     realGallery[0] !== product.imageUrl;
   const soldOut = isSoldOut(product);
+  // M5: tracked stock for the selected variant (null = untracked).
+  const trackedStock = stockOf(product, size, color);
+  const effectiveSoldOut = soldOut || trackedStock === 0;
   const gallerySrc =
     mediaView === 'front'
       ? (hasRealGallery
@@ -218,6 +222,14 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
     window.setTimeout(() => setCopied(false), 2000);
   };
 
+  // FIX3: dedicated details scroll container; scrollTop resets on
+  // product change (parent also remounts by key) — never opens over a
+  // black void mid-scroll, never absolute inside a scrolled parent.
+  const detailsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (detailsRef.current) detailsRef.current.scrollTop = 0;
+    if (fullPage) window.scrollTo({ top: 0 });
+  }, [product.id, fullPage]);
   const pageBg = cardBg ?? (dark ? '#111827' : '#FFFFFF');
   const pageText = dark ? '#FFFFFF' : '#0F172A';
 
@@ -248,10 +260,12 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
 
   return (
     <div
+      ref={detailsRef}
       dir="rtl"
       data-product-page
+      data-product-details=""
       data-mobile-view={isMobileView === undefined ? 'auto' : String(isMobileView)}
-      className={`@container w-full ${fullPage ? 'min-h-screen' : 'min-h-full'}`}
+      className={`@container w-full ${fullPage ? 'min-h-screen' : 'h-full min-h-0 overflow-y-auto overscroll-contain'}`}
       style={{ backgroundColor: dark ? '#090D16' : '#FAFAFA', color: pageText, '--acc': accent } as React.CSSProperties}
     >
       <div className={shellCls}>
@@ -615,11 +629,14 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               </div>
             )}
 
+            {trackedStock !== null && trackedStock > 0 && trackedStock <= LOW_STOCK_THRESHOLD && (
+              <p data-stock-remaining className="text-[11px] font-black text-amber-600">متبقي {trackedStock} فقط — اطلب قبل ما يخلص</p>
+            )}
             <div className="flex items-center gap-2.5 pt-1">
               <div className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border border-slate-300 px-2" style={{ backgroundColor: pageBg }} data-qty-stepper>
                 <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
                 <span className="w-6 text-center text-sm font-black tabular-nums">{qty}</span>
-                <button type="button" onClick={() => setQty((q) => Math.min(9, q + 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
+                <button type="button" onClick={() => setQty((q) => clampQtyToStock(product, Math.min(99, q + 1), size, color))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
               </div>
               <button
                 type="button"
@@ -629,7 +646,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 style={{ backgroundColor: pageBg }}
                 data-add-to-cart
               >
-                {soldOut ? 'نفذت الكمية' : addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
+                {effectiveSoldOut ? 'نفذت الكمية' : addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
               </button>
             </div>
             <button
@@ -640,7 +657,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               style={{ backgroundColor: accent, color: onAccText }}
               data-buy-now
             >
-              {soldOut ? 'نفذت الكمية' : <>{buyLabel} <ArrowLeft className="h-4 w-4" aria-hidden="true" /></>}
+              {effectiveSoldOut ? 'نفذت الكمية' : <>{buyLabel} <ArrowLeft className="h-4 w-4" aria-hidden="true" /></>}
             </button>
             </>
             )}

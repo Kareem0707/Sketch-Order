@@ -1,0 +1,428 @@
+// ---------------------------------------------------------------------------
+// M5 Merchant OS — pure inventory / COGS / customers engine (2026-12-13).
+//
+// No runtime imports (types only) so the math is fixture-testable in
+// plain Node and identical in the portal, the live checkout and the
+// SQL RPCs (supabase/merchant-os-schema.sql mirrors these rules).
+//
+// Stock model (backwards-compatible — live stores never break):
+//   variant stock (variantStock["size|color"], else colour-variant
+//   stock) -> product stockQuantity -> UNTRACKED (null = unlimited,
+//   never blocks a sale). stockStatus 'sold-out' always blocks.
+// Deduction happens in the portal status flow (confirm/ship/deliver),
+// restore on cancel; order.stockApplied guards double-deduct.
+// COGS is frozen onto order items at placement (unitCost snapshot), so
+// later cost edits never rewrite a placed order's profit.
+// ---------------------------------------------------------------------------
+
+import type {
+  CartItem,
+  CustomProduct,
+  MerchantStoreSettings,
+  TenantCustomerOrder,
+} from '../types';
+
+export const LOW_STOCK_THRESHOLD = 5;
+
+export const variantKey = (size?: string, color?: string): string =>
+  `${(size ?? '').trim()}|${(color ?? '').trim()}`;
+
+/** Effective tracked stock for a product/variant, or null = untracked
+ *  (unlimited). Sold-out status reads as 0. */
+export function stockOf(
+  product: CustomProduct,
+  size?: string,
+  color?: string,
+): number | null {
+  if (product.stockStatus === 'sold-out') return 0;
+  const key = variantKey(size, color);
+  const vs = product.variantStock?.[key];
+  if (typeof vs === 'number' && Number.isFinite(vs)) return Math.max(0, Math.floor(vs));
+  if (color) {
+    const cv = product.colorVariants?.find(
+      (v) => v.nameAr === color || v.hex.toLowerCase() === color.toLowerCase(),
+    );
+    if (cv && typeof cv.stock === 'number' && Number.isFinite(cv.stock)) {
+      return Math.max(0, Math.floor(cv.stock));
+    }
+  }
+  if (typeof product.stockQuantity === 'number' && Number.isFinite(product.stockQuantity)) {
+    return Math.max(0, Math.floor(product.stockQuantity));
+  }
+  return null;
+}
+
+/** Clamp a requested quantity to tracked stock (min 1 unless stock 0). */
+export function clampQtyToStock(
+  product: CustomProduct,
+  qty: number,
+  size?: string,
+  color?: string,
+): number {
+  const stock = stockOf(product, size, color);
+  const q = Math.max(1, Math.floor(qty) || 1);
+  return stock === null ? q : Math.min(q, Math.max(stock, 0));
+}
+
+export interface StockIssue {
+  productId: string;
+  name: string;
+  requested: number;
+  available: number;
+  level: 'out' | 'low';
+  messageAr: string;
+}
+
+/** Pre-checkout validation against the CURRENT catalog. Aggregates the
+ *  same product+variant across lines. 'out' blocks checkout; 'low'
+ *  (requested fits but leaves ≤ threshold, or partial) warns. */
+export function validateCartStock(
+  items: Array<Pick<CartItem, 'id' | 'name' | 'quantity' | 'selectedSize' | 'selectedColor'>>,
+  products: CustomProduct[],
+): StockIssue[] {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const wanted = new Map<string, { item: (typeof items)[number]; qty: number }>();
+  for (const item of items) {
+    const k = `${item.id}::${variantKey(item.selectedSize, item.selectedColor)}`;
+    const prev = wanted.get(k);
+    wanted.set(k, { item, qty: (prev?.qty ?? 0) + item.quantity });
+  }
+  const issues: StockIssue[] = [];
+  for (const { item, qty } of wanted.values()) {
+    const product = byId.get(item.id);
+    if (!product) continue; // product removed since carting: not a stock issue
+    const stock = stockOf(product, item.selectedSize, item.selectedColor);
+    if (stock === null) continue;
+    if (stock <= 0) {
+      issues.push({
+        productId: item.id, name: product.name, requested: qty, available: 0,
+        level: 'out', messageAr: `«${product.name}» نفذت الكمية`,
+      });
+    } else if (qty > stock) {
+      issues.push({
+        productId: item.id, name: product.name, requested: qty, available: stock,
+        level: 'out', messageAr: `«${product.name}» متبقي ${stock} فقط — قلّل الكمية`,
+      });
+    } else if (stock <= LOW_STOCK_THRESHOLD) {
+      issues.push({
+        productId: item.id, name: product.name, requested: qty, available: stock,
+        level: 'low', messageAr: `«${product.name}» متبقي ${stock} فقط`,
+      });
+    }
+  }
+  return issues;
+}
+
+export const blockingStockIssues = (issues: StockIssue[]): StockIssue[] =>
+  issues.filter((i) => i.level === 'out');
+
+/** Freeze COGS/net-profit onto order items from the catalog costPrice.
+ *  Items without a known cost get no freeze (profit unknown, never
+ *  invented). Returns new items + totals (null totals when no item
+ *  has a cost). */
+export function freezeOrderCogs(
+  items: CartItem[],
+  products: CustomProduct[],
+): { items: CartItem[]; cogsTotal: number | null; netProfit: number | null } {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  let cogsTotal = 0;
+  let netProfit = 0;
+  let any = false;
+  const frozen = items.map((item) => {
+    const unitCost = item.unitCost ?? byId.get(item.id)?.costPrice ?? item.costPrice;
+    if (typeof unitCost !== 'number' || !Number.isFinite(unitCost) || unitCost < 0) {
+      return item;
+    }
+    any = true;
+    const cogs = Math.round(unitCost * item.quantity);
+    const profit = Math.round(item.price * item.quantity) - cogs;
+    cogsTotal += cogs;
+    netProfit += profit;
+    return { ...item, unitCost, cogs, netProfit: profit };
+  });
+  return { items: frozen, cogsTotal: any ? cogsTotal : null, netProfit: any ? netProfit : null };
+}
+
+export interface InventoryLogEntry {
+  id: string;
+  at: string;
+  productId: string;
+  productName: string;
+  variantKey?: string;
+  /** Signed change: negative = deducted, positive = restored/added. */
+  delta: number;
+  /** Stock after the change (tracked level that changed). */
+  balanceAfter: number | null;
+  reason: 'order_deduct' | 'order_restore' | 'manual_adjust';
+  orderId?: string;
+}
+
+const parseSoldCount = (raw: string | undefined): number => {
+  const n = parseInt(String(raw ?? '').replace(/[^\d]/g, ''), 10);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Apply an order to the catalog: 'deduct' (confirm/ship/deliver) or
+ *  'restore' (cancel). Pure — returns new products + log entries.
+ *  Untracked products only get soldCount movement. Stock never goes
+ *  below 0; soldCount never below 0. stockStatus flips to 'sold-out'
+ *  at 0 tracked stock and back to 'in-stock' on restore above 0
+ *  (only when it was the quantity that sold it out). */
+export function applyOrderToProducts(
+  products: CustomProduct[],
+  order: Pick<TenantCustomerOrder, 'id' | 'items'>,
+  direction: 'deduct' | 'restore',
+  now: string = new Date().toISOString(),
+): { products: CustomProduct[]; logs: InventoryLogEntry[] } {
+  const sign = direction === 'deduct' ? -1 : 1;
+  const logs: InventoryLogEntry[] = [];
+  const byId = new Map(products.map((p) => [p.id, { ...p }]));
+
+  for (const item of order.items) {
+    const product = byId.get(item.id);
+    if (!product) continue;
+    const qty = Math.max(0, Math.floor(item.quantity) || 0);
+    if (qty === 0) continue;
+
+    // sold_count moves with the order in both directions.
+    const sold = Math.max(0, parseSoldCount(product.soldCount) + (direction === 'deduct' ? qty : -qty));
+    product.soldCount = sold > 0 ? String(sold) : undefined;
+
+    const key = variantKey(item.selectedSize, item.selectedColor);
+    const hasVariant =
+      typeof product.variantStock?.[key] === 'number' ||
+      (item.selectedColor
+        ? product.colorVariants?.some(
+            (v) =>
+              (v.nameAr === item.selectedColor ||
+                v.hex.toLowerCase() === item.selectedColor!.toLowerCase()) &&
+              typeof v.stock === 'number',
+          )
+        : false);
+
+    if (hasVariant && typeof product.variantStock?.[key] === 'number') {
+      const before = product.variantStock[key];
+      const after = Math.max(0, before + sign * qty);
+      product.variantStock = { ...product.variantStock, [key]: after };
+      logs.push({
+        id: `log-${order.id}-${item.id}-${key}-${direction}`,
+        at: now, productId: item.id, productName: product.name, variantKey: key,
+        delta: after - before, balanceAfter: after,
+        reason: direction === 'deduct' ? 'order_deduct' : 'order_restore',
+        orderId: order.id,
+      });
+    } else if (hasVariant && product.colorVariants) {
+      product.colorVariants = product.colorVariants.map((v) => {
+        const match =
+          v.nameAr === item.selectedColor ||
+          v.hex.toLowerCase() === (item.selectedColor ?? '').toLowerCase();
+        if (!match || typeof v.stock !== 'number') return v;
+        const after = Math.max(0, v.stock + sign * qty);
+        logs.push({
+          id: `log-${order.id}-${item.id}-${key}-${direction}`,
+          at: now, productId: item.id, productName: product.name, variantKey: key,
+          delta: after - v.stock, balanceAfter: after,
+          reason: direction === 'deduct' ? 'order_deduct' : 'order_restore',
+          orderId: order.id,
+        });
+        return { ...v, stock: after };
+      });
+    } else if (typeof product.stockQuantity === 'number') {
+      const before = product.stockQuantity;
+      const after = Math.max(0, before + sign * qty);
+      product.stockQuantity = after;
+      if (after === 0 && direction === 'deduct') product.stockStatus = 'sold-out';
+      if (after > 0 && direction === 'restore' && product.stockStatus === 'sold-out') {
+        product.stockStatus = after <= LOW_STOCK_THRESHOLD ? 'low-stock' : 'in-stock';
+      } else if (direction === 'deduct' && after > 0 && after <= LOW_STOCK_THRESHOLD) {
+        product.stockStatus = 'low-stock';
+      }
+      logs.push({
+        id: `log-${order.id}-${item.id}-${direction}`,
+        at: now, productId: item.id, productName: product.name,
+        delta: after - before, balanceAfter: after,
+        reason: direction === 'deduct' ? 'order_deduct' : 'order_restore',
+        orderId: order.id,
+      });
+    }
+    byId.set(item.id, product);
+  }
+
+  return { products: products.map((p) => byId.get(p.id) ?? p), logs };
+}
+
+export type InventoryHealth = 'out' | 'low' | 'ok' | 'untracked';
+
+export function inventoryHealth(product: CustomProduct): {
+  health: InventoryHealth;
+  stock: number | null;
+  labelAr: string;
+} {
+  const stock = stockOf(product);
+  if (stock === null) return { health: 'untracked', stock, labelAr: 'غير متتبّع' };
+  if (stock <= 0) return { health: 'out', stock, labelAr: 'نفذت الكمية' };
+  if (stock <= LOW_STOCK_THRESHOLD) return { health: 'low', stock, labelAr: `متبقي ${stock}` };
+  return { health: 'ok', stock, labelAr: `متاح ${stock}` };
+}
+
+// ---- Customers (derived from real orders only) -----------------------------
+
+export interface MerchantCustomer {
+  phone: string;
+  name: string;
+  governorate: string;
+  ordersCount: number;
+  totalSpent: number;
+  lastOrderAt: string;
+}
+
+export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCustomer[] {
+  const byPhone = new Map<string, MerchantCustomer>();
+  for (const o of orders) {
+    if (o.status === 'cancelled') continue;
+    const phone = (o.customerPhone || '').trim();
+    if (!phone) continue;
+    const prev = byPhone.get(phone);
+    byPhone.set(phone, {
+      phone,
+      name: o.customerName || prev?.name || '',
+      governorate: o.customerGovernorate || prev?.governorate || '',
+      ordersCount: (prev?.ordersCount ?? 0) + 1,
+      totalSpent: (prev?.totalSpent ?? 0) + o.totalAmount,
+      lastOrderAt: prev && prev.lastOrderAt > o.createdAt ? prev.lastOrderAt : o.createdAt,
+    });
+  }
+  return [...byPhone.values()].sort((a, b) => b.totalSpent - a.totalSpent);
+}
+
+/** Orders per hour of day (0–23), cancelled excluded. createdAt may be
+ *  an ISO string or the legacy ar-EG locale string — unparseable rows
+ *  are skipped, never guessed. */
+export function peakHours(orders: TenantCustomerOrder[]): Array<{ hour: number; orders: number }> {
+  const counts = new Array<number>(24).fill(0);
+  for (const o of orders) {
+    if (o.status === 'cancelled') continue;
+    const d = new Date(o.createdAt);
+    if (Number.isNaN(d.getTime())) continue;
+    counts[d.getHours()] += 1;
+  }
+  return counts.map((n, hour) => ({ hour, orders: n }));
+}
+
+// ---- Merchant settings resolution (checkout) -------------------------------
+
+export const LEGACY_SHIPPING_FEE = 50;
+
+export function shippingFeeFor(
+  settings: MerchantStoreSettings | undefined,
+  governorate: string,
+  subtotal: number,
+  freeThreshold?: number,
+): number {
+  if (subtotal <= 0) return 0;
+  const threshold = settings?.freeShippingThreshold ?? freeThreshold;
+  if (threshold && threshold > 0 && subtotal >= threshold) return 0;
+  const per = settings?.shippingFees?.[governorate];
+  if (typeof per === 'number' && Number.isFinite(per) && per >= 0) return per;
+  const def = settings?.shippingFeeDefault;
+  if (typeof def === 'number' && Number.isFinite(def) && def >= 0) return def;
+  return LEGACY_SHIPPING_FEE;
+}
+
+export type MerchantPaymentMethod = 'cash_on_delivery' | 'instapay' | 'vodafone_cash';
+
+/** Enabled payment methods from merchant settings. Absent settings =
+ *  all three (today). Never returns empty: if the merchant disabled
+ *  everything, COD stays so checkout can never dead-end. */
+export function enabledPaymentMethods(
+  settings: MerchantStoreSettings | undefined,
+): MerchantPaymentMethod[] {
+  const p = settings?.payments;
+  if (!p) return ['cash_on_delivery', 'instapay', 'vodafone_cash'];
+  const out: MerchantPaymentMethod[] = [];
+  if (p.cod) out.push('cash_on_delivery');
+  if (p.instapay) out.push('instapay');
+  if (p.vodafoneCash) out.push('vodafone_cash');
+  return out.length > 0 ? out : ['cash_on_delivery'];
+}
+
+/** Promo discount (EGP) for a code, 0 when invalid/inactive/below min. */
+export function promoDiscountFor(
+  settings: MerchantStoreSettings | undefined,
+  code: string,
+  subtotal: number,
+): { discount: number; code: string } | null {
+  const wanted = code.trim().toUpperCase();
+  if (!wanted) return null;
+  const promo = settings?.promoCodes?.find(
+    (c) => c.active && c.code.trim().toUpperCase() === wanted,
+  );
+  if (!promo || promo.discountPct <= 0) return null;
+  if (promo.minSubtotal && subtotal < promo.minSubtotal) return null;
+  return {
+    discount: Math.round((subtotal * Math.min(promo.discountPct, 90)) / 100),
+    code: promo.code.trim().toUpperCase(),
+  };
+}
+
+// ---- WhatsApp templates + invoice + export ---------------------------------
+
+export type WhatsAppTemplateKind = 'confirmed' | 'shipped' | 'delivered' | 'reminder';
+
+export function whatsappTemplateAr(
+  kind: WhatsAppTemplateKind,
+  order: TenantCustomerOrder,
+  storeName: string,
+): string {
+  const total = order.totalAmount.toLocaleString('ar-EG');
+  switch (kind) {
+    case 'confirmed':
+      return `أهلاً ${order.customerName} 👋 تم تأكيد طلبك #${order.id} من ${storeName} بمبلغ ${total} ج.م، وجاري تجهيزه للشحن إلى ${order.customerGovernorate}. شكراً لثقتك!`;
+    case 'shipped':
+      return `أهلاً ${order.customerName} 🚚 طلبك #${order.id} من ${storeName} خرج للشحن وهيوصلك قريب. المبلغ المستحق عند الاستلام: ${total} ج.م.`;
+    case 'delivered':
+      return `أهلاً ${order.customerName} ✅ تم تسليم طلبك #${order.id} من ${storeName}. نتمنى يعجبك، ولو احتجت أي حاجة إحنا موجودين!`;
+    case 'reminder':
+      return `أهلاً ${order.customerName}، بنفكّرك بطلبك #${order.id} من ${storeName} بمبلغ ${total} ج.م. لو حابب تأكّد الطلب رد علينا هنا 🙏`;
+  }
+}
+
+export const whatsappLinkFor = (phone: string, text: string): string => {
+  const digits = phone.replace(/[^\d]/g, '').replace(/^0/, '');
+  return `https://wa.me/20${digits}?text=${encodeURIComponent(text)}`;
+};
+
+const esc = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Standalone printable invoice HTML (opened in a print window). */
+export function invoiceHtml(order: TenantCustomerOrder, storeName: string): string {
+  const rows = order.items
+    .map(
+      (i) =>
+        `<tr><td>${esc(i.name)}${i.selectedSize ? ` (${esc(i.selectedSize)})` : ''}${i.selectedColor ? ` — ${esc(i.selectedColor)}` : ''}</td><td>${i.quantity}</td><td>${i.price.toLocaleString('ar-EG')}</td><td>${(i.price * i.quantity).toLocaleString('ar-EG')}</td></tr>`,
+    )
+    .join('');
+  const pay =
+    order.paymentMethod === 'cash_on_delivery'
+      ? 'الدفع عند الاستلام'
+      : order.paymentMethod === 'instapay'
+        ? 'إنستاباي'
+        : 'فودافون كاش';
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(order.createdAt)}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${order.shippingFee.toLocaleString('ar-EG')} ج.م</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${order.discountAmount.toLocaleString('ar-EG')} ج.م</p>` : ''}<p class="total">الإجمالي: ${order.totalAmount.toLocaleString('ar-EG')} ج.م (${pay})</p><script>window.print()</script></body></html>`;
+}
+
+/** Orders CSV (UTF-8 BOM so Excel reads Arabic). */
+export function ordersToCsv(orders: TenantCustomerOrder[]): string {
+  const head = 'رقم الطلب,التاريخ,العميل,الهاتف,المحافظة,العنوان,المنتجات,الإجمالي,الدفع,الحالة';
+  const cell = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = orders.map((o) =>
+    [
+      o.id, o.createdAt, o.customerName, o.customerPhone, o.customerGovernorate,
+      o.customerAddress,
+      o.items.map((i) => `${i.name} ×${i.quantity}`).join(' + '),
+      o.totalAmount, o.paymentMethod, o.status,
+    ].map(cell).join(','),
+  );
+  return `﻿${head}\n${lines.join('\n')}`;
+}

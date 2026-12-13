@@ -22,6 +22,7 @@ interface SketchButtonBaseProps {
   'aria-label'?: string;
   'aria-pressed'?: boolean;
   'aria-expanded'?: boolean;
+  'data-pricing-cta'?: string;
 }
 
 interface SketchButtonAsButton extends SketchButtonBaseProps {
@@ -93,6 +94,7 @@ export const SketchButton: React.FC<SketchButtonProps> = (props) => {
         aria-label={props['aria-label']}
         aria-pressed={props['aria-pressed']}
         aria-expanded={props['aria-expanded']}
+        data-pricing-cta={props['data-pricing-cta']}
         aria-disabled={disabled || undefined}
         className={classes}
         style={style}
@@ -111,6 +113,7 @@ export const SketchButton: React.FC<SketchButtonProps> = (props) => {
       aria-label={props['aria-label']}
       aria-pressed={props['aria-pressed']}
       aria-expanded={props['aria-expanded']}
+      data-pricing-cta={props['data-pricing-cta']}
       className={classes}
       style={style}
     >

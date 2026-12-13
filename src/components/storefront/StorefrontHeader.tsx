@@ -210,7 +210,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       )}
       <span className="min-w-0">
         <span
-          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'max-w-[165px] text-[15px]' : 'max-w-[220px] text-xl'}`}
+          data-store-name=""
+          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-[160px] max-w-[200px] text-[15px]' : 'max-w-[220px] text-xl'}`}
           style={{ color: barText }}
         >
           {storeName}
@@ -303,12 +304,12 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       }}
       aria-label={t('studio.027')}
       className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full font-black ${
-        size === 'mobile' ? 'h-9 px-3 text-[12px]' : 'h-10 px-4 text-[13px]'
+        size === 'mobile' ? 'h-[34px] px-2.5 text-[12px]' : 'h-10 px-4 text-[13px]'
       }`}
       style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 4px 14px rgba(0,0,0,0.18)' }}
     >
       <ShoppingBag className={size === 'mobile' ? 'h-4 w-4' : 'h-5 w-5'} />
-      <span>{t('studio.027')}</span>
+      {size === 'desktop' && <span>{t('studio.027')}</span>}
       <span data-fx-badge className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
         <NumberFlow value={cartCount} />
       </span>
@@ -472,7 +473,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
 
   const styleMobile = (): React.ReactNode => {
     const row = (inner: React.ReactNode, cls: string, style: React.CSSProperties) => (
-      <div className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 px-3.5 py-0 ${cls}`} style={style}>{inner}</div>
+      <div className={`${mobileShow.replace(/^flex/, 'grid')} ${stickyCls} h-[46px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3.5 py-0 ${cls}`} style={style} data-header-mobile-grid="">{inner}</div>
     );
     const start = (<span className="flex min-w-0 items-center gap-1.5">{menuBtn}{brand('mobile')}</span>);
     const end = (<span className="flex shrink-0 items-center gap-1.5">{searchTrigger('mobile')}{cartPill('mobile')}</span>);
@@ -648,7 +649,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       {/* Mobile: 46px bar, py-0 px-3.5 — menu trigger + brand | search + cart pill. */}
       {!isStyle && (
       <div
-        className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 border-b px-3.5 py-0`}
+        data-header-mobile-grid=""
+        className={`${mobileShow.replace(/^flex/, 'grid')} ${stickyCls} h-[46px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-3.5 py-0`}
         style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
       >
         {preset === 'editorial-centered' ? (
@@ -673,21 +675,19 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </>
         ) : (
           <>
-            <span className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  buzz();
-                  onMenu?.();
-                }}
-                aria-label={t('storeLayout.menu')}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                style={{ color: barText }}
-              >
-                <Menu className="h-5 w-5" strokeWidth={2} />
-              </button>
-              {brand('mobile')}
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                buzz();
+                onMenu?.();
+              }}
+              aria-label={t('storeLayout.menu')}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              style={{ color: barText }}
+            >
+              <Menu className="h-5 w-5" strokeWidth={2} />
+            </button>
+            <span className="flex min-w-0 items-center">{brand('mobile')}</span>
             <span className="flex shrink-0 items-center gap-1.5">
               {searchTrigger('mobile')}
               {cartPill('mobile')}
@@ -717,7 +717,7 @@ export const StorefrontCategoryStrip: React.FC<{
   textColor: string;
   bgPage: string;
 }> = ({ categories, activeCategory, onCategory, accent, onAccent, cardBg, textColor, bgPage }) => (
-  <div className="relative mx-auto w-full max-w-[1280px] px-3.5 py-2.5 lg:px-8 lg:mt-10 lg:mb-5">
+  <div className="relative mx-auto w-full max-w-[1200px] px-3.5 py-2.5 lg:px-8 lg:mt-10 lg:mb-5">
     <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
       {categories.map((c) => {
         const active = activeCategory === c;

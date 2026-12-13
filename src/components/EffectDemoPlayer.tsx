@@ -374,7 +374,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
     const s = seg(p, 0.05, 0.9);
     return (
       <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute inset-x-0 top-0 z-10 h-[3px] bg-white/10">
+        <div className="absolute inset-x-0 top-0 z-10 h-[3px] bg-white/25">
           <div className="h-full bg-[#D9722B]" style={{ width: `${s * 100}%`, boxShadow: '0 0 10px rgba(217,114,43,0.8)' }} />
         </div>
         <div className="space-y-2.5 p-4 pt-6" style={{ transform: `translateY(${-s * 120}px)` }}>
@@ -480,7 +480,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           }}
         >
           <div className="absolute left-[16%] top-[22%] h-16 w-16 rounded-full bg-[#D9722B]/35 blur-md" />
-          <div className="absolute bottom-[18%] right-[14%] h-20 w-20 rounded-full bg-white/15 blur-lg" />
+          <div className="absolute bottom-[18%] right-[14%] h-20 w-20 rounded-full bg-white/30 blur-lg" />
         </div>
         <div
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center"
@@ -726,17 +726,43 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
     );
   },
 
-  // 25 ambient-mesh-aurora: drifting mesh blobs behind cards.
+  // 25 ambient-mesh-aurora (FIX5 vivid): 3 saturated orbs
+  // #F97316 / #F59E0B / #8B5CF6->#38BDF8, blur 22, opacity 0.72,
+  // figure-8 drift behind a dark glass hero card — unmissable at
+  // reel size (the old /50 blur-3xl blobs washed out to grey).
   'ambient-mesh-aurora': (p) => {
-    const dx = Math.sin(p * Math.PI * 2) * 26;
-    const dy = Math.cos(p * Math.PI * 2) * 16;
+    const t = p * Math.PI * 2;
+    const fx = Math.sin(t) * 34;
+    const fy = Math.sin(t * 2) * 14; // figure-8 (lemniscate) path
+    const orbs = [
+      { bg: '#F97316', left: '2%', top: '-12%', x: fx, y: fy },
+      { bg: '#F59E0B', left: '58%', top: '6%', x: -fx * 0.8, y: -fy },
+      { bg: 'linear-gradient(135deg,#8B5CF6,#38BDF8)', left: '30%', top: '52%', x: fx * 0.6, y: fy * 1.2 },
+    ];
     return (
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute h-36 w-36 rounded-full bg-[#D9722B]/50 blur-3xl" style={{ left: `${8 + dx * 0.4}%`, top: `${-8 + dy * 0.4}%` }} />
-        <div className="absolute h-36 w-36 rounded-full bg-violet-500/45 blur-3xl" style={{ right: `${4 - dx * 0.3}%`, top: `${30 - dy * 0.3}%` }} />
-        <div className="absolute h-32 w-32 rounded-full bg-teal-400/40 blur-3xl" style={{ left: `${34 - dx * 0.35}%`, bottom: '-14%' }} />
-        <div className="relative grid grid-cols-3 gap-2 p-4 pt-8" dir="rtl">
-          {[0, 1, 2].map((i) => <MiniCard key={i} tone={TONES[i]} imgH={42} />)}
+      <div className="absolute inset-0 overflow-hidden bg-[#0B0B10]" data-aurora-reel="">
+        {orbs.map((o, i) => (
+          <div
+            key={i}
+            className="absolute h-40 w-40 rounded-full"
+            style={{
+              left: o.left,
+              top: o.top,
+              background: o.bg,
+              opacity: 0.72,
+              filter: 'blur(22px)',
+              transform: `translate(${o.x}px, ${o.y}px)`,
+            }}
+          />
+        ))}
+        <div className="relative flex h-full items-center justify-center p-5" dir="rtl">
+          <div className="w-full max-w-[240px] rounded-3xl border border-white/25 bg-black/45 p-4 text-center shadow-2xl backdrop-blur-md">
+            <p className="text-[15px] font-black text-white">واجهة متجرك</p>
+            <p className="mt-1 text-[11px] font-bold text-white/85">هالة ضوئية حيّة خلف المحتوى</p>
+            <div className="mx-auto mt-3 w-fit rounded-full bg-[#F97316] px-4 py-1.5 text-[11px] font-black text-white shadow-[0_0_24px_rgba(249,115,22,0.8)]">
+              تسوّق الآن
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -831,7 +857,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <Check className="h-7 w-7" strokeWidth={2.4} />
         </span>
         <p className="text-sm font-black text-white" style={{ opacity: check }}>تم استلام طلبك بنجاح</p>
-        <p className="text-[10px] font-bold text-white/60" style={{ opacity: check }}>رقم الطلب SK-1042</p>
+        <p className="text-[10px] font-bold text-white/85" style={{ opacity: check }}>رقم الطلب SK-1042</p>
         {burst > 0 && burst < 1 && Array.from({ length: 30 }).map((_, i) => {
           const a = (i / 30) * Math.PI * 2;
           const d = burst * (70 + (i % 5) * 16);

@@ -1,11 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
 import { PageScrollBar } from './components/ScrollBar';
 import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
 import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
-import { OwnerAdminPage } from './components/OwnerAdminPage';
+// Admin OS is lazy: the shell + modules + admin-schema SQL text only
+// load when Kareem opens #secret-admin, never for public visitors.
+const OwnerAdminPage = React.lazy(() =>
+  import('./components/OwnerAdminPage').then((m) => ({ default: m.OwnerAdminPage })),
+);
 import { ClientMerchantPortal } from './components/ClientMerchantPortal';
 import { TenantLiveStore } from './components/TenantLiveStore';
 import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
@@ -674,14 +678,22 @@ export const App: React.FC = () => {
   if (viewMode === 'owner_admin') {
     return (
       <>
-        <OwnerAdminPage
-          onBackToHome={handleBackToHome}
-          onLogoutAdmin={handleLogoutAdmin}
-          onOpenStoreLive={(sub) => openTenantLiveStore(sub)}
-          onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
-          isDarkMode={isDarkMode}
-          onToggleDarkMode={toggleDarkMode}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] text-[#141517] font-black text-sm">
+              جارٍ تحميل لوحة التحكم…
+            </div>
+          }
+        >
+          <OwnerAdminPage
+            onBackToHome={handleBackToHome}
+            onLogoutAdmin={handleLogoutAdmin}
+            onOpenStoreLive={(sub) => openTenantLiveStore(sub)}
+            onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
+            isDarkMode={isDarkMode}
+            onToggleDarkMode={toggleDarkMode}
+          />
+        </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
         <PageScrollBar />
       </>

@@ -80,6 +80,7 @@ import {
   TEMPLATE_NICHES_MAP,
   buildFallbackProducts,
   layoutFamilyForPreset,
+  layoutPresetById,
   resolveStoreLayout,
   storeLayoutFor,
   templateDisplayName,
@@ -88,7 +89,6 @@ import { storeNicheForTemplate } from './storeCategories';
 import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
-import { playClick } from '../utils/soundEffects';
 import { headerPresetForAxis, StorefrontHeader } from './storefront/StorefrontHeader';
 import {
   bottomBarStyleForCart,
@@ -96,6 +96,7 @@ import {
   type BottomBarTab,
 } from './storefront/BottomBarSystem';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
+import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { motion, useAnimationControls } from 'motion/react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
@@ -105,6 +106,12 @@ import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow, useVaria
 import { isSoldOut } from './storefront/productVariants';
 import { SmartHeroBanner, type SmartHeroAlign, type SmartHeroScrim } from './storefront/SmartHeroBanner';
 import { FEATURE_FLAGS } from '../config/feature-flags';
+import { TemplateLikeButton } from './TemplateLikeButton';
+import {
+  applyOverrideToMeta,
+  getTemplateOverride,
+  type TemplateOverride,
+} from '../lib/templateOverrides';
 import { MotionEffectsRoot } from './storefront/MotionEffectsEngine';
 import {
   BALANCED_MOTION_EFFECTS,
@@ -209,12 +216,30 @@ export interface TemplateCardTheme {
   categories: string[];
 }
 
-/** Resolve everything a showcase card needs from the template meta alone. */
-export function templateCardTheme(template: StudioTemplateMeta): TemplateCardTheme {
-  const family = layoutFamilyForPreset(storeLayoutFor(template.id));
-  const axes = resolveStoreLayout(null, template.id);
-  const products = DEFAULT_PRODUCTS_MAP[template.id] ?? buildFallbackProducts(template);
-  const rawCats = DEFAULT_CATEGORIES_MAP[template.id] ?? [template.categoryBadge];
+/** Resolve everything a showcase card needs from the template meta alone.
+ *  M6: a published Master Template Editor override (admin_template_
+ *  overrides / local fallback) merges here — the single choke point for
+ *  the card cover, home strip and live preview modal. An explicit
+ *  `override` argument lets the admin editor preview an unpublished
+ *  draft; public callers omit it and read the registry. With no
+ *  override the result is byte-identical to the pre-M6 theme. */
+export function templateCardTheme(
+  templateIn: StudioTemplateMeta,
+  override: TemplateOverride | undefined = getTemplateOverride(templateIn.id),
+): TemplateCardTheme {
+  const cfg = override?.layoutConfig;
+  const template = applyOverrideToMeta(templateIn, override);
+  const presetId = cfg?.layoutPreset ?? storeLayoutFor(template.id);
+  const family = layoutFamilyForPreset(presetId);
+  const axes = cfg?.layoutPreset || cfg?.layoutOverrides
+    ? {
+        ...(layoutPresetById(presetId)?.axes ?? resolveStoreLayout(null, template.id)),
+        ...(cfg?.layoutOverrides ?? {}),
+      }
+    : resolveStoreLayout(null, template.id);
+  const products =
+    cfg?.products ?? DEFAULT_PRODUCTS_MAP[template.id] ?? buildFallbackProducts(template);
+  const rawCats = cfg?.categories ?? DEFAULT_CATEGORIES_MAP[template.id] ?? [template.categoryBadge];
   const categories = rawCats.filter((c) => c !== 'الكل');
   return {
     template,
@@ -254,7 +279,7 @@ const HERO_CTA_BY_ID: Record<string, string> = {
   'burger-house': 'اطلب البرجر', 'protein-mart': 'تسوق المكملات', voltlab: 'تسوق المكملات',
   'flower-delivery': 'تسوق الباقات', 'nabta-plants': 'تسوق النباتات', 'plantly-plants': 'تسوق النباتات',
   kicks: 'تسوق السنيكرز', 'sneaker-soul': 'تسوق السنيكرز', 'stylish-shoes': 'تسوق الأحذية',
-  'naseem-perfume': 'تسوق العطور', athar: 'تسوق العطور', 'coldrose-perfume': 'تسوق العطور',
+  'naseem-perfume': 'اكتشف العطور', athar: 'تسوق العطور', 'coldrose-perfume': 'تسوق العطور',
   sabk: 'تسوق الشنط', 'kiddo-fashion': 'تسوق أزياء الأطفال', 'baby-toys': 'تسوق الألعاب',
   'kids-toys-figma': 'تسوق الألعاب', numo: 'تسوق الألعاب', toystore: 'تسوق الألعاب',
   playzone: 'تسوق الجيمنج', 'playzone-gaming': 'تسوق الجيمنج', cinehome: 'تسوق السينما المنزلية',
@@ -317,7 +342,7 @@ const SAFE_AREA_H = 'h-[8.2cqw]';
  *  they cap at 1200px with a calc width that keeps the gutter at
  *  narrower desktop containers. Below 64rem both are inert — phone
  *  renders are byte-identical. */
-const DESKTOP_BAND = '@[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]';
+const DESKTOP_BAND = '@[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]';
 const DESKTOP_CARD_BAND =
   '@[64rem]:mx-auto @[64rem]:w-[calc(100%-5rem)] @[64rem]:max-w-[1200px]';
 
@@ -505,7 +530,7 @@ const ProductMiniCard: React.FC<{
         className={
           stage
             ? 'h-[18cqw] w-full overflow-hidden object-cover'
-            : `w-full overflow-hidden object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${thumbAspect(theme)}`
+            : `w-full overflow-hidden object-cover ${thumbAspect(theme)}`
         }
         loading="lazy"
       />
@@ -514,7 +539,7 @@ const ProductMiniCard: React.FC<{
           name/price live in the flex text band below the photo. */}
     </div>
     <div className="min-w-0 px-1.5 py-1 @[22rem]:gap-1 @[22rem]:px-2.5 @[22rem]:py-2.5 @[64rem]:px-4 @[64rem]:py-3">
-      <div className="truncate text-[7px] font-bold @[22rem]:text-[12px] @[40rem]:text-[8px] @[64rem]:text-[15px] @[64rem]:font-black @[64rem]:whitespace-normal @[64rem]:line-clamp-2" style={{ color: theme.textColor }}>
+      <div className="line-clamp-1 text-[7px] font-bold @[22rem]:line-clamp-2 @[22rem]:text-[13px] @[22rem]:leading-snug @[40rem]:text-[13px] @[64rem]:text-[15px] @[64rem]:font-black" style={{ color: theme.textColor }}>
         {product.name}
       </div>
       <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
@@ -523,10 +548,10 @@ const ProductMiniCard: React.FC<{
         <span className="opacity-50">({product.reviewsCount ?? 120})</span>
       </span>
       <div className="flex items-center justify-between gap-1">
-        <div className="font-mono text-[7px] font-black tabular-nums @[22rem]:text-[12px] @[40rem]:text-[8px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+        <div className="font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
           {formatPrice(product)}
           {product.originalPrice && product.originalPrice > product.price && (
-            <span className="ms-1.5 hidden text-[13px] font-bold opacity-50 line-through @[64rem]:inline">
+            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
               {product.originalPrice} ج.م
             </span>
           )}
@@ -731,7 +756,7 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   if (!demo) return null;
   return (
     <div
-      className={`flex shrink-0 items-center gap-2 border-b px-3.5 py-2.5 @[64rem]:px-10 ${DESKTOP_BAND}`}
+      className={`flex shrink-0 items-center gap-2 border-b px-3.5 py-2.5 @[64rem]:px-8 ${DESKTOP_BAND}`}
       style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.12) }}
       data-demo-search
     >
@@ -988,11 +1013,16 @@ const InteractiveProductCard: React.FC<{
           demo?.setQuickView(product);
         }
       }}
-      className={`group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border @[22rem]:rounded-[14px] ${extraClassName ?? ''}`}
-      style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+      className={`group min-w-0 cursor-pointer ${extraClassName ?? ''}`}
       data-demo-product={product.id}
+      data-fx-card=""
       aria-label={product.name}
     >
+     <div
+      data-fx-card-inner=""
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border @[22rem]:rounded-[14px]"
+      style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+     >
       <div className="relative overflow-hidden">
         <CrossfadeStoreImage
           src={hasVariants ? variantSel.mainImage : product.imageUrl}
@@ -1000,7 +1030,7 @@ const InteractiveProductCard: React.FC<{
           className={
             stage
               ? 'h-[18cqw] w-full overflow-hidden object-cover'
-              : `w-full overflow-hidden object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${thumbAspect(theme)}`
+              : `w-full overflow-hidden object-cover ${thumbAspect(theme)}`
           }
           loading="lazy"
         />
@@ -1032,7 +1062,7 @@ const InteractiveProductCard: React.FC<{
         </button>
       </div>
       <div className="min-w-0 px-1.5 py-1 @[22rem]:gap-1 @[22rem]:px-2.5 @[22rem]:py-2.5 @[64rem]:px-4 @[64rem]:py-3">
-        <div className="truncate text-[7px] font-bold @[22rem]:text-[12px] @[40rem]:text-[8px] @[64rem]:text-[15px] @[64rem]:font-black @[64rem]:whitespace-normal @[64rem]:line-clamp-2" style={{ color: theme.textColor }}>
+        <div className="line-clamp-1 text-[7px] font-bold @[22rem]:line-clamp-2 @[22rem]:text-[13px] @[22rem]:leading-snug @[40rem]:text-[13px] @[64rem]:text-[15px] @[64rem]:font-black" style={{ color: theme.textColor }}>
           {product.name}
         </div>
         {hasVariants && (
@@ -1051,10 +1081,10 @@ const InteractiveProductCard: React.FC<{
           <span className="opacity-50">({product.reviewsCount ?? 120})</span>
         </span>
         <div className="flex items-center justify-between gap-1">
-          <div className="font-mono text-[7px] font-black tabular-nums @[22rem]:text-[12px] @[40rem]:text-[8px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+          <div className="font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
             {formatPrice(product)}
             {product.originalPrice && product.originalPrice > product.price && (
-              <span className="ms-1.5 hidden text-[13px] font-bold opacity-50 line-through @[64rem]:inline">
+              <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
                 {product.originalPrice} ج.م
               </span>
             )}
@@ -1062,6 +1092,7 @@ const InteractiveProductCard: React.FC<{
           <QuickAddButton theme={theme} product={product} />
         </div>
       </div>
+     </div>
     </div>
   );
 };
@@ -1159,7 +1190,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     theme.products.find((p) => demoCategoryMatches(c, p)) ?? theme.products[0];
   const wrap = (children: React.ReactNode) => (
     <div
-      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
       style={{ backgroundColor: theme.bgPage }}
     >
       {children}
@@ -1193,7 +1224,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
       const round = axes.categories === 'circles';
       return (
         <div
-          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
+          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
           style={{ backgroundColor: theme.bgPage }}
         >
           {cats.slice(0, 4).map((c, i) => {
@@ -1239,7 +1270,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     case 'tabs':
       return (
         <div
-          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
+          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
         >
           {cats.map((c) => (
@@ -1268,7 +1299,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
       // state — only the control chrome changes.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
@@ -1309,7 +1340,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     default:
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
@@ -1349,7 +1380,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
   const [animParent] = useAutoAnimate();
   const { axes } = theme;
   const prods = demo?.visibleProducts ?? theme.products;
-  const gap = 'gap-[clamp(6px,3cqw,12px)] @[22rem]:gap-2.5';
+  const gap = 'gap-[clamp(6px,3cqw,12px)] @[22rem]:gap-3';
   const fillGrid = fill ? 'flex-1 auto-rows-fr' : '';
   const fillRows = fill ? 'flex-1' : '';
   if (prods.length === 0) {
@@ -1375,12 +1406,31 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
     );
   }
   switch (axes.products) {
-    case 'grid-3':
-    case 'grid-4':
     case 'carousel': {
-      const four = axes.products === 'grid-4';
+      // FIX10: real rail with arrows/drag — never a grid in disguise.
       return (
-        <div ref={animParent} className={`grid ${four ? 'grid-cols-4' : 'grid-cols-3 @[64rem]:grid-cols-4'} ${gap} @[64rem]:gap-6 ${fillGrid}`}>
+        <StorefrontCarousel accent={theme.accent}>
+          {prods.map((p) => (
+            <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
+          ))}
+        </StorefrontCarousel>
+      );
+    }
+    case 'grid-3':
+    case 'grid-4': {
+      // FIX1 mobile cap: NEVER >=3 cols at native phone width.
+      // Editorial/lookbook = 1 col; everything else 2. Desktop 3/4.
+      // Stage (scaled gallery canvas) keeps its miniature density.
+      const editorial = theme.family === 'editorial' || theme.family === 'lookbook';
+      const cols = stage
+        ? axes.products === 'grid-4'
+          ? 'grid-cols-4'
+          : 'grid-cols-3 @[64rem]:grid-cols-4'
+        : editorial
+          ? 'grid-cols-1 @[64rem]:grid-cols-3'
+          : 'grid-cols-2 @[64rem]:grid-cols-4';
+      return (
+        <div ref={animParent} data-product-grid className={`grid ${cols} ${gap} @[64rem]:gap-6 ${fillGrid}`}>
           {prods.map((p) => (
             <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
           ))}
@@ -1550,7 +1600,7 @@ const InteractiveFeatureCard: React.FC<{
         <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
           {formatPrice(p0)}
           {p0.originalPrice && p0.originalPrice > p0.price && (
-            <span className="ms-1.5 hidden text-[13px] font-bold opacity-50 line-through @[64rem]:inline">
+            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
               {p0.originalPrice} ج.م
             </span>
           )}
@@ -1900,7 +1950,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
     <button
       type="button"
       onClick={() => scrollDemoTo('products')}
-      className="mt-3 hidden h-12 items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
+      className="hero-cascade-160 mt-3 hidden h-12 min-h-[42px] items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
       style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
     >
       {heroCtaLabel(theme)}
@@ -1927,7 +1977,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
   // Module 1 hero cap (full-scale only): h-[440px] at a 1024 container,
   // 480px at 1280 — wins over SmartHeroBanner Mode A aspect/max-h and
   // the old 520/460 desktop min-heights. Cards/stage keep theirs.
-  const deskCap = '@[64rem]:min-h-[440px] @[80rem]:min-h-[480px]';
+  const deskCap = '@[64rem]:min-h-[480px] @[80rem]:min-h-[540px]';
   const tall = stage ? 'min-h-[15cqw]' : `min-h-[clamp(72px,30cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(72px,30cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[520px]'}`;
   const short = stage ? 'min-h-[13cqw]' : `min-h-[clamp(56px,22cqw,320px)] @[22rem]:min-h-[205px] @[40rem]:min-h-[clamp(56px,22cqw,320px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
   const textOnly = stage ? 'min-h-[12cqw]' : `min-h-[clamp(48px,16cqw,140px)] ${full ? deskCap : '@[64rem]:min-h-[460px]'}`;
@@ -1958,7 +2008,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
       textColor={theme.textColor}
       scrim={scrim}
       align={align}
-      className={`${DESKTOP_CARD_BAND} @[64rem]:mt-6 @[64rem]:h-[440px] @[64rem]:min-h-0 @[80rem]:h-[480px]`}
+      className={`${DESKTOP_CARD_BAND} @[64rem]:mt-6 @[64rem]:h-[480px] @[64rem]:min-h-[480px] @[80rem]:h-[540px]`}
       mobileClassName={mobileH}
     >
       {overlayHead}
@@ -2159,7 +2209,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
         <>
         {coverHead}
         <div data-fx-hero
-          className={`flex shrink-0 flex-col items-start justify-center gap-1 px-[clamp(10px,4cqw,16px)] @[64rem]:gap-2 @[64rem]:px-10 @[64rem]:py-6 ${DESKTOP_BAND} ${textOnly}`}
+          className={`flex shrink-0 flex-col items-start justify-center gap-1 px-[clamp(10px,4cqw,16px)] @[64rem]:gap-2 @[64rem]:px-8 @[64rem]:py-6 ${DESKTOP_BAND} ${textOnly}`}
           style={{ backgroundColor: theme.bgPage }}
         >
           <div
@@ -2263,7 +2313,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
   const all = [0, 1, 2, 3].map((i) => theme.categories[i % theme.categories.length]);
   const wrap = (children: React.ReactNode) => (
     <div
-      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+      className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
       style={{ backgroundColor: theme.bgPage }}
     >
       {children}
@@ -2293,7 +2343,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       const round = axes.categories === 'circles';
       return (
         <div
-          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
+          className="grid shrink-0 grid-cols-3 gap-[clamp(6px,3cqw,12px)] px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:grid-cols-4 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-6 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, 4).map((c, i) => {
@@ -2335,7 +2385,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
     case 'tabs':
       return (
         <div
-          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-10 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px]"
+          className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
         >
           {all.slice(0, compact ? 2 : 4).map((c, i) => (
@@ -2358,7 +2408,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       // select chrome on gallery cards either.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
           style={{ backgroundColor: theme.bgPage }}
         >
           {['الكل', ...all].slice(0, compact ? 2 : 5).map((c, i) => (
@@ -2384,7 +2434,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
     case 'vertical':
       return (
         <div
-          className="flex shrink-0 flex-col gap-1 px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+          className="flex shrink-0 flex-col gap-1 px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, 2).map((c, i) => (
@@ -2411,7 +2461,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       // width (≥22rem container), no-scrollbar.
       return (
         <div
-          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1280px] @[64rem]:px-10"
+          className="no-scrollbar flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-x-auto px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:gap-1.5 @[22rem]:px-3 @[22rem]:py-2.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, compact ? 2 : 4).map((c, i) => (
@@ -2473,7 +2523,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
   /** Wide-count extras: hidden on card phones / the desktop stage. */
   const EXTRA = 'hidden @[22rem]:flex';
   // Phase 3 density: grid gap 2.5 + px-3 at full phone width.
-  const gap = 'gap-[clamp(6px,3cqw,12px)] @[22rem]:gap-2.5';
+  const gap = 'gap-[clamp(6px,3cqw,12px)] @[22rem]:gap-3';
   /** Fill mode (modal mobile only): the listing itself takes the grown
    * wrapper height — grid rows share it (`auto-rows-fr`), list rows
    * grow equally (`flex-1` per row), the feature card grows — so the
@@ -2488,8 +2538,19 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
       const four = axes.products === 'grid-4';
       const narrow = four ? 4 : 3;
       const wide = four ? 8 : 6;
+      // FIX1: native-width renders (not the gallery miniature) cap at
+      // 2 cols mobile / 1 editorial; miniature density is untouched.
+      const native = !compact && !stage;
+      const editorial = theme.family === 'editorial' || theme.family === 'lookbook';
+      const cols = !native
+        ? four
+          ? 'grid-cols-4'
+          : 'grid-cols-3 @[64rem]:grid-cols-4'
+        : editorial
+          ? 'grid-cols-1 @[64rem]:grid-cols-3'
+          : 'grid-cols-2 @[64rem]:grid-cols-4';
       return (
-        <div className={`grid ${four ? 'grid-cols-4' : 'grid-cols-3 @[64rem]:grid-cols-4'} ${gap} @[64rem]:gap-6 ${fillGrid}`}>
+        <div data-product-grid className={`grid ${cols} ${gap} @[64rem]:gap-6 ${fillGrid}`}>
           {prods.slice(0, wide).map((p, i) => (
             <ProductMiniCard
               key={p.id}
@@ -2550,7 +2611,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
             <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
               {formatPrice(p0)}
               {p0.originalPrice && p0.originalPrice > p0.price && (
-                <span className="ms-1.5 hidden text-[13px] font-bold opacity-50 line-through @[64rem]:inline">
+                <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
                   {p0.originalPrice} ج.م
                 </span>
               )}
@@ -3146,7 +3207,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       <div
         data-mini-products
         {...(live ? { 'data-demo-products': '' } : {})}
-        className={`flex flex-col gap-[clamp(6px,3cqw,12px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-[clamp(6px,3cqw,12px)] @[22rem]:gap-2.5 @[22rem]:px-3 @[64rem]:px-10 @[64rem]:py-6 ${DESKTOP_BAND} ${scrollable ? 'shrink-0 grow' : ''}`}
+        className={`flex flex-col gap-[clamp(6px,3cqw,12px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-[clamp(6px,3cqw,12px)] @[22rem]:gap-3 @[22rem]:px-3.5 @[64rem]:px-8 @[64rem]:py-6 ${DESKTOP_BAND} ${scrollable ? 'shrink-0 grow' : ''}`}
         style={{ backgroundColor: theme.bgPage }}
       >
         <MiniProducts theme={theme} compact={compact} t={t} stage={stage} fill={fill} interactive={interactive} />
@@ -3277,28 +3338,13 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
           so it never covers the angled collage. stopPropagation keeps it
           from opening the Studio / preview underneath. */}
       {onToggleFavorite && (
-        <span
-          role="button"
-          tabIndex={0}
-          aria-pressed={isFavorite === true}
-          aria-label={t('showcase.004')}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFavorite(template.id);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleFavorite(template.id);
-            }
-          }}
-          className="absolute top-2 left-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F0F0F] bg-white shadow-[-2px_2px_0px_#0F0F0F] transition-transform hover:scale-110 active:scale-95"
-        >
-          <Heart
-            className={`h-4 w-4 ${isFavorite ? 'fill-[#D9722B] text-[#D9722B]' : 'text-[#0F0F0F]'}`}
-          />
-        </span>
+        <TemplateLikeButton
+          slug={template.id}
+          isFavorite={isFavorite === true}
+          onToggleFavorite={onToggleFavorite}
+          variant="overlay"
+          className="absolute top-2 left-3 z-20"
+        />
       )}
       {/* Desktop frame, tilted at a slight angle: browser chrome + the real mini storefront. */}
       <div className="template-collage-desktop relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-xl">
@@ -3989,9 +4035,9 @@ const DESKTOP_CANVAS_W = 1280;
 const DESKTOP_CHROME_H = 22;
 const DESKTOP_PAN_MAX = 680;
 
-export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
+export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template);
+  const theme = templateCardTheme(template, override);
   const stageRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<HTMLDivElement>(null);
   // 360×225 is the typical card stage; the layout effect below measures
@@ -4126,8 +4172,8 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta }> = 
 };
 
 /** Desktop stage = the scaled 1280px desktop preview (see above). */
-export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => (
-  <ScaledDesktopPreview template={template} />
+export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => (
+  <ScaledDesktopPreview template={template} override={override} />
 );
 
 /**
@@ -4159,9 +4205,9 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta }> = 
  * DOM order is home first = RTL start = visual right, higher and in
  * front, matching the spec intent.
  */
-export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta }> = ({ template }) => {
+export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template);
+  const theme = templateCardTheme(template, override);
   // Module 3 palette-tinted radial stage: flagship templates carry a
   // hand-derived mobileStageTintHex (accent washed into bgPage, see
   // studioData); every other template derives the same wash here.
@@ -4256,9 +4302,15 @@ export const TemplateLiveStorefront: React.FC<{
    * mount the engine (143 cards stay effect-free for performance).
    */
   motionEffects?: readonly MotionEffectId[];
-}> = ({ template, compact = false, fill = false, interactive = false, motionEffects }) => {
+  /** M6 admin draft preview: unpublished override to merge instead of
+   *  the published registry entry. Public callers omit it. */
+  override?: TemplateOverride;
+}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override }) => {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template);
+  const theme = templateCardTheme(template, override);
+  const effectiveMotion =
+    motionEffects ?? override?.layoutConfig?.motionEffects ??
+    getTemplateOverride(template.id)?.layoutConfig?.motionEffects;
   const body = (
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} />
   );
@@ -4274,7 +4326,7 @@ export const TemplateLiveStorefront: React.FC<{
   }
   return (
     <MotionEffectsRoot
-      effects={motionEffects ?? BALANCED_MOTION_EFFECTS}
+      effects={effectiveMotion ?? BALANCED_MOTION_EFFECTS}
       accent={theme.accent}
       className="relative flex min-h-full flex-col"
       style={{ backgroundColor: theme.bgPage }}
@@ -4387,6 +4439,11 @@ export interface TemplateMarketplaceCardProps {
   onPreview: (template: StudioTemplateMeta) => void;
   onUseTemplate: (template: StudioTemplateMeta) => void;
   onToggleFavorite: (id: string) => void;
+  /** M6 admin draft preview (unpublished override). Public omits it. */
+  override?: TemplateOverride;
+  /** M2 likes pill. Admin draft preview passes false (its favorite
+   *  toggle is a no-op, so a live counter there would lie). */
+  showLikes?: boolean;
 }
 
 export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = ({
@@ -4398,10 +4455,15 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
   onPreview,
   onUseTemplate,
   onToggleFavorite,
+  override,
+  showLikes = true,
 }) => {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template);
-  const niche = storeNicheForTemplate(TEMPLATE_NICHES_MAP[template.id], template.category, template.id);
+  const theme = templateCardTheme(template, override);
+  const effectiveOverride = override ?? getTemplateOverride(template.id);
+  const niche =
+    effectiveOverride?.layoutConfig?.nicheId ??
+    storeNicheForTemplate(TEMPLATE_NICHES_MAP[template.id], template.category, template.id);
   // Catalog tier is derived from the id (Phase 3: جديد > Pro > مجاني);
   // the isNew prop stays in the interface for the existing call sites
   // but the tier function is the single source of truth.
@@ -4444,9 +4506,9 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
       {/* Locked 16:10 preview stage. */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
         {previewMode === 'desktop' ? (
-          <TemplateDesktopStage template={template} />
+          <TemplateDesktopStage template={template} override={override} />
         ) : (
-          <TemplateMobileStage template={template} />
+          <TemplateMobileStage template={template} override={override} />
         )}
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}
@@ -4491,41 +4553,35 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
             style={{ color: isDarkMode ? '#FFFFFF' : '#111111' }}
             dir="auto"
           >
-            {formatTemplateDisplayTitle(template.name, template.nameEn)}
+            {formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
           </h3>
           <p
             className="min-w-0 text-[11px] leading-snug font-bold line-clamp-2"
             style={{ color: isDarkMode ? '#E4E4E7' : '#3F3F46' }}
           >
-            {t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
+            {effectiveOverride?.customNicheAr ?? t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
           <TierBadge tier={tier} />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              playClick();
-              onToggleFavorite(template.id);
-            }}
-            aria-pressed={isFavorite}
-            aria-label={t('showcase.004')}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-transform hover:scale-110 active:scale-95 ${
-              isDarkMode
-                ? 'border-[#2A2A2A] bg-[#262626]'
-                : 'border-[var(--mk-hairline)] bg-white'
-            }`}
-          >
-            <Heart
-              key={isFavorite ? 'liked' : 'unliked'}
-              className={`h-4 w-4 ${
-                isFavorite
-                  ? 'mk-heart-pop fill-[#9A3412] text-[#9A3412] dark:fill-[#FDBA74] dark:text-[#FDBA74]'
-                  : isDarkMode ? 'text-[#D4D4D8]' : 'text-[#52525B]'
-              }`}
+          {showLikes ? (
+            <TemplateLikeButton
+              slug={template.id}
+              isFavorite={isFavorite}
+              onToggleFavorite={onToggleFavorite}
+              isDarkMode={isDarkMode}
+              variant="card"
             />
-          </button>
+          ) : (
+            <span
+              aria-hidden="true"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                isDarkMode ? 'border-[#2A2A2A] bg-[#262626]' : 'border-[var(--mk-hairline)] bg-white'
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${isDarkMode ? 'text-[#D4D4D8]' : 'text-[#52525B]'}`} />
+            </span>
+          )}
         </div>
       </div>
 

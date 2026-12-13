@@ -98,6 +98,7 @@ import { storeNicheForTemplate } from './storeCategories';
 import { buildCatalogProducts } from './productPools';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 import { pinFlagshipTemplates } from '../utils/interleave-templates';
+import { applyOverrideToMeta, getTemplateOverride } from '../lib/templateOverrides';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
 export type CardStyle = 'standard' | 'minimal' | 'editorial' | 'rounded';
@@ -13018,9 +13019,15 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
   if (customConfig && customConfig.templateId === tmplId) {
     return customConfig;
   }
-  const meta = STUDIO_TEMPLATES_CATALOG.find((t) => t.id === tmplId) || STUDIO_TEMPLATES_CATALOG.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES_CATALOG[0];
-  const prods = DEFAULT_PRODUCTS_MAP[tmplId] || buildFallbackProducts(meta);
-  const cats = DEFAULT_CATEGORIES_MAP[tmplId] || ['الكل'];
+  const baseMeta = STUDIO_TEMPLATES_CATALOG.find((t) => t.id === tmplId) || STUDIO_TEMPLATES_CATALOG.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES_CATALOG[0];
+  // M6: a published Master Template Editor override becomes the Studio
+  // default for new stores (name/tagline/niche/colours/font/scheme/
+  // layout/motion/products/categories/hero). No override = untouched.
+  const override = getTemplateOverride(baseMeta.id);
+  const cfg = override?.layoutConfig;
+  const meta = applyOverrideToMeta(baseMeta, override);
+  const prods = cfg?.products ?? DEFAULT_PRODUCTS_MAP[tmplId] ?? buildFallbackProducts(meta);
+  const cats = cfg?.categories ?? DEFAULT_CATEGORIES_MAP[tmplId] ?? ['الكل'];
   // Countdown templates start with an offer ending 5 days ahead; the
   // merchant can change it in the Studio, and it persists in the draft
   // and travels with the order into the live store.
@@ -13034,14 +13041,18 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // override it afterwards (see applyColorScheme / handleSelectTemplate).
     ...(meta.colorSchemeId ? { colorSchemeId: meta.colorSchemeId } : {}),
     storeName: templateDisplayName(meta.nameEn),
-    tagline: TEMPLATE_TAGLINES_MAP[tmplId] || meta.eo?.heroLine || meta.description,
-    niche: storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),
+    tagline: cfg?.taglineAr || TEMPLATE_TAGLINES_MAP[tmplId] || meta.eo?.heroLine || meta.description,
+    niche: (cfg?.nicheId as CustomStoreConfig['niche'] | undefined) ||
+      storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),
     templateId: meta.id,
-    layoutPreset: storeLayoutFor(tmplId),
+    layoutPreset: cfg?.layoutPreset || storeLayoutFor(tmplId),
+    ...(cfg?.layoutOverrides ? { layoutOverrides: cfg.layoutOverrides } : {}),
+    ...(cfg?.fontFamily ? { fontFamily: cfg.fontFamily } : {}),
+    ...(cfg?.previewImage ? { images: { hero: cfg.previewImage } } : {}),
     // Motion effects (Module 2): new stores start on the balanced set
     // (متوازن, 6 effects); the Studio accordion rewrites this list and it
     // travels draft -> order -> approval -> live store in store_config.
-    motionEffects: [...BALANCED_MOTION_EFFECTS],
+    motionEffects: cfg?.motionEffects ? [...cfg.motionEffects] : [...BALANCED_MOTION_EFFECTS],
     accentColor: meta.accentColor,
     customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `https://sketchorder.vercel.app/#/store/${tmplId}`,
     currency: 'ج.م',

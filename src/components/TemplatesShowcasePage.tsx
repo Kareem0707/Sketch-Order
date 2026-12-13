@@ -71,6 +71,12 @@ import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
 import { HorizontalCategoryScroller } from './HorizontalCategoryScroller';
 import { SketchButton } from './ui/SketchButton';
+import {
+  effectiveOrder,
+  isTemplateVisible,
+  useTemplateOverrides,
+  visibleTemplateCount,
+} from '../lib/templateOverrides';
 
 interface TemplatesShowcasePageProps {
   onBackToHome: () => void;
@@ -120,6 +126,10 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // shared hook, so likes survive reloads and match the hearts on the
   // home grid.
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
+  // M6: published template overrides (hidden / display_order / niche /
+  // copy) merge live; zero overrides = the exact pre-M6 gallery.
+  const templateOverrides = useTemplateOverrides();
+  const publicCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
 
   const changeMode = useCallback((next: PreviewMode) => {
     setPreviewMode(next);
@@ -163,6 +173,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // map -> curated overrides -> meta category -> id heuristics). Only
   // non-empty niches get a pill; each pill shows its template count.
   const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): StoreNicheId =>
+    (templateOverrides.get(tmpl.id)?.layoutConfig?.nicheId as StoreNicheId | undefined) ??
     storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id);
 
   // Per-template search index (built once per language): niche, layout
@@ -171,7 +182,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // instant search is a single substring test per template.
   const searchIndex = useMemo(
     () =>
-      STUDIO_TEMPLATES.map((tmpl) => {
+      STUDIO_TEMPLATES.filter((tmpl) => isTemplateVisible(tmpl.id, templateOverrides)).map((tmpl) => {
         const niche = nicheOf(tmpl);
         // One theme resolution per template: family + dark drive both the
         // search haystack (family label) and the default-order interleave
@@ -195,9 +206,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           .toLowerCase();
         return { tmpl, niche, family, dark: theme.dark, haystack };
       }),
-    // nicheOf is a stable local helper; t changes with the language.
+    // nicheOf reads templateOverrides; t changes with the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
+    [t, templateOverrides],
   );
 
   const nicheCounts = useMemo(() => {
@@ -226,7 +237,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   }, [mostUsedNiches, nicheCounts]);
 
   const categories = [
-    { id: 'all', label: t('categories.all', { count: STUDIO_TEMPLATES.length }) },
+    { id: 'all', label: t('categories.all', { count: publicCount }) },
     ...STORE_CATEGORIES.filter((c) => (nicheCounts.get(c.id) ?? 0) > 0).map((c) => ({
       id: c.id,
       label: `${t(`categories.${c.id}`)} (${nicheCounts.get(c.id) ?? 0})`,
@@ -277,6 +288,25 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     // share an archetype or a stage theme; see
     // src/utils/interleave-templates.ts), Darb strictly last.
     if (selectedCategoryFilter === 'all' && !favoritesOnly && q === '') {
+      // M6: once Kareem publishes any override, الكل respects the
+      // effective display_order (Darb defaults to 143, last) instead
+      // of the diversity interleave.
+      if (templateOverrides.size > 0) {
+        const defaultIndex = new Map(STUDIO_TEMPLATES.map((tmpl, i) => [tmpl.id, i] as const));
+        return [...out]
+          .sort((a, b) => {
+            const diff =
+              effectiveOrder(a.tmpl.id, defaultIndex.get(a.tmpl.id) ?? 0, templateOverrides) -
+              effectiveOrder(b.tmpl.id, defaultIndex.get(b.tmpl.id) ?? 0, templateOverrides);
+            if (diff !== 0) return diff;
+            const aExplicit = templateOverrides.get(a.tmpl.id)?.displayOrder != null ? 0 : 1;
+            const bExplicit = templateOverrides.get(b.tmpl.id)?.displayOrder != null ? 0 : 1;
+            return aExplicit !== bExplicit
+              ? aExplicit - bExplicit
+              : (defaultIndex.get(a.tmpl.id) ?? 0) - (defaultIndex.get(b.tmpl.id) ?? 0);
+          })
+          .map(({ tmpl }) => tmpl);
+      }
       return interleaveWithFlagshipPins(
         out.map(({ tmpl, family, dark }) => ({
           id: tmpl.id,
@@ -301,13 +331,13 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
     }
     return out.map(({ tmpl }) => tmpl);
-  }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery]);
+  }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery, templateOverrides]);
 
   const isFiltered =
     favoritesOnly || selectedCategoryFilter !== 'all' || searchQuery.trim() !== '';
   const counterLabel = isFiltered
-    ? t('gallery.countFiltered', { shown: filteredTemplates.length, total: STUDIO_TEMPLATES.length })
-    : t('gallery.countAll', { count: STUDIO_TEMPLATES.length });
+    ? t('gallery.countFiltered', { shown: filteredTemplates.length, total: publicCount })
+    : t('gallery.countAll', { count: publicCount });
 
   const clearAllFilters = () => {
     playClick();
@@ -370,7 +400,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           isDarkMode ? 'border-[#262626] bg-[#111111]/90' : 'border-[var(--mk-hairline)] bg-[#FAF9F6]/90'
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:h-[68px]">
+        <div className="mx-auto flex h-[52px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:h-[68px]" data-templates-header-row>
           <button
             onClick={() => {
               playClick();
@@ -387,13 +417,13 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="grid shrink-0 grid-cols-3 gap-[3px] rounded-xl border border-[var(--mk-hairline)] bg-[#F97316]/10 p-2"
+              className="hidden shrink-0 grid-cols-3 gap-[3px] rounded-xl border border-[var(--mk-hairline)] bg-[#F97316]/10 p-2 sm:grid"
             >
               {Array.from({ length: 9 }).map((_, i) => (
                 <span key={i} className="h-[5px] w-[5px] rounded-full bg-[#F97316]" />
               ))}
             </span>
-            <h1 className="truncate text-lg font-black tracking-tight sm:text-xl lg:text-[26px]">
+            <h1 className="truncate text-base font-black tracking-tight whitespace-nowrap sm:text-xl lg:text-[26px]">
               {t('gallery.title')}
             </h1>
             <span
@@ -439,9 +469,24 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             }}
             title={isDarkMode ? t('nav.012') : t('nav.013')}
             aria-label={isDarkMode ? t('nav.012') : t('nav.013')}
-            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
+            className={`sketch-btn-sm sketch-btn--secondary hidden h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 md:flex ${isDarkMode ? 'text-slate-200' : ''}`}
           >
             {isDarkMode ? <Sun className="h-4 w-4 text-[#D9722B]" /> : <Moon className="h-4 w-4 text-slate-800" />}
+          </button>
+
+          {/* M3 mobile CTA: single line, h32, sketch-nav-ctrl orange —
+              fits the 52px header row at 393px beside back/title/
+              switcher/search. */}
+          <button
+            type="button"
+            data-templates-mobile-cta
+            onClick={() => {
+              playClick();
+              onBuyTemplate('kaira-fashion');
+            }}
+            className="sketch-nav-ctrl flex h-8 shrink-0 items-center justify-center bg-[#F97316] px-3 text-[11.5px] leading-none font-black whitespace-nowrap text-white md:hidden"
+          >
+            {t('gallery.ownStore')}
           </button>
 
           {/* Direct buy CTA (desktop). */}
@@ -469,7 +514,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             onClick={() => setSearchSheetOpen(false)}
           />
           <div
-            className={`fixed inset-x-0 top-14 z-50 border-b p-3 shadow-lg lg:hidden ${
+            className={`fixed inset-x-0 top-[52px] z-50 border-b p-3 shadow-lg lg:hidden ${
               isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
             }`}
           >
@@ -576,7 +621,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   {t('favorites.002')}
                 </p>
                 <SketchButton variant="accent" size="md" onClick={clearAllFilters} className="mt-5">
-                  {t('categories.all', { count: STUDIO_TEMPLATES.length })}
+                  {t('categories.all', { count: publicCount })}
                 </SketchButton>
               </div>
             ) : (

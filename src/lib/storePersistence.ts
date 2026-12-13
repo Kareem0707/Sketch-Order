@@ -64,6 +64,11 @@ export interface WebsiteOrderRow {
   // supabase/schema.sql; the live DB needs that one line run before the
   // column exists (the insert below retries without it until then).
   store_config?: CustomStoreConfig | null;
+  // Admin OS M8 promo (amount = discounted total). Columns added by
+  // supabase/admin-schema.sql; insert retries without them pre-SQL.
+  promo_code?: string | null;
+  original_amount?: number | null;
+  discount_pct?: number | null;
 }
 
 export interface TenantStoreRow {
@@ -148,6 +153,9 @@ export function websiteOrderRowToClientOrder(
     // (website_orders has no governorate column).
     governorate: row.store_config?.governorate ?? undefined,
     notes: row.notes ?? undefined,
+    promoCode: row.promo_code ?? undefined,
+    originalAmount: row.original_amount ?? undefined,
+    discountPct: row.discount_pct ?? undefined,
     status: row.status as ClientOrderRequest['status'],
     approvedAt: row.approved_at ? toLocaleString(row.approved_at) : undefined,
     customStoreConfig: row.store_config ?? undefined,
@@ -182,6 +190,10 @@ function clientOrderToWebsiteOrderRow(
     receipt_name: order.receiptImageName ?? null,
     receipt_uploaded_at: order.receiptUploadedAt ?? null,
     notes: order.notes ?? null,
+    // M8 promo: amount above is already the discounted total.
+    promo_code: order.promoCode ?? null,
+    original_amount: order.originalAmount ?? null,
+    discount_pct: order.discountPct ?? null,
     status: order.status,
     // The ordered Studio config — approval reads colorSchemeId out of it
     // and stamps it into the deployed store's store_config.
@@ -384,11 +396,20 @@ export async function submitWebsiteOrder(
     // 42703 (undefined column) — retry WITHOUT it so the order still saves
     // online (the scheme id is simply not recorded for that order) instead
     // of dropping the whole order to the local fallback.
-    const orderRow = { id: newRowId, ...clientOrderToWebsiteOrderRow(order, receiptPath) };
+    const orderRow: Record<string, unknown> = { id: newRowId, ...clientOrderToWebsiteOrderRow(order, receiptPath) };
     let { error } = await supabase.from('website_orders').insert(orderRow);
-    if (error && (error as { code?: string }).code === '42703' && 'store_config' in orderRow) {
-      const { store_config: _droppedStoreConfig, ...rowWithoutConfig } = orderRow;
-      ({ error } = await supabase.from('website_orders').insert(rowWithoutConfig));
+    if (error && (error as { code?: string }).code === '42703') {
+      // Pre-migration DB: drop the optional columns (store_config
+      // 2026-12-01, promo columns M8) and retry so the order — with
+      // its discounted amount — still saves online.
+      const {
+        store_config: _droppedStoreConfig,
+        promo_code: _droppedPromoCode,
+        original_amount: _droppedOriginalAmount,
+        discount_pct: _droppedDiscountPct,
+        ...rowWithoutOptional
+      } = orderRow;
+      ({ error } = await supabase.from('website_orders').insert(rowWithoutOptional));
     }
     if (error) throw error;
     insertedRowId = newRowId;

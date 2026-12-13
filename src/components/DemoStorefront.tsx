@@ -45,6 +45,7 @@ import {
 import { QuickViewDrawer } from './storefront/QuickViewDrawer';
 import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import {
+  DesktopPreviewFrame,
   PhonePreviewFrame,
   PreviewBackLink,
   PreviewTopBar,
@@ -52,9 +53,13 @@ import {
   type PreviewMode,
 } from './PreviewTopBar';
 import { useLanguage } from '../i18n';
+import { TemplateLikeButton } from './TemplateLikeButton';
+import { useFavorites } from '../lib/favorites';
 import { playClick } from '../utils/soundEffects';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
+import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
+import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
 
 interface DemoStorefrontProps {
   template: StudioTemplateMeta;
@@ -83,9 +88,19 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   onOwnTemplate,
 }) => {
   const { t, lang } = useLanguage();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const theme = templateCardTheme(template);
   const title = formatTemplateDisplayTitle(template.name, template.nameEn);
   const [mode, setMode] = useState<PreviewMode>(initialPreviewMode);
+  // M5 Merchant OS plan preview (demo): switching re-renders the
+  // merchant-tools strip locks/quotas; nothing is bought or saved.
+  const [previewPlan, setPreviewPlan] = useState<MerchantPlanId>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('plan');
+      return q ? merchantPlanOf(q) : 'economy';
+    } catch { return 'economy'; }
+  });
+  const previewCaps = capabilitiesFor(previewPlan);
   useZeroDelayFirstRow([template.id, mode]);
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
@@ -141,6 +156,13 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           }
           end={
             <>
+              <TemplateLikeButton
+                slug={template.id}
+                isFavorite={isFavorite(template.id)}
+                onToggleFavorite={toggleFavorite}
+                isDarkMode
+                variant="bar"
+              />
               <button
                 type="button"
                 data-demo-edit-studio
@@ -148,7 +170,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
                   playClick();
                   onEditInStudio(template.id);
                 }}
-                className="fx-btn flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-1.5 text-xs font-black whitespace-nowrap text-white transition-colors hover:border-white/60 active:scale-95"
+                className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:border-white/60 active:scale-95"
               >
                 <Hammer className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t('demo.002')}</span>
@@ -160,7 +182,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
                   playClick();
                   onOwnTemplate(template.id);
                 }}
-                className="fx-btn flex shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3 py-1.5 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C] active:scale-95"
+                className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C] active:scale-95"
               >
                 <span>{t('demo.003')}</span>
                 <ArrowLeft className="h-4 w-4" />
@@ -169,14 +191,42 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           }
         />
 
-        {mode === 'desktop' ? (
-          /* The interactive storefront scrolls in this container; its
-             own sticky header sticks at the top of THIS box, right
-             under the preview bar. Content bands cap at 1280 inside
-             the mini renderer; the page background stays full-bleed. */
-          <div className="min-h-0 flex-1 overflow-y-auto" data-demo-desktop>
-            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+        {/* M5 Merchant OS preview strip: what the merchant portal
+            unlocks per plan (preview only, clearly labelled). */}
+        <div data-merchant-os-preview className="shrink-0 border-b border-black/10 bg-[#FAF8F5] px-3 py-2">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2">
+            <PlanPreviewSwitcher value={previewPlan} onChange={(plan) => { playClick(); setPreviewPlan(plan); }} />
+            <span className="text-[11px] font-black opacity-70">
+              أدوات التاجر في الباقة دي: منتجات {previewCaps.maxProducts === Infinity ? '∞' : previewCaps.maxProducts} — تصنيفات {previewCaps.maxCategories === Infinity ? '∞' : previewCaps.maxCategories}
+            </span>
+            {previewCaps.analytics ? (
+              <span data-os-unlocked className="rounded-full bg-emerald-500/15 text-emerald-700 px-2.5 py-1 text-[10px] font-black">تحليلات + COGS + أكواد خصم + مخزون مقاسات مفعّلة ✓</span>
+            ) : (
+              <span data-os-locked-note className="rounded-full bg-amber-500/15 text-amber-700 px-2.5 py-1 text-[10px] font-black">التحليلات وCOGS وأكواد الخصم في Pro</span>
+            )}
           </div>
+          {!previewCaps.analytics && (
+            <div className="mx-auto mt-2 max-w-[1280px]">
+              <LockedFeature featureAr="لوحة تحليلات التاجر" storeName={title}>
+                <div className="flex gap-3 p-4 text-xs font-black"><span>الإيرادات 8,450</span><span>صافي الربح 3,210</span><span>ساعات الذروة 8م</span></div>
+              </LockedFeature>
+            </div>
+          )}
+        </div>
+
+        {mode === 'desktop' ? (
+          /* M1: desktop mode is ALWAYS a desktop layout — native
+             full-width on a wide screen, scaled 1280 miniature
+             browser frame on a phone (DesktopPreviewFrame). The
+             storefront's sticky header parks inside that scroll box. */
+          <DesktopPreviewFrame
+            browserLabel={title}
+            nativeChrome={false}
+            contentDir={lang === 'ar' ? 'rtl' : 'ltr'}
+            dataAttrs={{ 'data-demo-desktop': '' }}
+          >
+            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+          </DesktopPreviewFrame>
         ) : (
           <PhonePreviewFrame
             statusBarTheme={theme.dark ? 'dark' : 'light'}

@@ -1,5 +1,6 @@
 import type { TFunction } from './index';
 import { templateDisplayName } from '../components/studioData';
+import { getTemplateOverride } from '../lib/templateOverrides';
 
 /**
  * Localized display strings for template catalog entries.
@@ -36,16 +37,28 @@ export interface TemplateMetaLike {
  *  meta.name and never the locale `templates.<id>.name` key. The id
  *  fallback only fires for a meta without nameEn (no catalog template
  *  lacks one); it stays English-only rather than falling back to Arabic. */
+// M6: a published Master Template Editor override beats locale keys —
+// the admin's English name / Arabic tagline, description and badge are
+// the live catalog copy until reset. Names stay English one-word.
 export const tplName = (meta: TemplateMetaLike, _t: TFunction): string =>
-  meta.nameEn ? templateDisplayName(meta.nameEn) : meta.id;
+  getTemplateOverride(meta.id)?.layoutConfig?.displayNameEn ??
+  (meta.nameEn ? templateDisplayName(meta.nameEn) : meta.id);
 
 export const tplDescription = (meta: TemplateMetaLike, t: TFunction): string =>
+  getTemplateOverride(meta.id)?.layoutConfig?.descriptionAr ??
   pick(t, `templates.${meta.id}.description`, meta.description);
 
-export const tplBadge = (meta: TemplateMetaLike, t: TFunction): string =>
-  pick(t, `templates.${meta.id}.badge`, meta.categoryBadge);
+export const tplBadge = (meta: TemplateMetaLike, t: TFunction): string => {
+  const override = getTemplateOverride(meta.id);
+  return (
+    override?.layoutConfig?.categoryBadgeAr ??
+    override?.customNicheAr ??
+    pick(t, `templates.${meta.id}.badge`, meta.categoryBadge)
+  );
+};
 
 export const tplTagline = (meta: TemplateMetaLike, t: TFunction): string =>
+  getTemplateOverride(meta.id)?.layoutConfig?.taglineAr ??
   pick(t, `templates.${meta.id}.tagline`, meta.tagline ?? meta.description);
 
 /** Localized mockup preview strings (TemplateDualDeviceMockup demo content). */

@@ -646,6 +646,23 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
+                {/* M5: per-colour stock (variant stock). Empty = untracked. */}
+                <label className="mb-2 flex items-center gap-2 text-[11px] font-black">
+                  <span>مخزون اللون ده:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    data-variant-color-stock={v.id}
+                    value={v.stock ?? ''}
+                    placeholder="غير متتبّع"
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const stock = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
+                      setVariants((prev) => prev.map((x) => (x.id === v.id ? { ...x, stock } : x)));
+                    }}
+                    className="w-24 rounded-lg border border-black/20 px-2 py-1.5 font-mono text-xs font-bold"
+                  />
+                </label>
                 <p className="mb-1.5 flex items-center gap-1 text-[11px] font-black opacity-70">
                   <Camera className="h-3.5 w-3.5" />
                   {t('editor.colorPhotos')} ({v.images.length}/{MAX_VARIANT_IMAGES})

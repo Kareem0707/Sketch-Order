@@ -100,6 +100,13 @@ import type { EasyOrdersOptions, LayoutPreset, StoreLayout, StudioTemplateMeta }
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { StoreProductPage } from './StoreProductPage';
 import { ProProductEditor } from './ProProductEditor';
+import {
+  applyOverrideToMeta,
+  getTemplateOverride,
+  isTemplateVisible,
+  useTemplateOverrides,
+  visibleTemplateCount,
+} from '../lib/templateOverrides';
 import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
@@ -133,7 +140,7 @@ import { Hotspots } from './storefront/Hotspots';
 import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
-import { StudioLivePreviewShell } from './PreviewTopBar'; // Worker C Module 3 wiring
+import { StudioLivePreviewShell, previewDeviceForViewport } from './PreviewTopBar'; // Worker C Module 3 wiring + M1 unified previewDevice
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -1016,7 +1023,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     ? 'grid grid-cols-1 gap-3 justify-items-center'
     : eoSortedGrid.length <= 4
     ? 'grid grid-cols-2 gap-3 justify-items-center'
-    : 'grid grid-cols-3 gap-3 justify-items-center';
+    : widePreview ? 'grid grid-cols-3 gap-3 justify-items-center' : 'grid grid-cols-2 gap-3 px-3.5 justify-items-center';
   // Market rows: one row per category when "All" is selected (or a single
   // discounted row on the offers page); a single row when one category is.
   const marketCats: (string | null)[] =
@@ -2075,7 +2082,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               "Sitra" over "Modest, beautiful, yours."). Other headers are
               in-flow bars, so only the transparent one gets the extra pad. */}
           {page === 'home' && isEasyOrders && !features?.bentoHero && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
-            <div className={`px-4 space-y-3 ${axes.header === 'transparent' ? 'pt-16' : 'pt-4'}`}>
+            <div className={`px-4 space-y-3 ${axes.header === 'transparent' || axes.header === 'transparent-overlay-hero' ? (widePreview ? 'pt-[92px]' : 'pt-[76px]') : 'pt-4'}`}>
               <p dir={/[\u0600-\u06FF]/.test(eo.heroLine ?? '') ? 'rtl' : 'ltr'} className={`text-center font-bold opacity-85 leading-relaxed ${widePreview ? 'text-sm' : 'text-[11px]'}`}>
                 {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
               </p>
@@ -2086,7 +2093,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   title={config.storeName}
                   subtitle={eo.headerTagline ?? config.tagline}
                   badge={smartHeroBadge}
-                  ctaLabel={eo.heroCollectionLabel ?? t('studio.037')}
+                  ctaLabel={eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : meta.id === 'naseem-perfume' ? 'اكتشف العطور' : t('studio.037')}
                   onCta={scrollToProducts}
                   accent={previewAccent}
                   onAccent={previewOnAcc}
@@ -2112,9 +2119,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <button
                   type="button"
                   onClick={scrollToProducts}
-                  className={`mt-1 inline-flex items-center gap-1.5 rounded-full bg-slate-950 text-white font-black ${widePreview ? 'h-12 px-7 text-sm' : 'px-4 py-2 text-xs'}`}
+                  className={`hero-cascade-160 mt-1 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-slate-950 px-5 text-white font-black ${widePreview ? 'h-12 px-7 text-sm' : 'py-2 text-xs'}`}
                 >
-                  <span>{eo.heroCollectionLabel ?? t('studio.037')}</span>
+                  <span>{eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : meta.id === 'naseem-perfume' ? 'اكتشف العطور' : t('studio.037')}</span>
                   <ArrowRight className="w-3.5 h-3.5 -scale-x-100" />
                 </button>
               </div>
@@ -2910,7 +2917,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                               <p className="text-sm font-black mt-1">
                                 <span style={p.originalPrice && p.originalPrice > p.price ? { color: '#DC2626' } : undefined}>{fmt(p.price)}</span>
                                 {p.originalPrice && p.originalPrice > p.price && (
-                                  <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                  <span className="compare-price text-[11px] font-bold mr-1.5">{fmt(p.originalPrice)}</span>
                                 )}
                               </p>
                             </div>
@@ -2944,7 +2951,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                                   <p className="text-sm font-black mt-1">
                                     <span style={p.originalPrice && p.originalPrice > p.price ? { color: '#DC2626' } : undefined}>{fmt(p.price)}</span>
                                     {p.originalPrice && p.originalPrice > p.price && (
-                                      <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                      <span className="compare-price text-[11px] font-bold mr-1.5">{fmt(p.originalPrice)}</span>
                                     )}
                                   </p>
                                 </div>
@@ -2986,7 +2993,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                             <p className="text-sm font-black mt-1">
                               <span style={{ color: 'var(--acc, #D9722B)' }}>{fmt(p.price)}</span>
                               {p.originalPrice && p.originalPrice > p.price && (
-                                <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                <span className="compare-price text-[11px] font-bold mr-1.5">{fmt(p.originalPrice)}</span>
                               )}
                             </p>
                           </button>
@@ -3032,7 +3039,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                               <p className="text-sm font-black mt-0.5">
                                 {fmt(p.price)}
                                 {p.originalPrice && p.originalPrice > p.price && (
-                                  <span className="text-[11px] font-bold opacity-70 line-through mr-1.5">{fmt(p.originalPrice)}</span>
+                                  <span className="compare-price text-[11px] font-bold mr-1.5">{fmt(p.originalPrice)}</span>
                                 )}
                               </p>
                             </div>
@@ -3052,7 +3059,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   })}
                 </div>
               ) : (
-                <div key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'grid-3' ? `grid gap-2 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-3'}` : `grid gap-2.5 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+                <div key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? `storefront-carousel flex snap-x snap-mandatory overflow-x-auto gap-3 px-3.5 pb-2 [&>*]:w-[72%] [&>*]:min-w-[210px] [&>*]:shrink-0 ${widePreview ? 'gap-6 px-0 [&>*]:w-[calc(25%-18px)] [&>*]:min-w-[260px]' : ''}` : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoSortedGrid.map((p, pIdx) => {
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
@@ -3081,7 +3088,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                             ? 'w-full aspect-[4/5] object-cover'
                             : meta.cardStyle === 'minimal'
                               ? `w-full ${widePreview ? 'aspect-[4/5]' : 'aspect-square'} object-cover rounded-xl`
-                              : `w-full ${widePreview ? 'aspect-[4/5]' : 'aspect-square'} object-cover${widePreview ? ' transition-transform duration-300 group-hover:scale-105' : ''}`;
+                              : `w-full ${widePreview ? 'aspect-[4/5]' : 'aspect-square'} object-cover`;
                     return (
                       <article
                         key={p.id}
@@ -3109,7 +3116,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                                 <StockBadge product={p} />
                               </span>
                             )}
-                            <p className={`font-black leading-snug line-clamp-2 min-h-8 ${widePreview ? 'text-[15px]' : 'text-[12px]'}`} dir="auto">
+                            <p className={`font-bold leading-snug line-clamp-2 min-h-8 ${widePreview ? 'text-[15px] font-black' : 'text-[13px]'}`} dir="auto">
                               {p.name}
                             </p>
                             {((isEasyOrders && (eo.cardColorDots ?? false)) || (features?.colorDots ?? false)) && p.colors && p.colors.length > 0 && (
@@ -3119,10 +3126,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                                 ))}
                               </span>
                             )}
-                            <p className={`font-black tabular-nums mt-1 ${widePreview ? 'text-[16px]' : 'text-[12px]'}`}>
+                            <p className={`font-extrabold tabular-nums mt-1 ${widePreview ? 'text-[16px]' : 'text-[13.5px]'}`}>
                               <span style={isEasyOrders && discount > 0 ? { color: '#DC2626' } : undefined}>{fmt(p.price)}</span>
                               {p.originalPrice && p.originalPrice > p.price && (
-                                <span className="text-[11px] font-bold opacity-50 line-through mr-1.5">
+                                <span className="compare-price text-[11px] font-bold mr-1.5">
                                   {fmt(p.originalPrice)}
                                 </span>
                               )}
@@ -3747,7 +3754,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [previewSearchQuery, setPreviewSearchQuery] = useState('');
 
   // Collapsible panel
-  const [openSection, setOpenSection] = useState<string>('identity');
+  const [openSection, setOpenSection] = useState<string | null>(null); // FIX13: all collapsed by default
 
   // Save
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -3793,8 +3800,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
 
-  const meta: StudioTemplateMeta =
+  // M6: published template overrides merge into the Studio meta +
+  // picker (hidden templates leave the picker; the current selection
+  // stays even if hidden so an open draft never breaks).
+  const templateOverrides = useTemplateOverrides();
+  const baseMeta: StudioTemplateMeta =
     STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
+  const meta: StudioTemplateMeta = applyOverrideToMeta(baseMeta, getTemplateOverride(baseMeta.id));
 
   // The scheme overrides the template's own colours in the preview:
   // accent (also written into storeConfig) + light/dark tone
@@ -3917,9 +3929,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [dragSection, setDragSection] = useState<OrderableSectionKey | null>(null);
   const [dragTarget, setDragTarget] = useState<OrderableSectionKey | null>(null);
   const [openSectionGroups, setOpenSectionGroups] = useState<Record<SectionGroupId, boolean>>({
-    flow: true,
-    chrome: true,
-    cart: true,
+    flow: false,
+    chrome: false,
+    cart: false,
   });
   const dragPointer = useRef<{
     key: OrderableSectionKey;
@@ -4109,15 +4121,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Fix 8: discrete scale steps only (1 / 0.95 / 0.9 / 0.85) — no
   // floating-point scale recalc per resize/scroll frame, and the
   // wrapper dims below are rounded to integers.
-  const previewScale = viewportMode === 'mobile' || previewColWidth <= 0
-    ? 1
-    : previewColWidth >= deviceWidth
-      ? 1
-      : previewColWidth >= deviceWidth * 0.95
-        ? 0.95
-        : previewColWidth >= deviceWidth * 0.9
-          ? 0.9
-          : 0.85;
+  // FIX14: clean reusable previewDevice scaling — fitScale is exactly
+  // stage/virtual (ResizeObserver-measured column / device width),
+  // capped at 1. No 0.85 floor: a desktop preview on a 393px phone
+  // scales the full 1280 canvas down instead of overflowing/clipping.
+  // M1 unified: same previewDevice model as demo/modal/live-preview —
+  // isMobileView strictly from the chosen mode, fitScale stage/virtual.
+  const previewDevice = previewDeviceForViewport(viewportMode, previewColWidth);
+  const previewScale = previewDevice.fitScale;
 
   // ---- iPhone 13 frame (mobile mode, Item D) ----
   // True device size: 390×844 points. The phone renders 1:1 — NO
@@ -4349,7 +4360,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
-        <div className="flex h-full items-center gap-2 overflow-x-auto px-3 py-2 lg:py-0">
+        <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:max-h-[112px] max-lg:overflow-y-auto lg:flex-nowrap lg:py-0">
           <button
             type="button"
             onClick={() => {
@@ -4370,10 +4381,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               setStudioNicheFilter(e.target.value);
             }}
             className={`${topBtn} max-w-40 cursor-pointer`}
-            title={t('categories.all', { count: STUDIO_TEMPLATES.length })}
-            aria-label={t('categories.all', { count: STUDIO_TEMPLATES.length })}
+            title={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
+            aria-label={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
           >
-            <option value="all">{t('categories.all', { count: STUDIO_TEMPLATES.length })}</option>
+            <option value="all">{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</option>
             {STORE_CATEGORIES.filter((c) =>
               STUDIO_TEMPLATES.some(
                 (tmpl) => storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === c.id,
@@ -4395,8 +4406,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {(() => {
               const filtered = STUDIO_TEMPLATES.filter(
                 (tmpl) =>
-                  studioNicheFilter === 'all' ||
-                  storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === studioNicheFilter,
+                  isTemplateVisible(tmpl.id, templateOverrides) &&
+                  (studioNicheFilter === 'all' ||
+                    (templateOverrides.get(tmpl.id)?.layoutConfig?.nicheId ??
+                      storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id)) ===
+                      studioNicheFilter),
               );
               const current = STUDIO_TEMPLATES.find((tmpl) => tmpl.id === selectedTemplateId);
               const visible =
@@ -4405,7 +4419,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   : [current, ...filtered];
               return visible.map((tmpl) => (
                 <option key={tmpl.id} value={tmpl.id}>
-                  {pickerTemplateName(tmpl.nameEn)}
+                  {templateOverrides.get(tmpl.id)?.layoutConfig?.displayNameEn ??
+                    pickerTemplateName(tmpl.nameEn)}
                 </option>
               ));
             })()}
@@ -4634,13 +4649,25 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             the column, otherwise the fit ratio floored at 0.85 (see
             the previewScale comment above) — a narrower column scrolls
             sideways instead of going blurry. */
-            <div dir="ltr" className="relative w-full shrink-0 overflow-x-auto" style={{ height: Math.round(previewFrameHeight * previewScale) }}>
-              <div dir="rtl" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round(previewFrameHeight * previewScale) }}>
+            <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className="relative w-full shrink-0 overflow-hidden" style={{ height: Math.round((previewFrameHeight + 28) * previewScale) }}>
+              {previewScale < 1 && (
+                <span data-scaled-desktop-badge="" className="absolute end-2 top-2 z-20 rounded-full bg-[#0F0F0F] px-2.5 py-1 text-[10px] font-black text-white shadow-lg" dir="rtl">
+                  عرض ديسكتوب مصغّر {Math.round(previewScale * 100)}%
+                </span>
+              )}
+              <div dir="ltr" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round((previewFrameHeight + 28) * previewScale) }}>
                 <div
                   className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
-                  style={{ width: deviceWidth, height: previewFrameHeight, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
+                  style={{ width: deviceWidth, height: previewFrameHeight + 28, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
                 >
-                  <div className="overflow-y-auto" style={{ height: previewFrameHeight }}>
+                  {/* Browser frame chrome (FIX14) */}
+                  <div dir="ltr" className="flex h-7 items-center gap-2 border-b border-black/10 bg-zinc-100 px-3" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
+                    <span className="ms-2 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-500">sketchorder.vercel.app</span>
+                  </div>
+                  <div className="overflow-y-auto overscroll-contain" style={{ height: previewFrameHeight }}>
                     <StorefrontPreview {...previewProps} idPrefix="studio" />
                   </div>
                 </div>
@@ -4654,9 +4681,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               tablet is a mobile device preview even at a 1440 Studio
               viewport. The floating pill (cart 'floating') is unaffected
               — it is the cart trigger, not a bottom bar. */}
-              <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2" style={{ width: Math.round(deviceWidth * previewScale) }}>
-                <PreviewChromeNew {...previewChromeProps} mode={viewportMode === 'desktop' ? 'viewport' : 'always'} />
-              </div>
+              {!(viewportMode === 'desktop' && previewScale < 1) && (
+                <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2" style={{ width: Math.round(deviceWidth * previewScale) }}>
+                  <PreviewChromeNew {...previewChromeProps} mode={viewportMode === 'desktop' ? 'viewport' : 'always'} />
+                </div>
+              )}
             </div>
           )}
           {/* (Removed 2026-12-10: the ≥1800px desktop peek — a second

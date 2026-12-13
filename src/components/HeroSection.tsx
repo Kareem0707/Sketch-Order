@@ -12,6 +12,11 @@ import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
 import { HomeVideoSlot, HOME_VIDEO_URL } from './HomeVideoSlot';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
+import {
+  homeTemplates,
+  useTemplateOverrides,
+  visibleTemplateCount,
+} from '../lib/templateOverrides';
 import type { StudioTemplateMeta } from './studioData';
 import { playClick } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
@@ -80,7 +85,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const sparkLines = ['يلا بينا!', 'متجرك قرب يخلص', 'بجرّة قلم واحدة!'];
   const sparkColors = ['#F97316', '#D9722B', '#141517'];
 
-  const visibleTemplates = STUDIO_TEMPLATES.slice(0, 6);
+  // M6: featured overrides boost into the home strip, hidden templates
+  // drop out; with no overrides this is exactly the flagship top-6.
+  const templateOverrides = useTemplateOverrides();
+  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6);
+  const publicTemplateCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
 
   return (
     <section id="story-chaos" className="scroll-mt-24 relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
@@ -315,7 +324,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{STUDIO_TEMPLATES.length}</div>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{publicTemplateCount}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">

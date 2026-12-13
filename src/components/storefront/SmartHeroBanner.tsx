@@ -176,14 +176,14 @@ export function SmartHeroBanner({
       <button
         type="button"
         onClick={onCta}
-        className={`mt-1 ${ctaDisplay} h-12 w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg transition-transform duration-200 hover:scale-[1.03] active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100`}
+        className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
         style={{ backgroundColor: accent, color: onAccent }}
       >
         {ctaLabel}
       </button>
     ) : (
       <span
-        className={`mt-1 ${ctaDisplay} h-12 w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
+        className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
         style={{ backgroundColor: accent, color: onAccent }}
       >
         {ctaLabel}
@@ -214,7 +214,8 @@ export function SmartHeroBanner({
     <>
       {badge}
       <div
-        className={`font-heading font-black leading-[1.15] ${
+        data-fx-headline=""
+        className={`hero-cascade-0 font-heading font-black leading-[1.15] ${
           isDesktop ? 'text-[44px]' : 'text-[19px] leading-[1.2]'
         } ${onImage ? 'text-white drop-shadow-sm' : ''}`}
         style={onImage ? undefined : { color: textColor }}
@@ -223,7 +224,7 @@ export function SmartHeroBanner({
       </div>
       {subtitle ? (
         <p
-          className={`line-clamp-2 font-bold ${
+          className={`hero-cascade-90 line-clamp-2 font-bold ${
             isDesktop ? 'max-w-xl text-lg leading-relaxed' : 'max-w-[260px] text-[11.5px] leading-[1.45]'
           } ${onImage ? 'text-white/85' : 'opacity-70'} ${subtitleClassName}`}
           style={onImage ? undefined : { color: textColor }}
@@ -245,7 +246,7 @@ export function SmartHeroBanner({
         dir="rtl"
         data-smart-hero="mode-b"
         {...dataAttrs}
-        className={`relative grid h-[470px] grid-cols-12 overflow-hidden rounded-[24px] ${className}`}
+        className={`relative grid h-[480px] min-h-[480px] grid-cols-12 overflow-hidden rounded-[24px] @[80rem]:h-[540px] @[80rem]:min-h-[540px] ${className}`}
         style={{ backgroundColor: surface }}
       >
         {/* Blurred ambient echo of the same image over the store surface. */}
@@ -258,10 +259,10 @@ export function SmartHeroBanner({
           fetchPriority="low"
           className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-3xl [animation:none]"
         />
-        <div className="relative z-10 col-span-6 flex min-w-0 flex-col items-start justify-center gap-3 p-8">
+        <div className="relative z-10 col-span-5 flex min-w-0 flex-col items-start justify-center gap-3 p-8">
           {copy(false)}
         </div>
-        <div className="relative z-10 col-span-6 flex items-center justify-center p-8">
+        <div className="relative z-10 col-span-7 flex items-center justify-center p-8">
           <SmartStoreImage
             src={src}
             slot={slot}
@@ -271,7 +272,7 @@ export function SmartHeroBanner({
             fetchPriority="high"
             onLoad={handleLoad}
             className={`w-full max-w-[520px] overflow-hidden rounded-[20px] border border-white/15 object-cover shadow-2xl [animation:none] ${
-              portrait ? 'aspect-[4/5] max-h-[520px]' : 'aspect-[4/3]'
+              portrait ? 'aspect-[4/5] max-h-[520px]' : 'aspect-[16/10]'
             }`}
           />
         </div>
@@ -311,7 +312,7 @@ export function SmartHeroBanner({
       {...dataAttrs}
       className={`relative shrink-0 overflow-hidden ${
         isDesktop
-          ? 'h-[440px] min-h-[440px] rounded-[24px] @[80rem]:h-[470px] @[80rem]:min-h-[470px]'
+          ? 'h-[480px] min-h-[480px] rounded-[24px] @[80rem]:h-[540px] @[80rem]:min-h-[540px]'
           : mobileClassName
       } ${className}`}
       style={frameStyle}

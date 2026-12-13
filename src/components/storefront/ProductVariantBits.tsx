@@ -151,7 +151,7 @@ export const PromoBadge: React.FC<{ product: CustomProduct; className?: string }
   return (
     <span
       data-promo-badge={product.promoBadge}
-      className={`inline-flex items-center rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
+      className={`inline-flex items-center rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
     >
       {label}
     </span>
@@ -167,7 +167,7 @@ export const StockBadge: React.FC<{ product: CustomProduct; className?: string }
     return (
       <span
         data-stock-badge="sold-out"
-        className={`inline-flex items-center rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-black text-white ${className ?? ''}`}
+        className={`inline-flex items-center rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-black text-white ${className ?? ''}`}
       >
         نفذت الكمية
       </span>
@@ -177,7 +177,7 @@ export const StockBadge: React.FC<{ product: CustomProduct; className?: string }
     return (
       <span
         data-stock-badge="low-stock"
-        className={`inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-black text-orange-800 ${className ?? ''}`}
+        className={`inline-flex items-center rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black text-orange-800 ${className ?? ''}`}
       >
         آخر قطع محدودة
         {product.stockQuantity != null && product.stockQuantity > 0

@@ -1,0 +1,220 @@
+// Template likes counter (M2, 5-module production upgrade 2026-12-13).
+//
+// Source of truth when live: Supabase template_likes_stats
+// (base_likes + real_likes) + toggle_template_like RPC — see
+// supabase/template-likes.sql. Until that SQL is applied (or when
+// Supabase is unconfigured / unreachable), counts fall back to a
+// deterministic local seed persisted in localStorage, so the pill
+// never breaks and the visitor's own like still counts on their
+// device.
+//
+// ⚠️ SEEDED COUNTS ARE NOT REAL LIKES. base_likes (24–186 per
+// template) is a configurable seed in the SQL file, clearly marked
+// there with a zero-out switch; the local fallback mirrors the same
+// range. Nothing in the UI claims these numbers are real people —
+// the pill shows a plain heart + count with a like/unlike label.
+// Whether to keep, shrink, or zero the seed is Kareem's decision
+// (flagged in the batch report).
+//
+// The like IS the favorites heart (احببته): TemplateLikeButton
+// toggles useFavorites() and this store together, so the favorites
+// filter, the dock badge, and the counter never disagree.
+
+import { useEffect, useState } from 'react';
+import { supabase, isSupabaseConfigured } from './supabase';
+
+const VISITOR_KEY = 'sketch-visitor-id';
+const LOCAL_KEY = 'sketch-template-likes-v1';
+const CHANGED_EVENT = 'sketch-template-likes-changed';
+
+interface LocalLikes {
+  /** slug -> total shown on this device (seed + own delta). */
+  counts: Record<string, number>;
+  /** slugs this visitor liked (mirrors favorites for liked ones). */
+  liked: string[];
+}
+
+/** Deterministic seed in [24, 186] — mirrors the SQL seed range. */
+export function seededBaseLikes(slug: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 24 + (Math.abs(h) % 163);
+}
+
+export function getVisitorId(): string {
+  try {
+    const existing = localStorage.getItem(VISITOR_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const id =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(VISITOR_KEY, id);
+    return id;
+  } catch {
+    return 'visitor-ephemeral';
+  }
+}
+
+function loadLocal(): LocalLikes {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (!raw) return { counts: {}, liked: [] };
+    const parsed = JSON.parse(raw) as Partial<LocalLikes>;
+    return {
+      counts:
+        parsed.counts && typeof parsed.counts === 'object' ? parsed.counts : {},
+      liked: Array.isArray(parsed.liked)
+        ? parsed.liked.filter((v): v is string => typeof v === 'string')
+        : [],
+    };
+  } catch {
+    return { counts: {}, liked: [] };
+  }
+}
+
+function saveLocal(local: LocalLikes): void {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+  } catch {
+    // Private mode: counts just don't persist.
+  }
+}
+
+// --- shared in-memory store (one fetch for the whole gallery) ------
+type StatsMap = Record<string, { base: number; real: number }>;
+let remoteStats: StatsMap | null = null;
+let remoteFailed = false;
+let fetchStarted = false;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  listeners.forEach((fn) => fn());
+  try {
+    window.dispatchEvent(new CustomEvent(CHANGED_EVENT));
+  } catch {
+    // ignore
+  }
+}
+
+async function fetchRemoteStats(): Promise<void> {
+  if (fetchStarted) return;
+  fetchStarted = true;
+  if (!isSupabaseConfigured || !supabase) {
+    remoteFailed = true;
+    emit();
+    return;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('template_likes_stats')
+      .select('slug, base_likes, real_likes');
+    if (error || !data) throw error ?? new Error('no data');
+    const map: StatsMap = {};
+    for (const row of data as { slug: string; base_likes: number; real_likes: number }[]) {
+      map[row.slug] = { base: row.base_likes ?? 0, real: row.real_likes ?? 0 };
+    }
+    remoteStats = map;
+  } catch {
+    // Table not applied yet / offline: local fallback counts apply.
+    remoteFailed = true;
+  }
+  emit();
+}
+
+/** Displayed count for a slug (remote base+real, else local seed). */
+export function likeCountFor(slug: string): number {
+  if (remoteStats && remoteStats[slug]) {
+    return remoteStats[slug].base + remoteStats[slug].real;
+  }
+  const local = loadLocal();
+  if (typeof local.counts[slug] === 'number') return local.counts[slug];
+  return seededBaseLikes(slug) + (local.liked.includes(slug) ? 1 : 0);
+}
+
+export function useTemplateLikeCount(slug: string): number {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((n) => n + 1);
+    listeners.add(bump);
+    window.addEventListener(CHANGED_EVENT, bump);
+    void fetchRemoteStats();
+    return () => {
+      listeners.delete(bump);
+      window.removeEventListener(CHANGED_EVENT, bump);
+    };
+  }, []);
+  return likeCountFor(slug);
+}
+
+/**
+ * Optimistic like/unlike. `liked` is the DESIRED state (the favorites
+ * heart already flipped). Updates the displayed count immediately,
+ * persists the local fallback, then reconciles with the RPC total
+ * when the backend is live. Never throws.
+ */
+export async function setTemplateLiked(slug: string, liked: boolean): Promise<void> {
+  const local = loadLocal();
+  const wasLiked = local.liked.includes(slug);
+  const current = likeCountFor(slug);
+  const delta = liked === wasLiked ? 0 : liked ? 1 : -1;
+  const optimistic = Math.max(0, current + delta);
+
+  local.liked = liked
+    ? Array.from(new Set([...local.liked, slug]))
+    : local.liked.filter((s) => s !== slug);
+  local.counts[slug] = optimistic;
+  saveLocal(local);
+
+  if (remoteStats) {
+    const prev = remoteStats[slug] ?? { base: seededBaseLikes(slug), real: 0 };
+    remoteStats = {
+      ...remoteStats,
+      [slug]: { base: prev.base, real: Math.max(0, prev.real + delta) },
+    };
+  }
+  emit();
+
+  if (!isSupabaseConfigured || !supabase || remoteFailed) return;
+  try {
+    const { data, error } = await supabase.rpc('toggle_template_like', {
+      p_slug: slug,
+      p_visitor_id: getVisitorId(),
+      p_liked: liked,
+    });
+    if (error || !data) throw error ?? new Error('no data');
+    const row = (Array.isArray(data) ? data[0] : data) as {
+      liked: boolean;
+      base_likes: number;
+      real_likes: number;
+      total_likes: number;
+    };
+    if (row && typeof row.total_likes === 'number') {
+      remoteStats = {
+        ...(remoteStats ?? {}),
+        [slug]: { base: row.base_likes ?? 0, real: row.real_likes ?? 0 },
+      };
+      const after = loadLocal();
+      after.counts[slug] = row.total_likes;
+      saveLocal(after);
+      emit();
+    }
+  } catch {
+    // Backend vanished mid-session: the optimistic local count stays.
+    remoteFailed = true;
+    emit();
+  }
+}
+
+/** Test/headless introspection (also handy in the console). */
+export const __likesDebug = {
+  get remoteFailed() {
+    return remoteFailed;
+  },
+  get remoteLoaded() {
+    return remoteStats !== null;
+  },
+};

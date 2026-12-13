@@ -24,7 +24,6 @@
 // of the modal height; its own page background covers the area instead
 // of the modal's white. No max-w cap strands the content anymore.
 
-import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
@@ -35,11 +34,15 @@ import { StoreCartProvider, useDemoStore, type SheetBounds } from './storefront/
 import { QuickViewDrawer } from './storefront/QuickViewDrawer';
 import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
+import { DesktopPreviewFrame } from './PreviewTopBar';
+import { TemplateLikeButton } from './TemplateLikeButton';
+import { useFavorites } from '../lib/favorites';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import { getOptimizedImageAttrs } from '../utils/smart-image';
+import { useTemplateOverrides } from '../lib/templateOverrides';
 
 // M1 preload (Worker D): no card hover hook exists in
 // templateCardComposition (another worker's file), so a document-level
@@ -102,6 +105,10 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   onUseTemplate,
 }) => {
   const { t } = useLanguage();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  // M6: re-render with the merged override (name/colours/products/
+  // motion) when overrides load or change under the open modal.
+  useTemplateOverrides();
   const [mode, setMode] = useState<PreviewMode>(initialMode);
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = templateCardTheme(template);
@@ -124,11 +131,18 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const thumbButtonRef = useRef<HTMLButtonElement>(null);
   const [phoneScale, setPhoneScale] = useState(1);
+  // M1: mobile mode on a real phone = native full-width, no double
+  // bezel. The modal body width decides (94vw of a phone < 480px).
+  const [bodyWidth, setBodyWidth] = useState(0);
+  const mobileNative = mode === 'mobile' && bodyWidth > 0 && bodyWidth < 480;
   useEffect(() => {
     if (mode !== 'mobile') return;
     const body = bodyRef.current;
     if (!body) return;
     const measure = () => {
+      // bodyRef.current, not the captured node: native/framed branches
+      // swap the element, and a detached node's clientWidth is 0.
+      setBodyWidth(bodyRef.current?.clientWidth ?? body.clientWidth);
       const btnH = thumbButtonRef.current?.offsetHeight ?? 0; // 0 when sm:hidden
       const availH = body.clientHeight - 32 - (btnH > 0 ? btnH + 12 : 0);
       const availW = body.clientWidth - 8;
@@ -146,7 +160,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   }, [mode]);
 
   useEffect(() => {
-    if (mode !== 'mobile') {
+    if (mode !== 'mobile' || mobileNative) {
       setSheetBounds(null);
       return;
     }
@@ -187,7 +201,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       window.removeEventListener('resize', measure);
       body?.removeEventListener('scroll', measure);
     };
-  }, [mode, phoneScale]);
+  }, [mode, phoneScale, mobileNative]);
 
   // Esc closes; focus the close button. Page-scroll locking goes
   // through the shared reference-counted hook (Worker 3, 2026-12-11):
@@ -222,7 +236,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={formatTemplateDisplayTitle(template.name, template.nameEn)}
+      aria-label={formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -242,7 +256,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           }`}
         >
           <p className="min-w-0 truncate text-sm font-black sm:text-base" dir="auto">
-            {formatTemplateDisplayTitle(template.name, template.nameEn)}
+            {formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
           </p>
           <ModeSwitcher
             mode={mode}
@@ -252,13 +266,20 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             isDarkMode={isDarkMode}
           />
           <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+          <TemplateLikeButton
+            slug={template.id}
+            isFavorite={isFavorite(template.id)}
+            onToggleFavorite={toggleFavorite}
+            isDarkMode={isDarkMode}
+            variant="bar"
+          />
           <button
             type="button"
             onClick={() => {
               playClick();
               onUseTemplate(template.id);
             }}
-            className="fx-btn hidden shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3.5 py-2 text-xs font-black text-white hover:bg-[#EA580C] active:scale-95 sm:flex"
+            className="fx-btn hidden h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95 sm:flex"
           >
             <span>{t('gallery.modalUseNow')}</span>
             <ArrowLeft className="h-4 w-4" />
@@ -306,28 +327,43 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             (flex-1) stretches the mini storefront to 100% of the modal
             height — no void below it. The browser chrome is shrink-0. */}
         {mode === 'desktop' ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="mx-auto flex min-h-full w-full flex-col">
-              {/* Browser chrome above the live storefront. */}
-              <div
-                className="flex shrink-0 items-center gap-2 border-b px-3 py-2"
-                style={{ backgroundColor: theme.cardBg }}
-                dir="ltr"
-              >
-                <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                <span className="mx-auto truncate rounded-full bg-black/5 px-3 py-1 text-[11px] font-bold text-slate-500">
-                  {templateDisplayName(template.nameEn)}
-                </span>
-                <span className="font-mono text-[11px] font-bold text-slate-400">1440px</span>
+          /* M1: native desktop on wide screens; on a phone the true
+             1280px canvas scaled into a miniature browser frame. */
+          <DesktopPreviewFrame
+            browserLabel={templateDisplayName(theme.template.nameEn)}
+            dataAttrs={{ 'data-modal-desktop': '' }}
+          >
+            <TemplateLiveStorefront template={template} interactive />
+          </DesktopPreviewFrame>
+        ) : (
+          mobileNative ? (
+            /* M1: real phone + mobile mode = native full-width
+               storefront, no phone-in-phone bezel. */
+            <div
+              ref={bodyRef}
+              data-preview-device="mobile"
+              data-is-mobile-view="true"
+              data-mobile-native=""
+              className="relative flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <TemplateLiveStorefront template={template} fill interactive />
               </div>
-              <div className="flex min-h-0 flex-1 flex-col">
-                <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+              <div className="flex shrink-0 items-center justify-center border-t border-black/5 px-4 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    onUseTemplate(template.id);
+                  }}
+                  className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95"
+                >
+                  <span>{t('gallery.modalUseNow')}</span>
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
               </div>
             </div>
-          </div>
-        ) : (
+          ) : (
           <div ref={bodyRef} className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto py-4">
             <div className="flex w-full min-w-0 shrink-0 flex-col items-center gap-3">
               {/* Scale-to-fit wrapper (Worker A, 2026-12-11): the outer
@@ -372,7 +408,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                     statusBarTheme={theme.dark ? 'dark' : 'light'}
                     className="h-[844px] w-[390px] max-w-full shrink-0"
                   >
-                    <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+                    <TemplateLiveStorefront template={template} fill interactive />
                   </Realistic3DIPhoneFrame>
                 </div>
               </div>
@@ -385,13 +421,14 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                   playClick();
                   onUseTemplate(template.id);
                 }}
-                className="fx-btn flex items-center gap-1.5 rounded-full bg-[#F97316] px-5 py-2.5 text-xs font-black text-white hover:bg-[#EA580C] active:scale-95 sm:hidden"
+                className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95 sm:hidden"
               >
                 <span>{t('gallery.modalUseNow')}</span>
                 <ArrowLeft className="h-4 w-4" />
               </button>
             </div>
           </div>
+          )
         )}
       </div>
       <QuickViewDrawer />
