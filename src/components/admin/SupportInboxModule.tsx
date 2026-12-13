@@ -69,10 +69,10 @@ const fullWhen = (iso: string): string => {
 const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
   const [broken, setBroken] = useState(false);
   if (url && !broken) {
-    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="rounded-full object-cover shrink-0 border border-[#E6E3DC]" style={{ width: size, height: size }} />;
+    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), border: '1.5px solid #141517', boxShadow: '3px 3px 0 #141517' }} />;
   }
   return (
-    <span className="rounded-full shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black border border-orange-200" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
+    <span className="shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), borderRadius: Math.round(size * 0.32), border: '1.5px solid #141517', boxShadow: '3px 3px 0 #141517' }}>
       {(name.trim()[0] ?? '؟').toUpperCase()}
     </span>
   );
@@ -500,7 +500,7 @@ export const SupportInboxModule: React.FC<{
           <aside onClick={(e) => e.stopPropagation()} className="absolute inset-y-0 end-0 w-[min(420px,94vw)] overflow-y-auto bg-white shadow-2xl p-5 space-y-5" dir="rtl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-black text-lg text-[#141517]">{profile.name || 'عميل'}</h3>
+                <div className="flex items-center gap-3"><CustomerAvatar url={thread?.customerAvatarUrl ?? null} name={profile.name || profile.email || 'عميل'} size={56} /><h3 className="font-black text-lg text-[#141517]">{profile.name || 'عميل'}</h3></div>
                 <p className="text-xs font-bold text-[#5A5E68]" dir="auto">{[profile.email, profile.phone].filter(Boolean).join(' • ') || 'من غير بيانات تواصل'}</p>
                 <p className="mt-1 text-xs font-bold text-[#5A5E68]">محادثات دعم: {fmtNum(profile.supportConversations)}</p>
               </div>
