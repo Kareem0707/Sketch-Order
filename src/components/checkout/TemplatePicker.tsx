@@ -123,7 +123,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-              ✓ تم الاختيار
+              ✓ محدد
             </span>
           </div>
           <button

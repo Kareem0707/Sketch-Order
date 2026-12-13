@@ -259,8 +259,18 @@ export const CustomQuoteModal: React.FC<{
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-black/10 px-5 py-4 dark:border-white/10">
           <div className="min-w-0">
-            <h3 className="text-base font-black sm:text-lg">{t('quote.title')}</h3>
-            <p className="mt-0.5 text-xs font-bold opacity-70">{t('quote.subtitle')}</p>
+            <h3
+              className="text-base font-black sm:text-lg"
+              style={{ color: isDarkMode ? '#FFFFFF' : '#141517' }}
+            >
+              {t('quote.title')}
+            </h3>
+            <p
+              className="mt-0.5 text-xs font-bold"
+              style={{ color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(20,21,23,0.65)' }}
+            >
+              {t('quote.subtitle')}
+            </p>
           </div>
           <button
             type="button"

@@ -429,6 +429,16 @@ html.dark .studio-chrome p {
   color: inherit;
 }
 
+/* Custom-quote modal carve-out: the modal sets its own ink/cream (or
+   white/charcoal) colours from isDarkMode; the global html.dark
+   heading/paragraph rules above must not force near-white text onto
+   its cream surface. */
+html.dark [data-custom-quote-modal] h3,
+html.dark [data-custom-quote-modal] h4,
+html.dark [data-custom-quote-modal] p {
+  color: inherit;
+}
+
 /* Warm hand-drawn chalk graphite borders */
 html.dark .border-\[\#0F0F0F\] {
   border-color: #3F3F46 !important;
