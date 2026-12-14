@@ -38,6 +38,7 @@
 import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp } from 'lucide-react';
+import { useStoreLanguage } from '../storefront/storeLanguage';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
 import { SketchOrderSeal } from './SketchOrderSeal';
 import type { SketchOrderSealMode } from './SketchOrderSeal';
@@ -381,6 +382,10 @@ export function SketchSignatureFooter({
   footerStyle,
   isMobileView,
 }: SignatureFooterProps) {
+  // Storefront variant follows the store language (ar|en); the platform
+  // footer keeps its Arabic copy regardless (ft = identity there).
+  const { st } = useStoreLanguage();
+  const ft = variant === 'platform' ? (x: string) => x : st;
   if (signatureMode === 'whitelabel') return null;
 
   const isPlatform = variant === 'platform';
@@ -398,9 +403,9 @@ export function SketchSignatureFooter({
   const waDigits = (whatsappNumber ?? '').replace(/\D/g, '').replace(/^0/, '20');
   const socialEntries = (
     [
-      { key: 'instagram', label: 'انستجرام', href: socials?.instagram, Icon: InstagramIcon },
-      { key: 'facebook', label: 'فيسبوك', href: socials?.facebook, Icon: FacebookIcon },
-      { key: 'tiktok', label: 'تيك توك', href: socials?.tiktok, Icon: TikTokIcon },
+      { key: 'instagram', label: ft('انستجرام'), href: socials?.instagram, Icon: InstagramIcon },
+      { key: 'facebook', label: ft('فيسبوك'), href: socials?.facebook, Icon: FacebookIcon },
+      { key: 'tiktok', label: ft('تيك توك'), href: socials?.tiktok, Icon: TikTokIcon },
     ] as const
   ).filter((s) => !!s.href);
 
@@ -426,12 +431,12 @@ export function SketchSignatureFooter({
 
   const renderShopLink = (link: SignatureFooterShopLink): ReactNode =>
     link.page && onNavigate ? (
-      <button key={link.label} type="button" onClick={() => onNavigate(link.page!)} className={linkCls}>
-        {link.label}
+      <button key={ft(link.label)} type="button" onClick={() => onNavigate(link.page!)} className={linkCls}>
+        {ft(link.label)}
       </button>
     ) : (
-      <a key={link.label} href={link.href ?? '#/privacy'} className={linkCls}>
-        {link.label}
+      <a key={ft(link.label)} href={link.href ?? '#/privacy'} className={linkCls}>
+        {ft(link.label)}
       </a>
     );
 
@@ -440,14 +445,14 @@ export function SketchSignatureFooter({
       href={`https://wa.me/${waDigits}`}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="تواصل واتساب"
+      aria-label={ft('تواصل واتساب')}
       className={`flex h-9 w-fit max-w-full items-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-3.5 text-xs font-semibold ${FOCUS}`}
     >
       <span className="relative flex h-[7px] w-[7px] shrink-0">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22C55E] opacity-60 motion-reduce:animate-none" />
         <span className="relative inline-flex h-[7px] w-[7px] rounded-full bg-[#22C55E]" />
       </span>
-      <span className="shrink-0">واتساب مباشر</span>
+      <span className="shrink-0">{ft('واتساب مباشر')}</span>
       {/* The phone number appears ONCE in the whole footer — here. */}
       <span dir="ltr" className="tabular-nums">{whatsappNumber}</span>
     </a>
@@ -462,7 +467,7 @@ export function SketchSignatureFooter({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={label}
+            aria-label={ft(label)}
             className={`flex h-9 w-9 items-center justify-center rounded-full border ${BORDER} ${SURFACE} ${FOCUS}`}
           >
             <Icon className="h-[18px] w-[18px]" />
@@ -495,41 +500,41 @@ export function SketchSignatureFooter({
   // (multi-columns / dark-contrast, 4th = contact).
   const linkDirectory = (withContact: boolean): ReactNode => (
     <nav
-      aria-label="روابط المتجر"
+      aria-label={ft('روابط المتجر')}
       data-footer-links
       className={`grid grid-cols-2 gap-x-5 gap-y-6 ${withContact ? 'ft-linkgrid-4' : 'ft-linkgrid-3'} border-b ${BORDER} py-8`}
     >
       <div className="min-w-0 space-y-2.5">
-        <p className="text-sm font-extrabold">{isPlatform ? 'المنصة' : 'التسوق'}</p>
+        <p className="text-sm font-extrabold">{isPlatform ? ft('المنصة') : ft('التسوق')}</p>
         {resolvedShopLinks.slice(0, 5).map(renderShopLink)}
       </div>
       <div className="min-w-0 space-y-2.5">
-        <p className="text-sm font-extrabold">خدمة العملاء</p>
+        <p className="text-sm font-extrabold">{ft('خدمة العملاء')}</p>
         {resolvedPolicyLinks.map((link) => (
-          <a key={link.label} href={link.href} className={linkCls}>
-            {link.label}
+          <a key={ft(link.label)} href={link.href} className={linkCls}>
+            {ft(link.label)}
           </a>
         ))}
       </div>
       <div className="ft-span-full col-span-2 min-w-0 space-y-2.5" data-footer-trust>
-        <p className="text-sm font-extrabold">{isPlatform ? 'لماذا Sketch Order' : 'الضمان والتوصيل'}</p>
+        <p className="text-sm font-extrabold">{isPlatform ? 'لماذا Sketch Order' : ft('الضمان والتوصيل')}</p>
         <div className="ft-trustlist flex flex-col gap-2">
           {trustItems.map(({ icon: Icon, label }) => (
             <p
-              key={label}
+              key={ft(label)}
               className={`ft-trustpill flex w-full items-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-3.5 py-2 text-[13px] font-bold ${MUTED}`}
             >
               <span className={`shrink-0 ${ACCENT}`}>
                 <Icon />
               </span>
-              {label}
+              {ft(label)}
             </p>
           ))}
         </div>
       </div>
       {withContact && (
         <div className="ft-span-full col-span-2 min-w-0 space-y-3" data-footer-contact>
-          <p className="text-sm font-extrabold">تواصل معنا</p>
+          <p className="text-sm font-extrabold">{ft('تواصل معنا')}</p>
           {whatsappPill}
           {socialCircles}
         </div>
@@ -557,7 +562,7 @@ export function SketchSignatureFooter({
       )}
       {resolvedPayment.cod && (
         <span className={`flex h-7 items-center rounded-lg border ${BORDER} ${SURFACE} px-3 text-[11.5px] font-semibold`}>
-          الدفع عند الاستلام
+          {ft('الدفع عند الاستلام')}
         </span>
       )}
     </div>
@@ -569,7 +574,7 @@ export function SketchSignatureFooter({
     <div
       className={`ft-paystrip flex flex-col items-start gap-2.5 border-b ${BORDER} py-5`}
     >
-      <p className="text-[13px] font-extrabold">طرق الدفع المتاحة:</p>
+      <p className="text-[13px] font-extrabold">{ft('طرق الدفع المتاحة:')}</p>
       {paymentBadges}
     </div>
   );
@@ -578,27 +583,27 @@ export function SketchSignatureFooter({
   // hours / payments styles).
   const compactLinks = (centered: boolean): ReactNode => (
     <nav
-      aria-label="روابط المتجر"
+      aria-label={ft('روابط المتجر')}
       data-footer-links
       className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${centered ? 'justify-center' : ''}`}
     >
       {resolvedShopLinks.slice(0, 4).map((link) =>
         link.page && onNavigate ? (
           <button
-            key={link.label}
+            key={ft(link.label)}
             type="button"
             onClick={() => onNavigate(link.page!)}
             className={`text-[13px] font-bold ${MUTED} transition-colors hover:text-[var(--ft-text,#111111)] ${FOCUS}`}
           >
-            {link.label}
+            {ft(link.label)}
           </button>
         ) : (
           <a
-            key={link.label}
+            key={ft(link.label)}
             href={link.href ?? '#/privacy'}
             className={`text-[13px] font-bold ${MUTED} transition-colors hover:text-[var(--ft-text,#111111)] ${FOCUS}`}
           >
-            {link.label}
+            {ft(link.label)}
           </a>
         ),
       )}
@@ -615,13 +620,13 @@ export function SketchSignatureFooter({
       }
     >
       <p className={`${elevated ? 'text-lg' : 'text-base'} font-extrabold`}>
-        {newsletterTitle ?? 'اشترك واحصل على خصم 10%'}
+        {newsletterTitle ?? ft('اشترك واحصل على خصم 10%')}
       </p>
       <p className={`mt-1 text-xs font-bold ${MUTED}`}>
-        {newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
+        {newsletterSubtitle ?? ft('اشترك ليصلك جديد المتجر والخصومات')}
       </p>
       {newsletterSubscribed ? (
-        <p className="mt-3 text-sm font-black">تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓</p>
+        <p className="mt-3 text-sm font-black">{ft('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}</p>
       ) : (
         <form
           onSubmit={(e) => {
@@ -633,15 +638,15 @@ export function SketchSignatureFooter({
           <input
             type="email"
             required
-            placeholder="البريد الإلكتروني أو رقم الواتساب"
-            aria-label="البريد الإلكتروني أو رقم الواتساب للنشرة"
+            placeholder={ft('البريد الإلكتروني أو رقم الواتساب')}
+            aria-label={ft('البريد الإلكتروني أو رقم الواتساب للنشرة')}
             className={`min-w-0 flex-1 rounded-full border ${BORDER} bg-[var(--ft-bg,#FFFFFF)] px-4 py-2.5 text-sm font-bold outline-none focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]`}
           />
           <button
             type="submit"
             className={`shrink-0 rounded-full bg-[var(--ft-accent,#D9722B)] px-6 py-2.5 text-xs font-black text-white ${FOCUS}`}
           >
-            اشترك الآن
+            {ft('اشترك الآن')}
           </button>
         </form>
       )}
@@ -662,12 +667,12 @@ export function SketchSignatureFooter({
         <button
           type="button"
           onClick={handleBackToTop}
-          aria-label="العودة للأعلى"
+          aria-label={ft('العودة للأعلى')}
           data-footer-top
           className={`ft-top flex h-9 shrink-0 items-center gap-1.5 rounded-full border ${BORDER} ${SURFACE} px-3 text-xs font-bold ${FOCUS}`}
         >
           <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          <span>للأعلى</span>
+          <span>{ft('للأعلى')}</span>
         </button>
       </div>
       <div
@@ -710,8 +715,8 @@ export function SketchSignatureFooter({
                   <Icon />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-extrabold">{title}</span>
-                  <span className={`block text-[11.5px] font-bold ${MUTED}`}>{sub}</span>
+                  <span className="block text-sm font-extrabold">{typeof title === 'string' ? ft(title) : title}</span>
+                  <span className={`block text-[11.5px] font-bold ${MUTED}`}>{ft(sub)}</span>
                 </span>
               </div>
             ))}
@@ -739,12 +744,12 @@ export function SketchSignatureFooter({
 
     case 'social-focus': {
       const pills = [
-        { key: 'instagram', label: 'انستجرام', href: socials?.instagram, Icon: InstagramIcon },
-        { key: 'facebook', label: 'فيسبوك', href: socials?.facebook, Icon: FacebookIcon },
-        { key: 'tiktok', label: 'تيك توك', href: socials?.tiktok, Icon: TikTokIcon },
+        { key: 'instagram', label: ft('انستجرام'), href: socials?.instagram, Icon: InstagramIcon },
+        { key: 'facebook', label: ft('فيسبوك'), href: socials?.facebook, Icon: FacebookIcon },
+        { key: 'tiktok', label: ft('تيك توك'), href: socials?.tiktok, Icon: TikTokIcon },
         {
           key: 'whatsapp',
-          label: 'واتساب',
+          label: ft('واتساب'),
           href: waDigits ? `https://wa.me/${waDigits}` : undefined,
           Icon: WhatsAppIcon,
         },
@@ -761,14 +766,14 @@ export function SketchSignatureFooter({
             {pills.map(({ key, label, href, Icon }) => {
               const cls = `flex items-center justify-center gap-2 rounded-full border ${BORDER} ${SURFACE} px-4 py-3 text-sm font-extrabold ${FOCUS}`;
               return href ? (
-                <a key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={cls}>
+                <a key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={ft(label)} className={cls}>
                   <Icon className="h-5 w-5" />
-                  {label}
+                  {ft(label)}
                 </a>
               ) : (
-                <span key={key} className={cls} aria-label={label}>
+                <span key={key} className={cls} aria-label={ft(label)}>
                   <Icon className="h-5 w-5" />
-                  {label}
+                  {ft(label)}
                 </span>
               );
             })}
@@ -812,11 +817,11 @@ export function SketchSignatureFooter({
               <p className="text-lg font-extrabold">{storeName}</p>
               <p className="flex items-center gap-2 text-[13px] font-bold">
                 <span className={ACCENT}><ClockIcon /></span>
-                يومياً 10 ص – 11 م
+                {ft('يومياً 10 ص – 11 م')}
               </p>
               <p className="flex items-center gap-2 text-[13px] font-bold">
                 <span className={ACCENT}><PinIcon /></span>
-                القاهرة، الجيزة وجميع المحافظات
+                {ft('القاهرة، الجيزة وجميع المحافظات')}
               </p>
             </div>
             {waDigits && (
@@ -827,7 +832,7 @@ export function SketchSignatureFooter({
                 className={`flex shrink-0 items-center gap-2 rounded-full bg-[var(--ft-accent,#D9722B)] px-5 py-3 text-sm font-black text-white ${FOCUS}`}
               >
                 <WhatsAppIcon className="h-5 w-5" />
-                كلمنا واتساب
+                {ft('كلمنا واتساب')}
               </a>
             )}
           </div>
@@ -848,14 +853,14 @@ export function SketchSignatureFooter({
               جاهز تطلب من {storeName}؟
             </p>
             <p className="mx-auto mt-2 max-w-md text-[13px] font-bold leading-relaxed text-white/85">
-              {taglineAr ?? 'عروض جديدة كل أسبوع وتوصيل سريع لباب البيت — الدفع عند الاستلام.'}
+              {taglineAr ?? ft('عروض جديدة كل أسبوع وتوصيل سريع لباب البيت — الدفع عند الاستلام.')}
             </p>
             <button
               type="button"
               onClick={() => onNavigate?.('offers')}
               className={`mt-5 rounded-full bg-white px-7 py-3 text-sm font-black text-[var(--ft-accent,#D9722B)] ${FOCUS}`}
             >
-              تصفح العروض الآن ←
+              {ft('تصفح العروض الآن ←')}
             </button>
           </div>
           <div className="mt-5 flex justify-center">{compactLinks(true)}</div>
@@ -878,16 +883,16 @@ export function SketchSignatureFooter({
               )}
             </span>
           ),
-          sub: 'تحويل فوري وآمن',
+          sub: ft('تحويل فوري وآمن'),
         },
-        { icon: ChatIcon, title: <span dir="ltr">Vodafone Cash</span>, sub: 'ادفع من محفظتك' },
-        { icon: EyeIcon, title: 'الدفع عند الاستلام', sub: 'عاين طلبك الأول' },
-        { icon: SwapIcon, title: 'استبدال مجاني خلال 14 يوم', sub: 'بدون أسئلة' },
+        { icon: ChatIcon, title: <span dir="ltr">Vodafone Cash</span>, sub: ft('ادفع من محفظتك') },
+        { icon: EyeIcon, title: ft('الدفع عند الاستلام'), sub: ft('عاين طلبك الأول') },
+        { icon: SwapIcon, title: ft('استبدال مجاني خلال 14 يوم'), sub: ft('بدون أسئلة') },
       ];
       body = (
         <div data-footer-body="payments-focus" className="pt-6">
           <p className="text-lg font-extrabold">{storeName}</p>
-          <p className={`mt-1 text-[12.5px] font-bold ${MUTED}`}>ادفع بالطريقة اللي تناسبك</p>
+          <p className={`mt-1 text-[12.5px] font-bold ${MUTED}`}>{ft('ادفع بالطريقة اللي تناسبك')}</p>
           <div className="ft-paycards mt-4 grid grid-cols-2 gap-2.5" data-footer-payment-cards>
             {cards.map(({ icon: Icon, title, sub }, i) => (
               <div key={i} className={`rounded-2xl border ${BORDER} ${SURFACE} p-4`}>

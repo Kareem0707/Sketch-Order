@@ -97,8 +97,18 @@ import type { ColorSchemeId } from './studioColorSchemes';
 import { storeNicheForTemplate } from './storeCategories';
 import { buildCatalogProducts } from './productPools';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
+import { DEFAULT_BUTTON_STYLE } from '../config/button-styles';
 import { pinFlagshipTemplates } from '../utils/interleave-templates';
 import { applyOverrideToMeta, getTemplateOverride } from '../lib/templateOverrides';
+import {
+  designWorldForTraits,
+  designWorldStyleVars,
+  isDesignWorldId,
+  type DesignWorldId,
+} from '../config/design-worlds';
+
+export type { DesignWorldId } from '../config/design-worlds';
+export { DESIGN_WORLDS, DESIGN_WORLD_LIST } from '../config/design-worlds';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
 export type CardStyle = 'standard' | 'minimal' | 'editorial' | 'rounded';
@@ -244,6 +254,13 @@ export interface StudioTemplateMeta {
   // Flagship templates carry a hand-derived tint (accent washed into
   // bgPage); absent -> the stage derives one from accent/bgPage.
   mobileStageTintHex?: string;
+  // Design DNA World (2026-12-14, src/config/design-worlds.ts): one of
+  // the 8 worlds, derived from this meta's traits by
+  // designWorldForTraits. Catalog literals never set it — the exported
+  // STUDIO_TEMPLATES stamps it on every entry, so consumers of the
+  // exported catalog always read a world; designWorldOf() computes it
+  // for any meta that lacks the stamp.
+  designWorld?: DesignWorldId;
 }
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
@@ -5946,16 +5963,69 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
 
 ];
 
-// Module 2 (2026-12-13): the exported catalog is the flagship-pinned
-// default order — Naseem, Sitra, Kicks, Codebase, Nabta, Sketch first
-// (home showcase strip slices the first 6), Darb strictly last, the
-// middle in raw catalog order. The /templates default "الكل" view
-// additionally interleaves the middle (interleaveWithFlagshipPins).
-// Filtered views (category / search / favorites / most-used) sort by
-// TEMPLATE_CATALOG_INDEX to keep the exact pre-Module-2 catalog order,
-// so Darb is NOT forced last inside its own category.
-export const STUDIO_TEMPLATES: StudioTemplateMeta[] =
-  pinFlagshipTemplates(STUDIO_TEMPLATES_CATALOG);
+// Module 2 (2026-12-13), top-8 showcase (2026-12-14, supersedes the
+// top-6 pin): the exported catalog is the flagship-pinned default
+// order — Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt
+// first (home showcase strip slices the first 8), Darb strictly last
+// (#143), the middle in raw catalog order. Maskan (maskan-furniture)
+// is NOT in the catalog — removed by the 2026-12-10 >70% dedup, keeper
+// 3legant-furniture — so its pin is skipped and the seven present
+// flagships occupy positions 1-7 in the specified relative order until
+// Kareem restores Maskan or names a substitute. The /templates default
+// "الكل" view additionally interleaves the middle
+// (interleaveWithFlagshipPins). Filtered views (category / search /
+// favorites / most-used) sort by TEMPLATE_CATALOG_INDEX to keep the
+// exact pre-Module-2 catalog order, so Darb is NOT forced last inside
+// its own category.
+// Design DNA Worlds (2026-12-14): every exported entry also carries
+// its designWorld stamp (designWorldForTraits over the meta traits).
+export const STUDIO_TEMPLATES: StudioTemplateMeta[] = pinFlagshipTemplates(
+  STUDIO_TEMPLATES_CATALOG,
+).map((meta) => ({ ...meta, designWorld: designWorldForTraits(meta) }));
+
+/** The Design DNA World of a template meta (stamp, else derived). */
+export function designWorldOf(meta: StudioTemplateMeta): DesignWorldId {
+  return meta.designWorld ?? designWorldForTraits(meta);
+}
+
+/** The Design DNA World of a template id ('zen-minimal' if unknown). */
+export function designWorldForTemplate(templateId: string): DesignWorldId {
+  const meta = STUDIO_TEMPLATES_CATALOG.find((t) => t.id === templateId);
+  return meta ? designWorldForTraits(meta) : 'zen-minimal';
+}
+
+/**
+ * Resolve a store's world: the config's stamped designWorld wins (it
+ * travels with the order), else the template's world — so stores
+ * created before 2026-12-14 gain their world with no migration.
+ */
+export function resolveDesignWorld(
+  config: CustomStoreConfig | null | undefined,
+  templateId: string,
+): DesignWorldId {
+  return isDesignWorldId(config?.designWorld)
+    ? config.designWorld
+    : designWorldForTemplate(templateId);
+}
+
+/** Root token class for the store's world, next to paradigmClassFor.
+ *  `dw-font` (hero display font) is added only while the merchant has
+ *  not picked their own font — config.fontFamily always wins. */
+export function designWorldClassFor(
+  config: CustomStoreConfig | null | undefined,
+  templateId: string,
+): string {
+  const world = resolveDesignWorld(config, templateId);
+  return config?.fontFamily ? `dw-${world}` : `dw-${world} dw-font`;
+}
+
+/** Inline CSS vars for the store's world tokens (design-worlds.ts). */
+export function designWorldVarsFor(
+  config: CustomStoreConfig | null | undefined,
+  templateId: string,
+): Record<string, string> {
+  return designWorldStyleVars(resolveDesignWorld(config, templateId));
+}
 
 /** Raw catalog position per template id (filtered-view ordering). */
 export const TEMPLATE_CATALOG_INDEX: ReadonlyMap<string, number> = new Map(
@@ -13040,11 +13110,19 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // carries it into the bought store; the Studio picker can still
     // override it afterwards (see applyColorScheme / handleSelectTemplate).
     ...(meta.colorSchemeId ? { colorSchemeId: meta.colorSchemeId } : {}),
+    // Colour mode defaults to the template's native tone; the Studio
+    // toggle flips it (config.colorMode) and it travels with the order.
+    colorMode: meta.dark ? 'dark' : 'light',
     storeName: templateDisplayName(meta.nameEn),
     tagline: cfg?.taglineAr || TEMPLATE_TAGLINES_MAP[tmplId] || meta.eo?.heroLine || meta.description,
     niche: (cfg?.nicheId as CustomStoreConfig['niche'] | undefined) ||
       storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmplId], meta.category, tmplId),
     templateId: meta.id,
+    // Design DNA World (2026-12-14): stamped from the template's
+    // traits; travels draft -> order -> approval -> live store inside
+    // store_config like layoutPreset. Renderers resolve it via
+    // resolveDesignWorld (absent on old configs -> template's world).
+    designWorld: designWorldForTraits(meta),
     layoutPreset: cfg?.layoutPreset || storeLayoutFor(tmplId),
     ...(cfg?.layoutOverrides ? { layoutOverrides: cfg.layoutOverrides } : {}),
     ...(cfg?.fontFamily ? { fontFamily: cfg.fontFamily } : {}),
@@ -13053,6 +13131,11 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // (متوازن, 6 effects); the Studio accordion rewrites this list and it
     // travels draft -> order -> approval -> live store in store_config.
     motionEffects: cfg?.motionEffects ? [...cfg.motionEffects] : [...BALANCED_MOTION_EFFECTS],
+    // 3D button style: new stores start on the ledge treatment; the
+    // Studio «الهيكل» picker rewrites it and it travels draft -> order
+    // -> approval -> live store in store_config. Existing stores keep
+    // legacy flat buttons until the merchant picks a style.
+    buttonStyle: DEFAULT_BUTTON_STYLE,
     accentColor: meta.accentColor,
     customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `https://sketchorder.vercel.app/#/store/${tmplId}`,
     currency: 'ج.م',

@@ -42,6 +42,7 @@ import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
 import { formatDateArLatin, formatNum } from '../utils/format-numbers';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
+import { Bdi, resolveStoreLanguage, storeLangAttrs, storeT, StoreLanguageProvider } from './storefront/storeLanguage';
 import {
   MotionEffectsOverlays,
   MotionEffectsRoot,
@@ -49,13 +50,15 @@ import {
   useMotionEffects,
 } from './storefront/MotionEffectsEngine';
 import { resolveMotionEffects } from '../config/motion-effects';
+import { buttonStyleClass } from '../config/button-styles';
+import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { loadTenantStore, loadTenantOrders, submitTenantOrder } from '../lib/storePersistence';
 import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
 import { generateOrderId } from '../lib/orderIds';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import type { EasyOrdersOptions } from './studioData';
-import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, paradigmClassFor, TEMPLATE_TAGLINES_MAP } from './studioData';
+import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, paradigmClassFor, designWorldClassFor, designWorldVarsFor, resolveDesignWorld, TEMPLATE_TAGLINES_MAP } from './studioData';
 import { getColorScheme } from './studioColorSchemes';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import {
@@ -66,7 +69,7 @@ import {
 } from './storefront/BottomBarSystem';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { contrastTextOn } from './templateCardComposition';
+import { applyColorMode, deriveSafePalette, safePaletteVars } from '../utils/theme-contrast';
 import { StoreProductPage } from './StoreProductPage';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import {
@@ -116,7 +119,7 @@ import { FariqDuel } from './storefront/FariqDuel';
 import { RiwaqRibbons } from './storefront/RiwaqRibbons';
 import { SarhConfigurator } from './storefront/SarhConfigurator';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
-import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
+import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
@@ -141,6 +144,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onBackToHome,
 }) => {
  const [store, setStore] = useState<TenantStoreAccount | null>(null);
+ // Storefront language (ar default / en LTR) from the merchant's config;
+ // st() translates hardcoded UI strings, the provider below pins nested
+ // t()/st() consumers (header, product page, footer) to the same language.
+ const storeLang = resolveStoreLanguage(store?.storeConfig);
+ const st = storeT(storeLang);
  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
  // M4 holding page: set when this slug belongs to a store still
  // pending approval (brand name for the branded holding copy).
@@ -163,7 +171,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (next) playButtonPop();
  };
  const soundToggleBtn = (
- <button type="button" onClick={toggleSounds} className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0" aria-label={soundsOn ? 'كتم الصوت' : 'تشغيل الصوت'}>
+ <button type="button" onClick={toggleSounds} className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0" aria-label={soundsOn ? st('كتم الصوت') : st('تشغيل الصوت')}>
  {soundsOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
  </button>
  );
@@ -409,12 +417,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6" dir="rtl">
  <div className="text-center space-y-4 max-w-md">
  <div className="text-5xl" aria-hidden="true">⏳</div>
- <p className="text-3xl sm:text-4xl font-black leading-snug">متجر {pendingHolding} قيد التجهيز والتفعيل قريباً</p>
- <p className="font-bold text-zinc-600 leading-relaxed">الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول — عادةً خلال أقل من 15 دقيقة.</p>
+ <p className="text-3xl sm:text-4xl font-black leading-snug">{st('متجر')} <Bdi>{pendingHolding}</Bdi> {st('قيد التجهيز والتفعيل قريباً')}</p>
+ <p className="font-bold text-zinc-600 leading-relaxed">{st('الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول — عادةً خلال أقل من 15 دقيقة.')}</p>
  <p className="text-xs font-bold text-zinc-500" dir="ltr">https://sketchorder.vercel.app/#/store/{subdomain}</p>
  <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">تحديث الحالة الآن ↻</button>
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">الرجوع للرئيسية</button>
+ <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">{st('تحديث الحالة الآن ↻')}</button>
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">{st('الرجوع للرئيسية')}</button>
  </div>
  <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
  </div>
@@ -426,11 +434,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
  <div className="text-center space-y-4 max-w-md">
- <p className="text-5xl font-black">المتجر غير موجود</p>
- <p className="font-bold text-slate-300">اللينك {`https://sketchorder.vercel.app/#/store/${subdomain}`} لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.</p>
+ <p className="text-5xl font-black">{st('المتجر غير موجود')}</p>
+ <p className="font-bold text-slate-300">{st('اللينك')} {`https://sketchorder.vercel.app/#/store/${subdomain}`} {st('لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.')}</p>
  <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] font-black text-xs">الرجوع للرئيسية</button>
- <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">تصفح القوالب</button>
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] font-black text-xs">{st('الرجوع للرئيسية')}</button>
+ <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">{st('تصفح القوالب')}</button>
  </div>
  </div>
  </div>
@@ -442,7 +450,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
  <div className="text-center space-y-3">
  <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
- <p className="font-bold">جاري تحميل المتجر المستقل...</p>
+ <p className="font-bold">{st('جاري تحميل المتجر المستقل...')}</p>
  </div>
  </div>
  );
@@ -480,7 +488,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    storeLogoImg ? (
      <SmartStoreImage slot="thumbnail" src={storeLogoImg} alt={storeConfig.storeName} className={imgClassName} />
    ) : useSpan ? (
-     <span className={textClassName}>{storeConfig.storeName}</span>
+     <span className={textClassName}><Bdi>{storeConfig.storeName}</Bdi></span>
    ) : (
      <p className={textClassName} style={{ fontFamily: "'Playfair Display', serif" }}>
        {storeConfig.storeName}
@@ -492,8 +500,28 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // accent classes below), page/card backgrounds, text colour, and dark
  // handling. No scheme id → today's behavior unchanged.
  const liveScheme = getColorScheme(storeConfig.colorSchemeId);
- const isDarkTemplate = eoDarkOverride ?? (liveScheme ? liveScheme.dark : (templateMeta?.dark ?? false));
- const liveCardBg = liveScheme?.cardBg;
+ // Colour mode (Studio dark/light toggle): config.colorMode flips the
+ // scheme/template tone into accent-tinted opposite surfaces via the
+ // same applyColorMode the Studio preview runs, so preview = live.
+ // Absent/same-as-native -> tone unchanged. liveTone is only set when
+ // a scheme exists OR the mode actually flipped, preserving the old
+ // class-based surfaces for native no-scheme stores byte-for-byte.
+ // The merchant's stamped accentColor wins (it is what the preview
+ // showed; scheme/template accent are the fallbacks for old stores).
+ const liveAccent = storeConfig.accentColor ?? liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B';
+ const liveToneRaw = applyColorMode(
+  {
+   accent: liveAccent,
+   bgPage: liveScheme?.bgPage ?? templateMeta?.bgPage ?? '#FAFAFA',
+   cardBg: liveScheme?.cardBg ?? templateMeta?.cardBg ?? '#FFFFFF',
+   textColor: liveScheme?.textColor ?? templateMeta?.textColor ?? '#0F172A',
+  },
+  storeConfig.colorMode,
+ );
+ const liveModeFlipped = liveToneRaw.dark !== (liveScheme ? liveScheme.dark : (templateMeta?.dark ?? false));
+ const liveTone = liveScheme || liveModeFlipped ? liveToneRaw : undefined;
+ const isDarkTemplate = eoDarkOverride ?? liveToneRaw.dark;
+ const liveCardBg = liveTone?.cardBg;
  // Easy-orders derived switches (all from `eo`, with defaults, so a new
  // template can omit them). Palette comes from accentColor/bgPage/cardBg
  // via the --acc var and liveScheme, as always.
@@ -503,8 +531,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // 'marquee'. When it shows, the generic shipping strip stays hidden
  // so the store does not get two announcement strips.
  const showMarquee = eoAnnouncement === 'marquee' || (features?.marquee ?? false);
- const liveAccent = liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B';
- const liveOnAcc = contrastTextOn(liveAccent);
+ // Module 3: contrast-safe tokens for the live store. --acc is the
+ // ink-safe accent SURFACE (accentInk >= 7:1 on it); accent-as-text
+ // uses --acc-text (>= 4.5:1 on card + page); raw accent survives as
+ // --acc-raw for decorative fx. See utils/theme-contrast.ts.
+ const livePalette = deriveSafePalette(liveToneRaw);
+ const liveOnAcc = livePalette.accentInk;
  const bundleRule = features?.bundle;
  const eoHeaderKind = isEasyOrders ? (eo.header ?? 'centered') : 'standard';
  const eoHeaderCentered = eoHeaderKind === 'centered';
@@ -591,7 +623,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   ? 'grid grid-cols-2 gap-3 px-3.5 md:gap-6 flex-1 min-w-0'
   : `grid ${templateMeta?.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'} md:grid-cols-3 lg:grid-cols-4 gap-3 px-3.5 md:gap-6 flex-1 min-w-0`;
  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
- const eoBuyLabel = eo.buyCtaLabel ?? 'إتمام الطلب';
+ const eoBuyLabel = eo.buyCtaLabel ?? st('إتمام الطلب');
  const eoHeroSlides = storeConfig.products.slice(0, 3);
  const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
  const eoHeroProduct = storeConfig.products[0];
@@ -615,24 +647,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Latest real order for the toast (null → no toast).
  const toastOrder = (recentOrders ?? [])[0] ?? null;
  const toastFirstName = toastOrder ? toastOrder.customerName.split(' ')[0] : '';
- const toastProductName = toastOrder?.items[0]?.name ?? 'منتج من المتجر';
+ const toastProductName = toastOrder?.items[0]?.name ?? st('منتج من المتجر');
  const toastMinutes = toastOrder ? Math.max(1, Math.round((Date.now() - new Date(toastOrder.createdAt).getTime()) / 60000)) : 0;
  const toastAgo = toastMinutes < 60
- ? `قبل ${toastMinutes} دقيقة`
+ ? (storeLang === 'en' ? `${toastMinutes} min ago` : `قبل ${toastMinutes} دقيقة`)
  : toastMinutes < 1440
- ? `قبل ${Math.floor(toastMinutes / 60)} ساعة`
- : `قبل ${Math.floor(toastMinutes / 1440)} يوم`;
+ ? (storeLang === 'en' ? `${Math.floor(toastMinutes / 60)} h ago` : `قبل ${Math.floor(toastMinutes / 60)} ساعة`)
+ : (storeLang === 'en' ? `${Math.floor(toastMinutes / 1440)} d ago` : `قبل ${Math.floor(toastMinutes / 1440)} يوم`);
 
  const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor, qty = 1) => {
  if (isSoldOut(product)) return; // Module 7: نفذت الكمية never enters the cart
  // M5: clamp to tracked stock (variant-aware); untracked = unlimited.
  const tracked = stockOf(product, size, color);
- if (tracked !== null && tracked <= 0) { setStockError(`«${product.name}» نفذت الكمية`); return; }
+ if (tracked !== null && tracked <= 0) { setStockError(`«${product.name}» ${st('نفذت الكمية')}`); return; }
  const inCart = cart.filter((i) => i.id === product.id && i.selectedSize === size && i.selectedColor === color)
    .reduce((sum, i) => sum + i.quantity, 0);
  qty = clampQtyToStock(product, qty, size, color);
  if (tracked !== null) qty = Math.max(0, Math.min(qty, tracked - inCart));
- if (qty <= 0) { setStockError(`«${product.name}» متبقي ${tracked} فقط — دي كل الكمية المتاحة`); return; }
+ if (qty <= 0) { setStockError(storeLang === 'en' ? `«${product.name}» — only ${tracked} left, that is all the stock available` : `«${product.name}» متبقي ${tracked} فقط — دي كل الكمية المتاحة`); return; }
  setStockError('');
  playCashSound();
  setAddedToast(true);
@@ -832,7 +864,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setActiveProduct(null);
  return { ok: true, orderId };
  } catch {
- return { ok: false, error: 'تعذر إرسال الطلب — حاول مرة أخرى' };
+ return { ok: false, error: st('تعذر إرسال الطلب — حاول مرة أخرى') };
  }
  };
 
@@ -921,10 +953,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // renderers (compact market card, menu row, look card). All reuse the
  // same openProduct / handleAddToCart handlers as the standard cards.
  const STORE_PAGES = [
-  ['home', 'الرئيسية'],
-  ['offers', 'العروض'],
-  ['products', 'المنتجات'],
-  ['about', 'عن المتجر'],
+  ['home', st('الرئيسية')],
+  ['offers', st('العروض')],
+  ['products', st('المنتجات')],
+  ['about', st('عن المتجر')],
  ] as const;
  // L4 market: compact card for horizontally scrolling category rows.
  // `grow` stretches a card when its row holds only 1–2 cards, so a small
@@ -938,29 +970,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     className={grow
      ? "effect-tilt flex-1 min-w-0 max-w-sm bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"
      : "effect-tilt w-44 shrink-0 bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"}
-    style={liveCardBg ? { backgroundColor: liveCardBg, color: liveScheme?.textColor } : undefined}
+    style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
    >
     <div className="relative aspect-square bg-slate-100 overflow-hidden">
      <CrossfadeStoreImage src={cardViews(prod).src} alt={prod.name} className="w-full h-full object-cover" />
-     {discount > 0 && isSectionOn(storeConfig, 'badges') && (
-      <span className={`absolute top-2 right-2 px-2 py-1 rounded-full bg-red-500 text-white text-[11px] font-black${storeConfig.offerEndsAt ? ' discount-pulse' : ''}`}>
-       خصم {discount}%
-      </span>
-     )}
-     {(prod.promoBadge || prod.stockStatus) && (
-      <span className="absolute bottom-2 right-2 flex flex-wrap gap-1">
-       <PromoBadge product={prod} />
-       <StockBadge product={prod} />
+     {/* Module 3: max ONE badge per card (stock > discount > promo). */}
+     {(prod.promoBadge || prod.stockStatus || (discount > 0 && isSectionOn(storeConfig, 'badges'))) && (
+      <span className="absolute top-2 right-2 z-10 flex max-w-[calc(100%-16px)]">
+       <ProductCardBadge product={prod} discountPct={isSectionOn(storeConfig, 'badges') ? discount : 0} discountPulse={!!storeConfig.offerEndsAt} />
       </span>
      )}
     </div>
     <div className="p-3 space-y-1">
-     <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto">{prod.name}</h3>
+     <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto"><Bdi>{prod.name}</Bdi></h3>
      {cardVariantSwatches(prod)}
      <p className="font-black text-base">
       {prod.price} {storeConfig.currency}
       {prod.originalPrice && prod.originalPrice > prod.price && (
-       <span className="text-xs opacity-50 line-through mr-1.5 font-bold">{prod.originalPrice}</span>
+       <span className="text-xs line-through mr-1.5 font-bold" style={{ color: 'var(--sf-muted)' }}>{prod.originalPrice}</span>
       )}
      </p>
      <button
@@ -972,7 +999,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
       className="w-full py-2 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs disabled:opacity-50 disabled:cursor-not-allowed"
       style={{ backgroundColor: 'var(--acc, #D9722B)' }}
      >
-      {isSoldOut(prod) ? 'نفذت الكمية' : 'أضف إلى السلة'}
+      {isSoldOut(prod) ? st('نفذت الكمية') : st('أضف إلى السلة')}
      </button>
     </div>
    </div>
@@ -1001,16 +1028,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   >
    <span className="w-20 shrink-0"><CrossfadeStoreImage slot="thumbnail" src={cardViews(prod).src} alt={prod.name} className="w-20 h-20 rounded-xl object-cover" /></span>
    <div className="flex-1 min-w-0">
-    <h3 className="font-black text-sm leading-snug" dir="auto">{prod.name}</h3>
+    <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto"><Bdi>{prod.name}</Bdi></h3>
     {(prod.promoBadge || prod.stockStatus) && (
-     <span className="mt-0.5 flex flex-wrap gap-1"><PromoBadge product={prod} /><StockBadge product={prod} /></span>
+     <span className="mt-0.5 flex max-w-full"><ProductCardBadge product={prod} /></span>
     )}
     {cardVariantSwatches(prod, 16)}
-    <p className="text-xs font-bold opacity-60 line-clamp-2 mt-0.5">{prod.description || prod.category}</p>
+    <p className="text-xs font-bold line-clamp-2 mt-0.5" style={{ color: 'var(--sf-muted)' }}>{prod.description || prod.category}</p>
     <p className="font-black text-base mt-1">
      {prod.price} {storeConfig.currency}
      {prod.originalPrice && prod.originalPrice > prod.price && (
-      <span className="text-xs opacity-50 line-through mr-1.5 font-bold">{prod.originalPrice}</span>
+      <span className="text-xs line-through mr-1.5 font-bold" style={{ color: 'var(--sf-muted)' }}>{prod.originalPrice}</span>
      )}
     </p>
    </div>
@@ -1022,7 +1049,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     }}
     className="w-10 h-10 rounded-full text-[var(--on-acc,#FFFFFF)] shrink-0 flex items-center justify-center shadow disabled:opacity-40 disabled:cursor-not-allowed"
     style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-    aria-label={isSoldOut(prod) ? 'نفذت الكمية' : 'أضف للسلة'}
+    aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
    >
     <Plus className="w-5 h-5" />
    </button>
@@ -1036,13 +1063,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    className="relative rounded-3xl overflow-hidden cursor-pointer group"
   >
    <CrossfadeStoreImage src={cardViews(prod).src} alt={prod.name} className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-300 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+   <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
    {(prod.promoBadge || prod.stockStatus) && (
-    <span className="absolute top-3 right-3 flex flex-wrap gap-1"><PromoBadge product={prod} /><StockBadge product={prod} /></span>
+    <span className="absolute top-3 right-3 z-10 flex max-w-[calc(100%-24px)]"><ProductCardBadge product={prod} /></span>
    )}
-   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
    <div className="absolute bottom-0 right-0 left-0 p-5 flex items-end justify-between gap-3 text-white">
     <div className="min-w-0">
-     <h3 className="font-black text-lg leading-snug" dir="auto">{prod.name}</h3>
+     <h3 className="font-black text-lg leading-snug line-clamp-2" dir="auto"><Bdi>{prod.name}</Bdi></h3>
      <p className="font-black text-base mt-0.5">
       {prod.price} {storeConfig.currency}
       {prod.originalPrice && prod.originalPrice > prod.price && (
@@ -1057,7 +1084,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
       handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
      }}
      className="w-11 h-11 rounded-full bg-white text-slate-900 shrink-0 flex items-center justify-center shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
-     aria-label={isSoldOut(prod) ? 'نفذت الكمية' : 'أضف للسلة'}
+     aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
     >
      <Plus className="w-5 h-5" />
     </button>
@@ -1090,7 +1117,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
         : 'bg-inherit hover:bg-slate-500/10 opacity-85 hover:opacity-100'
       }`}
      >
-      {cat}
+      <Bdi>{st(cat)}</Bdi>
       {features?.filterPills && (
        <span className="ms-1 text-[10px] font-bold opacity-70">({countForCategory(cat)})</span>
       )}
@@ -1132,7 +1159,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // openProduct, so activeProduct stays null for these templates.
  const addedToastEl = addedToast ? (
  <div data-added-toast className="pointer-events-none fixed bottom-24 left-1/2 z-[90] -translate-x-1/2 rounded-full bg-slate-950 px-5 py-2.5 text-sm font-black text-white shadow-2xl">
- ✓ تمت الإضافة
+ {st('✓ تمت الإضافة')}
  </div>
  ) : null;
  if (
@@ -1205,9 +1232,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
  if (!paradigmEl) paradigmEl = <RashfaDispenser {...paradigmProps} />;
  return (
- <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className="relative">
+ <StoreLanguageProvider lang={storeLang}>
+ <div {...storeLangAttrs(storeLang)}>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}
  </MotionEffectsRoot>
+ </div>
+ </StoreLanguageProvider>
  );
  }
 
@@ -1217,14 +1248,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // storefront return — so no hook ever runs after an early return.
  if (activeProduct) {
  return (
- <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className="relative">
+ <StoreLanguageProvider lang={storeLang}>
+ <div {...storeLangAttrs(storeLang)}>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk } as React.CSSProperties}>
  <StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
  products={storeConfig.products}
  currency={storeConfig.currency}
- accent={liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B'}
- onAccText={contrastTextOn(liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B')}
+ accent={liveAccent}
+ onAccText={livePalette.accentInk}
  dark={isDarkTemplate}
  cardBg={liveCardBg}
  fullPage
@@ -1273,6 +1306,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  {addedToastEl}
  </MotionEffectsRoot>
+ </div>
+ </StoreLanguageProvider>
  );
  }
 
@@ -1280,14 +1315,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    suppressMarqueeStrip: showMarquee,
  });
  return (
+ <StoreLanguageProvider lang={storeLang}>
  <div
  ref={tenantRootRef}
  {...tenantFxAttrs}
- // Bought-store content is Arabic regardless of the platform language:
- // pin the storefront to RTL so switching the site to en/fr/de/es does
- // not flip a client's Arabic store to LTR.
- dir="rtl"
- className={`tenant-store fx-ambient-bg relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-white ${variantCls} ${paradigmClassFor(storeConfig)} ${
+ // Bought-store language is the merchant's Studio choice, regardless of
+ // the platform language: ar (default) pins RTL, en renders LTR — so
+ // switching the site to en/fr/de/es never flips a client's store.
+ {...storeLangAttrs(storeLang)}
+ data-design-world={resolveDesignWorld(storeConfig, store.templateId)}
+ className={`tenant-store fx-ambient-bg relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-[var(--on-acc,#FFFFFF)] ${variantCls} ${designWorldClassFor(storeConfig, store.templateId)} ${paradigmClassFor(storeConfig)} ${buttonStyleClass(storeConfig)} ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
  style={{
@@ -1301,9 +1338,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // --acc is ALWAYS set: scheme accent, else the template's own accent,
  // else the platform default — so no store (e.g. old stores with no
  // colorSchemeId) ever renders a bare var(--acc) as transparent.
- '--acc': liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B',
- '--on-acc': contrastTextOn(liveScheme?.accent ?? templateMeta?.accentColor ?? '#D9722B'),
- ...(liveScheme ? { backgroundColor: liveScheme.bgPage, color: liveScheme.textColor } : {}),
+ '--acc': livePalette.accentStrong,
+ '--on-acc': livePalette.accentInk,
+ '--acc-text': livePalette.accentText,
+ '--acc-raw': liveAccent,
+ ...safePaletteVars(livePalette),
+ // Design DNA World geometry tokens (design-worlds.ts); paradigm
+ // tokens in index.css still override these where both apply.
+ ...designWorldVarsFor(storeConfig, store.templateId),
+ ...(liveTone ? { backgroundColor: liveTone.bgPage, color: liveTone.textColor } : {}),
  // The font the merchant picked in the Studio (storeConfig.fontFamily)
  // wins over the template's own font; headings pick it up via the
  // .tenant-store rule in index.css, body text inherits it here.
@@ -1316,13 +1359,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  {store?.status === 'suspended' && (
         <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] px-4 py-2 text-center text-xs font-black flex items-center justify-center gap-2" style={{ order: -30 }}>
-          <span>تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.</span>
+          <span>{st('تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.')}</span>
         </div>
       )}
       <div className="bg-slate-950 text-white border-b border-slate-800 text-xs py-2 px-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 select-none" style={{ order: -30 }}>
  <div className="flex items-center gap-2 min-w-0 flex-1">
  <span className="w-2 h-2 rounded-full bg-[var(--acc,#D9722B)] animate-ping shrink-0"></span>
- <span className="font-bold shrink-0">أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:</span>
+ <span className="font-bold shrink-0">{st('أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:')}</span>
  <span className="font-mono text-zinc-400 font-black truncate min-w-0" dir="ltr">
  https://sketchorder.vercel.app/#/store/{subdomain}
  </span>
@@ -1336,7 +1379,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }}
  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold"
  >
- الرئيسية
+ {st('الرئيسية')}
  </button>
  </div>
  </div>
@@ -1347,12 +1390,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Announcement Strip */}
  {eoAnnouncement === 'shipping' && !showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
  <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-4 text-center" style={{ order: -20 }}>
- شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي
+ {st('شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي')}
  </div>
  )}
  {eoAnnouncement === 'returns' && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
  <div className="bg-black text-white text-[11px] font-black py-1.5 px-4 text-center" style={{ order: -20 }}>
- استلام ✅ | استبدال أو استرجاع خلال 14 يوم
+ {st('استلام ✅ | استبدال أو استرجاع خلال 14 يوم')}
  </div>
  )}
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && (eo.marqueeText ?? features?.marqueeText) && isSectionOn(storeConfig, 'announcementBar') && (
@@ -1387,13 +1430,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {rawAxes.cart === 'top-bar' && (
  <div className="flex items-center gap-2 px-4 py-1.5 text-xs font-black border-b border-slate-200 bg-white text-slate-900" style={{ order: -20 }}>
  <ShoppingBag className="w-4 h-4 shrink-0" />
- <span className="flex-1 truncate">{cartCount} منتج — {grandTotal} {storeConfig.currency}</span>
+ <span className="flex-1 truncate">{cartCount} {st('منتج —')} {grandTotal} {storeConfig.currency}</span>
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="px-3 py-1 rounded-lg text-[var(--on-acc,#FFFFFF)] text-[11px] font-black shrink-0"
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  >
- عرض الطلب
+ {st('عرض الطلب')}
  </button>
  </div>
  )}
@@ -1415,7 +1458,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setEoMenuOpen(true); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="القائمة"
+ aria-label={st('القائمة')}
  >
  <Menu className="w-5 h-5" />
  </button>
@@ -1431,7 +1474,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={openStoreSearch}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="بحث"
+ aria-label={st('بحث')}
  >
  <Search className="w-5 h-5" />
  </button>
@@ -1439,7 +1482,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setEoDarkOverride((v) => (v === null ? !isDarkTemplate : !v)); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="تبديل المظهر"
+ aria-label={st('تبديل المظهر')}
  >
  {isDarkTemplate ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
  </button>
@@ -1448,7 +1491,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1475,7 +1518,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={openStoreSearch}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="بحث"
+ aria-label={st('بحث')}
  >
  <Search className="w-5 h-5" />
  </button>
@@ -1483,7 +1526,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setEoDarkOverride((v) => (v === null ? !isDarkTemplate : !v)); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="تبديل المظهر"
+ aria-label={st('تبديل المظهر')}
  >
  {isDarkTemplate ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
  </button>
@@ -1492,7 +1535,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1517,7 +1560,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none" />
  <input
  type="text"
- placeholder="ابحث عن أي منتج..."
+ placeholder={st('ابحث عن أي منتج...')}
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  className={`w-full pr-10 pl-4 py-2 rounded-full text-xs font-bold border transition-colors outline-none ${
@@ -1530,17 +1573,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {/* Cart Icon & Actions */}
  <div className="flex items-center gap-3">
- <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 lg:hidden" aria-label="القائمة">
+ <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 lg:hidden" aria-label={st('القائمة')}>
  <Menu className="w-5 h-5" />
  </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 md:hidden" aria-label="بحث">
+ <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 md:hidden" aria-label={st('بحث')}>
  <Search className="w-5 h-5" />
  </button>
  {(eo.darkToggle ?? false) && isEasyOrders && (
  <button
  onClick={() => { playClick(); setEoDarkOverride((v) => (v === null ? !isDarkTemplate : !v)); }}
  className="p-2 rounded-full hover:opacity-70 shrink-0"
- aria-label="تبديل المظهر"
+ aria-label={st('تبديل المظهر')}
  >
  {isDarkTemplate ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
  </button>
@@ -1554,7 +1597,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="relative p-2.5 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-xs flex items-center gap-2 shadow-sm transition-transform active:scale-95"
  >
  <ShoppingBag className="w-5 h-5" />
- <span className="hidden sm:inline">السلة</span>
+ <span className="hidden sm:inline">{st('السلة')}</span>
  {cart.length > 0 && (
  <span className="w-5 h-5 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
  {cart.reduce((sum, item) => sum + item.quantity, 0)}
@@ -1571,7 +1614,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onClick={() => { playClick(); setActivePage('home'); }}
  className="shrink-0 px-3 py-1.5 rounded-full text-xs font-black border border-black/15 hover:border-black"
  >
- الرئيسية
+ {st('الرئيسية')}
  </button>
  {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => (
  <button
@@ -1580,7 +1623,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'text-[var(--on-acc,#FFFFFF)]' : 'border border-black/15 hover:border-black'}`}
  style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  >
- {c}
+ <Bdi>{st(c)}</Bdi>
  {features?.filterPills && (
  <span className="ms-1 text-[10px] font-bold opacity-70">({countForCategory(c)})</span>
  )}
@@ -1595,10 +1638,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      The pages nav for these lives in the underline row above <main>. */}
  {(isHeaderMinimal || isHeaderTransparent) && (
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex h-[46px] py-0 px-3.5 items-center gap-3 lg:hidden">
-  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="القائمة">
+  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
  <Menu className="w-5 h-5" />
  </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="بحث">
+ <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
  <Search className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
@@ -1608,7 +1651,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1623,10 +1666,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      The cart button shows unless the bottom nav already holds it. */}
  {isHeaderLogoOnly && (
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex h-[46px] py-0 px-3.5 items-center gap-3 lg:hidden">
-  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="القائمة">
+  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
  <Menu className="w-5 h-5" />
  </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="بحث">
+ <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
  <Search className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
@@ -1638,7 +1681,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1658,11 +1701,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setEoMenuOpen(true); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="القائمة"
+ aria-label={st('القائمة')}
  >
  <Menu className="w-5 h-5" />
  </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="بحث">
+ <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
  <Search className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
@@ -1674,7 +1717,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1694,10 +1737,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <nav className="border-t border-inherit/20">
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
  {([
- ['home', 'الرئيسية'],
- ['offers', 'العروض'],
- ['products', 'المنتجات'],
- ['about', 'عن المتجر'],
+ ['home', st('الرئيسية')],
+ ['offers', st('العروض')],
+ ['products', st('المنتجات')],
+ ['about', st('عن المتجر')],
  ] as const).map(([page, label]) => (
  <button
  key={page}
@@ -1737,7 +1780,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={page}
  onClick={() => { playClick(); setActivePage(page); }}
- className={`relative shrink-0 whitespace-nowrap text-sm font-semibold ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-80 hover:opacity-100'}`}
+ className={`relative shrink-0 whitespace-nowrap text-sm font-semibold ${activePage === page ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-80 hover:opacity-100'}`}
  >
  {label}
  {activePage === page && (
@@ -1749,9 +1792,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`hidden shrink-0 whitespace-nowrap text-sm font-semibold xl:block ${selectedCategory === c && activePage === 'products' ? 'text-[var(--acc,#D9722B)]' : 'opacity-80 hover:opacity-100'}`}
+ className={`hidden shrink-0 whitespace-nowrap text-sm font-semibold xl:block ${selectedCategory === c && activePage === 'products' ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-80 hover:opacity-100'}`}
  >
- {c}
+ <Bdi>{st(c)}</Bdi>
  </button>
  ))}
  </div>
@@ -1760,7 +1803,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-40" />
  <input
  type="text"
- placeholder="ابحث عن أي منتج..."
+ placeholder={st('ابحث عن أي منتج...')}
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  className={`w-full max-w-[240px] rounded-full border py-2 pe-4 ps-10 text-xs font-bold outline-none transition-colors ${
@@ -1777,7 +1820,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  >
  <ShoppingBag className="h-5 w-5" />
- <span>السلة</span>
+ <span>{st('السلة')}</span>
  {cart.length > 0 && (
  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1 text-[11px] font-bold text-white">
  {cartCount}
@@ -1812,17 +1855,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <input
  data-store-search-input
  type="text"
- placeholder="ابحث عن أي منتج..."
+ placeholder={st('ابحث عن أي منتج...')}
  value={searchQuery}
  onChange={(e) => { setSearchQuery(e.target.value); if (activePage !== 'products' && activePage !== 'offers') setActivePage('products'); }}
  className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none"
  />
  {searchQuery && (
- <span className="shrink-0 text-[11px] font-black opacity-60">{filteredProducts.length} نتيجة</span>
+ <span className="shrink-0 text-[11px] font-black opacity-60">{filteredProducts.length} {st('نتيجة')}</span>
  )}
  <button
  type="button"
- aria-label={searchQuery ? 'مسح البحث' : 'إغلاق البحث'}
+ aria-label={searchQuery ? st('مسح البحث') : st('إغلاق البحث')}
  data-store-search-clear
  onClick={() => { if (searchQuery) setSearchQuery(''); else setEoShowSearch(false); }}
  className="shrink-0 rounded-full p-1 hover:bg-black/5 dark:hover:bg-white/10"
@@ -1833,12 +1876,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  )}
  {eoMenuOpen && (
- <div className="fixed inset-0 z-[80]" role="dialog" aria-label="قائمة المتجر">
- <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 h-full w-full bg-black/50" onClick={() => setEoMenuOpen(false)} />
+ <div className="fixed inset-0 z-[80]" role="dialog" aria-label={st('قائمة المتجر')}>
+ <button type="button" aria-label={st('إغلاق القائمة')} className="absolute inset-0 h-full w-full bg-black/50" onClick={() => setEoMenuOpen(false)} />
  <aside data-store-menu-drawer className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85vw] flex-col gap-1 overflow-y-auto bg-white p-4 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-white">
  <div className="mb-2 flex items-center justify-between">
- <p className="text-base font-black">{storeConfig.storeName}</p>
- <button type="button" aria-label="إغلاق" onClick={() => setEoMenuOpen(false)} className="rounded-full p-1.5 hover:bg-black/5 dark:hover:bg-white/10">
+ <p className="text-base font-black"><Bdi>{storeConfig.storeName}</Bdi></p>
+ <button type="button" aria-label={st('إغلاق')} onClick={() => setEoMenuOpen(false)} className="rounded-full p-1.5 hover:bg-black/5 dark:hover:bg-white/10">
  <X className="h-5 w-5" />
  </button>
  </div>
@@ -1852,7 +1895,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {label}
  </button>
  ))}
- <p className="mt-3 px-3 text-[11px] font-black opacity-50">التصنيفات</p>
+ <p className="mt-3 px-3 text-[11px] font-black opacity-50">{st('التصنيفات')}</p>
  {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => (
  <button
  key={c}
@@ -1861,7 +1904,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); setEoMenuOpen(false); window.setTimeout(scrollToProducts, 60); }}
  className={`rounded-xl px-3 py-2.5 text-start text-sm font-bold ${selectedCategory === c ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
  >
- {c}
+ <Bdi>{st(c)}</Bdi>
  </button>
  ))}
  <a
@@ -1872,7 +1915,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2.5 text-sm font-black text-emerald-600 dark:text-emerald-400"
  >
  <MessageCircle className="h-4 w-4" />
- تواصل واتساب
+ {st('تواصل واتساب')}
  </a>
  </aside>
  </div>
@@ -1887,13 +1930,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  alt={storeConfig.storeName}
  title={storeConfig.storeName}
  subtitle={storeConfig.tagline}
- ctaLabel="تسوق المجموعة الآن"
+ ctaLabel={st('تسوق المجموعة الآن')}
  ctaVisibility="desktop-viewport"
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent={liveAccent}
  onAccent={liveOnAcc}
  surface={liveCardBg ?? '#FFFFFF'}
- textColor={liveScheme?.textColor ?? '#0F172A'}
+ textColor={liveTone?.textColor ?? '#0F172A'}
  scrim="rtl"
  align="center"
  className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
@@ -1912,7 +1955,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  alt={storeConfig.storeName}
  title={storeConfig.storeName}
  subtitle={storeConfig.tagline}
- ctaLabel="تسوق المجموعة الآن"
+ ctaLabel={st('تسوق المجموعة الآن')}
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent="#FFFFFF"
  onAccent="#0F172A"
@@ -1926,10 +1969,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {showOverlayHeader && (
  <header className="absolute inset-x-0 top-0 z-10 text-white">
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-3">
- <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label="القائمة">
+ <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
  <Menu className="w-5 h-5" />
  </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label="بحث">
+ <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
  <Search className="w-5 h-5" />
  </button>
  <div className="flex-1 min-w-0 text-center">
@@ -1938,7 +1981,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="relative p-2 rounded-full hover:bg-white/10 transition-colors shrink-0"
- aria-label="السلة"
+ aria-label={st('السلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  {cart.length > 0 && (
@@ -1965,13 +2008,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  alt={storeConfig.storeName}
  title={storeConfig.storeName}
  subtitle={storeConfig.tagline}
- ctaLabel="تسوق المجموعة الآن"
+ ctaLabel={st('تسوق المجموعة الآن')}
  ctaVisibility="desktop-viewport"
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent={liveAccent}
  onAccent={liveOnAcc}
  surface={liveCardBg ?? '#FFFFFF'}
- textColor={liveScheme?.textColor ?? '#0F172A'}
+ textColor={liveTone?.textColor ?? '#0F172A'}
  scrim="rtl"
  align="center"
  className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
@@ -1993,7 +2036,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] lg:h-[480px] xl:h-[540px] object-cover rounded-2xl [animation:none]" />
  ) : null}
  <p className="font-black text-2xl sm:text-4xl lg:text-5xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
- {storeConfig.storeName}
+ <Bdi>{storeConfig.storeName}</Bdi>
  </p>
  {eo.headerTagline ? (
  <p className="text-[10px] font-bold tracking-[0.3em] opacity-60">{eo.headerTagline}</p>
@@ -2005,7 +2048,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }}
  className="mt-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-950 text-white font-black text-xs shadow-md transition-transform active:scale-95"
  >
- <span>{eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : `تسوق ${templateMeta?.categoryBadge ?? 'المنتجات'}`}</span>
+ <span>{eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : `تسوق ${templateMeta?.categoryBadge ?? st('المنتجات')}`}</span>
  <ArrowRight className="w-4 h-4 -scale-x-100" />
  </button>
  </div>
@@ -2022,7 +2065,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  disabled={eoHeroIdx <= 0}
  onClick={() => setEoHeroIdx((i) => Math.max(0, i - 1))}
  className="absolute top-1/2 -translate-y-1/2 right-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label="الصورة السابقة"
+ aria-label={st('الصورة السابقة')}
  >
  <ChevronRight className="w-5 h-5" />
  </button>
@@ -2030,13 +2073,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  disabled={eoHeroIdx >= eoHeroSlides.length - 1}
  onClick={() => setEoHeroIdx((i) => Math.min(eoHeroSlides.length - 1, i + 1))}
  className="absolute top-1/2 -translate-y-1/2 left-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label="الصورة التالية"
+ aria-label={st('الصورة التالية')}
  >
  <ChevronLeft className="w-5 h-5" />
  </button>
  <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
  {eoHeroSlides.map((sl, i) => (
- <button key={sl.id} onClick={() => setEoHeroIdx(i)} aria-label={`صورة ${i + 1}`} className={`w-2 h-2 rounded-full ${i === Math.min(eoHeroIdx, eoHeroSlides.length - 1) ? 'bg-white' : 'bg-white/50'}`} />
+ <button key={sl.id} onClick={() => setEoHeroIdx(i)} aria-label={`${st('صورة')} ${i + 1}`} className={`w-2 h-2 rounded-full ${i === Math.min(eoHeroIdx, eoHeroSlides.length - 1) ? 'bg-white' : 'bg-white/50'}`} />
  ))}
  </div>
  <div className="absolute bottom-0 right-0 left-0 p-5 text-white space-y-2">
@@ -2075,7 +2118,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {heroTitle}
  </h1>
  <p className="text-xs sm:text-sm lg:text-lg text-white/70 leading-relaxed font-bold break-words">
- تصفّح {storeConfig.products.length} منتج في {storeConfig.categories.length} تصنيف — اطلب الآن واستلم خلال دقائق.
+ {st('تصفّح')} {storeConfig.products.length} {st('منتج في')} {storeConfig.categories.length} {st('تصنيف — اطلب الآن واستلم خلال دقائق.')}
  </p>
  <div className="pt-2">
  <button
@@ -2085,7 +2128,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }}
  className="px-6 py-3 lg:h-12 lg:px-7 lg:text-sm rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
  >
- <span>تسوق المجموعة الآن</span>
+ <span>{st('تسوق المجموعة الآن')}</span>
  <ArrowRight className="w-4 h-4 -scale-x-100" />
  </button>
  </div>
@@ -2124,15 +2167,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
  {showOverlayHeader && (
- <span className="shrink-0 truncate text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}>{storeConfig.storeName}</span>
+ <span className="shrink-0 truncate text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}><Bdi>{storeConfig.storeName}</Bdi></span>
  )}
  {storeConfig.categories.map((cat) => (
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${selectedCategory === cat ? 'border-[var(--acc,#D9722B)] text-[var(--acc,#D9722B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
+ className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${selectedCategory === cat ? 'border-[var(--acc-text,#B85A1B)] text-[var(--acc-text,#B85A1B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
  >
- {cat}
+ <Bdi>{st(cat)}</Bdi>
  </button>
  ))}
  </div>
@@ -2152,7 +2195,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  {img ? <SmartStoreImage src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 motion-reduce:transition-none motion-reduce:group-hover:scale-100" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-3">
- <span className="text-white font-black text-base">{c}</span>
+ <span className="text-white font-black text-base"><Bdi>{st(c)}</Bdi></span>
  </span>
  </button>
  );
@@ -2182,7 +2225,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <span className="w-20 h-20 rounded-full overflow-hidden border-2 border-black/10 bg-slate-100 block">
  {img ? <SmartStoreImage src={img} alt={c} className="w-full h-full object-cover" /> : null}
  </span>
- <span className="text-xs font-black">{c}</span>
+ <span className="text-xs font-black"><Bdi>{st(c)}</Bdi></span>
  </button>
  ) : (
  <button
@@ -2192,7 +2235,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  {img ? <SmartStoreImage src={img} alt={c} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 motion-reduce:transition-none motion-reduce:group-hover:scale-100" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-3">
- <span className="text-white font-black text-sm lg:text-base">{c}</span>
+ <span className="text-white font-black text-sm lg:text-base"><Bdi>{st(c)}</Bdi></span>
  </span>
  </button>
  );
@@ -2204,14 +2247,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && showCountdown && storeConfig.offerEndsAt && isSectionOn(storeConfig, 'countdown') && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('countdown') }}>
  <div className="rounded-3xl p-5 text-center space-y-3 text-white" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- <h3 className="font-black text-lg">{features?.countdownTitle ?? eo.countdownTitle ?? 'عرض لفترة محدودة'}</h3>
+ <h3 className="font-black text-lg">{features?.countdownTitle ?? eo.countdownTitle ?? st('عرض لفترة محدودة')}</h3>
  {eoCountdownMs > 0 ? (
  <div className="flex items-center justify-center gap-2" dir="ltr">
  {[
- [eoCountdownParts.days, 'يوم'],
- [eoCountdownParts.hours, 'ساعة'],
- [eoCountdownParts.mins, 'دقيقة'],
- [eoCountdownParts.secs, 'ثانية'],
+ [eoCountdownParts.days, st('يوم')],
+ [eoCountdownParts.hours, st('ساعة')],
+ [eoCountdownParts.mins, st('دقيقة')],
+ [eoCountdownParts.secs, st('ثانية')],
  ].map(([v, label]) => (
  <span key={label as string} className="min-w-14 rounded-2xl bg-white/15 px-2 py-2">
  <span className="block font-mono font-black text-xl">{String(v).padStart(2, '0')}</span>
@@ -2220,14 +2263,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  ) : (
- <p className="font-black text-sm">انتهى العرض</p>
+ <p className="font-black text-sm">{st('انتهى العرض')}</p>
  )}
  <button
  onClick={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  className="px-5 py-2 rounded-full bg-white font-black text-xs"
  style={{ color: 'var(--acc, #D9722B)' }}
  >
- تسوق الآن
+ {st('تسوق الآن')}
  </button>
  </div>
  </section>
@@ -2342,16 +2385,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }`}
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
- <h2 className="text-xl sm:text-2xl font-black font-heading">عن {storeConfig.storeName}</h2>
+ <h2 className="text-xl sm:text-2xl font-black font-heading">{st('عن')} <Bdi>{storeConfig.storeName}</Bdi></h2>
  <p className="text-sm font-bold leading-relaxed opacity-80 break-words">{storeConfig.tagline}</p>
  <p className="text-xs font-bold leading-relaxed opacity-70">
- متجر {storeConfig.storeName} — تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.
+ {st('متجر')} <Bdi>{storeConfig.storeName}</Bdi> {st('— تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.')}
  </p>
  <div className="pt-2 space-y-3 text-sm font-bold">
- <p>صاحب المتجر: {store.ownerName}</p>
+ <p>{st('صاحب المتجر:')} {store.ownerName}</p>
  <p>
- للتواصل والطلبات:{' '}
- <a href={`tel:${contactPhone}`} className="text-[var(--acc,#D9722B)] underline underline-offset-2" dir="ltr">
+ {st('للتواصل والطلبات:')}{' '}
+ <a href={`tel:${contactPhone}`} className="text-[var(--acc-text,#B85A1B)] underline underline-offset-2" dir="ltr">
  {contactPhone}
  </a>
  </p>
@@ -2359,10 +2402,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  href={`https://wa.me/${waDigits}`}
  target="_blank"
  rel="noreferrer"
- className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--acc,#D9722B)] text-white font-black text-xs"
+ className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] font-black text-xs"
  >
  <MessageCircle className="w-4 h-4" />
- <span>تواصل واتساب</span>
+ <span>{st('تواصل واتساب')}</span>
  </a>
  </div>
  </div>
@@ -2375,9 +2418,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`text-sm font-black underline underline-offset-4 ${selectedCategory === cat ? 'text-[var(--acc,#D9722B)]' : 'opacity-70 hover:opacity-100'}`}
+ className={`text-sm font-black underline underline-offset-4 ${selectedCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-70 hover:opacity-100'}`}
  >
- {cat}
+ <Bdi>{st(cat)}</Bdi>
  </button>
  ))}
  </div>
@@ -2396,7 +2439,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  : 'border border-inherit/30 opacity-85 hover:opacity-100'
  }`}
  >
- {cat}
+ <Bdi>{st(cat)}</Bdi>
  </button>
  ))}
  <span className="shrink-0 w-2" aria-hidden="true" />
@@ -2405,7 +2448,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  {features?.globalViewToggle && (
  <div className="flex items-center gap-2">
- <span className="text-xs font-black opacity-60">العرض:</span>
+ <span className="text-xs font-black opacity-60">{st('العرض:')}</span>
  <div className="flex rounded-full border border-black/15 overflow-hidden">
  <button
  type="button"
@@ -2414,7 +2457,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={viewMode === 'model' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'model'}
  >
- على الموديل
+ {st('على الموديل')}
  </button>
  <button
  type="button"
@@ -2423,7 +2466,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={viewMode === 'garment' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'garment'}
  >
- القطعة فقط
+ {st('القطعة فقط')}
  </button>
  </div>
  </div>
@@ -2433,21 +2476,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="flex flex-wrap items-center justify-between gap-2">
  <div className="min-w-0">
  <h2 className="text-xl sm:text-2xl font-black font-heading">
- {activePage === 'offers' ? 'العروض والخصومات' : activePage === 'products' ? 'كل المنتجات' : 'أحدث المنتجات المعروضة'} ({pageProducts.length})
+ {activePage === 'offers' ? st('العروض والخصومات') : activePage === 'products' ? st('كل المنتجات') : st('أحدث المنتجات المعروضة')} ({pageProducts.length})
  </h2>
  <p className="text-xs opacity-60 font-bold mt-0.5">
  {activePage === 'offers'
- ? 'خصومات حقيقية — السعر القديم مشطوب والخصم محسوب من السعر الأصلي'
- : 'اضغط على أي منتج لمعاينة المقاسات والألوان والطلب الفوري'}
+ ? st('خصومات حقيقية — السعر القديم مشطوب والخصم محسوب من السعر الأصلي')
+ : st('اضغط على أي منتج لمعاينة المقاسات والألوان والطلب الفوري')}
  </p>
  </div>
 
- <span className="text-xs font-mono font-bold text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
+ <span className="text-xs font-mono font-bold text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
  {selectedCategory}
  </span>
  {isEasyOrders && (eo.sortable ?? false) && (
- <div data-store-sort className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="ترتيب المنتجات">
- {([['featured', 'الأكثر رواجاً'], ['low', 'السعر: من الأقل'], ['high', 'السعر: من الأعلى']] as const).map(([v, label]) => (
+ <div data-store-sort className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label={st('ترتيب المنتجات')}>
+ {([['featured', st('الأكثر رواجاً')], ['low', st('السعر: من الأقل')], ['high', st('السعر: من الأعلى')]] as const).map(([v, label]) => (
  <button
  key={v}
  type="button"
@@ -2464,8 +2507,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {pageProducts.length === 0 ? (
  <p className="text-center py-16 text-sm font-bold opacity-60">
  {activePage === 'offers'
- ? 'لا توجد عروض حالياً — تابعنا قريباً لأحدث الخصومات.'
- : 'لا توجد منتجات مطابقة لبحثك.'}
+ ? st('لا توجد عروض حالياً — تابعنا قريباً لأحدث الخصومات.')
+ : st('لا توجد منتجات مطابقة لبحثك.')}
  </p>
  ) : (
  isProductsRows ? (
@@ -2477,7 +2520,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="reveal-instant store-products space-y-8">
  {activePage === 'offers' ? (
  <div>
- <h3 className="font-black text-base mb-3">العروض والخصومات</h3>
+ <h3 className="font-black text-base mb-3">{st('العروض والخصومات')}</h3>
  {renderMarketRow(eoVisibleProducts)}
  </div>
  ) : selectedCategory !== 'الكل' ? (
@@ -2513,15 +2556,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="flex items-start gap-6">
  {axes.categories === 'list' && (
  <aside className="hidden lg:block w-48 shrink-0">
- <p className="font-black text-sm mb-3">التصنيفات</p>
+ <p className="font-black text-sm mb-3">{st('التصنيفات')}</p>
  <div className="space-y-2">
  {storeConfig.categories.map((cat) => (
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`block text-sm font-black ${selectedCategory === cat ? 'text-[var(--acc,#D9722B)]' : 'opacity-60 hover:opacity-100'}`}
+ className={`block text-sm font-black ${selectedCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-60 hover:opacity-100'}`}
  >
- {cat}
+ <Bdi>{st(cat)}</Bdi>
  </button>
  ))}
  </div>
@@ -2544,22 +2587,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[16/10]' : 'aspect-[4/5]'} bg-slate-100 overflow-hidden`}>
  {renderCardImage(prod, 'w-full h-full object-cover')}
- {discount > 0 && isSectionOn(storeConfig, 'badges') && (
- <span className={`absolute top-2 right-2 px-2 py-1 rounded-full bg-red-500 text-white text-[11px] font-black${storeConfig.offerEndsAt ? ' discount-pulse' : ''}`}>
- خصم {discount}%
- </span>
- )}
- {(prod.promoBadge || prod.stockStatus) && (
- <span className="absolute bottom-2 right-2 flex flex-wrap gap-1">
- <PromoBadge product={prod} />
- <StockBadge product={prod} />
+ {/* Module 3: max ONE badge per card; bottom corner stays free
+     for the quick-add bag (was overlapping the badge stack). */}
+ {(prod.promoBadge || prod.stockStatus || (discount > 0 && isSectionOn(storeConfig, 'badges'))) && (
+ <span className="absolute top-2 right-2 z-10 flex max-w-[calc(100%-16px)]">
+ <ProductCardBadge product={prod} discountPct={isSectionOn(storeConfig, 'badges') ? discount : 0} discountPulse={!!storeConfig.offerEndsAt} />
  </span>
  )}
  {(eo.wishlist ?? false) && (
  <button
  onClick={(e) => { e.stopPropagation(); playClick(); toggleWishlist(prod.id); }}
  className="absolute top-2 left-2 p-2 rounded-full bg-white/90 text-slate-900 shadow"
- aria-label="أضف للمفضلة"
+ aria-label={st('أضف للمفضلة')}
  >
  <Heart className={`w-4 h-4 ${wishlist.includes(prod.id) ? 'fill-red-500 text-red-500' : ''}`} />
  </button>
@@ -2571,7 +2610,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setCompareIds((prev) => prev.includes(prod.id) ? prev.filter((id) => id !== prod.id) : prev.length >= 3 ? prev : [...prev, prod.id]);
  }}
  className={`absolute ${eo.wishlist ? 'top-11 left-2' : 'top-2 left-2'} p-2 rounded-full shadow ${compareIds.includes(prod.id) ? 'bg-slate-950 text-white' : 'bg-white/90 text-slate-900'}`}
- aria-label="قارن المنتج"
+ aria-label={st('قارن المنتج')}
  >
  <Scale className="w-4 h-4" />
  </button>
@@ -2584,16 +2623,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
  }}
  className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center transition-transform active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
- aria-label={isSoldOut(prod) ? 'نفذت الكمية' : 'أضف للسلة'}
+ aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  </button>
  )}
  </div>
  <div className="p-3 space-y-1">
- <p className="text-[11px] font-bold opacity-50">{prod.category}</p>
+ <p className="text-[11px] font-bold" style={{ color: 'var(--sf-muted)' }}>{prod.category}</p>
  <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto">
- {prod.name}
+ <Bdi>{prod.name}</Bdi>
  </h3>
  {cardVariantSwatches(prod)}
  {((eo.cardColorDots ?? false) || (features?.colorDots ?? false)) && !prod.colorVariants && prod.colors && prod.colors.length > 0 && (
@@ -2629,7 +2668,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {features?.quickSize && prod.sizes && prod.sizes.length > 0 && (
  <div className="pt-1">
- <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label="المقاس:" />
+ <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label={st('المقاس:')} />
  </div>
  )}
  {quickAdd === 'bar' && (
@@ -2639,10 +2678,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  e.stopPropagation();
  handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
  }}
- className="w-full py-2.5 rounded-full text-white font-black text-xs transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+ className="w-full py-2.5 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  >
- {isSoldOut(prod) ? 'نفذت الكمية' : 'أضف إلى السلة'}
+ {isSoldOut(prod) ? st('نفذت الكمية') : st('أضف إلى السلة')}
  </button>
  )}
  </div>
@@ -2663,15 +2702,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  {/* Image Container */}
  <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[4/3]' : 'aspect-square lg:aspect-[4/5] lg:h-auto'} bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center`}>
- {prod.badge && (
- <span className="absolute top-3 right-3 text-[10px] font-black bg-[var(--acc,#D9722B)] text-white dark:bg-[var(--acc,#D9722B)] dark:text-white px-2.5 py-0.5 rounded-full z-10 shadow-xs">
+ {/* Module 3: max ONE badge per card (stock > label > promo). */}
+ {(prod.badge || prod.promoBadge || prod.stockStatus) && (
+ <span className="absolute top-3 right-3 z-10 flex max-w-[calc(100%-24px)]">
+ {prod.stockStatus === 'sold-out' || prod.stockStatus === 'low-stock' || !prod.badge ? (
+ <ProductCardBadge product={prod} />
+ ) : (
+ <span className="inline-flex max-w-full items-center truncate text-[10px] font-black bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] px-2.5 py-0.5 rounded-full shadow-xs">
  {prod.badge}
  </span>
  )}
- {(prod.promoBadge || prod.stockStatus) && (
- <span className="absolute bottom-3 right-3 z-10 flex flex-wrap gap-1">
- <PromoBadge product={prod} />
- <StockBadge product={prod} />
  </span>
  )}
 
@@ -2698,15 +2738,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Details */}
  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
  <div>
- <div className="flex items-center gap-1 text-[11px] text-[var(--acc,#D9722B)] dark:text-[#E88B4D] font-bold mb-1">
- <Star className="w-3.5 h-3.5 fill-[var(--acc,#D9722B)]" />
+ <div className="flex items-center gap-1 text-[11px] text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D] font-bold mb-1">
+ <Star className="w-3.5 h-3.5 fill-[var(--acc-text,#B85A1B)]" />
  <span>{prod.rating || 4.8}</span>
  </div>
 
  <h3 className="font-heading font-black text-sm sm:text-base lg:text-[15px] line-clamp-1 lg:line-clamp-2 leading-tight">
- {prod.name}
+ <Bdi>{prod.name}</Bdi>
  </h3>
- <p className="text-[11px] opacity-60 line-clamp-1 mt-0.5">
+ <p className="text-[11px] font-bold line-clamp-1 mt-0.5" style={{ color: 'var(--sf-muted)' }}>
  {prod.category}
  </p>
  {prod.colorVariants && prod.colorVariants.length > 0 ? (
@@ -2727,7 +2767,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {features?.quickSize && prod.sizes && prod.sizes.length > 0 && (
  <div className="pt-1">
- <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label="المقاس:" />
+ <QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label={st('المقاس:')} />
  </div>
  )}
  </div>
@@ -2735,11 +2775,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Price & Add to Cart button */}
  <div className="pt-2 border-t border-inherit/20 flex items-baseline justify-between">
  <div>
- <span className="text-base sm:text-lg lg:text-[16px] font-black font-mono tabular-nums text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
+ <span className="text-base sm:text-lg lg:text-[16px] font-black font-mono tabular-nums text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
  {prod.price} {storeConfig.currency}
  </span>
  {prod.originalPrice && (
- <span className="text-xs opacity-50 line-through mr-1 font-mono">
+ <span className="text-xs line-through mr-1 font-mono" style={{ color: 'var(--sf-muted)' }}>
  {prod.originalPrice}
  </span>
  )}
@@ -2753,7 +2793,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }}
  className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-black text-xs hover:bg-[#C25E1D] dark:hover:bg-[#C25E1D] hover:text-slate-950 transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
  >
- <span className="hidden sm:inline">{isSoldOut(prod) ? 'نفذت الكمية' : 'أضف للسلة'}</span>
+ <span className="hidden sm:inline">{isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}</span>
  <Plus className="w-4 h-4 sm:hidden" />
  </button>
  </div>
@@ -2782,10 +2822,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  data-desktop-trust-bar
  >
  {[
- { Icon: Banknote, label: 'الدفع عند الاستلام' },
- { Icon: BadgePercent, label: 'خصم 5% على الدفع المسبق' },
- { Icon: ShieldCheck, label: 'إنستاباي وفودافون كاش' },
- { Icon: Truck, label: 'توصيل سريع خلال 24-48 ساعة' },
+ { Icon: Banknote, label: st('الدفع عند الاستلام') },
+ { Icon: BadgePercent, label: st('خصم 5% على الدفع المسبق') },
+ { Icon: ShieldCheck, label: st('إنستاباي وفودافون كاش') },
+ { Icon: Truck, label: st('توصيل سريع خلال 24-48 ساعة') },
  ].map(({ Icon, label }) => (
  <span key={label} className="flex items-center justify-center gap-2 text-center text-sm font-black">
  <Icon className="h-5 w-5 shrink-0" style={{ color: 'var(--acc, #D9722B)' }} />
@@ -2805,20 +2845,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartStoreImage slot="product-card" sizes="(max-width: 1024px) 100vw, 1280px" src={storeBannerImg} alt={storeConfig.storeName} className="w-full h-20 object-cover" />
  ) : null}
  <div className="p-4">
- <p className="font-black text-base"><Flame className="w-4 h-4 inline text-[#D9722B]" /> عروض وخصومات</p>
+ <p className="font-black text-base"><Flame className="w-4 h-4 inline text-[#D9722B]" /> {st('عروض وخصومات')}</p>
  {offerProducts.map((p) => {
  const pct = discountPct(p);
  return (
  <div key={p.id} className="flex items-center gap-2 text-xs font-bold mt-2">
  <SmartStoreImage slot="thumbnail" src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded-lg object-cover shrink-0" />
- <span className="flex-1 min-w-0 truncate" dir="auto">{p.name}</span>
+ <span className="flex-1 min-w-0 truncate" dir="auto"><Bdi>{p.name}</Bdi></span>
  {p.originalPrice && p.originalPrice > p.price ? (
  <span className="line-through opacity-50">{p.originalPrice}</span>
  ) : null}
  <span className="font-black">{p.price} {storeConfig.currency}</span>
  {pct > 0 ? (
  <span className="px-1.5 py-0.5 rounded-full text-white text-[10px] font-black shrink-0" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
- خصم {pct}%
+ {st('خصم')} {pct}%
  </span>
  ) : null}
  </div>
@@ -2831,12 +2871,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Easy-orders after-grid sections (home only): shop the look, benefits, before/after, FAQ */}
  {activePage === 'home' && isEasyOrders && (eo.shopTheLook ?? false) && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: 55 }}>
- <h3 className="font-black text-lg mb-3">تسوق الإطلالة</h3>
+ <h3 className="font-black text-lg mb-3">{st('تسوق الإطلالة')}</h3>
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
  {storeConfig.products.slice(0, 4).map((p) => (
  <button key={p.id} onClick={() => openProduct(p)} className="rounded-2xl overflow-hidden bg-white text-slate-900 border border-slate-200 text-right">
  <SmartStoreImage src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
- <span className="block px-3 py-2 text-xs font-black truncate">{p.name}</span>
+ <span className="block px-3 py-2 text-xs font-black truncate"><Bdi>{p.name}</Bdi></span>
  <span className="block px-3 pb-3 text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {storeConfig.currency}</span>
  </button>
  ))}
@@ -2860,27 +2900,27 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {activePage === 'home' && isEasyOrders && (eo.beforeAfter ?? false) && storeConfig.products[0] && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: 65 }}>
- <h3 className="font-black text-lg mb-3">جرّب بنفسك</h3>
+ <h3 className="font-black text-lg mb-3">{st('جرّب بنفسك')}</h3>
  <div className="relative rounded-3xl overflow-hidden aspect-[4/3] sm:aspect-[16/7] select-none">
  <SmartStoreImage slot="product-card" sizes="(max-width: 1024px) 100vw, 1280px" src={storeConfig.products[0].imageUrl} alt={storeConfig.products[0].name} className="absolute inset-0 w-full h-full object-cover" />
  <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${eoBeforeAfter}%` }}>
  <SmartStoreImage slot="product-card" sizes="(max-width: 1024px) 100vw, 1280px" src={storeConfig.products[0].imageUrl} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
  </div>
  <div className="absolute inset-y-0 bg-white w-1 shadow" style={{ left: `${eoBeforeAfter}%` }} />
- <span className="absolute top-3 right-3 px-2 py-1 rounded-full bg-black/70 text-white text-[11px] font-black">قبل</span>
- <span className="absolute top-3 left-3 px-2 py-1 rounded-full bg-white/90 text-slate-900 text-[11px] font-black">بعد</span>
+ <span className="absolute top-3 right-3 px-2 py-1 rounded-full bg-black/70 text-white text-[11px] font-black">{st('قبل')}</span>
+ <span className="absolute top-3 left-3 px-2 py-1 rounded-full bg-white/90 text-slate-900 text-[11px] font-black">{st('بعد')}</span>
  <input
  type="range" min={0} max={100} value={eoBeforeAfter}
  onChange={(e) => setEoBeforeAfter(Number(e.target.value))}
  className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
- aria-label="مقارنة قبل وبعد"
+ aria-label={st('مقارنة قبل وبعد')}
  />
  </div>
  </section>
  )}
  {activePage === 'home' && isEasyOrders && eo.faq && eo.faq.length > 0 && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: 65 }}>
- <h3 className="font-black text-lg mb-3">الأسئلة الشائعة</h3>
+ <h3 className="font-black text-lg mb-3">{st('الأسئلة الشائعة')}</h3>
  <div className="space-y-2">
  {eo.faq.map((item) => (
  <div key={item.q} className="rounded-2xl border border-black/10 overflow-hidden">
@@ -2922,8 +2962,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Header */}
  <div className="flex items-center justify-between border-b pb-4 border-inherit/20">
  <div className="flex items-center gap-2">
- <ShoppingBag className="w-5 h-5 text-[var(--acc,#D9722B)] dark:text-[#E88B4D]" />
- <h3 className="font-heading font-black text-lg">سلة مشترياتك ({cart.length})</h3>
+ <ShoppingBag className="w-5 h-5 text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]" />
+ <h3 className="font-heading font-black text-lg">{st('سلة مشترياتك')} ({cart.length})</h3>
  </div>
  <button
  onClick={() => setIsCartOpen(false)}
@@ -2938,7 +2978,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {cart.length === 0 ? (
  <div className="text-center py-16 space-y-3 opacity-60">
  <ShoppingBag className="w-12 h-12 mx-auto stroke-1" />
- <p className="font-bold text-sm">سلتك فارغة حالياً</p>
+ <p className="font-bold text-sm">{st('سلتك فارغة حالياً')}</p>
  </div>
  ) : (
  // Discounted lines (same order/length as cart, so the index-based
@@ -2956,9 +2996,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="w-14 h-14 rounded-xl object-contain bg-slate-100 dark:bg-slate-800 p-1"
  />
  <div className="flex-1">
- <h4 className="font-bold text-xs line-clamp-1">{item.name}</h4>
+ <h4 className="font-bold text-xs line-clamp-1"><Bdi>{item.name}</Bdi></h4>
  <div className="text-[11px] opacity-60 mt-0.5 font-mono">
- {item.price} {storeConfig.currency} {item.selectedSize ? `• مقاس ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}
+ {item.price} {storeConfig.currency} {item.selectedSize ? `• ${st('المقاس:')} ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}
  </div>
  <div className="flex items-center gap-2 mt-2">
  <button
@@ -2976,13 +3016,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  <button
  type="button"
- aria-label="إزالة من السلة"
+ aria-label={st('إزالة من السلة')}
  data-cart-remove
  onClick={() => { playClick(); setCart((prev) => prev.filter((_, i) => i !== index)); }}
  className="ms-auto flex items-center gap-1 text-[11px] font-black text-red-500 hover:text-red-600"
  >
  <Trash2 className="h-3.5 w-3.5" />
- إزالة
+ {st('إزالة')}
  </button>
  </div>
  </div>
@@ -3008,14 +3048,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  )}
  {bundleResult.discount > 0 && (
- <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `وفّرت ${Math.round(bundleResult.discount)} ${storeConfig.currency} مع عرض الباقة`}</p>
+ <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${storeConfig.currency} ${st('مع عرض الباقة')}`}</p>
  )}
  {freeShipThreshold && freeShipThreshold > 0 && (
  <div className="space-y-1.5">
  <p className="text-[11px] font-bold">
  {eoFreeShipReached
- ? 'مبروك! طلبك مؤهل للشحن المجاني'
- : `أضف ${freeShipThreshold - cartSubtotal} ${storeConfig.currency} للشحن المجاني`}
+ ? st('مبروك! طلبك مؤهل للشحن المجاني')
+ : `${st('أضف')} ${freeShipThreshold - cartSubtotal} ${storeConfig.currency} ${st('للشحن المجاني')}`}
  </p>
  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
  <div
@@ -3027,16 +3067,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  <div className="space-y-1.5 text-xs font-bold">
  <div className="flex justify-between">
- <span className="opacity-70">المجموع الفرعي:</span>
+ <span className="opacity-70">{st('المجموع الفرعي:')}</span>
  <span className="font-mono">{cartSubtotal} {storeConfig.currency}</span>
  </div>
  <div className="flex justify-between">
- <span className="opacity-70">مصاريف الشحن:</span>
- <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">{shippingFee} {storeConfig.currency}</span>
+ <span className="opacity-70">{st('مصاريف الشحن:')}</span>
+ <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{shippingFee} {storeConfig.currency}</span>
  </div>
  <div className="flex justify-between text-base font-black pt-2 border-t border-inherit/15">
- <span>الإجمالي الكلي:</span>
- <span className="font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">{grandTotal} {storeConfig.currency}</span>
+ <span>{st('الإجمالي الكلي:')}</span>
+ <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{grandTotal} {storeConfig.currency}</span>
  </div>
  </div>
 
@@ -3045,9 +3085,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setIsCartOpen(false);
  setIsCheckoutOpen(true);
  }}
- className="w-full py-4 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95"
+ className="w-full py-4 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95"
  >
- متابعة إلى إتمام الشراء 
+ {st('متابعة إلى إتمام الشراء')} 
  </button>
  </div>
  )}
@@ -3069,7 +3109,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
- <h3 className="font-heading font-black text-base">إتمام طلبك من {storeConfig.storeName}</h3>
+ <h3 className="font-heading font-black text-base">{st('إتمام طلبك من')} <Bdi>{storeConfig.storeName}</Bdi></h3>
  <button
  onClick={() => setIsCheckoutOpen(false)}
  className="p-1 rounded-full opacity-60 hover:opacity-100"
@@ -3080,11 +3120,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <form onSubmit={handleCompleteOrder} className="space-y-3 text-xs">
  <div>
- <label className="block font-bold mb-1">اسمك بالكامل:</label>
+ <label className="block font-bold mb-1">{st('اسمك بالكامل:')}</label>
  <input
  type="text"
  required
- placeholder="مثال: كريم عبد العزيز"
+ placeholder={st('مثال: كريم عبد العزيز')}
  value={customerName}
  onChange={(e) => setCustomerName(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
@@ -3092,7 +3132,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">رقم الواتساب / الهاتف للتأكيد:</label>
+ <label className="block font-bold mb-1">{st('رقم الواتساب / الهاتف للتأكيد:')}</label>
  <input
  type="tel"
  required
@@ -3104,8 +3144,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">المحافظة:</label>
- <div data-checkout-governorate className="flex flex-wrap gap-1.5" role="group" aria-label="المحافظة">
+ <label className="block font-bold mb-1">{st('المحافظة:')}</label>
+ <div data-checkout-governorate className="flex flex-wrap gap-1.5" role="group" aria-label={st('المحافظة')}>
  {['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'الشرقية', 'أسيوط'].map((g) => (
  <button
  key={g}
@@ -3113,16 +3153,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onClick={() => { playClick(); setCustomerGov(g); }}
  className={`rounded-full px-3 py-1.5 text-xs font-black ${customerGov === g ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'border border-black/20 dark:border-white/20'}`}
  >
- {g}
+ {st(g)}
  </button>
  ))}
  </div>
  </div>
 
  <div>
- <label className="block font-bold mb-1">طريقة الدفع:</label>
- <div data-checkout-pay-methods className="flex flex-wrap gap-1.5" role="group" aria-label="طريقة الدفع">
- {([['cash_on_delivery', 'الدفع عند الاستلام'], ['instapay', 'تحويل إنستاباي −5%'], ['vodafone_cash', 'فودافون كاش −5%']] as const).filter(([v]) => availablePayMethods.includes(v)).map(([v, label]) => (
+ <label className="block font-bold mb-1">{st('طريقة الدفع:')}</label>
+ <div data-checkout-pay-methods className="flex flex-wrap gap-1.5" role="group" aria-label={st('طريقة الدفع')}>
+ {([['cash_on_delivery', st('الدفع عند الاستلام')], ['instapay', st('تحويل إنستاباي −5%')], ['vodafone_cash', st('فودافون كاش −5%')]] as const).filter(([v]) => availablePayMethods.includes(v)).map(([v, label]) => (
  <button
  key={v}
  type="button"
@@ -3137,11 +3177,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">العنوان التفصيلي للتوصيل:</label>
+ <label className="block font-bold mb-1">{st('العنوان التفصيلي للتوصيل:')}</label>
  <input
  type="text"
  required
- placeholder="اسم الشارع، رقم العمارة، رقم الشقة"
+ placeholder={st('اسم الشارع، رقم العمارة، رقم الشقة')}
  value={customerAddress}
  onChange={(e) => setCustomerAddress(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
@@ -3149,10 +3189,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">ملاحظات للمندوب (اختياري):</label>
+ <label className="block font-bold mb-1">{st('ملاحظات للمندوب (اختياري):')}</label>
  <textarea
  rows={2}
- placeholder="مثال: رن الجرس واسيب الأوردر مع الأمن"
+ placeholder={st('مثال: رن الجرس واسيب الأوردر مع الأمن')}
  value={orderNotes}
  onChange={(e) => setOrderNotes(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
@@ -3161,16 +3201,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
  <div>
- <label className="block font-bold mb-1">كود الخصم (اختياري):</label>
+ <label className="block font-bold mb-1">{st('كود الخصم (اختياري):')}</label>
  <input type="text" dir="ltr" data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
- {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>اتطبق خصم {promoDiscount} {storeConfig.currency} بكود {promo.code} ✓</p>}
+ {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>{st('اتطبق خصم')} {promoDiscount} {storeConfig.currency} بكود {promo.code} ✓</p>}
  </div>
  )}
  {paymentMethod === 'instapay' && merchantSettings?.payments?.instapayNumber && (
- <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>حوّل على إنستاباي المتجر: <span className="font-mono" dir="ltr">{merchantSettings.payments.instapayNumber}</span></p>
+ <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>{st('حوّل على إنستاباي المتجر:')} <span className="font-mono" dir="ltr">{merchantSettings.payments.instapayNumber}</span></p>
  )}
  {paymentMethod === 'vodafone_cash' && merchantSettings?.payments?.vodafoneNumber && (
- <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>حوّل على فودافون كاش المتجر: <span className="font-mono" dir="ltr">{merchantSettings.payments.vodafoneNumber}</span></p>
+ <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>{st('حوّل على فودافون كاش المتجر:')} <span className="font-mono" dir="ltr">{merchantSettings.payments.vodafoneNumber}</span></p>
  )}
  {cartStockIssues.length > 0 && (
  <div data-stock-warnings className="space-y-1">
@@ -3181,24 +3221,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {stockError && <p data-stock-error className="text-[11px] font-black rounded-xl p-2.5 border bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400">{stockError}</p>}
  <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#D9722B]/30 font-bold flex justify-between items-center text-xs">
- <span>المبلغ المطلوب تسليمه:</span>
- <span data-checkout-total className="text-base font-black font-mono text-[var(--acc,#D9722B)] dark:text-[#E88B4D]">
+ <span>{st('المبلغ المطلوب تسليمه:')}</span>
+ <span data-checkout-total className="text-base font-black font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
  {checkoutTotal} {storeConfig.currency}
  </span>
  </div>
  {paymentMethod !== 'cash_on_delivery' && grandTotal > checkoutTotal && (
  <p className="text-center text-[11px] font-black text-emerald-600 dark:text-emerald-400">
- وفّرت {grandTotal - checkoutTotal} {storeConfig.currency} بالدفع المسبق (−5%)
+ {st('وفّرت')} {grandTotal - checkoutTotal} {storeConfig.currency} {st('بالدفع المسبق (−5%)')}
  </p>
  )}
 
  <button
  type="submit"
  disabled={cartStockBlocked.length > 0}
- className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
+ className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
  >
  <Send className="w-4 h-4" />
- <span>تأكيد وإرسال الطلب الآن </span>
+ <span>{st('تأكيد وإرسال الطلب الآن')} </span>
  </button>
  </form>
  </div>
@@ -3233,7 +3273,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  '--ft-bg': liveCardBg ?? (isDarkTemplate ? '#1E293B' : '#FFFFFF'),
  '--ft-surface': isDarkTemplate ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
  '--ft-border': isDarkTemplate ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)',
- '--ft-text': liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111'),
+ '--ft-text': liveTone?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111'),
  '--ft-muted': isDarkTemplate ? 'rgba(248,250,252,0.62)' : 'rgba(17,17,17,0.60)',
  '--ft-accent': liveAccent,
  '--ft-brand-orange': '#F97316',
@@ -3261,8 +3301,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  signatureMode="standard"
  hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
  showNewsletter={isSectionOn(storeConfig, 'newsletter')}
- newsletterTitle={eo.newsletterTitle ?? 'اشترك واحصل على خصم 10%'}
- newsletterSubtitle={eo.newsletterSubtitle ?? 'اشترك ليصلك جديد المتجر والخصومات'}
+ newsletterTitle={eo.newsletterTitle ?? st('اشترك واحصل على خصم 10%')}
+ newsletterSubtitle={eo.newsletterSubtitle ?? st('اشترك ليصلك جديد المتجر والخصومات')}
  newsletterSubscribed={eoSubscribed}
  onNewsletterSubscribe={() => setEoSubscribed(true)}
  onNavigate={(page) => {
@@ -3276,7 +3316,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  {eoSubscribed && (
  <p data-newsletter-confirmation className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-center text-sm font-black text-emerald-600 dark:text-emerald-400">
- ✓ تم الاشتراك بنجاح — كود الخصم: WELCOME10
+ {st('✓ تم الاشتراك بنجاح — كود الخصم:')} WELCOME10
  </p>
  )}
  </div>
@@ -3292,19 +3332,19 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <CheckCircle2 className="w-10 h-10" />
  </div>
 
- <h3 className="font-heading font-black text-2xl">تم تأكيد طلبك بنجاح! </h3>
+ <h3 className="font-heading font-black text-2xl">{st('تم تأكيد طلبك بنجاح!')} </h3>
  <div className="font-mono text-sm font-bold bg-slate-800 p-2 rounded-xl text-zinc-400">
- رقم الطلب: #{orderConfirmed?.id}
+ {st('رقم الطلب:')} #{orderConfirmed?.id}
  </div>
 
  <p className="text-xs text-slate-300 leading-relaxed font-bold">
- شكراً يا {orderConfirmed?.customerName}! تم استلام طلبك وجاري تجهيزه للشحن إلى {orderConfirmed.customerGovernorate}.
- المبلغ الإجمالي: {orderConfirmed.totalAmount} ج.م.
+ {st('شكراً يا')} <Bdi>{orderConfirmed?.customerName}</Bdi>! {st('تم استلام طلبك وجاري تجهيزه للشحن إلى')} {st(orderConfirmed.customerGovernorate)}.
+ {st('المبلغ الإجمالي:')} {orderConfirmed.totalAmount} {st('ج.م')}.
  </p>
 
  <div className="pt-2 space-y-2">
  <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-medium">
-            تم إرسال تفاصيل الفاتورة ومتابعة الشحن تلقائياً لخدمة عملاء المتجر عبر واتساب.
+            {st('تم إرسال تفاصيل الفاتورة ومتابعة الشحن تلقائياً لخدمة عملاء المتجر عبر واتساب.')}
           </div>
 
           <a
@@ -3313,17 +3353,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-white dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
+            className="w-full py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>متابعة الشحن مع خدمة العملاء عبر واتساب</span>
+            <span>{st('متابعة الشحن مع خدمة العملاء عبر واتساب')}</span>
           </a>
 
  <button
  onClick={() => setOrderConfirmed(null)}
  className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
  >
- متابعة التسوق
+ {st('متابعة التسوق')}
  </button>
  </div>
  </div>
@@ -3336,7 +3376,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div key={cart.length} className="store-cart slide-up-in fixed bottom-0 inset-x-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] text-slate-900">
  <SmartStoreImage slot="thumbnail" src={eoHeroProduct.imageUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
  <div className="flex-1 min-w-0">
- <p className="text-xs font-black truncate" dir="auto">{eoHeroProduct.name}</p>
+ <p className="text-xs font-black truncate" dir="auto"><Bdi>{eoHeroProduct.name}</Bdi></p>
  <p className="text-xs font-black" style={{ color: 'var(--acc, #D9722B)' }}>{eoHeroProduct.price} {storeConfig.currency}</p>
  </div>
  <button
@@ -3367,7 +3407,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  href={`https://wa.me/${waDigits}`}
  target="_blank"
  rel="noreferrer"
- aria-label="تواصل واتساب"
+ aria-label={st('تواصل واتساب')}
  className="fixed bottom-20 left-4 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white shadow-xl flex items-center justify-center transition-transform active:scale-90"
  >
  <MessageCircle className="w-6 h-6" />
@@ -3379,13 +3419,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <ShoppingBag className="w-4 h-4" />
  </span>
  <div className="flex-1 min-w-0">
- <p className="text-xs font-black leading-relaxed">{toastFirstName} اشترى {toastProductName}</p>
+ <p className="text-xs font-black leading-relaxed">{toastFirstName} {st('اشترى')} {toastProductName}</p>
  <p className="text-[11px] font-bold opacity-60">{toastAgo}</p>
  </div>
  <button
  onClick={() => { setToastVisible(false); setToastDismissed(true); }}
  className="p-1 shrink-0"
- aria-label="إغلاق"
+ aria-label={st('إغلاق')}
  >
  <X className="w-4 h-4" />
  </button>
@@ -3423,14 +3463,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      axes.cart !== 'bottom-nav' && !!eoHeroProduct;
    if (eoBuyBar || featureBuyBar) return null;
    const tabs: BottomBarTab[] = [
-     { id: 'home', label: 'الرئيسية', icon: 'home' },
-     { id: 'offers', label: 'العروض', icon: 'offers' },
-     { id: 'products', label: 'المنتجات', icon: 'grid' },
-     { id: 'about', label: 'عن المتجر', icon: 'about' },
+     { id: 'home', label: st('الرئيسية'), icon: 'home' },
+     { id: 'offers', label: st('العروض'), icon: 'offers' },
+     { id: 'products', label: st('المنتجات'), icon: 'grid' },
+     { id: 'about', label: st('عن المتجر'), icon: 'about' },
    ];
    const openCart = () => { playClick(); setIsCartOpen(true); };
    const barCardBg = liveCardBg ?? (isDarkTemplate ? '#090D16' : '#FFFFFF');
-   const barTextColor = liveScheme?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111');
+   const barTextColor = liveTone?.textColor ?? (isDarkTemplate ? '#F8FAFC' : '#111111');
    if (rawAxes.cart === 'floating' && showFloating) {
      return (
        <>
@@ -3499,26 +3539,26 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="fixed bottom-20 right-4 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-950 text-white text-xs font-black shadow-xl"
  >
  <Scale className="w-4 h-4" />
- قارن المنتجات ({compareIds.length})
+ {st('قارن المنتجات')} ({compareIds.length})
  </button>
  )}
  {isEasyOrders && (eo.compare ?? false) && isCompareOpen && (
  <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto overscroll-contain" onClick={() => setIsCompareOpen(false)}>
  <div className="bg-white text-slate-900 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
  <div className="flex items-center justify-between mb-4">
- <h3 className="font-black text-lg">مقارنة المنتجات</h3>
- <button onClick={() => setIsCompareOpen(false)} className="p-2 rounded-full hover:bg-slate-100" aria-label="إغلاق">
+ <h3 className="font-black text-lg">{st('مقارنة المنتجات')}</h3>
+ <button onClick={() => setIsCompareOpen(false)} className="p-2 rounded-full hover:bg-slate-100" aria-label={st('إغلاق')}>
  <X className="w-5 h-5" />
  </button>
  </div>
  {eoCompareProducts.length === 0 ? (
- <p className="text-sm font-bold opacity-70">لا توجد منتجات للمقارنة.</p>
+ <p className="text-sm font-bold opacity-70">{st('لا توجد منتجات للمقارنة.')}</p>
  ) : (
  <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${eoCompareProducts.length}, minmax(0, 1fr))` }}>
  {eoCompareProducts.map((p) => (
  <div key={p.id} className="space-y-2 text-center">
  <SmartStoreImage src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover rounded-2xl" />
- <p className="text-sm font-black">{p.name}</p>
+ <p className="text-sm font-black"><Bdi>{p.name}</Bdi></p>
  <p className="font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {storeConfig.currency}</p>
  {p.originalPrice && p.originalPrice > p.price ? (
  <p className="text-xs line-through opacity-50">{p.originalPrice} {storeConfig.currency}</p>
@@ -3528,13 +3568,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="w-full py-2 rounded-full text-white text-xs font-black"
  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
  >
- أضف للسلة
+ {st('أضف للسلة')}
  </button>
  <button
  onClick={() => setCompareIds((prev) => prev.filter((id) => id !== p.id))}
  className="text-xs font-black text-red-500"
  >
- إزالة
+ {st('إزالة')}
  </button>
  </div>
  ))}
@@ -3545,5 +3585,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {addedToastEl}
  </div>
+ </StoreLanguageProvider>
  );
 };

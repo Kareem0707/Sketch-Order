@@ -286,11 +286,13 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         return true;
       })
       .map(({ tmpl, niche, family, dark }) => ({ tmpl, niche, family, dark }));
-    // Default "الكل" ONLY (Module 2, 2026-12-13): flagship top-6 pinned
-    // (Naseem, Sitra, Kicks, Codebase, Nabta, Sketch), the rest
-    // interleaved for grid diversity (no two horizontally adjacent cards
-    // share an archetype or a stage theme; see
-    // src/utils/interleave-templates.ts), Darb strictly last.
+    // Default "الكل" ONLY (Module 2, 2026-12-13; top-8 showcase
+    // 2026-12-14): Naseem, Maskan, Codebase, Kicks, Nabta, Sitra,
+    // Sketch, Volt pinned (Maskan is absent from the catalog — deduped
+    // 2026-12-10 — so its pin is skipped; see interleave-templates.ts),
+    // the rest interleaved for grid diversity (no two horizontally
+    // adjacent cards share an archetype or a stage theme), Darb
+    // strictly last (#143).
     if (selectedCategoryFilter === 'all' && !favoritesOnly && q === '') {
       // M6: once Kareem publishes any override, الكل respects the
       // effective display_order (Darb defaults to 143, last) instead
@@ -626,6 +628,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}
                   isDarkMode={isDarkMode}
                   animationDelayMs={Math.min(idx, 12) * 60}
+                  coverIndex={idx}
                   onPreview={openPreview}
                   onUseTemplate={useTemplate}
                   onToggleFavorite={toggleFavorite}

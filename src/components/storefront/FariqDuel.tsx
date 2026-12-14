@@ -392,7 +392,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             <Trophy className="h-3.5 w-3.5" /> متقدم {wins} — {isUltra ? 1 : 3}
           </span>
         )}
-        <div className="p-3 sm:p-4">
+        <div className="p-3 @[40rem]:p-4">
           <p className="flex items-center gap-1.5 text-[11px] font-black tracking-widest" style={{ color: side.hex }}>
             <Watch className="h-4 w-4" />
             {isUltra ? 'الطرف الأزرق' : 'الطرف الذهبي'} · {cfg.taglineAr}
@@ -404,7 +404,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             <img
               src={p.imageUrl}
               alt={p.name}
-              className="h-56 w-full object-cover sm:h-64"
+              className="h-56 w-full object-cover @[40rem]:h-64"
               loading="lazy"
             />
             <span
@@ -416,7 +416,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
           </div>
 
           {/* mini spec chips */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 @[40rem]:grid-cols-4">
             {miniStats.map((s) => (
               <div
                 key={s.label}
@@ -506,7 +506,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
   };
 
   return (
-    <div dir="rtl" className="fariq-root w-full overflow-x-clip" style={{ backgroundColor: OBSIDIAN, color: IVORY }}>
+    <div dir="rtl" className="@container fariq-root w-full overflow-x-clip" style={{ backgroundColor: OBSIDIAN, color: IVORY }}>
       <style>{`
         .fariq-glass { background: rgba(18,22,29,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
         .fariq-card { background: ${CARD}; border: 1px solid rgba(242,245,249,0.09); }
@@ -525,7 +525,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
 
       {/* ---------- sticky VS header ---------- */}
       <header className="fariq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(242,245,249,0.10)' }}>
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
           <div className="flex items-center gap-2">
             <span
               className="flex h-10 w-10 items-center justify-center rounded-2xl font-black"
@@ -580,8 +580,8 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 sm:px-4">
-        <h1 className="text-center text-2xl font-black leading-snug sm:text-3xl">
+      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 @[40rem]:px-4">
+        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
           ألترا برو <span style={{ color: VOLT }}>ضد</span> لايت 2 — مين يكسب؟ 
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: MUTED }}>
@@ -625,12 +625,12 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             <Trophy className="h-4 w-4" style={{ color: VOLT }} />
             نتيجة المواجهة — محسوبة تلقائياً من المواصفات
           </p>
-          <div className="mt-3 flex items-center justify-center gap-3 sm:gap-5">
+          <div className="mt-3 flex items-center justify-center gap-3 @[40rem]:gap-5">
             <div className="text-center">
               <p className="text-3xl font-black" style={{ color: ULTRA_HEX }}>{score.ultra}</p>
               <p className="text-[11px] font-bold" style={{ color: MUTED }}>ألترا برو</p>
             </div>
-            <div className="h-2 w-40 overflow-hidden rounded-full sm:w-56" style={{ backgroundColor: PANEL }}>
+            <div className="h-2 w-40 overflow-hidden rounded-full @[40rem]:w-56" style={{ backgroundColor: PANEL }}>
               <div className="flex h-full">
                 <div style={{ width: `${(score.ultra / 4) * 100}%`, backgroundColor: ULTRA_HEX }} />
                 <div style={{ width: `${(score.lite / 4) * 100}%`, backgroundColor: LITE_HEX }} />
@@ -673,7 +673,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
           </div>
           <div className="fariq-card mt-3 overflow-hidden rounded-3xl">
             {/* header row */}
-            <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b px-3 py-2.5 text-center text-xs font-black sm:grid-cols-[1.1fr_1fr_1fr]" style={{ borderColor: 'rgba(242,245,249,0.1)' }}>
+            <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b px-3 py-2.5 text-center text-xs font-black @[40rem]:grid-cols-[1.1fr_1fr_1fr]" style={{ borderColor: 'rgba(242,245,249,0.1)' }}>
               <span className="text-right" style={{ color: MUTED }}>المواصفة</span>
               <span style={{ color: ULTRA_HEX }}>ألترا برو</span>
               <span style={{ color: LITE_HEX }}>لايت 2</span>
@@ -681,10 +681,10 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             {visibleSpecs.map((row) => (
               <div
                 key={row.id}
-                className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b px-3 py-2.5 text-center text-sm font-bold last:border-b-0 sm:grid-cols-[1.1fr_1fr_1fr]"
+                className="grid grid-cols-[1fr_1fr_1fr] gap-2 border-b px-3 py-2.5 text-center text-sm font-bold last:border-b-0 @[40rem]:grid-cols-[1.1fr_1fr_1fr]"
                 style={{ borderColor: 'rgba(242,245,249,0.06)' }}
               >
-                <span className="flex items-center gap-1.5 text-right text-xs sm:text-sm" style={{ color: MUTED }}>
+                <span className="flex items-center gap-1.5 text-right text-xs @[40rem]:text-sm" style={{ color: MUTED }}>
                   {row.id === 'battery' && <BatteryCharging className="h-4 w-4 shrink-0" style={{ color: ULTRA_HEX }} />}
                   {row.id === 'brightness' && <Sun className="h-4 w-4 shrink-0" style={{ color: ULTRA_HEX }} />}
                   {row.id === 'water' && <Droplets className="h-4 w-4 shrink-0" style={{ color: ULTRA_HEX }} />}
@@ -795,7 +795,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
               <Watch className="h-5 w-5" style={{ color: VOLT }} />
               أكمل تشكيلتك — إكسسوارات وأجهزة
             </h2>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-3 @[40rem]:grid-cols-3 @[64rem]:grid-cols-4">
               {extraProducts.map((p) => {
                 const ci = cartIndexOf(p.id);
                 const inCart = ci >= 0;

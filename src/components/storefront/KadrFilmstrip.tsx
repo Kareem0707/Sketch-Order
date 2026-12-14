@@ -328,7 +328,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="kadr-root w-full overflow-x-clip"
+      className="@container kadr-root w-full overflow-x-clip"
       style={{ backgroundColor: '#16130F', color: '#F2EDE3' }}
     >
       <style>{`
@@ -354,7 +354,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         className="sticky top-0 z-30 w-full border-b"
         style={{ backgroundColor: 'rgba(22,19,15,0.94)', borderColor: 'rgba(242,237,227,0.12)' }}
       >
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
           <div className="flex items-center gap-2">
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full"
@@ -392,7 +392,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- hero frame: NOIR 04 ---------- */}
         <section className="kadr-frame overflow-hidden rounded-3xl">
           <div className="kadr-sprocket" aria-hidden />
@@ -401,7 +401,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
               <img
                 src={hero.imageUrl}
                 alt={hero.name}
-                className="h-72 w-full object-cover object-top sm:h-96"
+                className="h-72 w-full object-cover object-top @[40rem]:h-96"
                 loading="eager"
               />
               <span
@@ -418,7 +418,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
               <p className="flex items-center gap-1.5 text-xs font-black" style={{ color: '#D9A441' }}>
                 <Film className="h-4 w-4" /> أرشيف كادر — شتاء 2026
               </p>
-              <h1 className="text-2xl font-black leading-snug sm:text-3xl">{hero.name}</h1>
+              <h1 className="text-2xl font-black leading-snug @[40rem]:text-3xl">{hero.name}</h1>
               <p className="text-sm font-bold leading-relaxed" style={{ color: '#B9AE9C' }}>
                 جاكيت جلد طبيعي بتصميم راكب الدراجة — القصة الأيقونية في أرشيف كادر،
                 بعدسة 2.5x تقدر تفحص كل غرزة قبل ما تطلب.
@@ -489,12 +489,12 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                     setZoomed(false);
                     document.getElementById('kadr-inspector')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                   }}
-                  className={`kadr-frame w-28 shrink-0 overflow-hidden rounded-xl text-right transition-all sm:w-32 ${selected?.id === p.id ? 'kadr-frame-active' : ''}`}
+                  className={`kadr-frame w-28 shrink-0 overflow-hidden rounded-xl text-right transition-all @[40rem]:w-32 ${selected?.id === p.id ? 'kadr-frame-active' : ''}`}
                   style={{ scrollSnapAlign: 'start' }}
                   aria-pressed={selected?.id === p.id}
                   aria-label={`كادر ${frameNo(i)} — ${p.name}`}
                 >
-                  <img src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover sm:h-36" loading="lazy" />
+                  <img src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover @[40rem]:h-36" loading="lazy" />
                   <div className="p-1.5">
                     <p className="text-[10px] font-black" style={{ color: '#D9A441' }}>كادر {frameNo(i)}</p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] font-bold leading-snug">{p.name}</p>
@@ -539,7 +539,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                     }}
                   />
                 ) : (
-                  <img src={selected.imageUrl} alt={selected.name} className="h-72 w-full object-cover sm:h-80" />
+                  <img src={selected.imageUrl} alt={selected.name} className="h-72 w-full object-cover @[40rem]:h-80" />
                 )}
                 {/* desktop loupe lens */}
                 {!isMobile && loupe.show && (
@@ -789,7 +789,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
               </button>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-3 @[40rem]:grid-cols-3 @[64rem]:grid-cols-4">
             {visibleProducts.map((p) => {
               const ci = cartIndexOf(p.id);
               const inCart = ci >= 0;

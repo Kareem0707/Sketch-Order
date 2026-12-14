@@ -518,6 +518,15 @@ export interface CustomStoreConfig {
   // live store renders with the same tone (TenantLiveStore resolves it).
   // Absent -> the template's own colours (today's behavior).
   colorSchemeId?: string;
+  // Storefront dark/light mode (Studio toggle, 2026-12-14). Travels
+  // Studio -> order -> approval -> live store inside store_config like
+  // colorSchemeId; buildInitialStoreConfig stamps the template's
+  // native mode, picking a colour scheme clears it (the scheme's own
+  // tone wins until the merchant flips the toggle again). Absent
+  // (old drafts/orders/stores) -> native tone, unchanged rendering.
+  // Applied via applyColorMode + deriveSafePalette
+  // (src/utils/theme-contrast.ts) in preview and live store alike.
+  colorMode?: 'light' | 'dark';
   // The Studio font the merchant picked (a CSS font-family string from
   // FullPageStoreStudio FONT_FAMILIES, e.g. "'Almarai', 'Cairo', sans-serif").
   // Stamped into the config when the merchant picks a font, so it travels
@@ -531,6 +540,12 @@ export interface CustomStoreConfig {
   sizeGuide?: SizeGuide;
   /** Button sounds on/off (Task 7). Merchant-controlled in the Studio; default true when absent. */
   soundsEnabled?: boolean;
+  /** Storefront language chosen in the Studio: 'ar' (RTL, default when
+   *  absent — existing stores unaffected) or 'en' (LTR, EN dictionary in
+   *  storefront/storeLanguage.tsx). Travels Studio -> order -> approval
+   *  -> live store inside store_config like layoutPreset. Merchant
+   *  content (names, products, categories) is never translated. */
+  storeLanguage?: 'ar' | 'en';
   // Limited-offer countdown target (ISO date). Set by the template default
   // (5 days ahead) when the template's eo.countdown is on; the merchant
   // can change it in the Studio. Absent -> no countdown shown.
@@ -576,6 +591,13 @@ export interface CustomStoreConfig {
   // studioData.ts). Absent -> the preset derived from the template id via
   // storeLayoutFor(templateId). Set by buildInitialStoreConfig.
   layoutPreset?: string;
+  // Design DNA World (2026-12-14, src/config/design-worlds.ts): one of
+  // the 8 worlds, stamped by buildInitialStoreConfig from the
+  // template's traits and travelling Studio -> order -> approval ->
+  // live store inside store_config like layoutPreset. Absent (old
+  // drafts/orders/stores) -> resolveDesignWorld derives the template's
+  // world, so existing stores render their world with no migration.
+  designWorld?: import('../config/design-worlds').DesignWorldId;
   // Per-axis overrides on top of the preset (the Studio layout chooser /
   // customizer writes these). resolveStoreLayout() applies them over the
   // preset axes; isCustomLayout() reports whether any are set.
@@ -586,6 +608,12 @@ export interface CustomStoreConfig {
   // Absent (pre-module stores) -> balanced defaults on render; an explicit
   // empty array -> no effects. See resolveMotionEffects.
   motionEffects?: import('../config/motion-effects').MotionEffectId[];
+  // 3D button style picked in the Studio «الهيكل» section (ids from
+  // src/config/button-styles.ts). Travels Studio draft -> order ->
+  // approval -> live store inside store_config like motionEffects.
+  // Absent/unknown (pre-module stores) -> legacy flat buttons, unchanged;
+  // new stores get DEFAULT_BUTTON_STYLE from buildInitialStoreConfig.
+  buttonStyle?: import('../config/button-styles').ButtonStyleId;
   /** M5 Merchant OS settings (shipping / payments / promo codes). */
   merchantSettings?: MerchantStoreSettings;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.

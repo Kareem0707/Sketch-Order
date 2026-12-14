@@ -13,6 +13,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { FrostedEdgeBlur } from '../common/FrostedScrollTrack';
 
 export const StorefrontCarousel: React.FC<{
   children: React.ReactNode;
@@ -31,6 +32,7 @@ export const StorefrontCarousel: React.FC<{
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [isRtl, setIsRtl] = useState(true);
 
   const syncArrows = useCallback(() => {
     const el = trackRef.current;
@@ -40,8 +42,9 @@ export const StorefrontCarousel: React.FC<{
     // descending from max (Firefox); normalise to a 0..max progress.
     const rtl = getComputedStyle(el).direction === 'rtl';
     const pos = rtl ? Math.abs(el.scrollLeft) : el.scrollLeft;
+    setIsRtl(rtl);
     setCanPrev(pos > 4);
-    setCanNext(pos < max - 4);
+    setCanNext(max > 4 && pos < max - 4);
   }, []);
 
   useEffect(() => {
@@ -80,7 +83,11 @@ export const StorefrontCarousel: React.FC<{
       setDragging(true);
       el.setPointerCapture?.(e.pointerId);
     }
-    el.scrollLeft = d.startScroll - dx;
+    // Pointer dx is screen px; scrollLeft is layout px. Inside a
+    // transform-scaled frame (desktop miniature / phone frame) the
+    // drag ran 1/scale too fast — normalise by the frame scale.
+    const scale = el.offsetWidth > 0 ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+    el.scrollLeft = d.startScroll - dx / (scale || 1);
   };
   const endDrag = () => {
     if (drag.current?.active) {
@@ -122,6 +129,11 @@ export const StorefrontCarousel: React.FC<{
           </div>
         ))}
       </div>
+      {/* iOS progressive edge blur (2026-12-14): frosts only the edge
+          that still has cards past it; arrows (z-20) stay above it.
+          Logical start/prev is the right edge in RTL. */}
+      <FrostedEdgeBlur side={isRtl ? 'right' : 'left'} visible={canPrev} width={40} />
+      <FrostedEdgeBlur side={isRtl ? 'left' : 'right'} visible={canNext} width={40} />
       <button
         type="button"
         aria-label="السابق"

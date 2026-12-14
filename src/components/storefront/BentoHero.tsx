@@ -178,7 +178,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
               className="mx-auto flex h-9 w-9 items-center justify-center rounded-full text-white @sm:h-11 @sm:w-11"
               style={{ backgroundColor: accent }}
             >
-              <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Icon className="w-4 h-4 @[40rem]:w-5 @[40rem]:h-5" />
             </span>
             <p className="text-[11px] leading-tight font-black text-slate-900 @sm:text-sm">
               {title}

@@ -290,7 +290,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
       <article
         key={key}
         aria-hidden={hidden || undefined}
-        className="w-[208px] shrink-0 rounded-3xl p-2.5 sm:w-[236px]"
+        className="w-[208px] shrink-0 rounded-3xl p-2.5 @[40rem]:w-[236px]"
         style={{ backgroundColor: CARD, border: `1px solid rgba(34,28,21,0.10)`, boxShadow: '0 8px 24px rgba(34,28,21,0.08)' }}
       >
         <img
@@ -347,7 +347,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
   };
 
   return (
-    <div dir="rtl" className="riwaq-root w-full overflow-x-clip" style={{ backgroundColor: PAPER, color: INK }}>
+    <div dir="rtl" className="@container riwaq-root w-full overflow-x-clip" style={{ backgroundColor: PAPER, color: INK }}>
       <style>{`
         .riwaq-glass { background: rgba(255,253,248,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
         .riwaq-track { display: flex; gap: 0.75rem; width: max-content; animation: riwaq-scroll var(--riwaq-duration, 44s) linear infinite; will-change: transform; }
@@ -367,7 +367,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
 
       {/* ---------- header ---------- */}
       <header className="riwaq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(34,28,21,0.10)' }}>
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
           <div className="flex items-center gap-2">
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-black text-white"
@@ -405,7 +405,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         </div>
 
         {/* ribbon nav */}
-        <div className="mx-auto w-full max-w-6xl px-3 pb-2.5 sm:px-4">
+        <div className="mx-auto w-full max-w-6xl px-3 pb-2.5 @[40rem]:px-4">
           <div className="flex gap-1.5 overflow-x-auto">
             {RIWAQ_CONFIG.ribbons.map((def) => {
               const Icon = RIBBON_ICONS[def.id] ?? Sparkles;
@@ -430,14 +430,14 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- hero: LUNA 01 ---------- */}
         {/* Module 6 (Worker C): detailed spotlight stacks on mobile —
-            gate on the layout prop, not md: viewport (Studio phone
+            gate on the layout prop, not @[48rem]: viewport (Studio phone
             frame on a desktop browser must not split). */}
-        <section className={isMobile ? 'grid grid-cols-1 gap-4' : 'grid gap-4 md:grid-cols-2 md:items-start'}>
+        <section className={isMobile ? 'grid grid-cols-1 gap-4' : 'grid gap-4 @[48rem]:grid-cols-2 @[48rem]:items-start'}>
           <div className="overflow-hidden rounded-3xl" style={{ border: `1.5px solid rgba(166,124,55,0.5)`, boxShadow: '0 0 0 3px rgba(166,124,55,0.18), 0 16px 40px rgba(34,28,21,0.14)' }}>
-            <img src={hero.imageUrl} alt={hero.name} className={`aspect-[4/3] w-full object-cover ${isMobile ? '' : 'sm:aspect-auto sm:h-96'}`} />
+            <img src={hero.imageUrl} alt={hero.name} className={`aspect-[4/3] w-full object-cover ${isMobile ? '' : '@[40rem]:aspect-auto @[40rem]:h-96'}`} />
             <div className="flex items-center justify-between px-4 py-3" style={{ backgroundColor: CARD }}>
               <p className="text-xs font-black" style={{ color: MUTED }}>قطعة الافتتاح · شريط 01 — الإضاءة</p>
               <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black text-white" style={{ backgroundColor: BRONZE }}>
@@ -446,9 +446,9 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
             </div>
           </div>
 
-          <div className="rounded-3xl p-4 sm:p-5" style={{ backgroundColor: CARD, border: '1px solid rgba(34,28,21,0.10)', boxShadow: '0 10px 30px rgba(34,28,21,0.08)' }}>
+          <div className="rounded-3xl p-4 @[40rem]:p-5" style={{ backgroundColor: CARD, border: '1px solid rgba(34,28,21,0.10)', boxShadow: '0 10px 30px rgba(34,28,21,0.08)' }}>
             <p className="text-[11px] font-black tracking-widest" style={{ color: BRONZE }}>RIWAQ // HERO — LUNA 01</p>
-            <h1 className="mt-1 text-2xl font-black leading-snug sm:text-3xl">{hero.name}</h1>
+            <h1 className="mt-1 text-2xl font-black leading-snug @[40rem]:text-3xl">{hero.name}</h1>
             <p className="mt-1.5 text-sm font-bold leading-relaxed" style={{ color: MUTED }}>
               {hero.description ?? 'مصباح طاولة رخام وبرونز — ضوء دافئ معماري يرسم ظلالاً هادئة على رفك أو طاولة السفرة.'}
             </p>
@@ -695,7 +695,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
             <p className="mt-1 px-1 text-xs font-bold" style={{ color: MUTED }}>
               قطع الأثاث المكملة لتشكيلة رِواق — كنب وكراسي وطاولات بنفس الروح المعمارية
             </p>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 @[40rem]:grid-cols-2 @[64rem]:grid-cols-3">
               {leftover.map((p) => {
                 const ci = cartIndexOf(p.id);
                 const inCart = ci >= 0;

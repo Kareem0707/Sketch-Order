@@ -13,7 +13,10 @@
 // The parent gates «متابعة» until a template is selected; this
 // component never invents a default template.
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ArrowUpLeft, Check, Search } from 'lucide-react';
+import { TemplateMiniCover } from './TemplateMiniCover';
+import { FrostedScrollTrack } from '../common/FrostedScrollTrack';
+import { TemplateLivePreviewModal } from '../TemplateLivePreviewModal';
 import {
   STUDIO_TEMPLATES,
   TEMPLATE_NICHES_MAP,
@@ -34,13 +37,6 @@ interface TemplatePickerProps {
   error?: string;
 }
 
-/** Heroes are stored at w=2048 for the storefront; a picker thumb
- *  must not download that. Downscale Unsplash URLs to w=400. */
-function thumbUrl(url: string): string {
-  if (!url.includes('images.unsplash.com')) return url;
-  return url.replace(/([?&])w=\d+/, '$1w=400').replace(/([?&])q=\d+/, '$1q=70');
-}
-
 function nicheOf(meta: StudioTemplateMeta): StoreNicheId {
   return storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id);
 }
@@ -58,6 +54,10 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
   const [pickerOpen, setPickerOpen] = useState<boolean>(!selectedId);
   const [query, setQuery] = useState('');
   const [nicheFilter, setNicheFilter] = useState<StoreNicheId | 'all'>('all');
+  // Quick preview (معاينة) — the gallery's live preview modal layered
+  // OVER checkout; OrderModal stays mounted, so closing the preview
+  // returns to the exact checkout progress (form + picker state).
+  const [previewMeta, setPreviewMeta] = useState<StudioTemplateMeta | null>(null);
 
   const selected = useMemo(
     () => STUDIO_TEMPLATES.find((tpl) => tpl.id === selectedId) ?? null,
@@ -106,12 +106,10 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
 
       {selected && !pickerOpen ? (
         <div className="flex items-center gap-3 p-2.5 border-2 border-[#D9722B] sketch-border-tag bg-orange-500/5 dark:bg-[#D9722B]/10">
-          <img
-            src={thumbUrl(selected.previewImage)}
-            alt={templateDisplayName(selected.nameEn)}
-            loading="lazy"
-            decoding="async"
-            className="w-16 h-14 object-cover rounded-lg border border-[#0F0F0F]/20 dark:border-[#333333] shrink-0"
+          <TemplateMiniCover
+            meta={selected}
+            compact
+            className="w-28 shrink-0 overflow-hidden rounded-lg border border-[#0F0F0F]/20 dark:border-[#333333]"
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -123,19 +121,31 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               </span>
             </div>
             <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-              ✓ محدد
+              <Check className="w-3.5 h-3.5" strokeWidth={3} /> محدد
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              setPickerOpen(true);
-            }}
-            className="shrink-0 text-xs font-black px-3 py-2 rounded-lg border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-50 dark:hover:bg-[#2E2E2E] transition-colors"
-          >
-            تغيير القالب
-          </button>
+          <span className="flex shrink-0 flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setPreviewMeta(selected);
+              }}
+              className="inline-flex items-center justify-center gap-1 text-xs font-black px-3 py-2 rounded-lg border-2 border-[#D9722B]/70 bg-orange-500/5 dark:bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] hover:bg-orange-500/10 transition-colors"
+            >
+              معاينة <ArrowUpLeft className="w-3.5 h-3.5" strokeWidth={2.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setPickerOpen(true);
+              }}
+              className="text-xs font-black px-3 py-2 rounded-lg border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-50 dark:hover:bg-[#2E2E2E] transition-colors"
+            >
+              تغيير القالب
+            </button>
+          </span>
         </div>
       ) : (
         <div className="space-y-2">
@@ -150,11 +160,17 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
             />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5">
+          {/* Category pills: clean horizontal scroll — scrollbar
+              hidden, iOS progressive edge blur via FrostedScrollTrack
+              (frosts only an edge with pills past it; the old static
+              mask fade is gone), px-4 end padding + scroll-px so the
+              first/last pill rests clear and is never clipped
+              mid-word at rest. */}
+          <FrostedScrollTrack edgeWidth={28} edgeBlur={6} className="flex gap-1.5 overscroll-x-contain touch-pan-x py-1 px-4 scroll-px-4">
             <button
               type="button"
               onClick={() => setNicheFilter('all')}
-              className={`shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
+              className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
                 nicheFilter === 'all'
                   ? 'bg-[#D9722B] text-white border-[#D9722B]'
                   : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
@@ -167,7 +183,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setNicheFilter(cat.id)}
-                className={`shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
+                className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
                   nicheFilter === cat.id
                     ? 'bg-[#D9722B] text-white border-[#D9722B]'
                     : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
@@ -176,47 +192,57 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 {cat.nameAr}
               </button>
             ))}
-          </div>
+          </FrostedScrollTrack>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[240px] overflow-y-auto overscroll-contain p-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto overscroll-contain p-0.5">
             {filtered.map((meta) => {
               const isSelected = meta.id === selectedId;
               return (
-                <button
+                <div
                   key={meta.id}
-                  type="button"
-                  onClick={() => handlePick(meta)}
-                  aria-pressed={isSelected}
-                  className={`relative text-right border-2 sketch-border-tag overflow-hidden bg-white dark:bg-[#262626] transition-all ${
+                  className={`relative border-2 sketch-border-tag overflow-hidden bg-white dark:bg-[#262626] transition-all ${
                     isSelected
                       ? 'border-[#D9722B] ring-2 ring-[#D9722B]'
                       : 'border-[#0F0F0F]/25 dark:border-[#333333] hover:border-[#D9722B]/70'
                   }`}
                 >
-                  <img
-                    src={thumbUrl(meta.previewImage)}
-                    alt={templateDisplayName(meta.nameEn)}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-16 object-cover block"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => handlePick(meta)}
+                    aria-pressed={isSelected}
+                    aria-label={templateDisplayName(meta.nameEn)}
+                    className="block w-full text-right"
+                  >
+                    <TemplateMiniCover meta={meta} />
+                    <span className="block p-1.5 ps-2">
+                      <span
+                        className="block font-heading font-black text-xs text-[#0F0F0F] dark:text-white truncate"
+                        dir="ltr"
+                      >
+                        {templateDisplayName(meta.nameEn)}
+                      </span>
+                      <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-px rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
+                        {nicheLabel(nicheOf(meta))}
+                      </span>
+                    </span>
+                  </button>
                   {isSelected && (
-                    <span className="absolute top-1 right-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#D9722B] text-white flex items-center gap-0.5">
-                      ✓ محدد
+                    <span className="absolute top-8 start-2.5 z-10 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#D9722B] text-white flex items-center gap-0.5 shadow">
+                      <Check className="w-3 h-3" strokeWidth={3.5} /> محدد
                     </span>
                   )}
-                  <span className="block p-1.5">
-                    <span
-                      className="block font-heading font-black text-xs text-[#0F0F0F] dark:text-white truncate"
-                      dir="ltr"
-                    >
-                      {templateDisplayName(meta.nameEn)}
-                    </span>
-                    <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-px rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
-                      {nicheLabel(nicheOf(meta))}
-                    </span>
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setPreviewMeta(meta);
+                    }}
+                    aria-label={`معاينة ${templateDisplayName(meta.nameEn)}`}
+                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[10px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#D9722B] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
+                  >
+                    معاينة <ArrowUpLeft className="w-3 h-3" strokeWidth={2.5} />
+                  </button>
+                </div>
               );
             })}
             {filtered.length === 0 && (
@@ -241,6 +267,27 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
 
       {error && (
         <p className="text-xs text-red-500 font-bold mt-1.5">{error}</p>
+      )}
+
+      {/* Quick preview over checkout — closing returns here with all
+          checkout progress intact; «استخدام القالب» selects it. */}
+      {previewMeta && (
+        <TemplateLivePreviewModal
+          template={previewMeta}
+          initialMode="mobile"
+          isDarkMode={
+            typeof document !== 'undefined' &&
+            document.documentElement.classList.contains('dark')
+          }
+          onClose={() => setPreviewMeta(null)}
+          onUseTemplate={(templateId) => {
+            setPreviewMeta(null);
+            playClick();
+            onSelect(templateId);
+            setPickerOpen(false);
+          }}
+          onOpenLiveStore={() => setPreviewMeta(null)}
+        />
       )}
     </div>
   );

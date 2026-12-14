@@ -32,12 +32,18 @@ import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { supabase } from './lib/supabase';
 import { useDockOverlaySignal } from './lib/dockOverlay';
+import { useNativeMobileLock } from './hooks/useNativeMobileLock';
 import { useLanguage } from './i18n';
 import { SketchButton } from './components/ui/SketchButton';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { DraftingScrollEngine } from './components/motion/DraftingScrollEngine';
 import { BlueprintCanvasParallax } from './components/motion/BlueprintCanvasParallax';
 import { DraftingSheetReveal } from './components/motion/DraftingSheetReveal';
+import {
+  BlueprintSectionSpine,
+  MobileBackToTop,
+  MobileSectionPill,
+} from './components/motion/MobileScrollExperience';
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
 // sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
@@ -66,6 +72,9 @@ type ViewMode =
   | 'demo_store';
 
 export const App: React.FC = () => {
+  // Module 4 native mobile lock: block iOS pinch-zoom gestures app-wide
+  // (viewport meta + CSS halves live in index.html / index.css).
+  useNativeMobileLock();
   const { t, lang } = useLanguage();
 
   // Global View Routing
@@ -622,6 +631,10 @@ export const App: React.FC = () => {
   if (viewMode === 'studio') {
     return (
       <div className="min-h-screen bg-[#FAF8F5] font-sans text-[#0F0F0F] antialiased selection:bg-[#D9722B] selection:text-white">
+        {/* No global bottom dock in the Studio route (split-screen
+            owns the full dvh); FullPageStoreStudio also holds the
+            dock-overlay signal so any dock mounted around it
+            retracts for the whole route. */}
         <FullPageStoreStudio
           onBackToHome={handleBackToHome}
           onBuyAndDeploy={handleBuyCustomStore}
@@ -905,6 +918,11 @@ export const App: React.FC = () => {
       <MotionConfig reducedMotion="user">
       <BlueprintCanvasParallax />
       <DraftingScrollEngine rtl={lang === 'ar'} />
+      {/* Module 5 mobile scroll: section pill + quick-jump sheet
+          (after 160px) and circular ink back-to-top (after 500px,
+          opposite the support orb). Both render <768px only. */}
+      <MobileSectionPill rtl={lang === 'ar'} />
+      <MobileBackToTop />
 
       {/* Main Content Sections */}
       <main>
@@ -935,12 +953,14 @@ export const App: React.FC = () => {
         {/* Practical 3-Step Process Callout */}
         <section
           id="drafting-steps"
-          className={`py-12 border-y-2 select-none transition-colors ${
+          className={`relative scroll-mt-28 py-12 border-y-2 select-none transition-colors ${
             isDarkMode
               ? 'bg-[#111111] border-[#333333]'
               : 'bg-[#FAF9F6] border-[#0F0F0F]'
           }`}
         >
+          {/* Module 5: blueprint spine down the steps (mobile only) */}
+          <BlueprintSectionSpine />
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-10">
               <span className="text-xs font-mono font-bold bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-3 py-1 sketch-border-pill -rotate-1 inline-block mb-2">{t('app.015')}</span>
@@ -949,7 +969,7 @@ export const App: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Step 1 */}
-              <DraftingSheetReveal delay={0.0} rotateFrom={-1.2} className="h-full">
+              <DraftingSheetReveal delay={0.0} rotateFrom={-1.2} mobileCardFocus className="h-full">
               <div
                 className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
@@ -971,7 +991,7 @@ export const App: React.FC = () => {
               </DraftingSheetReveal>
 
               {/* Step 2 */}
-              <DraftingSheetReveal delay={0.07} rotateFrom={1.2} className="h-full">
+              <DraftingSheetReveal delay={0.07} rotateFrom={1.2} mobileCardFocus className="h-full">
               <div
                 className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode
@@ -993,7 +1013,7 @@ export const App: React.FC = () => {
               </DraftingSheetReveal>
 
               {/* Step 3 */}
-              <DraftingSheetReveal delay={0.14} rotateFrom={-1.2} className="h-full">
+              <DraftingSheetReveal delay={0.14} rotateFrom={-1.2} mobileCardFocus className="h-full">
               <div
                 className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
                   isDarkMode

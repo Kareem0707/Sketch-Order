@@ -250,6 +250,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
       {error && <p className="text-xs font-black text-red-600">{error}</p>}
       <button
         type="submit"
+        data-primary-cta
         disabled={submitting || computed.linesOut.length === 0}
         className="w-full py-3.5 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-95 disabled:opacity-50"
         style={{ backgroundColor: accent }}

@@ -162,11 +162,18 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   className = '',
 }) => {
   const { t } = useLanguage();
+  // 'viewport' mode ALSO carries the @[64rem] container equivalents:
+  // Tailwind emits @container rules after @media rules, so when a
+  // @container ancestor exists (Studio live-preview desktop miniature
+  // on a phone, any framed render) the FRAME width decides and the
+  // hamburger bar can never leak into a desktop preview; with no
+  // container ancestor (live store) the @[] classes are inert and lg:
+  // decides exactly as before.
   const desktopShow =
-    forceBreakpoint === 'desktop' ? 'flex' : forceBreakpoint === 'mobile' ? 'hidden' : mode === 'viewport' ? 'hidden lg:flex' : 'hidden @[64rem]:flex';
-  const bandPad = mode === 'viewport' ? 'px-6 lg:px-8' : 'px-6 @[64rem]:px-8';
+    forceBreakpoint === 'desktop' ? 'flex' : forceBreakpoint === 'mobile' ? 'hidden' : mode === 'viewport' ? 'hidden lg:flex @[64rem]:flex @max-[64rem]:hidden' : 'hidden @[64rem]:flex';
+  const bandPad = mode === 'viewport' ? 'px-6 lg:px-8 @[64rem]:px-8' : 'px-6 @[64rem]:px-8';
   const mobileShow =
-    forceBreakpoint === 'mobile' ? 'flex' : forceBreakpoint === 'desktop' ? 'hidden' : mode === 'viewport' ? 'flex lg:hidden' : 'flex @[64rem]:hidden';
+    forceBreakpoint === 'mobile' ? 'flex' : forceBreakpoint === 'desktop' ? 'hidden' : mode === 'viewport' ? 'flex lg:hidden @[64rem]:hidden @max-[64rem]:flex' : 'flex @[64rem]:hidden';
   const stickyCls = sticky ? 'sticky top-0 z-40' : 'relative z-40';
   const isDarkPreset = preset === 'luxury-transparent' || preset === 'obsidian-floating-bar';
   // transparent-overlay-hero: clear over the hero, frosted glass once
@@ -214,7 +221,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[200px] text-[15px]' : 'max-w-[220px] text-xl'}`}
           style={{ color: barText }}
         >
-          {storeName}
+          <bdi>{storeName}</bdi>
         </span>
       </span>
     </span>

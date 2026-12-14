@@ -296,7 +296,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="sabk-root w-full overflow-x-clip"
+      className="@container sabk-root w-full overflow-x-clip"
       style={{ backgroundColor: '#ECEEF0', color: '#14161A' }}
     >
       <style>{`
@@ -319,7 +319,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         className="sabk-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(20,22,26,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 sm:px-4">
+        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <span
@@ -416,8 +416,8 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
-        <h1 className="text-center text-2xl font-black leading-snug sm:text-3xl">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
           سَبْك كابينة {size.id} سم — {finish.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#5B6B7A' }}>
@@ -426,7 +426,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
 
         {/* ---------- camera macro-zoom stage ---------- */}
         <section className="sabk-card mt-5 overflow-hidden rounded-3xl">
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#D8DDE2] sm:aspect-[16/9]">
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#D8DDE2] @[40rem]:aspect-[16/9]">
             <img
               src={cabin.imageUrl}
               alt={cabin.name}
@@ -503,7 +503,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
               <Weight className="h-4 w-4" style={{ color: '#5B7C99' }} />
               {chapter.titleAr} — التفاصيل
             </p>
-            <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <ul className="mt-2 grid grid-cols-1 gap-1.5 @[40rem]:grid-cols-2">
               {chapter.specs.map((s) => (
                 <li key={s} className="flex items-start gap-1.5 text-xs font-bold leading-relaxed">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: '#5B7C99' }} />
@@ -616,7 +616,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
             <Package className="h-5 w-5" style={{ color: '#232A31' }} />
             أكمل عدة سفرك
           </h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 @[40rem]:grid-cols-3">
             {extraProducts.map((p) => {
               const ci = cartIndexOf(p.id);
               const inCart = ci >= 0;

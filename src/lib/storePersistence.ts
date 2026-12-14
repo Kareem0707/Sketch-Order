@@ -794,6 +794,15 @@ export function mergeStoreConfigs(
     // field must not wipe the other editor's picks; an explicit empty
     // array (إيقاف الكل) is a real choice and wins.
     motionEffects: incoming.motionEffects ?? base.motionEffects,
+    // 3D button style: same guard — a pre-module editor must not wipe
+    // the other editor's pick.
+    buttonStyle: incoming.buttonStyle ?? base.buttonStyle,
+    // Colour mode: same guard — a pre-toggle editor must not wipe the
+    // other editor's dark/light pick.
+    colorMode: incoming.colorMode ?? base.colorMode,
+    // Storefront language: same guard — a pre-toggle editor must not
+    // wipe the other editor's ar/en pick.
+    storeLanguage: incoming.storeLanguage ?? base.storeLanguage,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()

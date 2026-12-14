@@ -14,6 +14,7 @@ import { Drawer } from 'vaul';
 import { motion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
+import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './productVariants';
@@ -57,6 +58,7 @@ function readableAccentOn(accent: string, bg: string): string {
 }
 
 export const QuickViewDrawer: React.FC = () => {
+  const { st, lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   const product = demo?.quickView ?? null;
   const theme = demo?.theme;
@@ -93,7 +95,7 @@ export const QuickViewDrawer: React.FC = () => {
   }, [added]);
 
   const open = !!product;
-  const sizes = product?.sizes ?? (theme ? defaultSizes(theme.template.category) : ['قياسي']);
+  const sizes = product?.sizes ?? (theme ? defaultSizes(theme.template.category) : [st('قياسي')]);
   // Module 7: colour variants (legacy colors migrate on the fly); the
   // selected colour drives the gallery + thumbs below.
   const variants = product ? variantsOf(product) : [];
@@ -128,6 +130,7 @@ export const QuickViewDrawer: React.FC = () => {
           }
         />
         <Drawer.Content
+          {...storeLangAttrs(storeLang)}
           className={`fixed z-[90] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] shadow-2xl outline-none ${
             bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-xl'
           }`}
@@ -138,24 +141,24 @@ export const QuickViewDrawer: React.FC = () => {
               ? { left: bounds.left, width: bounds.width, bottom: bounds.bottom, maxHeight: bounds.height * 0.88 }
               : {}),
           }}
-          aria-label={product ? `عرض سريع — ${product.name}` : 'عرض سريع'}
+          aria-label={product ? `${st('عرض سريع —')} ${product.name}` : st('عرض سريع')}
         >
           <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />
-          <Drawer.Title className="sr-only">{product?.name ?? 'عرض سريع'}</Drawer.Title>
+          <Drawer.Title className="sr-only">{product?.name ?? st('عرض سريع')}</Drawer.Title>
           <Drawer.Description className="sr-only">
-            تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.
+            {st('تفاصيل المنتج واختيار المقاس واللون وإضافته إلى سلة العرض التجريبية.')}
           </Drawer.Description>
           {product && (
             <div ref={detailsRef} className="@container flex h-full min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-24" data-quick-view data-product-details="">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[18px] leading-snug font-extrabold">{product.name}</p>
-                  <p className="mt-0.5 text-xs font-bold opacity-70">{product.category}</p>
+                  <p className="text-[18px] leading-snug font-extrabold"><Bdi>{product.name}</Bdi></p>
+                  <p className="mt-0.5 text-xs font-bold opacity-70"><Bdi>{st(product.category)}</Bdi></p>
                 </div>
                 <button
                   type="button"
                   onClick={() => demo?.setQuickView(null)}
-                  aria-label="إغلاق"
+                  aria-label={st('إغلاق')}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
                 >
                   <X className="h-5 w-5" />
@@ -172,7 +175,7 @@ export const QuickViewDrawer: React.FC = () => {
                   className="h-full w-full overflow-hidden"
                 >
                   {angle === 'context' && theme ? (
-                    <img src={theme.previewImage} alt="في المتجر" className="h-full w-full object-cover" />
+                    <img src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
                   ) : (
                     <CrossfadeStoreImage
                       src={gallery[Math.min(galleryIdx, gallery.length - 1)] ?? product.imageUrl}
@@ -192,7 +195,7 @@ export const QuickViewDrawer: React.FC = () => {
                     className="absolute top-3 start-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-black"
                     style={{ backgroundColor: accent, color: onAccent }}
                   >
-                    خصم {Math.round((1 - product.price / product.originalPrice) * 100)}%
+                    {st('خصم')} {Math.round((1 - product.price / product.originalPrice) * 100)}%
                   </span>
                 )}
                 {gallery.length > 1 && (
@@ -202,7 +205,7 @@ export const QuickViewDrawer: React.FC = () => {
                       disabled={galleryIdx <= 0}
                       onClick={() => { setGalleryIdx((i) => Math.max(0, i - 1)); setAngle('main'); }}
                       className="absolute start-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
-                      aria-label="الصورة السابقة"
+                      aria-label={st('الصورة السابقة')}
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -211,7 +214,7 @@ export const QuickViewDrawer: React.FC = () => {
                       disabled={galleryIdx >= gallery.length - 1}
                       onClick={() => { setGalleryIdx((i) => Math.min(gallery.length - 1, i + 1)); setAngle('main'); }}
                       className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
-                      aria-label="الصورة التالية"
+                      aria-label={st('الصورة التالية')}
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -221,7 +224,7 @@ export const QuickViewDrawer: React.FC = () => {
                   </>
                 )}
               </div>
-              <div className="flex gap-1.5" role="tablist" aria-label="زوايا العرض">
+              <div className="flex gap-1.5" role="tablist" aria-label={st('زوايا العرض')}>
                 {ANGLES.map((a) => (
                   <button
                     key={a.id}
@@ -236,7 +239,7 @@ export const QuickViewDrawer: React.FC = () => {
                         : { backgroundColor: ink(0.06), color: textColor }
                     }
                   >
-                    {a.label}
+                    {st(a.label)}
                   </button>
                 ))}
               </div>
@@ -248,7 +251,7 @@ export const QuickViewDrawer: React.FC = () => {
                     <button
                       key={`${i}-${src.slice(0, 40)}`}
                       type="button"
-                      aria-label={`صورة ${i + 1}`}
+                      aria-label={`${st('صورة')} ${i + 1}`}
                       aria-pressed={galleryIdx === i}
                       onClick={() => { setGalleryIdx(i); setAngle('main'); }}
                       className="h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all"
@@ -264,11 +267,11 @@ export const QuickViewDrawer: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-baseline gap-2">
                   <span className="text-[20px] font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
-                    {product.price} ج.م
+                    {product.price} {st('ج.م')}
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
                     <span className="text-sm font-bold opacity-70 line-through" dir="ltr">
-                      {product.originalPrice} ج.م
+                      {product.originalPrice} {st('ج.م')}
                     </span>
                   )}
                 </span>
@@ -286,7 +289,7 @@ export const QuickViewDrawer: React.FC = () => {
 
               {/* Size selector. */}
               <div>
-                <p className="mb-2 text-xs font-black opacity-70">المقاس</p>
+                <p className="mb-2 text-xs font-black opacity-70">{st('المقاس')}</p>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
                   {sizes.map((s) => (
                     <button
@@ -311,7 +314,7 @@ export const QuickViewDrawer: React.FC = () => {
                   to that colour's gallery (Module 7). */}
               {variants.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-black opacity-70">اللون{color ? ` — ${color}` : ''}</p>
+                  <p className="mb-2 text-xs font-black opacity-70">{st('اللون')}{color ? ` — ${color}` : ''}</p>
                   <div className="flex flex-wrap gap-2" data-qv-swatches>
                     {variants.map((v) => (
                       <button
@@ -335,14 +338,14 @@ export const QuickViewDrawer: React.FC = () => {
               )}
 
               {(() => { const tracked = stockOf(product, size, color ?? undefined); return tracked !== null && tracked > 0 && tracked <= LOW_STOCK_THRESHOLD ? (
-                <p data-stock-remaining className="text-[11px] font-black text-amber-600">متبقي {tracked} فقط — اطلب قبل ما يخلص</p>
+                <p data-stock-remaining className="text-[11px] font-black text-amber-600">{st('متبقي')} {tracked} {st('فقط — اطلب قبل ما يخلص')}</p>
               ) : null; })()}
               {/* Qty + add to cart. */}
               <div className="flex items-center gap-2.5 pt-1">
                 <span className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border px-2" style={{ borderColor: ink(0.15) }} data-qv-stepper>
                   <button
                     type="button"
-                    aria-label="تقليل الكمية"
+                    aria-label={st('تقليل الكمية')}
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     className="flex h-8 w-8 items-center justify-center rounded-full"
                   >
@@ -351,7 +354,7 @@ export const QuickViewDrawer: React.FC = () => {
                   <span className="w-6 text-center text-sm font-black tabular-nums" data-qv-qty>{qty}</span>
                   <button
                     type="button"
-                    aria-label="زيادة الكمية"
+                    aria-label={st('زيادة الكمية')}
                     onClick={() => setQty((q) => clampQtyToStock(product, Math.min(99, q + 1), size, color ?? undefined))}
                     className="flex h-8 w-8 items-center justify-center rounded-full"
                   >
@@ -372,16 +375,16 @@ export const QuickViewDrawer: React.FC = () => {
                   data-qv-add
                 >
                   {soldOut ? (
-                    'نفذت الكمية'
+                    st('نفذت الكمية')
                   ) : added ? (
                     <>
                       <Check className="h-5 w-5" />
-                      ✓ تمت الإضافة
+                      {st('✓ تمت الإضافة')}
                     </>
                   ) : (
                     <>
                       <ShoppingBag className="h-5 w-5" />
-                      أضف للسلة
+                      {st('أضف للسلة')}
                     </>
                   )}
                 </motion.button>

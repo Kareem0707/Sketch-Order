@@ -12,6 +12,7 @@ import {
 } from '../lib/pricingPlans';
 import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
+import { BlueprintSectionSpine } from './motion/MobileScrollExperience';
 import { CustomQuoteModal } from './CustomQuoteModal';
 
 interface PricingPackagesProps {
@@ -268,7 +269,9 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
  return (
- <section id="pricing-plans" className="scroll-mt-24 py-16 bg-white dark:bg-[#111111] border-t-2 border-[#0F0F0F] dark:border-[#262626] select-none transition-colors">
+ <section id="pricing-plans" className="relative scroll-mt-28 py-16 bg-white dark:bg-[#111111] border-t-2 border-[#0F0F0F] dark:border-[#262626] select-none transition-colors">
+ {/* Module 5: blueprint spine down the pricing cards (mobile only) */}
+ <BlueprintSectionSpine />
  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
  {/* Header */}
@@ -311,6 +314,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  key={plan.id}
  delay={planIndex * 0.07}
  rotateFrom={planIndex % 2 === 0 ? -1.2 : 1.2}
+ mobileCardFocus
  className="h-full"
  >
  <PricingCard plan={plan} onSelectPlan={onSelectPlan} onCustomQuote={() => setQuoteOpen(true)} />

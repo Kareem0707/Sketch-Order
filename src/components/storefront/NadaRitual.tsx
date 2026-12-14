@@ -321,7 +321,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="nada-root w-full overflow-x-clip"
+      className="@container nada-root w-full overflow-x-clip"
       style={{
         backgroundColor: evening ? '#F3E8EA' : '#FAF4F2',
         color: '#241219',
@@ -347,7 +347,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         className="nada-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(107,29,58,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 sm:px-4">
+        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <span
@@ -435,9 +435,9 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- personalised headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug sm:text-3xl">
+        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
           روتينك المخصص للبشرة {skinType.labelAr} — {goal.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#6A535C' }}>
@@ -669,7 +669,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
             <Leaf className="h-5 w-5" style={{ color: '#6B1D3A' }} />
             أكمل روتينك من المتجر
           </h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 @[40rem]:grid-cols-3">
             {extraProducts.map((p) => {
               const ci = cartIndexOf(p.id);
               const inCart = ci >= 0;

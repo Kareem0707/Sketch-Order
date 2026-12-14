@@ -1239,7 +1239,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
 
   return (
     <div
-      className="safo-root"
+      className="@container safo-root"
       dir="rtl"
       data-lod={lod}
       style={{ backgroundColor: PAPER, color: INK }}
@@ -1300,7 +1300,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
         .safo-minimap-dot.safo-active{animation:safo-pulse 1.6s infinite}
         .safo-minimap-rect{position:absolute;border:2px solid ${EMERALD};background:rgba(28,107,76,.10);border-radius:4px;cursor:grab;touch-action:none}
         .safo-minimap-rect:active{cursor:grabbing}
-        .safo-panel{position:absolute;top:0;bottom:0;inset-inline-end:0;width:clamp(420px,40vw,560px);z-index:40;background:${CHALK};border-inline-start:1px solid ${STONE};box-shadow:-18px 0 44px rgba(20,25,22,.18);display:flex;flex-direction:column;transition:transform .38s cubic-bezier(.32,.72,.24,1)}
+        .safo-panel{position:absolute;top:0;bottom:0;inset-inline-end:0;width:clamp(420px,40cqw,560px);z-index:40;background:${CHALK};border-inline-start:1px solid ${STONE};box-shadow:-18px 0 44px rgba(20,25,22,.18);display:flex;flex-direction:column;transition:transform .38s cubic-bezier(.32,.72,.24,1)}
         .safo-panel-head{padding:14px 16px 10px;border-bottom:1px solid ${SUBTLE};display:flex;align-items:center;justify-content:space-between;gap:8px}
         .safo-panel-path{font-size:12px;font-weight:900;color:${SECONDARY}}
         .safo-tabs{display:flex;background:${SUBTLE};border-radius:999px;padding:3px;margin:0 16px 12px}
@@ -1397,7 +1397,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
           .safo-zone-pill:hover{background:rgba(28,107,76,.10)}
           .safo-pill button:hover{opacity:.75}
         }
-        @media (max-width:480px){
+        @container (max-width: 480px){
           .safo-list-grid{grid-template-columns:repeat(2,1fr)}
           .safo-spot-pill{display:none}
           .safo-cod-grid{grid-template-columns:1fr 1fr}

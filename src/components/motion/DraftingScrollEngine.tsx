@@ -75,7 +75,7 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
     typeof window === 'undefined' ? 0 : window.innerWidth,
   );
   const dotX = useTransform(ink, (v) =>
-    rtl ? -(v * Math.max(0, vw - 6)) : v * Math.max(0, vw - 6),
+    rtl ? -(v * Math.max(0, vw - 7)) : v * Math.max(0, vw - 7),
   );
 
   // Node fractions measured from real section offsets.
@@ -208,14 +208,16 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
       <div
         data-drafting-ruler
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-[54px] z-40 h-[3px] xl:hidden"
+        className="pointer-events-none fixed inset-x-0 top-[54px] z-40 h-[3px] lg:top-[60px] xl:hidden"
       >
+        {/* Pencil track under the ink so progress reads at a glance */}
+        <div className="absolute inset-0 bg-[#141517]/10 dark:bg-white/10" />
         <MDiv
           className={`absolute inset-0 bg-[#F97316] ${rtl ? 'origin-right' : 'origin-left'}`}
           style={{ scaleX: ink }}
         />
         <MDiv
-          className={`absolute top-1/2 -mt-[3px] h-[6px] w-[6px] rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.7)] ${
+          className={`absolute top-1/2 -mt-[3.5px] h-[7px] w-[7px] rounded-full border border-white/80 bg-[#F97316] shadow-[0_0_10px_rgba(249,115,22,0.9)] will-change-transform ${
             rtl ? 'right-0' : 'left-0'
           }`}
           style={{ x: dotX }}

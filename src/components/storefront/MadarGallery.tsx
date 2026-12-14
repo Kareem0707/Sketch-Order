@@ -315,19 +315,23 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     const track = trackRef.current;
     const stage = stageRef.current;
     if (!track || !stage) return 0;
-    return Math.max(0, track.getBoundingClientRect().width - stage.clientWidth);
+    // Layout widths only: rect.width is transform-scaled in preview
+    // frames, clientWidth is not — mixing them shrank the scroll
+    // range by the frame scale (2026-12-14 independence audit).
+    return Math.max(0, track.offsetWidth - stage.clientWidth);
   };
 
   const scrollToItem = useCallback((i: number) => {
     const el = itemRefs.current[i];
     const stage = stageRef.current;
     if (!el || !stage) return;
-    const stageCenter =
-      stage.getBoundingClientRect().left + stage.clientWidth / 2;
+    const stageRect = stage.getBoundingClientRect();
+    const scale = stage.clientWidth > 0 ? stageRect.width / stage.clientWidth : 1;
+    const stageCenter = stageRect.left + stageRect.width / 2;
     const itemCenter =
       el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
     tgtX.current = clamp(
-      itemCenter + curX.current - stageCenter,
+      (itemCenter - stageCenter) / (scale || 1) + curX.current,
       0,
       maxScroll(),
     );
@@ -929,10 +933,10 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           <X className="w-5 h-5" />
         </button>
         {/* Module 6 (Worker C): stack the detailed preview on mobile
-            via the layout prop, not md: viewport. */}
-        <div className={isMobile ? 'grid grid-cols-1' : 'grid md:grid-cols-2'}>
+            via the layout prop, not @[48rem]: viewport. */}
+        <div className={isMobile ? 'grid grid-cols-1' : 'grid @[48rem]:grid-cols-2'}>
           {/* photo + photochromic simulator */}
-          <div className="p-4 md:p-5">
+          <div className="p-4 @[48rem]:p-5">
             <div className="relative rounded-[20px] overflow-hidden bg-[#EDEDEA] aspect-[4/5] max-h-[520px] w-full">
               <img
                 src={preview.imageUrl}
@@ -981,7 +985,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
             </div>
           </div>
           {/* details + lens + bundle COD */}
-          <div className="p-4 md:p-5 md:pe-6">
+          <div className="p-4 @[48rem]:p-5 @[48rem]:pe-6">
             <p className="text-[11px] font-black tracking-[0.2em] opacity-50" dir="ltr">
               {previewFrame ? previewFrame.nameEn : preview.category}
             </p>
@@ -1083,7 +1087,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     );
     return (
       <div
-        className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 madar-fade-in"
+        className="fixed inset-0 z-50 flex items-end @[48rem]:items-center justify-center bg-black/50 madar-fade-in"
         style={{ backdropFilter: 'blur(10px)' }}
         onClick={(e) => {
           if (e.target === e.currentTarget) setPreview(null);
@@ -1237,7 +1241,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     );
     return (
       <div
-        className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 madar-fade-in"
+        className="fixed inset-0 z-50 flex items-end @[48rem]:items-center justify-center bg-black/50 madar-fade-in"
         style={{ backdropFilter: 'blur(10px)' }}
         onClick={(e) => {
           if (e.target === e.currentTarget) setFaceFitOpen(false);
@@ -1270,7 +1274,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
               placeholder="ابحث باسم الإطار أو الوزن أو شكل الوجه..."
               className="flex-1 bg-transparent outline-none font-bold text-sm min-w-0"
             />
-            <kbd className="hidden md:block text-[10px] font-black bg-black/5 rounded-md px-1.5 py-0.5">
+            <kbd className="hidden @[48rem]:block text-[10px] font-black bg-black/5 rounded-md px-1.5 py-0.5">
               ESC
             </kbd>
             <button
@@ -1624,7 +1628,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     return (
       <div
         dir="rtl"
-        className="min-h-[100dvh] bg-[#F5F5F3] text-[#121214] overflow-x-hidden pb-24"
+        className="@container min-h-[100dvh] bg-[#F5F5F3] text-[#121214] overflow-x-hidden pb-24"
       >
         <style>{MADAR_CSS}</style>
         {/* sticky 52px header */}
@@ -1688,7 +1692,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         <div
           ref={mobileScrollRef}
           onScroll={onMobileScroll}
-          className="flex gap-3 overflow-x-auto madar-no-scrollbar snap-x snap-mandatory mt-3 px-[9vw] pb-2"
+          className="flex gap-3 overflow-x-auto madar-no-scrollbar snap-x snap-mandatory mt-3 px-[9cqw] pb-2"
           style={{ scrollSnapType: 'x mandatory' }}
         >
           {items.map((item, i) => {
@@ -1701,7 +1705,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                 <article
                   key={item.key}
                   ref={setRef}
-                  className="madar-m-card snap-center shrink-0 w-[82vw] h-[500px] bg-white rounded-[20px] border border-[#E4E4E7] p-6 flex flex-col justify-between"
+                  className="madar-m-card snap-center shrink-0 w-[82cqw] h-[500px] bg-white rounded-[20px] border border-[#E4E4E7] p-6 flex flex-col justify-between"
                   style={{ transform: isActive ? 'scale(1)' : 'scale(0.94)' }}
                 >
                   <div>
@@ -1737,7 +1741,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                 <article
                   key={item.key}
                   ref={setRef}
-                  className="madar-m-card snap-center shrink-0 w-[82vw] h-[500px] bg-[#171719] text-white rounded-[20px] p-6 flex flex-col justify-between"
+                  className="madar-m-card snap-center shrink-0 w-[82cqw] h-[500px] bg-[#171719] text-white rounded-[20px] p-6 flex flex-col justify-between"
                   style={{ transform: isActive ? 'scale(1)' : 'scale(0.94)' }}
                 >
                   <div>
@@ -1773,7 +1777,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
               <article
                 key={item.key}
                 ref={setRef}
-                className="madar-m-card snap-center shrink-0 w-[82vw] h-[500px] bg-white rounded-[20px] border overflow-hidden flex flex-col"
+                className="madar-m-card snap-center shrink-0 w-[82cqw] h-[500px] bg-white rounded-[20px] border overflow-hidden flex flex-col"
                 style={{
                   transform: isActive ? 'scale(1)' : 'scale(0.94)',
                   borderColor: isActive ? violet : '#E4E4E7',
@@ -1897,12 +1901,12 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
   return (
     <div
       dir="rtl"
-      className="bg-[#F5F5F3] text-[#121214] overflow-hidden"
+      className="@container bg-[#F5F5F3] text-[#121214] overflow-hidden"
       style={{ height: '100dvh' }}
     >
       <style>{MADAR_CSS}</style>
       {/* LAYER 1 — telemetry bar (60px, NOT a navbar) */}
-      <header className="flex items-center justify-between px-[5vw] bg-[#F5F5F3]" style={{ height: 60 }}>
+      <header className="flex items-center justify-between px-[5cqw] bg-[#F5F5F3]" style={{ height: 60 }}>
         <button
           type="button"
           onClick={() => {
@@ -1920,11 +1924,11 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           <span className="px-2.5 py-1 rounded-full bg-black/[0.05]">
             {telemetryCat}
           </span>
-          <span className="hidden lg:flex items-center gap-1.5 opacity-50">
+          <span className="hidden @[64rem]:flex items-center gap-1.5 opacity-50">
             <MoveHorizontal className="w-4 h-4" />
             مرّر أو اسحب — الأسهم للتنقل
           </span>
-          <span className="hidden md:block opacity-40" dir="ltr">
+          <span className="hidden @[48rem]:block opacity-40" dir="ltr">
             {storeName}
           </span>
         </div>
@@ -1954,7 +1958,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       >
         <div
           ref={trackRef}
-          className="flex items-center gap-[28px] px-[5vw] h-full w-max will-change-transform"
+          className="flex items-center gap-[28px] px-[5cqw] h-full w-max will-change-transform"
           style={{ touchAction: 'pan-y' }}
         >
           {items.map((item, i) => renderTrackCard(item, i))}
@@ -1982,7 +1986,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       {/* LAYER 3 — floating bottom dock */}
       {renderDock()}
       {/* keyboard hint */}
-      <div className="fixed bottom-[104px] inset-inline-start-[5vw] z-30 hidden lg:flex items-center gap-3 text-[11px] font-black opacity-40 pointer-events-none">
+      <div className="fixed bottom-[104px] inset-inline-start-[5cqw] z-30 hidden @[64rem]:flex items-center gap-3 text-[11px] font-black opacity-40 pointer-events-none">
         <span className="flex items-center gap-1">
           <ArrowRight className="w-3.5 h-3.5" /> رجوع
         </span>

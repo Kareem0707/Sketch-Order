@@ -15,6 +15,7 @@ import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 
 interface CoreFeaturesSectionProps {
   onOpenOrderModal: () => void;
@@ -100,7 +101,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   ];
 
   return (
-    <section id="core-features" className={`py-8 sm:py-12 select-none ${className}`}>
+    <section id="core-features" className={`scroll-mt-28 py-8 sm:py-12 select-none ${className}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         
         {/* Section Header */}
@@ -127,8 +128,13 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
           {features.map((feature, idx) => {
             const Icon = feature.icon;
             return (
-              <div
+              <DraftingSheetReveal
                 key={feature.id}
+                mobileCardFocus
+                mobileOnly
+                className="h-full"
+              >
+              <div
                 className={`rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#111111] overflow-hidden sketch-shadow transition-transform hover:-translate-y-1.5 flex flex-col h-full ${
                   idx === 0 ? 'sketch-border-1' : idx === 1 ? 'sketch-border-2' : 'sketch-border-3'
                 }`}
@@ -212,6 +218,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                 </div>
 
               </div>
+              </DraftingSheetReveal>
             );
           })}
         </div>

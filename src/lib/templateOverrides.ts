@@ -17,10 +17,10 @@
 //     public; the Studio picker hides them too (a deep-linked current
 //     selection stays selectable so an open draft never breaks).
 //   - featured templates boost to the home strip (featured first, in
-//     effective order, then the flagship top-6 fill the rest).
+//     effective order, then the top-8 showcase fills the rest).
 //   - display_order is respected in the الكل view once any override
 //     exists; with zero overrides the catalog renders EXACTLY as
-//     before (flagship top-6 + interleave + Darb #143 last).
+//     before (top-8 showcase + interleave + Darb #143 last).
 //   - effective order = display_order ?? (flagship-pinned index + 1),
 //     so Darb's default is 143 and stays last until Kareem moves it.
 //
@@ -605,7 +605,7 @@ export function publicCatalogOrder<T extends { id: string }>(
 
 /**
  * Home strip: featured (visible) first in effective order, then the
- * remaining catalog in default order (flagship top-6 first), hidden
+ * remaining catalog in default order (top-8 showcase first), hidden
  * excluded. No overrides -> exactly the first `count` templates.
  */
 export function homeTemplates<T extends { id: string }>(

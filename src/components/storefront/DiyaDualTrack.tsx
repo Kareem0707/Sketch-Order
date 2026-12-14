@@ -504,7 +504,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
   // ============================ MOBILE ============================
   if (layout === 'mobile') {
     return (
-      <div className="diya-root diya-mobile" style={glowVars}>
+      <div className="@container diya-root diya-mobile" style={glowVars}>
         <style>{DIYASTYLE}</style>
         <header className="diya-m-header">
           <button
@@ -716,7 +716,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
   };
 
   return (
-    <div className="diya-root diya-desktop" style={glowVars}>
+    <div className="@container diya-root diya-desktop" style={glowVars}>
       <style>{DIYASTYLE}</style>
 
       {/* ZONE 1 — fixed vertical Side Rail, 76px */}
@@ -1025,7 +1025,7 @@ const ProductCard: React.FC<{
         </span>
       )}
       {isPinned && !isActive && <span className="diya-card-pin">مثبّتة</span>}
-      {product.badge && !isActive && (
+      {product.badge && !isActive && !isPinned && (
         <span className="diya-card-tag">{product.badge}</span>
       )}
     </div>
@@ -1727,9 +1727,9 @@ const DIYASTYLE = `
 .diya-card-active{border:2px solid var(--diya-terra);box-shadow:0 8px 24px rgba(217,107,39,.14)}
 .diya-card-photo{position:relative;aspect-ratio:4/3;overflow:hidden;background:#E9E6DF}
 .diya-card-photo img{width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
-.diya-card-badge{position:absolute;top:10px;inset-inline-start:10px;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:900}
+.diya-card-badge{position:absolute;top:10px;inset-inline-start:10px;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:900}
 .diya-card-pin{position:absolute;top:10px;inset-inline-start:10px;padding:5px 9px;border-radius:999px;background:var(--diya-stage);color:var(--diya-ivory);font-size:10px;font-weight:900}
-.diya-card-tag{position:absolute;top:10px;inset-inline-end:10px;padding:5px 9px;border-radius:999px;background:rgba(26,25,23,.75);color:var(--diya-ivory);font-size:10px;font-weight:800}
+.diya-card-tag{position:absolute;top:10px;inset-inline-end:10px;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border-radius:999px;background:rgba(26,25,23,.75);color:var(--diya-ivory);font-size:10px;font-weight:800}
 .diya-card-body{padding:12px 13px 13px}
 .diya-card-idx{font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.12em;color:var(--diya-terra);font-weight:800;margin:0 0 3px}
 .diya-card-body h3{font-size:14px;font-weight:900;line-height:1.4;margin:0 0 2px}
@@ -1886,7 +1886,7 @@ const DIYASTYLE = `
 @media (prefers-reduced-motion:reduce){
   .diya-root *,.diya-root *::before,.diya-root *::after{animation-duration:.01ms !important;animation-delay:0ms !important;transition-duration:.01ms !important}
 }
-@media (max-width:420px){
+@container (max-width: 420px){
   .diya-form-grid{grid-template-columns:1fr}
   .diya-bundle-cards{grid-template-columns:1fr}
   .diya-dimmer input[type=range]{width:52px}

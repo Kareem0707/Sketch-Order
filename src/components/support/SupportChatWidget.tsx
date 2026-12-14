@@ -74,6 +74,33 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
 
 export const SupportChatWidget: React.FC = () => {
   const [open, setOpen] = useState(false);
+  // Module 1: the orb/panel (z-70/z-80) must never overlap a modal.
+  // Any mounted [data-sketch-overlay] (checkout OrderModal — the
+  // template quick-preview layers above it) hides the whole widget;
+  // state (open panel, draft, thread) is preserved underneath and
+  // the widget reappears exactly as it was when the overlay closes.
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      setOverlayOpen(Boolean(document.querySelector('[data-sketch-overlay]')));
+    check();
+    // Only re-check when a mutation actually adds/removes an overlay
+    // subtree — not on every app-wide DOM change.
+    const touchesOverlay = (nodes: NodeList) =>
+      [...nodes].some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches('[data-sketch-overlay]') ||
+            Boolean(node.querySelector('[data-sketch-overlay]'))),
+      );
+    const observer = new MutationObserver((records) => {
+      if (records.some((r) => touchesOverlay(r.addedNodes) || touchesOverlay(r.removedNodes))) {
+        check();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   const [visitorId] = useState(getVisitorId);
   const [conversation, setConversation] = useState<SupportConversationView | null>(null);
   const [messages, setMessages] = useState<SupportMessageView[]>([]);
@@ -283,7 +310,7 @@ export const SupportChatWidget: React.FC = () => {
   const showIdentityForm = !conversation && !identityComplete;
 
   return (
-    <div dir="rtl" className="font-body">
+    <div dir="rtl" className={`font-body ${overlayOpen ? 'hidden' : ''}`} aria-hidden={overlayOpen || undefined}>
       {/* ---------- Launcher: desktop liquid-glass capsule ---------- */}
       {!open ? (
         <>

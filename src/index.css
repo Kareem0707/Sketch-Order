@@ -906,6 +906,18 @@ html body {
 @media (min-width: 640px) {
   .tf-masonry { column-count: 3; }
 }
+/* Module 2 independence (2026-12-14): where a @container ancestor
+   exists (framed previews), the FRAME width decides the column count
+   — a 390 phone frame at a desktop viewport must stay 2 cols, the
+   1280 desktop miniature on a phone must get 3. Later + equal
+   specificity, so these win over the @media rule only when a
+   container ancestor exists; live store (no container) is unchanged. */
+@container (min-width: 640px) {
+  .tf-masonry { column-count: 3; }
+}
+@container (max-width: 639.98px) {
+  .tf-masonry { column-count: 2; }
+}
 .tf-masonry > * {
   break-inside: avoid;
   margin-bottom: 1rem;
@@ -1478,7 +1490,9 @@ html.dark .marketplace-liquid-glass {
    touch keeps the static pose. */
 .mk-phone3d { transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1); }
 .mk-phone3d-home { transform: rotateY(-6deg) rotateX(2deg) translateZ(16px); }
-.mk-phone3d-sheet { transform: rotateY(6deg) rotateX(2deg) translateY(16px); }
+/* Y stagger is owned by the motion variants in TemplateMobileStage
+   (home y=-14 delay 0, sheet y=+14 delay 0.14) — CSS carries rotate only. */
+.mk-phone3d-sheet { transform: rotateY(6deg) rotateX(2deg); }
 /* Metallic sheen sweep overlay, clipped to the chassis box (1.3cqw
    gutter inset; radius matches the 12.7cqw chassis corner). */
 .mk-phone3d-sheen {
@@ -1500,8 +1514,8 @@ html.dark .marketplace-liquid-glass {
 }
 @media (hover: hover) and (pointer: fine) {
   .group:hover .mk-phone3d { will-change: transform; }
-  .group:hover .mk-phone3d-home { transform: rotateY(0deg) rotateX(0deg) translateY(-6px) translateZ(16px); }
-  .group:hover .mk-phone3d-sheet { transform: rotateY(0deg) rotateX(0deg) translateY(2px); }
+  .group:hover .mk-phone3d-home { transform: rotateY(0deg) rotateX(0deg) translateZ(16px); }
+  .group:hover .mk-phone3d-sheet { transform: rotateY(0deg) rotateX(0deg); }
   .group:hover .mk-phone3d-sheen { opacity: 1; }
   .group:hover .mk-phone3d-sheen::before { transform: translateX(120%); }
 }
@@ -1520,11 +1534,12 @@ html.dark .marketplace-liquid-glass {
   .mk-action-capsule,
   .mk-sliding-pill { transition: none !important; }
   .group:hover .mk-desktop-pan { transform: none; }
-  /* 3D phones flat, stagger kept for the settled crop, no hover glide. */
+  /* 3D phones flat, no hover glide; the 28px stagger delta comes from
+     the motion variants' settled positions (no animation). */
   .mk-phone3d-home,
-  .group:hover .mk-phone3d-home { transform: none; }
+  .group:hover .mk-phone3d-home,
   .mk-phone3d-sheet,
-  .group:hover .mk-phone3d-sheet { transform: translateY(16px); }
+  .group:hover .mk-phone3d-sheet { transform: none; }
   .mk-phone3d-sheen { display: none; }
   .mk-heart-pop { animation: none; }
 }
@@ -2309,10 +2324,10 @@ html.dark .marketplace-liquid-glass {
     transform: translateY(-6px);
   }
   .drafting-card-hover:hover .mk-phone3d-home {
-    transform: rotateY(0deg) rotateX(0deg) translateY(-11px) translateZ(16px);
+    transform: rotateY(0deg) rotateX(0deg) translateZ(16px);
   }
   .drafting-card-hover:hover .mk-phone3d-sheet {
-    transform: rotateY(0deg) rotateX(0deg) translateY(-3px);
+    transform: rotateY(0deg) rotateX(0deg);
   }
 }
 
@@ -2621,6 +2636,46 @@ html.dark .sketch-nav-ctrl {
 }
 /* ===== END WORKER G 2026-12-13 SKETCH-BTN BLOCK ===== */
 
+/* ===== DESIGN DNA WORLDS 2026-12-14 =====
+   Shared application rules for the 8 worlds (src/config/design-worlds.ts).
+   Token VALUES arrive as inline CSS vars (--dw-*) on the storefront root
+   next to the dw-<world> class (designWorldClassFor/designWorldVarsFor in
+   studioData.ts, applied in TenantLiveStore + FullPageStoreStudio), so
+   this block holds no per-world values. Geometry only — no colours:
+   borders derive from currentColor inside the token values, so contrast
+   holds on light/dark stores and under colorMode. Placed BEFORE the
+   paradigm block below on purpose: equal specificity + later wins, so an
+   explicitly chosen Module 6 paradigm overrides the template's world. */
+[class*="dw-"] .store-hero {
+  border-radius: var(--dw-radius, 16px) !important;
+}
+[class*="dw-"] .store-products {
+  gap: var(--dw-gap, 1rem) !important;
+}
+[class*="dw-"] .store-products > * {
+  border-radius: var(--dw-radius, 16px) !important;
+  border: var(--dw-card-border, 1px solid transparent);
+  box-shadow: var(--dw-card-shadow, none);
+}
+[class*="dw-"] .store-categories button {
+  border-radius: var(--dw-chip-radius, 9999px) !important;
+}
+[class*="dw-"] .store-footer {
+  border-top: var(--dw-card-border, 1px solid transparent);
+}
+/* Hero display font — only with .dw-font (merchant font pick removes it).
+   Letter-spacing/uppercase are LTR-only: tracking breaks joined Arabic. */
+.dw-font .store-hero h1,
+.dw-font .store-hero h2 {
+  font-family: var(--dw-display-font, inherit);
+}
+.dw-font[dir="ltr"] .store-hero h1,
+.dw-font[dir="ltr"] .store-hero h2 {
+  letter-spacing: var(--dw-hero-tracking, 0);
+  text-transform: var(--dw-hero-transform, none);
+}
+/* ===== END DESIGN DNA WORLDS BLOCK ===== */
+
 /* ===== WORKER H 2026-12-13 (M4 headers + M6 paradigms) =====
    1) Ticker marquee for announcement-ticker-glass (StorefrontHeader +
       Tenant strip share .header-ticker-track; two identical halves,
@@ -2849,6 +2904,12 @@ html.dark .sketch-nav-ctrl {
 @media (min-width: 1280px) {
   [data-live-preview-desktop] .store-hero, [data-demo-desktop] .store-hero { min-height: 540px; }
 }
+/* Module 2 independence: the desktop miniature's canvas is a true
+   1280px @container on a phone viewport — hero height must match the
+   native desktop preview (540), not drop to the 480 container cap. */
+@container (min-width: 80rem) {
+  [data-live-preview-desktop] .store-hero, [data-demo-desktop] .store-hero { min-height: 540px; }
+}
 
 /* FIX3 product details: dedicated scroll container, never a black void */
 [data-product-details] {
@@ -2881,3 +2942,160 @@ html.dark .sketch-nav-ctrl {
     scroll-margin-top: 212px;
   }
 }
+
+/* ==========================================================================
+   NATIVE MOBILE LOCK (Module 4, 2026-12-14 — Kareem's explicit spec)
+   The phone must feel like a native app: no pinch zoom, no double-tap
+   zoom, no sideways page movement, no iOS focus-zoom on inputs, no
+   long-press callouts / text selection on controls. Companion pieces:
+   viewport meta (index.html: maximum-scale=1, user-scalable=no,
+   viewport-fit=cover) + useNativeMobileLock hook (iOS gesturestart /
+   gesturechange preventDefault, mounted in App).
+   Accessibility tradeoff (zoom disabled) is intentional per spec.
+   This block is unlayered author CSS, so it beats Tailwind's layered
+   utilities where they overlap — that is relied on for the input
+   font-size and the vh -> dvh remaps below.
+   ========================================================================== */
+
+/* Page-level lock: vertical pan only (no horizontal pan, no pinch —
+   pinch-zoom is absent from pan-y), no sideways overscroll chaining /
+   swipe-back rubber-banding, no iOS auto text inflation on rotate.
+   overflow-x: clip is restated here so the whole lock reads in one
+   place (it also lives in @layer base above; clip, not hidden, so
+   sticky headers keep working). */
+html {
+  touch-action: pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+/* Horizontal scrollers keep BOTH axes: touch-action intersects from the
+   touched element up to the nearest scroll container, so a rail that
+   only inherits html's pan-y could never be swiped sideways. Every
+   overflow-x-auto/scroll rail (56 usages: category pills, product
+   rails, template filters) plus the named rails that scroll via their
+   own classes get pan-x pan-y — the browser then picks the axis by
+   gesture direction, so vertical page scroll starting on a rail still
+   scrolls the page. overscroll contain stops a rail swipe at its end
+   from chaining into browser back-navigation. */
+.overflow-x-auto,
+.overflow-x-scroll,
+.storefront-carousel,
+.tf-reels,
+.sv-categories-scroll-cards .store-categories > div,
+.sv-products-carousel .store-products:not(.storefront-carousel),
+.touch-scroll-x {
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Controls feel native: no double-tap zoom delay/zoom (manipulation =
+   pan + pinch handled by browser, no double-tap), no long-press
+   callout bubble, no accidental text selection while tapping.
+   Inputs / textareas / contenteditable are deliberately NOT included —
+   their text must stay selectable and editable. */
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* iOS Safari auto-zooms the page when a focused input's font-size is
+   under 16px — and stays zoomed, leaving the page panned sideways.
+   Force 16px on phone widths only (desktop keeps the designed sizes).
+   line-height is raised with it so Arabic glyphs are not clipped by a
+   text-xs/text-sm line box; auto-height inputs grow ~4px, fixed-height
+   ones (h-10/h-11) are unchanged. Non-text inputs are excluded. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='hidden']),
+  select,
+  textarea,
+  [contenteditable='true'] {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+}
+
+/* Dynamic viewport height: 100vh on mobile Safari includes the area
+   under the collapsing URL bar, so vh-sized roots/modals jump or get
+   cut when the bar shows/hides; dvh tracks the visible height.
+   Tailwind's *-screen utilities and every arbitrary vh height in the
+   codebase (audited 2026-12-14) are remapped to dvh at the same value.
+   Desktop dvh == vh, so nothing changes there. */
+.min-h-screen { min-height: 100dvh; }
+.h-screen { height: 100dvh; }
+.max-h-screen { max-height: 100dvh; }
+.min-h-\[60vh\] { min-height: 60dvh; }
+.max-h-\[50vh\] { max-height: 50dvh; }
+.max-h-\[55vh\] { max-height: 55dvh; }
+.max-h-\[68vh\] { max-height: 68dvh; }
+.max-h-\[70vh\] { max-height: 70dvh; }
+.max-h-\[72vh\] { max-height: 72dvh; }
+.max-h-\[80vh\] { max-height: 80dvh; }
+.max-h-\[85vh\] { max-height: 85dvh; }
+.max-h-\[88vh\] { max-height: 88dvh; }
+.max-h-\[90vh\] { max-height: 90dvh; }
+.max-h-\[92vh\] { max-height: 92dvh; }
+
+/* Safe-area (viewport-fit=cover): env() insets are 0 in a normal
+   browser tab, so these only bite in standalone / notch-overlay
+   contexts — exactly where fixed chrome would otherwise sit under the
+   status bar or home indicator. Already covered elsewhere and NOT
+   repeated here: floating dock (FloatingBottomNav.css), site footer,
+   Studio bottom bars, BottomBarSystem, SupportChatWidget (dvh),
+   paradigm sheets with their own calc(). Key gaps fixed here:
+   - sticky headers (platform Navbar + live-store header): pad under
+     the status bar; neither header carries its own top padding (the
+     inner row does), so env(0) leaves browser layout untouched.
+   - sticky cart bar (.store-cart.fixed, TenantLiveStore +
+     StickyBuyBar, py-3) and paradigm bottom bars
+     (.fixed.inset-x-0.bottom-0.py-2.5): bottom padding grows by the
+     home-indicator inset. The StorefrontBottomBar wrapper has no
+     py-* class, so it is not double-padded (it pads itself).
+   - bottom sheets (paradigm *-sheet p-4, compare modal p-5, Madar
+     sheet): last row of content clears the home indicator.
+   - floating pills offset from the bottom edge (cart FAB bottom-5,
+     WhatsApp/compare bottom-20, toasts/popups bottom-24) shift up by
+     the same inset so they keep their gap above the grown bars. */
+header.sticky.top-0 {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.store-cart.fixed {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+.fixed.inset-x-0.bottom-0.py-2\.5 {
+  padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
+}
+.absolute.inset-x-0.bottom-0.p-4 {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.max-h-\[85vh\].p-5 {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+.madar-sheet-m {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.fixed.bottom-5 {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+.fixed.bottom-20 {
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+.fixed.bottom-24 {
+  bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Safe-area utilities for future fixed chrome. */
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+.pr-safe { padding-right: env(safe-area-inset-right, 0px); }

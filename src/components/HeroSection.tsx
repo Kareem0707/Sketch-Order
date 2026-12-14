@@ -74,7 +74,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
   };
 
-  // Home grid: the first 6 templates only. The full catalogue lives on
+  // Home grid: the first 8 templates only (top-8 showcase). The full catalogue lives on
   // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
   // point (Item 9: the old show-all toggle is gone).
   // Module 5 — mascot micro-interaction: hovering/focusing either hero
@@ -86,13 +86,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const sparkColors = ['#F97316', '#D9722B', '#141517'];
 
   // M6: featured overrides boost into the home strip, hidden templates
-  // drop out; with no overrides this is exactly the flagship top-6.
+  // drop out; with no overrides this is exactly the top-8 showcase
+  // (Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt —
+  // Maskan absent from the catalog, so the 8th card is the next
+  // catalog template until it is restored/substituted).
   const templateOverrides = useTemplateOverrides();
-  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6);
+  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 8);
   const publicTemplateCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
 
   return (
-    <section id="story-chaos" className="scroll-mt-24 relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
+    <section id="story-chaos" className="scroll-mt-28 relative pt-6 sm:pt-10 pb-12 sm:pb-16 overflow-hidden paper-pattern">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
 
         {/* ======================================================== */}
@@ -245,7 +248,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             2026-12-11: home card 320px, CTA slack -9, pills -24/-28;
             gallery card 358px, CTA +24, pills +5/+8). */}
         <DraftingSheetReveal>
-        <div id="store-playground" className="scroll-mt-24 relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
+        <div id="store-playground" className="scroll-mt-28 relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
           <DraftingFrameCorners />
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -267,14 +270,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
-            {visibleTemplates.map((template) => (
-              <div key={template.id} className="drafting-card-hover">
+            {visibleTemplates.map((template, coverIdx) => (
+              <DraftingSheetReveal
+                key={template.id}
+                mobileCardFocus
+                mobileOnly
+              >
+              <div className="drafting-card-hover">
               <TemplateMarketplaceCard
                 template={template}
                 previewMode={previewMode}
                 isFavorite={isFavorite(template.id)}
                 isNew={NEW_TEMPLATE_IDS.has(template.id)}
                 isDarkMode={isDarkMode}
+                coverIndex={coverIdx}
                 onPreview={(tmpl) => {
                   playClick();
                   setPreviewTemplate(tmpl);
@@ -286,6 +295,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 onToggleFavorite={toggleFavorite}
               />
               </div>
+              </DraftingSheetReveal>
             ))}
           </div>
 

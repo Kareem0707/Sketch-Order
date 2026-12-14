@@ -354,7 +354,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <span
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-black"
+          className="hidden @[40rem]:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-black"
           style={{ border: `1px solid ${BRONZE}`, color: IVORY }}
         >
           <Star className="w-3.5 h-3.5" style={{ color: GOLD, fill: GOLD }} />
@@ -461,7 +461,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
             >
               <div className="grid grid-cols-2 h-full" dir="rtl">
                 {/* Copy stack (logical start = right in RTL). */}
-                <div className="relative flex flex-col justify-center gap-3 px-8 lg:px-12 py-16 overflow-hidden">
+                <div className="relative flex flex-col justify-center gap-3 px-8 @[64rem]:px-12 py-16 overflow-hidden">
                   <div
                     className="athar-breathe pointer-events-none absolute rounded-full"
                     style={{
@@ -491,10 +491,10 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                   </span>
                   <h2
                     className="athar-anim relative font-black leading-tight"
-                    style={{ color: IVORY, fontSize: 'clamp(30px, 3.4vw, 52px)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.33s both` : 'none' }}
+                    style={{ color: IVORY, fontSize: 'clamp(30px, 3.4cqw, 52px)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.33s both` : 'none' }}
                   >
                     {entry.blind.nameAr}
-                    <span className="block text-lg lg:text-xl font-bold tracking-[0.3em] mt-1" style={{ color: GOLD }}>
+                    <span className="block text-lg @[64rem]:text-xl font-bold tracking-[0.3em] mt-1" style={{ color: GOLD }}>
                       {entry.blind.nameEn}
                     </span>
                   </h2>
@@ -576,7 +576,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
       })}
       {header}
       {/* Keyboard hint */}
-      <div className="absolute bottom-4 start-1/2 -translate-x-1/2 z-20 hidden lg:block pointer-events-none">
+      <div className="absolute bottom-4 start-1/2 -translate-x-1/2 z-20 hidden @[64rem]:block pointer-events-none">
         <span className="text-[11px] font-bold px-3 py-1.5 rounded-full" style={{ backgroundColor: 'rgba(14,13,12,0.7)', color: 'rgba(244,239,230,0.65)' }}>
           الأسهم للتنقل • 1–5 للقفز • Enter للتفاصيل
         </span>
@@ -718,7 +718,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
           <X className="w-4 h-4" />
         </button>
 
-        <div className={`grid gap-6 p-5 sm:p-7 ${isMobile ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
+        <div className={`grid gap-6 p-5 @[40rem]:p-7 ${isMobile ? 'grid-cols-1' : '@[48rem]:grid-cols-2'}`}>
           {/* Bottle viewer + tabs */}
           <div>
             <div className="relative rounded-3xl overflow-hidden aspect-[4/5]" style={{ border: `1px solid ${BRONZE}` }}>
@@ -1091,7 +1091,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
   const belowFold = (
     <div style={{ backgroundColor: OBSIDIAN, color: IVORY }}>
       {restProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+        <section className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-10">
           <div className="flex items-end justify-between gap-3 mb-5">
             <div>
               <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: GOLD }}>THE FULL COLLECTION</p>
@@ -1101,7 +1101,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
               {products.length} عطراً في المتجر
             </span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 @[48rem]:grid-cols-3 @[64rem]:grid-cols-5 gap-3">
             {restProducts.slice(0, 15).map((p) => (
               <article key={p.id} className="rounded-3xl overflow-hidden" style={{ backgroundColor: CARD, border: `1px solid ${BRONZE}` }}>
                 <button type="button" onClick={() => openPoolDetail(p)} className="block w-full text-start" aria-label={`تفاصيل ${p.name}`}>
@@ -1134,8 +1134,8 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
       {/* Verified reviews strip */}
       <section className="border-t" style={{ borderColor: BRONZE }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
+        <div className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-10">
+          <div className="flex flex-col @[40rem]:flex-row @[40rem]:items-center gap-4 @[40rem]:gap-8">
             <div className="shrink-0">
               <p className="font-black text-4xl" style={{ color: GOLD }}>
                 4.9 <Star className="inline w-6 h-6 mb-1" style={{ fill: GOLD }} />
@@ -1144,7 +1144,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                 من 620+ تقييم موثّق • مشتريات مؤكدة
               </p>
             </div>
-            <div className="flex-1 grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="flex-1 grid grid-cols-2 @[40rem]:grid-cols-5 gap-2">
               {blinds.map((entry) => (
                 <button
                   key={entry.blind.productId}
@@ -1175,8 +1175,8 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
       {/* Minimal luxury footer */}
       <footer className="border-t" style={{ borderColor: BRONZE }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-center sm:text-start">
+        <div className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-8 flex flex-col @[40rem]:flex-row items-center justify-between gap-4">
+          <div className="text-center @[40rem]:text-start">
             <p className="font-black text-xl">
               أَثَر <span className="text-xs font-bold tracking-[0.3em]" style={{ color: GOLD }}>ATHAR</span>
             </p>
@@ -1199,7 +1199,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
   return (
     <div
       dir="rtl"
-      className="athar-root w-full overflow-x-clip"
+      className="@container athar-root w-full overflow-x-clip"
       style={{ backgroundColor: OBSIDIAN, color: IVORY, fontFamily: "'Noto Naskh Arabic', 'Amiri', serif" }}
     >
       <style>{`

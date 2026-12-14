@@ -41,17 +41,26 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [lang, setLangState] = useState<Language>(detectInitialLang);
+export const LanguageProvider: React.FC<{
+  children: React.ReactNode;
+  /** Nested storefront scope (storeLanguage.tsx): pin t() to the STORE
+   *  language (ar|en) regardless of the platform language. A forced
+   *  provider never touches document lang/dir or localStorage — the
+   *  outer platform provider keeps owning those. */
+  forcedLang?: Language;
+}> = ({ children, forcedLang }) => {
+  const [ownLang, setLangState] = useState<Language>(detectInitialLang);
+  const lang = forcedLang ?? ownLang;
 
   useEffect(() => {
+    if (forcedLang) return;
     const dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {}
-  }, [lang]);
+  }, [lang, forcedLang]);
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);

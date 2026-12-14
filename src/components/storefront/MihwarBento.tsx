@@ -333,14 +333,14 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
             src={p.imageUrl}
             alt={p.name}
             className={`w-full object-cover transition-transform duration-300 hover:scale-[1.03] ${
-              isHero ? 'h-64 sm:h-80' : 'h-40'
+              isHero ? 'h-64 @[40rem]:h-80' : 'h-40'
             }`}
             loading="lazy"
           />
         </button>
-        <div className="p-3 sm:p-4">
+        <div className="p-3 @[40rem]:p-4">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-base font-black leading-snug sm:text-lg">{p.name}</h3>
+            <h3 className="text-base font-black leading-snug @[40rem]:text-lg">{p.name}</h3>
             {isHero && (
               <span
                 className="flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black"
@@ -457,7 +457,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="mihwar-root w-full overflow-x-clip"
+      className="@container mihwar-root w-full overflow-x-clip"
       style={{
         backgroundColor: '#101216',
         color: '#F2F3F5',
@@ -466,7 +466,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
     >
       <style>{`
         .mihwar-glass { background: rgba(16,18,22,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-        @media (min-width: 640px) {
+        @container (min-width: 640px) {
           .mihwar-hero-tile { grid-column: span 2; grid-row: span 2; }
           .mihwar-tile-expanded { grid-column: span 2; }
         }
@@ -489,7 +489,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         className="mihwar-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(255,255,255,0.08)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 sm:px-4">
+        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <span
@@ -554,9 +554,9 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug sm:text-3xl">
+        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
           كل يومك، في شبكة واحدة
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#9AA3B2' }}>

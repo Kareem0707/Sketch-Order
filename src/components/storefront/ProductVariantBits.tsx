@@ -151,7 +151,7 @@ export const PromoBadge: React.FC<{ product: CustomProduct; className?: string }
   return (
     <span
       data-promo-badge={product.promoBadge}
-      className={`inline-flex items-center rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
+      className={`inline-flex max-w-full items-center truncate rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
     >
       {label}
     </span>
@@ -167,7 +167,7 @@ export const StockBadge: React.FC<{ product: CustomProduct; className?: string }
     return (
       <span
         data-stock-badge="sold-out"
-        className={`inline-flex items-center rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-black text-white ${className ?? ''}`}
+        className={`inline-flex max-w-full items-center truncate rounded-full bg-slate-900/85 px-2.5 py-1 text-[10px] font-black text-white ${className ?? ''}`}
       >
         نفذت الكمية
       </span>
@@ -177,7 +177,7 @@ export const StockBadge: React.FC<{ product: CustomProduct; className?: string }
     return (
       <span
         data-stock-badge="low-stock"
-        className={`inline-flex items-center rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black text-orange-800 ${className ?? ''}`}
+        className={`inline-flex max-w-full items-center truncate rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black text-orange-800 ${className ?? ''}`}
       >
         آخر قطع محدودة
         {product.stockQuantity != null && product.stockQuantity > 0
@@ -187,4 +187,36 @@ export const StockBadge: React.FC<{ product: CustomProduct; className?: string }
     );
   }
   return null;
+};
+
+/**
+ * THE card badge (Module 3 anti-overlap): a product card shows at
+ * most ONE badge over/in its thumbnail. Priority: sold-out (blocks
+ * purchase) > low-stock (availability truth) > discount % (money) >
+ * promo (marketing). Detail surfaces (quick view / product page) may
+ * still show promo + stock side by side in flow — cards may not.
+ * `discountPct` is opt-in so callers that already render a discount
+ * badge elsewhere on the card keep exactly one badge total by
+ * passing it here instead.
+ */
+export const ProductCardBadge: React.FC<{
+  product: CustomProduct;
+  discountPct?: number;
+  discountPulse?: boolean;
+  className?: string;
+}> = ({ product, discountPct, discountPulse, className }) => {
+  if (isSoldOut(product) || isLowStock(product)) {
+    return <StockBadge product={product} className={className} />;
+  }
+  if (discountPct != null && discountPct > 0) {
+    return (
+      <span
+        data-discount-badge={discountPct}
+        className={`inline-flex max-w-full items-center truncate rounded-full bg-red-600 px-2 py-1 text-[11px] font-black text-white ${discountPulse ? 'discount-pulse' : ''} ${className ?? ''}`}
+      >
+        خصم {discountPct}%
+      </span>
+    );
+  }
+  return <PromoBadge product={product} className={className} />;
 };

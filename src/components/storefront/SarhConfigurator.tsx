@@ -340,7 +340,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="sarh-root w-full overflow-x-clip"
+      className="@container sarh-root w-full overflow-x-clip"
       style={{ backgroundColor: '#F5F1E8', color: '#1C1A16' }}
     >
       <style>{`
@@ -364,7 +364,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         className="sarh-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(14,59,46,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 sm:px-4">
+        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <span
@@ -404,9 +404,9 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug sm:text-3xl">
+        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
           SARH M1 — {edition.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#6A655C' }}>
@@ -416,7 +416,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         {/* ---------- studio stage + configurator ---------- */}
         <div className={isMobile ? 'mt-5 flex flex-col gap-4' : 'mt-6 grid grid-cols-5 gap-5'}>
           {/* stage */}
-          <section className="col-span-1 sm:col-span-3">
+          <section className="col-span-1 @[40rem]:col-span-3">
             <div
               className="sarh-stage relative overflow-hidden rounded-3xl"
               style={{ border: `2px solid ${trimHex}`, boxShadow: `0 0 0 4px ${finishHex}33, 0 18px 44px rgba(14,59,46,0.20)` }}
@@ -425,7 +425,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
                 key={stagePhoto + angle.id}
                 src={stagePhoto}
                 alt={`SARH M1 — ${angle.labelAr}`}
-                className="sarh-fade h-72 w-full object-cover sm:h-96"
+                className="sarh-fade h-72 w-full object-cover @[40rem]:h-96"
               />
               <div
                 className="absolute inset-x-0 bottom-0 px-3 pb-2.5 pt-8 text-right"
@@ -468,7 +468,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
             </div>
 
             {/* feature blocks */}
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 @[40rem]:grid-cols-3">
               {FEATURE_BLOCKS.map((f) => (
                 <article key={f.title} className="sarh-card rounded-3xl p-3.5">
                   <span
@@ -493,7 +493,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
           </section>
 
           {/* configurator panel */}
-          <section className="col-span-1 sm:col-span-2">
+          <section className="col-span-1 @[40rem]:col-span-2">
             <div className="sarh-card rounded-3xl p-4">
               {/* finish swatches */}
               <p className="text-xs font-black" style={{ color: '#6A655C' }}>التشطيب — {finish.labelAr}</p>
@@ -708,7 +708,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
             <Coffee className="h-5 w-5" style={{ color: '#0E3B2E' }} />
             أكمل ركن القهوة
           </h2>
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 @[40rem]:grid-cols-3">
             {extraProducts.map((p) => {
               const ci = cartIndexOf(p.id);
               const inCart = ci >= 0;

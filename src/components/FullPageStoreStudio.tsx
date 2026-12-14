@@ -85,6 +85,9 @@ import {
   LAYOUT_PRESETS,
   PARADIGM_PRESETS,
   paradigmClassFor,
+  designWorldClassFor,
+  designWorldVarsFor,
+  resolveDesignWorld,
   STUDIO_DRAFT_KEY,
   STUDIO_TEMPLATES,
   TEMPLATE_NICHES_MAP,
@@ -108,9 +111,13 @@ import {
   useTemplateOverrides,
   visibleTemplateCount,
 } from '../lib/templateOverrides';
-import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
+import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
+import { applyColorMode, deriveSafePalette, resolveColorMode, safePaletteVars, type ColorMode } from '../utils/theme-contrast';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
+import { ButtonStylePicker } from './ButtonStylePicker';
+import { buttonStyleClass, resolveButtonStyle } from '../config/button-styles';
+import './storefront/buttonStyles.css';
 import {
   bottomBarLabelKey,
   bottomBarStyleForCart,
@@ -142,9 +149,11 @@ import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
 import { StudioLivePreviewShell, previewDeviceForViewport } from './PreviewTopBar'; // Worker C Module 3 wiring + M1 unified previewDevice
+import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
+import { resolveStoreLanguage, storeLangAttrs, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
 // Paradigm storefronts (Batch 14): each template owns its whole viewport.
 import { AtharBlinds } from './storefront/AtharBlinds';
@@ -746,6 +755,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   widePreview,
 }) => {
   const { t } = useLanguage();
+  const { lang: previewLang, st } = useStoreLanguage();
   const fmt = fmtWith(t);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
@@ -768,7 +778,15 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const cartTotal = bundleResult.lines.reduce((s, i) => s + i.price * i.quantity, 0);
   const freeShipThreshold = eo.freeShippingThreshold ?? features?.freeShippingThreshold;
   const previewAccent = config.accentColor ?? meta.accentColor ?? '#D9722B';
-  const previewOnAcc = contrastTextOn(previewAccent);
+  // Module 3: preview derives the same safe palette as the bought
+  // live store (TenantLiveStore) so preview == delivered store.
+  const previewPalette = deriveSafePalette({
+    accent: previewAccent,
+    bgPage: meta.bgPage,
+    cardBg: meta.cardBg,
+    textColor: meta.textColor,
+  });
+  const previewOnAcc = previewPalette.accentInk;
   const eoHeroKind = eo.hero ?? 'collectionCard';
   // Hero image for the image-led heroes below (the collectionCard hero
   // and the 'none' fallback): the merchant's uploaded hero image wins,
@@ -857,10 +875,32 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // live preview's flex-1 overflow div (live; the max-w-3xl wrapper in
   // between is NOT scrollable, so parentElement alone would be wrong).
   const previewScrollRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
+  // Nearest scrollable ancestor of the preview root: the pinned
+  // split-screen pane (natural card), the iPhone frame screen, the
+  // scaled tablet/desktop frame column, or the live-preview shell.
+  const resolvePreviewScroller = useCallback((): HTMLElement | null => {
     let el: HTMLElement | null = previewRootRef.current?.parentElement ?? null;
-    while (el && !(el.scrollHeight > el.clientHeight + 4)) el = el.parentElement;
-    previewScrollRef.current = el ?? previewRootRef.current?.parentElement ?? null;
+    while (el && el !== document.body) {
+      const oy = window.getComputedStyle(el).overflowY;
+      if (oy === 'auto' || oy === 'scroll') return el;
+      el = el.parentElement;
+    }
+    return null;
+  }, []);
+  // Root's offset inside the scroller's content box, in layout px
+  // (rect deltas are screen px — divide by the frame scale).
+  const previewRootOffsetInScroller = useCallback((scroller: HTMLElement): number => {
+    const root = previewRootRef.current;
+    if (!root) return 0;
+    const scale = root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+    return (
+      (root.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / (scale || 1) +
+      scroller.scrollTop
+    );
+  }, []);
+  useEffect(() => {
+    previewScrollRef.current =
+      resolvePreviewScroller() ?? previewRootRef.current?.parentElement ?? null;
   });
   // Fix 4 bottom tabs / page nav: smooth-scroll INSIDE the preview
   // scroll container — offers/products land on the products section,
@@ -883,7 +923,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           const root = previewRootRef.current;
           const rootDocTop = root ? root.getBoundingClientRect().top + window.scrollY : 0;
           window.scrollTo({
-            top: Math.max(0, rootDocTop - (window.innerWidth < 1024 ? 154 : 0) - 8),
+            top: Math.max(0, rootDocTop - (window.innerWidth < 1024 ? 52 : 0) - 8),
             behavior: 'smooth',
           });
         } else {
@@ -971,26 +1011,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       // current scrollTop: fixed positioning double-offsets here
       // because the 3D frame creates a fixed containing block
       // (measured: viewport coords rendered +485/+88 past the phone).
-      const el = previewRootRef.current?.parentElement ?? previewScrollRef.current;
+      const el = resolvePreviewScroller() ?? previewScrollRef.current;
       if (!el || el.clientHeight === 0) return;
-      // Natural-scroll card (<768): the parent is as tall as the whole
-      // store, so size the drawer to the visible window below the
-      // Studio header instead of the frame box.
-      if (el.clientHeight > window.innerHeight) {
-        const root = previewRootRef.current;
-        const rootRectTop = root ? root.getBoundingClientRect().top : 0;
-        const rootDocTop = rootRectTop + window.scrollY;
-        const headerH = window.innerWidth < 1024 ? 154 : 0;
-        // Visible band starts below the Studio header, or at the card
-        // top when the card itself starts lower (page not scrolled).
-        const visibleTop = Math.max(headerH, rootRectTop);
-        setMenuBounds({
-          top: Math.max(0, visibleTop + window.scrollY - rootDocTop),
-          height: window.innerHeight - visibleTop,
-        });
-        return;
-      }
-      setMenuBounds({ top: el.scrollTop, height: el.clientHeight });
+      // Size the drawer to the scroller's visible box (split-screen
+      // pane / frame screen), in the root's layout px: top is the
+      // visible content top minus the root's own offset inside the
+      // scroller (card padding), height the pane height / scale.
+      const root = previewRootRef.current;
+      const scale =
+        root && root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+      setMenuBounds({
+        top: Math.max(0, el.scrollTop - previewRootOffsetInScroller(el)),
+        height: el.clientHeight / (scale || 1),
+      });
     };
     measure();
     const raf = requestAnimationFrame(measure);
@@ -1001,7 +1034,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [layoutMenuOpen, widePreview]);
+  }, [layoutMenuOpen, widePreview, resolvePreviewScroller, previewRootOffsetInScroller]);
   // Dedicated product page (#4): tapping any product opens the shared
   // product page as a full-frame overlay (see the end of this return).
   // `expandedId` is the open product's id; null = storefront.
@@ -1034,20 +1067,23 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       const root = previewRootRef.current;
       const rootRectTop = root ? root.getBoundingClientRect().top : 0;
       const rootDocTop = rootRectTop + window.scrollY;
-      const headerH = window.innerWidth < 1024 ? 154 : 0;
+      const headerH = window.innerWidth < 1024 ? 52 : 0;
       const visibleTop = Math.max(headerH, rootRectTop);
       overlay.style.top = `${Math.max(0, visibleTop + window.scrollY - rootDocTop)}px`;
       overlay.style.height = `${window.innerHeight - visibleTop}px`;
     } else {
-      overlay.style.top = `${scroller.scrollTop}px`;
-      overlay.style.height = `${scroller.clientHeight}px`;
+      const root = previewRootRef.current;
+      const scale =
+        root && root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+      overlay.style.top = `${Math.max(0, scroller.scrollTop - previewRootOffsetInScroller(scroller))}px`;
+      overlay.style.height = `${scroller.clientHeight / (scale || 1)}px`;
     }
     const prevOverflowY = scroller.style.overflowY;
     scroller.style.overflowY = 'hidden';
     return () => {
       scroller.style.overflowY = prevOverflowY;
     };
-  }, [expandedProduct]);
+  }, [expandedProduct, previewRootOffsetInScroller]);
   // Module 7: hidden products (visible === false) never render on any
   // storefront surface; they stay editable in the products panel.
   const visibleProducts = config.products.filter((p) => !isHiddenProduct(p));
@@ -1139,7 +1175,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       type="button"
       onClick={() => { playClick(); onSearchOpenChange(true); }}
       className="p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
-      aria-label="بحث"
+      aria-label={st('بحث')}
       data-preview-search-btn
     >
       <Search className="w-4 h-4" />
@@ -1373,15 +1409,18 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
     if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
     return (
+      <div {...storeLangAttrs(previewLang)} className="relative h-full w-full">
       <MotionEffectsRoot
         effects={previewMotionEffects}
         accent={previewAccent}
         opts={{ paradigm: true }}
-        className="relative h-full w-full"
+        className={`relative h-full w-full ${buttonStyleClass(config)}`}
+        style={{ '--acc': previewAccent } as React.CSSProperties}
       >
         {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
         {previewToastEl}
       </MotionEffectsRoot>
+      </div>
     );
   }
 
@@ -1391,10 +1430,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   return (
     <div
       ref={previewRootRef}
-      dir="rtl"
+      {...storeLangAttrs(previewLang)}
       {...previewFxAttrs}
-      style={{ fontFamily, '--acc': config.accentColor ?? meta.accentColor ?? '#D9722B', '--on-acc': contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B'), '--fx-accent': previewAccent, color: meta.textColor } as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${paradigmClassFor(config)} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
+      data-design-world={resolveDesignWorld(config, meta.id)}
+      style={{ fontFamily, '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), '--fx-accent': previewAccent, color: meta.textColor } as unknown as React.CSSProperties}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
  <MotionEffectsOverlays effects={previewMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
@@ -1449,6 +1489,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  <StorefrontHeader
  preset={headerPresetForAxis((rawAxes.header === 'transparent' || rawAxes.header === 'transparent-overlay-hero') && axes.hero === 'none' ? 'frosted-edge-glass' : rawAxes.header)}
  mode="viewport"
+ forceBreakpoint="desktop"
  opaque
  className="sticky top-0 z-40 store-header"
  storeName={config.storeName}
@@ -1474,10 +1515,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  onMenu={() => { playClick(); setLayoutMenuOpen(true); }}
  cartCount={cartCount}
  cartTotal={cartTotal}
- currency="ج.م"
+ currency={st('ج.م')}
  announcement={rawAxes.header === 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') ? config.tagline : null}
  accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
- onAccent={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
+ onAccent={previewPalette.accentInk}
  cardBg={meta.cardBg}
  textColor={meta.textColor}
  />
@@ -1515,10 +1556,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  onMenu={() => { playClick(); setLayoutMenuOpen(true); }}
  cartCount={cartCount}
  cartTotal={cartTotal}
- currency="ج.م"
+ currency={st('ج.م')}
  announcement={rawAxes.header === 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') ? config.tagline : null}
  accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
- onAccent={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
+ onAccent={previewPalette.accentInk}
  cardBg={meta.cardBg}
  textColor={meta.textColor}
  />
@@ -1765,8 +1806,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') { onSearchQueryChange(''); onSearchOpenChange(false); } }}
-            placeholder="ابحث في المتجر..."
-            aria-label="ابحث في المتجر"
+            placeholder={st('ابحث في المتجر...')}
+            aria-label={st('ابحث في المتجر')}
             className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:opacity-40"
             data-preview-search-input
           />
@@ -1779,7 +1820,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               if (searchQuery) onSearchQueryChange('');
               else onSearchOpenChange(false);
             }}
-            aria-label={searchQuery ? 'مسح البحث' : 'إغلاق البحث'}
+            aria-label={searchQuery ? st('مسح البحث') : st('إغلاق البحث')}
             data-preview-search-clear
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/5"
           >
@@ -1802,11 +1843,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           data-preview-menu-drawer
           role="dialog"
           aria-modal="true"
-          aria-label="قائمة المتجر"
+          aria-label={st('قائمة المتجر')}
         >
           <button
             type="button"
-            aria-label="إغلاق القائمة"
+            aria-label={st('إغلاق القائمة')}
             onClick={() => setLayoutMenuOpen(false)}
             className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
           />
@@ -1819,7 +1860,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               <button
                 type="button"
                 onClick={() => setLayoutMenuOpen(false)}
-                aria-label="إغلاق"
+                aria-label={st('إغلاق')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
               >
                 <X className="h-5 w-5" />
@@ -1847,7 +1888,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 {label}
               </button>
             ))}
-            <p className="mt-2 px-3 text-[11px] font-black opacity-50">التصنيفات</p>
+            <p className="mt-2 px-3 text-[11px] font-black opacity-50">{st('التصنيفات')}</p>
             {categories.map((c) => (
               <button
                 key={c}
@@ -1864,7 +1905,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-black/5"
                 style={selectedCategory === c ? { color: 'var(--acc, #D9722B)' } : undefined}
               >
-                {c}
+                <bdi>{st(c)}</bdi>
               </button>
             ))}
             {waDigits ? (
@@ -1934,7 +1975,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'text-white' : 'border-2 border-black/30 hover:border-black'}`}
  style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
  >
- {c}
+ <bdi>{st(c)}</bdi>
  {features?.filterPills && (
  <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? config.products.length : config.products.filter((p) => p.category === c).length})</span>
  )}
@@ -2052,12 +2093,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   −5% (prepaidPrice), total above recalcs live. Confirm
                   is a preview simulation only. */}
               <div className="space-y-1.5" data-preview-pay-methods>
-                <p className="text-[11px] font-black opacity-70">طريقة الدفع</p>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="طريقة الدفع">
+                <p className="text-[11px] font-black opacity-70">{st('طريقة الدفع')}</p>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={st('طريقة الدفع')}>
                   {([
-                    ['cod', 'الدفع عند الاستلام'],
-                    ['instapay', 'إنستاباي −5%'],
-                    ['vodafone', 'فودافون كاش −5%'],
+                    ['cod', st('الدفع عند الاستلام')],
+                    ['instapay', st('إنستاباي −5%')],
+                    ['vodafone', st('فودافون كاش −5%')],
                   ] as const).map(([v, label]) => (
                     <button
                       key={v}
@@ -2158,7 +2199,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   title={config.storeName}
                   subtitle={eo.headerTagline ?? config.tagline}
                   badge={smartHeroBadge}
-                  ctaLabel={heroCtaLabelForTemplate(meta)}
+                  ctaLabel={heroCtaLabelForTemplate(meta, previewLang)}
                   onCta={scrollToProducts}
                   accent={previewAccent}
                   onAccent={previewOnAcc}
@@ -2186,7 +2227,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   onClick={scrollToProducts}
                   className={`hero-cascade-160 mt-1 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-slate-950 px-5 text-white font-black ${widePreview ? 'h-12 px-7 text-sm' : 'py-2 text-xs'}`}
                 >
-                  <span>{heroCtaLabelForTemplate(meta)}</span>
+                  <span>{heroCtaLabelForTemplate(meta, previewLang)}</span>
                   <ArrowRight className="w-3.5 h-3.5 -scale-x-100" />
                 </button>
               </div>
@@ -2580,7 +2621,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   className={`shrink-0 pb-1 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
                   style={selectedCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                 >
-                  {c}
+                  <bdi>{st(c)}</bdi>
                 </button>
               ))}
             </div>
@@ -2602,7 +2643,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     >
                       {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
                       <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex items-end p-3">
-                        <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-sm'}`}>{c}</span>
+                        <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-sm'}`}><bdi>{st(c)}</bdi></span>
                       </span>
                     </button>
                   );
@@ -2628,7 +2669,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     className={`shrink-0 pb-0.5 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
                     style={selectedCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                   >
-                    {c}
+                    <bdi>{st(c)}</bdi>
                   </button>
                 ))}
               </div>
@@ -2659,7 +2700,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                         : { backgroundColor: meta.cardBg, color: meta.textColor }
                     }
                   >
-                    {c}
+                    <bdi>{st(c)}</bdi>
                   </button>
                 ))}
                 {/* Trailing spacer: RTL scroll-end padding collapses (same as pills row below) */}
@@ -2681,7 +2722,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     }`}
                     style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
                   >
-                    <span>{c}</span>
+                    <span><bdi>{st(c)}</bdi></span>
                     <span className="text-[11px] font-bold opacity-60">
                       {c === allLabel
                         ? config.products.length
@@ -2712,7 +2753,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       : { backgroundColor: meta.cardBg }
                   }
                 >
-                  {c}
+                  <bdi>{st(c)}</bdi>
                   {features?.filterPills && (
                     <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? config.products.length : config.products.filter((p) => p.category === c).length})</span>
                   )}
@@ -2739,7 +2780,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  <span className="w-16 h-16 rounded-full overflow-hidden border-2 border-black/10 bg-slate-100 block">
  {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
  </span>
- <span className="text-[11px] font-black">{c}</span>
+ <span className="text-[11px] font-black"><bdi>{st(c)}</bdi></span>
  </button>
  ) : (
  <button
@@ -2750,7 +2791,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  >
  {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-2">
- <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-xs'}`}>{c}</span>
+ <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-xs'}`}><bdi>{st(c)}</bdi></span>
  </span>
  </button>
  );
@@ -2893,7 +2934,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             <div id={`${idPrefix}-products`} className="px-3 pt-1" style={{ order: previewOrderOf('bestSellers') }}>
  {features?.globalViewToggle && (
  <div className="flex items-center gap-2 mb-2 px-1">
- <span className="text-[11px] font-black opacity-60">العرض:</span>
+ <span className="text-[11px] font-black opacity-60">{st('العرض:')}</span>
  <div className="flex rounded-full border border-black/15 overflow-hidden">
  <button
  type="button"
@@ -2945,7 +2986,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <p className="text-sm font-black">
                     {page === 'offers' ? t('studio.049') : t('studio.050')}
                   </p>
-                  <p className="text-[11px] font-bold opacity-60">أضف منتجات من قسم «المنتجات» في لوحة التحكم.</p>
+                  <p className="text-[11px] font-bold opacity-60">{st('أضف منتجات من قسم «المنتجات» في لوحة التحكم.')}</p>
                 </div>
               ) : axes.products === 'rows' ? (
                 /* Product rows (products axis 'rows'): one horizontally
@@ -3150,18 +3191,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           className="block w-full text-right"
                         >
                           <div className="p-2.5">
-                            {p.badge && (
-                              <span
-                                className="inline-block px-2 py-0.5 rounded-full text-white text-[10px] font-black mb-1"
-                                style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                              >
-                                {p.badge}
-                              </span>
-                            )}
-                            {(p.promoBadge || p.stockStatus) && (
-                              <span className="mb-1 flex flex-wrap gap-1">
-                                <PromoBadge product={p} />
-                                <StockBadge product={p} />
+                            {/* Module 3: max ONE badge per card. */}
+                            {(p.badge || p.promoBadge || p.stockStatus) && (
+                              <span className="mb-1 flex max-w-full">
+                                {p.stockStatus === 'sold-out' || p.stockStatus === 'low-stock' || !p.badge ? (
+                                  <ProductCardBadge product={p} />
+                                ) : (
+                                  <span
+                                    className="inline-flex max-w-full items-center truncate px-2 py-0.5 rounded-full text-[var(--on-acc,#FFFFFF)] text-[10px] font-black"
+                                    style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+                                  >
+                                    {p.badge}
+                                  </span>
+                                )}
                               </span>
                             )}
                             <p className={`font-bold leading-snug line-clamp-2 min-h-8 ${widePreview ? 'text-[15px] font-black' : 'text-[13px]'}`} dir="auto">
@@ -3568,7 +3610,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
 // in the Studio parent no longer re-render the storefront (props are
 // stabilised in the parent: useCallback cart handlers + useMemo
 // previewProps).
-const StorefrontPreview = React.memo(StorefrontPreviewInner);
+const StorefrontPreviewInnerMemo = React.memo(StorefrontPreviewInner);
+// Storefront language: the preview renders in config.storeLanguage
+// (ar default / en LTR) regardless of the platform language — the
+// provider pins t()/st() inside the preview to the store language.
+const StorefrontPreview: React.FC<StorefrontPreviewProps> = (props) => (
+  <StoreLanguageProvider lang={resolveStoreLanguage(props.config)}>
+    {/* @container: frame width (390 phone / 1280 miniature) drives
+        header/bottom-bar/masonry container queries, never host viewport. */}
+    <div className="@container">
+      <StorefrontPreviewInnerMemo {...props} />
+    </div>
+  </StoreLanguageProvider>
+);
 
 // ---------------------------------------------------------------------------
 // PreviewChromeNew — Phase 5 Modules 1+2: the preview's bottom chrome,
@@ -3770,17 +3824,27 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // hardcoded at the frame call site below.
   const [livePreview, setLivePreview] = useState<boolean>(false);
 
-  // ---- Mobile Studio rebuild (<1024, Module 3) ----
-  // Below lg the Studio is a tabbed phone surface: 2-row sticky header
-  // (back + template pill | حفظ/معاينة/امتلكه) + المعاينة الحية /
-  // تخصيص المتجر tabs. Desktop (>=1024) renders byte-identical: every
-  // mobile-only node is lg:hidden and every layout change is max-lg:*.
+  // ---- Mobile Studio split-screen (<1024, Kareem 2026-12-14) ----
+  // Below lg the Studio is ONE screen, no tabs: a single-line 50px
+  // scrollable toolbar, the live preview pinned on top (~46dvh) and
+  // the customization accordions below it — TWO independent internal
+  // scrolls (preview pane / controls pane), the page itself never
+  // scrolls. The ratio handle between the panes drags freely and
+  // snaps to the 46 / 68 / 30 (dvh) presets; a tap cycles them.
+  // Desktop (>=1024) is untouched: every mobile-only node is
+  // lg:hidden and every layout change is max-lg:* / isNarrow-gated.
   // isNarrow/isPhone drive only the preview surface choice (natural
   // full-width card under 768 vs the 390 bezel at 768-1023).
-  const [mobileTab, setMobileTab] = useState<'preview' | 'customize'>('preview');
+  const SPLIT_PRESETS = [46, 68, 30] as const;
+  const [splitRatio, setSplitRatio] = useState<number>(46);
+  const [splitDragging, setSplitDragging] = useState(false);
+  const splitDragRef = useRef<{ startY: number; startRatio: number; moved: boolean } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
-  const [changeToast, setChangeToast] = useState(false);
+  // Hide the global bottom dock for the whole Studio route (the App
+  // studio branch mounts no FloatingBottomNav; this signal also
+  // retracts any dock/scrollbar mounted around it, balanced on exit).
+  useDockOverlaySignal(true);
   const [isNarrow, setIsNarrow] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 1024,
   );
@@ -3802,31 +3866,45 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       mqPhone.removeEventListener('change', sync);
     };
   }, []);
-  const switchMobileTab = (tab: 'preview' | 'customize') => {
+  // Ratio handle: drag = free resize (clamped 24-74dvh, snaps to the
+  // nearest preset on release); tap (no drag) cycles 46 -> 68 -> 30.
+  const cycleSplitRatio = () => {
     playClick();
-    setMobileTab(tab);
-    setChangeToast(false);
-    window.scrollTo({ top: 0 });
+    setSplitRatio((r) => {
+      const idx = SPLIT_PRESETS.indexOf(r as (typeof SPLIT_PRESETS)[number]);
+      return SPLIT_PRESETS[(idx + 1) % SPLIT_PRESETS.length];
+    });
   };
-  // Toast on change (customize tab only): the preview is one tab away,
-  // so confirm the edit landed and offer the jump. Debounced so typing
-  // in a field raises one toast, not one per keystroke.
-  const changeToastFirst = useRef(true);
-  const changeToastTimer = useRef<number | null>(null);
-  useEffect(() => {
-    if (changeToastFirst.current) {
-      changeToastFirst.current = false;
+  const onSplitHandlePointerDown = (e: React.PointerEvent) => {
+    splitDragRef.current = { startY: e.clientY, startRatio: splitRatio, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onSplitHandlePointerMove = (e: React.PointerEvent) => {
+    const d = splitDragRef.current;
+    if (!d) return;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    d.moved = true;
+    setSplitDragging(true);
+    const next = d.startRatio + (dy / Math.max(1, window.innerHeight)) * 100;
+    setSplitRatio(Math.min(74, Math.max(24, Math.round(next))));
+  };
+  const onSplitHandlePointerUp = () => {
+    const d = splitDragRef.current;
+    splitDragRef.current = null;
+    setSplitDragging(false);
+    if (!d) return;
+    if (!d.moved) {
+      cycleSplitRatio();
       return;
     }
-    if (!isNarrow || mobileTab !== 'customize') return;
-    const raise = window.setTimeout(() => {
-      setChangeToast(true);
-      if (changeToastTimer.current) window.clearTimeout(changeToastTimer.current);
-      changeToastTimer.current = window.setTimeout(() => setChangeToast(false), 4500);
-    }, 700);
-    return () => window.clearTimeout(raise);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeConfig, selectedFont, selectedSchemeId]);
+    // Snap the free drag to the nearest preset.
+    setSplitRatio((r) =>
+      SPLIT_PRESETS.reduce((best, preset) =>
+        Math.abs(preset - r) < Math.abs(best - r) ? preset : best,
+      ),
+    );
+  };
   // Picker sheet locks page scroll while open.
   useEffect(() => {
     if (!pickerOpen) return;
@@ -3844,10 +3922,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // looked dead even though the state changed.
   const previewColRef = useRef<HTMLDivElement | null>(null);
   const [previewColWidth, setPreviewColWidth] = useState(0);
+  const [previewColHeight, setPreviewColHeight] = useState(0);
   useEffect(() => {
     const el = previewColRef.current;
     if (!el) return;
-    const update = () => setPreviewColWidth(el.clientWidth);
+    const update = () => {
+      setPreviewColWidth(el.clientWidth);
+      setPreviewColHeight(el.clientHeight);
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -3871,6 +3953,91 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   // Collapsible panel
   const [openSection, setOpenSection] = useState<string | null>(null); // FIX13: all collapsed by default
+
+  // ---- Split-screen auto-focus (<1024 only) ----
+  // Opening a customization section smoothly scrolls the PINNED
+  // preview pane to the part being edited (identity -> header/top,
+  // colours/schemes/images/motion -> hero, sections -> categories,
+  // products/size-guide -> product grid, layout -> top; the footer
+  // axis/toggle call focusPreview('footer') directly). Desktop keeps
+  // its exact behaviour: the gate is the live viewport, not state.
+  const focusPreview = useCallback((target: 'top' | 'hero' | 'categories' | 'products' | 'footer') => {
+    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 1023px)').matches) return;
+    setExpandedId(null);
+    setScreen((cur) => (cur === 'home' ? cur : 'home'));
+    window.setTimeout(() => {
+      const stage = previewColRef.current;
+      if (!stage) return;
+      const root = stage.querySelector('.store-preview') as HTMLElement | null;
+      // Innermost scrollable ancestor of the preview root = the pane
+      // scroller (natural card), the iPhone frame screen, or the
+      // scaled tablet/desktop frame's inner column.
+      let scroller: HTMLElement | null = null;
+      let el: HTMLElement | null = root?.parentElement ?? null;
+      while (el && el !== stage.parentElement) {
+        const oy = window.getComputedStyle(el).overflowY;
+        if (oy === 'auto' || oy === 'scroll') { scroller = el; break; }
+        if (el === stage) break;
+        el = el.parentElement;
+      }
+      if (!scroller) return;
+      const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      if (target === 'top') { scroller.scrollTo({ top: 0, behavior }); return; }
+      if (target === 'footer') {
+        scroller.scrollTo({ top: scroller.scrollHeight - scroller.clientHeight, behavior });
+        return;
+      }
+      const selectors: Record<string, string[]> = {
+        hero: ['.store-hero'],
+        categories: ['.store-categories', '.store-hero'],
+        products: ['[id$="-products"]', '.store-products'],
+      };
+      let targetEl: HTMLElement | null = null;
+      for (const sel of selectors[target] ?? []) {
+        targetEl = stage.querySelector(sel) as HTMLElement | null;
+        if (targetEl) break;
+      }
+      if (!targetEl) { scroller.scrollTo({ top: 0, behavior }); return; }
+      // Layout-px offset inside the scroller. The rect delta is in
+      // screen px, so divide by the frame scale (1280 canvas scaled
+      // to the phone = ~0.29; natural card / iPhone frame = 1).
+      const scale = root && root.offsetWidth > 0 ? root.getBoundingClientRect().width / root.offsetWidth : 1;
+      const headerEl = stage.querySelector('.store-header') as HTMLElement | null;
+      let stickyOffset = headerEl?.offsetHeight ?? 0;
+      if (target === 'products') {
+        const catsEl = stage.querySelector('.store-categories') as HTMLElement | null;
+        if (catsEl && window.getComputedStyle(catsEl).position === 'sticky') {
+          stickyOffset += catsEl.offsetHeight;
+        }
+      }
+      const top =
+        scroller.scrollTop +
+        (targetEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / (scale || 1) -
+        stickyOffset -
+        6;
+      scroller.scrollTo({ top: Math.max(0, top), behavior });
+    }, 90);
+  }, []);
+  const SECTION_FOCUS: Record<string, 'top' | 'hero' | 'categories' | 'products' | 'footer'> = {
+    identity: 'top',
+    schemes: 'hero',
+    colors: 'hero',
+    sections: 'categories',
+    layout: 'top',
+    motion: 'hero',
+    products: 'products',
+    sizeGuide: 'products',
+    images: 'hero',
+  };
+  const toggleStudioSection = (id: string) => {
+    if (openSection === id) {
+      setOpenSection('');
+      return;
+    }
+    setOpenSection(id);
+    const target = SECTION_FOCUS[id];
+    if (target) focusPreview(target);
+  };
 
   // Save
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -3930,20 +4097,45 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // (bgPage / cardBg / textColor). The template's hero/card layout and
   // font stay untouched.
   const activeScheme = getColorScheme(selectedSchemeId);
-  const previewMeta: StudioTemplateMeta = useMemo(
-    () =>
-      activeScheme
-        ? {
-            ...meta,
-            accentColor: activeScheme.accent,
-            bgPage: activeScheme.bgPage,
-            cardBg: activeScheme.cardBg,
-            textColor: activeScheme.textColor,
-            dark: activeScheme.dark,
-          }
-        : meta,
-    [activeScheme, meta],
+  // Colour mode (dark/light toggle): applied AFTER the scheme tone, so
+  // the toggle flips whichever palette is showing (template native or
+  // scheme) into accent-tinted opposite surfaces; deriveSafePalette in
+  // the preview then guarantees the same contrast floors as the live
+  // store, which runs the identical applyColorMode on the same inputs.
+  // Mode absent/same-as-native -> palette unchanged.
+  const previewMeta: StudioTemplateMeta = useMemo(() => {
+    const base: StudioTemplateMeta = activeScheme
+      ? {
+          ...meta,
+          accentColor: activeScheme.accent,
+          bgPage: activeScheme.bgPage,
+          cardBg: activeScheme.cardBg,
+          textColor: activeScheme.textColor,
+          dark: activeScheme.dark,
+        }
+      : meta;
+    const tone = applyColorMode(
+      {
+        accent: storeConfig.accentColor ?? base.accentColor,
+        bgPage: base.bgPage,
+        cardBg: base.cardBg,
+        textColor: base.textColor,
+      },
+      storeConfig.colorMode,
+    );
+    return { ...base, bgPage: tone.bgPage, cardBg: tone.cardBg, textColor: tone.textColor, dark: tone.dark };
+  }, [activeScheme, meta, storeConfig.accentColor, storeConfig.colorMode]);
+  // Effective mode for the toggle UI: explicit pick, else the tone
+  // currently showing (scheme tone wins over template native).
+  const effectiveColorMode: ColorMode = resolveColorMode(
+    { bgPage: (activeScheme ?? meta).bgPage },
+    storeConfig.colorMode,
   );
+  const setColorMode = (mode: ColorMode) => {
+    playClick();
+    setStoreConfig((p) => ({ ...p, colorMode: mode }));
+    focusPreview('top');
+  };
 
   const applyColorScheme = (id: string | null) => {
     playClick();
@@ -3955,6 +4147,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ...p,
       accentColor: scheme ? scheme.accent : meta.accentColor,
       colorSchemeId: scheme ? scheme.id : undefined,
+      // Picking a scheme resets the dark/light flip: the scheme's own
+      // tone shows first, the toggle can flip it again afterwards.
+      colorMode: undefined,
     }));
   };
 
@@ -3987,6 +4182,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ...p,
       accentColor: tokens.accentColor,
       colorSchemeId: tokens.colorSchemeId,
+      colorMode: undefined,
       fontFamily: tokens.fontFamily,
       layoutPreset: tokens.layoutPreset,
       layoutOverrides: undefined,
@@ -4003,6 +4199,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     if (scheme) {
       next.accentColor = scheme.accent;
       next.colorSchemeId = scheme.id;
+      // Scheme tone wins over the new template's stamped native mode.
+      next.colorMode = undefined;
     }
     setStoreConfig(next);
     setFontTouched(false);
@@ -4015,10 +4213,24 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const handleToggleSection = (key: StoreSectionKey) => {
     playClick();
+    const turningOn = !isSectionOn(storeConfig, key);
     setStoreConfig((prev) => ({
       ...prev,
       sections: { ...prev.sections, [key]: !prev.sections[key] },
     }));
+    if (turningOn) {
+      const target =
+        key === 'footer' || key === 'newsletter'
+          ? 'footer'
+          : key === 'categoriesBar'
+            ? 'categories'
+            : key === 'bestSellers' || key === 'flashSale'
+              ? 'products'
+              : key === 'announcementBar'
+                ? 'top'
+                : 'hero';
+      focusPreview(target);
+    }
   };
 
   // Section defs + the merchant's live flow order (validated: unknown
@@ -4166,6 +4378,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setEditingId(p.id);
     setEditorNonce((n) => n + 1);
     setOpenSection('products');
+    focusPreview('products');
   };
 
   const saveProduct = (product: CustomProduct, newCategory?: string) => {
@@ -4246,13 +4459,18 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // isMobileView strictly from the chosen mode, fitScale stage/virtual.
   const previewDevice = previewDeviceForViewport(viewportMode, previewColWidth);
   const previewScale = previewDevice.fitScale;
-  // Mobile Studio: a scaled 1280 desktop canvas at 393px is ~0.29x, so
-  // the 760px frame would render only ~220px tall — grow the canvas
-  // height so the miniature is ~520px tall on screen (inner scroll
-  // unchanged). Desktop Studio keeps the exact 760/620 heights.
+  // Mobile Studio split-screen: a scaled 1280 desktop canvas at 393px
+  // is ~0.29x, so grow the canvas height until the miniature fills
+  // the pinned preview pane EXACTLY (measured stage height / scale,
+  // minus the 28px browser chrome) — the storefront then scrolls
+  // inside the frame only, never the pane around it. Before the
+  // stage is measured, fall back to a ~46dvh miniature. Desktop
+  // Studio keeps the exact 760/620 heights.
   const effectiveFrameHeight =
     isNarrow && viewportMode !== 'mobile' && previewScale > 0
-      ? Math.min(2600, Math.round(520 / previewScale))
+      ? previewColHeight > 0
+        ? Math.min(3400, Math.max(320, Math.round(previewColHeight / previewScale) - 28))
+        : Math.min(2600, Math.round(400 / previewScale))
       : previewFrameHeight;
 
   // ---- iPhone 13 frame (mobile mode, Item D) ----
@@ -4315,7 +4533,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       onSearchQueryChange: setPreviewSearchQuery,
       onClearCart: clearCart,
       widePreview: viewportMode === 'desktop',
-      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides]),
+      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage]),
     }),
     [storeConfig, previewMeta, fontTouched, selectedFont, meta.fontFamily, cart, addToCart, updateQty, removeFromCart, screen, selectedCategory, expandedId, previewSearchOpen, previewSearchQuery, clearCart, viewportMode],
   );
@@ -4364,6 +4582,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const selectLayoutPreset = (id: string) => {
     playClick();
     setStoreConfig((p) => ({ ...p, layoutPreset: id, layoutOverrides: undefined }));
+    focusPreview('top');
   };
   const setLayoutAxis = <K extends keyof LayoutAxes>(axis: K, value: LayoutAxes[K]) => {
     playClick();
@@ -4469,7 +4688,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className={`studio-chrome fx-ambient-bg min-h-screen lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden ${chromeCls}`}
+      className={`studio-chrome fx-ambient-bg min-h-screen max-lg:flex max-lg:h-dvh max-lg:min-h-0 max-lg:flex-col max-lg:overflow-hidden lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden ${chromeCls}`}
       style={
         dark
           ? undefined
@@ -4481,25 +4700,26 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     >
       {/* ------------------------------ Top bar ------------------------------ */}
       <header
-        className={`sticky top-0 z-30 border-b-2 lg:static lg:h-[56px] lg:shrink-0 ${
+        className={`sticky top-0 z-30 shrink-0 border-b-2 max-lg:pt-[env(safe-area-inset-top)] lg:static lg:h-[56px] ${
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
-        {/* Mobile Studio header (<1024): exactly 2 rows + tabs, sticky
-            with the header. Row 1: back الرئيسية + template pill (opens
-            the picker sheet) + studio theme. Row 2: حفظ / معاينة /
-            امتلكه. Heights are fixed (52 + 52 + 48 + 2 border = 154)
-            so the natural-scroll preview can stick its store header
-            exactly below this bar (index.css --studio-m-header). */}
+        {/* Mobile Studio toolbar (<1024): ONE 50px line, horizontally
+            scrollable — الرئيسية | template pill (picker sheet) |
+            device toggle 📱/💻 | حفظ | معاينة كاملة | امتلكه | theme.
+            No tabs, no second row (split-screen supersedes them). */}
         <div data-studio-mobile-header className="lg:hidden">
-          <div className="flex h-[52px] items-center gap-2 px-3">
+          <div
+            data-studio-mobile-toolbar
+            className="scrollbar-none flex h-[50px] flex-nowrap items-center gap-2 overflow-x-auto px-3 [touch-action:pan-x]"
+          >
             <button
               type="button"
               onClick={() => {
                 playClick();
                 onBackToHome();
               }}
-              className={`${topBtn} min-h-10`}
+              className={`${topBtn} h-9`}
               title={t('studio.080')}
             >
               <ArrowRight className="w-4 h-4" />
@@ -4512,38 +4732,55 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 playClick();
                 setPickerOpen(true);
               }}
-              className="sketch-btn-sm flex min-h-10 min-w-0 flex-1 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-black text-[#0F0F0F]"
+              className="sketch-btn-sm flex h-9 max-w-[148px] shrink-0 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-black text-[#0F0F0F]"
               aria-haspopup="dialog"
               title={t('studio.081')}
             >
               <Layers className="h-4 w-4 shrink-0 text-[#D9722B]" />
-              <span className="min-w-0 flex-1 truncate text-start" dir="ltr">
+              <span className="min-w-0 truncate text-start" dir="ltr">
                 {pickerTemplateName(meta.nameEn)}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                setStudioDark(!studioDark);
-              }}
-              className={`${topBtn} min-h-10 px-2.5`}
-              title={dark ? t('studio.087') : t('studio.088')}
-              aria-label={dark ? t('studio.087') : t('studio.088')}
+            <div
+              data-studio-device-toggle
+              className="sketch-seg-frame flex shrink-0 items-center overflow-hidden bg-white"
+              role="group"
+              aria-label={t('studio.083')}
             >
-              {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
-            </button>
-          </div>
-          <div className="grid h-[52px] grid-cols-3 items-start gap-2 px-3">
+              {(
+                [
+                  { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
+                  { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  data-studio-device={d.id}
+                  aria-pressed={viewportMode === d.id}
+                  aria-label={d.label}
+                  onClick={() => {
+                    playClick();
+                    setViewportMode(d.id);
+                  }}
+                  className={`flex h-9 items-center px-3 text-xs font-black ${
+                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
+                  }`}
+                  title={d.label}
+                >
+                  {d.icon}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               data-studio-mobile-save
               onClick={() => saveStudioDraft(true)}
               className={
                 saveFlash
-                  ? 'sketch-btn-sm flex h-10 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-2 text-xs font-black whitespace-nowrap text-white'
-                  : `${topBtn} h-10 justify-center px-2`
+                  ? 'sketch-btn-sm flex h-9 shrink-0 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-3 text-xs font-black whitespace-nowrap text-white'
+                  : `${topBtn} h-9 justify-center`
               }
               title={t('studio.089')}
             >
@@ -4558,11 +4795,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 setScreen('home');
                 setLivePreview(true);
               }}
-              className={`${topBtn} h-10 justify-center px-2`}
+              className={`${topBtn} h-9 justify-center`}
               title={t('studio.092')}
             >
               <Eye className="w-4 h-4" />
-              <span>معاينة</span>
+              <span>معاينة كاملة</span>
             </button>
             <button
               type="button"
@@ -4571,47 +4808,24 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 playClick();
                 onBuyAndDeploy(storeConfig);
               }}
-              className="sketch-btn-sm sketch-btn--accent flex h-10 items-center justify-center gap-1.5 px-2 text-xs font-black whitespace-nowrap"
+              className="sketch-btn-sm sketch-btn--accent flex h-9 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-black whitespace-nowrap"
               title={t('studio.093')}
             >
               <Rocket className="w-4 h-4" />
               <span>امتلكه</span>
             </button>
-          </div>
-          <div className="h-[48px] px-3 pb-2">
-            <div
-              role="tablist"
-              aria-label="أقسام الاستوديو"
-              className={`grid h-10 grid-cols-2 gap-1 rounded-full border-2 p-1 ${
-                dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'
-              }`}
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setStudioDark(!studioDark);
+              }}
+              className={`${topBtn} h-9 px-2.5`}
+              title={dark ? t('studio.087') : t('studio.088')}
+              aria-label={dark ? t('studio.087') : t('studio.088')}
             >
-              {(
-                [
-                  { id: 'preview', label: 'المعاينة الحية', icon: <Eye className="h-4 w-4" /> },
-                  { id: 'customize', label: 'تخصيص المتجر', icon: <SlidersHorizontal className="h-4 w-4" /> },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={mobileTab === tab.id}
-                  data-studio-mobile-tab={tab.id}
-                  onClick={() => switchMobileTab(tab.id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-full text-[13px] font-black transition-colors ${
-                    mobileTab === tab.id
-                      ? 'bg-[#D9722B] text-white'
-                      : dark
-                        ? 'text-zinc-300'
-                        : 'text-[#0F0F0F]'
-                  }`}
-                >
-                  {tab.icon}
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
+            </button>
           </div>
         </div>
         <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:hidden lg:flex-nowrap lg:py-0">
@@ -4791,7 +5005,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           then grid [controls 340 | stage 1fr | summary 260] with each
           column scrolling independently (RTL: first track renders on
           the right = controls, last on the left = summary). */}
-      <main className="mx-auto flex w-full max-w-[1680px] flex-col items-start gap-4 px-3 py-4 sm:px-4 lg:mx-0 lg:grid lg:min-h-0 lg:max-w-none lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)_260px] lg:gap-0 lg:overflow-hidden lg:px-0 lg:py-0" data-studio-shell>
+      <main className="mx-auto flex w-full max-w-[1680px] flex-col items-start gap-4 px-3 py-4 sm:px-4 max-lg:min-h-0 max-lg:flex-1 max-lg:items-stretch max-lg:gap-0 max-lg:overflow-hidden max-lg:px-0 max-lg:py-0 lg:mx-0 lg:grid lg:min-h-0 lg:max-w-none lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)_260px] lg:gap-0 lg:overflow-hidden lg:px-0 lg:py-0" data-studio-shell>
         {/* Preview — first on mobile. Below lg it sticks to the top of the
             viewport (under the Studio top bar) so the merchant always sees
             the result while scrolling the controls; the frame is capped at
@@ -4817,46 +5031,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             phone was removed — it duplicated the store and read as two
             overlapping screens. The phone is centred in the stretched
             track instead. */}
-        <div ref={previewColRef} data-studio-stage className={`order-1 flex w-full min-w-0 flex-1 flex-col lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${mobileTab === 'customize' ? 'max-lg:hidden' : ''}`}>
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-gutter:stable] max-lg:overflow-visible max-lg:pb-[calc(150px+env(safe-area-inset-bottom))] lg:py-3" data-studio-stage-scroll>
-          {/* Mobile device toggle (<1024): موبايل natural card / تابلت
-              768 scaled / كمبيوتر true 1280 canvas scaled to fit. */}
-          <div data-studio-device-toggle className="mb-2 flex w-full items-center justify-between gap-2 self-stretch lg:hidden">
-            <div
-              className="sketch-seg-frame flex items-center overflow-hidden bg-white"
-              role="group"
-              aria-label={t('studio.083')}
-            >
-              {(
-                [
-                  { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
-                  { id: 'tablet', label: t('studio.085'), icon: <Tablet className="w-4 h-4" /> },
-                  { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
-                ] as const
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  data-studio-device={d.id}
-                  aria-pressed={viewportMode === d.id}
-                  onClick={() => {
-                    playClick();
-                    setViewportMode(d.id);
-                  }}
-                  className={`flex items-center gap-1 px-3 py-2 text-xs font-black ${
-                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
-                  }`}
-                  title={d.label}
-                >
-                  {d.icon}
-                  <span>{d.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] font-bold opacity-60">
-              {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
-            </p>
-          </div>
+        <div
+          ref={previewColRef}
+          data-studio-stage
+          data-studio-split-ratio={isNarrow ? splitRatio : undefined}
+          style={isNarrow ? { height: `${splitRatio}dvh` } : undefined}
+          className={`relative order-1 flex w-full min-w-0 flex-1 flex-col max-lg:flex-none max-lg:shrink-0 max-lg:overflow-hidden lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${splitDragging ? '' : 'max-lg:transition-[height] max-lg:duration-300 max-lg:ease-out'}`}
+        >
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-3" data-studio-stage-scroll>
           <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 self-stretch px-4 max-lg:hidden">
             <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
@@ -4864,21 +5046,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </p>
           </div>
           {viewportMode === 'mobile' && isPhone ? (
-            /* Mobile Studio (<768): NO fake bezel / 9:41 status bar —
-               the storefront is a full-width card in the natural page
-               scroll, exactly like the bought store on this phone.
-               The store header sticks below the Studio header via the
-               [data-studio-natural-preview] rules in index.css; the
-               bottom chrome floats fixed above the safe area. */
-            <div data-studio-natural-preview className="relative w-full shrink-0 self-stretch">
+            /* Mobile Studio split-screen (<768): NO fake bezel / 9:41
+               status bar — the storefront is a full-width card that
+               scrolls INSIDE the pinned preview pane (its own scroll,
+               independent of the accordions below), exactly like the
+               bought store on this phone. The store header sticks to
+               the pane top (top-0); the bottom chrome overlays the
+               pane bottom as a stage sibling below — never fixed
+               over the customization pane. (Attr renamed from
+               data-studio-natural-preview: the index.css rules under
+               that name pin the header 154px down for the old
+               page-scroll layout.) */
+            <div data-studio-split-preview className="relative w-full shrink-0 self-stretch px-3 pb-3 pt-2.5">
               <div className="relative w-full overflow-clip rounded-[24px] border-2 border-black bg-white shadow-[4px_4px_0_#000]">
                 <StorefrontPreview {...previewProps} idPrefix="studio" />
-              </div>
-              <div
-                data-studio-natural-chrome
-                className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30"
-              >
-                <PreviewChromeNew {...previewChromeProps} />
               </div>
             </div>
           ) : viewportMode === 'mobile' ? (
@@ -4964,7 +5145,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             the column, otherwise the fit ratio floored at 0.85 (see
             the previewScale comment above) — a narrower column scrolls
             sideways instead of going blurry. */
-            <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className="relative w-full shrink-0 overflow-hidden" style={{ height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
+            <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className={`relative w-full shrink-0 overflow-hidden ${viewportMode === 'desktop' ? 'max-lg:[&_button:has(>.lucide-menu)]:hidden' : ''}`} style={{ height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
               {previewScale < 1 && (
                 <span data-scaled-desktop-badge="" className="absolute end-2 top-2 z-20 rounded-full bg-[#0F0F0F] px-2.5 py-1 text-[10px] font-black text-white shadow-lg" dir="rtl">
                   عرض ديسكتوب مصغّر {Math.round(previewScale * 100)}%
@@ -4982,7 +5163,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
                     <span className="ms-2 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-500">sketchorder.vercel.app</span>
                   </div>
-                  <div className="overflow-y-auto overscroll-contain" style={{ height: effectiveFrameHeight }}>
+                  <div data-studio-preview-scroller className="overflow-y-auto overscroll-contain" style={{ height: effectiveFrameHeight }}>
                     <StorefrontPreview {...previewProps} idPrefix="studio" />
                   </div>
                 </div>
@@ -5011,19 +5192,55 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           this file) is a separate view and is untouched. No state was owned by the
           peek: cart/screen/category/expanded state is all parent-owned
           and still drives the one remaining Studio preview.) */}
-          <p className="mt-2 text-center text-[11px] font-bold opacity-60">{t('studio.152')}</p>
+          <p className="mt-2 text-center text-[11px] font-bold opacity-60 max-lg:hidden">{t('studio.152')}</p>
           </div>
+          {/* Split-screen bottom chrome (<768, mobile mode): pinned to
+              the preview pane's bottom edge, above the card. */}
+          {viewportMode === 'mobile' && isPhone && (
+            <div data-studio-natural-chrome className="absolute inset-x-6 bottom-2 z-30 lg:hidden">
+              <PreviewChromeNew {...previewChromeProps} />
+            </div>
+          )}
+        </div>
+
+        {/* Ratio handle (<1024): drag to resize the preview pane
+            (snaps to 46/68/30 dvh), tap to cycle the presets. */}
+        <div
+          data-studio-split-handle
+          role="slider"
+          tabIndex={0}
+          aria-label="حجم المعاينة"
+          aria-valuemin={30}
+          aria-valuemax={68}
+          aria-valuenow={splitRatio}
+          aria-valuetext={`${splitRatio}%`}
+          onPointerDown={onSplitHandlePointerDown}
+          onPointerMove={onSplitHandlePointerMove}
+          onPointerUp={onSplitHandlePointerUp}
+          onPointerCancel={onSplitHandlePointerUp}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              cycleSplitRatio();
+            }
+          }}
+          className={`order-2 flex h-7 shrink-0 cursor-row-resize touch-none select-none items-center justify-center gap-2 border-y-2 lg:hidden ${
+            dark ? 'border-zinc-700 bg-[#111111] text-white' : 'border-black/15 bg-[#FAF8F5] text-[#0F0F0F]'
+          }`}
+        >
+          <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-current opacity-30" />
+          <span className="text-[10px] font-black opacity-60">المعاينة {splitRatio}%</span>
         </div>
 
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
-        <div data-studio-controls className={`studio-panel-scroll order-2 w-full shrink-0 space-y-3 max-lg:pb-[calc(120px+env(safe-area-inset-bottom))] max-lg:[overflow-anchor:none] lg:order-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-3 lg:[scrollbar-gutter:stable] ${mobileTab === 'preview' ? 'max-lg:hidden' : ''}`}>
+        <div data-studio-controls className="studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-3 lg:[scrollbar-gutter:stable]">
           <Panel
             title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
             open={openSection === 'identity'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'identity' ? '' : 'identity')}
+            onToggle={() => toggleStudioSection('identity')}
           >
             <Field label={t('studio.098')}>
               <input
@@ -5067,7 +5284,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Sparkles className="w-4 h-4" />}
             open={openSection === 'schemes'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'schemes' ? '' : 'schemes')}
+            onToggle={() => toggleStudioSection('schemes')}
           >
             <p className="text-xs font-bold opacity-70">{t('studio.154')}</p>
             <div className="grid grid-cols-2 gap-2">
@@ -5126,8 +5343,43 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Palette className="w-4 h-4" />}
             open={openSection === 'colors'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'colors' ? '' : 'colors')}
+            onToggle={() => toggleStudioSection('colors')}
           >
+            {/* Dark/light colour mode: flips the storefront tone
+                (config.colorMode) with accent-tinted surfaces; the
+                preview and the bought live store derive the same
+                contrast-safe palette from it. Default = the
+                template's (or scheme's) native tone. */}
+            <div>
+              <span className="block text-xs font-black mb-1">وضع الألوان</span>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="وضع الألوان">
+                {(
+                  [
+                    { mode: 'light' as ColorMode, label: 'فاتح', Icon: Sun },
+                    { mode: 'dark' as ColorMode, label: 'داكن', Icon: Moon },
+                  ]
+                ).map(({ mode, label, Icon }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={effectiveColorMode === mode}
+                    onClick={() => setColorMode(mode)}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 text-xs font-black transition-all ${
+                      effectiveColorMode === mode
+                        ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                        : 'border-black/40 hover:border-black'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                    {effectiveColorMode === mode && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] font-bold opacity-60 mt-1.5 leading-relaxed">
+                بيقلب خلفية المتجر فاتح/داكن بنفس لون الهوية، وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.
+              </p>
+            </div>
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.156')}</span>
               <div className="flex flex-wrap gap-2">
@@ -5235,6 +5487,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {storeConfig.soundsEnabled !== false ? t('studio.206') : t('studio.207')}
               </button>
             </div>
+            {/* Storefront language (ar|en): merchant toggle, stored in
+                config.storeLanguage and travelling Studio -> order ->
+                approval -> live store. The preview re-renders in the
+                chosen language/direction immediately. */}
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border-2 border-black/15 px-3 py-2">
+              <span className="text-xs font-black">لغة المتجر</span>
+              <StoreLanguageToggle
+                value={resolveStoreLanguage(storeConfig)}
+                onChange={(next) => {
+                  playClick();
+                  setStoreConfig((p) => ({ ...p, storeLanguage: next }));
+                }}
+              />
+            </div>
           </Panel>
 
           <Panel
@@ -5242,7 +5508,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Layers className="w-4 h-4" />}
             open={openSection === 'sections'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'sections' ? '' : 'sections')}
+            onToggle={() => toggleStudioSection('sections')}
           >
             <p className="text-xs font-bold opacity-70">
               {t('studio.192', { count: activeSectionsCount })}
@@ -5371,7 +5637,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Layers className="w-4 h-4" />}
             open={openSection === 'layout'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'layout' ? '' : 'layout')}
+            onToggle={() => toggleStudioSection('layout')}
           >
             <p className="text-xs font-bold opacity-70">{t('layoutChooser.hint')}</p>
             {customLayout && activePreset && (
@@ -5432,7 +5698,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                             key={v}
                             type="button"
                             data-layout-axis={`${def.key}:${v}`}
-                            onClick={() => setLayoutAxis(def.key, v as LayoutAxes[typeof def.key])}
+                            onClick={() => {
+                              setLayoutAxis(def.key, v as LayoutAxes[typeof def.key]);
+                              focusPreview(
+                                def.key === 'footer'
+                                  ? 'footer'
+                                  : def.key === 'categories'
+                                    ? 'categories'
+                                    : def.key === 'products' || def.key === 'cart'
+                                      ? 'products'
+                                      : def.key === 'hero'
+                                        ? 'hero'
+                                        : 'top',
+                              );
+                            }}
                             title={def.key === 'cart' ? t(bottomBarLabelKey(bottomBarStyleForCart(v as CartAxis))) : undefined}
                             className={`w-full rounded-xl border-2 px-1.5 py-1.5 text-center transition-all ${
                               active
@@ -5459,6 +5738,18 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 </button>
               )}
             </div>
+            <div className="pt-1 border-t-2 border-dashed border-black/15">
+              <ButtonStylePicker
+                value={resolveButtonStyle(storeConfig)}
+                accent={storeConfig.accentColor}
+                lang={lang}
+                onSelect={(id) => {
+                  playClick();
+                  setStoreConfig((p) => ({ ...p, buttonStyle: id }));
+                  focusPreview('products');
+                }}
+              />
+            </div>
           </Panel>
 
           {/* Motion effects (Module 2 + 21-30): 30 toggleable effects in
@@ -5471,7 +5762,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Sparkles className="w-4 h-4" strokeWidth={1.75} />}
             open={openSection === 'motion'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'motion' ? '' : 'motion')}
+            onToggle={() => toggleStudioSection('motion')}
           >
             <p className="text-xs font-bold opacity-70">{t('motion.hint')}</p>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('motion.presetsLabel')}>
@@ -5569,7 +5860,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<Package className="w-4 h-4" />}
             open={openSection === 'products'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'products' ? '' : 'products')}
+            onToggle={() => toggleStudioSection('products')}
           >
             <ProProductEditor
               key={`${editingId ?? 'new'}-${editorNonce}`}
@@ -5662,7 +5953,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               icon={<Ruler className="w-4 h-4" />}
               open={openSection === 'sizeGuide'}
               dark={dark}
-              onToggle={() => setOpenSection(openSection === 'sizeGuide' ? '' : 'sizeGuide')}
+              onToggle={() => toggleStudioSection('sizeGuide')}
             >
               <p className="text-[11px] font-bold opacity-60 leading-relaxed">
                 جدول المقاسات اللي بيشوفه العميل في صفحة المنتج — عدّل أي خلية، وهيتحفظ مع المتجر.
@@ -5686,7 +5977,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             icon={<ImageIcon className="w-4 h-4" />}
             open={openSection === 'images'}
             dark={dark}
-            onToggle={() => setOpenSection(openSection === 'images' ? '' : 'images')}
+            onToggle={() => toggleStudioSection('images')}
           >
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.161')}</span>
@@ -5841,44 +6132,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         )}
       </main>
 
-      {/* Mobile Studio floating actions (<1024): تعديل التصميم pill on
-          the preview tab; change toast with عرض المعاينة on the
-          customize tab. Both clear the safe area + bottom chrome. */}
-      {isNarrow && mobileTab === 'preview' && !livePreview && !pickerOpen && !expandedId && screen !== 'cart' && (
-        <button
-          type="button"
-          data-studio-edit-pill
-          onClick={() => switchMobileTab('customize')}
-          className="fixed start-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex items-center gap-1.5 rounded-full border-2 border-black bg-[#0F0F0F] px-4 py-2.5 text-[13px] font-black text-white shadow-[3px_3px_0_#D9722B] active:scale-95 lg:hidden"
-        >
-          <Pencil className="h-4 w-4 text-[#D9722B]" />
-          تعديل التصميم
-        </button>
-      )}
-      {isNarrow && mobileTab === 'customize' && changeToast && !livePreview && (
-        <div
-          role="status"
-          data-studio-change-toast
-          className="fixed inset-x-3 bottom-[calc(20px+env(safe-area-inset-bottom))] z-40 flex items-center gap-3 rounded-2xl border-2 border-black bg-[#0F0F0F] px-4 py-3 text-white shadow-[4px_4px_0_#D9722B] lg:hidden"
-        >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500">
-            <Check className="h-4 w-4" />
-          </span>
-          <p className="min-w-0 flex-1 text-[13px] font-black">تم تطبيق التعديل على المعاينة</p>
-          <button
-            type="button"
-            data-studio-toast-view
-            onClick={() => switchMobileTab('preview')}
-            className="shrink-0 rounded-full bg-[#D9722B] px-3.5 py-2 text-xs font-black text-white active:scale-95"
-          >
-            عرض المعاينة
-          </button>
-        </div>
-      )}
-
       {/* Template picker sheet (<1024): opened by the header template
           pill. Search + niche chips + 2-col template grid; picking a
-          template applies it and lands back on the preview tab. */}
+          template applies it in the pinned preview above. */}
       {pickerOpen && (
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={t('studio.081')} data-studio-picker-sheet>
           <button
@@ -5994,8 +6250,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           onClick={() => {
                             handleSelectTemplate(tmpl.id);
                             setPickerOpen(false);
-                            setMobileTab('preview');
-                            window.scrollTo({ top: 0 });
                           }}
                           className={`overflow-hidden rounded-2xl border-2 text-start ${
                             active

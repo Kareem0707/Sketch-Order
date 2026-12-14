@@ -436,7 +436,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="nasaq-root w-full overflow-x-clip"
+      className="@container nasaq-root w-full overflow-x-clip"
       style={{ backgroundColor: '#F7F3EB', color: '#1C1A17' }}
     >
       <style>{`
@@ -456,10 +456,10 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
 
       {/* ---------- masthead ---------- */}
       <header className="sticky top-0 z-30 w-full border-b" style={{ backgroundColor: 'rgba(247,243,235,0.96)', borderColor: 'rgba(28,26,23,0.25)' }}>
-        <div className="mx-auto w-full max-w-5xl px-3 pt-3 sm:px-4">
+        <div className="mx-auto w-full max-w-5xl px-3 pt-3 @[40rem]:px-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold" style={{ color: '#6B645A' }}>
             <span className="tabular-nums">{todayAr}</span>
-            <span className="hidden sm:inline">{NASAQ_CONFIG.issueLabel}</span>
+            <span className="hidden @[40rem]:inline">{NASAQ_CONFIG.issueLabel}</span>
             <span>القاهرة · شتاء 2026</span>
           </div>
           <div className="nasaq-rule-thick mt-2" />
@@ -472,10 +472,10 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               aria-label="العودة للمتجر"
             >
               <Newspaper className="h-4 w-4" />
-              <span className="hidden sm:inline">الصفحة الأولى</span>
+              <span className="hidden @[40rem]:inline">الصفحة الأولى</span>
             </button>
             <div className="text-center leading-none">
-              <p className="text-5xl font-black tracking-tight sm:text-6xl">نَسَق</p>
+              <p className="text-5xl font-black tracking-tight @[40rem]:text-6xl">نَسَق</p>
               <p className="mt-1 text-[11px] font-black tracking-[0.55em]" dir="ltr">NASAQ</p>
               <p className="mt-1 text-[11px] font-bold" style={{ color: '#6B645A' }}>
                 جريدة الموضة الشتوية للرجال — العدد الأول
@@ -489,7 +489,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               aria-label={`سلة التسوق — ${cartCount} قطع`}
             >
               <ShoppingBag className="h-4 w-4" />
-              <span className="hidden sm:inline">السلة</span>
+              <span className="hidden @[40rem]:inline">السلة</span>
               {cartCount > 0 && (
                 <span
                   className="absolute -top-1.5 -left-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black text-white"
@@ -512,7 +512,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 sm:px-4">
+      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
         {/* ---------- cover story ---------- */}
         <section aria-label="قصة الغلاف">
           <p className="flex items-center gap-2 text-xs font-black tracking-widest" style={{ color: '#9B1B1B' }}>
@@ -530,11 +530,11 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               <img
                 src={cover.imageUrl}
                 alt={cover.name}
-                className="h-80 w-full object-cover object-top transition-transform duration-300 hover:scale-[1.02] sm:h-[420px]"
+                className="h-80 w-full object-cover object-top transition-transform duration-300 hover:scale-[1.02] @[40rem]:h-[420px]"
               />
             </button>
             <div className="flex flex-col">
-              <h1 className="text-3xl font-black leading-snug sm:text-4xl">
+              <h1 className="text-3xl font-black leading-snug @[40rem]:text-4xl">
                 معطف الشتاء الذي يليق بغلافٍ كامل
               </h1>
               <p className="mt-2 text-sm font-bold leading-relaxed" style={{ color: '#6B645A' }}>
@@ -611,7 +611,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                   <img
                     src={p.imageUrl}
                     alt={p.name}
-                    className="h-28 w-full rounded-sm object-cover sm:h-40"
+                    className="h-28 w-full rounded-sm object-cover @[40rem]:h-40"
                     loading="lazy"
                   />
                   <p className="mt-2 line-clamp-2 text-xs font-black leading-snug">{p.name}</p>
@@ -806,7 +806,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
           <p className="mt-2 pr-4 text-xs font-bold" style={{ color: '#6B645A' }}>
             — هيئة تحرير نَسَق، {storeName}
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-3 @[40rem]:grid-cols-3">
             {[
               { icon: <Truck className="h-5 w-5" />, title: 'الدفع عند الاستلام', text: 'ادفع عند وصول طلبك — بدون أي تحويل مسبق' },
               { icon: <ShieldCheck className="h-5 w-5" />, title: 'معاينة واستبدال', text: 'عاين طلبك قبل الدفع، واستبدل المقاس مجاناً' },

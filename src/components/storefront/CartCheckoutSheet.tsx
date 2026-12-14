@@ -19,6 +19,7 @@ import { Drawer } from 'vaul';
 import NumberFlow from '@number-flow/react';
 import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
+import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { prepaidPrice } from '../templateFeatures';
 
@@ -54,6 +55,7 @@ function readableAccentOn(accent: string, bg: string): string {
 }
 
 export const CartCheckoutSheet: React.FC = () => {
+  const { st, lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   const [method, setMethod] = useState<PayMethod>('cod');
   const [name, setName] = useState('');
@@ -87,17 +89,17 @@ export const CartCheckoutSheet: React.FC = () => {
 
   const submitDemo = () => {
     if (lines.length === 0) {
-      setError('سلتك فارغة — أضف منتجات أولاً.');
+      setError(st('سلتك فارغة — أضف منتجات أولاً.'));
       return;
     }
     if (name.trim() === '' || phone.trim() === '') {
-      setError('من فضلك اكتب الاسم ورقم الموبايل لإتمام المحاكاة.');
+      setError(st('من فضلك اكتب الاسم ورقم الموبايل لإتمام المحاكاة.'));
       return;
     }
     setError(null);
     demo?.clearCart();
     demo?.setCartOpen(false);
-    demo?.showToast('محاكاة طلب تجريبي ناجحة ✓');
+    demo?.showToast(st('محاكاة طلب تجريبي ناجحة ✓'));
     setName('');
     setPhone('');
     setAddress('');
@@ -116,6 +118,7 @@ export const CartCheckoutSheet: React.FC = () => {
           }
         />
         <Drawer.Content
+          {...storeLangAttrs(storeLang)}
           className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
             bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full sm:max-w-xl'
           }`}
@@ -126,22 +129,22 @@ export const CartCheckoutSheet: React.FC = () => {
               ? { left: bounds.left, width: bounds.width, bottom: bounds.bottom, maxHeight: bounds.height * 0.88 }
               : {}),
           }}
-          aria-label="سلة المشتريات وإتمام الطلب"
+          aria-label={st('سلة المشتريات وإتمام الطلب')}
         >
           <Drawer.Handle className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full" style={{ backgroundColor: ink(0.25) }} />
-          <Drawer.Title className="sr-only">سلة المشتريات وإتمام الطلب</Drawer.Title>
+          <Drawer.Title className="sr-only">{st('سلة المشتريات وإتمام الطلب')}</Drawer.Title>
           <Drawer.Description className="sr-only">
-            مراجعة منتجات السلة واختيار طريقة الدفع وإتمام طلب تجريبي — محاكاة فقط، لا يتم إرسال أي طلب حقيقي.
+            {st('مراجعة منتجات السلة واختيار طريقة الدفع وإتمام طلب تجريبي — محاكاة فقط، لا يتم إرسال أي طلب حقيقي.')}
           </Drawer.Description>
           <div className="flex flex-col gap-4 p-4 pb-6 sm:p-5" data-cart-sheet>
             <div className="flex items-center justify-between gap-3">
               <p className="text-lg font-black">
-                سلة مشترياتك{demo && demo.count > 0 ? ` (${demo.count})` : ''}
+                {st('سلة مشترياتك')}{demo && demo.count > 0 ? ` (${demo.count})` : ''}
               </p>
               <button
                 type="button"
                 onClick={() => demo?.setCartOpen(false)}
-                aria-label="إغلاق"
+                aria-label={st('إغلاق')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
               >
                 <X className="h-5 w-5" />
@@ -150,15 +153,15 @@ export const CartCheckoutSheet: React.FC = () => {
 
             {lines.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
-                <p className="text-sm font-black opacity-70">سلتك فارغة</p>
-                <p className="text-xs font-bold opacity-70">أضف منتجات من المتجر لتجربة إتمام الطلب.</p>
+                <p className="text-sm font-black opacity-70">{st('سلتك فارغة')}</p>
+                <p className="text-xs font-bold opacity-70">{st('أضف منتجات من المتجر لتجربة إتمام الطلب.')}</p>
                 <button
                   type="button"
                   onClick={() => demo?.setCartOpen(false)}
                   className="mt-2 h-11 rounded-full px-5 text-sm font-black"
                   style={{ backgroundColor: accent, color: onAccent }}
                 >
-                  تصفح المنتجات
+                  {st('تصفح المنتجات')}
                 </button>
               </div>
             ) : (
@@ -178,19 +181,19 @@ export const CartCheckoutSheet: React.FC = () => {
                         className="h-16 w-16 shrink-0 rounded-xl object-cover"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-black">{l.product.name}</p>
+                        <p className="truncate text-sm font-black"><Bdi>{l.product.name}</Bdi></p>
                         <p className="mt-0.5 text-[11px] font-bold opacity-70">
                           {l.size}
                           {l.color ? ` • ${l.color}` : ''}
                         </p>
                         <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: priceColor }} dir="ltr">
-                          {l.product.price} ج.م
+                          {l.product.price} {st('ج.م')}
                         </p>
                       </div>
                       <span className="flex shrink-0 items-center gap-0.5 rounded-full border px-0.5" style={{ borderColor: ink(0.15) }}>
                         <button
                           type="button"
-                          aria-label="تقليل الكمية"
+                          aria-label={st('تقليل الكمية')}
                           onClick={() => demo?.updateQty(l.key, -1)}
                           className="flex h-8 w-8 items-center justify-center rounded-full"
                         >
@@ -199,7 +202,7 @@ export const CartCheckoutSheet: React.FC = () => {
                         <span className="w-5 text-center text-sm font-black tabular-nums">{l.qty}</span>
                         <button
                           type="button"
-                          aria-label="زيادة الكمية"
+                          aria-label={st('زيادة الكمية')}
                           onClick={() => demo?.updateQty(l.key, 1)}
                           className="flex h-8 w-8 items-center justify-center rounded-full"
                         >
@@ -208,7 +211,7 @@ export const CartCheckoutSheet: React.FC = () => {
                       </span>
                       <button
                         type="button"
-                        aria-label={`حذف ${l.product.name}`}
+                        aria-label={`${st('حذف')} ${l.product.name}`}
                         onClick={() => demo?.removeItem(l.key)}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: ink(0.06) }}
                       >
@@ -220,8 +223,8 @@ export const CartCheckoutSheet: React.FC = () => {
 
                 {/* Payment methods. */}
                 <div>
-                  <p className="mb-2 text-xs font-black opacity-70">طريقة الدفع</p>
-                  <div className="flex flex-col gap-2" role="radiogroup" aria-label="طريقة الدفع">
+                  <p className="mb-2 text-xs font-black opacity-70">{st('طريقة الدفع')}</p>
+                  <div className="flex flex-col gap-2" role="radiogroup" aria-label={st('طريقة الدفع')}>
                     {PAY_METHODS.map((m) => {
                       const active = method === m.id;
                       return (
@@ -246,8 +249,8 @@ export const CartCheckoutSheet: React.FC = () => {
                             {m.icon}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-black">{m.label}</span>
-                            <span className="block text-[11px] font-bold opacity-70">{m.hint}</span>
+                            <span className="block text-sm font-black">{st(m.label)}</span>
+                            <span className="block text-[11px] font-bold opacity-70">{st(m.hint)}</span>
                           </span>
                           <span
                             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
@@ -264,23 +267,23 @@ export const CartCheckoutSheet: React.FC = () => {
                 {/* Totals. */}
                 <div className="flex flex-col gap-1.5 rounded-2xl p-3 text-sm font-bold" style={{ backgroundColor: ink(0.05) }}>
                   <span className="flex items-center justify-between">
-                    <span className="opacity-70">المجموع الفرعي</span>
+                    <span className="opacity-70">{st('المجموع الفرعي')}</span>
                     <span className="tabular-nums" dir="ltr">
-                      <NumberFlow value={subtotal} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                      <NumberFlow value={subtotal} locales="en-US" format={{ useGrouping: true }} /> {st('ج.م')}
                     </span>
                   </span>
                   {prepaid && saving > 0 && (
                     <span className={`flex items-center justify-between ${textColor === '#FFFFFF' ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                      <span>خصم الدفع المسبق −5%</span>
+                      <span>{st('خصم الدفع المسبق −5%')}</span>
                       <span className="tabular-nums" dir="ltr">
-                        −<NumberFlow value={saving} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                        −<NumberFlow value={saving} locales="en-US" format={{ useGrouping: true }} /> {st('ج.م')}
                       </span>
                     </span>
                   )}
                   <span className="mt-1 flex items-center justify-between border-t pt-2 text-base font-black" style={{ borderColor: ink(0.1) }}>
-                    <span>الإجمالي</span>
+                    <span>{st('الإجمالي')}</span>
                     <span className="tabular-nums" dir="ltr" data-cart-total>
-                      <NumberFlow value={total} locales="en-US" format={{ useGrouping: true }} /> ج.م
+                      <NumberFlow value={total} locales="en-US" format={{ useGrouping: true }} /> {st('ج.م')}
                     </span>
                   </span>
                 </div>
@@ -291,8 +294,8 @@ export const CartCheckoutSheet: React.FC = () => {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="الاسم بالكامل"
-                    aria-label="الاسم بالكامل"
+                    placeholder={st('الاسم بالكامل')}
+                    aria-label={st('الاسم بالكامل')}
                     className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="name"
@@ -301,8 +304,8 @@ export const CartCheckoutSheet: React.FC = () => {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="رقم الموبايل"
-                    aria-label="رقم الموبايل"
+                    placeholder={st('رقم الموبايل')}
+                    aria-label={st('رقم الموبايل')}
                     dir="ltr"
                     className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
@@ -312,8 +315,8 @@ export const CartCheckoutSheet: React.FC = () => {
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="العنوان (اختياري)"
-                    aria-label="العنوان"
+                    placeholder={st('العنوان (اختياري)')}
+                    aria-label={st('العنوان')}
                     className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="address"
@@ -331,10 +334,10 @@ export const CartCheckoutSheet: React.FC = () => {
                   style={{ backgroundColor: accent, color: onAccent }}
                   data-demo-submit
                 >
-                  تأكيد الطلب التجريبي — <span dir="ltr">{total} ج.م</span>
+                  {st('تأكيد الطلب التجريبي —')} <span dir="ltr">{total} {st('ج.م')}</span>
                 </button>
                 <p className="text-center text-[11px] leading-relaxed font-bold opacity-70">
-                  محاكاة فقط — لن يتم إرسال أي طلب حقيقي أو خصم أي مبلغ.
+                  {st('محاكاة فقط — لن يتم إرسال أي طلب حقيقي أو خصم أي مبلغ.')}
                 </p>
               </>
             )}

@@ -579,6 +579,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // order (website_orders.store_config) — stamp it into the deployed
  // store so the live storefront renders with the same tone.
  colorSchemeId: order.customStoreConfig?.colorSchemeId,
+ // The Studio dark/light pick travels the same way — stamp it so the
+ // live store opens in the mode the client previewed. Absent (old
+ // orders) -> the template's native tone in TenantLiveStore.
+ colorMode: order.customStoreConfig?.colorMode,
  // The Studio layout choice the client picked (preset + any custom
  // axis overrides) travels with the order — stamp it into the
  // deployed store so the live storefront renders the chosen layout.
@@ -590,6 +594,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // stamp them into the deployed store. Absent (order placed before the
  // module) -> undefined, and the live store renders balanced defaults.
  motionEffects: order.customStoreConfig?.motionEffects,
+ // The Studio 3D button style pick travels the same way — stamp it
+ // into the deployed store. Absent (order placed before the module)
+ // -> undefined, and the live store keeps legacy flat buttons.
+ buttonStyle: order.customStoreConfig?.buttonStyle,
  // The Studio font the client picked travels the same way — stamp
  // it in so the live store uses it instead of the template font.
  fontFamily: order.customStoreConfig?.fontFamily,
@@ -604,6 +612,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // The button-sounds toggle (Task 7) travels the same way — stamp it
  // in so the live store respects the merchant's choice (default on).
  soundsEnabled: order.customStoreConfig?.soundsEnabled,
+ // The Studio storefront language (ar|en) travels the same way — stamp
+ // it in so the live store renders in the merchant's chosen language
+ // (absent -> Arabic RTL, resolveStoreLanguage).
+ storeLanguage: order.customStoreConfig?.storeLanguage,
  // The Studio accent (custom colour pick) travels; absent -> the
  // template's own accent.
  accentColor: order.customStoreConfig?.accentColor ?? templateMeta.accentColor,

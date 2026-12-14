@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { FrostedEdgeBlur } from './common/FrostedScrollTrack';
 
 // HorizontalCategoryScroller (Module 4, 2026-12-12) — wraps the
 // templates-gallery category pills in a horizontally scrollable row
@@ -8,7 +9,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 // reserved slots OUTSIDE the scroll area (always laid out, faded +
 // disabled at their edge) so an arrow can never overlap a pill —
 // e.g. الأثاث والديكور at the end of the row — and the edge gradient
-// fades that also sat over pills are gone.
+// fades that also sat over pills are gone. 2026-12-14: iOS-style
+// progressive edge blur (FrostedEdgeBlur) replaces those fades —
+// it only appears on an edge that still has content past it, so a
+// pill at rest is never blurred, and it is pointer-events-none.
 //
 // RTL scrollLeft: browsers disagree on the sign convention (Chrome/
 // Firefox use negative values in RTL, Safari historically positive).
@@ -238,19 +242,24 @@ export const HorizontalCategoryScroller: React.FC<HorizontalCategoryScrollerProp
         </button>
       </div>
 
-      <div
-        ref={scrollerRef}
-        data-category-scroller
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onClickCapture={onClickCapture}
-        className={`no-scrollbar min-w-0 flex-1 overflow-x-auto scroll-smooth px-1 py-1 select-none ${
-          isDragging ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
-      >
-        {children}
+      <div className="relative min-w-0 flex-1">
+        <div
+          ref={scrollerRef}
+          data-category-scroller
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onClickCapture={onClickCapture}
+          className={`no-scrollbar w-full overflow-x-auto scroll-smooth px-1 py-1 select-none ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
+        >
+          {children}
+        </div>
+        {/* Progressive edge blur: logical start is the right edge in RTL. */}
+        <FrostedEdgeBlur side={rtl ? 'right' : 'left'} visible={canScrollStart} width={32} />
+        <FrostedEdgeBlur side={rtl ? 'left' : 'right'} visible={canScrollEnd} width={32} />
       </div>
 
       {/* End arrow — outside the scroll area, in its own slot. */}

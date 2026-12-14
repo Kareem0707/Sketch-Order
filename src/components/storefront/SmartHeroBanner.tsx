@@ -44,6 +44,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { SmartStoreImage } from './SmartStoreImage';
+import { deriveSafePalette } from '../../utils/theme-contrast';
 
 export type SmartHeroScrim = 'rtl' | 'bottom' | 'dark' | 'gradient' | 'none';
 export type SmartHeroAlign = 'start' | 'center' | 'bottom';
@@ -61,7 +62,9 @@ export interface SmartHeroBannerProps {
   ctaVisibility?: 'always' | 'desktop-container' | 'desktop-viewport';
   /** Extra subtitle classes (e.g. desktop-only subtitle). */
   subtitleClassName?: string;
-  /** Accent (CTA/badge surface) + its contrast text colour. */
+  /** Accent (CTA/badge surface) + its contrast text colour. The
+   *  banner re-derives the ink-safe pair via deriveSafePalette, so a
+   *  raw mid-tone accent can never put unreadable text on the CTA. */
   accent: string;
   onAccent: string;
   /** Store surface colour — Mode B backdrop base + copy colour source. */
@@ -108,7 +111,7 @@ export function SmartHeroBanner({
   ctaVisibility = 'always',
   subtitleClassName = '',
   accent,
-  onAccent,
+  onAccent: _onAccent,
   surface,
   textColor,
   trustBadges,
@@ -133,7 +136,13 @@ export function SmartHeroBanner({
     const el = frameRef.current;
     if (!el) return;
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
+      // Layout width, NEVER the scaled rect: in the desktop miniature
+      // (1280px canvas transform-scaled onto a phone) the rect reads
+      // ~377px and the hero classified itself mobile — mobile scrim /
+      // copy layout + hero-mobile image slot inside a desktop preview
+      // (measured 2026-12-14, all 5 image-led flagships). offsetWidth
+      // is the unscaled canvas width in every frame.
+      const w = el.offsetWidth;
       if (w > 0) {
         setContainerW((prev) => (prev === null || Math.abs(prev - w) > 1 ? w : prev));
       }
@@ -165,6 +174,11 @@ export function SmartHeroBanner({
     }
   };
 
+  // Module 3: never trust the raw accent/text pair — derive the
+  // ink-safe accent surface (>=7:1), 7:1 title text and 4.5:1 muted
+  // for the split (Mode B) copy from whatever the caller passed.
+  // Idempotent for callers already passing accentStrong + its ink.
+  const palette = deriveSafePalette({ accent, bgPage: surface, cardBg: surface, textColor });
   const ctaDisplay =
     ctaVisibility === 'desktop-container'
       ? 'hidden @[64rem]:inline-flex'
@@ -175,16 +189,17 @@ export function SmartHeroBanner({
     onCta ? (
       <button
         type="button"
+        data-primary-cta
         onClick={onCta}
         className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
-        style={{ backgroundColor: accent, color: onAccent }}
+        style={{ backgroundColor: palette.accentStrong, color: palette.accentInk }}
       >
         {ctaLabel}
       </button>
     ) : (
       <span
         className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
-        style={{ backgroundColor: accent, color: onAccent }}
+        style={{ backgroundColor: palette.accentStrong, color: palette.accentInk }}
       >
         {ctaLabel}
       </span>
@@ -199,9 +214,9 @@ export function SmartHeroBanner({
             key={label}
             className="inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-black whitespace-nowrap"
             style={{
-              borderColor: modeB ? `${textColor}33` : 'rgba(255,255,255,0.35)',
-              color: modeB ? textColor : '#FFFFFF',
-              backgroundColor: modeB ? 'transparent' : 'rgba(0,0,0,0.25)',
+              borderColor: modeB ? palette.borderStrong : 'rgba(255,255,255,0.5)',
+              color: modeB ? palette.text : '#FFFFFF',
+              backgroundColor: modeB ? 'transparent' : 'rgba(0,0,0,0.45)',
             }}
           >
             {label}
@@ -212,13 +227,13 @@ export function SmartHeroBanner({
 
   const copy = (onImage: boolean) => (
     <>
-      {badge}
+      {badge ? <span className="flex max-w-full min-w-0 [&>*]:max-w-full [&>*]:truncate">{badge}</span> : null}
       <div
         data-fx-headline=""
-        className={`hero-cascade-0 font-heading font-black leading-[1.15] ${
+        className={`hero-cascade-0 w-full max-w-full font-heading font-black leading-[1.15] line-clamp-2 ${
           isDesktop ? 'text-[44px]' : 'text-[19px] leading-[1.2]'
         } ${onImage ? 'text-white drop-shadow-sm' : ''}`}
-        style={onImage ? undefined : { color: textColor }}
+        style={onImage ? undefined : { color: palette.text }}
       >
         {title}
       </div>
@@ -226,8 +241,8 @@ export function SmartHeroBanner({
         <p
           className={`hero-cascade-90 line-clamp-2 font-bold ${
             isDesktop ? 'max-w-xl text-lg leading-relaxed' : 'max-w-[260px] text-[11.5px] leading-[1.45]'
-          } ${onImage ? 'text-white/85' : 'opacity-70'} ${subtitleClassName}`}
-          style={onImage ? undefined : { color: textColor }}
+          } ${onImage ? 'text-white/85' : ''} ${subtitleClassName}`}
+          style={onImage ? undefined : { color: palette.muted }}
         >
           {subtitle}
         </p>
@@ -246,7 +261,7 @@ export function SmartHeroBanner({
         dir="rtl"
         data-smart-hero="mode-b"
         {...dataAttrs}
-        className={`relative grid h-[480px] min-h-[480px] grid-cols-12 overflow-hidden rounded-[24px] @[80rem]:h-[540px] @[80rem]:min-h-[540px] ${className}`}
+        className={`@container relative grid h-[480px] min-h-[480px] grid-cols-12 overflow-hidden rounded-[24px] @[80rem]:h-[540px] @[80rem]:min-h-[540px] ${className}`}
         style={{ backgroundColor: surface }}
       >
         {/* Blurred ambient echo of the same image over the store surface. */}
@@ -289,19 +304,24 @@ export function SmartHeroBanner({
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
     ) : scrim === 'dark' ? (
       <div className="absolute inset-0 bg-black/55" />
-    ) : scrim === 'gradient' ? (
+    ) : scrim === 'gradient' || scrim === 'none' ? (
       <div
         className="absolute inset-0"
-        style={{ background: `linear-gradient(to top, ${/^#[0-9a-f]{6}$/i.test(accent) ? `${accent}D9` : accent}, transparent 70%)` }}
+        style={{ background: `linear-gradient(to top, rgba(0,0,0,0.55), transparent 55%), linear-gradient(to top, ${/^#[0-9a-f]{6}$/i.test(palette.accentStrong) ? `${palette.accentStrong}D9` : palette.accentStrong}, transparent 70%)` }}
       />
     ) : null;
 
+  // Header clearance (Module 3): copy starts below the transparent-
+  // header overlay row (~48-56px) in every align mode. Desktop gets
+  // symmetric bottom padding (optically centred in the remaining
+  // box); mobile heroes are ~215px, so clearance there is top-only
+  // or badge+title+subtitle+CTA would clip.
   const copyWrap =
     align === 'center'
-      ? 'absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 p-4 text-center lg:p-8'
+      ? 'absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 overflow-hidden p-4 pt-14 pb-4 text-center @[64rem]:p-8 @[64rem]:pt-20 @[64rem]:pb-20'
       : align === 'bottom'
-        ? 'absolute inset-x-0 bottom-0 z-10 flex flex-col items-start gap-1 p-2.5 lg:gap-2 lg:p-8'
-        : 'absolute inset-0 z-10 flex flex-col items-start justify-center gap-1 p-2.5 lg:gap-2 lg:p-8';
+        ? 'absolute inset-x-0 bottom-0 z-10 flex max-h-full flex-col items-start gap-1 overflow-hidden p-2.5 pt-14 @[64rem]:gap-2 @[64rem]:p-8 @[64rem]:pt-20'
+        : 'absolute inset-0 z-10 flex flex-col items-start justify-center gap-1 overflow-hidden p-2.5 pt-14 pb-4 @[64rem]:gap-2 @[64rem]:p-8 @[64rem]:pt-20 @[64rem]:pb-20';
 
   const frameStyle: CSSProperties = { backgroundColor: surface };
   return (
@@ -310,7 +330,7 @@ export function SmartHeroBanner({
       dir="rtl"
       data-smart-hero={isDesktop ? 'mode-a' : 'mobile'}
       {...dataAttrs}
-      className={`relative shrink-0 overflow-hidden ${
+      className={`@container relative shrink-0 overflow-hidden ${
         isDesktop
           ? 'h-[480px] min-h-[480px] rounded-[24px] @[80rem]:h-[540px] @[80rem]:min-h-[540px]'
           : mobileClassName

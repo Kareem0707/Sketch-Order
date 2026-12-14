@@ -15,7 +15,7 @@ interface StoryRingsProps {
 export const StoryRings: React.FC<StoryRingsProps> = ({ rings, selected, onSelect, accent }) => {
   if (rings.length === 0) return null;
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <section className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
       <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-none snap-x">
         {rings.map((r) => {
           const isActive = selected === r.label;
@@ -46,6 +46,6 @@ export const StoryRings: React.FC<StoryRingsProps> = ({ rings, selected, onSelec
           );
         })}
       </div>
-    </section>
+    </div></section>
   );
 };

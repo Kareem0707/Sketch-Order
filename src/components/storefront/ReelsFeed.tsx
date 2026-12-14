@@ -1,9 +1,10 @@
 // ReelsFeed — (h) vertical Reels feed on mobile + multi-card Cinema
 // Carousel on desktop, wired to the template's products.
 //
-// layout 'auto' switches on viewport breakpoints (real storefront
-// only). The Studio preview frame is NOT the viewport, so the Studio
-// passes 'reels' for the phone frame and 'cinema' for the wide peek.
+// layout 'auto' switches on the section's own @container width
+// (2026-12-14: was viewport sm:, which leaked cinema into the 390
+// phone frame at a desktop viewport). The Studio still passes
+// 'reels' for the phone frame and 'cinema' for the wide peek.
 // Mobile feed: vertical CSS scroll-snap, 9:16 cards, fluid width —
 // fits 390px with zero horizontal overflow.
 
@@ -119,7 +120,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
         className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scrollbar-none"
       >
         {reels.map((p) => (
-          <div key={p.id} className="w-[300px] sm:w-[340px] shrink-0 snap-start">
+          <div key={p.id} className="w-[300px] @[40rem]:w-[340px] shrink-0 snap-start">
             <ReelCard
               product={p}
               views={viewsFor?.(p)}
@@ -199,7 +200,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
   );
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <section className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
       <div className="flex items-center justify-between mb-2">
         <h3 className="font-black text-lg">{title}</h3>
         <span className="text-xs font-bold opacity-60">اسحب لمشاهدة القطع</span>
@@ -210,10 +211,10 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
         cinema
       ) : (
         <>
-          <div className="sm:hidden">{mobileFeedTracked}</div>
-          <div className="hidden sm:block">{cinema}</div>
+          <div className="@[40rem]:hidden">{mobileFeedTracked}</div>
+          <div className="hidden @[40rem]:block">{cinema}</div>
         </>
       )}
-    </section>
+    </div></section>
   );
 };

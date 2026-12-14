@@ -1,0 +1,275 @@
+/* ---------------------------------------------------------------------------
+   3D button styles — 8 merchant-selectable treatments for primary CTAs.
+   Registry/semantics: src/config/button-styles.ts. The storefront root
+   (Studio preview + TenantLiveStore, incl. paradigm wrappers) carries
+   `btn3d btn3d-<id>`; this sheet styles ONLY primary CTAs inside it:
+     - accent-filled buttons/links (inline style or Tailwind arbitrary
+       class referencing var(--acc) — the store's primary-action colour),
+     - explicit markers: [data-primary-cta], [data-buy-now],
+       [data-demo-submit],
+     - paradigm storefronts' own CTA classes (*-cta, *-submit, *-buy,
+       *-add-btn; secondary/row variants excluded).
+   No markup or colour changes: gradient overlays ride in background-image
+   over the existing accent fill. Only transform + box-shadow transition
+   (GPU-cheap, no layout/paint-heavy animation); prefers-reduced-motion
+   removes transform + transition entirely (static depth remains).
+   --------------------------------------------------------------------------- */
+
+.btn3d :is(button, a, [data-primary-cta]):is(
+  [style*="--acc"],
+  [class*="bg-[var(--acc"],
+  [data-primary-cta],
+  [data-buy-now],
+  [data-demo-submit],
+  [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]),
+  [class*="-submit"],
+  [class*="-buy"],
+  [class*="-add-btn"]
+) {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  will-change: transform;
+}
+
+/* 1 — Ledge: solid darker base; press travels down into it (arcade). */
+.btn3d-ledge :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  box-shadow:
+    0 5px 0 rgba(0, 0, 0, 0.38),
+    0 5px 0 color-mix(in srgb, var(--acc, #d9722b) 52%, black),
+    0 9px 16px -6px rgba(0, 0, 0, 0.35);
+}
+.btn3d-ledge :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 rgba(0, 0, 0, 0.38),
+    0 6px 0 color-mix(in srgb, var(--acc, #d9722b) 52%, black),
+    0 12px 20px -6px rgba(0, 0, 0, 0.38);
+}
+.btn3d-ledge :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.38),
+    0 1px 0 color-mix(in srgb, var(--acc, #d9722b) 52%, black),
+    0 3px 8px -4px rgba(0, 0, 0, 0.35);
+}
+
+/* 2 — Hard shadow: neo-brutal offset block + heavy outline ring. */
+.btn3d-hard-shadow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  box-shadow:
+    inset 0 0 0 2px #111111,
+    4px 4px 0 #111111;
+}
+.btn3d-hard-shadow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    inset 0 0 0 2px #111111,
+    6px 6px 0 #111111;
+}
+.btn3d-hard-shadow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow:
+    inset 0 0 0 2px #111111,
+    1px 1px 0 #111111;
+}
+
+/* 3 — Layered: stacked sheets stepping down in accent shades. */
+.btn3d-layered :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.22),
+    0 3px 0 color-mix(in srgb, var(--acc, #d9722b) 72%, black),
+    0 6px 0 rgba(0, 0, 0, 0.16),
+    0 6px 0 color-mix(in srgb, var(--acc, #d9722b) 48%, black),
+    0 9px 0 rgba(0, 0, 0, 0.1),
+    0 9px 0 color-mix(in srgb, var(--acc, #d9722b) 28%, black),
+    0 16px 20px -8px rgba(0, 0, 0, 0.4);
+}
+.btn3d-layered :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.22),
+    0 4px 0 color-mix(in srgb, var(--acc, #d9722b) 72%, black),
+    0 8px 0 rgba(0, 0, 0, 0.16),
+    0 8px 0 color-mix(in srgb, var(--acc, #d9722b) 48%, black),
+    0 12px 0 rgba(0, 0, 0, 0.1),
+    0 12px 0 color-mix(in srgb, var(--acc, #d9722b) 28%, black),
+    0 20px 24px -8px rgba(0, 0, 0, 0.42);
+}
+.btn3d-layered :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.2),
+    0 1px 0 color-mix(in srgb, var(--acc, #d9722b) 60%, black),
+    0 6px 12px -6px rgba(0, 0, 0, 0.4);
+}
+
+/* 4 — Bevel: chamfered classic — top light, bottom shade, gradient face. */
+.btn3d-bevel :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.18));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    inset 1px 0 0 rgba(255, 255, 255, 0.25),
+    inset -1px 0 0 rgba(0, 0, 0, 0.18),
+    0 6px 14px -6px rgba(0, 0, 0, 0.45);
+}
+.btn3d-bevel :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    inset 1px 0 0 rgba(255, 255, 255, 0.3),
+    inset -1px 0 0 rgba(0, 0, 0, 0.18),
+    0 9px 18px -6px rgba(0, 0, 0, 0.48);
+}
+.btn3d-bevel :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(1px);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0) 45%, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px -3px rgba(0, 0, 0, 0.45);
+}
+
+/* 5 — Glass depth: translucent sheen + bright rim over the accent fill. */
+.btn3d-glass :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0) 60%, rgba(0, 0, 0, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.35),
+    0 12px 26px -10px rgba(0, 0, 0, 0.45),
+    0 12px 26px -10px color-mix(in srgb, var(--acc, #d9722b) 65%, transparent);
+}
+.btn3d-glass :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.3),
+    0 18px 32px -10px rgba(0, 0, 0, 0.45),
+    0 18px 32px -10px color-mix(in srgb, var(--acc, #d9722b) 70%, transparent);
+}
+.btn3d-glass :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    inset 0 6px 12px -6px rgba(0, 0, 0, 0.4),
+    0 6px 16px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* 6 — Soft clay: puffy inner light/shade, squashes on press. */
+.btn3d-clay :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%);
+  box-shadow:
+    inset 3px 3px 6px rgba(255, 255, 255, 0.45),
+    inset -4px -5px 8px rgba(0, 0, 0, 0.28),
+    0 10px 20px -8px rgba(0, 0, 0, 0.4),
+    0 10px 20px -8px color-mix(in srgb, var(--acc, #d9722b) 55%, transparent);
+}
+.btn3d-clay :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    inset 3px 3px 7px rgba(255, 255, 255, 0.55),
+    inset -4px -5px 9px rgba(0, 0, 0, 0.26),
+    0 14px 26px -8px rgba(0, 0, 0, 0.42),
+    0 14px 26px -8px color-mix(in srgb, var(--acc, #d9722b) 60%, transparent);
+}
+.btn3d-clay :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  box-shadow:
+    inset 2px 2px 4px rgba(255, 255, 255, 0.35),
+    inset -3px -4px 6px rgba(0, 0, 0, 0.34),
+    0 5px 12px -6px rgba(0, 0, 0, 0.4);
+}
+
+/* 7 — Glow: accent halo ring + bloom, intensifies on hover. */
+.btn3d-glow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.55),
+    0 0 0 2px color-mix(in srgb, var(--acc, #d9722b) 55%, white),
+    0 0 16px rgba(0, 0, 0, 0.25),
+    0 0 16px color-mix(in srgb, var(--acc, #d9722b) 62%, transparent),
+    0 8px 22px -8px rgba(0, 0, 0, 0.45);
+}
+.btn3d-glow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.7),
+    0 0 0 2px color-mix(in srgb, var(--acc, #d9722b) 45%, white),
+    0 0 26px rgba(0, 0, 0, 0.3),
+    0 0 26px color-mix(in srgb, var(--acc, #d9722b) 78%, transparent),
+    0 0 48px color-mix(in srgb, var(--acc, #d9722b) 40%, transparent),
+    0 12px 26px -8px rgba(0, 0, 0, 0.45);
+}
+.btn3d-glow :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.5),
+    0 0 0 2px color-mix(in srgb, var(--acc, #d9722b) 60%, white),
+    0 0 10px color-mix(in srgb, var(--acc, #d9722b) 55%, transparent),
+    0 4px 14px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* 8 — Sticker: thick white die-cut border, playful tilt on hover. */
+.btn3d-sticker :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]) {
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 5px rgba(17, 17, 17, 0.85),
+    0 8px 16px -6px rgba(0, 0, 0, 0.45);
+}
+.btn3d-sticker :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):hover:not(:disabled) {
+  transform: rotate(-1.5deg) scale(1.04);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 5px rgba(17, 17, 17, 0.9),
+    0 12px 22px -6px rgba(0, 0, 0, 0.5);
+}
+.btn3d-sticker :is(button, a, [data-primary-cta]):is([style*="--acc"], [class*="bg-[var(--acc"], [data-primary-cta], [data-buy-now], [data-demo-submit], [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]), [class*="-submit"], [class*="-buy"], [class*="-add-btn"]):active:not(:disabled) {
+  transform: rotate(0deg) scale(0.97);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 5px rgba(17, 17, 17, 0.85),
+    0 4px 10px -5px rgba(0, 0, 0, 0.45);
+}
+
+/* Reduced motion: static depth stays, movement + transition go. */
+@media (prefers-reduced-motion: reduce) {
+  .btn3d :is(button, a, [data-primary-cta]):is(
+    [style*="--acc"],
+    [class*="bg-[var(--acc"],
+    [data-primary-cta],
+    [data-buy-now],
+    [data-demo-submit],
+    [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]),
+    [class*="-submit"],
+    [class*="-buy"],
+    [class*="-add-btn"]
+  ) {
+    transition: none;
+    will-change: auto;
+  }
+  .btn3d :is(button, a, [data-primary-cta]):is(
+    [style*="--acc"],
+    [class*="bg-[var(--acc"],
+    [data-primary-cta],
+    [data-buy-now],
+    [data-demo-submit],
+    [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]),
+    [class*="-submit"],
+    [class*="-buy"],
+    [class*="-add-btn"]
+  ):hover,
+  .btn3d :is(button, a, [data-primary-cta]):is(
+    [style*="--acc"],
+    [class*="bg-[var(--acc"],
+    [data-primary-cta],
+    [data-buy-now],
+    [data-demo-submit],
+    [class*="-cta"]:not([class*="-cta-secondary"]):not([class*="-cta-row"]),
+    [class*="-submit"],
+    [class*="-buy"],
+    [class*="-add-btn"]
+  ):active {
+    transform: none;
+  }
+}

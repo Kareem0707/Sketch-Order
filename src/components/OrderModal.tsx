@@ -960,7 +960,7 @@ ${t('order.155')}`;
  };
 
  return (
- <div ref={overlayRef} className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto overscroll-contain">
+ <div ref={overlayRef} data-sketch-overlay="checkout" className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
  <div className="relative max-w-xl w-full m-auto bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern">
  
  {/* Close Button */}

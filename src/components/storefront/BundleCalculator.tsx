@@ -55,7 +55,7 @@ export const BundleCalculator: React.FC<BundleCalculatorProps> = ({
   }, [product.price, pairs]);
 
   return (
-    <section id="kicks-deal" className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <section id="kicks-deal" className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
       <div
         className="rounded-3xl overflow-hidden border border-black/10"
         style={{ backgroundColor: '#EEF1F6' }}
@@ -66,7 +66,7 @@ export const BundleCalculator: React.FC<BundleCalculatorProps> = ({
         >
           عرض الأركيد: اشتري زوج واحصل على الثاني بنصف الثمن
         </div>
-        <div className="p-4 sm:p-5 space-y-3 text-slate-900">
+        <div className="p-4 @[40rem]:p-5 space-y-3 text-slate-900">
           {euSizes.length > 0 && (
             <div>
               <p className="text-xs font-black mb-1.5">مقاسك الفوري:</p>
@@ -152,6 +152,6 @@ export const BundleCalculator: React.FC<BundleCalculatorProps> = ({
           </button>
         </div>
       </div>
-    </section>
+    </div></section>
   );
 };

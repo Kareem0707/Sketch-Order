@@ -47,6 +47,7 @@ import {
   User,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n';
+import { useStoreLanguage } from './storeLanguage';
 import type { CartAxis } from '../../types';
 
 export type BottomBarStyleId =
@@ -190,9 +191,10 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
   className = '',
 }) => {
   const { t } = useLanguage();
+  const { dir: storeDir } = useStoreLanguage();
   const indicatorScope = useId();
   const indicatorId = `store-bottom-active-${indicatorScope}`;
-  const hideCls = mode === 'viewport' ? 'lg:hidden' : mode === 'container' ? '@[64rem]:hidden' : '';
+  const hideCls = mode === 'viewport' ? 'lg:hidden @[64rem]:hidden @max-[64rem]:block' : mode === 'container' ? '@[64rem]:hidden' : '';
   const styleName = t(`bottomBar.${STYLE_LABEL_KEY[styleId]}`);
   const cartLabel = t('studio.027');
   const countBadge = (extra = '') => (
@@ -256,7 +258,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       // behind the active tab (motion layoutId spring).
       bar = (
         <div
-          className="mx-3 mb-3 flex h-[62px] items-center justify-between gap-1 rounded-full px-2 sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          className="mx-3 mb-3 flex h-[62px] items-center justify-between gap-1 rounded-full px-2 @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           style={glassStyle}
           role="navigation"
           aria-label={styleName}
@@ -305,7 +307,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       // capsule with the live subtotal (NumberFlow).
       bar = (
         <div
-          className="mx-3 mb-3 flex items-stretch gap-2 sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          className="mx-3 mb-3 flex items-stretch gap-2 @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           role="navigation"
           aria-label={styleName}
         >
@@ -381,8 +383,8 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       };
       bar = (
         <nav
-          dir="rtl"
-          className="sticky bottom-0 z-40 mx-3 mb-2.5 grid h-[58px] grid-cols-5 items-center rounded-full border px-1.5 shadow-xl backdrop-blur-xl sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          dir={storeDir}
+          className="sticky bottom-0 z-40 mx-3 mb-2.5 grid h-[58px] grid-cols-5 items-center rounded-full border px-1.5 shadow-xl backdrop-blur-xl @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           style={{
             background: 'var(--store-bar-bg)',
             borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)',
@@ -436,7 +438,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       // dot above the active tab.
       bar = (
         <div
-          className="mx-3 mb-3 flex h-[62px] items-center justify-around rounded-full border border-white/10 px-2 sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          className="mx-3 mb-3 flex h-[62px] items-center justify-around rounded-full border border-white/10 px-2 @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           style={{ backgroundColor: 'rgba(17,18,21,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', boxShadow: '0 12px 32px rgba(0,0,0,0.35)' }}
           role="navigation"
           aria-label={styleName}
@@ -474,7 +476,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       // pill revealing its Arabic label (width transition).
       bar = (
         <div
-          className="mx-3 mb-3 flex h-[56px] items-center justify-center gap-1 rounded-full px-2 sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          className="mx-3 mb-3 flex h-[56px] items-center justify-center gap-1 rounded-full px-2 @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           style={glassStyle}
           role="navigation"
           aria-label={styleName}
@@ -560,6 +562,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
           )}
           <button
             type="button"
+            data-primary-cta
             onClick={() => { buzz(); (onCheckout ?? onOpenCart)?.(); }}
             className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-black shadow-lg"
             style={{ backgroundColor: accent, color: onAccent }}
@@ -709,7 +712,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
       ];
       bar = (
         <div
-          className="relative mx-3 mb-3 h-[64px] sm:mx-auto sm:w-[calc(100%-24px)] sm:max-w-md"
+          className="relative mx-3 mb-3 h-[64px] @[40rem]:mx-auto @[40rem]:w-[calc(100%-24px)] @[40rem]:max-w-md"
           role="navigation"
           aria-label={styleName}
         >
@@ -781,7 +784,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
 
   return (
     <div
-      className={`${hideCls} ${className}`}
+      className={`@container ${hideCls} ${className}`}
       style={{
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         // Theme vars for the dock (fix 3 spec): bar surface, accent,

@@ -97,12 +97,13 @@ import {
 } from './storefront/BottomBarSystem';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { motion, useAnimationControls } from 'motion/react';
+import { storeT, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
+import { motion, useAnimationControls, useReducedMotion, type Variants } from 'motion/react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
-import { CrossfadeStoreImage, PromoBadge, StockBadge, VariantSwatchRow, useVariantSelection } from './storefront/ProductVariantBits';
+import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow, useVariantSelection } from './storefront/ProductVariantBits';
 import { isSoldOut } from './storefront/productVariants';
 import { SmartHeroBanner, type SmartHeroAlign, type SmartHeroScrim } from './storefront/SmartHeroBanner';
 import { FEATURE_FLAGS } from '../config/feature-flags';
@@ -120,69 +121,21 @@ import {
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 
 // ---------------------------------------------------------------------------
-// Colour helpers
+// Colour helpers — moved to src/utils/theme-contrast.ts (Module 3,
+// 2026-12-14) so deriveSafePalette is the single contrast source of
+// truth; re-exported here so existing importers keep working.
 // ---------------------------------------------------------------------------
 
-/** Relative luminance (0..1) of a #RRGGBB colour; unknown values read as light. */
-export function hexLuminance(hex: string): number {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return 1;
-  const n = parseInt(m[1], 16);
-  const srgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
-}
-
-/**
- * Readable text colour on top of a background hex: whichever of white /
- * near-black gives the better WCAG contrast ratio wins. A fixed luminance
- * threshold gets this wrong for mid-tone accents (e.g. white on #F59E0B
- * amber is 2.15:1 while #111111 on it is 8.79:1; white on #A3E635 lime is
- * 1.51:1 while #111111 is 12.52:1).
- */
-export function contrastTextOn(hex: string): string {
-  const bg = hexLuminance(hex);
-  const whiteRatio = 1.05 / (bg + 0.05);
-  const darkRatio = (bg + 0.05) / (hexLuminance('#111111') + 0.05);
-  return whiteRatio >= darkRatio ? '#FFFFFF' : '#111111';
-}
-
-/** Append an alpha byte to a #RRGGBB hex (#RRGGBBAA); other values pass through unchanged. */
-export function withAlpha(hex: string, alpha: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
-    .toString(16)
-    .padStart(2, '0');
-  return `#${m[1]}${a}`;
-}
-
-// Module 5 cover hygiene (2026-12-13): cover text must clear WCAG
-// 7:1 against the surface it actually sits on. contrastTextOn only
-// picks black/white (mid-tone accents still land ~3-5:1), so cover
-// surfaces/text are walked toward black or white until 7:1 holds.
-export function contrastRatio(a: string, b: string): number {
-  const la = hexLuminance(a); const lb = hexLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-function blendHex(hex: string, target: string, t: number): string {
-  const parse = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()); if (!m) return [0,0,0]; const n = parseInt(m[1], 16); return [(n>>16)&255,(n>>8)&255,n&255]; };
-  const a = parse(hex); const b = parse(target);
-  return '#' + a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join('').toUpperCase();
-}
-/** Walk `fg` toward black/white (whichever direction gains contrast
- *  on `bg`) until it clears `min` (default 7:1). */
-export function ensureContrast(fg: string, bg: string, min = 7): string {
-  if (contrastRatio(fg, bg) >= min) return fg;
-  const target = contrastRatio('#000000', bg) >= contrastRatio('#FFFFFF', bg) ? '#000000' : '#FFFFFF';
-  for (let t = 0.08; t <= 1.001; t += 0.04) {
-    const c = blendHex(fg, target, Math.min(1, t));
-    if (contrastRatio(c, bg) >= min) return c;
-  }
-  return target;
-}
+export {
+  contrastRatio,
+  contrastTextOn,
+  deriveSafePalette,
+  ensureContrast,
+  hexLuminance,
+  withAlpha,
+} from '../utils/theme-contrast';
+export type { SafePalette } from '../utils/theme-contrast';
+import { deriveSafePalette, withAlpha, type SafePalette } from '../utils/theme-contrast';
 
 // ---------------------------------------------------------------------------
 // Per-template card theme (Task 1 palette + Task 2 family + demo content)
@@ -208,6 +161,16 @@ export interface TemplateCardTheme {
   coverTextOnPage: string;
   /** Module 5: accent walked to 7:1 on cardBg (prices / links). */
   priceColor: string;
+  /** Module 3: full derived safe palette (see theme-contrast.ts). */
+  palette: SafePalette;
+  /** Secondary text >= 4.5:1 on cardBg + bgPage (no opacity-muted). */
+  muted: string;
+  /** Accent as text >= 4.5:1 on cardBg + bgPage (active nav/links). */
+  accentText: string;
+  /** Card delineation border >= 1.5:1 on cardBg + bgPage. */
+  border: string;
+  /** Interactive/active boundary >= 3:1 on cardBg + bgPage. */
+  borderStrong: string;
   storeName: string;
   previewImage: string;
   /** Real demo products (≥3: map entry or buildFallbackProducts). */
@@ -241,20 +204,31 @@ export function templateCardTheme(
     cfg?.products ?? DEFAULT_PRODUCTS_MAP[template.id] ?? buildFallbackProducts(template);
   const rawCats = cfg?.categories ?? DEFAULT_CATEGORIES_MAP[template.id] ?? [template.categoryBadge];
   const categories = rawCats.filter((c) => c !== 'الكل');
+  const palette = deriveSafePalette({
+    accent: template.accentColor,
+    bgPage: template.bgPage,
+    cardBg: template.cardBg,
+    textColor: template.textColor,
+  });
   return {
     template,
     family,
     axes,
     accent: template.accentColor,
     bgPage: template.bgPage,
-    dark: hexLuminance(template.bgPage) < 0.4,
+    dark: palette.dark,
     cardBg: template.cardBg,
     textColor: template.textColor,
-    onAccent: contrastTextOn(template.accentColor),
-    accentStrong: ensureContrast(template.accentColor, contrastTextOn(template.accentColor)),
-    coverText: ensureContrast(template.textColor, template.cardBg),
-    coverTextOnPage: ensureContrast(template.textColor, template.bgPage),
-    priceColor: ensureContrast(template.accentColor, template.cardBg),
+    onAccent: palette.accentInk,
+    accentStrong: palette.accentStrong,
+    coverText: palette.textOnCard,
+    coverTextOnPage: palette.textOnPage,
+    priceColor: palette.priceColor,
+    palette,
+    muted: palette.muted,
+    accentText: palette.accentText,
+    border: palette.border,
+    borderStrong: palette.borderStrong,
     // #12: the mockup store header shows the template's one-word English
     // display name, never the Arabic meta.name.
     storeName: templateDisplayName(template.nameEn),
@@ -287,20 +261,50 @@ const HERO_CTA_BY_ID: Record<string, string> = {
   'booksaw-books': 'تصفح الكتب', daftar: 'تسوق القرطاسية', 'daftar-paper': 'تسوق القرطاسية',
   palette: 'تسوق أدوات الإبداع', 'palette-studio': 'تسوق أدوات الإبداع',
 };
-export function heroCtaLabelForTemplate(template: StudioTemplateMeta): string {
+export function heroCtaLabelForTemplate(template: StudioTemplateMeta, lang: StoreLanguage = 'ar'): string {
   const eo = template.eo?.heroCollectionLabel;
   if (eo && !/شتوي|الكولكشن/.test(eo)) return eo;
-  return HERO_CTA_BY_ID[template.id] ?? `تسوق ${template.categoryBadge}`;
+  const label = HERO_CTA_BY_ID[template.id];
+  // EN storefront: dictionary label when known, else a generic English
+  // CTA (never Arabic UI chrome in an English store; the category badge
+  // is Arabic template content).
+  if (lang === 'en') return label ? storeT('en')(label) : 'Shop the collection';
+  return label ?? `تسوق ${template.categoryBadge}`;
 }
-export function heroCtaLabel(theme: TemplateCardTheme): string {
-  return heroCtaLabelForTemplate(theme.template);
+export function heroCtaLabel(theme: TemplateCardTheme, lang: StoreLanguage = 'ar'): string {
+  return heroCtaLabelForTemplate(theme.template, lang);
+}
+
+/**
+ * Mobile-cover headline cap (staggered dual-phone covers): on the
+ * gallery's right (home) phone the hero headline is at most 28
+ * characters, enforced HERE in cover rendering — template descriptions
+ * run 70–170 chars and, stacked over a 30px CTA in the flex text band,
+ * they ate the whole hero min-height and collapsed the hero image band
+ * to a ~2px sliver (measured headless 393px, 2026-12-14). Truncation is
+ * at a word boundary and the ellipsis counts inside the cap, so the
+ * rendered string is always ≤28 chars. Only the compact cover render
+ * applies it (see MiniHero `coverCompact`); the desktop 16:10 stage,
+ * the modal and the demo route keep the full description.
+ */
+export const COVER_HEADLINE_MAX = 28;
+export function coverHeadline(text: string, max: number = COVER_HEADLINE_MAX): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if ([...clean].length <= max) return clean;
+  const cut = [...clean].slice(0, max - 1).join('');
+  const atWord = cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s—–\-،,.:؛]+$/u, '');
+  return `${atWord || cut.trimEnd()}…`;
 }
 
 // ---------------------------------------------------------------------------
 // Shared bits
 // ---------------------------------------------------------------------------
 
-const formatPrice = (p: CustomProduct): string => `${p.price} ج.م`;
+/** Price with store-language currency (ج.م / EGP). */
+const StorePrice: React.FC<{ product: CustomProduct }> = ({ product }) => {
+  const { st } = useStoreLanguage();
+  return <>{product.price} {st('ج.م')}</>;
+};
 
 /**
  * Product thumb aspect (unified renderer, C1): locked to the product's
@@ -524,7 +528,7 @@ const ProductMiniCard: React.FC<{
 }> = ({ theme, product, stage, extraClassName }) => (
   <div
     className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border @[22rem]:rounded-[14px] ${extraClassName ?? ''}`}
-    style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+    style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
   >
     <div className="relative overflow-hidden">
       <SmartStoreImage
@@ -548,13 +552,13 @@ const ProductMiniCard: React.FC<{
       <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
         <span style={{ color: '#F59E0B' }}>★</span>
         {(product.rating ?? 4.9).toFixed(1)}
-        <span className="opacity-50">({product.reviewsCount ?? 120})</span>
+        <span style={{ color: theme.muted }}>({product.reviewsCount ?? 120})</span>
       </span>
       <div className="flex items-center justify-between gap-1">
-        <div className="font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
-          {formatPrice(product)}
+        <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+          <StorePrice product={product} />
           {product.originalPrice && product.originalPrice > product.price && (
-            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
+            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
               {product.originalPrice} ج.م
             </span>
           )}
@@ -808,6 +812,7 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
  *  order flow already uses (ADMIN_WHATSAPP_NUMBER); a bought store
  *  shows the merchant's own number here instead (Studio/live). */
 const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   if (!demo || !demo.menuOpen) return null;
   // Residual fix (2026-12-12): clipped to the phone frame's inner
@@ -860,7 +865,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           onClick={() => { close(); demo.setOffersOnly(false); demo.setActiveCategory('الكل'); scrollDemoTo('top'); }}
         >
           <House className="h-4 w-4 shrink-0" style={{ color: theme.priceColor }} />
-          الرئيسية
+          {st('الرئيسية')}
         </button>
         <button
           type="button"
@@ -963,6 +968,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
   product,
   className,
 }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   const [added, markAdded] = useAddedFlag();
   if (!demo) return null;
@@ -971,7 +977,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
     <button
       type="button"
       disabled={soldOut}
-      aria-label={soldOut ? `نفذت الكمية — ${product.name}` : `أضف ${product.name} للسلة`}
+      aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف')} ${product.name} ${st('للسلة')}`}
       onClick={(e) => {
         e.stopPropagation();
         if (soldOut) return;
@@ -984,7 +990,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
       style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
       data-demo-quick-add={product.id}
       data-added={added || undefined}
-      title={added ? '✓ تمت الإضافة' : undefined}
+      title={added ? st('✓ تمت الإضافة') : undefined}
     >
       {added ? <Check className="h-4 w-4" strokeWidth={3} /> : '+'}
     </button>
@@ -999,6 +1005,7 @@ const InteractiveProductCard: React.FC<{
   stage?: boolean;
   extraClassName?: string;
 }> = ({ theme, product, stage, extraClassName }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   const [added, markAdded] = useAddedFlag();
   // Module 7: merchant colour variants swap the card photo on swatch click.
@@ -1024,7 +1031,7 @@ const InteractiveProductCard: React.FC<{
      <div
       data-fx-card-inner=""
       className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border @[22rem]:rounded-[14px]"
-      style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+      style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
      >
       <div className="relative overflow-hidden">
         <CrossfadeStoreImage
@@ -1037,10 +1044,10 @@ const InteractiveProductCard: React.FC<{
           }
           loading="lazy"
         />
+        {/* Module 3 anti-overlap: max ONE badge per card. */}
         {(product.promoBadge || product.stockStatus) && (
-          <span className="absolute top-1.5 start-1.5 z-10 flex flex-wrap gap-1">
-            <PromoBadge product={product} />
-            <StockBadge product={product} />
+          <span className="absolute top-1.5 start-1.5 z-10 flex max-w-[calc(100%-12px)]">
+            <ProductCardBadge product={product} />
           </span>
         )}
         {/* Module 5: overlay remains interactive-side only, over a
@@ -1061,7 +1068,7 @@ const InteractiveProductCard: React.FC<{
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
           aria-label={soldOut ? `نفذت الكمية — ${product.name}` : `أضف ${product.name} للسلة`}
         >
-          {soldOut ? 'نفذت الكمية' : added ? '✓ تمت الإضافة' : 'أضف للسلة'}
+          {soldOut ? st('نفذت الكمية') : added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
         </button>
       </div>
       <div className="min-w-0 px-1.5 py-1 @[22rem]:gap-1 @[22rem]:px-2.5 @[22rem]:py-2.5 @[64rem]:px-4 @[64rem]:py-3">
@@ -1081,13 +1088,13 @@ const InteractiveProductCard: React.FC<{
         <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
           <span style={{ color: '#F59E0B' }}>★</span>
           {(product.rating ?? 4.9).toFixed(1)}
-          <span className="opacity-50">({product.reviewsCount ?? 120})</span>
+          <span style={{ color: theme.muted }}>({product.reviewsCount ?? 120})</span>
         </span>
         <div className="flex items-center justify-between gap-1">
-          <div className="font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
-            {formatPrice(product)}
+          <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+            <StorePrice product={product} />
             {product.originalPrice && product.originalPrice > product.price && (
-              <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
+              <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
                 {product.originalPrice} ج.م
               </span>
             )}
@@ -1142,7 +1149,7 @@ const InteractiveProductRow: React.FC<{
         <div className="truncate text-[8px] font-bold @[40rem]:text-[9px]" style={{ color: theme.textColor }}>
           {product.name}
         </div>
-        <div className="truncate text-[7px] opacity-60">{product.category}</div>
+        <div className="truncate text-[7px] font-bold" style={{ color: theme.muted }}>{product.category}</div>
         {hasVariants && (
           <VariantSwatchRow
             variants={product.colorVariants!}
@@ -1154,9 +1161,8 @@ const InteractiveProductRow: React.FC<{
           />
         )}
         {(product.promoBadge || product.stockStatus) && (
-          <span className="mt-0.5 flex flex-wrap gap-1">
-            <PromoBadge product={product} />
-            <StockBadge product={product} />
+          <span className="mt-0.5 flex max-w-full">
+            <ProductCardBadge product={product} />
           </span>
         )}
       </div>
@@ -1170,7 +1176,7 @@ const InteractiveProductRow: React.FC<{
         className="shrink-0 font-mono text-[8px] font-black @[40rem]:text-[9px]"
         style={{ color: theme.priceColor }}
       >
-        {formatPrice(product)}
+        <StorePrice product={product} />
       </span>
       <QuickAddButton theme={theme} product={product} className="h-6 w-6 text-[13px] leading-none @[22rem]:h-7 @[22rem]:w-7" />
     </div>
@@ -1210,8 +1216,8 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
             aria-pressed={active === c}
             className="truncate text-[8px] font-bold @[40rem]:text-[9px] @[64rem]:text-sm"
             style={{
-              color: active === c ? theme.accent : theme.textColor,
-              opacity: active === c ? 1 : 0.65,
+              color: active === c ? theme.accentText : theme.muted,
+              
               textDecoration: active === c ? 'underline' : 'none',
               textUnderlineOffset: 3,
             }}
@@ -1274,7 +1280,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
       return (
         <div
           className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
-          style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+          style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
           {cats.map((c) => (
             <button
@@ -1284,9 +1290,9 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
               aria-pressed={active === c}
               className="truncate border-b-2 pb-0.5 text-[8px] font-black @[40rem]:text-[9px] @[64rem]:text-sm"
               style={{
-                color: active === c ? theme.accent : theme.textColor,
-                borderColor: active === c ? theme.accent : 'transparent',
-                opacity: active === c ? 1 : 0.6,
+                color: active === c ? theme.accentText : theme.muted,
+                borderColor: active === c ? theme.accentText : 'transparent',
+                
               }}
               data-demo-category={c}
             >
@@ -1428,7 +1434,9 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
       const cols = stage
         ? axes.products === 'grid-4'
           ? 'grid-cols-4'
-          : 'grid-cols-3 @[64rem]:grid-cols-4'
+          : editorial
+            ? 'grid-cols-3'
+            : 'grid-cols-3 @[64rem]:grid-cols-4'
         : editorial
           ? 'grid-cols-1 @[64rem]:grid-cols-3'
           : 'grid-cols-2 @[64rem]:grid-cols-4';
@@ -1512,7 +1520,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
             className={`shrink-0 font-mono font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
             style={{ color: theme.priceColor }}
           >
-            {formatPrice(p)}
+            <StorePrice product={p} />
           </span>
         </div>
       );
@@ -1568,6 +1576,7 @@ const InteractiveFeatureCard: React.FC<{
   stage?: boolean;
   fill?: boolean;
 }> = ({ theme, product: p0, stage, fill }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   const [added, markAdded] = useAddedFlag();
   return (
@@ -1601,9 +1610,9 @@ const InteractiveFeatureCard: React.FC<{
           {p0.name}
         </div>
         <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
-          {formatPrice(p0)}
+          <StorePrice product={p0} />
           {p0.originalPrice && p0.originalPrice > p0.price && (
-            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
+            <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
               {p0.originalPrice} ج.م
             </span>
           )}
@@ -1618,7 +1627,7 @@ const InteractiveFeatureCard: React.FC<{
           className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: theme.onAccent }}
         >
-          {added ? '✓ تمت الإضافة' : 'أضف للسلة'}
+          {added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
           <ArrowUpRight className="h-2.5 w-2.5" />
         </button>
       </div>
@@ -1761,7 +1770,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
         <span
           key={i}
           className="truncate text-[8px] font-bold"
-          style={{ color: i === 0 ? theme.accent : theme.textColor, opacity: i === 0 ? 1 : 0.65 }}
+          style={{ color: i === 0 ? theme.accentText : theme.muted }}
         >
           {theme.categories[i % theme.categories.length]}
         </span>
@@ -1888,6 +1897,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
  * survives the scaled canvas's pan window. */
 const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) => {
   const { axes } = theme;
+  const { lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   // HD media (2026-12-12): `interactive` is the ONLY full-scale context
   // (preview modal / demo route) — image-led variants there render
@@ -1911,7 +1921,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
   // luxury-transparent navbar instead, so the overlay hides there.
   const overlayHead =
     axes.header === 'transparent' || axes.header === 'transparent-overlay-hero' ? (
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 p-2 @[40rem]:p-2.5 @[64rem]:hidden">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/50 via-black/25 to-transparent p-2 pb-6 @[40rem]:p-2.5 @[40rem]:pb-7 @[64rem]:hidden">
         <span className="flex min-w-0 items-center gap-1.5">
           {interactive && demo && (
             <button
@@ -1956,14 +1966,14 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
       className="hero-cascade-160 mt-3 hidden h-12 min-h-[42px] items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
       style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
     >
-      {heroCtaLabel(theme)}
+      {heroCtaLabel(theme, storeLang)}
     </button>
   ) : (
     <span
       className="mt-3 hidden h-12 items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap @[64rem]:inline-flex"
       style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
     >
-      {heroCtaLabel(theme)}
+      {heroCtaLabel(theme, storeLang)}
     </span>
   );
   // Phase 5 Module 5A: desktop hero frame — inset rounded-24 card
@@ -2002,10 +2012,10 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
       subtitle={opts?.subtitle}
       subtitleClassName={opts?.subtitleDesktopOnly ? 'hidden @[64rem]:block' : undefined}
       badge={tag}
-      ctaLabel={heroCtaLabel(theme)}
+      ctaLabel={heroCtaLabel(theme, storeLang)}
       ctaVisibility="desktop-container"
       onCta={demo ? () => scrollDemoTo('products') : undefined}
-      accent={theme.accent}
+      accent={theme.accentStrong}
       onAccent={theme.onAccent}
       surface={theme.cardBg}
       textColor={theme.textColor}
@@ -2046,6 +2056,18 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
         <MiniBag theme={theme} compact={compact} />
       </div>
     ) : null;
+  // Staggered dual-phone mobile cover (gallery right phone + collage
+  // phone): compact, non-stage, non-interactive ONLY — the desktop
+  // 16:10 stage (compact=false / stage), modal and demo route (full)
+  // render exactly as before. On the cover phone the headline is
+  // capped at 28 chars (coverHeadline), the CTA is compact and shares
+  // one row with the headline, and the hero image band gets a floor
+  // height — together they keep hero image + headline + CTA above the
+  // stage's crop fold instead of the text band collapsing the image.
+  const coverCompact = !!compact && !stage && !full;
+  const coverHeadlineText = coverCompact
+    ? coverHeadline(theme.template.description)
+    : theme.template.description;
   const coverTall = stage
     ? 'min-h-[17.5cqw]'
     : `min-h-[clamp(92px,34cqw,320px)] @[22rem]:min-h-[215px] @[40rem]:min-h-[clamp(92px,34cqw,320px)] @[64rem]:min-h-[520px]`;
@@ -2069,8 +2091,13 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
           boxShadow: opts?.accentEdge ? `inset 0 -3px 0 ${theme.accent}` : undefined,
         }}
       >
-        <div className="relative min-h-0 flex-1 overflow-hidden">{img()}</div>
-        <div className="flex shrink-0 flex-col gap-1 p-2.5 @[64rem]:gap-1.5 @[64rem]:p-5">
+        <div
+          data-cover-hero-image={coverCompact || undefined}
+          className={`relative flex-1 overflow-hidden ${coverCompact ? 'min-h-[52px]' : 'min-h-0'}`}
+        >
+          {img()}
+        </div>
+        <div className={`flex shrink-0 flex-col @[64rem]:gap-1.5 @[64rem]:p-5 ${coverCompact ? 'gap-0.5 p-2' : 'gap-1 p-2.5'}`}>
           <div className="flex min-w-0 items-center gap-2">
             {tag}
             <div
@@ -2085,18 +2112,28 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
               text-[11px] in the flex text band at every cover size
               (stacked on card phones, one row from phone width up);
               desktop container keeps the larger row. */}
-          <div className="flex flex-col items-start gap-1.5 @[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-3 @[64rem]:gap-4">
+          <div
+            className={
+              coverCompact
+                ? 'flex flex-row items-center gap-2'
+                : 'flex flex-col items-start gap-1.5 @[22rem]:flex-row @[22rem]:items-center @[22rem]:gap-3 @[64rem]:gap-4'
+            }
+          >
             <p
-              className="min-w-0 flex-1 text-[11px] font-bold leading-snug line-clamp-2 @[64rem]:text-[15px]"
+              data-cover-headline={coverCompact || undefined}
+              className={`min-w-0 flex-1 font-bold leading-snug line-clamp-2 @[64rem]:text-[15px] ${coverCompact ? 'text-[10px]' : 'text-[11px]'}`}
               style={{ color: opts?.darkBand ? '#FFFFFF' : theme.coverText }}
             >
-              {theme.template.description}
+              {coverHeadlineText}
             </p>
             <span
-              className="inline-flex h-[30px] shrink-0 items-center rounded-full px-3.5 text-[11px] font-black whitespace-nowrap @[64rem]:h-10 @[64rem]:px-6 @[64rem]:text-[14px]"
+              data-cover-cta={coverCompact || undefined}
+              className={`inline-flex shrink-0 items-center rounded-full font-black whitespace-nowrap @[64rem]:h-10 @[64rem]:px-6 @[64rem]:text-[14px] ${
+                coverCompact ? 'h-[22px] px-2.5 text-[9px]' : 'h-[30px] px-3.5 text-[11px]'
+              }`}
               style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
             >
-              {heroCtaLabel(theme)}
+              {heroCtaLabel(theme, storeLang)}
             </span>
           </div>
         </div>
@@ -2134,8 +2171,8 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
           >
             {theme.storeName}
           </div>
-          <p className="line-clamp-2 text-[8px] font-bold leading-relaxed opacity-100 @[22rem]:text-[11px] @[22rem]:leading-[1.45] @[40rem]:text-[8px] @[64rem]:max-w-xl @[64rem]:text-lg" style={{ color: theme.coverText }}>
-            {theme.template.description}
+          <p data-cover-headline={coverCompact || undefined} className="line-clamp-2 text-[8px] font-bold leading-relaxed opacity-100 @[22rem]:text-[11px] @[22rem]:leading-[1.45] @[40rem]:text-[8px] @[64rem]:max-w-xl @[64rem]:text-lg" style={{ color: theme.coverText }}>
+            {coverHeadlineText}
           </p>
           {interactive && demo ? (
             <button
@@ -2144,14 +2181,14 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
               className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[30px] @[22rem]:px-3.5 @[22rem]:py-0 @[22rem]:text-[11px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
             >
-              {heroCtaLabel(theme)}
+              {heroCtaLabel(theme, storeLang)}
             </button>
           ) : (
             <span
               className="mt-0.5 inline-flex w-fit items-center rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[22rem]:h-[30px] @[22rem]:px-3.5 @[22rem]:py-0 @[22rem]:text-[11px] @[40rem]:h-auto @[40rem]:px-2 @[40rem]:py-1 @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
             >
-              {heroCtaLabel(theme)}
+              {heroCtaLabel(theme, storeLang)}
             </span>
           )}
         </div>
@@ -2216,13 +2253,13 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
           style={{ backgroundColor: theme.bgPage }}
         >
           <div
-            className="font-heading text-[12px] font-black @[40rem]:text-sm @[64rem]:text-[48px] @[64rem]:leading-[1.15]"
-            style={{ color: theme.textColor }}
+            className="max-w-full font-heading text-[12px] font-black line-clamp-2 @[40rem]:text-sm @[64rem]:text-[48px] @[64rem]:leading-[1.15]"
+            style={{ color: theme.coverTextOnPage }}
           >
             {theme.storeName}
           </div>
-          <p className="w-full truncate text-[7px] font-bold opacity-70 @[40rem]:text-[8px] @[64rem]:max-w-xl @[64rem]:text-lg @[64rem]:whitespace-normal @[64rem]:line-clamp-2">
-            {theme.template.description}
+          <p data-cover-headline={coverCompact || undefined} className="w-full truncate text-[7px] font-bold @[40rem]:text-[8px] @[64rem]:max-w-xl @[64rem]:text-lg @[64rem]:whitespace-normal @[64rem]:line-clamp-2" style={{ color: theme.muted }}>
+            {coverHeadlineText}
           </p>
           <span className="h-0.5 w-8 rounded-full" style={{ backgroundColor: theme.accent }} />
           {desktopCta}
@@ -2231,7 +2268,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
       );
     case 'countdown': {
       const boxes = (
-        <div className="absolute top-2.5 left-2.5 z-10 flex shrink-0 gap-1 @[64rem]:top-8 @[64rem]:left-8" dir="ltr">
+        <div className="absolute top-14 left-2.5 z-10 flex shrink-0 gap-1 @[64rem]:top-8 @[64rem]:left-8" dir="ltr">
           {['05', '12', '30'].map((v) => (
             <span
               key={v}
@@ -2272,7 +2309,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive }) =
         return smartHero('bottom', 'bottom', tall, {
           subtitle: theme.template.description,
           children: (
-            <div className="absolute top-2 right-2 z-10 flex gap-1 @[64rem]:top-8 @[64rem]:right-8" dir="ltr">
+            <div className="absolute top-14 right-2 z-10 flex gap-1 @[64rem]:top-8 @[64rem]:right-8" dir="ltr">
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
@@ -2330,8 +2367,8 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
             key={`${c}-${i}`}
             className="truncate text-[8px] font-bold @[40rem]:text-[9px] @[64rem]:text-sm"
             style={{
-              color: i === 0 ? theme.accent : theme.textColor,
-              opacity: i === 0 ? 1 : 0.65,
+              color: i === 0 ? theme.accentText : theme.muted,
+              
               textDecoration: i === 0 ? 'underline' : 'none',
               textUnderlineOffset: 3,
             }}
@@ -2389,16 +2426,16 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
       return (
         <div
           className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:gap-6 @[64rem]:px-8 @[64rem]:py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px]"
-          style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+          style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
           {all.slice(0, compact ? 2 : 4).map((c, i) => (
             <span
               key={`${c}-${i}`}
               className="truncate border-b-2 pb-0.5 text-[8px] font-black @[40rem]:text-[9px] @[64rem]:text-sm"
               style={{
-                color: i === 0 ? theme.accent : theme.textColor,
-                borderColor: i === 0 ? theme.accent : 'transparent',
-                opacity: i === 0 ? 1 : 0.6,
+                color: i === 0 ? theme.accentText : theme.muted,
+                borderColor: i === 0 ? theme.accentText : 'transparent',
+                
               }}
             >
               {c}
@@ -2517,6 +2554,7 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
  * the footer out of the pan range. */
 const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, interactive }) => {
   const { axes } = theme;
+  const { lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   // Module 4: the interactive variant (filtered grid + quick-view + quick-add).
   if (interactive && demo) {
@@ -2545,10 +2583,15 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
       // 2 cols mobile / 1 editorial; miniature density is untouched.
       const native = !compact && !stage;
       const editorial = theme.family === 'editorial' || theme.family === 'lookbook';
+      // Editorial grid-3 delivers 3 cols on desktop (native branch
+      // below) — the desktop cover must not promise 4 (Naseem/Codebase
+      // covers measured 4 vs delivered 3, 2026-12-14).
       const cols = !native
         ? four
           ? 'grid-cols-4'
-          : 'grid-cols-3 @[64rem]:grid-cols-4'
+          : editorial
+            ? 'grid-cols-3'
+            : 'grid-cols-3 @[64rem]:grid-cols-4'
         : editorial
           ? 'grid-cols-1 @[64rem]:grid-cols-3'
           : 'grid-cols-2 @[64rem]:grid-cols-4';
@@ -2612,9 +2655,9 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
               {p0.name}
             </div>
             <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
-              {formatPrice(p0)}
+              <StorePrice product={p0} />
               {p0.originalPrice && p0.originalPrice > p0.price && (
-                <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline">
+                <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
                   {p0.originalPrice} ج.م
                 </span>
               )}
@@ -2623,7 +2666,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
               className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
               style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
             >
-              {heroCtaLabel(theme)}
+              {heroCtaLabel(theme, storeLang)}
               <ArrowUpRight className="h-2.5 w-2.5" />
             </span>
           </div>
@@ -2656,7 +2699,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
                 >
                   {p.name}
                 </div>
-                <div className="truncate text-[7px] opacity-60">{p.category}</div>
+                <div className="truncate text-[7px] font-bold" style={{ color: theme.muted }}>{p.category}</div>
               </div>
               {menu && (
                 <span
@@ -2668,7 +2711,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
                 className="shrink-0 font-mono text-[8px] font-black @[40rem]:text-[9px]"
                 style={{ color: theme.priceColor }}
               >
-                {formatPrice(p)}
+                <StorePrice product={p} />
               </span>
             </div>
           ))}
@@ -2692,7 +2735,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
             className={`shrink-0 font-mono font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
             style={{ color: theme.priceColor }}
           >
-            {formatPrice(p)}
+            <StorePrice product={p} />
           </span>
         </div>
       );
@@ -3244,7 +3287,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
                   <SmartStoreImage slot="thumbnail" src={p.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" />
                   <span className="truncate">{p.name}</span>
                   <span className="shrink-0 font-mono font-black" style={{ color: theme.priceColor }}>
-                    {formatPrice(p)}
+                    <StorePrice product={p} />
                   </span>
                   <span className="shrink-0 font-bold opacity-50 line-through">{p.originalPrice} ج.م</span>
                 </span>
@@ -3255,7 +3298,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       <div
         data-desktop-trust-bar
         className={`mt-2 mb-2 hidden shrink-0 grid-cols-4 gap-4 rounded-[24px] border px-6 py-4 @[64rem]:grid ${DESKTOP_CARD_BAND}`}
-        style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+        style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
       >
         {[
           { Icon: Truck, label: 'توصيل سريع لجميع المحافظات' },
@@ -3438,7 +3481,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
           <div
             key={p.id}
             className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-0.5"
-            style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
             <SmartStoreImage slot="thumbnail"
               src={p.imageUrl}
@@ -3451,7 +3494,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
               <div className="text-[6px] leading-tight opacity-60">×1</div>
             </div>
             <span className="shrink-0 font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
-              {formatPrice(p)}
+              <StorePrice product={p} />
             </span>
           </div>
         ))}
@@ -3563,7 +3606,7 @@ const EditorialStorySheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
           <div
             key={p.id}
             className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-0.5 @[22rem]:py-2"
-            style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
             <span
               className="shrink-0 font-mono text-[8px] font-black"
@@ -3636,6 +3679,7 @@ const BentoSpecSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
  * is stacked (name over price, no Plus — the row is 38px wide), and the
  * hero carries p0's price as an overlay chip. */
 const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const { st } = useStoreLanguage();
   const [p0, p1, p2] = [0, 1, 2].map((i) => theme.products[i % theme.products.length]);
   const sizes = (p0.sizes ?? ['S', 'M', 'L']).slice(0, 3);
   return (
@@ -3652,7 +3696,7 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
           <div className="flex items-baseline justify-between gap-1.5 pt-1">
             <span className="min-w-0 truncate text-[7px] font-bold @[22rem]:text-[11.5px]">{p0.name}</span>
             <span className="shrink-0 font-mono text-[7px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
-              {formatPrice(p0)}
+              <StorePrice product={p0} />
             </span>
           </div>
         </div>
@@ -3689,14 +3733,14 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
         </div>
         <div
           className="min-w-0 shrink-0 rounded-xl border px-1.5 py-0.5"
-          style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+          style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
           <div className="truncate text-[7px] font-bold">أكمل الطقم: {p1.name}</div>
           <div className="font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
-            {formatPrice(p1)}
+            <StorePrice product={p1} />
           </div>
         </div>
-        <SheetCta theme={theme}>أضف للسلة ←</SheetCta>
+        <SheetCta theme={theme}>{st('أضف للسلة')} ←</SheetCta>
       </div>
     </SheetShell>
   );
@@ -3713,7 +3757,7 @@ const VsComparisonSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
   const card = (p: CustomProduct) => (
     <div
       className="flex min-w-0 flex-col overflow-hidden rounded-xl border"
-      style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+      style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
     >
       <SmartStoreImage src={p.imageUrl} alt={p.name} className="aspect-square w-full overflow-hidden object-cover" loading="lazy" />
       <div className="min-w-0 px-1 py-1">
@@ -3785,7 +3829,7 @@ const VaultDropSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           <div className="flex items-baseline justify-between gap-1.5 pt-1">
             <span className="min-w-0 truncate text-[8px] font-black @[22rem]:text-[12px]">{p0.name}</span>
             <span className="shrink-0 font-mono text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
-              {formatPrice(p0)}
+              <StorePrice product={p0} />
             </span>
           </div>
         </div>
@@ -3845,10 +3889,10 @@ const MonolithCraftSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =
         </div>
         <div
           className="shrink-0 rounded-xl border px-2 py-1"
-          style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+          style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
           <div className="text-center font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
-            {formatPrice(p0)}
+            <StorePrice product={p0} />
           </div>
           <div
             className="mt-1 h-1 overflow-hidden rounded-full"
@@ -3880,7 +3924,7 @@ const BotanicalBundleSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme })
           <div
             key={p.id}
             className="flex shrink-0 items-center gap-1.5 rounded-xl border px-1.5 py-0.5"
-            style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.textColor, 0.14) }}
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
             <span
               className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full"
@@ -3928,7 +3972,7 @@ const CinematicShowcaseSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme 
           >
             <span className="min-w-0 truncate text-[8px] font-black leading-tight @[22rem]:text-[12px]">{p0.name}</span>
             <span className="shrink-0 font-mono text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
-              {formatPrice(p0)}
+              <StorePrice product={p0} />
             </span>
           </div>
         </div>
@@ -4192,26 +4236,56 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; over
  *
  * CROP-TO-FILL (Phase 3 — this SUPERSEDES the C1 "phones must fit the
  * stage" note; Kareem explicitly wants the Apple/Framer/Mobbin look):
- * each phone is 43% of the stage width (88% span incl. the 2% gap,
- * ~6% side margins — SETTLED geometry, Kareem delegated 2026-12-12;
- * the 3D spec's 44%/42% widths must not regress it), right phone
- * (home, foreground) flush to the stage top, left phone staggered
- * +16px; the bottom ~32%/~37% extends past the stage's
- * overflow-hidden bottom edge, blended by a 26px edge-fade gradient.
+ * each phone is 46% of the stage width with a 2% gap; the bottom
+ * ~32%/~37% extends past the stage's overflow-hidden bottom edge,
+ * blended by a 26px edge-fade gradient.
  *
- * 3D CHOREOGRAPHY (2026-12-12, .mk-phone3d-* in index.css): the stage
- * row owns perspective:1100px; the WRAPPERS carry the pose — right
- * rotateY(-6deg) rotateX(2deg) translateZ(16px) z-20, left
- * rotateY(6deg) rotateX(2deg) translateY(16px) z-10 — so the frame's
- * own perspectiveAngle stays flat (no double rotation). Fine-pointer
- * hover glides both front-facing (360ms) with a metallic sheen sweep;
- * touch keeps the static ±6deg pose; prefers-reduced-motion is flat.
- * DOM order is home first = RTL start = visual right, higher and in
- * front, matching the spec intent.
+ * STAGGERED CHOREOGRAPHY (Kareem, 2026-12-14 — supersedes the old
+ * -mt-4 + CSS translateY(16px) pair, which cancelled out to a measured
+ * 2.9px stagger): the RIGHT phone (home: hero image above the fold,
+ * ≤28-char headline, compact CTA) rises first, delay 0, and settles at
+ * y=-14; the LEFT phone (product-spotlight Phone 2 sheet) follows at
+ * delay 0.14s and settles at y=+14 — a fixed 28px stagger delta.
+ * Spring physics; entrance is whileInView once (amount 0.15), except
+ * the first 3 cards (coverIndex < 3) which animate on mount. Hover
+ * elevates BOTH phones by 6px, preserving the delta. The row is
+ * padded 14px at the top so the home phone's settled top sits flush
+ * with the stage top (nothing clips) and the sheet sits 28px lower.
+ * Physical sides are fixed regardless of direction: the row is
+ * dir="ltr" with explicit order (sheet left, home right) even though
+ * DOM order stays home-first. prefers-reduced-motion renders the
+ * final settled positions with no animation (initial='show').
+ *
+ * 3D POSE (2026-12-12, .mk-phone3d-* in index.css): the stage row owns
+ * perspective:1100px; the INNER wrappers carry only the rotate pose —
+ * right rotateY(-6deg) rotateX(2deg) translateZ(16px) z-20, left
+ * rotateY(6deg) rotateX(2deg) z-10 — all Y movement belongs to the
+ * motion variants above, so CSS hover/reduced-motion rules can never
+ * fight the stagger. Fine-pointer hover glides both front-facing with
+ * a metallic sheen sweep; touch keeps the static ±6deg pose.
  */
-export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
+const COVER_SPRING = { type: 'spring', stiffness: 260, damping: 24, mass: 0.9 } as const;
+const COVER_HOME_VARIANTS: Variants = {
+  hidden: { y: 14, opacity: 0 },
+  show: { y: -14, opacity: 1, transition: { ...COVER_SPRING, delay: 0 } },
+  hover: { y: -20, opacity: 1, transition: { ...COVER_SPRING, delay: 0 } },
+};
+const COVER_SHEET_VARIANTS: Variants = {
+  hidden: { y: 42, opacity: 0 },
+  show: { y: 14, opacity: 1, transition: { ...COVER_SPRING, delay: 0.14 } },
+  hover: { y: 8, opacity: 1, transition: { ...COVER_SPRING, delay: 0 } },
+};
+export const TemplateMobileStage: React.FC<{
+  template: StudioTemplateMeta;
+  override?: TemplateOverride;
+  /** Grid position: the first 3 cards animate on mount, the rest on
+   *  whileInView. Omitted (admin draft) = whileInView. */
+  coverIndex?: number;
+}> = ({ template, override, coverIndex }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template, override);
+  const reduceMotion = useReducedMotion();
+  const animateOnMount = coverIndex !== undefined && coverIndex < 3;
   // Module 3 palette-tinted radial stage: flagship templates carry a
   // hand-derived mobileStageTintHex (accent washed into bgPage, see
   // studioData); every other template derives the same wash here.
@@ -4238,31 +4312,50 @@ export const TemplateMobileStage: React.FC<{ template: StudioTemplateMeta; overr
             : `radial-gradient(65% 55% at 50% 42%, rgba(255,255,255,0.5), transparent 70%), radial-gradient(120% 120% at 50% 50%, transparent 55%, ${withAlpha(theme.accent, 0.16)} 100%)`,
         }}
       />
-      <div
-        className="absolute inset-x-0 top-0 flex items-start justify-center gap-[2%]"
+      <motion.div
+        dir="ltr"
+        data-cover-row
+        className="absolute inset-x-0 top-0 flex items-start justify-center gap-[2%] pt-[14px]"
         style={{ perspective: '1100px' }}
+        initial={reduceMotion ? 'show' : 'hidden'}
+        {...(animateOnMount
+          ? { animate: 'show' }
+          : { whileInView: 'show', viewport: { once: true, amount: 0.15 } })}
+        whileHover={reduceMotion ? undefined : 'hover'}
       >
-        <div className="mk-phone3d mk-phone3d-home relative z-20 w-[46%]">
-          <Realistic3DIPhoneFrame
-            variant="card-mini"
-            statusBarTheme={theme.dark ? 'dark' : 'light'}
-            statusBarBg={theme.bgPage}
-          >
-            <MiniStorefront theme={theme} compact t={t} safeArea />
-          </Realistic3DIPhoneFrame>
-          <span aria-hidden="true" className="mk-phone3d-sheen" />
-        </div>
-        <div className="mk-phone3d mk-phone3d-sheet relative z-10 -mt-4 w-[46%]">
-          <Realistic3DIPhoneFrame
-            variant="card-mini"
-            statusBarTheme={theme.dark ? 'dark' : 'light'}
-            statusBarBg={theme.bgPage}
-          >
-            <Phone2Sheet theme={theme} />
-          </Realistic3DIPhoneFrame>
-          <span aria-hidden="true" className="mk-phone3d-sheen" />
-        </div>
-      </div>
+        <motion.div
+          data-cover-phone="home"
+          variants={COVER_HOME_VARIANTS}
+          className="relative z-20 order-2 w-[46%]"
+        >
+          <div className="mk-phone3d mk-phone3d-home relative">
+            <Realistic3DIPhoneFrame
+              variant="card-mini"
+              statusBarTheme={theme.dark ? 'dark' : 'light'}
+              statusBarBg={theme.bgPage}
+            >
+              <MiniStorefront theme={theme} compact t={t} safeArea />
+            </Realistic3DIPhoneFrame>
+            <span aria-hidden="true" className="mk-phone3d-sheen" />
+          </div>
+        </motion.div>
+        <motion.div
+          data-cover-phone="spotlight"
+          variants={COVER_SHEET_VARIANTS}
+          className="relative z-10 order-1 w-[46%]"
+        >
+          <div className="mk-phone3d mk-phone3d-sheet relative">
+            <Realistic3DIPhoneFrame
+              variant="card-mini"
+              statusBarTheme={theme.dark ? 'dark' : 'light'}
+              statusBarBg={theme.bgPage}
+            >
+              <Phone2Sheet theme={theme} />
+            </Realistic3DIPhoneFrame>
+            <span aria-hidden="true" className="mk-phone3d-sheen" />
+          </div>
+        </motion.div>
+      </motion.div>
       {/* Bottom 26px edge-blend: stage tint -> transparent, so the
           cropped phone bottoms fade into the stage instead of slicing. */}
       <div
@@ -4448,6 +4541,9 @@ export interface TemplateMarketplaceCardProps {
   /** M2 likes pill. Admin draft preview passes false (its favorite
    *  toggle is a no-op, so a live counter there would lie). */
   showLikes?: boolean;
+  /** Grid position for the dual-phone cover choreography: first 3
+   *  cards animate on mount, the rest whileInView (mobile stage). */
+  coverIndex?: number;
 }
 
 export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = ({
@@ -4461,6 +4557,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
   onToggleFavorite,
   override,
   showLikes = true,
+  coverIndex,
 }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template, override);
@@ -4512,7 +4609,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
         {previewMode === 'desktop' ? (
           <TemplateDesktopStage template={template} override={override} />
         ) : (
-          <TemplateMobileStage template={template} override={override} />
+          <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} />
         )}
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}

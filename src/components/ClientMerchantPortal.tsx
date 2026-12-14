@@ -46,7 +46,18 @@ import {
   storeGoogleProfile,
   clearStoredGoogleProfile,
   supabaseUserToGoogleProfile,
+  getActiveGoogleClientId,
+  initGoogleIdentity,
+  isGoogleSdkReady,
+  promptGoogleOneTap,
 } from '../services/googleAuthService';
+import {
+  isExchangeableCredential,
+  resolvePortalSurface,
+  shouldShowGoogleGate,
+  ssoPassThroughPending,
+  type PortalSsoStatus,
+} from './merchant/portalSso';
 import type { Session } from '@supabase/supabase-js';
 import {
  checkDomainLiveDns,
@@ -157,6 +168,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [sbAuthError, setSbAuthError] = useState<string | null>(null);
  // «تسجيل الخروج وتبديل الحساب» loading (Google chooser redirect).
  const [switchingAccount, setSwitchingAccount] = useState(false);
+ // SSO pass-through: signed in on the site (mirrored GIS profile) but
+ // no Supabase session yet — exchange silently instead of showing a
+ // duplicate Google gate (see merchant/portalSso.ts). 'failed' is the
+ // only state allowed to fall back to the continue-as OAuth button.
+ const [ssoStatus, setSsoStatus] = useState<PortalSsoStatus>('idle');
+ const ssoAttemptedForRef = useRef('');
+ // Monotonic runGate id: a slow owner-store lookup from an earlier
+ // identity/state must never overwrite a newer gate resolution.
+ const gateRunRef = useRef(0);
  // An authenticated orders read that fails must NOT look like "no
  // orders" — the error is surfaced in the Orders tab instead.
  const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -168,6 +188,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    ? (sbSession?.user?.email || '')
    : (googleProfile?.email || '')
  ).trim().toLowerCase();
+ // Mirrored site identity (navbar sign-in). Display/pending surfaces
+ // may key off it; opening the portal still requires the Supabase
+ // session whose JWT email RLS checks against owner_email.
+ const profileEmail = (googleProfile?.email || '').trim().toLowerCase();
+ const ssoPending = ssoPassThroughPending({
+   supabaseConfigured: isSupabaseConfigured,
+   authReady: sbAuthReady,
+   sessionEmail: sbSession?.user?.email,
+   profileEmail,
+   ssoStatus,
+ });
 
  // Mirror a Supabase session onto the single shared Google identity:
  // store the profile (navbar avatar, "مواقعي", order form prefill all
@@ -264,6 +295,96 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    };
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, []);
+
+ // SSO PASS-THROUGH: already signed in on the site (mirrored GIS
+ // profile) but the portal has no Supabase session — e.g. signed in
+ // from the navbar, or the session expired while the profile stayed.
+ // Mint the session silently: exchange the tab's still-valid GIS ID
+ // token via signInWithIdToken (Supabase verifies it server-side;
+ // owner_email/RLS unchanged), else one GIS One Tap attempt. Only a
+ // definitive failure may show the continue-as OAuth button — while
+ // this runs the gate stays on "checking", never a duplicate gate.
+ useEffect(() => {
+   if (!ssoPending || !supabase) return;
+   const client = supabase;
+   if (ssoAttemptedForRef.current === profileEmail) return;
+   ssoAttemptedForRef.current = profileEmail;
+   setSsoStatus('pending');
+   let cancelled = false;
+   let oneTapTimer = 0;
+   const fail = () => {
+     if (!cancelled) setSsoStatus('failed');
+   };
+   const exchange = async (credential: string): Promise<boolean> => {
+     try {
+       const { data, error } = await client.auth.signInWithIdToken({
+         provider: 'google',
+         token: credential,
+       });
+       if (error || !data.session) return false;
+       if (!cancelled) {
+         setSsoStatus('done');
+         syncSessionProfile(data.session);
+       }
+       return true;
+     } catch {
+       return false;
+     }
+   };
+   void (async () => {
+     let storedCredential = '';
+     try {
+       storedCredential = sessionStorage.getItem('sketch_google_credential') || '';
+     } catch {}
+     if (isExchangeableCredential(storedCredential, profileEmail)) {
+       if (await exchange(storedCredential)) return;
+       // Token rejected (revoked / provider not accepting it): fall
+       // through to One Tap for a fresh credential before giving up.
+       if (cancelled) return;
+     }
+     // No usable credential (new tab/browser, token expired): One Tap
+     // re-issues one for the already-signed-in Google account. The
+     // GIS SDK loads async, so wait briefly for it like the navbar
+     // button does; unavailable SDK/client-id = definitive failure.
+     for (let attempt = 0; attempt < 10; attempt += 1) {
+       if (cancelled) return;
+       if (getActiveGoogleClientId() && isGoogleSdkReady()) break;
+       await new Promise((resolve) => window.setTimeout(resolve, 500));
+     }
+     if (cancelled) return;
+     if (!getActiveGoogleClientId() || !isGoogleSdkReady()) {
+       fail();
+       return;
+     }
+     const ok = initGoogleIdentity((profile, credential) => {
+       // A different account picked in One Tap is a real identity
+       // switch: syncSessionProfile wipes the old account's state.
+       void exchange(credential).then((done) => {
+         if (!done && profile.email.trim().toLowerCase() === profileEmail) fail();
+       });
+     });
+     if (!ok) {
+       fail();
+       return;
+     }
+     // If Google suppresses One Tap (cooldown / signed out of Google)
+     // or the user ignores it, stop holding the gate on "checking".
+     oneTapTimer = window.setTimeout(fail, 8000);
+     promptGoogleOneTap(() => {
+       window.clearTimeout(oneTapTimer);
+       fail();
+     });
+   })();
+   return () => {
+     cancelled = true;
+     window.clearTimeout(oneTapTimer);
+     // Allow a retry if the identity changes before this settles.
+     if (ssoAttemptedForRef.current === profileEmail) {
+       ssoAttemptedForRef.current = '';
+     }
+   };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [ssoPending, profileEmail]);
 
  // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'categories' | 'customers' | 'analytics' | 'settings'>('overview');
@@ -507,6 +628,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  const runGate = async (storesOverride?: Record<string, TenantStoreAccount>) => {
+ const runId = ++gateRunRef.current;
+ // SSO pass-through in flight (signed in on the site, session being
+ // minted silently): hold on "checking" — resolving now would flash
+ // the duplicate Google gate at an already-signed-in user.
+ if (ssoPending) {
+ closePortalSession();
+ setGate('checking');
+ setGateNote(null);
+ return;
+ }
  const profile = getStoredGoogleProfile();
  // Keep the profile object identity stable when the email is unchanged,
  // otherwise the gate effect below would loop on every re-evaluation.
@@ -597,6 +728,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return;
  }
  const mine = await loadTenantStoresByOwnerEmail(googleEmail);
+ // A newer gate run (identity/session changed mid-lookup) wins.
+ if (runId !== gateRunRef.current) return;
  const list = Object.values(mine);
  if (list.length === 1) {
  openStore(list[0]);
@@ -649,7 +782,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (!storesReady || !sbAuthReady) return;
  void runGate();
  // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [storesReady, googleProfile, sbSession, sbAuthReady]);
+ }, [storesReady, googleProfile, sbSession, sbAuthReady, ssoPending, ssoStatus]);
 
  // Keep the Google profile in sync when sign-in/out happens elsewhere.
  useEffect(() => {
@@ -695,6 +828,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  clearUserCache();
  setGoogleProfile(null);
  setSbSession(null);
+ setSsoStatus('idle');
+ ssoAttemptedForRef.current = '';
  resetPortalRef.current({ reloadStores: false });
  window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT));
  setGate('signin');
@@ -762,8 +897,32 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // The portal gate's Google button: Supabase OAuth when online, the
  // GIS button only in local mode (Supabase not configured — no
- // Supabase session can exist there).
+ // Supabase session can exist there). Signed-in surfaces never render
+ // it (shouldShowGoogleGate): choose/empty/pending pass through, and
+ // denied-as-another-account offers switching instead of re-signing-in.
  const renderGateSignIn = () => {
+ if (!shouldShowGoogleGate({
+   gate,
+   sessionEmail: sbSession?.user?.email,
+   profileEmail,
+   ssoPending,
+ })) {
+   if (gate === 'denied' && (gateEmail || profileEmail)) {
+     return (
+       <button
+         type="button"
+         onClick={handleSwitchAccount}
+         disabled={switchingAccount}
+         aria-busy={switchingAccount}
+         className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm disabled:opacity-70 flex items-center justify-center gap-2"
+       >
+         {switchingAccount && <RefreshCw className="w-4 h-4 animate-spin" />}
+         {switchingAccount ? t('auth.005') : t('portal.077')}
+       </button>
+     );
+   }
+   return null;
+ }
  // Account switch in flight: the wipe flips the gate to sign-in
  // before the chooser redirect lands — keep the loading state
  // visible here instead of flashing the plain sign-in button.
@@ -789,7 +948,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="w-6 h-6 rounded-full bg-[#4285F4] text-white text-sm font-black flex items-center justify-center shrink-0">
  G
  </span>
- {sbAuthBusy ? t('portal.012') : t('portal.013')}
+ {sbAuthBusy
+   ? t('portal.012')
+   : profileEmail
+     ? t('portal.174', { email: profileEmail })
+     : t('portal.013')}
  </button>
  {sbAuthError && (
  <p className="text-[11px] font-bold text-red-500 leading-relaxed max-w-xs">{sbAuthError}</p>
@@ -1383,9 +1546,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // M4 pending-only dashboard: signed-in client whose stores are all
  // still pending/rejected (or an opened tenant store still pending)
  // sees the lifecycle status screen, never an empty choose gate.
+ // Pending pass-through keys off either identity artifact: lifecycle
+ // entries only exist after the server-verified cloud sync for this
+ // account, so a mirrored-profile user sees their pending screen
+ // directly instead of a Google gate while SSO settles. Opening an
+ // approved store's portal still requires the session (gateEmail).
+ const lifecycleIdentityEmail = gateEmail || profileEmail;
  const lifecyclePendingOnly =
- !!gateEmail &&
- !isPlatformAdminEmail(gateEmail) &&
+ !!lifecycleIdentityEmail &&
+ !isPlatformAdminEmail(lifecycleIdentityEmail) &&
  !lifecycle.loading &&
  (lifecycle.entries.length > 0 || lifecycle.unsyncedLocalOrders.length > 0) &&
  !lifecycle.entries.some((e) => e.status === 'approved');
@@ -1403,6 +1572,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        source: 'tenant_stores' as const,
      }])
  : lifecycle.entries;
+ const portalSurface = resolvePortalSurface({
+ gate,
+ ssoPending,
+ pendingOnly: lifecyclePendingOnly,
+ openedStorePending,
+ myStoresCount: myStores.length,
+ lifecycleLoading: lifecycle.loading,
+ lifecycleEntriesCount: lifecycle.entries.length,
+ });
  const handleLifecycleRefresh = async () => {
  setLifecycleRefreshing(true);
  try {
@@ -1413,6 +1591,32 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setLifecycleRefreshing(false);
  }
  };
+ // Theme toggle (gate + dashboard headers). No hard offset shadow
+ // and no whole-button rotation: sketch-shadow-sm flips to near-white
+ // in dark mode and rotated with the button on hover, leaving a
+ // stray white blob artifact beside the toggle. Fixed size +
+ // transition-colors only; the icon alone tilts on hover.
+ const renderThemeToggle = () => (
+ <button
+ type="button"
+ onClick={() => {
+ playClick();
+ onToggleDarkMode();
+ }}
+ className={`group w-9 h-9 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
+ isDarkMode
+ ? 'border-[#3A3A3A] bg-[#1C1C1C] hover:border-[#D9722B]'
+ : 'border-[#0F0F0F] bg-white hover:border-[#D9722B]'
+ }`}
+ title={isDarkMode ? t('nav.012') : t('nav.013')}
+ aria-label={t('nav.014')}
+ aria-pressed={isDarkMode}
+ >
+ <span className="flex transition-transform duration-200 group-hover:rotate-12">
+ {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
+ </span>
+ </button>
+ );
  if (gate !== 'open' || !activeSubdomain || !currentStore || openedStorePending) {
  return (
  <div
@@ -1434,27 +1638,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </button>
 
  <div className="flex items-center gap-2">
- <button
- onClick={() => {
- playClick();
- onToggleDarkMode();
- }}
- className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center transition-all hover:rotate-12 ${
- isDarkMode
- ? 'border-[#3A3A3A] bg-[#1C1C1C]'
- : 'border-[#0F0F0F] bg-white'
- }`}
- title={isDarkMode ? t('nav.012') : t('nav.013')}
- aria-label={t('nav.014')}
- >
- {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
- </button>
+ {renderThemeToggle()}
  </div>
  </header>
 
  {/* Owner-only access gate */}
  <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-fadeIn">
- {(lifecyclePendingOnly || openedStorePending) ? (
+ {portalSurface === 'pending' ? (
  <>
  <UnsyncedLocalOrderNotices
  orders={lifecycle.unsyncedLocalOrders}
@@ -1472,7 +1662,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  />
  )}
  </>
- ) : gate === 'checking' ? (
+ ) : portalSurface === 'checking' ? (
  <div
  className={`p-8 rounded-3xl border-2 shadow-2xl text-center space-y-4 ${
  isDarkMode
@@ -1483,7 +1673,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <RefreshCw className="w-8 h-8 mx-auto text-[#D9722B] animate-spin" />
  <p className="font-black text-sm">{t('portal.071')}</p>
  </div>
- ) : gate === 'denied' ? (
+ ) : portalSurface === 'denied' ? (
  <div
  className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl text-center space-y-5 ${
  isDarkMode
@@ -1512,7 +1702,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-sm"
  >{t('portal.070')}</button>
  </div>
- ) : gate === 'choose' ? (
+ ) : portalSurface === 'choose' || portalSurface === 'empty' ? (
  <div
  className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl text-center space-y-5 ${
  isDarkMode
@@ -1524,8 +1714,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <Store className="w-8 h-8" />
  </div>
  <div>
- <h2 className="font-heading font-black text-2xl">{t('portal.074')}</h2>
+ <h2 className="font-heading font-black text-2xl">
+ {portalSurface === 'empty' ? t('portal.175') : t('portal.074')}
+ </h2>
+ {portalSurface !== 'empty' && (
  <p className="text-xs font-bold opacity-70 mt-1">{t('portal.075')}</p>
+ )}
  {gateNote && (
  <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
  )}
@@ -1535,7 +1729,19 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  isDarkMode={isDarkMode}
  onChanged={() => void handleLifecycleRefresh()}
  />
- {myStores.length === 0 ? (
+ {portalSurface === 'empty' ? (
+ <>
+ <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
+ <button
+ type="button"
+ onClick={() => {
+ playClick();
+ window.location.hash = '#/templates';
+ }}
+ className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm transition-colors"
+ >{t('portal.173')}</button>
+ </>
+ ) : myStores.length === 0 ? (
  <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
  ) : (
  <div className="flex flex-col gap-2">
@@ -1561,9 +1767,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ))}
  </div>
  )}
- <div className="flex justify-center">
- {renderGateSignIn()}
- </div>
+ {/* Signed in already — no duplicate Google gate here; switching
+     accounts is the only identity action on this surface. */}
  <button
  type="button"
  onClick={handleSwitchAccount}
@@ -1770,21 +1975,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </button>
 
  {/* Dark Mode */}
- <button
- onClick={() => {
- playClick();
- onToggleDarkMode();
- }}
- className={`p-2 border-2 sketch-border-circle sketch-shadow-sm flex items-center justify-center transition-all hover:rotate-12 ${
- isDarkMode
- ? 'border-[#3A3A3A] bg-[#1C1C1C]'
- : 'border-[#0F0F0F] bg-white'
- }`}
- title={isDarkMode ? t('nav.012') : t('nav.013')}
- aria-label={t('nav.014')}
- >
- {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
- </button>
+ {renderThemeToggle()}
 
  {/* Logout */}
  <button

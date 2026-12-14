@@ -1651,7 +1651,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
   if (products.length === 0) return null;
 
   return (
-    <div className="nawah-root" dir="rtl">
+    <div className="@container nawah-root" dir="rtl">
       <style>{NAWAH_CSS}</style>
       {isDesktop ? renderDesktop() : renderMobile()}
       {renderPreview()}
@@ -1903,14 +1903,14 @@ const NAWAH_CSS = `
 .nawah-sheet-backdrop{position:fixed;inset:0;z-index:55;background:rgba(18,19,21,.45)}
 .nawah-sheet .nawah-cart{padding-top:8px}
 .nawah-sheet .nawah-cod-cta{position:sticky;bottom:12px}
-@media (max-width:900px){
+@container (max-width: 900px){
 .nawah-telemetry{display:none}
 .nawah-toolbar{flex-wrap:wrap;height:auto;padding-block:8px;gap:8px}
 .nawah-topbar{padding-inline:12px;gap:10px}
 .nawah-search-pill{display:none}
 .nawah-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:640px){
+@container (max-width: 640px){
 .nawah-panel{grid-template-columns:1fr;padding:16px 14px}
 .nawah-grid{grid-template-columns:1fr}
 .nawah-statusbar{flex-wrap:wrap}

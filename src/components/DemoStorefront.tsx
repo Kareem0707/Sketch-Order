@@ -60,6 +60,7 @@ import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
 import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
 import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
+import { storeLangAttrs, StoreLanguageProvider, StoreLanguageToggle, type StoreLanguage } from './storefront/storeLanguage';
 
 interface DemoStorefrontProps {
   template: StudioTemplateMeta;
@@ -101,6 +102,17 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
     } catch { return 'economy'; }
   });
   const previewCaps = capabilitiesFor(previewPlan);
+  // Storefront language demo: ar|en toggle (default ar; ?lang=en deep
+  // link). The storefront + drawers render in this language/direction
+  // regardless of the platform language, exactly like a bought store
+  // whose config.storeLanguage is set in the Studio.
+  const [storeLang, setStoreLang] = useState<StoreLanguage>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('lang');
+      if (q === 'en' || q === 'ar') return q;
+    } catch {}
+    return lang === 'en' ? 'en' : 'ar';
+  });
   useZeroDelayFirstRow([template.id, mode]);
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
@@ -156,6 +168,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           }
           end={
             <>
+              <StoreLanguageToggle dark value={storeLang} onChange={(next) => { playClick(); setStoreLang(next); }} />
               <TemplateLikeButton
                 slug={template.id}
                 isFavorite={isFavorite(template.id)}
@@ -214,6 +227,8 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           )}
         </div>
 
+        <StoreLanguageProvider lang={storeLang}>
+        <div {...storeLangAttrs(storeLang)} className="flex min-h-0 flex-1 flex-col">
         {mode === 'desktop' ? (
           /* M1: desktop mode is ALWAYS a desktop layout — native
              full-width on a wide screen, scaled 1280 miniature
@@ -222,7 +237,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           <DesktopPreviewFrame
             browserLabel={title}
             nativeChrome={false}
-            contentDir={lang === 'ar' ? 'rtl' : 'ltr'}
+            contentDir={storeLang === 'ar' ? 'rtl' : 'ltr'}
             dataAttrs={{ 'data-demo-desktop': '' }}
           >
             <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
@@ -236,8 +251,10 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           </PhonePreviewFrame>
         )}
 
+        </div>
         <QuickViewDrawer />
         <CartCheckoutSheet />
+        </StoreLanguageProvider>
         <DemoToast />
       </div>
     </StoreCartProvider>

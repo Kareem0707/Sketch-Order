@@ -8,7 +8,16 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#FAF9F6" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Native mobile lock (Module 4, Kareem's explicit spec): no pinch /
+         double-tap zoom, page fits the device width exactly, and
+         viewport-fit=cover lets env(safe-area-inset-*) pad the fixed
+         dock / cart bars around the notch + home indicator.
+         Accessibility tradeoff (zoom disabled) is intentional per spec. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sketch Order" />
     <title>سكتش أوردر • متجرك مرسوم بقلمك</title>
     <meta name="description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />
     <meta name="keywords" content="إنشاء متجر إلكتروني في مصر, بديل شوبيفاي, متجر بدون اشتراك شهري, فودافون كاش للتجار, إنستاباي للمتاجر, تصميم متجر كوتشيات, براند ملابس ستريت وير, سكتش أوردر" />

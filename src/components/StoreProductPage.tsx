@@ -31,6 +31,7 @@ import {
 import type { CustomProduct, SizeGuide } from '../types';
 import { playClick } from '../utils/soundEffects';
 import { Hotspots } from './storefront/Hotspots';
+import { Bdi, storeLangAttrs, useStoreLanguage } from './storefront/storeLanguage';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './storefront/ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './storefront/productVariants';
 import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../lib/merchantOs';
@@ -135,7 +136,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   onToggleCompare,
   showShare = false,
   onShare,
-  buyLabel = 'إتمام الطلب',
+  buyLabel: buyLabelProp,
   onAddToCart,
   onBuyNow,
   onOpenProduct,
@@ -151,6 +152,8 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   onAddOutfit,
   cod,
 }) => {
+  const { st, lang: storeLang } = useStoreLanguage();
+  const buyLabel = buyLabelProp ?? st('إتمام الطلب');
   const click = () => { if (onPlayClick) onPlayClick(); else playClick(); };
   const [qty, setQty] = useState(1);
   const [galleryIdx, setGalleryIdx] = useState(0);
@@ -199,7 +202,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
     ...products.filter((p) => p.id !== product.id && p.category === product.category),
     ...products.filter((p) => p.id !== product.id && p.category !== product.category),
   ].slice(0, 8);
-  const descText = product.description || 'منتج بجودة عالية وتصميم عملي يناسب استخدامك اليومي.';
+  const descText = product.description || st('منتج بجودة عالية وتصميم عملي يناسب استخدامك اليومي.');
 
   const addToCart = () => {
     if (soldOut) return;
@@ -261,7 +264,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   return (
     <div
       ref={detailsRef}
-      dir="rtl"
+      {...storeLangAttrs(storeLang)}
       data-product-page
       data-product-details=""
       data-mobile-view={isMobileView === undefined ? 'auto' : String(isMobileView)}
@@ -276,10 +279,10 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
             onClick={() => { click(); onBack(); }}
             className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-extrabold shadow-sm"
             style={{ backgroundColor: pageBg }}
-            aria-label="رجوع للمتجر"
+            aria-label={st('رجوع للمتجر')}
           >
             <ArrowRight className="h-4 w-4" />
-            رجوع للمتجر
+            {st('رجوع للمتجر')}
           </button>
           <span className="flex shrink-0 items-center gap-1.5">
             {showShare && (
@@ -288,7 +291,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 onClick={() => { click(); share(); }}
                 className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm"
                 style={{ backgroundColor: pageBg, color: copied ? accent : undefined }}
-                aria-label={copied ? 'تم نسخ الرابط' : 'مشاركة'}
+                aria-label={copied ? st('تم نسخ الرابط') : st('مشاركة')}
               >
                 {copied ? <Check className="h-[18px] w-[18px]" /> : <Share2 className="h-[18px] w-[18px]" />}
               </button>
@@ -299,7 +302,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 onClick={() => { click(); if (onToggleWishlist) onToggleWishlist(product.id); }}
                 className={`flex h-9 w-9 items-center justify-center rounded-full shadow-sm ${wishlistActive ? 'text-red-500' : ''}`}
                 style={{ backgroundColor: pageBg }}
-                aria-label={wishlistActive ? 'في المفضلة' : 'أضف للمفضلة'}
+                aria-label={wishlistActive ? st('في المفضلة') : st('أضف للمفضلة')}
               >
                 <Heart className={`h-[18px] w-[18px] ${wishlistActive ? 'fill-red-500' : ''}`} />
               </button>
@@ -310,7 +313,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               disabled={!prevProd}
               className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm disabled:opacity-30"
               style={{ backgroundColor: pageBg }}
-              aria-label="المنتج السابق"
+              aria-label={st('المنتج السابق')}
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -320,7 +323,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               disabled={!nextProd}
               className="flex h-9 w-9 items-center justify-center rounded-full shadow-sm disabled:opacity-30"
               style={{ backgroundColor: pageBg }}
-              aria-label="المنتج التالي"
+              aria-label={st('المنتج التالي')}
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -329,7 +332,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               onClick={() => { click(); onOpenCart(); }}
               className="relative flex h-9 w-9 items-center justify-center rounded-full shadow-sm"
               style={{ backgroundColor: pageBg }}
-              aria-label="السلة"
+              aria-label={st('السلة')}
             >
               <ShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
@@ -343,11 +346,11 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
 
         {/* Breadcrumb */}
         <nav className="flex items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] font-bold opacity-65">
-          <button type="button" onClick={() => { click(); onBack(); }} className="shrink-0 hover:opacity-100">الرئيسية</button>
+          <button type="button" onClick={() => { click(); onBack(); }} className="shrink-0 hover:opacity-100">{st('الرئيسية')}</button>
           <span className="shrink-0">‹</span>
           <button type="button" onClick={() => { click(); onBack(); }} className="shrink-0 hover:opacity-100">{product.category}</button>
           <span className="shrink-0">‹</span>
-          <span className="min-w-0 truncate opacity-90">{product.name}</span>
+          <span className="min-w-0 truncate opacity-90"><Bdi>{product.name}</Bdi></span>
         </nav>
 
         <div className={mainCls}>
@@ -373,7 +376,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               )}
               {discount > 0 && (
                 <span className="absolute top-3 start-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-black text-white" style={{ backgroundColor: accent }}>
-                  خصم {discount}%
+                  {st('خصم')} {discount}%
                 </span>
               )}
               {(product.promoBadge || product.stockStatus) && (
@@ -386,7 +389,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 type="button"
                 onClick={() => window.open(product.imageUrl, '_blank')}
                 className="absolute top-3 end-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow"
-                aria-label="تكبير الصورة"
+                aria-label={st('تكبير الصورة')}
               >
                 <Search className="h-4 w-4" />
               </button>
@@ -397,7 +400,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     disabled={galleryIdx <= 0}
                     onClick={() => { setGalleryIdx((i) => Math.max(0, i - 1)); setMediaView('front'); }}
                     className="absolute start-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
-                    aria-label="الصورة السابقة"
+                    aria-label={st('الصورة السابقة')}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -406,7 +409,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     disabled={galleryIdx >= galleryCount - 1}
                     onClick={() => { setGalleryIdx((i) => Math.min(galleryCount - 1, i + 1)); setMediaView('front'); }}
                     className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow disabled:opacity-35"
-                    aria-label="الصورة التالية"
+                    aria-label={st('الصورة التالية')}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -425,7 +428,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     onClick={() => { setGalleryIdx(i); setMediaView('front'); }}
                     className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all ${galleryIdx === i ? '' : 'opacity-70 hover:opacity-100'}`}
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
-                    aria-label={`صورة ${i + 1}`}
+                    aria-label={`${st('صورة')} ${i + 1}`}
                   >
                     <img src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   </button>
@@ -440,7 +443,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     onClick={() => setGalleryIdx(i)}
                     className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all ${galleryIdx === i ? '' : 'opacity-70 hover:opacity-100'}`}
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
-                    aria-label={`عرض ${i + 1}`}
+                    aria-label={`${st('عرض')} ${i + 1}`}
                   >
                     <img src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
                   </button>
@@ -460,7 +463,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                       className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'front' ? 'text-white' : ''}`}
                       style={mediaView === 'front' ? { backgroundColor: accent, color: onAccText } : undefined}
                     >
-                      الأمام
+                      {st('الأمام')}
                     </button>
                     <button
                       type="button"
@@ -468,7 +471,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                       className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'back' ? 'text-white' : ''}`}
                       style={mediaView === 'back' ? { backgroundColor: accent, color: onAccText } : undefined}
                     >
-                      الظهر
+                      {st('الظهر')}
                     </button>
                   </span>
                 )}
@@ -481,7 +484,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                         className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'model' ? 'text-white' : ''}`}
                         style={mediaView === 'model' ? { backgroundColor: accent, color: onAccText } : undefined}
                       >
-                        على الموديل
+                        {st('على الموديل')}
                       </button>
                     )}
                     {altPhotos?.garment && (
@@ -491,7 +494,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                         className={`px-3.5 py-1.5 text-xs font-black ${mediaView === 'garment' ? 'text-white' : ''}`}
                         style={mediaView === 'garment' ? { backgroundColor: accent, color: onAccText } : undefined}
                       >
-                        القطعة فقط
+                        {st('القطعة فقط')}
                       </button>
                     )}
                   </span>
@@ -503,7 +506,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
           {/* Info */}
           <div className={`${colCls} space-y-4`}>
             <div className="space-y-2">
-              <h1 className={`${titleCls} w-full`} dir="auto">{product.name}</h1>
+              <h1 className={`${titleCls} w-full`} dir="auto"><Bdi>{product.name}</Bdi></h1>
               <div className="flex items-center justify-between gap-3">
                 <p className="flex items-baseline gap-2 text-[20px] font-black tabular-nums">
                   <span style={discount > 0 ? { color: '#C0392B' } : undefined}>{product.price} {currency}</span>
@@ -519,7 +522,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 ) : null}
               </div>
               {boughtCount !== undefined && boughtCount > 0 && (
-                <p className="text-xs font-black" style={{ color: accent }}>اشترى {boughtCount} عميل هذا المنتج</p>
+                <p className="text-xs font-black" style={{ color: accent }}>{st('اشترى')} {boughtCount} {st('عميل هذا المنتج')}</p>
               )}
               {specChips && product.features && product.features.length > 0 && (
                 <div className="flex gap-1.5 flex-wrap pt-1">
@@ -551,14 +554,14 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-black ${compareActive ? 'bg-slate-950 text-white border-slate-950' : 'border-black/15'}`}
                 >
                   <Scale className="w-4 h-4" />
-                  قارن المنتج
+                  {st('قارن المنتج')}
                 </button>
               </div>
             )}
 
             {variants.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-bold">اللون: <span className="opacity-70">{color}</span></p>
+                <p className="text-xs font-bold">{st('اللون:')} <span className="opacity-70">{color}</span></p>
                 <div className="flex items-center gap-2 flex-wrap" data-product-swatches>
                   {variants.map((v) => (
                     <button
@@ -601,7 +604,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
             {product.sizes && product.sizes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold">المقاس:</p>
+                  <p className="text-xs font-bold">{st('المقاس:')}</p>
                   {sizeGuide && (
                     <button
                       type="button"
@@ -609,7 +612,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                       className="text-[11px] font-black underline underline-offset-2"
                       style={{ color: accent }}
                     >
-                      دليل المقاسات
+                      {st('دليل المقاسات')}
                     </button>
                   )}
                 </div>
@@ -630,13 +633,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
             )}
 
             {trackedStock !== null && trackedStock > 0 && trackedStock <= LOW_STOCK_THRESHOLD && (
-              <p data-stock-remaining className="text-[11px] font-black text-amber-600">متبقي {trackedStock} فقط — اطلب قبل ما يخلص</p>
+              <p data-stock-remaining className="text-[11px] font-black text-amber-600">{st('متبقي')} {trackedStock} {st('فقط — اطلب قبل ما يخلص')}</p>
             )}
             <div className="flex items-center gap-2.5 pt-1">
               <div className="flex h-[44px] w-[108px] shrink-0 items-center justify-between rounded-xl border border-slate-300 px-2" style={{ backgroundColor: pageBg }} data-qty-stepper>
-                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="تقليل الكمية">−</button>
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label={st('تقليل الكمية')}>−</button>
                 <span className="w-6 text-center text-sm font-black tabular-nums">{qty}</span>
-                <button type="button" onClick={() => setQty((q) => clampQtyToStock(product, Math.min(99, q + 1), size, color))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label="زيادة الكمية">+</button>
+                <button type="button" onClick={() => setQty((q) => clampQtyToStock(product, Math.min(99, q + 1), size, color))} className="flex h-8 w-8 items-center justify-center font-black text-lg leading-none" aria-label={st('زيادة الكمية')}>+</button>
               </div>
               <button
                 type="button"
@@ -646,7 +649,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 style={{ backgroundColor: pageBg }}
                 data-add-to-cart
               >
-                {effectiveSoldOut ? 'نفذت الكمية' : addedFlash ? 'تمت الإضافة ✓' : 'أضف إلى السلة'}
+                {effectiveSoldOut ? st('نفذت الكمية') : addedFlash ? st('تمت الإضافة ✓') : st('أضف إلى السلة')}
               </button>
             </div>
             <button
@@ -657,7 +660,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               style={{ backgroundColor: accent, color: onAccText }}
               data-buy-now
             >
-              {effectiveSoldOut ? 'نفذت الكمية' : <>{buyLabel} <ArrowLeft className="h-4 w-4" aria-hidden="true" /></>}
+              {effectiveSoldOut ? st('نفذت الكمية') : <>{buyLabel} <ArrowLeft className="h-4 w-4" aria-hidden="true" /></>}
             </button>
             </>
             )}
@@ -681,10 +684,10 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
         <div className="space-y-3 rounded-3xl p-4" style={{ backgroundColor: pageBg }}>
           <div className="-mx-1 flex gap-2 overflow-x-auto no-scrollbar px-1 py-1" data-detail-tabs>
             {([
-              ['desc', 'الوصف'],
-              ['shipping', 'الشحن'],
-              ['returns', 'الإرجاع'],
-              ['cod', 'الدفع عند الاستلام'],
+              ['desc', st('الوصف')],
+              ['shipping', st('الشحن')],
+              ['returns', st('الإرجاع')],
+              ['cod', st('الدفع عند الاستلام')],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -707,21 +710,21 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     onClick={() => setDescOpen((v) => !v)}
                     className="text-xs font-black underline underline-offset-2"
                   >
-                    {descOpen ? 'إخفاء التفاصيل' : 'تفاصيل أكثر'}
+                    {descOpen ? st('إخفاء التفاصيل') : st('تفاصيل أكثر')}
                   </button>
                 )}
                 {descOpen && (
-                  <ul className="list-disc pr-5">
-                    <li>الألوان المتاحة: {product.colors?.map((c) => c.name).join('، ')}</li>
+                  <ul className="list-disc ps-5">
+                    <li>{st('الألوان المتاحة:')} {product.colors?.map((c) => c.name).join(storeLang === 'en' ? ', ' : '، ')}</li>
                   </ul>
                 )}
               </>
             ) : detailTab === 'shipping' ? (
-              <p>نوصل طلبك لباب البيت خلال يومين إلى 5 أيام عمل{freeShippingThreshold !== undefined && freeShippingThreshold > 0 ? `، والشحن مجاني للطلبات فوق ${freeShippingThreshold} ${currency}` : ''}.</p>
+              <p>{st('نوصل طلبك لباب البيت خلال يومين إلى 5 أيام عمل')}{freeShippingThreshold !== undefined && freeShippingThreshold > 0 ? `${st('، والشحن مجاني للطلبات فوق')} ${freeShippingThreshold} ${currency}` : ''}.</p>
             ) : detailTab === 'returns' ? (
-              <p>تقدر تستبدل أو ترجع المنتج خلال 14 يوم من الاستلام بشرط يكون بحالته الأصلية وبدون استخدام.</p>
+              <p>{st('تقدر تستبدل أو ترجع المنتج خلال 14 يوم من الاستلام بشرط يكون بحالته الأصلية وبدون استخدام.')}</p>
             ) : (
-              <p>الدفع عند الاستلام متاح — ادفع كاش أو بالمحفظة لما تستلم طلبك.</p>
+              <p>{st('الدفع عند الاستلام متاح — ادفع كاش أو بالمحفظة لما تستلم طلبك.')}</p>
             )}
           </div>
         </div>
@@ -730,14 +733,14 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
         {sizeGuide && (
           <div id="product-page-size-guide" className="rounded-3xl p-4 space-y-3" style={{ backgroundColor: pageBg }}>
             <div className="flex items-center justify-between">
-              <h2 className="font-black text-base">دليل المقاسات</h2>
+              <h2 className="font-black text-base">{st('دليل المقاسات')}</h2>
               <button
                 type="button"
                 onClick={() => setShowGuide((v) => !v)}
                 className="text-[11px] font-black underline underline-offset-2"
                 style={{ color: accent }}
               >
-                {showGuide ? 'إخفاء الجدول' : 'عرض الجدول'}
+                {showGuide ? st('إخفاء الجدول') : st('عرض الجدول')}
               </button>
             </div>
             {/* (a) Size calculator: height + weight -> recommended size. */}
@@ -794,7 +797,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
         {/* Related products */}
         {related.length > 0 && (
           <div className="space-y-3">
-            <h2 className="font-black text-base">منتجات مشابهة</h2>
+            <h2 className="font-black text-base">{st('منتجات مشابهة')}</h2>
             <div className={`grid grid-cols-2 gap-2.5 ${desk ? 'grid-cols-4 gap-4' : mob ? '' : '@[48rem]:grid-cols-4 @[48rem]:gap-4'}`} data-related-grid>
               {related.map((p) => {
                 const d = p.originalPrice && p.originalPrice > p.price
@@ -806,11 +809,11 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                       <img src={p.imageUrl} alt={p.name} className="aspect-square w-full rounded-2xl bg-slate-100 object-cover" />
                       {d > 0 && (
                         <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-white text-[10px] font-black" style={{ backgroundColor: accent }}>
-                          خصم {d}%
+                          {st('خصم')} {d}%
                         </span>
                       )}
                     </span>
-                    <span className="block text-xs font-black mt-1.5 line-clamp-1" dir="auto">{p.name}</span>
+                    <span className="block text-xs font-black mt-1.5 line-clamp-1" dir="auto"><Bdi>{p.name}</Bdi></span>
                     <span className="block text-xs font-black opacity-70">
                       {p.price} {currency}
                       {p.originalPrice && p.originalPrice > p.price && (

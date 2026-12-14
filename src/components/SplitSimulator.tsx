@@ -12,27 +12,57 @@ export const SplitSimulator: React.FC = () => {
  const [sliderPos, setSliderPos] = useState<number>(50);
  const containerRef = useRef<HTMLDivElement>(null);
  const isDragging = useRef<boolean>(false);
+ // Mirrored as state so clip-path can transition on preset jumps but
+ // track the pointer 1:1 while dragging.
+ const [dragging, setDragging] = useState<boolean>(false);
  // Module 5 — pulsing orange halo on the handle until first grab.
  const [hasGrabbed, setHasGrabbed] = useState<boolean>(false);
 
- const handlePointerDown = () => {
+ // Both layers are ALWAYS full-width (clip-path reveals, never
+ // resizes), so text layout is identical at 0%, 50% and 100% — the
+ // old width:% pane reflowed/crushed its copy as it narrowed.
+ const posFromClientX = useCallback((clientX: number) => {
+ if (!containerRef.current) return null;
+ const rect = containerRef.current.getBoundingClientRect();
+ if (rect.width <= 0) return null;
+ return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+ }, []);
+
+ const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+ const pos = posFromClientX(e.clientX);
+ if (pos !== null) setSliderPos(pos);
  isDragging.current = true;
+ setDragging(true);
  setHasGrabbed(true);
  playPencilScratch();
+ try { containerRef.current?.setPointerCapture(e.pointerId); } catch { /* nicety only */ }
  };
 
  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
- if (!isDragging.current || !containerRef.current) return;
- const rect = containerRef.current.getBoundingClientRect();
- const clientX = e.clientX;
- const offset = clientX - rect.left;
- const percentage = Math.max(5, Math.min(95, (offset / rect.width) * 100));
- setSliderPos(percentage);
- }, []);
+ if (!isDragging.current) return;
+ const pos = posFromClientX(e.clientX);
+ if (pos !== null) setSliderPos(pos);
+ }, [posFromClientX]);
 
  const handlePointerUp = () => {
  isDragging.current = false;
+ setDragging(false);
  };
+
+ const handleHandleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+ const step = e.shiftKey ? 10 : 2;
+ // Physical keys: ArrowLeft always moves the split left.
+ if (e.key === 'ArrowLeft') { e.preventDefault(); setHasGrabbed(true); setSliderPos((p) => Math.max(0, p - step)); }
+ else if (e.key === 'ArrowRight') { e.preventDefault(); setHasGrabbed(true); setSliderPos((p) => Math.min(100, p + step)); }
+ else if (e.key === 'Home') { e.preventDefault(); setSliderPos(0); }
+ else if (e.key === 'End') { e.preventDefault(); setSliderPos(100); }
+ };
+
+ const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const clipTransition = dragging || reducedMotion ? undefined : 'clip-path 450ms cubic-bezier(0.22, 1, 0.36, 1)';
+ // Handle/badge stay fully inside the frame at the 0/100 extremes
+ // while the curtain line itself sits on the true split.
+ const handleLeft = `clamp(30px, ${sliderPos}%, calc(100% - 30px))`;
 
  const setPreset = (val: number) => {
  playClick();
@@ -41,7 +71,7 @@ export const SplitSimulator: React.FC = () => {
  };
 
  return (
- <section id="split-simulator" className="scroll-mt-24 py-16 paper-ruled relative overflow-hidden select-none dark:bg-[#111111] transition-colors">
+ <section id="split-simulator" className="scroll-mt-28 py-16 paper-ruled relative overflow-hidden select-none dark:bg-[#111111] transition-colors">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
  
  {/* Header & Explanation */}
@@ -78,13 +108,21 @@ export const SplitSimulator: React.FC = () => {
  {/* The Split Canvas Frame */}
  <div
  ref={containerRef}
+ data-split-simulator
+ data-split-pos={Math.round(sliderPos)}
+ onPointerDown={handlePointerDown}
  onPointerMove={handlePointerMove}
  onPointerUp={handlePointerUp}
- onPointerLeave={handlePointerUp}
- className="relative max-w-5xl mx-auto h-[660px] sm:h-[540px] border-3 md:border-4 border-[#0F0F0F] dark:border-[#3A3A3A] sketch-border-1 bg-white dark:bg-[#111111] sketch-shadow-xl overflow-hidden cursor-ew-resize"
+ onPointerCancel={handlePointerUp}
+ className="relative max-w-5xl mx-auto h-[660px] sm:h-[540px] border-3 md:border-4 border-[#0F0F0F] dark:border-[#3A3A3A] sketch-border-1 bg-white dark:bg-[#111111] sketch-shadow-xl overflow-hidden cursor-ew-resize touch-pan-y"
  >
- {/* LAYER 1: RIGHT SIDE (BEFORE - الطريقة التقليدية) */}
- <div className="absolute inset-0 p-3.5 sm:p-8 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-200 flex flex-col justify-between overflow-hidden">
+ {/* LAYER 1: BEFORE (الطريقة التقليدية) — full-width layer,
+     revealed right of the split by clip-path only. */}
+ <div
+ data-split-layer="before"
+ className="absolute inset-0 p-3.5 sm:p-8 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-200 flex flex-col justify-between overflow-hidden"
+ style={{ clipPath: `inset(0 0 0 ${sliderPos}%)`, transition: clipTransition, willChange: 'clip-path' }}
+ >
  {/* Header Badge */}
  <div className="flex flex-wrap items-center justify-between border-b-2 border-dashed border-[#0F0F0F] dark:border-[#333333] pb-2 sm:pb-3 gap-1">
  <div className="flex items-center gap-1.5 sm:gap-2">
@@ -132,10 +170,12 @@ export const SplitSimulator: React.FC = () => {
  </div>
  </div>
 
- {/* LAYER 2: LEFT SIDE (AFTER - مع سكتش أوردر) */}
+ {/* LAYER 2: AFTER (مع سكتش أوردر) — full-width layer, revealed
+     left of the split by clip-path only. No width, no reflow. */}
  <div
- className="absolute inset-y-0 left-0 bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white p-3.5 sm:p-8 flex flex-col justify-between overflow-hidden border-r-3 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60"
- style={{ width: `${sliderPos}%` }}
+ data-split-layer="after"
+ className="absolute inset-0 bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white p-3.5 sm:p-8 flex flex-col justify-between overflow-hidden"
+ style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)`, transition: clipTransition, willChange: 'clip-path' }}
  >
  {/* Header Badge */}
  <div className="flex flex-wrap items-center justify-between border-b-2 border-[#0F0F0F] dark:border-[#333333] pb-2 sm:pb-3 gap-1">
@@ -185,16 +225,51 @@ export const SplitSimulator: React.FC = () => {
  </div>
  </div>
 
- {/* DRAGGABLE SLIDER DIVIDER WITH PENCIL / ERASER HANDLE */}
+ {/* FROSTED SPLIT CURTAIN — a vertical band centred on the split
+     whose backdrop blur ramps in/out under a horizontal gradient
+     mask (iOS progressive blur), so both layers soften into the
+     seam instead of meeting on a hard edge. Purely visual: the
+     canvas owns the drag. */}
  <div
- className="absolute inset-y-0 z-30 flex items-center justify-center pointer-events-auto"
- style={{ left: `${sliderPos}%`, transform: 'translateX(-50%)' }}
- onPointerDown={handlePointerDown}
- >
- <div className="w-[3px] sm:w-[4px] h-full bg-[#0F0F0F] dark:bg-[#D9722B] shadow-sm"></div>
+ aria-hidden="true"
+ data-split-curtain
+ className="pointer-events-none absolute inset-y-0 z-20 w-14 sm:w-20"
+ style={{
+ left: `${sliderPos}%`,
+ transform: 'translateX(-50%)',
+ transition: dragging || reducedMotion ? undefined : 'left 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+ backdropFilter: 'blur(7px) saturate(1.5)',
+ WebkitBackdropFilter: 'blur(7px) saturate(1.5)',
+ maskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 62%, transparent 100%)',
+ WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 62%, transparent 100%)',
+ background: 'linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.20) 50%, rgba(255,255,255,0))',
+ }}
+ />
+ {/* Seam line on the true split position. */}
+ <div
+ aria-hidden="true"
+ className="pointer-events-none absolute inset-y-0 z-20 w-[3px] sm:w-[4px] bg-[#0F0F0F] dark:bg-[#D9722B] shadow-sm"
+ style={{
+ left: `${sliderPos}%`,
+ transform: 'translateX(-50%)',
+ transition: dragging || reducedMotion ? undefined : 'left 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+ }}
+ />
 
- {/* Central Pencil/Eraser Handle with gentle pulse */}
- <div data-split-handle className="absolute top-1/2 -translate-y-1/2 w-12 h-12 sm:w-14 sm:h-14 border-2 sm:border-3 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-zinc-400 rounded-full flex flex-col items-center justify-center sketch-shadow-lg cursor-ew-resize hover:scale-110 active:scale-95 transition-transform shadow-xl">
+ {/* Glass handle — clamped inside the frame at 0/100 so it is
+     never half-clipped; keyboard-operable slider. */}
+ <div
+ data-split-handle
+ role="slider"
+ tabIndex={0}
+ aria-label={t('simulator.039')}
+ aria-valuemin={0}
+ aria-valuemax={100}
+ aria-valuenow={Math.round(sliderPos)}
+ onKeyDown={handleHandleKeyDown}
+ className="absolute top-1/2 z-30 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize flex-col items-center justify-center rounded-full border-2 border-[#0F0F0F] bg-white/70 text-[#0F0F0F] shadow-xl backdrop-blur-md sketch-shadow-lg transition-transform hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9722B] dark:border-[#D9722B]/60 dark:bg-[#1C1C1C]/70 dark:text-zinc-300 sm:h-14 sm:w-14 sm:border-3"
+ style={{ left: handleLeft, transitionProperty: dragging || reducedMotion ? 'transform' : 'transform, left', transitionDuration: dragging || reducedMotion ? undefined : '450ms', transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+ >
  {!hasGrabbed && (
  <span data-split-halo aria-hidden="true" className="drafting-halo pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#F97316]"></span>
  )}
@@ -202,8 +277,10 @@ export const SplitSimulator: React.FC = () => {
  <span className="text-[8px] font-mono font-black uppercase text-[#D9722B] dark:text-[#E88B4D] hidden sm:inline">{t('simulator.038')}</span>
  </div>
 
- <div className="absolute top-3 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 text-[10px] sm:text-xs font-mono font-black px-3 py-1 sketch-border-pill -rotate-2 whitespace-nowrap shadow-md">{t('simulator.039')}</div>
- </div>
+ <div
+ className="pointer-events-none absolute top-3 z-30 -translate-x-1/2 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:text-slate-950 text-[10px] sm:text-xs font-mono font-black px-3 py-1 sketch-border-pill -rotate-2 whitespace-nowrap shadow-md"
+ style={{ left: `clamp(52px, ${sliderPos}%, calc(100% - 52px))`, transition: dragging || reducedMotion ? undefined : 'left 450ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+ >{t('simulator.039')}</div>
  </div>
 
  </div>
