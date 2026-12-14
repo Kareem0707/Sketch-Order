@@ -39,7 +39,7 @@ import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../type
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { formatNum, formatTimeArLatin, toLatinDigits } from '../utils/format-numbers';
-import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT } from './ClientGoogleSignIn';
+import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
   getStoredGoogleProfile,
@@ -155,6 +155,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [sbAuthReady, setSbAuthReady] = useState(() => !isSupabaseConfigured);
  const [sbAuthBusy, setSbAuthBusy] = useState(false);
  const [sbAuthError, setSbAuthError] = useState<string | null>(null);
+ // «تسجيل الخروج وتبديل الحساب» loading (Google chooser redirect).
+ const [switchingAccount, setSwitchingAccount] = useState(false);
  // An authenticated orders read that fails must NOT look like "no
  // orders" — the error is surfaced in the Orders tab instead.
  const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -699,6 +701,27 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setGateNote(t('portal.011'));
  };
 
+ // «تسجيل الخروج وتبديل الحساب»: wipe + full-page redirect to
+ // Google's real account chooser (prompt=select_account), returning
+ // to this portal route. On failure/fallback the portal lands on
+ // the sign-in gate with the reason — never silently re-selecting
+ // the same account through the plain OAuth button.
+ const handleSwitchAccount = () => {
+ if (switchingAccount) return;
+ playClick();
+ setSwitchingAccount(true);
+ const returnHash = activeSubdomain ? `#/portal/${activeSubdomain}` : '#/portal';
+ void switchGoogleAccount({ returnHash }).then((result) => {
+ if (result.ok) return; // navigating to Google's chooser
+ setSwitchingAccount(false);
+ setGoogleProfile(null);
+ setSbSession(null);
+ resetPortalRef.current({ reloadStores: false });
+ setGate('signin');
+ setGateNote(result.messageAr ?? t('portal.011'));
+ });
+ };
+
  // Sign in with Google THROUGH Supabase Auth (strict merchant auth):
  // the merchant comes back with a real Supabase session whose JWT
  // carries their email, and RLS checks that email owns the store.
@@ -741,6 +764,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // GIS button only in local mode (Supabase not configured — no
  // Supabase session can exist there).
  const renderGateSignIn = () => {
+ // Account switch in flight: the wipe flips the gate to sign-in
+ // before the chooser redirect lands — keep the loading state
+ // visible here instead of flashing the plain sign-in button.
+ if (switchingAccount) {
+ return (
+ <div className="flex items-center gap-2 text-xs font-black" aria-busy="true">
+ <RefreshCw className="w-4 h-4 animate-spin text-[#D9722B]" />
+ {t('auth.005')}
+ </div>
+ );
+ }
  if (!isSupabaseConfigured) {
  return <ClientGoogleSignIn onAuthChange={(p) => setGoogleProfile(p)} />;
  }
@@ -1532,9 +1566,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  <button
  type="button"
- onClick={handleLogout}
- className="w-full py-2.5 rounded-2xl border-2 border-inherit/30 font-black text-xs opacity-70 hover:opacity-100"
- >{t('portal.077')}</button>
+ onClick={handleSwitchAccount}
+ disabled={switchingAccount}
+ aria-busy={switchingAccount}
+ className="w-full py-2.5 rounded-2xl border-2 border-inherit/30 font-black text-xs opacity-70 hover:opacity-100 disabled:opacity-70 disabled:cursor-wait flex items-center justify-center gap-2"
+ >
+ {switchingAccount && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+ {switchingAccount ? t('auth.005') : t('portal.077')}
+ </button>
  </div>
  ) : (
  <div

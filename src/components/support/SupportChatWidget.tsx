@@ -2,8 +2,9 @@
 //
 // Launcher: desktop liquid-glass capsule (mascot + emerald online
 // dot + «الدعم» + unread badge) fixed at the inline-end corner
-// beside the dock; mobile mascot orb at bottom-[82px] end-3.5,
-// clear of the thumb dock. Panel is 360x510 (clamped to the
+// beside the dock; mobile mascot orb at bottom-[86px] end-3
+// (Module 2: smaller 52px orb, raised so it clears the template
+// cards' action buttons as well as the thumb dock). Panel is 360x510 (clamped to the
 // viewport on phones): greeting, quick chips, identity capture
 // (guest form, or Google auto when signed in), bubbles with the
 // mascot avatar on admin replies, attachment thumbnails/lightbox
@@ -309,10 +310,11 @@ export const SupportChatWidget: React.FC = () => {
             type="button"
             onClick={openPanel}
             aria-label="فتح محادثة الدعم"
-            className="lg:hidden fixed bottom-[82px] end-3.5 z-[70] w-16 h-16 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
+            data-support-orb
+            className="lg:hidden fixed bottom-[86px] end-3 z-[70] w-[52px] h-[52px] rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
           >
             <span className="relative">
-              <MascotAvatar size={56} />
+              <MascotAvatar size={44} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
             {unread > 0 ? (
@@ -328,7 +330,7 @@ export const SupportChatWidget: React.FC = () => {
       {open ? (
         <section
           aria-label="محادثة الدعم"
-          className="fixed z-[80] bottom-[148px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-164px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
+          className="fixed z-[80] bottom-[146px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-162px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
         >
           {/* Header */}
           <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] text-white px-3.5 py-3">

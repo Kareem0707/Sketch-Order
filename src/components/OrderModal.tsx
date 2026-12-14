@@ -36,7 +36,7 @@ import {
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import {
   CLIENT_GOOGLE_CHANGE_EVENT,
-  signOutClientGoogleAccount,
+  switchGoogleAccount,
 } from './ClientGoogleSignIn';
 import { hydrateUserState, rememberGoogleCredential } from '../lib/userSync';
 import { generateOrderId } from '../lib/orderIds';
@@ -299,6 +299,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [googleNameInput, setGoogleNameInput] = useState<string>(storedGoogle?.name || '');
  const [googleClientIdInput, setGoogleClientIdInput] = useState<string>(getActiveGoogleClientId());
  const [googleConfigSaved, setGoogleConfigSaved] = useState<boolean>(false);
+ // «تبديل الحساب» loading/error (full-page Google chooser redirect).
+ const [switchingGoogleAccount, setSwitchingGoogleAccount] = useState<boolean>(false);
+ const [switchGoogleError, setSwitchGoogleError] = useState<string | null>(null);
 
  const handleGoogleSignInConfirm = (
    email: string,
@@ -384,17 +387,27 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    return () => clearTimeout(timer);
  }, [isGoogleModalOpen, currentStep, googleConfigSaved, lang]);
 
- const handleGoogleSignOut = () => {
+ // «تبديل الحساب»: wipe + full-page redirect to Google's real
+ // account chooser (prompt=select_account). The form's verified
+ // identity clears immediately; the return hash restores the page
+ // route after the new account is chosen (reopen the order then —
+ // the new profile prefills it).
+ const handleGoogleSwitchAccount = () => {
+   if (switchingGoogleAccount) return;
    playClick();
-   // FIX1: full sign-out (Supabase session + user-scoped memory and
-   // localStorage wipe), not just the profile key.
-   signOutClientGoogleAccount();
-   setFormData((prev) => ({
-     ...prev,
-     customerEmail: '',
-     isGoogleVerified: false,
-     googleProfile: undefined,
-   }));
+   setSwitchingGoogleAccount(true);
+   setSwitchGoogleError(null);
+   void switchGoogleAccount().then((result) => {
+     if (result.ok) return; // navigating to Google's chooser
+     setSwitchingGoogleAccount(false);
+     setFormData((prev) => ({
+       ...prev,
+       customerEmail: '',
+       isGoogleVerified: false,
+       googleProfile: undefined,
+     }));
+     setSwitchGoogleError(result.messageAr ?? null);
+   });
  };
 
  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
@@ -1308,9 +1321,14 @@ ${t('order.155')}`;
        </div>
        <button
          type="button"
-         onClick={handleGoogleSignOut}
-         className="text-[11px] font-bold text-red-500 hover:underline px-2.5 py-1 rounded-lg border border-red-500/20 hover:bg-red-500/10 transition-colors"
-       >{t('order.081')}</button>
+         onClick={handleGoogleSwitchAccount}
+         disabled={switchingGoogleAccount}
+         aria-busy={switchingGoogleAccount}
+         className="text-[11px] font-bold text-red-500 hover:underline px-2.5 py-1 rounded-lg border border-red-500/20 hover:bg-red-500/10 transition-colors disabled:opacity-70 disabled:cursor-wait flex items-center gap-1.5 shrink-0"
+       >
+         {switchingGoogleAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+         {switchingGoogleAccount ? t('auth.005') : t('order.081')}
+       </button>
      </div>
    ) : (
      <div className="space-y-1.5">
@@ -1327,6 +1345,9 @@ ${t('order.155')}`;
        </button>
        <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold text-center">{t('order.083')}</p>
      </div>
+   )}
+   {switchGoogleError && (
+     <p className="text-[11px] font-bold text-red-500 leading-relaxed">{switchGoogleError}</p>
    )}
  </div>
 

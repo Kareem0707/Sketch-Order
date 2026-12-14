@@ -2111,25 +2111,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </section>
  )}
 
- {/* Underline pages nav for header variants without their own nav
-     row (minimal / transparent / logo-only without a bottom nav).
-     The standard header carries its pill nav; hamburger uses its
-     dropdown; logo-only + bottom-nav uses the bottom tabs.
-     Mobile-only (lg:hidden): on desktop the Phase 5 navbar row in
-     the header carries the nav links. */}
- {(isHeaderMinimal || isHeaderTransparent || (isHeaderLogoOnly && axes.cart !== 'bottom-nav')) && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 flex items-center justify-center gap-6 lg:hidden" style={{ order: 15 }}>
- {STORE_PAGES.map(([page, label]) => (
- <button
- key={page}
- onClick={() => { playClick(); setActivePage(page); }}
- className={`text-sm font-black underline underline-offset-4 ${activePage === page ? 'text-[var(--acc,#D9722B)]' : 'opacity-90 hover:opacity-100'}`}
- >
- {label}
- </button>
- ))}
- </div>
- )}
+ {/* Module 3 purge: the under-hero pages row
+     (الرئيسية/العروض/المنتجات/عن المتجر) is REMOVED for every
+     template — it duplicated the header menu drawer + bottom bar
+     navigation. Pages stay reachable from the header menu (and the
+     bottom bar where the cart axis has one). */}
 
  {axes.categories === 'tabs' && (activePage === 'home' || activePage === 'products') && isSectionOn(storeConfig, 'categoriesBar') && (
  <div

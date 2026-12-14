@@ -30,9 +30,13 @@
 // local state is already saved; cloud failure never breaks the UI).
 import { supabase } from './supabase';
 import {
+  clearAdminSessionStorage,
   decodeGoogleCredentialJwt,
+  disableGoogleAutoSelect,
   getStoredGoogleProfile,
+  revokeGoogleGrant,
   storeGoogleProfile,
+  supabaseUserToGoogleProfile,
 } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
 import {
@@ -357,6 +361,228 @@ export function wipeForAccountSwitch(nextEmail: string): void {
   wipeUserScopedStorage(true);
   if (keepCredential) rememberGoogleCredential(keepCredential);
   dispatchWipeEvents();
+}
+
+// ---------------------------------------------------------------------------
+// Account switch («تبديل الحساب») — real Google account chooser
+// ---------------------------------------------------------------------------
+//
+// Architecture choice (2026-12-14): the navbar/order identity is a
+// GIS ID token (VITE_GOOGLE_CLIENT_ID, JS origins only — no
+// redirect_uri is registered for it), so a hand-built
+// accounts.google.com/o/oauth2/v2/auth?id_token redirect would die
+// with redirect_uri_mismatch. The merchant portal already signs in
+// through Supabase Auth's Google provider (callback configured and
+// live), /api/user/sync accepts the Supabase Bearer session, and
+// portal RLS needs that session — so the switch is a full-page
+// Supabase signInWithOAuth with queryParams prompt=select_account,
+// which Supabase forwards to Google: the account chooser ALWAYS
+// shows, even with a single Google session in the browser. The
+// old behavior (sign out + GIS revoke, then hope the button popup
+// offers another account) silently re-selected the same account.
+//
+// Sequence: save post_auth_return_hash → wipe user-scoped caches /
+// identity / credential (clearUserCache) + admin token →
+// disableAutoSelect → supabase signOut({scope:'local'}) → redirect.
+// Cancelling the chooser therefore lands signed-out (the wipe is
+// deliberate: the next account must never inherit this one's
+// stores/orders/favorites/drafts or the admin device session).
+
+export const POST_AUTH_RETURN_HASH_KEY = 'post_auth_return_hash';
+const POST_AUTH_RETURN_TTL_MS = 30 * 60 * 1000;
+let switchInFlight = false;
+
+/** A hash route safe to restore after OAuth (never a token/error hash). */
+function sanitizeReturnHash(raw: string | undefined): string {
+  const hash = (raw ?? '').trim();
+  if (
+    !hash.startsWith('#') ||
+    hash.length > 200 ||
+    /[\s<>"']/.test(hash) ||
+    hash.includes('access_token') ||
+    hash.includes('error=') ||
+    hash.includes('error_description') ||
+    hash.includes('type=recovery')
+  ) {
+    return '#/';
+  }
+  return hash === '#' ? '#/' : hash;
+}
+
+function savePostAuthReturnHash(hash: string): void {
+  try {
+    sessionStorage.setItem(
+      POST_AUTH_RETURN_HASH_KEY,
+      JSON.stringify({ hash, at: Date.now() }),
+    );
+  } catch {
+    // Session storage unavailable: the switch still works, the
+    // user just lands on home after choosing the account.
+  }
+}
+
+/** Read + remove the saved return hash; '' when absent/stale. */
+function consumePostAuthReturnHash(): string {
+  try {
+    const raw = sessionStorage.getItem(POST_AUTH_RETURN_HASH_KEY);
+    sessionStorage.removeItem(POST_AUTH_RETURN_HASH_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as { hash?: unknown; at?: unknown };
+    if (typeof parsed?.hash !== 'string') return '';
+    if (typeof parsed.at === 'number' && Date.now() - parsed.at > POST_AUTH_RETURN_TTL_MS) {
+      return '';
+    }
+    return sanitizeReturnHash(parsed.hash);
+  } catch {
+    return '';
+  }
+}
+
+export interface SwitchGoogleAccountResult {
+  /** True when the browser is navigating to Google's chooser. */
+  ok: boolean;
+  /** Supabase unconfigured: signed out + grant revoked; the GIS
+   *  button (whose popup is Google's chooser) is the way back in. */
+  fallback?: boolean;
+  messageAr?: string;
+}
+
+/**
+ * «تبديل الحساب»: wipe this account everywhere, then full-page
+ * redirect to Google's account chooser (prompt=select_account).
+ * `returnHash` defaults to the current hash route; the callback
+ * (handlePostAuthReturn, wired in initUserSync) mirrors the new
+ * session into sketch_customer_google_account, hydrates
+ * /api/user/sync and restores the hash. Callers show the loading
+ * state («جاري فتح حسابات Google...») until this resolves — on
+ * success the page unloads, so it effectively never does.
+ */
+export async function switchGoogleAccount(opts?: {
+  returnHash?: string;
+}): Promise<SwitchGoogleAccountResult> {
+  if (switchInFlight) return { ok: true };
+  switchInFlight = true;
+  const previousEmail = getStoredGoogleProfile()?.email ?? '';
+  savePostAuthReturnHash(
+    sanitizeReturnHash(opts?.returnHash ?? window.location.hash),
+  );
+  clearUserCache();
+  clearAdminSessionStorage();
+  disableGoogleAutoSelect();
+  dispatch('sketch-client-google-change');
+
+  if (!supabase) {
+    revokeGoogleGrant(previousEmail);
+    switchInFlight = false;
+    consumePostAuthReturnHash();
+    return {
+      ok: false,
+      fallback: true,
+      messageAr: 'تم تسجيل الخروج — اختر الحساب الآخر من زر تسجيل الدخول بجوجل.',
+    };
+  }
+
+  try {
+    // Local scope: drop this device's Supabase session without
+    // revoking the account's sessions on other devices. Awaited
+    // (bounded) so the token is gone before the redirect unloads
+    // the page and the chooser cannot bounce back into it.
+    await Promise.race([
+      supabase.auth.signOut({ scope: 'local' }).catch(() => undefined),
+      new Promise((resolve) => window.setTimeout(resolve, 3000)),
+    ]);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // Bare origin+path: always an allowed redirect (the hash
+        // route travels in post_auth_return_hash instead, because
+        // Supabase overwrites the hash with #access_token=…).
+        redirectTo: `${window.location.origin}${window.location.pathname || '/'}`,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error) throw error;
+    return { ok: true };
+  } catch (err) {
+    switchInFlight = false;
+    consumePostAuthReturnHash();
+    const detail = err instanceof Error ? err.message : '';
+    return {
+      ok: false,
+      messageAr: `تعذّر فتح حسابات Google${detail ? ` (${detail})` : ''} — سجّل دخولك من زر جوجل.`,
+    };
+  }
+}
+
+/**
+ * OAuth callback for the account switch (runs once from
+ * initUserSync). Triggered by a fresh post_auth_return_hash, not
+ * by the URL hash: supabase-js (detectSessionInUrl) parses
+ * #access_token=… itself and clears the hash, and an
+ * #error=access_denied hash (chooser cancelled) is left behind —
+ * both must end back on the saved route. On a session, mirror it
+ * into sketch_customer_google_account (navbar/order identity),
+ * hydrate /api/user/sync with the Bearer session, then restore
+ * the return hash + fire hashchange so App routing follows.
+ * A different real route already in the URL (back-button return
+ * from the chooser) is never hijacked.
+ */
+async function handlePostAuthReturn(): Promise<void> {
+  const returnHash = consumePostAuthReturnHash();
+  if (!returnHash) return;
+  if ((window.location.hash || '').includes('type=recovery')) return;
+  let session: Awaited<
+    ReturnType<NonNullable<typeof supabase>['auth']['getSession']>
+  >['data']['session'] = null;
+  try {
+    const { data } = (await supabase?.auth.getSession()) ?? {
+      data: { session: null },
+    };
+    session = data.session;
+  } catch {
+    session = null;
+  }
+  if (session?.user?.email) {
+    const profile = supabaseUserToGoogleProfile(session.user);
+    if (knownEmail && knownEmail !== profile.email) {
+      wipeForAccountSwitch(profile.email);
+    }
+    knownEmail = profile.email;
+    storeGoogleProfile(profile);
+    try {
+      localStorage.setItem('sketch_client_email', profile.email);
+    } catch {
+      // Ignore.
+    }
+    dispatch('sketch-client-google-change', profile);
+    void hydrateUserState(true);
+  } else {
+    // Chooser cancelled / OAuth error: already wiped + signed
+    // out; just refresh the signed-out UI on the restored route.
+    dispatch('sketch-client-google-change');
+  }
+  const currentHash = window.location.hash || '';
+  const isAuthHash =
+    currentHash.includes('access_token') ||
+    currentHash.includes('error=') ||
+    currentHash.includes('error_description');
+  if (
+    currentHash === '' ||
+    currentHash === '#' ||
+    isAuthHash ||
+    currentHash === returnHash
+  ) {
+    try {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search + returnHash,
+      );
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch {
+      // Routing stays on home; identity + sync already applied.
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -813,6 +1039,10 @@ let syncInitialized = false;
 export function initUserSync(): void {
   if (syncInitialized || typeof window === 'undefined') return;
   syncInitialized = true;
+  // Account-switch OAuth callback: mirror the new session, hydrate
+  // /api/user/sync, restore post_auth_return_hash (no-op without a
+  // fresh saved return hash — portal sign-in/recovery untouched).
+  void handlePostAuthReturn();
   const onIdentitySignal = () => {
     const profileEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
     if (!profileEmail) {

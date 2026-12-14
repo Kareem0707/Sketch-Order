@@ -3,8 +3,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // HorizontalCategoryScroller (Module 4, 2026-12-12) — wraps the
 // templates-gallery category pills in a horizontally scrollable row
-// with auto-visible frosted arrows, edge gradient fades, vertical
-// wheel -> horizontal translation, and click-drag scrolling.
+// with frosted arrows, vertical wheel -> horizontal translation, and
+// click-drag scrolling. Module 2 (2026-12-14): the arrows live in
+// reserved slots OUTSIDE the scroll area (always laid out, faded +
+// disabled at their edge) so an arrow can never overlap a pill —
+// e.g. الأثاث والديكور at the end of the row — and the edge gradient
+// fades that also sat over pills are gone.
 //
 // RTL scrollLeft: browsers disagree on the sign convention (Chrome/
 // Firefox use negative values in RTL, Safari historically positive).
@@ -201,80 +205,68 @@ export const HorizontalCategoryScroller: React.FC<HorizontalCategoryScrollerProp
   };
 
   // In RTL the inline start is the right edge: the "back to start"
-  // arrow sits on the right pointing right (›), the "more" arrow on
-  // the left pointing left (‹). In LTR they mirror. Using logical
-  // positioning (start-*/end-*) + dir-aware icons keeps both right.
+  // arrow sits in the right-hand slot pointing right (›), the "more"
+  // arrow in the left-hand slot pointing left (‹). Flex order +
+  // dir-aware icons keep both right in LTR too.
   const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   const StartIcon = rtl ? ChevronRight : ChevronLeft;
   const EndIcon = rtl ? ChevronLeft : ChevronRight;
 
-  const arrowClass = `absolute top-1/2 z-10 flex h-[34px] w-[34px] -translate-y-1/2 items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 active:scale-95 ${
+  const arrowClass = `flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 active:scale-95 ${
     isDarkMode
       ? 'border-[#333333] bg-[#1C1C1C]/85 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] hover:bg-[#262626]'
       : 'border-[#E6E3DC] bg-white/85 text-[#141517] shadow-[0_4px_14px_rgba(20,21,23,0.14)] hover:bg-white'
   }`;
-  const fadeBase = 'pointer-events-none absolute inset-y-0 z-[5] w-10 transition-opacity duration-200';
-  // Inline style, not a gradient utility: the fade direction is
-  // logical (from the inline edge toward the centre) and must flip
-  // with dir. Start edge is right in RTL, left in LTR.
-  const fadeRgb = isDarkMode ? '17,17,17' : '250,249,246';
-  const startFade = {
-    background: `linear-gradient(to ${rtl ? 'left' : 'right'}, rgba(${fadeRgb},0.95), rgba(${fadeRgb},0))`,
-  };
-  const endFade = {
-    background: `linear-gradient(to ${rtl ? 'right' : 'left'}, rgba(${fadeRgb},0.95), rgba(${fadeRgb},0))`,
-  };
+  // Reserved outside slots: fixed width whether the arrow is usable
+  // or not, so the pills never shift and never slide under an arrow.
+  const slotClass = 'flex w-[38px] shrink-0 items-center justify-center';
 
   return (
-    <div className={`relative flex items-center ${className}`}>
+    <div className={`flex items-center ${className}`} data-category-scroller-row>
+      {/* Start arrow — outside the scroll area, in its own slot. */}
+      <div className={slotClass}>
+        <button
+          type="button"
+          data-scroller-arrow="start"
+          onClick={() => scrollByStep(false)}
+          disabled={!canScrollStart}
+          aria-label={prevLabel}
+          title={prevLabel}
+          className={`${arrowClass} ${canScrollStart ? 'opacity-100' : 'pointer-events-none opacity-25'}`}
+        >
+          <StartIcon className="h-4 w-4" strokeWidth={2.25} />
+        </button>
+      </div>
+
       <div
         ref={scrollerRef}
+        data-category-scroller
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onClickCapture={onClickCapture}
-        className={`no-scrollbar w-full overflow-x-auto scroll-smooth px-1 py-1 select-none ${
+        className={`no-scrollbar min-w-0 flex-1 overflow-x-auto scroll-smooth px-1 py-1 select-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
         {children}
       </div>
 
-      {/* Edge gradient fades (inline-start / inline-end). */}
-      <div
-        aria-hidden="true"
-        style={startFade}
-        className={`${fadeBase} start-0 ${canScrollStart ? 'opacity-100' : 'opacity-0'}`}
-      />
-      <div
-        aria-hidden="true"
-        style={endFade}
-        className={`${fadeBase} end-0 ${canScrollEnd ? 'opacity-100' : 'opacity-0'}`}
-      />
-
-      {canScrollStart && (
+      {/* End arrow — outside the scroll area, in its own slot. */}
+      <div className={slotClass}>
         <button
           type="button"
-          onClick={() => scrollByStep(false)}
-          aria-label={prevLabel}
-          title={prevLabel}
-          className={`${arrowClass} start-0.5`}
-        >
-          <StartIcon className="h-4 w-4" strokeWidth={2.25} />
-        </button>
-      )}
-      {canScrollEnd && (
-        <button
-          type="button"
+          data-scroller-arrow="end"
           onClick={() => scrollByStep(true)}
+          disabled={!canScrollEnd}
           aria-label={nextLabel}
           title={nextLabel}
-          className={`${arrowClass} end-0.5`}
+          className={`${arrowClass} ${canScrollEnd ? 'opacity-100' : 'pointer-events-none opacity-25'}`}
         >
           <EndIcon className="h-4 w-4" strokeWidth={2.25} />
         </button>
-      )}
+      </div>
     </div>
   );
 };

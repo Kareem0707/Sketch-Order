@@ -881,6 +881,7 @@ export const en: LocaleDict = {
   "auth.002": "Sign in with Google — any Google account",
   "auth.003": "Preparing the Google button...",
   "auth.004": "Signed in with Google: {email}",
+  "auth.005": "Opening Google accounts...",
   "portal.001": "General",
   "portal.002": "Kaira Fashion (Kaira)",
   "portal.003": "Elegant women's fashion with a simple design — dresses, blouses, and jackets",
@@ -2186,6 +2187,7 @@ export const en: LocaleDict = {
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "Live Store Templates",
+  "gallery.titleShort": "Templates",
   "gallery.countAll": "{count} templates ready to launch",
   "gallery.countFiltered": "{shown} of {total} templates",
   "gallery.modeDesktop": "Desktop",

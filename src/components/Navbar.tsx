@@ -8,6 +8,7 @@ import {
   Globe,
   ShieldCheck,
   CircleUserRound,
+  Loader2,
 } from 'lucide-react';
 import { AccountMenuContent } from './MobileMenuDrawer';
 import { playClick } from '../utils/soundEffects';
@@ -15,7 +16,7 @@ import {
   ClientGoogleSignIn,
   CLIENT_GOOGLE_CHANGE_EVENT,
   signOutClientGoogleAccount,
-  switchClientGoogleAccount,
+  switchGoogleAccount,
 } from './ClientGoogleSignIn';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
@@ -144,6 +145,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [refreshMyStores]);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  // «تبديل الحساب» loading/error: the menu stays open showing
+  // «جاري فتح حسابات Google...» until the chooser redirect unloads
+  // the page (or the switch fails and the error shows in-menu).
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [switchAccountError, setSwitchAccountError] = useState<string | null>(null);
 
   // Desktop 3-zone vs mobile single-row (Module 9). Rendered
   // conditionally (not CSS-hidden twins) so each dropdown ref
@@ -216,11 +222,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  // Account menu actions: sign-out and switch-account both go
-  // through the shared Google sign-out helper (Supabase session +
-  // stored profile + event); switch additionally revokes the old
-  // account's grant so Google shows the account chooser, and the
-  // navbar then shows the account icon again.
+  // Account menu actions: sign-out goes through the shared Google
+  // sign-out helper; switch («تبديل الحساب») wipes the account and
+  // full-page redirects to Google's real account chooser
+  // (prompt=select_account — switchGoogleAccount in lib/userSync).
+  // The menu stays open with the loading label until the redirect
+  // unloads the page; on failure/fallback it shows why, and the
+  // signed-out menu (GIS button) is already underneath.
   const handleAccountSignOut = () => {
     playClick();
     setAccountMenuOpen(false);
@@ -229,11 +237,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const handleSwitchAccount = () => {
+    if (switchingAccount) return;
     playClick();
-    const email = clientProfile?.email;
-    setAccountMenuOpen(false);
-    switchClientGoogleAccount(email);
-    setClientProfile(null);
+    setSwitchingAccount(true);
+    setSwitchAccountError(null);
+    void switchGoogleAccount().then((result) => {
+      if (result.ok) return; // navigating to Google's chooser
+      setSwitchingAccount(false);
+      setClientProfile(null);
+      setSwitchAccountError(result.messageAr ?? null);
+    });
   };
 
   // ---- Compact unified header controls (Module 1, 2026-12-13) ----
@@ -518,7 +531,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
           <div className={`${panel} end-0 w-72`}>
-            {clientProfile ? (
+            {switchingAccount ? (
+              // The wipe already cleared the profile, so the loading
+              // state owns the panel until Google's chooser loads.
+              <div className="px-2 py-4 text-center space-y-2" aria-busy="true">
+                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#D9722B]" />
+                <p className="text-xs font-black">{t('auth.005')}</p>
+              </div>
+            ) : clientProfile ? (
               <AccountMenuContent
                 profile={clientProfile}
                 isAdmin={isAdminSignedIn}
@@ -526,10 +546,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onOpenDashboard={handleDashboardClick}
                 onSignOut={handleAccountSignOut}
                 onSwitchAccount={handleSwitchAccount}
+                switchingAccount={switchingAccount}
+                switchAccountError={switchAccountError}
               />
             ) : (
               <div className="px-2 py-2 text-center space-y-2">
                 <p className="text-[11px] font-black opacity-60">{t('nav.018')}</p>
+                {switchAccountError && (
+                  <p className="text-[11px] font-bold text-red-500 leading-relaxed">{switchAccountError}</p>
+                )}
                 <div className="flex justify-center py-1">
                   <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
                 </div>

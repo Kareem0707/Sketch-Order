@@ -212,6 +212,7 @@ export const es: LocaleDict = {
   "auth.002": "Iniciar sesión con Google — cualquier cuenta de Google",
   "auth.003": "Preparando el botón de Google…",
   "auth.004": "Sesión iniciada con Google: {email}",
+  "auth.005": "Abriendo cuentas de Google…",
   "blog.001": "Todo (6 artículos exclusivos)",
   "blog.002": "Comercio electrónico en Egipto",
   "blog.003": "Vodafone Cash e InstaPay",
@@ -2185,6 +2186,7 @@ export const es: LocaleDict = {
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "Plantillas de tiendas en vivo",
+  "gallery.titleShort": "Plantillas",
   "gallery.countAll": "{count} plantillas listas para lanzar",
   "gallery.countFiltered": "{shown} de {total} plantillas",
   "gallery.modeDesktop": "Escritorio",

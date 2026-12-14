@@ -5,10 +5,12 @@
 // "MARKETPLACE GALLERY" + marketplaceControls.tsx for the adaptations).
 //
 // Zones:
-//  1. Sticky header: dot-grid mark + bold heading + live counter capsule
-//     (real count from STUDIO_TEMPLATES, updates when filtered) + the
-//     global [ديسكتوب | موبايل] switcher. M toggles modes globally
-//     (ignored while typing).
+//  1. Sticky header, ONE clean row (Module 2, 2026-12-14): back arrow
+//     + heading (القوالب on phones) + count pill (real count from
+//     STUDIO_TEMPLATES, updates when filtered) | global [ديسكتوب |
+//     موبايل] switcher + search toggle (search bar expands below the
+//     row). No امتلك متجرك / امتلك موقعك الآن CTA in this header.
+//     M toggles modes globally (ignored while typing).
 //  2. Category pills (real niches from the catalog + الأكثر استخداماً)
 //     with a sliding orange pill + instant search.
 //  3. 3-column grid, locked 16:10 stage per card. Desktop mode: full-bleed
@@ -20,8 +22,9 @@
 //     opened, never per card in the grid.
 //  5. Bottom dock: FloatingBottomNav (Split 2026 liquid-glass dock —
 //     Worker F replaced the socket-circle dock; see that component).
-//  6. Mobile <1024px: 56px sticky header + search sheet, swipeable pills,
-//     full-width cards, always-visible thumb-action row.
+//  6. Mobile <1024px: 52px sticky header row, swipeable pills with
+//     arrows outside the scroll area, full-width cards, always-visible
+//     thumb-action row.
 //
 // TIER DATA — there is NO tier/isPro field in StudioTemplateMeta (verified
 // by grep: the meta has no tier at all). What exists: every template ships
@@ -50,10 +53,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Heart,
-  Moon,
-  Rocket,
   Search,
-  Sun,
   X,
 } from 'lucide-react';
 import type { TemplateId } from '../types';
@@ -97,9 +97,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onBackToHome,
   onSelectTemplateToStudio,
   onOpenLiveStore,
-  onBuyTemplate,
+  // onBuyTemplate / onToggleDarkMode stay in the props interface (App
+  // passes them) but are no longer destructured: Module 2 (2026-12-14)
+  // removed BOTH header CTAs (امتلك متجرك / امتلك موقعك الآن) and the
+  // theme toggle so the header is one clean row — back, title, count
+  // pill, device toggle, search toggle.
   isDarkMode,
-  onToggleDarkMode,
   favoritesOnly = false,
   onFavoritesOnlyChange,
 }) => {
@@ -112,16 +115,17 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
   // Zone 4 — the template open in the live preview modal (null = closed).
   const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
-  // Zone 6 — mobile search sheet.
-  const [searchSheetOpen, setSearchSheetOpen] = useState(false);
-  // Split dock (Worker F, 2026-12-10): while the live preview modal or
-  // the mobile search sheet is open the dock retracts so it never
-  // collides with their CTAs (the dock counts open/close signals).
-  // The signal hook fires exactly once per transition and balances the
-  // count if the page unmounts or navigates away while one is open, so
-  // the dock never stays retracted.
+  // Module 2 — header search toggle: the search bar expands below the
+  // single header row (inside the sticky header) at every width.
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Split dock (Worker F, 2026-12-10): while the live preview modal is
+  // open the dock retracts so it never collides with its CTAs (the
+  // dock counts open/close signals). The signal hook fires exactly
+  // once per transition and balances the count if the page unmounts
+  // or navigates away while it is open, so the dock never stays
+  // retracted. The inline search bar needs no signal — it lives in
+  // the header, far from the dock.
   useDockOverlaySignal(previewTemplate != null);
-  useDockOverlaySignal(searchSheetOpen);
   // Item 8 — liked ids live in localStorage ('sketch-favorites') via the
   // shared hook, so likes survive reloads and match the hearts on the
   // home grid.
@@ -355,7 +359,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     onSelectTemplateToStudio(tmpl.id);
   };
 
-  // Shared search input (desktop row + mobile sheet share the state).
+  // Search input rendered in the expandable bar below the header row.
   const searchInput = (autoFocus: boolean, id: string) => (
     <div className="relative w-full">
       <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -423,15 +427,25 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 <span key={i} className="h-[5px] w-[5px] rounded-full bg-[#F97316]" />
               ))}
             </span>
+            {/* Short title on phones (القوالب) so the single row fits
+                at 393px beside back/count/device/search; full title
+                from sm up. */}
             <h1 className="truncate text-base font-black tracking-tight whitespace-nowrap sm:text-xl lg:text-[26px]">
-              {t('gallery.title')}
+              <span className="sm:hidden">{t('gallery.titleShort')}</span>
+              <span className="hidden sm:inline">{t('gallery.title')}</span>
             </h1>
+            {/* Count pill at every width: numbers-only on phones,
+                full label from md up. */}
             <span
-              className={`hidden shrink-0 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap md:inline-flex ${
+              data-templates-count-pill
+              className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums md:px-3 ${
                 isDarkMode ? 'bg-white/10 text-slate-200' : 'bg-[#141517]/5 text-slate-600'
               }`}
             >
-              {counterLabel}
+              <span className="md:hidden">
+                {isFiltered ? `${filteredTemplates.length}/${publicCount}` : publicCount}
+              </span>
+              <span className="hidden md:inline">{counterLabel}</span>
             </span>
           </div>
 
@@ -446,83 +460,37 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             isDarkMode={isDarkMode}
           />
 
-          {/* Zone 6 — mobile search icon (opens the search sheet). */}
+          {/* Search toggle (every width) — expands the search bar
+              below this row, inside the sticky header. Orange while
+              open or while a query is active. */}
           <button
             type="button"
+            data-templates-search-toggle
             onClick={() => {
               playClick();
-              setSearchSheetOpen((v) => !v);
+              setSearchOpen((v) => !v);
             }}
             title={t('gallery.searchTitle')}
             aria-label={t('gallery.searchTitle')}
-            aria-expanded={searchSheetOpen}
-            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 lg:hidden ${isDarkMode ? 'text-slate-200' : ''}`}
+            aria-expanded={searchOpen}
+            className={`sketch-btn-sm flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${
+              searchOpen || searchQuery !== ''
+                ? 'bg-[#F97316] text-white'
+                : `sketch-btn--secondary ${isDarkMode ? 'text-slate-200' : ''}`
+            }`}
           >
             <Search className="h-4 w-4" />
           </button>
-
-          {/* Theme toggle */}
-          <button
-            onClick={() => {
-              playClick();
-              onToggleDarkMode();
-            }}
-            title={isDarkMode ? t('nav.012') : t('nav.013')}
-            aria-label={isDarkMode ? t('nav.012') : t('nav.013')}
-            className={`sketch-btn-sm sketch-btn--secondary hidden h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 md:flex ${isDarkMode ? 'text-slate-200' : ''}`}
-          >
-            {isDarkMode ? <Sun className="h-4 w-4 text-[#D9722B]" /> : <Moon className="h-4 w-4 text-slate-800" />}
-          </button>
-
-          {/* M3 mobile CTA: single line, h32, sketch-nav-ctrl orange —
-              fits the 52px header row at 393px beside back/title/
-              switcher/search. */}
-          <button
-            type="button"
-            data-templates-mobile-cta
-            onClick={() => {
-              playClick();
-              onBuyTemplate('kaira-fashion');
-            }}
-            className="sketch-nav-ctrl flex h-8 shrink-0 items-center justify-center bg-[#F97316] px-3 text-[11.5px] leading-none font-black whitespace-nowrap text-white md:hidden"
-          >
-            {t('gallery.ownStore')}
-          </button>
-
-          {/* Direct buy CTA (desktop). */}
-          <SketchButton
-            variant="accent"
-            size="sm"
-            onClick={() => {
-              playClick();
-              onBuyTemplate('kaira-fashion');
-            }}
-            className="hidden md:inline-flex"
-          >
-            <Rocket className="h-4 w-4 shrink-0" />
-            <span>{t('showcase.008')}</span>
-          </SketchButton>
         </div>
-      </header>
 
-      {/* Zone 6 — mobile search sheet (under the sticky header). */}
-      {searchSheetOpen && (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-40 bg-black/30 lg:hidden"
-            onClick={() => setSearchSheetOpen(false)}
-          />
-          <div
-            className={`fixed inset-x-0 top-[52px] z-50 border-b p-3 shadow-lg lg:hidden ${
-              isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">{searchInput(true, 'gallery-search-mobile')}</div>
+        {/* Search bar below the header row (toggled from the row). */}
+        {searchOpen && (
+          <div className="mx-auto max-w-7xl px-3 pb-3 sm:px-6" data-templates-search-bar>
+            <div className="flex items-center gap-2 lg:max-w-md">
+              <div className="min-w-0 flex-1">{searchInput(true, 'gallery-search')}</div>
               <button
                 type="button"
-                onClick={() => setSearchSheetOpen(false)}
+                onClick={() => setSearchOpen(false)}
                 aria-label={t('gallery.modalClose')}
                 className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : 'text-slate-600'}`}
               >
@@ -530,25 +498,24 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               </button>
             </div>
           </div>
-        </>
-      )}
+        )}
+      </header>
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* ======================================================== */}
-        {/* Zone 2 — SEARCH + CATEGORY PILLS */}
+        {/* Zone 2 — CATEGORY PILLS (search lives in the header bar) */}
         {/* ======================================================== */}
-        <section className="pt-5 lg:pt-6">
-          {/* Desktop search (mobile uses the sheet from the header). */}
-          <div className="hidden max-w-md lg:block">{searchInput(false, 'gallery-search-desktop')}</div>
-
-          {/* Swipeable pills row: favorites chip + sliding-pill categories. */}
+        <section className="pt-4 lg:pt-5">
+          {/* Swipeable pills row: favorites chip + sliding-pill categories.
+              Arrows sit OUTSIDE the scroll area (reserved slots in
+              HorizontalCategoryScroller) so they never overlap a pill. */}
           <HorizontalCategoryScroller
             isDarkMode={isDarkMode}
             prevLabel={t('gallery.categoriesPrev')}
             nextLabel={t('gallery.categoriesNext')}
-            className="mt-4 -mx-4 sm:mx-0"
+            className="-mx-4 sm:mx-0"
           >
-            <div className="flex w-max items-center gap-2 px-3 sm:px-0">
+            <div className="flex w-max items-center gap-2 px-1.5 sm:px-0">
             {/* Item 8 — favorites filter chip (the heart is the section's
                 logo). Same on/off treatment as the category pills; the
                 count is the live number of liked templates. */}

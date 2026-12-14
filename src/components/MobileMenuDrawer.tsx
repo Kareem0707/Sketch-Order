@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   LogOut,
   ArrowLeftRight,
+  Loader2,
   ShieldCheck,
 } from 'lucide-react';
 import type { GoogleUserProfile } from '../types';
@@ -48,7 +49,10 @@ export const AccountMenuContent: React.FC<{
   onOpenDashboard?: () => void;
   onSignOut: () => void;
   onSwitchAccount: () => void;
-}> = ({ profile, isAdmin, onOpenAdmin, onOpenDashboard, onSignOut, onSwitchAccount }) => {
+  /** «جاري فتح حسابات Google...» while the chooser redirect runs. */
+  switchingAccount?: boolean;
+  switchAccountError?: string | null;
+}> = ({ profile, isAdmin, onOpenAdmin, onOpenDashboard, onSignOut, onSwitchAccount, switchingAccount = false, switchAccountError = null }) => {
   const { t } = useLanguage();
   return (
     <div className="space-y-1.5">
@@ -95,16 +99,26 @@ export const AccountMenuContent: React.FC<{
 
       <button
         onClick={onSwitchAccount}
-        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+        disabled={switchingAccount}
+        aria-busy={switchingAccount}
+        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors disabled:opacity-70 disabled:cursor-wait"
         title={t('nav.053')}
       >
-        <ArrowLeftRight className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
-        <span className="flex-1">{t('nav.052')}</span>
+        {switchingAccount ? (
+          <Loader2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0 animate-spin" />
+        ) : (
+          <ArrowLeftRight className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
+        )}
+        <span className="flex-1">{switchingAccount ? t('auth.005') : t('nav.052')}</span>
       </button>
+      {switchAccountError && (
+        <p className="px-2.5 pb-1 text-[11px] font-bold text-red-500 leading-relaxed">{switchAccountError}</p>
+      )}
 
       <button
         onClick={onSignOut}
-        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-red-500 hover:bg-red-500/10 transition-colors"
+        disabled={switchingAccount}
+        className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-50"
         title={t('nav.051')}
       >
         <LogOut className="w-4 h-4 shrink-0" />

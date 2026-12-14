@@ -2864,3 +2864,20 @@ html.dark .sketch-nav-ctrl {
 [data-fx-root]:not([data-fx~='card-3d-tilt-glare']) .effect-tilt:hover { transform: none !important; }
 [data-fx-root]:not([data-fx~='floating-hero-badge']) .discount-pulse { animation: none !important; }
 [data-fx-root]:not([data-fx~='skeleton-shimmer-load']) .worker-d-hero-shimmer { animation: none !important; }
+
+/* Module 3 — Mobile Studio natural preview (<768): the storefront card
+   scrolls with the page (no bezel), so its sticky store header must
+   stick BELOW the Studio's 2-row header + tabs (52 + 52 + 48 + 2px
+   border = 154px), and the sticky category row below that header.
+   Scoped to the natural card only; frame/desktop previews untouched. */
+@media (max-width: 767px) {
+  [data-studio-natural-preview] .store-header {
+    top: 154px !important;
+  }
+  [data-studio-natural-preview] .store-categories {
+    top: calc(154px + 46px) !important;
+  }
+  [data-studio-natural-preview] [id$="-products"] {
+    scroll-margin-top: 212px;
+  }
+}

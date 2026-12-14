@@ -928,6 +928,7 @@ export const ar: LocaleDict = {
   "common.currency": "{amount} ج.م",
   "app.031": "حصل خطأ: {error}",
   "auth.004": "مسجّل دخول بجوجل: {email}",
+  "auth.005": "جاري فتح حسابات Google...",
   "blog.025": "مقالات وأسرار تساعدك",
   "blog.026": "لم نعثر على مقالات تطابق بحثك \"{query}\"",
   "blog.027": "جرب البحث بكلمات مثل \"{a}\"، \"{b}\"، \"{c}\"، أو \"{d}\".",
@@ -2187,6 +2188,7 @@ export const ar: LocaleDict = {
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "قوالب المتاجر الحية",
+  "gallery.titleShort": "القوالب",
   "gallery.countAll": "{count} قالب جاهز للتشغيل",
   "gallery.countFiltered": "{shown} من {total} قالب",
   "gallery.modeDesktop": "ديسكتوب",

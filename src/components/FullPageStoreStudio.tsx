@@ -876,7 +876,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       if (screen === 'offers' || screen === 'products') {
         document.getElementById(`${idPrefix}-products`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
-        previewScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        const scroller = previewScrollRef.current;
+        if (scroller === document.documentElement || scroller === document.body) {
+          // Natural-scroll card: land at the card top below the Studio
+          // header, not at the very top of the Studio page.
+          const root = previewRootRef.current;
+          const rootDocTop = root ? root.getBoundingClientRect().top + window.scrollY : 0;
+          window.scrollTo({
+            top: Math.max(0, rootDocTop - (window.innerWidth < 1024 ? 154 : 0) - 8),
+            behavior: 'smooth',
+          });
+        } else {
+          scroller?.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
     }, 60);
     return () => window.clearTimeout(id);
@@ -961,6 +973,23 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       // (measured: viewport coords rendered +485/+88 past the phone).
       const el = previewRootRef.current?.parentElement ?? previewScrollRef.current;
       if (!el || el.clientHeight === 0) return;
+      // Natural-scroll card (<768): the parent is as tall as the whole
+      // store, so size the drawer to the visible window below the
+      // Studio header instead of the frame box.
+      if (el.clientHeight > window.innerHeight) {
+        const root = previewRootRef.current;
+        const rootRectTop = root ? root.getBoundingClientRect().top : 0;
+        const rootDocTop = rootRectTop + window.scrollY;
+        const headerH = window.innerWidth < 1024 ? 154 : 0;
+        // Visible band starts below the Studio header, or at the card
+        // top when the card itself starts lower (page not scrolled).
+        const visibleTop = Math.max(headerH, rootRectTop);
+        setMenuBounds({
+          top: Math.max(0, visibleTop + window.scrollY - rootDocTop),
+          height: window.innerHeight - visibleTop,
+        });
+        return;
+      }
       setMenuBounds({ top: el.scrollTop, height: el.clientHeight });
     };
     measure();
@@ -996,8 +1025,23 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     const overlay = overlayRef.current;
     const scroller = previewScrollRef.current;
     if (!expandedProduct || !overlay || !scroller) return;
-    overlay.style.top = `${scroller.scrollTop}px`;
-    overlay.style.height = `${scroller.clientHeight}px`;
+    // Natural-scroll card: the scroller is the document — place the
+    // overlay over the visible window below the Studio header and
+    // lock page scroll while it is open.
+    const isDocScroller =
+      scroller === document.documentElement || scroller === document.body;
+    if (isDocScroller) {
+      const root = previewRootRef.current;
+      const rootRectTop = root ? root.getBoundingClientRect().top : 0;
+      const rootDocTop = rootRectTop + window.scrollY;
+      const headerH = window.innerWidth < 1024 ? 154 : 0;
+      const visibleTop = Math.max(headerH, rootRectTop);
+      overlay.style.top = `${Math.max(0, visibleTop + window.scrollY - rootDocTop)}px`;
+      overlay.style.height = `${window.innerHeight - visibleTop}px`;
+    } else {
+      overlay.style.top = `${scroller.scrollTop}px`;
+      overlay.style.height = `${scroller.clientHeight}px`;
+    }
     const prevOverflowY = scroller.style.overflowY;
     scroller.style.overflowY = 'hidden';
     return () => {
@@ -1844,8 +1888,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       {/* Store pages tabs — same 4 pages as the bought live store.
       The standard header keeps the pill tabs (and so does a logo-only
       header when the cart is NOT the bottom nav, since then there is no
-      bottom nav to reach the pages); minimal/transparent use the
-      underlined links row below the hero; hamburger uses its dropdown;
+      bottom nav to reach the pages); minimal/transparent/hamburger use
+      the header menu drawer (the under-hero pages row was purged);
       a logo-only header with a bottom-nav cart uses the bottom nav.
       Hidden in widePreview: the desktop navbar already carries the
       pages + categories, so the tabs row would duplicate navigation. */}
@@ -2508,28 +2552,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             )
           )}
 
-          {/* Minimal / transparent page links: small underlined text links
-          BELOW the hero — the hero comes first with these headers. */}
-          {(axes.header === 'minimal' || axes.header === 'transparent') && (
-            <div className="store-tabs flex items-center justify-center gap-5 px-3 py-2.5 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg, order: 15 }}>
-              {([
-                ['home', t('hero.003')],
-                ['offers', t('studio.030')],
-                ['products', t('studio.031')],
-                ['about', t('studio.032')],
-              ] as const).map(([p, label]) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => { playClick(); onScreenChange(p); }}
-                  className={`text-xs font-black underline underline-offset-4 ${screen === p ? '' : 'opacity-85'}`}
-                  style={screen === p ? { color: 'var(--acc, #D9722B)' } : undefined}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Module 3 purge: the under-hero pages row
+              (الرئيسية/العروض/المنتجات/عن المتجر) is REMOVED for every
+              template — it duplicated the header menu drawer + bottom
+              bar navigation. Pages stay reachable from the header menu
+              (and bottom bar where the cart axis has one). */}
 
           {/* Sticky category tabs (categories axis 'tabs'): underlined text,
           horizontally scrollable. Phase 5 Module 3 sticky contract:
@@ -3743,6 +3770,73 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // hardcoded at the frame call site below.
   const [livePreview, setLivePreview] = useState<boolean>(false);
 
+  // ---- Mobile Studio rebuild (<1024, Module 3) ----
+  // Below lg the Studio is a tabbed phone surface: 2-row sticky header
+  // (back + template pill | حفظ/معاينة/امتلكه) + المعاينة الحية /
+  // تخصيص المتجر tabs. Desktop (>=1024) renders byte-identical: every
+  // mobile-only node is lg:hidden and every layout change is max-lg:*.
+  // isNarrow/isPhone drive only the preview surface choice (natural
+  // full-width card under 768 vs the 390 bezel at 768-1023).
+  const [mobileTab, setMobileTab] = useState<'preview' | 'customize'>('preview');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [changeToast, setChangeToast] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 1024,
+  );
+  const [isPhone, setIsPhone] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+  );
+  useEffect(() => {
+    const mqNarrow = window.matchMedia('(max-width: 1023px)');
+    const mqPhone = window.matchMedia('(max-width: 767px)');
+    const sync = () => {
+      setIsNarrow(mqNarrow.matches);
+      setIsPhone(mqPhone.matches);
+    };
+    sync();
+    mqNarrow.addEventListener('change', sync);
+    mqPhone.addEventListener('change', sync);
+    return () => {
+      mqNarrow.removeEventListener('change', sync);
+      mqPhone.removeEventListener('change', sync);
+    };
+  }, []);
+  const switchMobileTab = (tab: 'preview' | 'customize') => {
+    playClick();
+    setMobileTab(tab);
+    setChangeToast(false);
+    window.scrollTo({ top: 0 });
+  };
+  // Toast on change (customize tab only): the preview is one tab away,
+  // so confirm the edit landed and offer the jump. Debounced so typing
+  // in a field raises one toast, not one per keystroke.
+  const changeToastFirst = useRef(true);
+  const changeToastTimer = useRef<number | null>(null);
+  useEffect(() => {
+    if (changeToastFirst.current) {
+      changeToastFirst.current = false;
+      return;
+    }
+    if (!isNarrow || mobileTab !== 'customize') return;
+    const raise = window.setTimeout(() => {
+      setChangeToast(true);
+      if (changeToastTimer.current) window.clearTimeout(changeToastTimer.current);
+      changeToastTimer.current = window.setTimeout(() => setChangeToast(false), 4500);
+    }, 700);
+    return () => window.clearTimeout(raise);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeConfig, selectedFont, selectedSchemeId]);
+  // Picker sheet locks page scroll while open.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [pickerOpen]);
+
   // Preview column width (measured): the frame is rendered at the true
   // device width and scaled down to fit. On a phone the column is only
   // ~390px wide, so a plain max-width:100% cap used to collapse tablet
@@ -4152,6 +4246,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // isMobileView strictly from the chosen mode, fitScale stage/virtual.
   const previewDevice = previewDeviceForViewport(viewportMode, previewColWidth);
   const previewScale = previewDevice.fitScale;
+  // Mobile Studio: a scaled 1280 desktop canvas at 393px is ~0.29x, so
+  // the 760px frame would render only ~220px tall — grow the canvas
+  // height so the miniature is ~520px tall on screen (inner scroll
+  // unchanged). Desktop Studio keeps the exact 760/620 heights.
+  const effectiveFrameHeight =
+    isNarrow && viewportMode !== 'mobile' && previewScale > 0
+      ? Math.min(2600, Math.round(520 / previewScale))
+      : previewFrameHeight;
 
   // ---- iPhone 13 frame (mobile mode, Item D) ----
   // True device size: 390×844 points. The phone renders 1:1 — NO
@@ -4383,7 +4485,136 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
-        <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:max-h-[112px] max-lg:overflow-y-auto lg:flex-nowrap lg:py-0">
+        {/* Mobile Studio header (<1024): exactly 2 rows + tabs, sticky
+            with the header. Row 1: back الرئيسية + template pill (opens
+            the picker sheet) + studio theme. Row 2: حفظ / معاينة /
+            امتلكه. Heights are fixed (52 + 52 + 48 + 2 border = 154)
+            so the natural-scroll preview can stick its store header
+            exactly below this bar (index.css --studio-m-header). */}
+        <div data-studio-mobile-header className="lg:hidden">
+          <div className="flex h-[52px] items-center gap-2 px-3">
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                onBackToHome();
+              }}
+              className={`${topBtn} min-h-10`}
+              title={t('studio.080')}
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>{t('hero.003')}</span>
+            </button>
+            <button
+              type="button"
+              data-studio-template-pill
+              onClick={() => {
+                playClick();
+                setPickerOpen(true);
+              }}
+              className="sketch-btn-sm flex min-h-10 min-w-0 flex-1 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-black text-[#0F0F0F]"
+              aria-haspopup="dialog"
+              title={t('studio.081')}
+            >
+              <Layers className="h-4 w-4 shrink-0 text-[#D9722B]" />
+              <span className="min-w-0 flex-1 truncate text-start" dir="ltr">
+                {pickerTemplateName(meta.nameEn)}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setStudioDark(!studioDark);
+              }}
+              className={`${topBtn} min-h-10 px-2.5`}
+              title={dark ? t('studio.087') : t('studio.088')}
+              aria-label={dark ? t('studio.087') : t('studio.088')}
+            >
+              {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
+            </button>
+          </div>
+          <div className="grid h-[52px] grid-cols-3 items-start gap-2 px-3">
+            <button
+              type="button"
+              data-studio-mobile-save
+              onClick={() => saveStudioDraft(true)}
+              className={
+                saveFlash
+                  ? 'sketch-btn-sm flex h-10 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-2 text-xs font-black whitespace-nowrap text-white'
+                  : `${topBtn} h-10 justify-center px-2`
+              }
+              title={t('studio.089')}
+            >
+              {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              <span>{saveFlash ? t('studio.090') : t('studio.091')}</span>
+            </button>
+            <button
+              type="button"
+              data-studio-mobile-preview
+              onClick={() => {
+                playClick();
+                setScreen('home');
+                setLivePreview(true);
+              }}
+              className={`${topBtn} h-10 justify-center px-2`}
+              title={t('studio.092')}
+            >
+              <Eye className="w-4 h-4" />
+              <span>معاينة</span>
+            </button>
+            <button
+              type="button"
+              data-studio-mobile-own
+              onClick={() => {
+                playClick();
+                onBuyAndDeploy(storeConfig);
+              }}
+              className="sketch-btn-sm sketch-btn--accent flex h-10 items-center justify-center gap-1.5 px-2 text-xs font-black whitespace-nowrap"
+              title={t('studio.093')}
+            >
+              <Rocket className="w-4 h-4" />
+              <span>امتلكه</span>
+            </button>
+          </div>
+          <div className="h-[48px] px-3 pb-2">
+            <div
+              role="tablist"
+              aria-label="أقسام الاستوديو"
+              className={`grid h-10 grid-cols-2 gap-1 rounded-full border-2 p-1 ${
+                dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'
+              }`}
+            >
+              {(
+                [
+                  { id: 'preview', label: 'المعاينة الحية', icon: <Eye className="h-4 w-4" /> },
+                  { id: 'customize', label: 'تخصيص المتجر', icon: <SlidersHorizontal className="h-4 w-4" /> },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === tab.id}
+                  data-studio-mobile-tab={tab.id}
+                  onClick={() => switchMobileTab(tab.id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-full text-[13px] font-black transition-colors ${
+                    mobileTab === tab.id
+                      ? 'bg-[#D9722B] text-white'
+                      : dark
+                        ? 'text-zinc-300'
+                        : 'text-[#0F0F0F]'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:hidden lg:flex-nowrap lg:py-0">
           <button
             type="button"
             onClick={() => {
@@ -4586,15 +4817,71 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             phone was removed — it duplicated the store and read as two
             overlapping screens. The phone is centred in the stretched
             track instead. */}
-        <div ref={previewColRef} data-studio-stage className="order-1 flex w-full min-w-0 flex-1 flex-col max-sm:w-[calc(100%+24px)] max-sm:translate-x-3 max-lg:sticky max-lg:top-14 max-lg:z-20 max-lg:border-b-2 max-lg:border-black/10 max-lg:bg-[#FAF8F5] max-lg:pb-2 max-lg:dark:bg-[#111111] lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint]">
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-gutter:stable] lg:py-3" data-studio-stage-scroll>
-          <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 self-stretch px-4">
+        <div ref={previewColRef} data-studio-stage className={`order-1 flex w-full min-w-0 flex-1 flex-col lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${mobileTab === 'customize' ? 'max-lg:hidden' : ''}`}>
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-gutter:stable] max-lg:overflow-visible max-lg:pb-[calc(150px+env(safe-area-inset-bottom))] lg:py-3" data-studio-stage-scroll>
+          {/* Mobile device toggle (<1024): موبايل natural card / تابلت
+              768 scaled / كمبيوتر true 1280 canvas scaled to fit. */}
+          <div data-studio-device-toggle className="mb-2 flex w-full items-center justify-between gap-2 self-stretch lg:hidden">
+            <div
+              className="sketch-seg-frame flex items-center overflow-hidden bg-white"
+              role="group"
+              aria-label={t('studio.083')}
+            >
+              {(
+                [
+                  { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
+                  { id: 'tablet', label: t('studio.085'), icon: <Tablet className="w-4 h-4" /> },
+                  { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  data-studio-device={d.id}
+                  aria-pressed={viewportMode === d.id}
+                  onClick={() => {
+                    playClick();
+                    setViewportMode(d.id);
+                  }}
+                  className={`flex items-center gap-1 px-3 py-2 text-xs font-black ${
+                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
+                  }`}
+                  title={d.label}
+                >
+                  {d.icon}
+                  <span>{d.label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] font-bold opacity-60">
+              {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
+            </p>
+          </div>
+          <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 self-stretch px-4 max-lg:hidden">
             <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
           </div>
-          {viewportMode === 'mobile' ? (
+          {viewportMode === 'mobile' && isPhone ? (
+            /* Mobile Studio (<768): NO fake bezel / 9:41 status bar —
+               the storefront is a full-width card in the natural page
+               scroll, exactly like the bought store on this phone.
+               The store header sticks below the Studio header via the
+               [data-studio-natural-preview] rules in index.css; the
+               bottom chrome floats fixed above the safe area. */
+            <div data-studio-natural-preview className="relative w-full shrink-0 self-stretch">
+              <div className="relative w-full overflow-clip rounded-[24px] border-2 border-black bg-white shadow-[4px_4px_0_#000]">
+                <StorefrontPreview {...previewProps} idPrefix="studio" />
+              </div>
+              <div
+                data-studio-natural-chrome
+                className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-30"
+              >
+                <PreviewChromeNew {...previewChromeProps} />
+              </div>
+            </div>
+          ) : viewportMode === 'mobile' ? (
             /* iPhone device frame (Item D): the shared
             Realistic3DIPhoneFrame at a true 390×844, rendered 1:1,
             never scaled (the old phoneScale downscale is what made
@@ -4620,7 +4907,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               // 844px iPhone frame scrolls inside it (never clipped by
               // the sticky stage), and the storefront column's
               // pb-[120px] lets footer + seal clear the bottom chrome.
-              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:h-[560px] max-lg:[contain:layout_style] lg:h-[864px]"
+              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:overflow-visible lg:h-[864px]"
             >
               <div dir="rtl" className="relative mx-auto shrink-0" style={{ width: PHONE_W, height: PHONE_H }}>
                 <div
@@ -4677,16 +4964,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             the column, otherwise the fit ratio floored at 0.85 (see
             the previewScale comment above) — a narrower column scrolls
             sideways instead of going blurry. */
-            <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className="relative w-full shrink-0 overflow-hidden" style={{ height: Math.round((previewFrameHeight + 28) * previewScale) }}>
+            <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className="relative w-full shrink-0 overflow-hidden" style={{ height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
               {previewScale < 1 && (
                 <span data-scaled-desktop-badge="" className="absolute end-2 top-2 z-20 rounded-full bg-[#0F0F0F] px-2.5 py-1 text-[10px] font-black text-white shadow-lg" dir="rtl">
                   عرض ديسكتوب مصغّر {Math.round(previewScale * 100)}%
                 </span>
               )}
-              <div dir="ltr" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round((previewFrameHeight + 28) * previewScale) }}>
+              <div dir="ltr" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
                 <div
                   className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
-                  style={{ width: deviceWidth, height: previewFrameHeight + 28, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
+                  style={{ width: deviceWidth, height: effectiveFrameHeight + 28, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
                 >
                   {/* Browser frame chrome (FIX14) */}
                   <div dir="ltr" className="flex h-7 items-center gap-2 border-b border-black/10 bg-zinc-100 px-3" aria-hidden="true">
@@ -4695,7 +4982,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
                     <span className="ms-2 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-500">sketchorder.vercel.app</span>
                   </div>
-                  <div className="overflow-y-auto overscroll-contain" style={{ height: previewFrameHeight }}>
+                  <div className="overflow-y-auto overscroll-contain" style={{ height: effectiveFrameHeight }}>
                     <StorefrontPreview {...previewProps} idPrefix="studio" />
                   </div>
                 </div>
@@ -4730,7 +5017,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
-        <div data-studio-controls className="studio-panel-scroll order-2 w-full shrink-0 space-y-3 max-lg:[overflow-anchor:none] lg:order-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-3 lg:[scrollbar-gutter:stable]">
+        <div data-studio-controls className={`studio-panel-scroll order-2 w-full shrink-0 space-y-3 max-lg:pb-[calc(120px+env(safe-area-inset-bottom))] max-lg:[overflow-anchor:none] lg:order-1 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:p-3 lg:[scrollbar-gutter:stable] ${mobileTab === 'preview' ? 'max-lg:hidden' : ''}`}>
           <Panel
             title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
@@ -5553,6 +5840,212 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </aside>
         )}
       </main>
+
+      {/* Mobile Studio floating actions (<1024): تعديل التصميم pill on
+          the preview tab; change toast with عرض المعاينة on the
+          customize tab. Both clear the safe area + bottom chrome. */}
+      {isNarrow && mobileTab === 'preview' && !livePreview && !pickerOpen && !expandedId && screen !== 'cart' && (
+        <button
+          type="button"
+          data-studio-edit-pill
+          onClick={() => switchMobileTab('customize')}
+          className="fixed start-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-30 flex items-center gap-1.5 rounded-full border-2 border-black bg-[#0F0F0F] px-4 py-2.5 text-[13px] font-black text-white shadow-[3px_3px_0_#D9722B] active:scale-95 lg:hidden"
+        >
+          <Pencil className="h-4 w-4 text-[#D9722B]" />
+          تعديل التصميم
+        </button>
+      )}
+      {isNarrow && mobileTab === 'customize' && changeToast && !livePreview && (
+        <div
+          role="status"
+          data-studio-change-toast
+          className="fixed inset-x-3 bottom-[calc(20px+env(safe-area-inset-bottom))] z-40 flex items-center gap-3 rounded-2xl border-2 border-black bg-[#0F0F0F] px-4 py-3 text-white shadow-[4px_4px_0_#D9722B] lg:hidden"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500">
+            <Check className="h-4 w-4" />
+          </span>
+          <p className="min-w-0 flex-1 text-[13px] font-black">تم تطبيق التعديل على المعاينة</p>
+          <button
+            type="button"
+            data-studio-toast-view
+            onClick={() => switchMobileTab('preview')}
+            className="shrink-0 rounded-full bg-[#D9722B] px-3.5 py-2 text-xs font-black text-white active:scale-95"
+          >
+            عرض المعاينة
+          </button>
+        </div>
+      )}
+
+      {/* Template picker sheet (<1024): opened by the header template
+          pill. Search + niche chips + 2-col template grid; picking a
+          template applies it and lands back on the preview tab. */}
+      {pickerOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={t('studio.081')} data-studio-picker-sheet>
+          <button
+            type="button"
+            aria-label="إغلاق"
+            onClick={() => setPickerOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
+          />
+          <div
+            className={`absolute inset-x-0 bottom-0 flex max-h-[84dvh] flex-col rounded-t-[28px] border-t-2 ${
+              dark ? 'border-zinc-600 bg-[#111111] text-white' : 'border-black bg-[#FAF8F5] text-[#0F0F0F]'
+            }`}
+          >
+            <div className="shrink-0 px-4 pt-3">
+              <span aria-hidden="true" className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-current opacity-20" />
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-base font-black">اختر القالب</p>
+                <button
+                  type="button"
+                  aria-label="إغلاق"
+                  onClick={() => setPickerOpen(false)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div
+                className={`mt-3 flex items-center gap-2 rounded-full border-2 px-3.5 py-2.5 ${
+                  dark ? 'border-zinc-600 bg-zinc-900' : 'border-black/70 bg-white'
+                }`}
+              >
+                <Search className="h-4 w-4 shrink-0 opacity-50" />
+                <input
+                  type="search"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="ابحث عن قالب..."
+                  aria-label="ابحث عن قالب"
+                  data-studio-picker-search
+                  className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:opacity-40"
+                />
+                {pickerQuery && (
+                  <button
+                    type="button"
+                    aria-label="مسح البحث"
+                    onClick={() => setPickerQuery('')}
+                    className="shrink-0 rounded-full p-0.5"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 py-3">
+                {[{ id: 'all', label: t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) }) },
+                  ...STORE_CATEGORIES.filter((c) =>
+                    STUDIO_TEMPLATES.some(
+                      (tmpl) => storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === c.id,
+                    ),
+                  ).map((c) => ({ id: c.id, label: t(`categories.${c.id}`) })),
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={studioNicheFilter === c.id}
+                    onClick={() => {
+                      playClick();
+                      setStudioNicheFilter(c.id);
+                    }}
+                    className={`shrink-0 rounded-full border-2 px-3 py-1.5 text-xs font-black whitespace-nowrap ${
+                      studioNicheFilter === c.id
+                        ? 'border-[#D9722B] bg-[#D9722B] text-white'
+                        : dark
+                          ? 'border-zinc-600 bg-zinc-900'
+                          : 'border-black/40 bg-white'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom))]">
+              {(() => {
+                const q = pickerQuery.trim().toLowerCase();
+                const list = STUDIO_TEMPLATES.filter(
+                  (tmpl) =>
+                    isTemplateVisible(tmpl.id, templateOverrides) &&
+                    (studioNicheFilter === 'all' ||
+                      (templateOverrides.get(tmpl.id)?.layoutConfig?.nicheId ??
+                        storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id)) ===
+                        studioNicheFilter) &&
+                    (!q ||
+                      pickerTemplateName(tmpl.nameEn).toLowerCase().includes(q) ||
+                      tmpl.nameEn.toLowerCase().includes(q) ||
+                      tmpl.category.toLowerCase().includes(q)),
+                );
+                if (list.length === 0) {
+                  return <p className="py-10 text-center text-sm font-black opacity-60">لا توجد قوالب مطابقة</p>;
+                }
+                return (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {list.map((tmpl) => {
+                      const active = tmpl.id === selectedTemplateId;
+                      const name =
+                        templateOverrides.get(tmpl.id)?.layoutConfig?.displayNameEn ??
+                        pickerTemplateName(tmpl.nameEn);
+                      return (
+                        <button
+                          key={tmpl.id}
+                          type="button"
+                          data-studio-picker-template={tmpl.id}
+                          aria-pressed={active}
+                          onClick={() => {
+                            handleSelectTemplate(tmpl.id);
+                            setPickerOpen(false);
+                            setMobileTab('preview');
+                            window.scrollTo({ top: 0 });
+                          }}
+                          className={`overflow-hidden rounded-2xl border-2 text-start ${
+                            active
+                              ? 'border-[#D9722B] ring-2 ring-[#D9722B]'
+                              : dark
+                                ? 'border-zinc-600 bg-zinc-900'
+                                : 'border-black/50 bg-white'
+                          }`}
+                        >
+                          <span className="relative block">
+                            {tmpl.previewImage ? (
+                              <img src={tmpl.previewImage} alt={name} loading="lazy" className="h-24 w-full object-cover" />
+                            ) : (
+                              <span className="block h-24 w-full" style={{ backgroundColor: tmpl.bgPage }} />
+                            )}
+                            {active && (
+                              <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#D9722B] text-white">
+                                <Check className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate px-2.5 py-2 text-[13px] font-black" dir="ltr">
+                            {name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              {onOpenTemplatesPage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setPickerOpen(false);
+                    onOpenTemplatesPage();
+                  }}
+                  className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border-2 py-3 text-sm font-black ${
+                    dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'
+                  }`}
+                >
+                  <Layers className="h-4 w-4 text-[#D9722B]" />
+                  {t('studio.149')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ------------------------------ Fullscreen live preview ------------------------------ */}
       {/* Worker C Module 3 wiring (2026-12-12): geometry + top bar live in

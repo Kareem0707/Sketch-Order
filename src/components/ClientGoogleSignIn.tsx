@@ -16,7 +16,11 @@ import {
   hydrateUserState,
   queueSaveProfile,
   rememberGoogleCredential,
+  switchGoogleAccount,
 } from '../lib/userSync';
+
+export { switchGoogleAccount };
+export type { SwitchGoogleAccountResult } from '../lib/userSync';
 import { playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
 
@@ -70,18 +74,15 @@ export const signOutClientGoogleAccount = (): void => {
 };
 
 /**
- * Switch Google accounts: sign out, then revoke the grant for the old
- * account so Google's next sign-in shows the account chooser instead
- * of silently re-selecting the same account. The navbar then shows the
- * official Google button again — the user picks the other account
- * through Google's own flow; no account is ever invented here.
+ * Switch Google accounts («تبديل الحساب»): full-page redirect to
+ * Google's real account chooser (prompt=select_account via Supabase
+ * OAuth — see switchGoogleAccount in lib/userSync.ts for the wipe
+ * sequence and why GIS alone cannot force the chooser). Kept as a
+ * named alias for existing callers; new surfaces call
+ * switchGoogleAccount directly and show its loading state.
  */
-export const switchClientGoogleAccount = (email?: string): void => {
-  signOutClientGoogleAccount();
-  try {
-    const id = window.google?.accounts?.id as unknown as { revoke?: (hint: string, cb: () => void) => void } | undefined;
-    if (email && id?.revoke) id.revoke(email, () => {});
-  } catch {}
+export const switchClientGoogleAccount = (): void => {
+  void switchGoogleAccount();
 };
 
 export const ClientGoogleSignIn: React.FC<{

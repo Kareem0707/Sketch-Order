@@ -32,6 +32,7 @@ declare global {
             }
           ) => void;
           disableAutoSelect: () => void;
+          revoke?: (hint: string, callback: () => void) => void;
         };
       };
     };
@@ -171,6 +172,39 @@ export const clearStoredGoogleProfile = (): void => {
 export const disableGoogleAutoSelect = (): void => {
   try {
     window.google?.accounts?.id?.disableAutoSelect?.();
+  } catch {}
+};
+
+/**
+ * Revoke the GIS grant for `email` so Google cannot silently
+ * re-select that account (account-switch fallback when Supabase
+ * OAuth is not configured; the primary switch path is the
+ * full-page prompt=select_account redirect in lib/userSync.ts).
+ */
+export const revokeGoogleGrant = (email?: string): void => {
+  try {
+    if (email) window.google?.accounts?.id?.revoke?.(email, () => {});
+  } catch {}
+};
+
+/**
+ * Wipe the platform-admin device session (the /api/admin/login
+ * HMAC token + its flags — key names mirror SecretAdminGateModal,
+ * which owns minting them). Account switch MUST clear these: the
+ * token alone re-opens #secret-admin while no Google account (or
+ * the next, non-admin account) is signed in. Plain client
+ * sign-out deliberately keeps them (the admin panel has its own
+ * logout); switching identity does not.
+ */
+export const clearAdminSessionStorage = (): void => {
+  try {
+    localStorage.removeItem('sketch_admin_token');
+    localStorage.removeItem('sketch_admin_authenticated');
+    localStorage.removeItem('sketch_admin_email');
+    localStorage.removeItem('sketch_admin_auth_expires');
+  } catch {}
+  try {
+    sessionStorage.removeItem('sketch_admin_token');
   } catch {}
 };
 
