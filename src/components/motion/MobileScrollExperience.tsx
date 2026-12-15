@@ -94,6 +94,13 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
   const visibleRef = useRef(false);
   const [activeId, setActiveId] = useState(MOBILE_SECTIONS[0].id);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Headline clearance: the pill docks at top-[62px] (54px header +
+  // 8px), which is exactly where a section headline sits as its top
+  // scrolls under the header (04 المقارنة / 06 الباقات / FAQ). While
+  // any h1/h2 — or a tracked section top — is inside the pill band,
+  // the pill hides instead of covering the headline.
+  const [headlineNear, setHeadlineNear] = useState(false);
+  const headlineNearRef = useRef(false);
 
   // Retract the floating dock while the sheet is up (same signal the
   // order modal / image modal use).
@@ -166,12 +173,46 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
     // activation line without an IO event). IO maintains the
     // intersecting set; a passive rAF-throttled scroll listener only
     // re-picks among that set.
+    // Headline-clearance check (see headlineNear above). Heading
+    // list is cached and refreshed at most every 1.5s (sections
+    // mount/unmount with route changes); rect reads run inside the
+    // same rAF-throttled scroll handler as pick().
+    let headings: Element[] = [];
+    let headingsAt = 0;
+    const checkClearance = () => {
+      const now = performance.now();
+      if (now - headingsAt > 1500) {
+        headingsAt = now;
+        headings = Array.from(document.querySelectorAll('h1, h2'));
+      }
+      // Pill band: docked 62px..~100px; pad to 54..116 so it fades
+      // out before touching a headline and back in after it passes.
+      let near = headings.some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.top < 116 && r.bottom > 54;
+      });
+      if (!near) {
+        near = MOBILE_SECTIONS.some((section) => {
+          const el = document.getElementById(section.id);
+          if (!el) return false;
+          const top = el.getBoundingClientRect().top;
+          return top > 54 && top < 150;
+        });
+      }
+      if (near !== headlineNearRef.current) {
+        headlineNearRef.current = near;
+        setHeadlineNear(near);
+      }
+    };
+    checkClearance();
+
     let raf = 0;
     const onScroll = () => {
       if (raf) return;
       raf = window.requestAnimationFrame(() => {
         raf = 0;
         pick();
+        checkClearance();
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -207,11 +248,17 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
           <MDiv
             key="section-pill"
             data-mobile-section-pill
-            className="pointer-events-none fixed inset-x-0 top-[66px] z-40 flex justify-center md:hidden"
+            className="pointer-events-none fixed inset-x-0 top-[62px] z-40 flex justify-center md:hidden"
             initial={
               reduce ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.94 }
             }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
+            animate={
+              headlineNear
+                ? reduce
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -14, scale: 0.94 }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.94 }}
             transition={{ type: 'spring', stiffness: 320, damping: 26, mass: 0.6 }}
           >
@@ -223,7 +270,9 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
               }}
               aria-label={`القسم الحالي: ${active.num} ${active.label} — فتح التنقل السريع`}
               aria-haspopup="dialog"
-              className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#141517]/15 bg-white/85 py-1.5 pe-3 ps-1.5 shadow-[0_10px_28px_rgba(20,21,23,0.18)] backdrop-blur-xl backdrop-saturate-150 transition-transform active:scale-95 dark:border-white/15 dark:bg-[#1C1C1C]/85"
+              aria-hidden={headlineNear || undefined}
+              tabIndex={headlineNear ? -1 : undefined}
+              className={`${headlineNear ? 'pointer-events-none' : 'pointer-events-auto'} flex items-center gap-2 rounded-full border border-[#141517]/15 bg-white/85 py-1.5 pe-3 ps-1.5 shadow-[0_10px_28px_rgba(20,21,23,0.18)] backdrop-blur-xl backdrop-saturate-150 transition-transform active:scale-95 dark:border-white/15 dark:bg-[#1C1C1C]/85`}
             >
               <span className="flex h-6 min-w-8 items-center justify-center rounded-full bg-[#F97316] px-1.5 text-[11px] font-black text-white">
                 {active.num}

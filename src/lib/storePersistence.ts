@@ -16,7 +16,12 @@ import { supabase, isSupabaseConfigured } from './supabase';
 // (explicit + niche-pool top-up, deduped by image — built with the
 // 3-argument productsForTemplate). studioData does not import this
 // module, so there is no import cycle.
-import { DEFAULT_PRODUCTS_MAP } from '../components/studioData';
+import {
+  DEFAULT_CATEGORIES_MAP,
+  DEFAULT_PRODUCTS_MAP,
+  STUDIO_TEMPLATES,
+  TEMPLATE_TAGLINES_MAP,
+} from '../components/studioData';
 import { sendNewOrderEmailToOwner } from './emailNotifications';
 import type {
   ClientOrderRequest,
@@ -633,7 +638,7 @@ export async function loadTenantStores(
     const stores: Record<string, TenantStoreAccount> = {};
     // Same runtime product top-up as loadTenantStore, so list/portal
     // counts never disagree with the live storefront.
-    for (const row of rows) stores[row.subdomain] = topUpStoreProducts(tenantStoreRowToAccount(row));
+    for (const row of rows) stores[row.subdomain] = hydrateStore(tenantStoreRowToAccount(row));
     return stores;
   } catch (err) {
     if (opts?.cloudOnly) {
@@ -666,7 +671,7 @@ export async function loadTenantStoresByOwnerEmail(
       if (error) throw error;
       const rows = (data ?? []) as unknown as TenantStoreRow[];
       const stores: Record<string, TenantStoreAccount> = {};
-      for (const row of rows) stores[row.subdomain] = topUpStoreProducts(tenantStoreRowToAccount(row));
+      for (const row of rows) stores[row.subdomain] = hydrateStore(tenantStoreRowToAccount(row));
       return stores;
     } catch (err) {
       console.error('Supabase stores-by-owner load failed:', err);
@@ -677,7 +682,7 @@ export async function loadTenantStoresByOwnerEmail(
   const stores: Record<string, TenantStoreAccount> = {};
   for (const [subdomain, store] of Object.entries(local)) {
     if ((store.ownerEmail || '').trim().toLowerCase() === cleanEmail) {
-      stores[subdomain] = store;
+      stores[subdomain] = hydrateStore(store);
     }
   }
   return stores;
@@ -690,7 +695,7 @@ export async function loadTenantStore(
 ): Promise<TenantStoreAccount | null> {
   if (!isSupabaseConfigured || !supabase) {
     const local = readLocalStores()[subdomain] ?? null;
-    return local ? topUpStoreProducts(local) : null;
+    return local ? hydrateStore(local) : null;
   }
   try {
     const { data, error } = await supabase
@@ -699,7 +704,7 @@ export async function loadTenantStore(
       .eq('subdomain', subdomain)
       .single();
     if (error) return null;
-    return topUpStoreProducts(tenantStoreRowToAccount(data as unknown as TenantStoreRow));
+    return hydrateStore(tenantStoreRowToAccount(data as unknown as TenantStoreRow));
   } catch (err) {
     if (opts?.cloudOnly) {
       console.error('Supabase store load failed (cloud-only, no local fallback):', err);
@@ -707,8 +712,238 @@ export async function loadTenantStore(
     }
     console.error('Supabase store load failed, falling back to localStorage:', err);
     const local = readLocalStores()[subdomain] ?? null;
-    return local ? topUpStoreProducts(local) : null;
+    return local ? hydrateStore(local) : null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Cross-template bleed sanitize (2026-12-15, Worker C)
+// ---------------------------------------------------------------------------
+// Root cause of the nbt incident (Nabta economy store showing the Naseem
+// hero, 9 categories = Nabta 4 + Naseem 4 + «الكل», 40 products = 20+20):
+// nothing on the hydration/merge path ever checked that a store_config
+// belongs to the store row's template_id. mergeStoreConfigs unioned
+// products by id across configs (a foreign-template Studio draft pushed
+// into a live store, or an approval stamp merged over the pending row
+// orders-submit created from a different-template config, unions both
+// catalogs), topUpStoreProducts unioned fill categories into whatever
+// categories were already stored, and the incoming tagline won verbatim.
+// A referral ?ref= is never read on any path in this module — the row's
+// template_id is the only template authority and is never overridden by
+// store_config.templateId, a draft, or a query param.
+//
+// sanitizeStoreCatalog is NON-DESTRUCTIVE: it returns a cleaned copy for
+// rendering/counts and never writes. The stored row only changes when a
+// later explicit save (portal edit / Studio autosave / approval stamp via
+// saveTenantStore) persists the sanitized config — that save is the
+// desired end state, same contract as the product top-up below.
+//   - foreign DEFAULT products (id/image from another template's
+//     DEFAULT_PRODUCTS_MAP, or a `<other-template>-pool-*` id) are
+//     dropped; merchant-added products (unknown id/image) are kept.
+//   - foreign DEFAULT categories (in another template's
+//     DEFAULT_CATEGORIES_MAP, not in the own template's) are dropped;
+//     merchant custom categories (in no template's defaults) are kept.
+//   - a tagline that is exactly another template's default hero/tagline/
+//     description/heroLine falls back to the own template's hero line,
+//     then the store name. A merchant-written tagline is untouched.
+//   - economy (planTier 'standard'/absent): categories capped at 4 with
+//     «الكل» virtual (never counted), products capped at 40, both after
+//     dedupe + foreign filtering so counts are never bleed-inflated.
+export const ECONOMY_MAX_CATEGORIES = 4;
+export const ECONOMY_MAX_PRODUCTS = 40;
+const ALL_CATEGORY = 'الكل';
+
+const isEconomyPlan = (plan: string | null | undefined): boolean =>
+  plan !== 'pro' && plan !== 'custom' && plan !== 'custom_3d';
+
+const canonicalImage = (url: string | undefined): string =>
+  (url ?? '').split('?')[0].trim();
+
+interface TemplateCatalogIndex {
+  ownCategories: Set<string>;
+  foreignCategories: Set<string>;
+  ownProductIds: Set<string>;
+  ownProductImages: Set<string>;
+  foreignProductIds: Set<string>;
+  foreignProductImages: Set<string>;
+  ownHeroLines: Set<string>;
+  foreignHeroLines: Set<string>;
+  ownHeroFallback: string | undefined;
+}
+
+const catalogIndexCache = new Map<string, TemplateCatalogIndex>();
+
+// Defensive accessors: fixture harnesses stub this module's imports with
+// only DEFAULT_PRODUCTS_MAP present; absent maps degrade to "no foreign
+// defaults known" instead of crashing the merge/load paths.
+const categoriesMap = (): Partial<Record<TemplateId, string[]>> =>
+  typeof DEFAULT_CATEGORIES_MAP !== 'undefined' ? DEFAULT_CATEGORIES_MAP : {};
+const taglinesMap = (): Partial<Record<TemplateId, string>> =>
+  typeof TEMPLATE_TAGLINES_MAP !== 'undefined' ? TEMPLATE_TAGLINES_MAP : {};
+const templatesCatalog = (): typeof STUDIO_TEMPLATES =>
+  typeof STUDIO_TEMPLATES !== 'undefined' ? STUDIO_TEMPLATES : [];
+
+function templateCatalogIndex(templateId: string): TemplateCatalogIndex {
+  const cached = catalogIndexCache.get(templateId);
+  if (cached) return cached;
+  const ownCategories = new Set(
+    (categoriesMap()[templateId as TemplateId] ?? []).filter(
+      (c) => c !== ALL_CATEGORY,
+    ),
+  );
+  const foreignCategories = new Set<string>();
+  for (const [id, cats] of Object.entries(categoriesMap())) {
+    if (id === templateId) continue;
+    for (const c of cats ?? []) {
+      if (c !== ALL_CATEGORY && !ownCategories.has(c)) foreignCategories.add(c);
+    }
+  }
+  const ownProducts = DEFAULT_PRODUCTS_MAP[templateId as TemplateId] ?? [];
+  const ownProductIds = new Set(ownProducts.map((p) => p.id));
+  const ownProductImages = new Set(
+    ownProducts.map((p) => canonicalImage(p.imageUrl)).filter(Boolean),
+  );
+  const foreignProductIds = new Set<string>();
+  const foreignProductImages = new Set<string>();
+  for (const [id, products] of Object.entries(DEFAULT_PRODUCTS_MAP)) {
+    if (id === templateId) continue;
+    for (const p of products ?? []) {
+      if (!ownProductIds.has(p.id)) foreignProductIds.add(p.id);
+      const img = canonicalImage(p.imageUrl);
+      if (img && !ownProductImages.has(img)) foreignProductImages.add(img);
+    }
+  }
+  const heroLinesOf = (id: string): string[] => {
+    const meta = templatesCatalog().find((t) => t.id === id);
+    return [
+      taglinesMap()[id as TemplateId],
+      meta?.eo?.heroLine,
+      meta?.description,
+    ].filter((v): v is string => !!v?.trim());
+  };
+  const ownHeroLines = new Set(heroLinesOf(templateId).map((v) => v.trim()));
+  const foreignHeroLines = new Set<string>();
+  for (const meta of templatesCatalog()) {
+    if (meta.id === templateId) continue;
+    for (const line of heroLinesOf(meta.id)) {
+      if (!ownHeroLines.has(line.trim())) foreignHeroLines.add(line.trim());
+    }
+  }
+  const ownMeta = templatesCatalog().find((t) => t.id === templateId);
+  const index: TemplateCatalogIndex = {
+    ownCategories,
+    foreignCategories,
+    ownProductIds,
+    ownProductImages,
+    foreignProductIds,
+    foreignProductImages,
+    ownHeroLines,
+    foreignHeroLines,
+    ownHeroFallback:
+      taglinesMap()[templateId as TemplateId] ?? ownMeta?.eo?.heroLine,
+  };
+  catalogIndexCache.set(templateId, index);
+  return index;
+}
+
+const isForeignDefaultProduct = (
+  product: CustomProduct,
+  templateId: string,
+  index: TemplateCatalogIndex,
+): boolean => {
+  if (index.ownProductIds.has(product.id)) return false;
+  if (index.foreignProductIds.has(product.id)) return true;
+  // Pool ids are stamped `<templateId>-pool-<niche>-<n>` (productPools);
+  // a pool id naming another template is foreign even if the catalog
+  // has since changed and the id is no longer in the map.
+  const poolMatch = /^(.+)-pool-/.exec(product.id);
+  if (poolMatch && poolMatch[1] !== templateId) return true;
+  const img = canonicalImage(product.imageUrl);
+  return !!img && index.foreignProductImages.has(img);
+};
+
+/** Hero/tagline guard shared with TenantLiveStore: returns the own
+ *  template's fallback when `tagline` is another template's default
+ *  hero line, else null (merchant copy / own default — keep as-is). */
+export function foreignTemplateHeroFallback(
+  tagline: string | null | undefined,
+  templateId: string,
+  storeName: string,
+): string | null {
+  const clean = (tagline ?? '').trim();
+  if (!clean) return null;
+  const index = templateCatalogIndex(templateId);
+  if (!index.foreignHeroLines.has(clean)) return null;
+  return index.ownHeroFallback ?? storeName;
+}
+
+/** Economy category cap: «الكل» is virtual and never counted. */
+export function capEconomyCategories(categories: string[]): string[] {
+  const real = categories.filter((c) => c !== ALL_CATEGORY).slice(0, ECONOMY_MAX_CATEGORIES);
+  return categories.includes(ALL_CATEGORY) ? [ALL_CATEGORY, ...real] : real;
+}
+
+export function sanitizeStoreConfig(
+  config: CustomStoreConfig,
+  templateId: string,
+  planTier: string | null | undefined,
+): CustomStoreConfig {
+  if (!config) return config;
+  const index = templateCatalogIndex(templateId);
+  const economy = isEconomyPlan(planTier ?? config.planTier);
+
+  const seenIds = new Set<string>();
+  let products = (config.products ?? []).filter((p) => {
+    if (!p?.id || seenIds.has(p.id)) return false;
+    seenIds.add(p.id);
+    return !isForeignDefaultProduct(p, templateId, index);
+  });
+  if (economy) products = products.slice(0, ECONOMY_MAX_PRODUCTS);
+
+  const seenCats = new Set<string>();
+  let categories = (config.categories ?? []).filter((c) => {
+    const clean = (c ?? '').trim();
+    if (!clean || seenCats.has(clean)) return false;
+    seenCats.add(clean);
+    return clean === ALL_CATEGORY || !index.foreignCategories.has(clean);
+  });
+  // Every stored category was foreign (or none stored): fall back to the
+  // own template's defaults so the storefront filter bar still works.
+  if (categories.filter((c) => c !== ALL_CATEGORY).length === 0 && index.ownCategories.size > 0) {
+    categories = [ALL_CATEGORY, ...index.ownCategories];
+  }
+  if (economy) categories = capEconomyCategories(categories);
+
+  const heroFallback = foreignTemplateHeroFallback(
+    config.tagline,
+    templateId,
+    config.storeName,
+  );
+
+  return {
+    ...config,
+    // The row's template_id is authoritative; a config claiming another
+    // template is bleed evidence, never an override.
+    templateId: templateId as TemplateId,
+    products,
+    categories,
+    ...(heroFallback ? { tagline: heroFallback } : {}),
+  };
+}
+
+export function sanitizeStoreCatalog(store: TenantStoreAccount): TenantStoreAccount {
+  if (!store?.storeConfig) return store;
+  return {
+    ...store,
+    storeConfig: sanitizeStoreConfig(store.storeConfig, store.templateId, store.planTier),
+  };
+}
+
+/** Load-path hydration: sanitize foreign bleed away first, top up from
+ *  the OWN template only, then sanitize again so the top-up's category
+ *  union can never push an economy store past 4 real categories. */
+function hydrateStore(store: TenantStoreAccount): TenantStoreAccount {
+  return sanitizeStoreCatalog(topUpStoreProducts(sanitizeStoreCatalog(store)));
 }
 
 // ---------------------------------------------------------------------------
@@ -752,10 +987,23 @@ function topUpStoreProducts(store: TenantStoreAccount): TenantStoreAccount {
   }
   if (fill.length === 0) return store;
   // Union in the added products' categories so their filter pill exists
-  // (the live storefront filters products by p.category).
+  // (the live storefront filters products by p.category). Bleed guard:
+  // never union a foreign-template category, and an economy store never
+  // exceeds 4 real categories («الكل» virtual) via the top-up — a fill
+  // product whose pill does not fit still shows under «الكل».
+  const index = templateCatalogIndex(store.templateId);
+  const economy = isEconomyPlan(store.planTier ?? store.storeConfig?.planTier);
   const categories = [...(store.storeConfig?.categories ?? [])];
   for (const p of fill) {
-    if (p.category && !categories.includes(p.category)) categories.push(p.category);
+    if (!p.category || categories.includes(p.category)) continue;
+    if (index.foreignCategories.has(p.category)) continue;
+    if (
+      economy &&
+      categories.filter((c) => c !== ALL_CATEGORY).length >= ECONOMY_MAX_CATEGORIES
+    ) {
+      continue;
+    }
+    categories.push(p.category);
   }
   return {
     ...store,
@@ -804,7 +1052,19 @@ function topUpStoreProducts(store: TenantStoreAccount): TenantStoreAccount {
 export function mergeStoreConfigs(
   base: CustomStoreConfig,
   incoming: CustomStoreConfig,
+  authoritativeTemplateId?: string,
 ): CustomStoreConfig {
+  // Cross-template bleed guard (nbt): the store ROW's template_id is
+  // authoritative. A config from another template (foreign Studio draft
+  // pushed into a live store, or a pending row created from a different
+  // template's config) must never union its default catalog/hero into
+  // this store — the merged result is sanitized against the row template
+  // below, and a foreign incoming writer does not replace the live
+  // categories/tagline at all.
+  const authTemplateId =
+    authoritativeTemplateId ?? incoming.templateId ?? base.templateId;
+  const incomingIsForeign =
+    !!incoming.templateId && !!authTemplateId && incoming.templateId !== authTemplateId;
   const mergedProducts: CustomProduct[] = [];
   const seen = new Set<string>();
   for (const p of incoming.products ?? []) {
@@ -838,13 +1098,21 @@ export function mergeStoreConfigs(
         Object.entries(rawImages).filter(([, v]) => typeof v === 'string' && v.trim()),
       )
     : undefined;
-  return normalizeStoreSections({
+  const merged = normalizeStoreSections({
     ...base,
     ...incoming,
+    // Foreign-template writer: keep the live store's categories/tagline;
+    // its default catalog is filtered by the sanitize below, merchant
+    // custom products still merge by id as before.
+    ...(incomingIsForeign
+      ? { categories: [...(base.categories ?? [])], tagline: base.tagline }
+      : {}),
     products: mergedProducts,
-    categories: Array.isArray(incoming.categories)
-      ? [...incoming.categories]
-      : [...(base.categories ?? [])],
+    categories: incomingIsForeign
+      ? [...(base.categories ?? [])]
+      : Array.isArray(incoming.categories)
+        ? [...incoming.categories]
+        : [...(base.categories ?? [])],
     deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
     // Sections merge key-by-key (a partial/old incoming object must
     // not flip newer toggles off by omission), then normalize fills
@@ -876,6 +1144,9 @@ export function mergeStoreConfigs(
       .sort()
       .pop(),
   });
+  return authTemplateId
+    ? sanitizeStoreConfig(merged, authTemplateId, merged.planTier)
+    : merged;
 }
 
 /**
@@ -906,7 +1177,8 @@ function mergeTenantStoreRecord(
     createdAt: stamped.createdAt || live.createdAt,
     salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
     ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
-    storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig),
+    // Row template_id wins over either config's claimed template.
+    storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig, stamped.templateId),
   };
 }
 
@@ -925,12 +1197,20 @@ export async function saveTenantStore(
       configUpdatedAt: new Date().toISOString(),
     },
   };
+  // Approval-stamp / save path: a config is sanitized against the row
+  // template_id before it is persisted (foreign default products/
+  // categories/hero dropped, economy capped at 4 real categories / 40
+  // products; merchant custom content kept). When a live row exists the
+  // merge below does this (and can preserve the live categories/tagline
+  // against a foreign-template writer); with no live row the stamped
+  // config is sanitized directly.
+  const stampedClean = sanitizeStoreCatalog(stamped);
   if (!isSupabaseConfigured || !supabase) {
     const stores = readLocalStores();
     const existing = stores[store.subdomain];
     stores[store.subdomain] = existing
       ? mergeTenantStoreRecord(existing, stamped)
-      : stamped;
+      : stampedClean;
     writeLocalStores(stores);
     return true;
   }
@@ -942,7 +1222,7 @@ export async function saveTenantStore(
     // the max() on the counters). No live row (new store / not readable
     // for anon) -> plain upsert, as before.
     const live = await loadTenantStore(store.subdomain, { cloudOnly: opts?.cloudOnly });
-    const toSave = live ? mergeTenantStoreRecord(live, stamped) : stamped;
+    const toSave = live ? mergeTenantStoreRecord(live, stamped) : stampedClean;
     const { error } = await supabase
       .from('tenant_stores')
       .upsert(tenantStoreAccountToRow(toSave), { onConflict: 'subdomain' });
@@ -959,7 +1239,7 @@ export async function saveTenantStore(
     const existing = stores[store.subdomain];
     stores[store.subdomain] = existing
       ? mergeTenantStoreRecord(existing, stamped)
-      : stamped;
+      : stampedClean;
     writeLocalStores(stores);
     return false;
   }

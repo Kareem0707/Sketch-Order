@@ -17,20 +17,26 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
   REFERRAL_DISCOUNT_PCT,
+  REFERRAL_MILESTONE_SIZE,
   REFERRAL_UNLOCK_THRESHOLD,
   isReferralCodeShape,
   normalizeReferralCode,
   parseReferralCode,
   referralCodeForSlug,
+  referralMilestonesEarned,
+  type ReferralRewardType,
 } from '../../config/referral';
 
 export {
   REFERRAL_DISCOUNT_PCT,
+  REFERRAL_MILESTONE_SIZE,
   REFERRAL_UNLOCK_THRESHOLD,
   isReferralCodeShape,
   normalizeReferralCode,
   parseReferralCode,
   referralCodeForSlug,
+  referralMilestonesEarned,
+  type ReferralRewardType,
 };
 
 export interface ReferralValidationResult {
@@ -174,6 +180,18 @@ export interface ReferralStoreStatus {
   referralCode: string;
   credited: number;
   pending: number;
+  /** plan_tier: 'standard' = economy, 'pro', 'custom'. */
+  planTier: string;
+}
+
+export interface ReferralRewardHistoryEntry {
+  milestone: number;
+  rewardType: ReferralRewardType;
+  storeSlug: string;
+  templateSlug: string;
+  newStoreSlug: string | null;
+  creditedCountAtClaim: number;
+  claimedAt: string;
 }
 
 export interface ReferralStatus {
@@ -184,9 +202,29 @@ export interface ReferralStatus {
   threshold: number;
   unlocked: boolean;
   isAdmin: boolean;
-  claim: { storeSlug: string; templateSlug: string; claimedAt: string } | null;
+  claim: {
+    storeSlug: string;
+    templateSlug: string;
+    claimedAt: string;
+    rewardType: ReferralRewardType;
+    milestone: number;
+  } | null;
+  /** Back-compat: a milestone is waiting (milestonesAvailable > 0). */
   claimAvailable: boolean;
   schemaMissing: boolean;
+  /** Dual-reward SQL not applied yet — claim-reward will refuse. */
+  rewardSchemaMissing: boolean;
+  rewardClaimedType: ReferralRewardType | null;
+  milestonesEarned: number;
+  milestonesClaimed: number;
+  milestonesAvailable: number;
+  rewardClaimAvailable: boolean;
+  rewardHistory: ReferralRewardHistoryEntry[];
+  pendingSecondStore: {
+    templateSlug: string;
+    milestone: number;
+    claimedAt: string;
+  } | null;
   referrals: {
     referredSlug: string;
     status: string;
@@ -260,11 +298,18 @@ function sanitizeStatus(raw: unknown): ReferralStatus | null {
             : referralCodeForSlug(typeof s.slug === 'string' ? s.slug : ''),
         credited: num(s.credited),
         pending: num(s.pending),
+        planTier: typeof s.planTier === 'string' ? s.planTier : '',
       }))
     : [];
   const claimRaw =
     r.claim && typeof r.claim === 'object'
       ? (r.claim as Record<string, unknown>)
+      : null;
+  const rewardType = (v: unknown): ReferralRewardType =>
+    v === 'pro_upgrade' || v === 'second_economy_store' ? v : 'free_template';
+  const pendingRaw =
+    r.pendingSecondStore && typeof r.pendingSecondStore === 'object'
+      ? (r.pendingSecondStore as Record<string, unknown>)
       : null;
   return {
     email: typeof r.email === 'string' ? r.email : '',
@@ -280,10 +325,48 @@ function sanitizeStatus(raw: unknown): ReferralStatus | null {
           templateSlug:
             typeof claimRaw.templateSlug === 'string' ? claimRaw.templateSlug : '',
           claimedAt: typeof claimRaw.claimedAt === 'string' ? claimRaw.claimedAt : '',
+          rewardType: rewardType(claimRaw.rewardType),
+          milestone: num(claimRaw.milestone) || 1,
         }
       : null,
     claimAvailable: r.claimAvailable === true,
     schemaMissing: r.schemaMissing === true,
+    rewardSchemaMissing: r.rewardSchemaMissing === true,
+    rewardClaimedType:
+      r.rewardClaimedType === 'pro_upgrade' ||
+      r.rewardClaimedType === 'second_economy_store' ||
+      r.rewardClaimedType === 'free_template'
+        ? r.rewardClaimedType
+        : null,
+    milestonesEarned: num(r.milestonesEarned),
+    milestonesClaimed: num(r.milestonesClaimed),
+    milestonesAvailable: num(r.milestonesAvailable),
+    rewardClaimAvailable: r.rewardClaimAvailable === true,
+    rewardHistory: Array.isArray(r.rewardHistory)
+      ? (r.rewardHistory as Record<string, unknown>[]).map((e) => ({
+          milestone: num(e.milestone),
+          rewardType: rewardType(e.rewardType),
+          storeSlug: typeof e.storeSlug === 'string' ? e.storeSlug : '',
+          templateSlug: typeof e.templateSlug === 'string' ? e.templateSlug : '',
+          newStoreSlug:
+            typeof e.newStoreSlug === 'string' && e.newStoreSlug
+              ? e.newStoreSlug
+              : null,
+          creditedCountAtClaim: num(e.creditedCountAtClaim),
+          claimedAt: typeof e.claimedAt === 'string' ? e.claimedAt : '',
+        }))
+      : [],
+    pendingSecondStore: pendingRaw
+      ? {
+          templateSlug:
+            typeof pendingRaw.templateSlug === 'string'
+              ? pendingRaw.templateSlug
+              : '',
+          milestone: num(pendingRaw.milestone),
+          claimedAt:
+            typeof pendingRaw.claimedAt === 'string' ? pendingRaw.claimedAt : '',
+        }
+      : null,
     referrals: Array.isArray(r.referrals)
       ? (r.referrals as Record<string, unknown>[]).map((x) => ({
           referredSlug: typeof x.referredSlug === 'string' ? x.referredSlug : '',
@@ -303,7 +386,9 @@ export async function fetchReferralStatus(): Promise<ReferralStatus | null> {
 
 export interface ClaimFreeTemplateResult {
   ok: boolean;
+  errorCode: string;
   messageAr: string;
+  warnings: string[];
   status: ReferralStatus | null;
 }
 
@@ -319,10 +404,108 @@ export async function claimFreeTemplate(
   });
   return {
     ok,
+    errorCode: typeof body?.errorCode === 'string' ? body.errorCode : '',
     messageAr:
       typeof body?.messageAr === 'string'
         ? body.messageAr
         : 'حصلت مشكلة أثناء الاستلام — حاول تاني.',
+    warnings: Array.isArray(body?.warnings)
+      ? (body.warnings as unknown[]).filter(
+          (w): w is string => typeof w === 'string',
+        )
+      : [],
+    status: body ? sanitizeStatus(body.referral) : null,
+  };
+}
+
+export interface ReferralRewardOutcome {
+  rewardType: ReferralRewardType;
+  milestone: number;
+  storeSlug: string;
+  templateSlug: string;
+  newStoreSlug: string | null;
+  planTier: string;
+  entitlementPending: boolean;
+  auditLogged: boolean;
+}
+
+export interface ClaimReferralRewardResult {
+  ok: boolean;
+  errorCode: string;
+  messageAr: string;
+  warnings: string[];
+  alreadyClaimed: boolean;
+  schemaMissing: boolean;
+  reward: ReferralRewardOutcome | null;
+  status: ReferralStatus | null;
+}
+
+/**
+ * Claim one milestone as a dual reward (every 2 credited referrals
+ * = 1 milestone):
+ *  - 'pro_upgrade': economy store -> Pro. storeSlug optional
+ *    (defaults to the first active economy store).
+ *  - 'second_economy_store': templateSlug required. Pass
+ *    newStoreSlug (+ storeName) to create the second standard-plan
+ *    store now, or omit it to save the entitlement
+ *    (status.pendingSecondStore) and fulfil it with a later call
+ *    carrying newStoreSlug — no second milestone is spent.
+ */
+export async function claimReferralReward(
+  rewardType: 'pro_upgrade' | 'second_economy_store',
+  opts: {
+    storeSlug?: string;
+    templateSlug?: string;
+    newStoreSlug?: string;
+    storeName?: string;
+  } = {},
+): Promise<ClaimReferralRewardResult> {
+  const { ok, body } = await postReferral({
+    action: 'claim-reward',
+    rewardType,
+    ...(opts.storeSlug ? { storeSlug: opts.storeSlug } : {}),
+    ...(opts.templateSlug ? { templateSlug: opts.templateSlug } : {}),
+    ...(opts.newStoreSlug ? { newStoreSlug: opts.newStoreSlug } : {}),
+    ...(opts.storeName ? { storeName: opts.storeName } : {}),
+  });
+  const raw =
+    body?.reward && typeof body.reward === 'object'
+      ? (body.reward as Record<string, unknown>)
+      : null;
+  return {
+    ok,
+    errorCode: typeof body?.errorCode === 'string' ? body.errorCode : '',
+    messageAr:
+      typeof body?.messageAr === 'string'
+        ? body.messageAr
+        : 'حصلت مشكلة أثناء الاستلام — حاول تاني.',
+    warnings: Array.isArray(body?.warnings)
+      ? (body.warnings as unknown[]).filter(
+          (w): w is string => typeof w === 'string',
+        )
+      : [],
+    alreadyClaimed: body?.alreadyClaimed === true,
+    schemaMissing: body?.schemaMissing === true,
+    reward: raw
+      ? {
+          rewardType:
+            raw.rewardType === 'pro_upgrade' ||
+            raw.rewardType === 'second_economy_store'
+              ? raw.rewardType
+              : 'free_template',
+          milestone: typeof raw.milestone === 'number' ? raw.milestone : 0,
+          storeSlug: typeof raw.storeSlug === 'string' ? raw.storeSlug : '',
+          templateSlug:
+            typeof raw.templateSlug === 'string' ? raw.templateSlug : '',
+          newStoreSlug:
+            typeof raw.newStoreSlug === 'string' && raw.newStoreSlug
+              ? raw.newStoreSlug
+              : null,
+          planTier: typeof raw.planTier === 'string' ? raw.planTier : '',
+          entitlementPending: raw.entitlementPending === true,
+          auditLogged: raw.auditLogged === true,
+        }
+      : null,
     status: body ? sanitizeStatus(body.referral) : null,
   };
 }

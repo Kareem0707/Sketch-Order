@@ -1,5 +1,5 @@
-// M5 Merchant OS — plan preview switcher, economy lock, quota meter.
-// Every lock carries ONE upgrade CTA — «ترقية للباقة الاحترافية» —
+// Merchant portal — plan preview switcher, economy lock, quota meter.
+// Every lock carries ONE upgrade CTA — «ترقية للباقة الاحترافية الآن ←» —
 // opening PlanUpgradeModal (pay the Pro−Economy difference, upload
 // the receipt, admin approves). The old WhatsApp + «شوف الباقات»
 // buttons are gone from the portal (2026-12-15). Outside the portal
@@ -41,14 +41,14 @@ export const PlanUpgradeButton: React.FC<{
     return (
       <a href={UPGRADE_ORDER_LINK} data-upgrade-cta="plan-upgrade" className={cls}>
         <Crown className="h-4 w-4" />
-        ترقية للباقة الاحترافية
+        ترقية للباقة الاحترافية الآن ←
       </a>
     );
   }
   return (
     <button type="button" onClick={onUpgrade} data-upgrade-cta="plan-upgrade" className={cls}>
       <Crown className="h-4 w-4" />
-      ترقية للباقة الاحترافية
+      ترقية للباقة الاحترافية الآن ←
     </button>
   );
 };
@@ -93,8 +93,10 @@ export const PlanPreviewSwitcher: React.FC<{
   </div>
 );
 
-/** Blurred locked feature with upgrade CTA. Children render blurred
- *  behind the lock so the merchant sees what Pro unlocks. */
+/** Locked feature with ONE upgrade CTA. No blurred/grey placeholder
+ *  preview behind the lock — just the feature name, why Pro helps,
+ *  and the single upgrade button. `children` is accepted for call-site
+ *  compatibility but intentionally never rendered. */
 export const LockedFeature: React.FC<{
   featureAr: string;
   storeName: string;
@@ -103,24 +105,16 @@ export const LockedFeature: React.FC<{
    *  (admin support view — only the owner can submit an upgrade). */
   onUpgrade?: (() => void) | null;
   children?: React.ReactNode;
-}> = ({ featureAr, dark, onUpgrade, children }) => {
+}> = ({ featureAr, dark, onUpgrade }) => {
   const diffEgp = useUpgradeDiffEgp();
   return (
   <div
     data-locked-feature={featureAr}
-    className={`relative overflow-hidden rounded-2xl border-2 border-dashed ${
+    className={`rounded-2xl border-2 border-dashed ${
       dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-[#0F0F0F]/25 bg-white'
     }`}
   >
-    {/* inert: blurred preview must not be keyboard-focusable or
-        activatable behind the lock (pointer-events-none alone left
-        Tab/Enter able to reach locked controls). */}
-    {children ? (
-      <div aria-hidden inert className="pointer-events-none select-none blur-[6px] opacity-60">
-        {children}
-      </div>
-    ) : null}
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-5 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 p-5 text-center">
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
         <Lock className="h-5 w-5" />
       </span>
@@ -133,6 +127,54 @@ export const LockedFeature: React.FC<{
       {onUpgrade !== null && <PlanUpgradeButton onUpgrade={onUpgrade} />}
     </div>
   </div>
+  );
+};
+
+/** ONE unified Pro upgrade card (Overview): COGS/profit + peak-hours
+ *  (and the other Pro perks) as bullets, ONE upgrade button opening
+ *  PlanUpgradeModal. Replaces the separate lock cards. */
+export const UnifiedProUpgradeCard: React.FC<{
+  dark?: boolean;
+  onUpgrade?: (() => void) | null;
+}> = ({ dark, onUpgrade }) => {
+  const diffEgp = useUpgradeDiffEgp();
+  const perks = [
+    'حساب التكلفة وصافي الربح لكل طلب',
+    'تحليل ساعات الذروة — اعرف أنسب وقت للإعلانات والعروض',
+    'تحليلات مبيعات كاملة لمتجرك',
+    'منتجات وتصنيفات بعدد غير محدود',
+    'أكواد خصم وإعداد طرق الدفع بأرقامك',
+  ];
+  return (
+    <div
+      data-unified-pro-upgrade
+      className={`rounded-2xl border-2 border-dashed p-5 space-y-3 ${
+        dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-[#0F0F0F]/25 bg-white'
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
+          <Crown className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-black">أدوات الباقة الاحترافية Pro</p>
+          <p className="text-[11px] font-bold opacity-70">
+            {onUpgrade === null
+              ? 'الأدوات دي بتتفعّل لما صاحب المتجر يرقّي باقته للاحترافية.'
+              : `ادفع فرق الباقة بس (${formatNum(diffEgp)} ج.م) وفعّل كل ده مرة واحدة:`}
+          </p>
+        </div>
+      </div>
+      <ul className="space-y-1.5 text-xs font-bold">
+        {perks.map((perk) => (
+          <li key={perk} className="flex items-start gap-2">
+            <span aria-hidden className="mt-0.5 text-[#C2410C] dark:text-[#E88B4D]">✓</span>
+            <span>{perk}</span>
+          </li>
+        ))}
+      </ul>
+      {onUpgrade !== null && <PlanUpgradeButton onUpgrade={onUpgrade} />}
+    </div>
   );
 };
 

@@ -198,7 +198,7 @@ const portal = readFileSync(new URL('../src/components/ClientMerchantPortal.tsx'
 const modal = readFileSync(new URL('../src/components/merchant/PlanUpgradeModal.tsx', import.meta.url), 'utf8');
 const planUi = readFileSync(new URL('../src/components/merchant/MerchantPlanUi.tsx', import.meta.url), 'utf8');
 ok('single upgrade modal', (portal.match(/<PlanUpgradeModal/g) ?? []).length === 1);
-ok('plan preview admin-only', portal.includes('{isAdminEntry && (\n <PlanPreviewSwitcher'));
+ok('plan preview admin-only', portal.includes('{effectiveIsAdminEntry && (\n <PlanPreviewSwitcher'));
 ok('one clean store-link card', (portal.match(/data-store-link-card/g) ?? []).length === 1 && !portal.includes("|| 'kaira'"));
 ok('dual-store switcher present', portal.includes('data-store-switcher'));
 const visible = (portal + planUi).replace(/^\s*\/\/.*$/gm, '');

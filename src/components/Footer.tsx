@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUp, Hammer, ShieldCheck, CheckCircle2, Zap } from 'lucide-react';
+import { Hammer, ShieldCheck, CheckCircle2, Zap } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick } from '../utils/soundEffects';
 import logoImg from '../assets/sketch-order-logo.png';
@@ -16,14 +16,9 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  const scrollToTop = () => {
-    playClick();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   // Module 6 — SINGLE-SOURCE bottom clearance: the footer carries ALL
-  // of it (M4 2026-12-13: 96px mobile / 104px md+, + safe-area), so the copyright +
-  // back-to-top end ~20px above the floating dock with zero dead void.
+  // of it (M4 2026-12-13: 96px mobile / 104px md+, + safe-area), so the copyright ends ~20px above the floating dock with zero dead void.
   // The old pb-32 here + pb-32 on the App root stacked to 256px of
   // blank. Do NOT add clearance anywhere else on this path (no root
   // padding, no spacer below the button). Phase 4's platform
@@ -99,24 +94,16 @@ export const Footer: React.FC<FooterProps> = ({
             own mb-8/md:mb-12 already spaces it from above. */}
         <HandDrawnDivider variant="pencil" height={4} className="my-0 opacity-30" />
 
-        {/* Bottom Bar: Copyright & Back to Top */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* Bottom Bar: copyright only — back-to-top is the floating
+            circular MobileBackToTop button, no centered duplicate. */}
+        <div className="flex items-center justify-center text-center gap-4 text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span>
               {t('footer.014', { year: new Date().getFullYear() })}
             </span>
             <a href="#/privacy" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{t('footer.012')}</a>
           </div>
 
-          <SketchButton
-            variant="secondary"
-            size="sm"
-            onClick={scrollToTop}
-            title={t('footer.001')}
-          >
-            <span>{t('footer.013')}</span>
-            <ArrowUp className="w-3.5 h-3.5 shrink-0" />
-          </SketchButton>
         </div>
 
       </div>

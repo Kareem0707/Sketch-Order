@@ -25,7 +25,6 @@ import {
  Lock,
  ShieldAlert,
  TrendingUp,
-ArrowLeft,
  Gift,
 } from 'lucide-react';
 import type {
@@ -69,7 +68,6 @@ import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP, STUDIO_TEMPLATES, SizeGui
 import { LAYOUT_PRESETS, layoutPresetById, storeLayoutFor, templateDisplayName } from './studioData';
 import {
  useReferralStatus,
- claimFreeTemplate,
  referralCodeForSlug,
  REFERRAL_UNLOCK_THRESHOLD,
 } from '../lib/referral';
@@ -99,7 +97,7 @@ import {
   loadInventoryLogs, appendInventoryLogs, loadExpenses, saveExpenses,
   syncStockMovement, type StoreExpense,
 } from '../lib/merchantOsSync';
-import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton, useUpgradeDiffEgp } from './merchant/MerchantPlanUi';
+import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton, UnifiedProUpgradeCard, useUpgradeDiffEgp } from './merchant/MerchantPlanUi';
 import { PlanUpgradeModal } from './merchant/PlanUpgradeModal';
 import { useMyStores } from '../hooks/useMyStores';
 import { clearUserCache, hydrateUserState, wipeForAccountSwitch } from '../lib/userSync';
@@ -117,6 +115,15 @@ export const gatedPlanOf = (
   real: MerchantPlanId,
 ): MerchantPlanId =>
   preview && PLAN_RANK[preview] < PLAN_RANK[real] ? preview : real;
+
+/** «الكل» is a virtual storefront filter, never a real category:
+ *  it must not count toward the economy 4-category quota or show
+ *  as a deletable category row. */
+export const actualCategoriesOf = (categories: string[]): string[] =>
+  categories.filter((c) => {
+    const v = c.trim().toLowerCase();
+    return v !== '' && v !== 'الكل' && v !== 'all';
+  });
 
 interface ClientMerchantPortalProps {
  onBackToHome: () => void;
@@ -213,6 +220,19 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    ssoStatus,
  });
 
+ // ROOT GATING (plan preview): admin entry is ONLY a platform-admin
+ // account entering a store it does NOT own. If the signed-in email
+ // IS the store owner, this is a real owner entry no matter which
+ // path opened the store (choose list / single-store shortcut used
+ // to stamp asAdmin=true even for the admin's own store, leaking the
+ // plan-preview switcher to a real economy owner). Every preview /
+ // lock / upgrade surface below keys off this derived value, never
+ // the raw state.
+ const ownerEmailOfCurrent = (currentStore?.ownerEmail || '').trim().toLowerCase();
+ const isOwnerEntry = !!gateEmail && !!ownerEmailOfCurrent && gateEmail === ownerEmailOfCurrent;
+ const effectiveIsAdminEntry =
+   isAdminEntry && !isOwnerEntry && isPlatformAdminEmail(gateEmail);
+
  // Referral system (2026-12-15): {SLUG}SK code = 10% for the buyer,
  // credited when the referred store is approved/paid. 2 credited
  // referrals unlock structure/layout editing below + the free
@@ -220,7 +240,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // the explanation (platform admin bypasses for support).
  const referral = useReferralStatus(gateEmail || profileEmail);
  const upgradeDiffEgp = useUpgradeDiffEgp();
- const layoutLocked = !referral.unlocked && !isAdminEntry; // admin support bypass
+ const layoutLocked = !referral.unlocked && !effectiveIsAdminEntry; // admin support bypass
  const [claimTemplateId, setClaimTemplateId] = useState('');
  const [claimBusy, setClaimBusy] = useState(false);
  const [claimNote, setClaimNote] = useState('');
@@ -413,8 +433,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }, [ssoPending, profileEmail]);
 
  // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
- const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'categories' | 'customers' | 'analytics' | 'settings'>('overview');
- // M5 Merchant OS: plan PREVIEW (never changes the real plan; ?plan=
+ const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'categories' | 'customers' | 'analytics' | 'referrals' | 'settings'>('overview');
+ // Plan PREVIEW (never changes the real plan; ?plan=
  // deep-links a preview for demos/support) + OS local state.
  const [previewPlan, setPreviewPlan] = useState<MerchantPlanId | null>(() => {
    try {
@@ -422,6 +442,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      return q ? merchantPlanOf(q) : null;
    } catch { return null; }
  });
+ // A real owner can never hold a preview plan (e.g. via ?plan=pro):
+ // once his store is open and this is not a true admin entry, the
+ // preview state is wiped, so nothing downstream can mutate to
+ // Pro/Custom without an approved upgrade.
+ useEffect(() => {
+   if (gate === 'open' && !effectiveIsAdminEntry && previewPlan !== null) {
+     setPreviewPlan(null);
+   }
+ }, [gate, effectiveIsAdminEntry, previewPlan]);
  const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
  const [waTemplate, setWaTemplate] = useState<WhatsAppTemplateKind>('confirmed');
  const [inventoryLogs, setInventoryLogs] = useState<InventoryLogEntry[]>([]);
@@ -526,8 +555,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }, [drawerOrderId]);
  const [newCustomDomainInput, setNewCustomDomainInput] = useState<string>('');
 
- const [copiedDnsIp, setCopiedDnsIp] = useState<boolean>(false);
- const [copiedCname, setCopiedCname] = useState<boolean>(false);
  const [vercelAddNote, setVercelAddNote] = useState<string | null>(null);
 
  // Load stores: Supabase when configured (real stores only, no demo
@@ -648,7 +675,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setCurrentStore(store);
  setOrders([]);
  setOrdersError(null);
- setIsAdminEntry(asAdmin);
+ // Owner entry is never admin entry (see effectiveIsAdminEntry).
+ setIsAdminEntry(
+   asAdmin &&
+     !(
+       gateEmail &&
+       (store.ownerEmail || '').trim().toLowerCase() === gateEmail
+     ),
+ );
  try {
  localStorage.setItem('sketch_logged_merchant', store.subdomain);
  } catch {}
@@ -1075,31 +1109,89 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  window.setTimeout(() => setLayoutSavedNote(false), 3000);
  };
 
- // Free 2nd-template claim (2+ credited referrals, once per owner):
- // the server verifies ownership + credited count, records the claim,
- // applies the template to the store and stamps purchased_templates.
- const handleClaimFreeTemplate = async () => {
- if (!currentStore || !activeSubdomain || !claimTemplateId || claimBusy) return;
- setClaimBusy(true);
- setClaimNote('');
- const claimingSlug = activeSubdomain;
- const claimedTemplate = claimTemplateId;
- const result = await claimFreeTemplate(claimingSlug, claimedTemplate);
- setClaimBusy(false);
- if (activeSubdomainRef.current === claimingSlug) setClaimNote(result.messageAr);
- if (result.ok) {
- playCashSound();
- const applyClaim = (store: TenantStoreAccount): TenantStoreAccount => ({
- ...store,
- templateId: claimedTemplate as TenantStoreAccount['templateId'],
- storeConfig: { ...store.storeConfig, templateId: claimedTemplate as TenantStoreAccount['templateId'] },
- });
- setAllStores((prev) => (prev[claimingSlug] ? { ...prev, [claimingSlug]: applyClaim(prev[claimingSlug]) } : prev));
- if (activeSubdomainRef.current === claimingSlug) {
- setCurrentStore((prev) => (prev && prev.subdomain === claimingSlug ? applyClaim(prev) : prev));
- }
- referral.refresh();
- }
+ // Referral reward choice (2+ credited referrals): free Pro upgrade
+ // OR a free 2nd economy store. POST /api/referral claim-reward with
+ // the SAME owner auth as the existing claim call (Supabase session
+ // Bearer and/or the tab-session Google credential — never a bare
+ // email). schemaMissing / already-claimed are reported honestly
+ // from the server body; status is refreshed either way.
+ const handleClaimReward = async (
+   rewardType: 'pro_upgrade' | 'second_economy_store',
+ ) => {
+   if (!currentStore || !activeSubdomain || claimBusy) return;
+   if (rewardType === 'second_economy_store' && !claimTemplateId) return;
+   setClaimBusy(true);
+   setClaimNote('');
+   const claimingSlug = activeSubdomain;
+   try {
+     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+     if (sbSession?.access_token) {
+       headers.Authorization = `Bearer ${sbSession.access_token}`;
+     }
+     let credential = '';
+     try {
+       credential = sessionStorage.getItem('sketch_google_credential') ?? '';
+     } catch {
+       credential = '';
+     }
+     if (!sbSession?.access_token && !credential) {
+       setClaimNote('سجّل دخولك بحساب صاحب المتجر الأول عشان تستلم مكافأتك.');
+       return;
+     }
+     const res = await fetch('/api/referral', {
+       method: 'POST',
+       headers,
+       body: JSON.stringify({
+         action: 'claim-reward',
+         rewardType,
+         storeSlug: claimingSlug,
+         ...(rewardType === 'second_economy_store'
+           ? { templateSlug: claimTemplateId }
+           : {}),
+         ...(credential ? { credential } : {}),
+       }),
+     });
+     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+     const referralBody =
+       body?.referral && typeof body.referral === 'object'
+         ? (body.referral as Record<string, unknown>)
+         : null;
+     const schemaMissing =
+       body?.schemaMissing === true || referralBody?.schemaMissing === true;
+     const alreadyClaimed =
+       body?.claimed === true ||
+       body?.alreadyClaimed === true ||
+       !!(referralBody?.claim && typeof referralBody.claim === 'object');
+     const serverMessage =
+       typeof body?.messageAr === 'string' ? body.messageAr : '';
+     if (activeSubdomainRef.current === claimingSlug) {
+       if (schemaMissing) {
+         setClaimNote(
+           serverMessage ||
+             'نظام المكافآت لسه بيتم تفعيله — اختيارك ما اتسجلش لسه، جرّب تاني أول ما التفعيل يكمل وإحالاتك محفوظة.',
+         );
+       } else if (res.ok && body?.ok === true) {
+         playCashSound();
+         setClaimNote(
+           serverMessage ||
+             (rewardType === 'pro_upgrade'
+               ? 'مبروك! اتسجلت ترقيتك المجانية للباقة الاحترافية Pro.'
+               : 'مبروك! اتسجل متجرك التاني المجاني بالباقة الاقتصادية.'),
+         );
+       } else if (alreadyClaimed) {
+         setClaimNote(serverMessage || 'استلمت مكافأتك قبل كده — المكافأة بتتاخد مرة واحدة.');
+       } else {
+         setClaimNote(serverMessage || 'حصلت مشكلة أثناء استلام المكافأة — حاول تاني.');
+       }
+     }
+   } catch {
+     if (activeSubdomainRef.current === claimingSlug) {
+       setClaimNote('حصلت مشكلة في الاتصال أثناء استلام المكافأة — حاول تاني.');
+     }
+   } finally {
+     setClaimBusy(false);
+     referral.refresh();
+   }
  };
 
  // Dual-store swap: every per-store transient resets when the store
@@ -1199,7 +1291,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      } : o);
      // If the status write fails below, undo the stock movement too
      // (inverse apply + persist + RPC) — never leave stock deducted
-     // for a status the database does not have (QA Stage2).
+     // for a status the server does not have (QA Stage2).
      const storeBeforeStock = currentStore;
      rollbackStock = () => {
        const inverse = applyOrderToProducts(
@@ -1227,7 +1319,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (isSupabaseConfigured) {
  // The update goes to Supabase (anon may update status only — see
  // schema.sql). If it fails, revert the optimistic change so the
- // portal never shows a status the database does not have.
+ // portal never shows a status the server does not have.
  const ok = await updateTenantOrderStatus(activeSubdomain, orders.find((o) => o.id === orderId) ?? { id: orderId }, newStatus);
  if (!ok) {
  setOrders(previous);
@@ -1294,7 +1386,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // limit the merchant lands on the products tab lock/upgrade CTA,
  // never a dead button.
  if (currentStore) {
-   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (productQuota(plan, currentStore.storeConfig.products.length).atLimit) {
      setActiveTab('products');
      return;
@@ -1436,13 +1528,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // M5 quotas (economy): new product / new category beyond the plan
  // limit is refused with a clear message; editing stays allowed.
- const effectivePlan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+ const effectivePlan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
  if (!editingProductId && productQuota(effectivePlan, currentStore.storeConfig.products.length).atLimit) {
    setFormError('وصلت للحد الأقصى للمنتجات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
    return;
  }
- if (!currentStore.storeConfig.categories.includes(category)
-   && categoryQuota(effectivePlan, currentStore.storeConfig.categories.length).atLimit) {
+ if (!actualCategoriesOf(currentStore.storeConfig.categories).includes(category)
+   && categoryQuota(effectivePlan, actualCategoriesOf(currentStore.storeConfig.categories).length).atLimit) {
    setFormError('وصلت للحد الأقصى للتصنيفات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
    return;
  }
@@ -1529,7 +1621,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  };
 
-  // Guaranteed 100% Working Live Store URL (No DNS wait required, live on deployed domain immediately)
+  // The store's ready-to-share link (works immediately).
   const storeSlugForLink = currentStore?.subdomain || activeSubdomain || '';
   const guaranteedLiveStoreUrl = storeSlugForLink
     ? `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#/store/${storeSlugForLink}`
@@ -1558,7 +1650,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     // customDomain with sketchorder.vercel.app) or a non-domain.
     if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(clean)
       || clean === 'sketchorder.vercel.app' || clean.endsWith('.vercel.app')) {
-      setVercelAddNote('اكتب دومينك الخاص بس (مثال: mystore.com) — رابط Sketch Order نفسه مش محتاج حفظ.');
+      setVercelAddNote('اكتب رابطك الخاص بس (مثال: mystore.com) — رابط متجرك الجاهز للمشاركة شغال أصلاً ومش محتاج حفظ.');
       return;
     }
     playCashSound();
@@ -1569,7 +1661,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
       if (vRes.success) {
         setVercelAddNote(t('portal.017'));
       } else {
-        setVercelAddNote('الرابط اتحفظ — لو ما اشتغلش خلال شوية كلّمنا واتساب وهنراجعه معاك.');
+        setVercelAddNote('طلبك اتسجل — هنكمل الربط معاك، ولو احتجنا أي حاجة هنكلمك.');
       }
     }
 
@@ -1584,13 +1676,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     setCurrentStore(updatedStore);
     const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
     void persistStores(updatedStores);
-    // Keep the modal open when there is a Vercel/DNS note to read —
+    // Keep the modal open when there is a friendly note to read —
     // closing immediately meant the note was never seen.
     if (!isVercelConfigured()) setIsEditDomainModalOpen(false);
-    else setVercelAddNote((prev) => prev ?? 'اتحفظ الدومين — كمّل سجلات DNS اللي تحت وبعدين اقفل.');
+    else setVercelAddNote((prev) => prev ?? 'اتحفظ طلبك — هنكمل الربط معاك ونبعتلك أول ما يشتغل.');
   };
 
- // ---- M5 Merchant OS helpers ----
+ // ---- Merchant portal helpers ----
  const saveStoreConfig = (patch: Partial<TenantStoreAccount['storeConfig']>) => {
    if (!currentStore || !activeSubdomain) return;
    const updatedStore: TenantStoreAccount = {
@@ -1603,12 +1695,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const handleAddCategory = () => {
    const name = newCategoryName.trim();
    if (!name || !currentStore) return;
-   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
-   if (currentStore.storeConfig.categories.includes(name)) {
+   const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   if (name === 'الكل' || actualCategoriesOf(currentStore.storeConfig.categories).includes(name)) {
      setCategoryNote(`تصنيف «${name}» موجود أصلاً.`);
      return;
    }
-   if (categoryQuota(plan, currentStore.storeConfig.categories.length).atLimit) {
+   if (categoryQuota(plan, actualCategoriesOf(currentStore.storeConfig.categories).length).atLimit) {
      setCategoryNote('وصلت للحد الأقصى للتصنيفات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
      return;
    }
@@ -1626,7 +1718,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  const handleSaveMerchantSettings = () => {
    if (!currentStore) return;
-   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    const planCaps = capabilitiesFor(plan);
    if (planCaps.paymentsConfig) {
      const payments = settingsDraft.payments ?? { cod: true, instapay: true, vodafoneCash: true };
@@ -1665,7 +1757,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  const handleExportOrders = () => {
    if (!currentStore) return;
-   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (!capabilitiesFor(plan).exportData) return;
    const blob = new Blob([ordersToCsv(orders)], { type: 'text/csv;charset=utf-8' });
    const url = URL.createObjectURL(blob);
@@ -1687,7 +1779,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  const handleVariantStockChange = (productId: string, key: string, raw: string) => {
    if (!currentStore) return;
-   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (!capabilitiesFor(plan).variantStock) return;
    const qty = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
    const products = currentStore.storeConfig.products.map((prod) => {
@@ -1995,20 +2087,19 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // ⚠️ Economy quotas/locks differ from the 2026-12-01 definitions;
  // Kareem confirmation pending (see merchant-plans.ts FLAG).
  const realPlan: MerchantPlanId = merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier);
- const planTier: 'standard' | 'pro' | 'custom' =
- realPlan === 'economy' ? 'standard' : realPlan;
- const effectivePlan: MerchantPlanId = gatedPlanOf(isAdminEntry ? previewPlan : null, realPlan);
+ const effectivePlan: MerchantPlanId = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, realPlan);
  const caps = capabilitiesFor(effectivePlan);
  const hasAnalytics = caps.analytics;
- const PLAN_AR_NAME: Record<typeof planTier, string> = {
- standard: t('order.001'),
- pro: t('order.008'),
- custom: t('order.015'),
- };
- const isPreviewingOtherPlan = isAdminEntry && previewPlan !== null && previewPlan !== realPlan;
- const upgradeAction = isAdminEntry ? null : () => setIsPlanUpgradeOpen(true);
+ const isPreviewingOtherPlan = effectiveIsAdminEntry && previewPlan !== null && previewPlan !== realPlan;
+ const upgradeAction = effectiveIsAdminEntry ? null : () => setIsPlanUpgradeOpen(true);
  const prodQuota = productQuota(effectivePlan, currentStore.storeConfig.products.length);
- const catQuota = categoryQuota(effectivePlan, currentStore.storeConfig.categories.length);
+ const actualCategories = actualCategoriesOf(currentStore.storeConfig.categories);
+ const catQuotaRaw = categoryQuota(effectivePlan, actualCategories.length);
+ // Economy display is min(actual, 4)/4 — «الكل» never counts and a
+ // legacy over-quota list never shows e.g. 7/4.
+ const catQuota = effectivePlan === 'economy'
+   ? { ...catQuotaRaw, used: Math.min(actualCategories.length, catQuotaRaw.max) }
+   : catQuotaRaw;
  const customers = customersFromOrders(orders);
  const peak = peakHours(orders);
  const peakMax = Math.max(1, ...peak.map((h) => h.orders));
@@ -2062,6 +2153,180 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  .sort((a, b) => b.revenue - a.revenue)
  .slice(0, 5);
  const recentAnalyticsOrders = orders.slice(0, 5);
+ // Referral hub («الكوبون والمكافآت»): prominent card in Overview +
+ // its own tab. Coupon {SLUG}SK, copy + WhatsApp share, 3 benefit
+ // bullets, X/2 progress, and at >=2 the dual reward choice.
+ const referralCode = referralCodeForSlug(activeSubdomain ?? currentStore.subdomain);
+ const creditedReferrals = referral.status?.creditedCount ?? 0;
+ const referralProgress = Math.min(creditedReferrals, REFERRAL_UNLOCK_THRESHOLD);
+ const rewardReady =
+   creditedReferrals >= REFERRAL_UNLOCK_THRESHOLD || referral.status?.claimAvailable === true;
+ const renderReferralHub = () => (
+ <div
+ className={`p-5 rounded-2xl border-2 space-y-3 ${
+ isDarkMode
+ ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
+ : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
+ }`}
+ data-referral-card
+ >
+ <div>
+ <h3 className="font-heading font-black text-base flex items-center gap-2">
+ <Gift className="w-5 h-5 text-[#C2410C] dark:text-[#E88B4D]" />
+ الكوبون والمكافآت
+ </h3>
+ <ul className="mt-2 space-y-1.5 text-xs font-bold leading-relaxed">
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>صاحبك ياخد خصم 10% لما يستخدم الكوبون بتاعك وهو بيشتري متجره.</span></li>
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>لما صديقين يشتروا بالكوبون ويتعتمد طلبهم، تكسب مكافأة مجانية قيمتها أكتر من 1,250 ج.م.</span></li>
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>المكافأة باختيارك: ترقية مجانية للباقة الاحترافية Pro، أو متجر تاني مجاناً بالباقة الاقتصادية.</span></li>
+ </ul>
+ </div>
+ <div className="flex flex-wrap items-center gap-2">
+ <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#C2410C]/[0.07] font-black text-sm" data-referral-code>
+ {referralCode}
+ </span>
+ <button
+ type="button"
+ onClick={() => {
+ void navigator.clipboard?.writeText(referralCode).then(() => {
+   setReferralCopied(true);
+   window.setTimeout(() => setReferralCopied(false), 2000);
+ }).catch(() => setReferralCopied(false));
+ }}
+ className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C2410C] text-white text-xs font-black"
+ >
+ {referralCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+ {referralCopied ? 'اتنسخ!' : 'نسخ الكوبون'}
+ </button>
+ <a
+ href={`https://wa.me/?text=${encodeURIComponent(`استخدم كوبون ${referralCode} وانت بتشتري متجرك من Sketch Order وهتاخد خصم 10% 🎁`)}`}
+ target="_blank"
+ rel="noreferrer"
+ data-referral-whatsapp-share
+ className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#15803D] text-white text-xs font-black"
+ >
+ <MessageCircle className="w-4 h-4" />
+ مشاركة على واتساب
+ </a>
+ </div>
+ <div className="space-y-1.5">
+ <div className="flex items-center gap-2">
+ <span className="flex items-center gap-1" aria-hidden>
+ {Array.from({ length: REFERRAL_UNLOCK_THRESHOLD }).map((_, i) => (
+ <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < referralProgress ? 'bg-[#C2410C]' : 'bg-black/15 dark:bg-white/15'}`} />
+ ))}
+ </span>
+ <span className="text-xs font-black tabular-nums" data-referral-progress>
+ إحالات مؤكدة: {referralProgress}/{REFERRAL_UNLOCK_THRESHOLD}
+ {(referral.status?.pendingCount ?? 0) > 0
+ ? ` — ${referral.status?.pendingCount} مستنية اعتماد`
+ : ''}
+ </span>
+ </div>
+ <div className="h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/10" role="progressbar" aria-valuenow={referralProgress} aria-valuemin={0} aria-valuemax={REFERRAL_UNLOCK_THRESHOLD}>
+ <div className="h-full rounded-full bg-[#D9722B] transition-all" style={{ width: `${(referralProgress / REFERRAL_UNLOCK_THRESHOLD) * 100}%` }} />
+ </div>
+ </div>
+ {(referral.status?.referrals.length ?? 0) > 0 && (
+ <ul className="space-y-1 text-xs font-bold">
+ {referral.status?.referrals.slice(0, 6).map((r) => (
+ <li key={r.referredSlug} className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-1 last:border-0">
+ <span dir="ltr">{r.referredSlug}</span>
+ <span className={r.status === 'credited' ? 'text-emerald-700 dark:text-emerald-400 font-black' : 'opacity-60'}>
+ {r.status === 'credited' ? 'مؤكدة ✓' : 'مستنية الاعتماد'}
+ </span>
+ </li>
+ ))}
+ </ul>
+ )}
+ {referral.status?.schemaMissing && (
+ <p className="text-[11px] font-bold opacity-70" data-referral-schema-missing>
+ نظام المكافآت لسه بيتم تفعيله — الكوبون شغال في الشراء، والإحالات والمكافأة هيظهروا هنا أول ما التفعيل يكمل.
+ </p>
+ )}
+ {claimNote && (
+ <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400" data-referral-claim-note>
+ {claimNote}
+ </p>
+ )}
+ {referral.status?.claim ? (
+ <p className="text-xs font-black" data-referral-claimed>
+ استلمت مكافأتك قبل كده
+ {referral.status.claim.templateSlug ? (
+ <>: <span dir="ltr">{templateDisplayName(STUDIO_TEMPLATES.find((tpl) => tpl.id === referral.status?.claim?.templateSlug)?.nameEn ?? referral.status.claim.templateSlug)}</span></>
+ ) : null}
+ {' '}— المكافأة بتتاخد مرة واحدة.
+ </p>
+ ) : referral.loading ? (
+ <p className="text-xs font-bold opacity-70" data-referral-loading>
+ بنشوف إحالاتك…
+ </p>
+ ) : effectiveIsAdminEntry ? (
+ <p className="text-xs font-bold opacity-70">
+ استلام المكافأة بيتم من حساب صاحب المتجر نفسه.
+ </p>
+ ) : rewardReady ? (
+ <div className="space-y-2" data-referral-reward-choice>
+ <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+ مبروك! كملت الإحالتين — اختار مكافأتك المجانية:
+ </p>
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div className="rounded-2xl border-2 border-inherit/20 p-4 space-y-2" data-reward-option="pro_upgrade">
+ <p className="text-sm font-black">الاختيار الأول: ترقية مجانية للاحترافية Pro</p>
+ <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+ {realPlan === 'economy'
+ ? 'متجرك الحالي يترقى للباقة الاحترافية بكل أدواتها، من غير ما تدفع فرق الباقة.'
+ : 'متجرك أصلاً على باقة أعلى من الاقتصادية، فالاختيار ده مش متاح ليك.'}
+ </p>
+ <button
+ type="button"
+ disabled={claimBusy || realPlan !== 'economy' || referral.status?.schemaMissing}
+ onClick={() => void handleClaimReward('pro_upgrade')}
+ data-reward-claim="pro_upgrade"
+ className="w-full px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
+ >
+ {claimBusy ? 'بنستلم…' : 'اختيار الترقية المجانية'}
+ </button>
+ </div>
+ <div className="rounded-2xl border-2 border-inherit/20 p-4 space-y-2" data-reward-option="second_economy_store">
+ <p className="text-sm font-black">الاختيار التاني: متجر تاني مجاناً</p>
+ <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+ متجر إضافي كامل بالباقة الاقتصادية — اختار القالب اللي يعجبك.
+ </p>
+ <select
+ value={claimTemplateId}
+ onChange={(e) => setClaimTemplateId(e.target.value)}
+ data-referral-claim-select
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit text-xs font-bold"
+ aria-label="اختار قالب متجرك التاني"
+ >
+ <option value="">اختار القالب…</option>
+ {STUDIO_TEMPLATES.filter((tpl) => tpl.id !== currentStore.templateId).map((tpl) => (
+ <option key={tpl.id} value={tpl.id}>
+ {templateDisplayName(tpl.nameEn)}
+ </option>
+ ))}
+ </select>
+ <button
+ type="button"
+ disabled={!claimTemplateId || claimBusy || referral.status?.schemaMissing}
+ onClick={() => void handleClaimReward('second_economy_store')}
+ data-reward-claim="second_economy_store"
+ className="w-full px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
+ >
+ {claimBusy ? 'بنستلم…' : 'اختيار المتجر التاني المجاني'}
+ </button>
+ </div>
+ </div>
+ </div>
+ ) : (
+ <p className="text-xs font-bold opacity-70">
+ لسه محتاج {Math.max(0, REFERRAL_UNLOCK_THRESHOLD - creditedReferrals)} إحالة مؤكدة عشان تختار مكافأتك المجانية.
+ </p>
+ )}
+ </div>
+ );
+
 
  return (
  <div
@@ -2077,51 +2342,54 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  isDarkMode ? 'bg-[#111111]/95 border-[#333333]' : 'bg-white/95 border-[#0F0F0F]'
  }`}
  >
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+ <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
  
  {/* Right: Store Brand & Live Status */}
- <div className="flex items-center gap-3">
+ <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 overflow-hidden">
  <button
  onClick={() => {
  playClick();
  onBackToHome();
  }}
- className="p-2 rounded-xl border border-inherit/20 hover:border-[#D9722B] dark:border-[#D9722B]/60 text-xs font-bold flex items-center gap-1"
+ className="p-2 rounded-xl border border-inherit/20 hover:border-[#D9722B] dark:border-[#D9722B]/60 text-xs font-bold flex items-center gap-1 shrink-0"
  title={t('portal.029')}
  >
  <ArrowRight className="w-4 h-4 ml-0.5" />
  <span className="hidden sm:inline">{t('hero.003')}</span>
  </button>
 
- <div className="flex items-center gap-3 border-r-2 border-inherit/20 pr-3">
- <div className="w-10 h-10 rounded-2xl bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white font-black flex items-center justify-center font-heading text-lg shadow-sm">
+ <div className="flex items-center gap-2 sm:gap-3 border-r-2 border-inherit/20 pr-2 sm:pr-3 flex-1 min-w-0 overflow-hidden">
+ <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white font-black flex items-center justify-center font-heading text-lg shadow-sm">
  {currentStore.brandName.charAt(0)}
  </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading font-black text-lg sm:text-xl leading-none">
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="font-heading font-black text-lg sm:text-xl leading-none truncate min-w-0">
                   {currentStore.brandName}
                 </h1>
                 <SketchBadge variant="accent" size="compact">{t('portal.082')}</SketchBadge>
-                {isAdminEntry && (
+                {effectiveIsAdminEntry && (
                   <SketchBadge variant="ink" size="compact">{t('portal.083')}</SketchBadge>
                 )}
               </div>
+              <span dir="ltr" className="block max-w-full truncate text-left text-[11px] font-bold opacity-60 mt-1">
+                {guaranteedLiveStoreUrl}
+              </span>
             </div>
           </div>
         </div>
  {/* Left: Direct Live Store Action + Logout */}
- <div className="flex items-center gap-2 sm:gap-3">
+ <div className="flex items-center gap-2 sm:gap-3 shrink-0">
  {/* Open Live Storefront */}
  <button
  onClick={() => {
  playClick();
  onOpenLiveStore(currentStore.subdomain);
  }}
- className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+ className="px-3 sm:px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95 shrink-0"
  >
- <ExternalLink className="w-4 h-4" />
- <span>{t('portal.084')}</span>
+ <ExternalLink className="w-4 h-4 shrink-0" />
+ <span className="hidden sm:inline">{t('portal.084')}</span>
  </button>
 
  {/* Dark Mode */}
@@ -2151,11 +2419,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <section data-store-link-card className="rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-5 sm:p-6 sketch-shadow-lg">
    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
      <div className="flex-1 min-w-0 space-y-1.5">
-       <p className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-400">
+       <p className="flex items-center gap-2 text-sm sm:text-base font-black">
          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-         {t('portal.085')}
+         {lang === 'ar' ? 'رابط متجرك الجاهز للمشاركة' : t('portal.085')}
        </p>
-       <p className="text-base sm:text-xl font-black break-all" dir="ltr">{guaranteedLiveStoreUrl}</p>
+       <p dir="ltr" className="block max-w-full truncate text-left text-base sm:text-xl font-black">{guaranteedLiveStoreUrl}</p>
        <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 leading-relaxed">{t('portal.086')}</p>
      </div>
      <div className="flex sm:flex-col gap-2 shrink-0">
@@ -2164,22 +2432,22 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          className="px-4 py-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white text-xs font-black transition-colors flex items-center justify-center gap-2"
        >
          {copiedActualDomain ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-         <span>{copiedActualDomain ? t('portal.033') : t('portal.034')}</span>
+         <span>{copiedActualDomain ? (lang === 'ar' ? 'اتنسخ!' : t('portal.033')) : (lang === 'ar' ? 'نسخ الرابط' : t('portal.034'))}</span>
        </button>
        <button
          onClick={() => { playClick(); onOpenLiveStore(currentStore.subdomain); }}
          className="btn-sketch btn-sketch-primary text-xs py-2.5 px-4 flex items-center justify-center gap-2"
        >
          <ExternalLink className="w-4 h-4" />
-         <span>{t('portal.087')}</span>
+         <span>{lang === 'ar' ? 'فتح المتجر ↗' : t('portal.087')}</span>
        </button>
      </div>
    </div>
    <button
-     onClick={() => { setNewCustomDomainInput(actualLiveDomain === guaranteedLiveStoreUrl ? '' : actualLiveDomain); setVercelAddNote(null); setCopiedDnsIp(false); setCopiedCname(false); setIsEditDomainModalOpen(true); }}
+     onClick={() => { setNewCustomDomainInput(actualLiveDomain === guaranteedLiveStoreUrl ? '' : actualLiveDomain); setVercelAddNote(null); setIsEditDomainModalOpen(true); }}
      className="mt-3 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline"
    >
-     {t('portal.088')}
+     {lang === 'ar' ? 'طلب ربط دومين خاص (.com)' : t('portal.088')}
    </button>
  </section>
 
@@ -2254,9 +2522,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    ['overview', 'نظرة عامة'],
    ['orders', t('portal.154', { count: orders.length })],
    ['products', t('portal.156', { count: currentStore.storeConfig.products.length })],
-   ['categories', `التصنيفات (${currentStore.storeConfig.categories.length})`],
+   ['categories', effectivePlan === 'economy' ? `التصنيفات (${Math.min(actualCategories.length, 4)}/4)` : `التصنيفات (${actualCategories.length})`],
    ['customers', `العملاء (${customers.length})`],
    ['analytics', t('portal.101')],
+   ['referrals', 'الكوبون والمكافآت'],
    ['settings', t('portal.167')],
  ] as const).map(([tab, label]) => (
  <button
@@ -2313,7 +2582,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    ))}
  </div>
  )}
- {isAdminEntry && (
+ {effectiveIsAdminEntry && (
  <PlanPreviewSwitcher
    value={previewPlan ?? realPlan}
    realPlan={realPlan}
@@ -2321,9 +2590,30 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan || PLAN_RANK[plan] > PLAN_RANK[realPlan] ? null : plan); }}
  />
  )}
- <span className="text-[11px] font-black opacity-70">
-   باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
- </span>
+ {!effectiveIsAdminEntry ? (
+   <div className="flex flex-wrap items-center gap-2" data-current-plan-strip>
+     <span className="text-[11px] font-black opacity-70">
+       باقتك الحالية: الباقة {MERCHANT_PLAN_LABEL_AR[realPlan]}
+     </span>
+     {(['pro', 'custom'] as MerchantPlanId[])
+       .filter((plan) => PLAN_RANK[plan] > PLAN_RANK[realPlan])
+       .map((plan) => (
+         <span
+           key={plan}
+           data-locked-plan-badge={plan}
+           aria-disabled="true"
+           className="inline-flex items-center gap-1 rounded-full border-2 border-dashed border-inherit/30 px-2.5 py-1 text-[11px] font-black opacity-60 select-none"
+         >
+           <Lock className="h-3 w-3" />
+           {MERCHANT_PLAN_LABEL_AR[plan]}
+         </span>
+       ))}
+   </div>
+ ) : (
+   <span className="text-[11px] font-black opacity-70">
+     باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
+   </span>
+ )}
  {isPreviewingOtherPlan && (
  <SketchBadge variant="subtle" data-plan-preview-banner style={{ whiteSpace: 'normal', height: 'auto', minHeight: 30, textAlign: 'start' }}>
    معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} — الأقفال والحدود المعروضة للمعاينة بس، وباقة المتجر الحقيقية ما اتغيرتش
@@ -2332,7 +2622,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  {/* Plan upgrade: the single CTA + modal (economy stores only) */}
- {realPlan === 'economy' && !isAdminEntry && (
+ {realPlan === 'economy' && !effectiveIsAdminEntry && (
    <div className="flex flex-wrap items-center gap-3">
      <PlanUpgradeButton onUpgrade={upgradeAction} />
      <span className="text-[11px] font-black opacity-70">
@@ -2340,7 +2630,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      </span>
    </div>
  )}
- {realPlan === 'economy' && isAdminEntry && (
+ {realPlan === 'economy' && effectiveIsAdminEntry && (
    <p className="text-[11px] font-black opacity-70">الترقية للاحترافية بيطلبها صاحب المتجر من حسابه — فرق الباقة {formatNum(upgradeDiffEgp)} ج.م.</p>
  )}
  <PlanUpgradeModal
@@ -2356,6 +2646,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {activeTab === 'overview' && (
  <div className="space-y-4 animate-fadeIn" data-overview>
  {ordersErrorBanner}
+ {renderReferralHub()}
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">حدود باقتك</h3>
@@ -2378,6 +2669,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  })}
  </div>
  </div>
+ {!caps.cogsProfit && !caps.peakHours ? (
+ <UnifiedProUpgradeCard dark={isDarkMode} onUpgrade={upgradeAction} />
+ ) : (
+ <>
  {caps.cogsProfit ? (
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-cogs-panel>
  <h3 className="font-heading font-black text-base">صافي الربح (بعد تكلفة المنتجات)</h3>
@@ -2389,9 +2684,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
  ) : (
- <LockedFeature featureAr="حساب التكلفة وصافي الربح" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5 space-y-2"><h3 className="font-heading font-black">صافي الربح</h3><p className="text-2xl font-black">12,480 ج.م</p><p className="text-xs">تكلفة المنتجات — هامش الربح — المصروفات</p></div>
- </LockedFeature>
+ <LockedFeature featureAr="حساب التكلفة وصافي الربح" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
  {caps.peakHours ? (
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-peak-hours>
@@ -2410,9 +2703,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
  ) : (
- <LockedFeature featureAr="تحليل ساعات الذروة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><h3 className="font-heading font-black">ساعات الذروة</h3><div className="flex items-end gap-1 h-16 mt-2">{[20,45,80,60,95,40].map((h,i)=>(<div key={i} className="flex-1 bg-[#D9722B] rounded-t" style={{height:`${h}%`}} />))}</div></div>
- </LockedFeature>
+ <LockedFeature featureAr="تحليل ساعات الذروة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
+ )}
+ </>
  )}
  </div>
  )}
@@ -2475,20 +2768,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  aria-label={t('portal.107')}
  wrapperClassName="w-auto shrink-0"
- className={`p-2 rounded-xl text-xs font-black border-2 outline-none ${
- order.status === 'delivered'
- ? 'bg-[#D9722B]/10 text-[#7C2D12] dark:text-[#FDBA74] border-[#D9722B] dark:border-[#D9722B]/60'
- : order.status === 'shipped'
- ? 'bg-[#262626] text-zinc-100 border-[#333333]'
- : 'bg-[#D9722B]/10 text-[#7C2D12] dark:text-[#FDBA74] border-[#D9722B] dark:border-[#D9722B]/60'
- }`}
- options={[
- { value: 'new', label: t('portal.024') },
- { value: 'confirmed', label: t('portal.108') },
- { value: 'shipped', label: t('portal.026') },
- { value: 'delivered', label: t('portal.109') },
- { value: 'cancelled', label: t('portal.028') },
- ]}
+ className="p-2 rounded-xl text-xs font-black border-2 outline-none"
+ options={(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
  />
  </div>
  </div>
@@ -2501,13 +2782,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="font-bold">{order.customerGovernorate}</div>
  <div className="opacity-80">{order.customerAddress}</div>
  <a
- href={whatsappLinkFor(order.customerPhone, t('portal.158', { name: order.customerName, id: order.id, store: currentStore.brandName }))}
+ href={`https://wa.me/20${order.customerPhone.replace(/^0/, '')}?text=${encodeURIComponent(
+ t('portal.158', { name: order.customerName, id: order.id, store: currentStore.brandName })
+ )}`}
  target="_blank"
  rel="noreferrer"
  className="text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 pt-1 hover:underline"
  >
  <MessageCircle className="w-3.5 h-3.5" />
- <span className="">{order.customerPhone} {t('portal.159')}</span>
+ <span className="tabular-nums">{order.customerPhone} {t('portal.159')}</span>
  </a>
  </div>
 
@@ -2534,18 +2817,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Total & Payment Method */}
  <div className="space-y-1 md:text-left">
  <span className="font-bold opacity-60 block">{t('portal.112')}</span>
- <div className="text-xl font-black text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: order.totalAmount })}
  </div>
  <span className="text-[11px] font-bold opacity-80 block">
  {order.paymentMethod === 'cash_on_delivery'
- ? (lang === 'ar' ? 'الدفع عند الاستلام' : 'Cash on delivery')
+ ? t('portal.041')
  : order.paymentMethod === 'instapay'
  ? t('portal.042')
  : t('portal.166')}
  </span>
  {order.notes && (
- <p className="text-[11px] text-zinc-600 dark:text-zinc-400 italic">"{order.notes}"</p>
+ <p className="text-[11px] text-zinc-400 italic">"{order.notes}"</p>
  )}
  </div>
  </div>
@@ -2566,9 +2849,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" onClick={() => setDrawerOrderId(null)} className="p-1 rounded-full opacity-60 hover:opacity-100" aria-label="إغلاق"><X className="w-5 h-5" /></button>
  </div>
  <div className="text-xs space-y-1 font-bold">
- <p>{drawerOrder.customerName} — <span className="">{drawerOrder.customerPhone}</span></p>
+ <p>{drawerOrder.customerName} — <span className="tabular-nums">{drawerOrder.customerPhone}</span></p>
  <p className="opacity-70">{drawerOrder.customerGovernorate} — {drawerOrder.customerAddress}</p>
- <p className="opacity-70 tabular-nums">{toLatinDigits(drawerOrder.createdAt)} — {STATUS_LABELS[drawerOrder.status]}</p>
+ <p className="opacity-70">{drawerOrder.createdAt} — {STATUS_LABELS[drawerOrder.status]}</p>
  </div>
  <div className="space-y-2">
  {drawerOrder.items.map((item, idx) => (
@@ -2578,30 +2861,30 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="line-clamp-1">{item.name}</div>
  <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
  {caps.cogsProfit && typeof item.netProfit === 'number' && (
- <div className="text-emerald-700 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
+ <div className="text-emerald-600 dark:text-emerald-400">ربح: {item.netProfit.toLocaleString()} (تكلفة {item.cogs?.toLocaleString()})</div>
  )}
  </div>
- <span className="font-black">{formatNum(item.price * item.quantity)}</span>
+ <span className="font-mono font-black">{(item.price * item.quantity).toLocaleString()}</span>
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="text-[#C2410C] dark:text-[#E88B4D]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{drawerOrder.totalAmount.toLocaleString()} {t('pricing.008')}</span></div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
- <p className="text-xs font-black text-emerald-700 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (تكلفة المنتجات {formatNum(drawerOrder.cogsTotal)})</p>
+ <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {drawerOrder.netProfit.toLocaleString()} {t('pricing.008')} (تكلفة المنتجات {drawerOrder.cogsTotal?.toLocaleString()})</p>
  )}
  <div className="space-y-2">
  <label className="block text-xs font-black">رسالة واتساب للعميل</label>
  <div className="flex flex-wrap gap-1.5">
  {([['confirmed', 'تأكيد'], ['shipped', 'تم الشحن'], ['delivered', 'تم التسليم'], ['reminder', 'تذكير']] as const).map(([kind, label]) => (
- <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
+ <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
  ))}
  </div>
  <p className="text-[11px] font-bold opacity-70 leading-relaxed rounded-xl border border-inherit/20 p-3">{whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName)}</p>
- <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#15803D] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
+ <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#16A34A] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
  <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
  <div className="flex flex-wrap gap-1.5 pt-1">
  {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
- <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
+ <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
  ))}
  </div>
  </div>
@@ -2618,9 +2901,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <QuotaMeter labelAr="منتجات المتجر" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" onUpgrade={upgradeAction} />
  </div>
  {prodQuota.atLimit && (
- <LockedFeature featureAr="منتجات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">ضيف منتجات بلا حدود</p><p className="text-xs mt-1">كتالوج كامل + مخزون لكل مقاس ولون + أكواد خصم</p></div>
- </LockedFeature>
+ <LockedFeature featureAr="منتجات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
  {/* Size guide (B11) — clothing stores only. The merchant edits
  every cell; saving writes storeConfig.sizeGuide, which the live
@@ -2777,9 +3058,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) : null; })()}
  </div>
  ) : (
- <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">مخزون المقاسات والألوان</p><div className="flex gap-2 mt-2">{['S','M','L','XL'].map((z)=>(<span key={z} className="px-3 py-2 rounded-lg border text-xs">{z}: 12</span>))}</div></div>
- </LockedFeature>
+ <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-inventory-logs>
  <h3 className="font-heading font-black text-base">سجل حركة المخزون</h3>
@@ -2806,12 +3085,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  {categoryNote && <p role="alert" className="text-xs font-black text-red-700 dark:text-red-400">{categoryNote}</p>}
  {catQuota.atLimit && (
- <LockedFeature featureAr="تصنيفات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">تصنيفات بلا حدود في Pro</p></div>
- </LockedFeature>
+ <LockedFeature featureAr="تصنيفات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
  <div className="space-y-2">
- {currentStore.storeConfig.categories.map((cat) => {
+ {actualCategories.map((cat) => {
  const count = currentStore.storeConfig.products.filter((prod) => prod.category === cat).length;
  return (
  <div key={cat} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
@@ -2878,13 +3155,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
  {!hasAnalytics ? (
- <LockedFeature featureAr="تحليلات المبيعات" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-6 space-y-3">
- <h3 className="font-heading font-black text-lg">{t('portal.113')}</h3>
- <p className="text-xs font-bold opacity-70">{t('portal.161', { plan: PLAN_AR_NAME[planTier] })}</p>
- <div className="grid grid-cols-3 gap-3">{['الإيرادات','متوسط الطلب','الأكثر مبيعاً'].map((x)=>(<div key={x} className="rounded-xl border p-3"><p className="text-[11px] font-black opacity-60">{x}</p><p className="font-black">8,450</p></div>))}</div>
- </div>
- </LockedFeature>
+ <LockedFeature featureAr="تحليلات المبيعات" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  ) : orders.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
  <BarChart3 className="w-10 h-10 mx-auto opacity-30" />
@@ -3040,11 +3311,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  )}
 
+ {activeTab === 'referrals' && (
+ <div className="space-y-4 animate-fadeIn" data-referrals-tab>
+ {renderReferralHub()}
+ </div>
+ )}
+
  {/* ======================================================== */}
  {/* TAB 4: SETTINGS — storefront layout chooser */}
  {/* ======================================================== */}
  {activeTab === 'settings' && currentStore && (
- <div className="space-y-4 animate-fadeIn" data-settings-os>
+ <div className="space-y-4 animate-fadeIn" data-settings>
  {/* M5 shipping + payments + promo + expenses */}
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">الشحن وطرق الدفع</h3>
@@ -3087,9 +3364,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <p className="text-[11px] font-bold opacity-60">الأرقام دي أرقامك أنت كتاجر — العميل هيحوّل عليها مباشرة.</p>
  </div>
  ) : (
- <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5 space-y-2 text-xs font-black"><p>الدفع عند الاستلام ✓</p><p>إنستاباي — 0100•••0000</p><p>فودافون كاش — 0100•••0000</p></div>
- </LockedFeature>
+ <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
  <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
  </div>
@@ -3119,9 +3394,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ))}
  </div>
  ) : (
- <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">أكواد الخصم</p><p className="text-sm mt-1" dir="ltr">WELCOME10 — 10%</p></div>
- </LockedFeature>
+ <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
 
  {caps.cogsProfit && (
@@ -3147,141 +3420,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {expenses.length > 8 && <p className="text-[11px] font-bold opacity-60">المعروض أحدث 8 مصروفات من {expenses.length} — الإجمالي بيتحسب من الكل.</p>}
  </div>
  )}
- {/* Referral system: {SLUG}SK code (10% for the buyer), credited
- on referred-store approval; 2 credited unlock layout + free
- 2nd-template claim below. */}
- <div
- className={`p-5 rounded-2xl border-2 space-y-3 ${
- isDarkMode
- ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
- : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
- }`}
- data-referral-card
- >
- <div>
- <h3 className="font-heading font-black text-base flex items-center gap-2">
- <Gift className="w-5 h-5 text-[#C2410C] dark:text-[#E88B4D]" />
- {lang === 'ar' ? 'نظام الإحالة — قالب تاني مجاناً' : 'Referrals — a free second template'}
- </h3>
- <p className="text-xs opacity-70 mt-0.5 leading-relaxed">
- {lang === 'ar'
- ? 'شارك كود الإحالة بتاع متجرك: أي متجر يستخدمه في الشراء بياخد خصم 10%، ولما طلبه يتعتمد ويتدفع بتتحسب لك إحالة مؤكدة. إحالتين مؤكدتين تفتح لك تعديل هيكل المتجر + استلام قالب تاني مجاناً.'
- : 'Share your store referral code: any store using it at checkout gets 10% off, and each approved/paid referred store credits you one referral. Two credited referrals unlock structure editing plus a free second template.'}
- </p>
- </div>
- <div className="flex flex-wrap items-center gap-2">
- <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#C2410C]/[0.07] font-black text-sm" data-referral-code>
- {referralCodeForSlug(activeSubdomain ?? '')}
- </span>
- <button
- type="button"
- onClick={() => {
- const code = referralCodeForSlug(activeSubdomain ?? '');
- void navigator.clipboard?.writeText(code).then(() => {
-   setReferralCopied(true);
-   window.setTimeout(() => setReferralCopied(false), 2000);
- }).catch(() => setReferralCopied(false));
- }}
- className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C2410C] text-white text-xs font-black"
- >
- {referralCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
- {referralCopied ? (lang === 'ar' ? 'اتنسخ!' : 'Copied!') : (lang === 'ar' ? 'انسخ الكود' : 'Copy code')}
- </button>
- <span className="text-xs font-black tabular-nums" data-referral-progress>
- {lang === 'ar'
- ? `إحالات مؤكدة: ${Math.min(referral.status?.creditedCount ?? 0, REFERRAL_UNLOCK_THRESHOLD)}/${REFERRAL_UNLOCK_THRESHOLD}`
- : `Credited referrals: ${Math.min(referral.status?.creditedCount ?? 0, REFERRAL_UNLOCK_THRESHOLD)}/${REFERRAL_UNLOCK_THRESHOLD}`}
- {(referral.status?.pendingCount ?? 0) > 0
- ? lang === 'ar'
- ? ` — ${referral.status?.pendingCount} مستنية اعتماد`
- : ` — ${referral.status?.pendingCount} pending approval`
- : ''}
- </span>
- </div>
- {(referral.status?.referrals.length ?? 0) > 0 && (
- <ul className="space-y-1 text-xs font-bold">
- {referral.status?.referrals.slice(0, 6).map((r) => (
- <li key={r.referredSlug} className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-1 last:border-0">
- <span dir="ltr" className="">{r.referredSlug}</span>
- <span className={r.status === 'credited' ? 'text-emerald-700 dark:text-emerald-400 font-black' : 'opacity-60'}>
- {r.status === 'credited'
- ? lang === 'ar' ? 'مؤكدة ✓' : 'Credited ✓'
- : lang === 'ar' ? 'مستنية الاعتماد' : 'Pending approval'}
- </span>
- </li>
- ))}
- </ul>
- )}
- {referral.status?.schemaMissing && (
- <p className="text-[11px] font-bold opacity-70">
- {lang === 'ar'
- ? 'نظام الإحالة لسه بيتم تفعيله — الكود شغال في الشراء، والإحالات هتظهر هنا أول ما التفعيل يكمل.'
- : 'The referral system is still being activated — the code already works at checkout, and referrals will appear here once activation completes.'}
- </p>
- )}
- {claimNote && (
- <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400" data-referral-claim-note>
- {claimNote}
- </p>
- )}
- {referral.status?.claim ? (
- <p className="text-xs font-black">
- {lang === 'ar' ? 'استلمت قالبك المجاني: ' : 'Free template claimed: '}
- <span dir="ltr">
- {templateDisplayName(STUDIO_TEMPLATES.find((tpl) => tpl.id === referral.status?.claim?.templateSlug)?.nameEn ?? referral.status.claim.templateSlug)}
- </span>
- </p>
- ) : referral.loading ? (
- <p className="text-xs font-bold opacity-70" data-referral-loading>
- {lang === 'ar' ? 'بنشوف إحالاتك…' : 'Checking your referrals…'}
- </p>
- ) : isAdminEntry ? (
- <p className="text-xs font-bold opacity-70">
- {lang === 'ar' ? 'استلام القالب المجاني بيتم من حساب صاحب المتجر نفسه.' : 'The free template is claimed from the store owner account.'}
- </p>
- ) : referral.status?.claimAvailable ? (
- <div className="space-y-2">
- <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
- {lang === 'ar'
- ? 'مبروك! كملت الإحالتين — اختار قالبك التاني واستلمه مجاناً (هيتطبق على متجرك فوراً).'
- : 'You reached two credited referrals — pick your free second template (it applies to your store immediately).'}
- </p>
- <div className="flex flex-wrap gap-2">
- <select
- value={claimTemplateId}
- onChange={(e) => setClaimTemplateId(e.target.value)}
- data-referral-claim-select
- className="flex-1 min-w-48 p-2.5 rounded-xl border border-inherit/30 bg-inherit text-xs font-bold"
- aria-label={lang === 'ar' ? 'اختار القالب المجاني' : 'Choose your free template'}
- >
- <option value="">{lang === 'ar' ? 'اختار القالب…' : 'Choose a template…'}</option>
- {STUDIO_TEMPLATES.filter((tpl) => tpl.id !== currentStore.templateId).map((tpl) => (
- <option key={tpl.id} value={tpl.id}>
- {templateDisplayName(tpl.nameEn)}
- </option>
- ))}
- </select>
- <button
- type="button"
- disabled={!claimTemplateId || claimBusy}
- onClick={() => void handleClaimFreeTemplate()}
- data-referral-claim-button
- className="px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
- >
- {claimBusy
- ? lang === 'ar' ? 'بنستلم…' : 'Claiming…'
- : lang === 'ar' ? 'استلم وطبّق مجاناً' : 'Claim & apply free'}
- </button>
- </div>
- </div>
- ) : (
- <p className="text-xs font-bold opacity-70">
- {lang === 'ar'
- ? `لسه محتاج ${Math.max(0, REFERRAL_UNLOCK_THRESHOLD - (referral.status?.creditedCount ?? 0))} إحالة مؤكدة عشان تستلم قالبك المجاني وتفتح تعديل الهيكل.`
- : `You need ${Math.max(0, REFERRAL_UNLOCK_THRESHOLD - (referral.status?.creditedCount ?? 0))} more credited referral(s) to claim the free template and unlock structure editing.`}
- </p>
- )}
- </div>
  <div
  className={`p-5 rounded-2xl border-2 space-y-3 ${
  isDarkMode
@@ -3298,7 +3436,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {t('portal.170')}
  </p>
  )}
- {layoutLocked && referral.loading && !isAdminEntry ? (
+ {layoutLocked && referral.loading && !effectiveIsAdminEntry ? (
  <p className="text-xs font-black opacity-70" data-layout-loading>بنشوف إحالاتك عشان نعرف تعديل الهيكل مفتوح ولا لأ…</p>
  ) : layoutLocked && (
  <ReferralLockNotice
@@ -3601,7 +3739,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#333333] pb-3">
          <div className="flex items-center gap-2">
            <Globe className="w-5 h-5 text-[#C2410C] dark:text-[#E88B4D]" />
-           <h3 className="font-heading font-black text-lg">{t('portal.144')}</h3>
+           <h3 className="font-heading font-black text-lg">{lang === 'ar' ? 'طلب ربط دومين خاص (.com)' : t('portal.144')}</h3>
          </div>
          <button
            type="button"
@@ -3613,7 +3751,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          </button>
        </div>
 
-       <p className="text-xs font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{t('portal.145')}</p>
+       <p className="text-xs font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{lang === 'ar' ? 'اكتب الدومين اللي اشتريته (مثال: mystore.com) وسيب الباقي علينا — هنكمل الربط معاك خطوة بخطوة لحد ما يشتغل على متجرك.' : t('portal.145')}</p>
 
        <div className="space-y-2">
          <div className="relative">
@@ -3630,48 +3768,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
            />
          </div>
 
-         {/* DNS Help & Real Records Cards */}
-         <div className="p-3.5 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border border-zinc-200 dark:border-[#333333] text-xs font-bold space-y-2.5 text-zinc-600 dark:text-zinc-300">
-           <div className="text-[#C2410C] dark:text-[#E88B4D] font-heading font-black text-xs flex items-center justify-between">
-             <span>{t('portal.146')}</span>
-            </div>
-
-           {/* Record 1: A Record */}
-           <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
-             <div>
-               <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.147')}</span>
-               <span className="text-xs">@ <ArrowLeft className="w-3 h-3 inline" /> 76.76.21.21</span>
-             </div>
-             <button
-               type="button"
-               onClick={() => {
-                 void navigator.clipboard.writeText('76.76.21.21').then(() => { setCopiedDnsIp(true); setTimeout(() => setCopiedDnsIp(false), 2000); }).catch(() => setCopiedDnsIp(false));
-               }}
-               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white font-bold"
-             >
-               {copiedDnsIp ? t('portal.063') : 'نسخ القيمة'}
-             </button>
-           </div>
-
-           {/* Record 2: CNAME Record */}
-           <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
-             <div>
-               <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.148')}</span>
-               <span className="text-xs">www <ArrowLeft className="w-3 h-3 inline" /> cname.vercel-dns.com</span>
-             </div>
-             <button
-               type="button"
-               onClick={() => {
-                 void navigator.clipboard.writeText('cname.vercel-dns.com').then(() => { setCopiedCname(true); setTimeout(() => setCopiedCname(false), 2000); }).catch(() => setCopiedCname(false));
-               }}
-               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white font-bold"
-             >
-               {copiedCname ? t('portal.063') : 'نسخ القيمة'}
-             </button>
-           </div>
-
+         <div className="p-3.5 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border border-zinc-200 dark:border-[#333333] text-xs font-bold space-y-2 text-zinc-600 dark:text-zinc-300">
+           <p className="leading-relaxed">
+             {lang === 'ar'
+               ? 'متقلقش من أي إعدادات تقنية — اكتب الدومين واحفظ، وهنكمل الربط معاك ونبعتلك أول ما يشتغل. رابط متجرك الجاهز للمشاركة هيفضل شغال طول الوقت.'
+               : t('portal.146')}
+           </p>
            {vercelAddNote && (
-             <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 pt-1">
+             <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                {vercelAddNote}
              </div>
            )}

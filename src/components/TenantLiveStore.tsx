@@ -53,7 +53,7 @@ import { resolveMotionEffects } from '../config/motion-effects';
 import { buttonStyleClass } from '../config/button-styles';
 import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
-import { loadTenantStore, loadTenantOrders, submitTenantOrder } from '../lib/storePersistence';
+import { loadTenantStore, loadTenantOrders, submitTenantOrder, foreignTemplateHeroFallback } from '../lib/storePersistence';
 import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
 import { generateOrderId } from '../lib/orderIds';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
@@ -495,9 +495,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // in which case the tagline map wins, then the store name. The template
  // description is never a hero title (tech-market case: a paragraph of
  // description text rendered as the big <h1>).
+ // Cross-template bleed guard (nbt): a tagline that is exactly another
+ // template's default hero line never renders on this store — fall back
+ // to the own template's hero line, then the store name. (Load-path
+ // sanitize in storePersistence already cleans this; this is the
+ // render-side belt-and-braces for any config that reaches here raw.)
+ const displayTagline =
+  foreignTemplateHeroFallback(storeConfig.tagline, store.templateId, storeConfig.storeName) ??
+  storeConfig.tagline;
  const heroTitle =
-  storeConfig.tagline && storeConfig.tagline !== templateMeta?.description
-  ? storeConfig.tagline
+  displayTagline && displayTagline !== templateMeta?.description
+  ? displayTagline
   : TEMPLATE_TAGLINES_MAP[store.templateId] ?? storeConfig.storeName;
  // Inline word styling (Module 4): merchant rules from
  // store_config.textHighlights applied at the generic hero headline
@@ -510,7 +518,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   <StyledRichHeadline text={storeConfig.storeName} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle'])} />
  );
  const styledTagline = (
-  <StyledRichHeadline text={storeConfig.tagline} rules={rulesForFields(storeConfig.textHighlights, ['tagline', 'heroSubtitle'])} />
+  <StyledRichHeadline text={displayTagline} rules={rulesForFields(storeConfig.textHighlights, ['tagline', 'heroSubtitle'])} />
  );
  const styledHeroTitle = (
   <StyledRichHeadline text={heroTitle} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle', 'tagline', 'heroSubtitle'])} />
@@ -1458,36 +1466,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  } as React.CSSProperties}
  >
  <MotionEffectsOverlays effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
- {/* ======================================================== */}
- {/* 0. SIMULATOR CONTROLS BAR (Top of Page) */}
- {/* ======================================================== */}
+ {/* No platform banner above a live store: the shopper sees the
+     store itself from y=0. (Demo PreviewTopBar is untouched.) */}
  {store?.status === 'suspended' && (
         <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] px-4 py-2 text-center text-xs font-black flex items-center justify-center gap-2" style={{ order: -30 }}>
           <span>{st('تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.')}</span>
         </div>
       )}
-      <div className="bg-slate-950 text-white border-b border-slate-800 text-xs py-2 px-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 select-none" style={{ order: -30 }}>
- <div className="flex items-center gap-2 min-w-0 flex-1">
- <span className="w-2 h-2 rounded-full bg-[var(--acc,#D9722B)] animate-ping shrink-0"></span>
- <span className="font-bold shrink-0">{st('أنت الآن تتصفح المتجر المباشر الحقيقي للزبائن:')}</span>
- <span className="font-mono text-zinc-400 font-black truncate min-w-0" dir="ltr">
- https://sketchorder.vercel.app/#/store/{subdomain}
- </span>
- </div>
-
- <div className="flex items-center gap-2 shrink-0">
- <button
- onClick={() => {
- playClick();
- onBackToHome();
- }}
- className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold"
- >
- {st('الرئيسية')}
- </button>
- </div>
- </div>
-
  {/* ======================================================== */}
  {/* 1. STORE HEADER */}
  {/* ======================================================== */}
@@ -1515,7 +1500,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  the header with the live cart summary + a button to the cart. */}
 {rawAxes.header === 'announcement' && !showMarquee && eoAnnouncement !== 'shipping' && eoAnnouncement !== 'returns' && isSectionOn(storeConfig, 'announcementBar') && (
 <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
-{storeConfig.tagline}
+{displayTagline}
 </div>
 )}
 {/* Module 4 ticker header: the ticker IS the announcement strip —
@@ -1525,7 +1510,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 <div className="header-ticker-track flex h-full w-max items-center gap-10 whitespace-nowrap text-[11px] font-black">
 {[0, 1].map((half) => (
 <span key={half} className="flex items-center gap-10" aria-hidden={half === 1}>
-{[0, 1, 2, 3].map((i) => (<span key={i}>{storeConfig.tagline} ✦</span>))}
+{[0, 1, 2, 3].map((i) => (<span key={i}>{displayTagline} ✦</span>))}
 </span>
 ))}
 </div>
@@ -2156,7 +2141,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {styledHeroTitle}
  </h1>
  <p className="text-xs sm:text-sm lg:text-lg text-white/70 leading-relaxed font-bold break-words">
- {st('تصفّح')} {storeConfig.products.length} {st('منتج في')} {storeConfig.categories.length} {st('تصنيف — اطلب الآن واستلم خلال دقائق.')}
+ {st('تصفّح')} {storeConfig.products.length} {st('منتج في')} {storeConfig.categories.filter((c) => c !== 'الكل').length} {st('تصنيف — اطلب الآن واستلم خلال دقائق.')}
  </p>
  <div className="pt-2">
  <button
@@ -2424,7 +2409,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
  >
  <h2 className="text-xl sm:text-2xl font-black font-heading">{st('عن')} <Bdi>{storeConfig.storeName}</Bdi></h2>
- <p className="text-sm font-bold leading-relaxed opacity-80 break-words">{storeConfig.tagline}</p>
+ <p className="text-sm font-bold leading-relaxed opacity-80 break-words">{displayTagline}</p>
  <p className="text-xs font-bold leading-relaxed opacity-70">
  {st('متجر')} <Bdi>{storeConfig.storeName}</Bdi> {st('— تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.')}
  </p>
@@ -3336,7 +3321,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  storeSlug={subdomain}
  storeName={storeConfig.storeName}
  logoUrl={storeLogoImg}
- taglineAr={storeConfig.tagline}
+ taglineAr={displayTagline}
  whatsappNumber={contactPhone}
  paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
  signatureMode="standard"

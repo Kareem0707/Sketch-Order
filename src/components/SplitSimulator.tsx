@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { ShoppingCart, Check } from 'lucide-react';
+import { ShoppingCart, Check, ChevronsLeftRight } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playPencilScratch, playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
@@ -62,8 +62,8 @@ export const SplitSimulator: React.FC = () => {
  const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const clipTransition = dragging || reducedMotion ? undefined : 'clip-path 450ms cubic-bezier(0.22, 1, 0.36, 1)';
  // Handle/badge stay fully inside the frame at the 0/100 extremes
- // while the curtain line itself sits on the true split.
- const handleLeft = `clamp(30px, ${sliderPos}%, calc(100% - 30px))`;
+ // while the 2px divider itself sits on the true split.
+ const handleLeft = `clamp(22px, ${sliderPos}%, calc(100% - 22px))`;
 
  const setPreset = (val: number) => {
  playClick();
@@ -226,30 +226,10 @@ export const SplitSimulator: React.FC = () => {
  </div>
  </div>
 
- {/* FROSTED SPLIT CURTAIN — a vertical band centred on the split
-     whose backdrop blur ramps in/out under a horizontal gradient
-     mask (iOS progressive blur), so both layers soften into the
-     seam instead of meeting on a hard edge. Purely visual: the
-     canvas owns the drag. */}
- <div
- aria-hidden="true"
- data-split-curtain
- className="pointer-events-none absolute inset-y-0 z-20 w-14 sm:w-20"
- style={{
- left: `${sliderPos}%`,
- transform: 'translateX(-50%)',
- transition: dragging || reducedMotion ? undefined : 'left 450ms cubic-bezier(0.22, 1, 0.36, 1)',
- backdropFilter: 'blur(7px) saturate(1.5)',
- WebkitBackdropFilter: 'blur(7px) saturate(1.5)',
- maskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 62%, transparent 100%)',
- WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 62%, transparent 100%)',
- background: 'linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.20) 50%, rgba(255,255,255,0))',
- }}
- />
  {/* Seam line on the true split position. */}
  <div
  aria-hidden="true"
- className="pointer-events-none absolute inset-y-0 z-20 w-[3px] sm:w-[4px] bg-[#0F0F0F] dark:bg-[#D9722B] shadow-sm"
+ className="pointer-events-none absolute inset-y-0 z-20 w-[2px] bg-[#141517] dark:bg-[#FAF9F6]"
  style={{
  left: `${sliderPos}%`,
  transform: 'translateX(-50%)',
@@ -257,7 +237,7 @@ export const SplitSimulator: React.FC = () => {
  }}
  />
 
- {/* Glass handle — clamped inside the frame at 0/100 so it is
+ {/* Solid 40px handle — clamped inside the frame at 0/100 so it is
      never half-clipped; keyboard-operable slider. */}
  <div
  data-split-handle
@@ -268,14 +248,13 @@ export const SplitSimulator: React.FC = () => {
  aria-valuemax={100}
  aria-valuenow={Math.round(sliderPos)}
  onKeyDown={handleHandleKeyDown}
- className="absolute top-1/2 z-30 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize flex-col items-center justify-center rounded-full border-2 border-[#0F0F0F] bg-white/70 text-[#0F0F0F] shadow-xl backdrop-blur-md sketch-shadow-lg transition-transform hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9722B] dark:border-[#D9722B]/60 dark:bg-[#1C1C1C]/70 dark:text-zinc-300 sm:h-14 sm:w-14 sm:border-3"
+ className="absolute top-1/2 z-30 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 border-[#141517] bg-white text-[#141517] shadow-xl sketch-shadow-lg transition-transform hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9722B] dark:border-[#FAF9F6] dark:bg-[#1C1C1C] dark:text-white"
  style={{ left: handleLeft, transitionProperty: dragging || reducedMotion ? 'transform' : 'transform, left', transitionDuration: dragging || reducedMotion ? undefined : '450ms', transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
  >
  {!hasGrabbed && (
  <span data-split-halo aria-hidden="true" className="drafting-halo pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#F97316]"></span>
  )}
- <span className="text-xl sm:text-2xl select-none leading-none -rotate-45"></span>
- <span className="text-[11px] font-black uppercase text-[#D9722B] dark:text-[#E88B4D] hidden sm:inline">{t('simulator.038')}</span>
+ <ChevronsLeftRight className="h-5 w-5 select-none" strokeWidth={2.4} aria-hidden="true" />
  </div>
 
  <div

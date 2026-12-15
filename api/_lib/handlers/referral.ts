@@ -11,8 +11,22 @@
 //     Owner's codes, credited/pending counts, unlock + claim state.
 //     A bare email is never trusted.
 //   { action:'claim', storeSlug, templateSlug, credential? } (auth)
-//     Free 2nd-template claim at 2+ credited referrals, once per
-//     owner; applies the template to the store (see _lib/referral).
+//     Legacy free-template claim; spends one milestone and applies
+//     the template to the store (see _lib/referral).
+//   { action:'claim-reward', rewardType, storeSlug?, templateSlug?,
+//     newStoreSlug?, storeName?, credential? }          (auth)
+//     Dual reward: every 2 credited referrals = 1 milestone.
+//     rewardType 'pro_upgrade' flips the owner's economy store
+//     (storeSlug, default first active economy store) to Pro.
+//     rewardType 'second_economy_store' needs templateSlug; with
+//     newStoreSlug (+ optional storeName) it creates the second
+//     standard-plan store immediately, without it the entitlement
+//     is saved (status.pendingSecondStore) and a later claim-reward
+//     with newStoreSlug creates it without spending a milestone.
+//     Response: { ok, errorCode?, messageAr, warnings,
+//     alreadyClaimed, schemaMissing, reward, referral } where
+//     referral is the full status (milestonesEarned/Claimed/
+//     Available, rewardClaimedType, rewardClaimAvailable, ...).
 import {
   envNotConfiguredBody,
   isSameOrigin,
@@ -25,6 +39,7 @@ import {
 } from '../server.ts';
 import {
   claimFreeTemplate,
+  claimReferralReward,
   referralStatusForOwner,
   validateReferralCode,
 } from '../referral.ts';
@@ -45,9 +60,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.status(400).json({ ok: false, errorCode: 'malformed', messageAr: 'بيانات الطلب مش سليمة.' });
       return;
     }
-    const action = str(body.action, 40).toLowerCase() || 'validate';
-    if (!['validate', 'status', 'claim'].includes(action)) {
-      res.status(400).json({ ok: false, errorCode: 'unknown_action', messageAr: 'الإجراء ده مش مدعوم — المتاح: validate / status / claim.' });
+    const action =
+      str(body.action, 40).toLowerCase().replace(/_/g, '-') || 'validate';
+    if (!['validate', 'status', 'claim', 'claim-reward'].includes(action)) {
+      res.status(400).json({ ok: false, errorCode: 'unknown_action', messageAr: 'الإجراء ده مش مدعوم — المتاح: validate / status / claim / claim-reward.' });
       return;
     }
     const cfg = supabaseServiceConfig();
@@ -98,17 +114,47 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    if (action === 'claim-reward') {
+      const reward = await claimReferralReward(
+        cfg,
+        user.email,
+        {
+          rewardType: str(body.rewardType ?? body.reward_type, 40),
+          storeSlug: str(body.storeSlug ?? body.slug, 120),
+          templateSlug: str(body.templateSlug ?? body.templateId, 80),
+          newStoreSlug: str(body.newStoreSlug ?? body.new_store_slug, 120),
+          storeName: str(body.storeName ?? body.brandName, 120),
+        },
+        req,
+      );
+      res.status(reward.ok ? 200 : 400).json({
+        ok: reward.ok,
+        errorCode: reward.errorCode || undefined,
+        messageAr: reward.messageAr,
+        warnings: reward.warnings,
+        alreadyClaimed: reward.alreadyClaimed,
+        schemaMissing: reward.schemaMissing,
+        reward: reward.reward,
+        referral: reward.status,
+      });
+      return;
+    }
+
     const claim = await claimFreeTemplate(
       cfg,
       user.email,
       str(body.storeSlug ?? body.slug, 120),
       str(body.templateSlug ?? body.templateId, 80),
+      req,
     );
     res.status(claim.ok ? 200 : 400).json({
       ok: claim.ok,
       errorCode: claim.errorCode || undefined,
       messageAr: claim.messageAr,
       warnings: claim.warnings,
+      alreadyClaimed: claim.alreadyClaimed,
+      schemaMissing: claim.schemaMissing,
+      reward: claim.reward,
       referral: claim.status,
     });
   } catch {

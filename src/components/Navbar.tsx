@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Store,
   Sun,
@@ -165,6 +166,25 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  // Small phones (<640px): popovers render through a portal to
+  // document.body as a fixed sheet. Inside the header they were
+  // clipped on the left even with inset-x-3 — the header's
+  // backdrop-blur (and any transformed ancestor) becomes the
+  // containing block for fixed descendants, so inset-x resolved
+  // against the header box, not the viewport. The portal escapes
+  // every ancestor containing block. >=640px keeps the anchored
+  // dropdown (collision-capped widths below).
+  const [isSmall, setIsSmall] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsSmall(e.matches);
+    setIsSmall(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const mySitesRef = useRef<HTMLDivElement | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
@@ -177,6 +197,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
+      // Portalled (<640px) panels live under document.body, outside
+      // the trigger refs — a mousedown inside one is not "outside".
+      if (target instanceof Element && target.closest('[data-nav-popover]')) return;
       if (mySitesOpen && mySitesRef.current && !mySitesRef.current.contains(target)) {
         setMySitesOpen(false);
       }
@@ -262,11 +285,51 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-white hover:bg-[#FAF9F6] text-[#141517]'
   }`;
   const navCtrlIcon = `${navCtrl} w-[38px] px-0`;
-  const panel = `absolute top-full mt-2 z-50 max-w-[90vw] rounded-2xl border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
+  const panel = `absolute top-full mt-2 z-50 max-w-[calc(100vw-24px)] rounded-2xl border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
     isDarkMode
       ? 'bg-[#18181B] border-[#262626] text-white'
       : 'bg-white border-[#E6E3DC] text-[#141517]'
   }`;
+  // <640px portalled sheet (see isSmall above): fixed under the bar,
+  // inset-x-3 with a 369px cap centred by mx-auto, own scroll.
+  const sheetPanel = `fixed top-[60px] inset-x-3 z-[90] mx-auto w-auto max-w-[369px] max-h-[75dvh] overflow-y-auto overscroll-contain rounded-[20px] border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
+    isDarkMode
+      ? 'bg-[#18181B] border-[#262626] text-white'
+      : 'bg-white border-[#E6E3DC] text-[#141517]'
+  }`;
+
+  // One popover, two homes: <640px -> portal sheet + full-viewport
+  // backdrop (z-[89], click closes); >=640px -> anchored dropdown
+  // under its trigger (collision-safe via the capped widths at each
+  // call site) + the header-local backdrop. Content is identical.
+  const renderPopover = (
+    onClose: () => void,
+    anchoredClass: string,
+    content: React.ReactNode,
+    dataAttr: Record<string, string> = {},
+  ) =>
+    isSmall
+      ? createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-[89]"
+              onClick={onClose}
+              aria-hidden="true"
+            />
+            <div data-nav-popover="" {...dataAttr} className={sheetPanel}>
+              {content}
+            </div>
+          </>,
+          document.body,
+        )
+      : (
+          <>
+            <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden="true" />
+            <div data-nav-popover="" {...dataAttr} className={`${panel} ${anchoredClass}`}>
+              {content}
+            </div>
+          </>
+        );
   const countPill = `min-w-[18px] h-[18px] px-1 rounded-full bg-[#F97316]/15 text-[11px] font-bold tabular-nums flex items-center justify-center ${
     isDarkMode ? 'text-[#FB923C]' : 'text-[#9A3412]'
   }`;
@@ -324,14 +387,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         <span className={countPill}>{myStoresBadgeCount(myStores)}</span>
       </button>
 
-      {mySitesOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
-          {/* Mobile: fixed inset-x-3 sheet under the 54px bar — contained
-              within the viewport at any width/RTL, never anchored to the
-              مواقعي button (start-0 + 340px overflowed small phones).
-              Desktop (lg): the original anchored 340px dropdown. */}
-          <div data-my-stores-dropdown="" className={`${panel} !fixed !mt-0 inset-x-3 !top-[62px] !z-[70] w-auto max-w-none! max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain space-y-1.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:start-0 lg:w-[340px] lg:max-w-[92vw]! lg:max-h-[80vh]`}>
+      {mySitesOpen &&
+        renderPopover(
+          () => setMySitesOpen(false),
+          'start-0 w-[340px] max-h-[80vh] overflow-y-auto overscroll-contain',
+          <div className="space-y-1.5">
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
               {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
             </p>
@@ -387,9 +447,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => { playClick(); setMySitesOpen(false); }}
               className="block px-2 py-2.5 text-center text-xs font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline border-t border-zinc-200 dark:border-zinc-700"
             >تتبع طلب برقم الطلب أو الرابط</a>
-          </div>
-        </>
-      )}
+          </div>,
+          { 'data-my-stores-dropdown': '' },
+        )}
     </div>
   );
 
@@ -420,10 +480,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         />
       </button>
 
-      {langMenuOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} aria-hidden="true" />
-          <div data-lang-dropdown="" className={`${panel} !fixed !mt-0 inset-x-4 !top-[60px] !z-[70] mx-auto w-auto max-w-[360px] space-y-0.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:end-0 lg:mx-0 lg:w-56`}>
+      {langMenuOpen &&
+        renderPopover(
+          () => setLangMenuOpen(false),
+          'end-0 w-56 max-h-[80vh] overflow-y-auto overscroll-contain',
+          <div className="space-y-0.5">
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">{t('nav.049')}</p>
             {LANGUAGES.map((l) => (
               <button
@@ -446,9 +507,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {l.code === lang && <Check className="w-4 h-4" />}
               </button>
             ))}
-          </div>
-        </>
-      )}
+          </div>,
+          { 'data-lang-dropdown': '' },
+        )}
     </div>
   );
 
@@ -531,10 +592,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
       </button>
 
-      {accountMenuOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} aria-hidden="true" />
-          <div className={`${panel} end-0 w-72`}>
+      {accountMenuOpen &&
+        renderPopover(
+          () => setAccountMenuOpen(false),
+          'end-0 w-72 max-h-[80vh] overflow-y-auto overscroll-contain',
+          <>
             {switchingAccount ? (
               // The wipe already cleared the profile, so the loading
               // state owns the panel until Google's chooser loads.
@@ -564,9 +626,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        </>
-      )}
+          </>,
+        )}
     </div>
   );
 
