@@ -93,32 +93,30 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       onClick={() => {
         if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
       }}
-      className={`so-seal group relative inline-flex h-[40px] min-h-[40px] items-center gap-2.5 rounded-full border ps-[5px] pe-4 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F97316] active:scale-[0.97] ${
+      className={`so-seal group relative inline-flex h-[34px] min-h-[34px] items-center gap-2 overflow-visible rounded-full border ps-[54px] pe-3.5 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F97316] active:scale-[0.97] ${
         dark
           ? 'border-white/[0.14] bg-white/[0.06] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-12px_rgba(0,0,0,0.65)] hover:border-[#F97316]/55 hover:bg-white/[0.11]'
           : 'border-[#141517]/[0.11] bg-white/[0.92] text-[#141517] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_-14px_rgba(20,21,23,0.35)] hover:border-[#F97316]/60 hover:bg-white'
       } ${className ?? ''}`}
     >
-      {/* Mascot medallion — 30px disc, 32px mascot popping out of it. */}
-      <span
+      {/* Mascot breakout: transparent PNG popping OUTSIDE the pill rim,
+          no circle/box wrapper. Asset is 122x128 tight-cropped, so at
+          50px display it carries ~2.4x density (crisp on Retina). */}
+      <img
+        src={MASCOT_SRC}
+        alt=""
         aria-hidden="true"
-        className={`relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#141517]/20 bg-[#FAF9F6] ${
+        width={50}
+        height={52}
+        loading="eager"
+        decoding="sync"
+        draggable={false}
+        className={`so-seal-mascot pointer-events-none absolute -top-[18px] start-1 h-[52px] w-[50px] shrink-0 select-none object-contain transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-105 ${
           dark
-            ? 'bg-[#FAF9F6] shadow-[0_4px_14px_-4px_rgba(249,115,22,0.65)] ring-[1.5px] ring-[#F97316]/65'
-            : 'bg-[#FFF7ED] ring-1 ring-[#141517]/15 group-hover:ring-[#F97316]/70'
+            ? 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.55)] drop-shadow-[0_0_1px_rgba(255,255,255,0.28)]'
+            : 'drop-shadow-[0_4px_6px_rgba(20,21,23,0.22)]'
         }`}
-      >
-        <img
-          src={MASCOT_SRC}
-          alt=""
-          width={32}
-          height={32}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="so-seal-mascot h-full w-full shrink-0 select-none rounded-full object-cover"
-        />
-      </span>
+      />
 
       {full && <span className="shrink-0 text-[11px] font-bold opacity-70">مبني بـ</span>}
 
@@ -158,7 +156,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       {full && (
         <span
           role="tooltip"
-          className={`so-seal-tip pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-bold shadow-[0_14px_30px_-10px_rgba(20,21,23,0.45)] ${
+          className={`so-seal-tip pointer-events-none absolute bottom-[calc(100%+22px)] left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-bold shadow-[0_14px_30px_-10px_rgba(20,21,23,0.45)] ${
             dark ? 'bg-[#FAF9F6] text-[#141517]' : 'bg-[#141517] text-white'
           }`}
         >
