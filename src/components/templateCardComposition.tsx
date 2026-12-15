@@ -91,6 +91,7 @@ import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
 import { headerPresetForAxis, StorefrontHeader } from './storefront/StorefrontHeader';
+import { BrandLogoMark } from './storefront/BrandLogoMark';
 import {
   bottomBarStyleForCart,
   StorefrontBottomBar,
@@ -1735,6 +1736,9 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         mode="container"
         className="sticky top-0 z-40"
         storeName={theme.storeName}
+        templateSlug={theme.template.id}
+        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        category={theme.template.category}
         tagline={theme.template.tag}
         categories={live ? demo.filterableCategories : theme.categories}
         activeCategory={live ? demo.activeCategory : theme.categories[0]}
@@ -1840,12 +1844,22 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
     );
   };
   const name = (
-    <span
-      data-header-brand="mobile"
-      className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide @[22rem]:max-w-[140px] @[22rem]:text-[15px]"
-      style={{ color: theme.textColor }}
-    >
-      {theme.storeName}
+    <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
+      <BrandLogoMark
+        templateSlug={theme.template.id}
+        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        category={theme.template.category}
+        storeName={theme.storeName}
+        size={20}
+        background={theme.accentStrong}
+        color={theme.onAccent}
+      />
+      <span
+        className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide @[22rem]:text-[15px]"
+        style={{ color: theme.textColor }}
+      >
+        {theme.storeName}
+      </span>
     </span>
   );
   const endCluster = (dark = false) => (
@@ -1918,8 +1932,9 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
           className="flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden px-[clamp(10px,4cqw,16px)] py-2 @[22rem]:h-12 @[22rem]:px-3.5 @[22rem]:py-0 @[40rem]:h-auto @[40rem]:py-2"
           style={{ backgroundColor: '#111111' }}
         >
-          <span data-header-brand="mobile" className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:max-w-[140px] @[22rem]:text-[15px]">
-            {theme.storeName}
+          <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
+            <BrandLogoMark templateSlug={theme.template.id} niche={TEMPLATE_NICHES_MAP[theme.template.id]} category={theme.template.category} storeName={theme.storeName} size={20} background={theme.accentStrong} color={theme.onAccent} />
+            <span className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:text-[15px]">{theme.storeName}</span>
           </span>
           {endCluster(true)}
         </div>
@@ -3247,6 +3262,9 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         variant="storefront"
         themeMode={theme.dark ? 'dark' : 'light'}
         storeSlug={theme.template.id}
+        templateSlug={theme.template.id}
+        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        category={theme.template.category}
         storeName={theme.storeName}
         taglineAr={theme.template.description}
         whatsappNumber="01090678070"

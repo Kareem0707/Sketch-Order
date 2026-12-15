@@ -658,6 +658,12 @@ export interface CustomStoreConfig {
   buttonStyle?: import('../config/button-styles').ButtonStyleId;
   /** M5 Merchant OS settings (shipping / payments / promo codes). */
   merchantSettings?: MerchantStoreSettings;
+  /** Merchant payment gateways (Module 2, 2026-12-15): COD / InstaPay /
+   *  Vodafone Cash / card gateway with the merchant's own numbers.
+   *  Mirrored from tenant_stores.payment_settings_json so checkout
+   *  works before that column exists. Absent = legacy
+   *  merchantSettings.payments migrates forward (lib/merchantPayments). */
+  paymentSettings?: import('../lib/merchantPayments').MerchantPaymentSettings;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 
@@ -799,9 +805,20 @@ export interface TenantCustomerOrder {
   customerAddress: string;
   items: CartItem[];
   totalAmount: number;
-  paymentMethod: 'cash_on_delivery' | 'instapay' | 'vodafone_cash';
+  paymentMethod: 'cash_on_delivery' | 'instapay' | 'vodafone_cash' | 'card';
   status: 'new' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   notes?: string;
+  /** Module 2: transfer-receipt storage path (order-receipts bucket,
+   *  or `receipts:<path>` for the pre-SQL legacy bucket). */
+  paymentReceiptUrl?: string;
+  /** Module 2: gateway/provider reference (card provider, discount
+   *  note, COD fee note) recorded at checkout. */
+  paymentReference?: string;
+  /** Module 2: prepaid discount amount (EGP) already taken off
+   *  totalAmount for InstaPay/Vodafone Cash. */
+  paymentDiscountAmount?: number;
+  /** Module 2: COD extra fee (EGP) already included in totalAmount. */
+  codFee?: number;
   /** M5: true once stock was deducted for this order (portal status
    *  flow). Cancel restores + clears it. Guards double-deduct. */
   stockApplied?: boolean;
@@ -829,6 +846,11 @@ export interface TenantStoreAccount {
   ordersCount: number;
   customDomain?: string;
   vercelStatus?: 'verified' | 'pending_dns' | 'not_registered';
+  /** tenant_stores.payment_settings_json (Module 2). Carried on the
+   *  account so saveTenantStore writes the column when it exists and
+   *  retries without it pre-SQL; store_config.paymentSettings is the
+   *  always-present mirror. */
+  paymentSettingsJson?: import('../lib/merchantPayments').MerchantPaymentSettings;
 }
 
 export interface GoogleUserProfile {

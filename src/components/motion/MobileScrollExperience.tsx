@@ -37,7 +37,7 @@ import {
 import { div as MDiv, path as MPath, span as MSpan } from 'motion/react-m';
 import { Drawer } from 'vaul';
 import { ArrowUp, Check, ChevronDown, ChevronLeft } from 'lucide-react';
-import { useDockOverlaySignal } from '../../lib/dockOverlay';
+import { DOCK_OVERLAY_EVENT, useDockOverlaySignal } from '../../lib/dockOverlay';
 import { playClick } from '../../utils/soundEffects';
 
 export interface MobileSection {
@@ -105,6 +105,35 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
   // Retract the floating dock while the sheet is up (same signal the
   // order modal / image modal use).
   useDockOverlaySignal(sheetOpen);
+
+  // Module 4 z-index fix: the section pill must NEVER overlap an open
+  // overlay (LivePreviewModal / BuyStoreModal / any drawer). Track the
+  // shared dock-overlay count AND watch for body scroll-lock as a
+  // fallback for overlays that lock without signalling.
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  useEffect(() => {
+    let count = 0;
+    const sync = () => {
+      const locked =
+        document.body.style.overflow === 'hidden' ||
+        document.documentElement.style.overflow === 'hidden';
+      setOverlayOpen(count > 0 || locked);
+    };
+    const onSignal = (e: Event) => {
+      const open = (e as CustomEvent<{ open: boolean }>).detail?.open;
+      count = Math.max(0, count + (open ? 1 : -1));
+      sync();
+    };
+    window.addEventListener(DOCK_OVERLAY_EVENT, onSignal);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    sync();
+    return () => {
+      window.removeEventListener(DOCK_OVERLAY_EVENT, onSignal);
+      observer.disconnect();
+    };
+  }, []);
 
   useMotionValueEvent(scrollY, 'change', (v) => {
     const next = v > 160;
@@ -244,7 +273,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
   return (
     <>
       <AnimatePresence>
-        {visible && !sheetOpen && (
+        {visible && !sheetOpen && !overlayOpen && (
           <MDiv
             key="section-pill"
             data-mobile-section-pill

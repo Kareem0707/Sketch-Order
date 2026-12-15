@@ -94,6 +94,7 @@ const PAYMENT_METHOD_LABEL: Record<TenantCustomerOrder['paymentMethod'], string>
   cash_on_delivery: 'الدفع عند الاستلام',
   instapay: 'InstaPay',
   vodafone_cash: 'Vodafone Cash',
+  card: 'بطاقة بنكية',
 };
 
 /**

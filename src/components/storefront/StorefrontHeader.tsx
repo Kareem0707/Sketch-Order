@@ -49,6 +49,7 @@ import { useLanguage } from '../../i18n';
 import type { HeaderAxis } from '../../types';
 import { isHeaderStyle, type HeaderStyle } from '../sectionVariants';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
+import { BrandLogoMark } from './BrandLogoMark';
 
 /** #rrggbb -> rgba() with the given alpha (falls back to the raw value
  *  for non-hex colours). Local copy — do NOT import withAlpha from
@@ -104,6 +105,10 @@ export interface StorefrontHeaderProps {
   storeName: string;
   tagline?: string;
   logoUrl?: string | null;
+  /** Module 4 brand emblem resolution (never a single-letter circle). */
+  templateSlug?: string | null;
+  niche?: string | null;
+  category?: string | null;
   categories: string[];
   activeCategory?: string;
   navItems: { id: string; label: string }[];
@@ -151,6 +156,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   storeName,
   tagline: _tagline, // M2: never crammed into the 68px bar
   logoUrl,
+  templateSlug,
+  niche,
+  category,
   categories: _categories, // M2: strip under hero owns categories
   activeCategory,
   navItems,
@@ -220,21 +228,17 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     // Mobile: the WHOLE brand (logo + name) caps at 140px, name truncates
     // inside it — a long merchant name can never push lang/cart/menu out.
     <span data-header-brand={size} className={`flex min-w-0 items-center ${size === 'desktop' ? 'max-w-[280px] gap-2' : 'max-w-[140px] gap-1.5 overflow-hidden'}`}>
-      {logoUrl ? (
-        <img
-          src={logoUrl}
-          alt=""
-          className={`${size === 'mobile' ? 'h-7 w-7' : 'h-9 w-9'} shrink-0 rounded-full border object-cover`}
-          style={{ borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }}
-        />
-      ) : (
-        <span
-          className={`${size === 'mobile' ? 'h-7 w-7 text-[12px]' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-full font-black`}
-          style={{ backgroundColor: accent, color: onAccent }}
-        >
-          {storeName.trim().charAt(0) || '•'}
-        </span>
-      )}
+      <BrandLogoMark
+        templateSlug={templateSlug}
+        niche={niche}
+        category={category}
+        storeName={storeName}
+        customLogoUrl={logoUrl}
+        size={size === 'mobile' ? 28 : 36}
+        background={accent}
+        color={onAccent}
+        borderColor={isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'}
+      />
       <span className="min-w-0 flex-1">
         <span
           data-store-name=""

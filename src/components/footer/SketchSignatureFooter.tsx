@@ -39,6 +39,7 @@ import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp } from 'lucide-react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
+import { BrandLogoMark } from '../storefront/BrandLogoMark';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
 import { SketchBadge } from './SketchBadge';
 import type { SketchOrderSealMode } from './SketchOrderSeal';
@@ -133,6 +134,10 @@ export interface SignatureFooterProps {
   variant?: SignatureFooterVariant;
   themeMode?: SignatureFooterThemeMode;
   storeSlug?: string;
+  /** Module 4 brand emblem resolution (never a single-letter circle). */
+  templateSlug?: string | null;
+  niche?: string | null;
+  category?: string | null;
   storeName: string;
   logoUrl?: string;
   taglineAr?: string;
@@ -359,6 +364,9 @@ export function SketchSignatureFooter({
   variant = 'storefront',
   themeMode = 'light',
   storeSlug,
+  templateSlug,
+  niche,
+  category,
   storeName,
   logoUrl,
   taglineAr,
@@ -400,6 +408,19 @@ export function SketchSignatureFooter({
       ? { cod: false, instapay: true, vodafoneCash: true }
       : { cod: true, instapay: true, vodafoneCash: true });
   const year = new Date().getFullYear();
+  // Module 4: bespoke emblem beside the brand name (custom logo wins).
+  const brandMark = (size: number) => (
+    <BrandLogoMark
+      templateSlug={templateSlug ?? storeSlug ?? (isPlatform ? 'sketch-order' : null)}
+      niche={niche}
+      category={category}
+      storeName={storeName}
+      customLogoUrl={logoUrl}
+      size={size}
+      background="var(--ft-accent,#D9722B)"
+      color="#FFFFFF"
+    />
+  );
   const waDigits = (whatsappNumber ?? '').replace(/\D/g, '').replace(/^0/, '20');
   const socialEntries = (
     [
@@ -478,11 +499,7 @@ export function SketchSignatureFooter({
 
   const brandBand = (withContactRow = true): ReactNode => (
     <div className={`border-b ${BORDER} pb-8 pt-6`}>
-      {logoUrl ? (
-        <img src={logoUrl} alt={storeName} className="max-h-9 w-auto object-contain" />
-      ) : (
-        <p className="ft-brandname text-xl font-extrabold leading-tight">{storeName}</p>
-      )}
+      {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="ft-brandname text-xl font-extrabold leading-tight">{storeName}</span></span>}
       {taglineAr && (
         <p className={`mt-1.5 line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>
       )}
@@ -690,11 +707,7 @@ export function SketchSignatureFooter({
     case 'simple':
       body = (
         <div data-footer-body="simple" className="flex flex-col items-center gap-4 pt-6 text-center">
-          {logoUrl ? (
-            <img src={logoUrl} alt={storeName} className="max-h-10 w-auto object-contain" />
-          ) : (
-            <p className="text-2xl font-extrabold leading-tight">{storeName}</p>
-          )}
+          {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="text-2xl font-extrabold leading-tight">{storeName}</span></span>}
           {taglineAr && <p className={`line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
           {compactLinks(true)}
           <div className="w-full">{legalSeal}</div>
@@ -734,7 +747,7 @@ export function SketchSignatureFooter({
         <div data-footer-body="newsletter" className="flex flex-col gap-5 pt-6">
           {newsletterForm(true)}
           <div className="flex flex-col items-center gap-3">
-            <p className="text-lg font-extrabold">{storeName}</p>
+            <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
             {compactLinks(true)}
           </div>
           {legalSeal}
@@ -756,11 +769,7 @@ export function SketchSignatureFooter({
       ];
       body = (
         <div data-footer-body="social-focus" className="flex flex-col items-center gap-4 pt-6 text-center">
-          {logoUrl ? (
-            <img src={logoUrl} alt={storeName} className="max-h-10 w-auto object-contain" />
-          ) : (
-            <p className="text-2xl font-extrabold leading-tight">{storeName}</p>
-          )}
+          {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="text-2xl font-extrabold leading-tight">{storeName}</span></span>}
           {taglineAr && <p className={`line-clamp-2 max-w-md text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
           <div className="ft-socialgrid grid w-full max-w-lg grid-cols-2 gap-2.5" data-footer-social-pills>
             {pills.map(({ key, label, href, Icon }) => {
@@ -792,7 +801,7 @@ export function SketchSignatureFooter({
             data-footer-watermark
             className="ft-watermark break-words text-4xl font-black leading-none opacity-90"
           >
-            {storeName}
+            <span className="flex items-center gap-3">{brandMark(44)}{storeName}</span>
           </p>
           <p className={`mt-3 max-w-xl text-[13.5px] font-bold leading-relaxed ${MUTED}`}>
             {taglineAr ?? `${storeName} — منتجات مختارة بعناية، توصيل سريع لجميع المحافظات، ودفع عند الاستلام.`}
@@ -814,7 +823,7 @@ export function SketchSignatureFooter({
             className={`ft-infocard flex flex-col items-start gap-4 rounded-3xl border ${BORDER} ${SURFACE} p-5`}
           >
             <div className="space-y-2.5">
-              <p className="text-lg font-extrabold">{storeName}</p>
+              <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
               <p className="flex items-center gap-2 text-[13px] font-bold">
                 <span className={ACCENT}><ClockIcon /></span>
                 {ft('يومياً 10 ص – 11 م')}
@@ -891,7 +900,7 @@ export function SketchSignatureFooter({
       ];
       body = (
         <div data-footer-body="payments-focus" className="pt-6">
-          <p className="text-lg font-extrabold">{storeName}</p>
+          <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
           <p className={`mt-1 text-[12.5px] font-bold ${MUTED}`}>{ft('ادفع بالطريقة اللي تناسبك')}</p>
           <div className="ft-paycards mt-4 grid grid-cols-2 gap-2.5" data-footer-payment-cards>
             {cards.map(({ icon: Icon, title, sub }, i) => (

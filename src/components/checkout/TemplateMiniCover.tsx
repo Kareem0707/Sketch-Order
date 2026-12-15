@@ -16,10 +16,12 @@ import React, { memo } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import {
   DEFAULT_PRODUCTS_MAP,
+  TEMPLATE_NICHES_MAP,
   buildFallbackProducts,
   templateDisplayName,
   type StudioTemplateMeta,
 } from '../studioData';
+import { BrandLogoMark } from '../storefront/BrandLogoMark';
 
 /** Downscale Unsplash URLs for miniature slots (heroes ship w=2048). */
 export function miniThumbUrl(url: string, w: number): string {
@@ -108,12 +110,16 @@ export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
       >
         {/* Mini header: logo mark + store name + bag */}
         <span className="flex items-center gap-1.5 px-0.5">
-          <span
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] text-[9px] font-black"
-            style={{ backgroundColor: accentStrong, color: onAccent }}
-          >
-            {storeName.charAt(0)}
-          </span>
+          <BrandLogoMark
+            templateSlug={meta.id}
+            niche={TEMPLATE_NICHES_MAP[meta.id]}
+            category={meta.category}
+            storeName={storeName}
+            size={16}
+            radius={5}
+            background={accentStrong}
+            color={onAccent}
+          />
           <span className="min-w-0 flex-1 truncate text-[9px] font-black leading-none" dir="ltr">
             {storeName}
           </span>

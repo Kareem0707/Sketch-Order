@@ -35,6 +35,7 @@ import type {
 import { effectiveSectionOrder, normalizeStoreSections } from '../types';
 import { formatDateArLatin } from '../utils/format-numbers';
 import { isEmptyOverwrite } from './dataLossGuards';
+import { normalizePaymentSettings, type MerchantPaymentSettings } from './merchantPayments';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -99,6 +100,9 @@ export interface TenantStoreRow {
   orders_count: number;
   custom_domain: string | null;
   vercel_status: 'verified' | 'pending_dns' | 'not_registered' | null;
+  // Module 2 (supabase/merchant-payments-migration.sql). Optional:
+  // absent on rows read before that SQL runs.
+  payment_settings_json?: MerchantPaymentSettings | null;
 }
 
 export interface TenantOrderRow {
@@ -112,9 +116,12 @@ export interface TenantOrderRow {
   customer_address: string;
   items: CartItem[];
   total_amount: number;
-  payment_method: 'cash_on_delivery' | 'instapay' | 'vodafone_cash';
+  payment_method: 'cash_on_delivery' | 'instapay' | 'vodafone_cash' | 'card';
   status: 'new' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   notes: string | null;
+  // Module 2 columns (merchant-payments-migration.sql), optional pre-SQL.
+  payment_receipt_url?: string | null;
+  payment_reference?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,6 +229,12 @@ function clientOrderToWebsiteOrderRow(
 }
 
 export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount {
+  // Module 2: payment_settings_json column wins over the
+  // store_config.paymentSettings mirror; either may be absent pre-SQL.
+  const columnSettings =
+    row.payment_settings_json && Object.keys(row.payment_settings_json).length > 0
+      ? normalizePaymentSettings(row.payment_settings_json)
+      : undefined;
   return {
     tenantId: row.tenant_id,
     subdomain: row.subdomain,
@@ -232,7 +245,10 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     planTier: row.plan_tier,
     status: row.status,
     templateId: row.template_id as TemplateId,
-    storeConfig: row.store_config,
+    storeConfig: columnSettings
+      ? { ...row.store_config, paymentSettings: columnSettings }
+      : row.store_config,
+    paymentSettingsJson: columnSettings ?? row.store_config?.paymentSettings,
     createdAt: row.created_at,
     salesTotal: row.sales_total,
     ordersCount: row.orders_count,
@@ -243,8 +259,15 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
 
 function tenantStoreAccountToRow(
   store: TenantStoreAccount,
+  includePaymentColumn = true,
 ): Record<string, unknown> {
+  const paymentSettings = store.paymentSettingsJson ?? store.storeConfig.paymentSettings;
   return {
+    // Module 2 column; omitted on the pre-SQL retry (the
+    // store_config.paymentSettings mirror still carries the data).
+    ...(includePaymentColumn && paymentSettings
+      ? { payment_settings_json: paymentSettings }
+      : {}),
     subdomain: store.subdomain,
     brand_name: store.brandName,
     owner_name: store.ownerName,
@@ -278,11 +301,54 @@ export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustom
     paymentMethod: row.payment_method,
     status: row.status,
     notes: row.notes ?? undefined,
+    paymentReceiptUrl: row.payment_receipt_url ?? undefined,
+    ...parsePaymentReference(row.payment_reference),
   };
 }
 
-function tenantCustomerOrderToRow(order: TenantCustomerOrder): Record<string, unknown> {
+/** payment_reference carries a small JSON envelope ({ref, discount,
+ *  codFee}) so discount/COD-fee survive the DB round-trip without
+ *  extra columns; a plain string stays a plain reference. */
+function parsePaymentReference(raw: string | null | undefined): {
+  paymentReference?: string;
+  paymentDiscountAmount?: number;
+  codFee?: number;
+} {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object') {
+      return {
+        paymentReference: typeof parsed.ref === 'string' ? parsed.ref : undefined,
+        paymentDiscountAmount:
+          typeof parsed.discount === 'number' && parsed.discount > 0 ? parsed.discount : undefined,
+        codFee: typeof parsed.codFee === 'number' && parsed.codFee > 0 ? parsed.codFee : undefined,
+      };
+    }
+  } catch { /* plain reference string */ }
+  return { paymentReference: raw };
+}
+
+function encodePaymentReference(order: TenantCustomerOrder): string | null {
+  const discount = order.paymentDiscountAmount ?? 0;
+  const codFee = order.codFee ?? 0;
+  if (!order.paymentReference && !discount && !codFee) return null;
+  if (!discount && !codFee) return order.paymentReference ?? null;
+  return JSON.stringify({ ref: order.paymentReference ?? '', discount, codFee });
+}
+
+function tenantCustomerOrderToRow(
+  order: TenantCustomerOrder,
+  includePaymentColumns = true,
+): Record<string, unknown> {
+  const paymentReference = encodePaymentReference(order);
   return {
+    ...(includePaymentColumns && order.paymentReceiptUrl
+      ? { payment_receipt_url: order.paymentReceiptUrl }
+      : {}),
+    ...(includePaymentColumns && paymentReference
+      ? { payment_reference: paymentReference }
+      : {}),
     display_id: order.id,
     tenant_subdomain: order.tenantSubdomain,
     customer_name: order.customerName,
@@ -1138,6 +1204,9 @@ export function mergeStoreConfigs(
     // Not Studio-managed: never let a Studio draft wipe portal
     // shipping/payment/promo settings or the bought plan.
     merchantSettings: incoming.merchantSettings ?? base.merchantSettings,
+    // Module 2 payment gateways: portal-managed like merchantSettings,
+    // a Studio draft must never wipe the merchant's payment numbers.
+    paymentSettings: incoming.paymentSettings ?? base.paymentSettings,
     planTier: incoming.planTier ?? base.planTier,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
@@ -1226,7 +1295,20 @@ export async function saveTenantStore(
     const { error } = await supabase
       .from('tenant_stores')
       .upsert(tenantStoreAccountToRow(toSave), { onConflict: 'subdomain' });
-    if (error) throw error;
+    if (error) {
+      // Pre-SQL: payment_settings_json column may not exist yet. Retry
+      // without it — store_config.paymentSettings mirror keeps the
+      // merchant's numbers, nothing is lost.
+      const msg = `${error.message ?? ''} ${error.code ?? ''}`;
+      if (/payment_settings_json|PGRST204|42703/.test(msg)) {
+        const retry = await supabase
+          .from('tenant_stores')
+          .upsert(tenantStoreAccountToRow(toSave, false), { onConflict: 'subdomain' });
+        if (!retry.error) return true;
+        throw retry.error;
+      }
+      throw error;
+    }
     return true;
   } catch (err) {
     if (opts?.cloudOnly) {
@@ -1347,7 +1429,35 @@ export async function submitTenantOrder(
     const { error } = await supabase
       .from('tenant_orders')
       .insert(tenantCustomerOrderToRow(order));
-    if (error) throw error;
+    if (error) {
+      // Pre-SQL degradation, never lose the order: (1) strip the
+      // Module 2 columns, (2) if the old payment_method check rejects
+      // 'card', record it as COD with the card reference in notes.
+      const msg = `${error.message ?? ''} ${error.code ?? ''}`;
+      let retryError: unknown = error;
+      if (/payment_receipt_url|payment_reference|PGRST204|42703/.test(msg)) {
+        const retry = await supabase
+          .from('tenant_orders')
+          .insert(tenantCustomerOrderToRow(order, false));
+        if (!retry.error) retryError = null;
+        else retryError = retry.error;
+      }
+      if (retryError && order.paymentMethod === 'card') {
+        const fallback: TenantCustomerOrder = {
+          ...order,
+          paymentMethod: 'cash_on_delivery',
+          notes: [order.notes, `بطاقة بنكية${order.paymentReference ? ` — ${order.paymentReference}` : ''}`]
+            .filter(Boolean)
+            .join(' — '),
+        };
+        const retry = await supabase
+          .from('tenant_orders')
+          .insert(tenantCustomerOrderToRow(fallback, false));
+        if (!retry.error) retryError = null;
+        else retryError = retry.error;
+      }
+      if (retryError) throw retryError;
+    }
     orderInserted = true;
     // The order row is saved — notify the owner now, even if the
     // counter bump below fails (the order itself is safe).
@@ -1383,6 +1493,51 @@ export async function submitTenantOrder(
       error: err instanceof Error ? err.message : 'Supabase save failed',
     };
   }
+}
+
+/**
+ * Upload a shopper transfer receipt (Module 2). Primary: private
+ * order-receipts bucket under tenant-orders/<slug>/ (policy in
+ * merchant-payments-migration.sql). Pre-SQL that insert is denied, so
+ * fall back to the legacy private `receipts` bucket (anon insert
+ * already allowed) and prefix the stored path with `receipts:`.
+ * Returns the stored path reference, or null on total failure.
+ */
+export async function uploadTenantOrderReceipt(
+  subdomain: string,
+  blob: Blob,
+): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const safeSlug = subdomain.replace(/[^a-z0-9-]/gi, '').toLowerCase() || 'store';
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const primaryPath = `tenant-orders/${safeSlug}/${name}`;
+  const primary = await supabase.storage
+    .from('order-receipts')
+    .upload(primaryPath, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  if (!primary.error) return primaryPath;
+  const legacyPath = `tenant-orders/${safeSlug}/${name}`;
+  const legacy = await supabase.storage
+    .from('receipts')
+    .upload(legacyPath, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  if (!legacy.error) return `receipts:${legacyPath}`;
+  console.error('Tenant receipt upload failed:', primary.error, legacy.error);
+  return null;
+}
+
+/** Fresh signed URL for a stored tenant receipt path (portal lightbox). */
+export async function tenantReceiptSignedUrl(
+  storedPath: string,
+): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase || !storedPath) return null;
+  if (/^https?:\/\//.test(storedPath) || storedPath.startsWith('data:')) return storedPath;
+  const bucket = storedPath.startsWith('receipts:') ? 'receipts' : 'order-receipts';
+  const path = storedPath.replace(/^receipts:/, '');
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
+  if (error) {
+    console.error('Tenant receipt signed URL failed:', error);
+    return null;
+  }
+  return data?.signedUrl ?? null;
 }
 
 /**

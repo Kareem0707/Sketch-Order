@@ -319,7 +319,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
               <span className="tabular-nums font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
                 {successCode}
               </span>
-              . أول ما إيصال التحويل يتراجع ويتعتمد، متجرك هيبقى على الباقة
+              . أول ما إيصال التحويل يتراجع ويُعتمد، متجرك هيبقى على الباقة
               الاحترافية Pro بكل أدواتها — من غير ما تدفع تمن الباقة كله من الأول.
             </p>
             <button
@@ -369,7 +369,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                 {latest?.requestCode}
               </span>{' '}
               ({formatNum(latest?.amountEgp ?? diffEgp)} ج.م) وصل للإدارة وبيتراجع.
-              أول ما يتعتمد، باقتك هتبقى الاحترافية Pro تلقائياً — مش محتاج تبعت تاني.
+              أول ما يُعتمد، باقتك هتبقى الاحترافية Pro تلقائياً — مش محتاج تبعت تاني.
             </p>
             <button
               type="button"

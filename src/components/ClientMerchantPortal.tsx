@@ -26,6 +26,12 @@ import {
  ShieldAlert,
  TrendingUp,
  Gift,
+ Menu,
+ LayoutDashboard,
+ FolderTree,
+ Users,
+ CreditCard,
+ Crown,
 } from 'lucide-react';
 import type {
  TenantStoreAccount,
@@ -105,6 +111,13 @@ import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import type { MerchantStoreSettings } from '../types';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES, sanitizeShippingFees } from '../lib/governorates';
+import { MerchantPaymentsSettings } from './merchant/MerchantPaymentsSettings';
+import { BrandLogoMark } from './storefront/BrandLogoMark';
+import {
+  resolvePaymentSettings, validatePaymentSettings, legacyPaymentsMirror,
+  CHECKOUT_METHOD_LABEL_AR, type MerchantPaymentSettings,
+} from '../lib/merchantPayments';
+import { tenantReceiptSignedUrl } from '../lib/storePersistence';
 
 /** Plan preview may only ever show a LOWER plan's locks — it must
  *  never grant features/quotas above the bought plan (QA Stage2:
@@ -457,6 +470,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [expenses, setExpenses] = useState<StoreExpense[]>([]);
  const [newCategoryName, setNewCategoryName] = useState('');
  const [settingsDraft, setSettingsDraft] = useState<MerchantStoreSettings>({});
+ // Module 2 payment gateways draft + Module 3 side-drawer + receipt lightbox.
+ const [paymentsDraft, setPaymentsDraft] = useState<MerchantPaymentSettings | null>(null);
+ const [portalNavOpen, setPortalNavOpen] = useState(false);
+ const [receiptLightbox, setReceiptLightbox] = useState<{ url: string | null; loading: boolean } | null>(null);
  const [settingsSavedNote, setSettingsSavedNote] = useState(false);
  const [settingsError, setSettingsError] = useState('');
  const [categoryNote, setCategoryNote] = useState('');
@@ -482,6 +499,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setInventoryLogs([]);
  setExpenses([]);
  setSettingsDraft({});
+ setPaymentsDraft(null);
+ setPortalNavOpen(false);
  setGate('checking');
  setGateNote(null);
  setStoresReady(opts?.reloadStores ? false : true);
@@ -690,6 +709,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setInventoryLogs(loadInventoryLogs(store.subdomain));
  setExpenses(loadExpenses(store.subdomain));
  setSettingsDraft(store.storeConfig.merchantSettings ?? {});
+ setPaymentsDraft(resolvePaymentSettings(store.storeConfig));
+ setPortalNavOpen(false);
  void loadOrders(store.subdomain);
  };
 
@@ -1717,21 +1738,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    saveStoreConfig({ categories: currentStore.storeConfig.categories.filter((c) => c !== name) });
  };
  const handleSaveMerchantSettings = () => {
-   if (!currentStore) return;
+   if (!currentStore || !activeSubdomain) return;
    const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    const planCaps = capabilitiesFor(plan);
+   // Module 2: validate the 4-method gateway settings (Pro-gated like
+   // the legacy payments config; economy saves never touch payments).
+   const nextPayments = planCaps.paymentsConfig
+     ? (paymentsDraft ?? resolvePaymentSettings(currentStore.storeConfig))
+     : resolvePaymentSettings(currentStore.storeConfig);
    if (planCaps.paymentsConfig) {
-     const payments = settingsDraft.payments ?? { cod: true, instapay: true, vodafoneCash: true };
-     if (!payments.cod && !payments.instapay && !payments.vodafoneCash) {
-       setSettingsError('فعّل طريقة دفع واحدة على الأقل — العميل لازم يلاقي طريقة يدفع بيها.');
-       return;
-     }
-     if (payments.instapay && !(payments.instapayNumber ?? '').trim()) {
-       setSettingsError('إنستاباي مفعّلة من غير رقم — اكتب رقمك أو اقفلها قبل الحفظ.');
-       return;
-     }
-     if (payments.vodafoneCash && !(payments.vodafoneNumber ?? '').trim()) {
-       setSettingsError('فودافون كاش مفعّلة من غير رقم — اكتب رقمك أو اقفلها قبل الحفظ.');
+     const paymentError = validatePaymentSettings(nextPayments);
+     if (paymentError) {
+       setSettingsError(paymentError);
        return;
      }
    }
@@ -1742,18 +1760,40 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined;
    const next = {
      ...settingsDraft,
-     // Economy: payments/promo config is Pro-only — a settings save
-     // must never persist locked fields edited behind the lock.
-     ...(planCaps.paymentsConfig ? {} : { payments: currentStore.storeConfig.merchantSettings?.payments }),
+     // Legacy mirror stays truthful for older readers (footer capsules).
+     payments: planCaps.paymentsConfig
+       ? legacyPaymentsMirror(nextPayments)
+       : currentStore.storeConfig.merchantSettings?.payments,
      ...(planCaps.promoCodes ? {} : { promoCodes: currentStore.storeConfig.merchantSettings?.promoCodes }),
      shippingFees,
      shippingFeeDefault: saneFee(settingsDraft.shippingFeeDefault),
      freeShippingThreshold: saneFee(settingsDraft.freeShippingThreshold),
    };
    setSettingsDraft(next);
-   saveStoreConfig({ merchantSettings: next });
+   setPaymentsDraft(nextPayments);
+   // Persist BOTH homes: store_config.paymentSettings mirror (always
+   // works) + tenant_stores.payment_settings_json column via
+   // paymentSettingsJson (saveTenantStore retries without the column
+   // pre-SQL, so numbers are never lost).
+   const updatedStore: TenantStoreAccount = {
+     ...currentStore,
+     paymentSettingsJson: nextPayments,
+     storeConfig: {
+       ...currentStore.storeConfig,
+       merchantSettings: next,
+       paymentSettings: nextPayments,
+     },
+   };
+   setCurrentStore(updatedStore);
+   void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
    setSettingsSavedNote(true);
    window.setTimeout(() => setSettingsSavedNote(false), 3000);
+ };
+ const openReceiptLightbox = (storedPath: string) => {
+   setReceiptLightbox({ url: null, loading: true });
+   void tenantReceiptSignedUrl(storedPath).then((url) =>
+     setReceiptLightbox({ url, loading: false }),
+   );
  };
  const handleExportOrders = () => {
    if (!currentStore) return;
@@ -2176,9 +2216,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  الكوبون والمكافآت
  </h3>
  <ul className="mt-2 space-y-1.5 text-xs font-bold leading-relaxed">
- <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>صاحبك ياخد خصم 10% لما يستخدم الكوبون بتاعك وهو بيشتري متجره.</span></li>
- <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>لما صديقين يشتروا بالكوبون ويتعتمد طلبهم، تكسب مكافأة مجانية قيمتها أكتر من 1,250 ج.م.</span></li>
- <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>المكافأة باختيارك: ترقية مجانية للباقة الاحترافية Pro، أو متجر تاني مجاناً بالباقة الاقتصادية.</span></li>
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>صاحبك بياخد خصم 10% فوري لما يستخدم الكوبون بتاعك وهو بيشتري متجره.</span></li>
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>لما صديقين يشتروا بالكوبون ويُعتمد طلبهم، بتفتح مكافأتك المجانية فوراً.</span></li>
+ <li className="flex items-start gap-2"><span aria-hidden className="text-[#C2410C] dark:text-[#E88B4D]">✓</span><span>بتختار بنفسك حاجة واحدة من الاتنين: ترقية متجرك الحالي للباقة الاحترافية Pro مجاناً، أو امتلاك متجر اقتصادي تاني مجاناً بالكامل.</span></li>
  </ul>
  </div>
  <div className="flex flex-wrap items-center gap-2">
@@ -2203,7 +2243,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  target="_blank"
  rel="noreferrer"
  data-referral-whatsapp-share
- className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#15803D] text-white text-xs font-black"
+ className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#141517] text-white dark:bg-white dark:text-[#141517] text-xs font-black"
  >
  <MessageCircle className="w-4 h-4" />
  مشاركة على واتساب
@@ -2328,87 +2368,237 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  );
 
 
+ // ---- Module 3: clean portal shell (Admin OS discipline) ----
+ // Grouped side menu replaces the wrapped tab pile + متاجرك chips +
+ // plan badges that used to dump in the middle of the page.
+ const PORTAL_SECTION_TITLES: Record<typeof activeTab, string> = {
+   overview: 'نظرة عامة',
+   orders: 'أوردرات الزبائن',
+   products: 'إدارة المنتجات',
+   categories: 'التصنيفات',
+   customers: 'العملاء',
+   analytics: 'التحليلات والأرباح',
+   referrals: 'الكوبون والمكافآت',
+   settings: 'الشحن وطرق الدفع',
+ };
+ const goPortalTab = (tab: typeof activeTab) => {
+   playClick();
+   setActiveTab(tab);
+   setPortalNavOpen(false);
+ };
+ const portalNavItem = (
+   tab: typeof activeTab,
+   label: string,
+   icon: React.ReactNode,
+   badge?: React.ReactNode,
+ ) => (
+   <button
+     key={tab}
+     type="button"
+     data-portal-tab={tab}
+     aria-current={activeTab === tab ? 'page' : undefined}
+     onClick={() => goPortalTab(tab)}
+     className={`relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] font-black transition-colors ${
+       activeTab === tab
+         ? 'bg-[#141517] text-white dark:bg-white dark:text-[#141517]'
+         : 'opacity-75 hover:opacity-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+     }`}
+   >
+     {activeTab === tab && (
+       <span aria-hidden className="absolute inset-y-2 start-0 w-1 rounded-full bg-[#F97316]" />
+     )}
+     <span className="shrink-0">{icon}</span>
+     <span className="flex-1 min-w-0 truncate">{label}</span>
+     {badge}
+   </button>
+ );
+ const renderPortalSideMenu = () => (
+   <div className="flex h-full flex-col gap-4 overflow-y-auto p-4" data-portal-side-menu>
+     {/* Store switcher — ONE dropdown, never a chip pile */}
+     <div className="space-y-1.5">
+       <p className="text-[11px] font-black opacity-60">متاجرك</p>
+       {myStores.length > 1 ? (
+         <SketchSelect
+           value={currentStore.subdomain}
+           onChange={(v) => { if (v !== currentStore.subdomain) { setPortalNavOpen(false); handleChooseStore(v); } }}
+           theme={isDarkMode ? 'dark' : 'light'}
+           aria-label="تبديل المتجر"
+           className="w-full p-2.5 rounded-xl border-2 border-black/15 dark:border-white/15 bg-transparent font-black text-xs"
+           dataAttributes={{ 'data-store-switcher': '' }}
+           options={myStores.map((st) => ({ value: st.subdomain, label: `المتجر الحالي: ${st.brandName}` }))}
+         />
+       ) : (
+         <p className="rounded-xl border-2 border-black/10 dark:border-white/10 px-3 py-2.5 text-xs font-black truncate" data-store-switcher>
+           المتجر الحالي: {currentStore.brandName}
+         </p>
+       )}
+     </div>
+     <nav className="space-y-4" aria-label="أقسام لوحة التاجر">
+       <div className="space-y-1">
+         <p className="px-1 pb-1 text-[11px] font-black opacity-50">إدارة المتجر</p>
+         {portalNavItem('overview', 'نظرة عامة', <LayoutDashboard className="h-4 w-4" />)}
+         {portalNavItem('orders', 'أوردرات الزبائن', <ShoppingBag className="h-4 w-4" />,
+           newOrdersCount > 0 ? (
+             <span className="rounded-full bg-[#C2410C] px-2 py-0.5 text-[11px] font-black text-white tabular-nums">{newOrdersCount} جديد</span>
+           ) : (
+             <span className="text-[11px] font-black opacity-50 tabular-nums">{orders.length}</span>
+           ))}
+         {portalNavItem('products', 'إدارة المنتجات', <Package className="h-4 w-4" />,
+           <span className="text-[11px] font-black opacity-50 tabular-nums">{currentStore.storeConfig.products.length}</span>)}
+         {portalNavItem('categories', 'التصنيفات', <FolderTree className="h-4 w-4" />,
+           <span className="rounded-full border border-black/15 dark:border-white/20 px-2 py-0.5 text-[11px] font-black tabular-nums">
+             {effectivePlan === 'economy' ? `${Math.min(actualCategories.length, 4)}/4` : actualCategories.length}
+           </span>)}
+         {portalNavItem('customers', 'العملاء', <Users className="h-4 w-4" />,
+           <span className="text-[11px] font-black opacity-50 tabular-nums">{customers.length}</span>)}
+       </div>
+       <div className="space-y-1">
+         <p className="px-1 pb-1 text-[11px] font-black opacity-50">النمو والتشغيل</p>
+         {portalNavItem('analytics', 'التحليلات والأرباح', <BarChart3 className="h-4 w-4" />,
+           !hasAnalytics ? <Lock className="h-3.5 w-3.5 opacity-60" /> : undefined)}
+         {portalNavItem('referrals', 'الكوبون والمكافآت', <Gift className="h-4 w-4" />,
+           <span className="rounded-full border border-black/15 dark:border-white/20 px-2 py-0.5 text-[11px] font-black tabular-nums">{referralProgress}/{REFERRAL_UNLOCK_THRESHOLD}</span>)}
+         {portalNavItem('settings', 'الشحن وطرق الدفع', <CreditCard className="h-4 w-4" />)}
+       </div>
+     </nav>
+     {/* Compact plan footer — read-only, no fake Pro/Custom tabs */}
+     <div className="mt-auto space-y-2.5 border-t border-black/10 dark:border-white/10 pt-4" data-portal-plan-footer>
+       {effectiveIsAdminEntry && (
+         <PlanPreviewSwitcher
+           value={previewPlan ?? realPlan}
+           realPlan={realPlan}
+           dark={isDarkMode}
+           onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan || PLAN_RANK[plan] > PLAN_RANK[realPlan] ? null : plan); }}
+         />
+       )}
+       <p className="text-xs font-black" data-current-plan-strip>
+         باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
+       </p>
+       {realPlan === 'economy' && !effectiveIsAdminEntry && (
+         <button
+           type="button"
+           onClick={() => { playClick(); setPortalNavOpen(false); setIsPlanUpgradeOpen(true); }}
+           className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] px-3 py-2.5 text-xs font-black text-white transition-transform active:scale-95"
+         >
+           <Crown className="h-4 w-4" />
+           ترقية للباقة الاحترافية ←
+         </button>
+       )}
+       {realPlan === 'economy' && (
+         <p className="text-[11px] font-bold opacity-60 tabular-nums">
+           {effectiveIsAdminEntry
+             ? `الترقية بيطلبها صاحب المتجر من حسابه — فرق الباقة ${formatNum(upgradeDiffEgp)} ج.م.`
+             : `ادفع فرق الباقة بس (${formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro`}
+         </p>
+       )}
+       <button
+         type="button"
+         onClick={() => { playClick(); onBackToHome(); }}
+         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-black opacity-75 hover:opacity-100"
+       >
+         <ArrowRight className="h-4 w-4" />
+         العودة للموقع
+       </button>
+     </div>
+   </div>
+ );
+
+
  return (
  <div
  className={`min-h-screen tabular-nums transition-colors ${
  isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F]'
- } font-body antialiased selection:bg-[#C2410C] selection:text-white pb-20`}
+ } font-body antialiased selection:bg-[#C2410C] selection:text-white pb-20 lg:pr-[260px]`}
  >
- {/* ======================================================== */}
- {/* 1. TOP HEADER & MERCHANT IDENTITY */}
- {/* ======================================================== */}
+ {/* Module 3 shell: fixed RTL sidebar (desktop) + side drawer (mobile) */}
+ <aside
+   data-portal-sidebar
+   className={`fixed inset-y-0 right-0 z-40 hidden w-[260px] border-l-2 lg:block ${isDarkMode ? 'bg-[#161616] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}
+ >
+   {renderPortalSideMenu()}
+ </aside>
+ {portalNavOpen && (
+   <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة لوحة التاجر">
+     <button type="button" aria-label="إغلاق القائمة" onClick={() => setPortalNavOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
+     <aside
+       data-portal-drawer
+       className={`absolute inset-y-0 right-0 w-[min(300px,86vw)] shadow-2xl animate-fadeIn ${isDarkMode ? 'bg-[#161616] text-white' : 'bg-white text-[#0F0F0F]'}`}
+     >
+       <button type="button" aria-label="إغلاق" onClick={() => setPortalNavOpen(false)} className="absolute top-3 start-3 z-10 rounded-full p-1.5 opacity-70 hover:opacity-100">
+         <X className="h-5 w-5" />
+       </button>
+       {renderPortalSideMenu()}
+     </aside>
+   </div>
+ )}
+ {/* Slim single-row sticky top header */}
  <header
- className={`sticky top-0 z-40 border-b-2 backdrop-blur-md transition-colors ${
- isDarkMode ? 'bg-[#111111]/95 border-[#333333]' : 'bg-white/95 border-[#0F0F0F]'
- }`}
+   data-portal-topbar
+   className={`sticky top-0 z-40 border-b backdrop-blur-xl ${isDarkMode ? 'bg-[#111111]/92 border-[#333333]' : 'bg-[#FAF8F5]/92 border-black/10'}`}
  >
- <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
- 
- {/* Right: Store Brand & Live Status */}
- <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 overflow-hidden">
- <button
- onClick={() => {
- playClick();
- onBackToHome();
- }}
- className="p-2 rounded-xl border border-inherit/20 hover:border-[#D9722B] dark:border-[#D9722B]/60 text-xs font-bold flex items-center gap-1 shrink-0"
- title={t('portal.029')}
- >
- <ArrowRight className="w-4 h-4 ml-0.5" />
- <span className="hidden sm:inline">{t('hero.003')}</span>
- </button>
-
- <div className="flex items-center gap-2 sm:gap-3 border-r-2 border-inherit/20 pr-2 sm:pr-3 flex-1 min-w-0 overflow-hidden">
- <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white font-black flex items-center justify-center font-heading text-lg shadow-sm">
- {currentStore.brandName.charAt(0)}
- </div>
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-heading font-black text-lg sm:text-xl leading-none truncate min-w-0">
-                  {currentStore.brandName}
-                </h1>
-                <SketchBadge variant="accent" size="compact">{t('portal.082')}</SketchBadge>
-                {effectiveIsAdminEntry && (
-                  <SketchBadge variant="ink" size="compact">{t('portal.083')}</SketchBadge>
-                )}
-              </div>
-              <span dir="ltr" className="block max-w-full truncate text-left text-[11px] font-bold opacity-60 mt-1">
-                {guaranteedLiveStoreUrl}
-              </span>
-            </div>
-          </div>
-        </div>
- {/* Left: Direct Live Store Action + Logout */}
- <div className="flex items-center gap-2 sm:gap-3 shrink-0">
- {/* Open Live Storefront */}
- <button
- onClick={() => {
- playClick();
- onOpenLiveStore(currentStore.subdomain);
- }}
- className="px-3 sm:px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95 shrink-0"
- >
- <ExternalLink className="w-4 h-4 shrink-0" />
- <span className="hidden sm:inline">{t('portal.084')}</span>
- </button>
-
- {/* Dark Mode */}
- {renderThemeToggle()}
-
- {/* Logout */}
- <button
- onClick={handleLogout}
- className="p-2 rounded-xl text-red-700 dark:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/30 transition-colors"
- title={t('portal.031')}
- >
- <LogOut className="w-4 h-4" />
- </button>
- </div>
- </div>
+   <div className="flex h-[56px] items-center justify-between gap-2 px-3.5 min-w-0">
+     <div className="flex min-w-0 flex-1 items-center gap-2.5">
+       <button
+         type="button"
+         data-portal-menu-button
+         aria-label="فتح قائمة لوحة التاجر"
+         aria-expanded={portalNavOpen}
+         onClick={() => { playClick(); setPortalNavOpen(true); }}
+         className="sketch-nav-ctrl flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl border-2 border-black/15 dark:border-white/20 lg:hidden"
+       >
+         <Menu className="h-5 w-5" />
+       </button>
+       <BrandLogoMark
+         templateSlug={currentStore.templateId}
+         niche={currentStore.storeConfig.niche}
+         storeName={currentStore.brandName}
+         customLogoUrl={currentStore.storeConfig.images?.logo}
+         size={36}
+         background="#C2410C"
+         color="#FFFFFF"
+       />
+       <div className="min-w-0 flex-1 overflow-hidden">
+         <h1 className="truncate font-heading text-[15px] font-black leading-tight">
+           {PORTAL_SECTION_TITLES[activeTab]}
+         </h1>
+         <p className="flex items-center gap-1.5 truncate text-[11px] font-bold opacity-60">
+           <span className="truncate">{currentStore.brandName}</span>
+           <SketchBadge variant="accent" size="compact">{t('portal.082')}</SketchBadge>
+           {effectiveIsAdminEntry && <SketchBadge variant="ink" size="compact">{t('portal.083')}</SketchBadge>}
+         </p>
+       </div>
+     </div>
+     <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+       <button
+         onClick={() => { playClick(); onOpenLiveStore(currentStore.subdomain); }}
+         className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] hover:bg-[#9A3412] px-3 py-2 text-xs font-black text-white transition-transform active:scale-95"
+       >
+         <ExternalLink className="h-4 w-4 shrink-0" />
+         <span className="hidden sm:inline">فتح المتجر ↗</span>
+       </button>
+       {renderThemeToggle()}
+       <button
+         onClick={() => { playClick(); onBackToHome(); }}
+         className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-black/15 dark:border-white/20 sm:flex"
+         title={t('portal.029')}
+         aria-label="العودة للموقع"
+       >
+         <ArrowRight className="h-4 w-4" />
+       </button>
+       <button
+         onClick={handleLogout}
+         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-red-700 hover:border-red-500/30 hover:bg-red-500/10 dark:text-red-400"
+         title={t('portal.031')}
+         aria-label={t('portal.031')}
+       >
+         <LogOut className="h-4 w-4" />
+       </button>
+     </div>
+   </div>
  </header>
 
  {/* Main Content */}
- <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+ <main className="mx-auto w-full max-w-7xl px-3.5 sm:px-6 pt-5 space-y-5 min-w-0">
  <UnsyncedLocalOrderNotices
  orders={lifecycle.unsyncedLocalOrders}
  isDarkMode={isDarkMode}
@@ -2511,127 +2701,23 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  </section>
 
- {/* ======================================================== */}
- {/* 3. TABS: ORDERS / PRODUCTS / SETTINGS */}
- {/* ======================================================== */}
- <section className="space-y-6">
- {/* Navigation Bar for Merchant — M5 six sections + analytics */}
- <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4 border-inherit/20">
- <div className="flex flex-wrap items-center gap-2" data-portal-tabs>
- {([
-   ['overview', 'نظرة عامة'],
-   ['orders', t('portal.154', { count: orders.length })],
-   ['products', t('portal.156', { count: currentStore.storeConfig.products.length })],
-   ['categories', effectivePlan === 'economy' ? `التصنيفات (${Math.min(actualCategories.length, 4)}/4)` : `التصنيفات (${actualCategories.length})`],
-   ['customers', `العملاء (${customers.length})`],
-   ['analytics', t('portal.101')],
-   ['referrals', 'الكوبون والمكافآت'],
-   ['settings', t('portal.167')],
- ] as const).map(([tab, label]) => (
- <button
- key={tab}
- data-portal-tab={tab}
- onClick={() => { playClick(); setActiveTab(tab); }}
- className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border flex items-center gap-1.5 ${
- activeTab === tab
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#D9722B] shadow-sm'
- : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
- }`}
- >
- {tab === 'analytics' && (hasAnalytics ? <BarChart3 className="w-4 h-4" /> : <Lock className="w-4 h-4" />)}
- <span>{label}</span>
- {tab === 'orders' && newOrdersCount > 0 && (
- <SketchBadge variant="ink" size="compact" numeric={newOrdersCount}>
- {t('portal.155', { count: '' }).trim()}
- </SketchBadge>
- )}
- {tab === 'analytics' && !hasAnalytics && (
- <span className="text-[11px] font-bold opacity-70">{t('portal.102')}</span>
- )}
- </button>
- ))}
- </div>
- {activeTab === 'products' && (
- <button
- onClick={openAddProduct}
- className="px-3.5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
- >
- <Plus className="w-4 h-4" />
- <span>{t('portal.045')}</span>
- </button>
- )}
- </div>
-
- {/* Plan preview switcher: demo/admin only - a real owner just sees
-     his own plan, never a switcher for plans he did not buy. */}
- <div className="flex flex-wrap items-center gap-3">
- {myStores.length > 1 && (
- <div className="flex flex-wrap items-center gap-1.5" data-store-switcher role="group" aria-label="تبديل المتجر">
-   <span className="text-[11px] font-black opacity-70">متاجرك:</span>
-   {myStores.map((st) => (
-     <button
-       key={st.subdomain}
-       type="button"
-       data-store-switch={st.subdomain}
-       aria-pressed={st.subdomain === currentStore.subdomain}
-       onClick={() => { if (st.subdomain !== currentStore.subdomain) handleChooseStore(st.subdomain); }}
-       className={`rounded-full px-3 py-1.5 text-[11px] font-black border-2 transition-colors ${st.subdomain === currentStore.subdomain ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70 hover:opacity-100'}`}
-     >
-       {st.brandName}
-     </button>
-   ))}
- </div>
- )}
- {effectiveIsAdminEntry && (
- <PlanPreviewSwitcher
-   value={previewPlan ?? realPlan}
-   realPlan={realPlan}
-   dark={isDarkMode}
-   onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan || PLAN_RANK[plan] > PLAN_RANK[realPlan] ? null : plan); }}
- />
- )}
- {!effectiveIsAdminEntry ? (
-   <div className="flex flex-wrap items-center gap-2" data-current-plan-strip>
-     <span className="text-[11px] font-black opacity-70">
-       باقتك الحالية: الباقة {MERCHANT_PLAN_LABEL_AR[realPlan]}
-     </span>
-     {(['pro', 'custom'] as MerchantPlanId[])
-       .filter((plan) => PLAN_RANK[plan] > PLAN_RANK[realPlan])
-       .map((plan) => (
-         <span
-           key={plan}
-           data-locked-plan-badge={plan}
-           aria-disabled="true"
-           className="inline-flex items-center gap-1 rounded-full border-2 border-dashed border-inherit/30 px-2.5 py-1 text-[11px] font-black opacity-60 select-none"
-         >
-           <Lock className="h-3 w-3" />
-           {MERCHANT_PLAN_LABEL_AR[plan]}
-         </span>
-       ))}
-   </div>
- ) : (
-   <span className="text-[11px] font-black opacity-70">
-     باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
-   </span>
- )}
+ {/* Tab content stage — navigation lives in the side menu (Module 3) */}
+ <section className="space-y-6 min-w-0">
  {isPreviewingOtherPlan && (
- <SketchBadge variant="subtle" data-plan-preview-banner style={{ whiteSpace: 'normal', height: 'auto', minHeight: 30, textAlign: 'start' }}>
-   معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} — الأقفال والحدود المعروضة للمعاينة بس، وباقة المتجر الحقيقية ما اتغيرتش
- </SketchBadge>
+   <SketchBadge variant="subtle" data-plan-preview-banner style={{ whiteSpace: 'normal', height: 'auto', minHeight: 30, textAlign: 'start' }}>
+     معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} — الأقفال والحدود المعروضة للمعاينة بس، وباقة المتجر الحقيقية ما اتغيرتش
+   </SketchBadge>
  )}
- </div>
-
- {/* Plan upgrade: the single CTA + modal (economy stores only) */}
- {realPlan === 'economy' && !effectiveIsAdminEntry && (
-   <div className="flex flex-wrap items-center gap-3">
-     <PlanUpgradeButton onUpgrade={upgradeAction} />
-     <span className="text-[11px] font-black opacity-70">
-       ادفع فرق الباقة بس ({formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro
-     </span>
+ {activeTab === 'products' && (
+   <div className="flex justify-end">
+     <button
+       onClick={openAddProduct}
+       className="px-3.5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+     >
+       <Plus className="w-4 h-4" />
+       <span>{t('portal.045')}</span>
+     </button>
    </div>
- )}
- {realPlan === 'economy' && effectiveIsAdminEntry && (
-   <p className="text-[11px] font-black opacity-70">الترقية للاحترافية بيطلبها صاحب المتجر من حسابه — فرق الباقة {formatNum(upgradeDiffEgp)} ج.م.</p>
  )}
  <PlanUpgradeModal
    open={isPlanUpgradeOpen}
@@ -2820,13 +2906,25 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="text-xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: order.totalAmount })}
  </div>
- <span className="text-[11px] font-bold opacity-80 block">
- {order.paymentMethod === 'cash_on_delivery'
- ? t('portal.041')
- : order.paymentMethod === 'instapay'
- ? t('portal.042')
- : t('portal.166')}
+ <span className="inline-flex items-center gap-1.5 flex-wrap" data-order-payment-method={order.paymentMethod}>
+ <SketchBadge variant={order.paymentMethod === 'cash_on_delivery' ? 'subtle' : 'accent'} size="compact">
+ {CHECKOUT_METHOD_LABEL_AR[order.paymentMethod]}
+ </SketchBadge>
+ {(order.paymentDiscountAmount ?? 0) > 0 && (
+ <span className="text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] tabular-nums">خصم دفع مسبق −{formatNum(order.paymentDiscountAmount ?? 0)} {t('pricing.008')}</span>
+ )}
+ {(order.codFee ?? 0) > 0 && (
+ <span className="text-[11px] font-black opacity-70 tabular-nums">رسوم استلام +{formatNum(order.codFee ?? 0)} {t('pricing.008')}</span>
+ )}
  </span>
+ {order.paymentReceiptUrl && (
+ <button type="button" data-order-receipt={order.id} onClick={() => openReceiptLightbox(order.paymentReceiptUrl as string)} className="mt-1.5 inline-flex items-center gap-1.5 rounded-xl border-2 border-[#D9722B]/50 px-2.5 py-1.5 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:bg-[#D9722B]/10">
+ عرض إيصال التحويل
+ </button>
+ )}
+ {order.paymentReference && (
+ <span className="block text-[11px] font-bold opacity-60" dir="ltr">{order.paymentReference}</span>
+ )}
  {order.notes && (
  <p className="text-[11px] text-zinc-400 italic">"{order.notes}"</p>
  )}
@@ -2869,6 +2967,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ))}
  </div>
  <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{drawerOrder.totalAmount.toLocaleString()} {t('pricing.008')}</span></div>
+ <div className="flex flex-wrap items-center gap-2" data-drawer-payment-method={drawerOrder.paymentMethod}>
+ <SketchBadge variant={drawerOrder.paymentMethod === 'cash_on_delivery' ? 'subtle' : 'accent'} size="compact">{CHECKOUT_METHOD_LABEL_AR[drawerOrder.paymentMethod]}</SketchBadge>
+ {(drawerOrder.paymentDiscountAmount ?? 0) > 0 && <span className="text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] tabular-nums">خصم دفع مسبق −{formatNum(drawerOrder.paymentDiscountAmount ?? 0)} {t('pricing.008')}</span>}
+ {(drawerOrder.codFee ?? 0) > 0 && <span className="text-[11px] font-black opacity-70 tabular-nums">رسوم استلام +{formatNum(drawerOrder.codFee ?? 0)} {t('pricing.008')}</span>}
+ {drawerOrder.paymentReceiptUrl && (
+ <button type="button" data-drawer-receipt onClick={() => openReceiptLightbox(drawerOrder.paymentReceiptUrl as string)} className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#D9722B]/50 px-2.5 py-1.5 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:bg-[#D9722B]/10">عرض إيصال التحويل</button>
+ )}
+ </div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
  <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {drawerOrder.netProfit.toLocaleString()} {t('pricing.008')} (تكلفة المنتجات {drawerOrder.cogsTotal?.toLocaleString()})</p>
  )}
@@ -3346,23 +3452,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 </div>
 </div>
  {caps.paymentsConfig ? (
- <div className="space-y-3 text-xs" data-payments-config>
- {([['cod', 'الدفع عند الاستلام', null], ['instapay', 'إنستاباي (−5% دفع مسبق)', 'instapayNumber'], ['vodafoneCash', 'فودافون كاش (−5% دفع مسبق)', 'vodafoneNumber']] as const).map(([key, label, numKey]) => {
- const payments = settingsDraft.payments ?? { cod: true, instapay: true, vodafoneCash: true };
- return (
- <div key={key} className="flex flex-wrap items-center gap-3">
- <label className="flex items-center gap-2 font-black min-w-44">
- <input type="checkbox" data-payment-toggle={key} checked={payments[key]} onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [key]: e.target.checked } }))} className="h-4 w-4 accent-[#D9722B]" />
- {label}
- </label>
- {numKey && payments[key] && (
- <input dir="ltr" data-payment-number={key} value={payments[numKey] ?? ''} placeholder="رقمك أنت (المحفظة/الحساب)" onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [numKey]: e.target.value } }))} className="flex-1 min-w-48 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
- )}
- </div>
- );
- })}
- <p className="text-[11px] font-bold opacity-60">الأرقام دي أرقامك أنت كتاجر — العميل هيحوّل عليها مباشرة.</p>
- </div>
+ <MerchantPaymentsSettings
+   value={paymentsDraft ?? resolvePaymentSettings(currentStore.storeConfig)}
+   onChange={setPaymentsDraft}
+   dark={isDarkMode}
+ />
  ) : (
  <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction} />
  )}
@@ -3488,6 +3582,25 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </section>
  </main>
+
+ {/* Transfer receipt lightbox (Module 2) */}
+ {receiptLightbox && (
+ <div className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-sm p-4 flex items-center justify-center animate-fadeIn" role="dialog" aria-modal="true" aria-label="إيصال التحويل" onClick={() => setReceiptLightbox(null)}>
+ <div className="max-h-[92dvh] w-full max-w-lg overflow-auto rounded-3xl bg-white dark:bg-[#1C1C1C] p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+ <div className="flex items-center justify-between">
+ <h3 className="font-heading font-black text-sm">إيصال التحويل</h3>
+ <button type="button" aria-label="إغلاق" onClick={() => setReceiptLightbox(null)} className="rounded-full p-1.5 opacity-70 hover:opacity-100"><X className="h-5 w-5" /></button>
+ </div>
+ {receiptLightbox.loading ? (
+ <p className="py-10 text-center text-xs font-black opacity-70">بنجيب صورة الإيصال…</p>
+ ) : receiptLightbox.url ? (
+ <img src={receiptLightbox.url} alt="إيصال تحويل الزبون" className="w-full rounded-2xl border border-black/10 dark:border-white/10 object-contain" />
+ ) : (
+ <p className="py-10 text-center text-xs font-black opacity-70">مش قادرين نعرض الإيصال دلوقتي — جرّب تاني بعد شوية.</p>
+ )}
+ </div>
+ </div>
+ )}
 
  {/* Product Add / Edit Modal — every product field is editable */}
  {isProductFormOpen && (

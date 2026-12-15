@@ -127,6 +127,7 @@ import {
   type BottomBarTab,
 } from './storefront/BottomBarSystem';
 import { headerPresetForAxis, StorefrontHeader } from './storefront/StorefrontHeader';
+import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import {
   applyBundlePricing,
@@ -1259,16 +1260,15 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   );
   const previewBrandMobile = (serif = false) => (
     <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center gap-1.5 overflow-hidden">
-      {config.images?.logo ? (
-        <img src={config.images.logo} alt={t('studio.028')} className="h-7 w-7 shrink-0 rounded-full border-2 border-black/20 object-cover" />
-      ) : (
-        <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-black text-white"
-          style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-        >
-          {config.storeName.trim().charAt(0) || t('studio.029')}
-        </span>
-      )}
+      <BrandLogoMark
+        templateSlug={config.templateId}
+        niche={config.niche}
+        storeName={config.storeName}
+        customLogoUrl={config.images?.logo}
+        size={28}
+        background="var(--acc, #D9722B)"
+        color="#FFFFFF"
+      />
       <span
         className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black"
         style={serif ? { fontFamily: "'Playfair Display', serif" } : undefined}
@@ -1583,6 +1583,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  opaque
  className="sticky top-0 z-40 store-header"
  storeName={config.storeName}
+ templateSlug={config.templateId}
+ niche={config.niche}
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
  categories={config.categories}
@@ -1625,6 +1627,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  opaque
  className="sticky top-0 z-40 store-header"
  storeName={config.storeName}
+ templateSlug={config.templateId}
+ niche={config.niche}
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
  categories={config.categories}

@@ -21,6 +21,10 @@ export type StorefrontFooterPage = 'home' | 'products' | 'offers' | 'bestSellers
 
 export interface StorefrontFooterProps {
   storeName: string;
+  templateSlug?: string | null;
+  niche?: string | null;
+  category?: string | null;
+  logoUrl?: string;
   tagline?: string;
   /** Configured merchant number (store.ownerPhone || storeConfig.whatsappNumber). */
   whatsappNumber?: string;
@@ -53,6 +57,10 @@ export interface StorefrontFooterProps {
 
 export function StorefrontFooter({
   storeName,
+  templateSlug,
+  niche,
+  category,
+  logoUrl,
   tagline,
   whatsappNumber,
   instapayTag,
@@ -76,6 +84,10 @@ export function StorefrontFooter({
 
   const props: SignatureFooterProps = {
     variant: 'storefront',
+    templateSlug,
+    niche,
+    category,
+    logoUrl,
     storeName,
     taglineAr: tagline,
     whatsappNumber,

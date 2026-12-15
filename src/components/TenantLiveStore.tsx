@@ -53,7 +53,13 @@ import { resolveMotionEffects } from '../config/motion-effects';
 import { buttonStyleClass } from '../config/button-styles';
 import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
-import { loadTenantStore, loadTenantOrders, submitTenantOrder, foreignTemplateHeroFallback } from '../lib/storePersistence';
+import { loadTenantStore, loadTenantOrders, submitTenantOrder, foreignTemplateHeroFallback, uploadTenantOrderReceipt } from '../lib/storePersistence';
+import {
+  resolvePaymentSettings, enabledCheckoutMethods, discountPctFor,
+  type CheckoutPaymentMethod,
+} from '../lib/merchantPayments';
+import { compressReceiptImage } from '../lib/receiptImage';
+import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
 import { generateOrderId } from '../lib/orderIds';
 import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
@@ -125,7 +131,7 @@ import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './store
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
-  freezeOrderCogs, shippingFeeFor, enabledPaymentMethods, promoDiscountFor,
+  freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
@@ -263,7 +269,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [customerPhone, setCustomerPhone] = useState<string>('');
  const [customerGov, setCustomerGov] = useState<string>('القاهرة');
  const [customerAddress, setCustomerAddress] = useState<string>('');
- const [paymentMethod, setPaymentMethod] = useState<'cash_on_delivery' | 'instapay' | 'vodafone_cash'>('cash_on_delivery');
+ const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
+ const [receiptFile, setReceiptFile] = useState<File | null>(null);
+ const [receiptError, setReceiptError] = useState('');
+ const [checkoutBusy, setCheckoutBusy] = useState(false);
+ const [copiedPayNumber, setCopiedPayNumber] = useState(false);
+ // Auto-select the first enabled method once the store (and its
+ // payment settings) load; keep the shopper's pick while it stays enabled.
+ useEffect(() => {
+   if (!store) return;
+   const enabled = enabledCheckoutMethods(resolvePaymentSettings(store.storeConfig));
+   setPaymentMethod((prev) => (enabled.includes(prev) ? prev : enabled[0]));
+ }, [store]);
  const [orderNotes, setOrderNotes] = useState<string>('');
  // M5 Merchant OS checkout: promo code + stock validation message.
  const [promoCodeInput, setPromoCodeInput] = useState<string>('');
@@ -537,12 +554,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const storeBrand = (textClassName: string, imgClassName: string, useSpan = false) =>
    storeLogoImg ? (
      <SmartStoreImage slot="thumbnail" src={storeLogoImg} alt={storeConfig.storeName} className={imgClassName} />
-   ) : useSpan ? (
-     <span className={textClassName}><Bdi>{storeConfig.storeName}</Bdi></span>
    ) : (
-     <p className={textClassName} style={{ fontFamily: "'Playfair Display', serif" }}>
-       {storeConfig.storeName}
-     </p>
+     <span className="inline-flex min-w-0 items-center gap-2">
+       <BrandLogoMark
+         templateSlug={store.templateId}
+         niche={storeConfig.niche}
+         storeName={storeConfig.storeName}
+         size={34}
+         background="var(--acc,#D9722B)"
+         color="var(--on-acc,#FFFFFF)"
+       />
+       {useSpan ? (
+         <span className={textClassName}><Bdi>{storeConfig.storeName}</Bdi></span>
+       ) : (
+         <span className={textClassName} style={{ fontFamily: "'Playfair Display', serif" }}>
+           {storeConfig.storeName}
+         </span>
+       )}
+     </span>
    );
  // The Studio color-scheme choice travels with the order into
  // store_config.colorSchemeId — apply it here so the bought site looks
@@ -679,13 +708,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const mobileHeaderDark = isDarkTemplate || eoHeaderAccent;
  const mobileBrand = (
    <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center gap-1.5 overflow-hidden">
-     {storeLogoImg ? (
-       <SmartStoreImage slot="thumbnail" src={storeLogoImg} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
-     ) : (
-       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--acc,#D9722B)] text-[12px] font-black text-[var(--on-acc,#FFFFFF)]">
-         {storeConfig.storeName.trim().charAt(0) || '•'}
-       </span>
-     )}
+     <BrandLogoMark
+       templateSlug={store.templateId}
+       niche={storeConfig.niche}
+       storeName={storeConfig.storeName}
+       customLogoUrl={storeLogoImg}
+       size={28}
+       background="var(--acc,#D9722B)"
+       color="var(--on-acc,#FFFFFF)"
+     />
      <span className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black">
        <Bdi>{storeConfig.storeName}</Bdi>
      </span>
@@ -855,10 +886,24 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Wave-2: prepaid (InstaPay / Vodafone Cash) really is -5% on the
  // goods subtotal — the checkout display AND the saved order total use
  // checkoutTotal, so the discount the copy promises actually applies.
- const checkoutTotal = paymentMethod !== 'cash_on_delivery'
- ? prepaidPrice(discountedSubtotal, 5) + shippingFee
- : grandTotal;
- const availablePayMethods = enabledPaymentMethods(merchantSettings);
+ // Module 2: merchant payment gateways drive methods, prepaid
+ // discount % and COD fee — only enabled methods ever render.
+ const paymentSettings = resolvePaymentSettings(storeConfig);
+ const availablePayMethods = enabledCheckoutMethods(paymentSettings);
+ const activePayMethod = availablePayMethods.includes(paymentMethod)
+   ? paymentMethod
+   : availablePayMethods[0];
+ const prepaidDiscountPct = discountPctFor(paymentSettings, activePayMethod);
+ const prepaidDiscountAmount = prepaidDiscountPct > 0
+   ? discountedSubtotal - prepaidPrice(discountedSubtotal, prepaidDiscountPct)
+   : 0;
+ const codFeeAmount = activePayMethod === 'cash_on_delivery'
+   ? Math.max(0, paymentSettings.cod.extraFeeEgp || 0)
+   : 0;
+ const checkoutTotal = discountedSubtotal - prepaidDiscountAmount + shippingFee + codFeeAmount;
+ const receiptRequired =
+   (activePayMethod === 'instapay' && paymentSettings.instapay.requireReceipt) ||
+   (activePayMethod === 'vodafone_cash' && paymentSettings.vodafoneCash.requireReceipt);
  const cartStockIssues = validateCartStock(cart, storeConfig.products);
  const cartStockBlocked = blockingStockIssues(cartStockIssues);
  const scrollToProducts = () => {
@@ -884,9 +929,31 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return;
  }
  setStockError('');
+ if (receiptRequired && !receiptFile) {
+   setReceiptError(st('ارفع صورة إيصال التحويل الأول عشان نأكد طلبك'));
+   return;
+ }
+ setReceiptError('');
+ setCheckoutBusy(true);
  playCashSound();
 
  const orderId = generateOrderId('ORD');
+ // Upload the transfer receipt (compressed <180KB) to private storage
+ // BEFORE submitting so the order row carries its path. A required
+ // receipt that fails to upload blocks honestly instead of silently
+ // dropping the proof of payment.
+ let paymentReceiptUrl: string | undefined;
+ if (receiptFile && (activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash')) {
+   const compressed = await compressReceiptImage(receiptFile);
+   const uploaded = await uploadTenantOrderReceipt(subdomain, compressed);
+   if (uploaded) {
+     paymentReceiptUrl = uploaded;
+   } else if (receiptRequired) {
+     setCheckoutBusy(false);
+     setReceiptError(st('رفع صورة الإيصال فشل — اتأكد من النت وحاول تاني'));
+     return;
+   }
+ }
  // M5 COGS freeze at placement (unit-cost snapshot per line).
  const frozen = freezeOrderCogs(bundleResult.lines, storeConfig.products);
  const newOrder: TenantCustomerOrder = {
@@ -899,12 +966,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  customerAddress,
  items: frozen.items,
  totalAmount: checkoutTotal,
- paymentMethod,
+ paymentMethod: activePayMethod,
  status: 'new',
  notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
  shippingFee,
  promoCode: promo?.code,
  discountAmount: promoDiscount || undefined,
+ paymentReceiptUrl,
+ paymentReference:
+   activePayMethod === 'card'
+     ? [paymentSettings.onlineGateway.provider, paymentSettings.onlineGateway.publicKeyOrMerchantId]
+         .filter(Boolean)
+         .join(':')
+     : undefined,
+ paymentDiscountAmount: prepaidDiscountAmount || undefined,
+ codFee: Math.max(0, paymentSettings.cod.extraFeeEgp || 0) || undefined,
  cogsTotal: frozen.cogsTotal ?? undefined,
  netProfit: frozen.netProfit ?? undefined,
  };
@@ -922,7 +998,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  setOrderConfirmed(newOrder);
  setCart([]);
+ setReceiptFile(null);
+ setCheckoutBusy(false);
  setIsCheckoutOpen(false);
+ // Card gateway: order is recorded first, then the shopper is sent to
+ // the merchant's own gateway checkout to pay.
+ if (activePayMethod === 'card' && paymentSettings.onlineGateway.checkoutUrl) {
+   window.open(paymentSettings.onlineGateway.checkoutUrl, '_blank', 'noopener,noreferrer');
+ }
  };
 
  // (k) 1-step COD quick-order (product page / outfit builder): maps
@@ -932,6 +1015,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // can show its success state. COD is storefront quick-order UX, NOT
  // a new platform payment method (InstaPay / Vodafone Cash untouched).
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+ // Module 2: quick-order is COD-only, so it respects the merchant's
+ // payment settings — COD off means shoppers use cart checkout.
+ if (!paymentSettings.cod.enabled) {
+   return { ok: false, error: st('الدفع عند الاستلام مش متاح في المتجر ده — كمّل طلبك من السلة واختار طريقة الدفع المتاحة') };
+ }
  const codIssues = blockingStockIssues(validateCartStock(
    order.lines.map((l) => ({ id: l.product.id, name: l.product.name, quantity: l.qty, selectedSize: l.size, selectedColor: l.color })),
    storeConfig.products,
@@ -955,10 +1043,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  selectedColor: l.color,
  price: l.unitPrice,
  })), storeConfig.products).items,
- totalAmount: order.total,
+ totalAmount: order.total + Math.max(0, paymentSettings.cod.extraFeeEgp || 0),
  paymentMethod: 'cash_on_delivery',
  status: 'new',
  notes: order.discountNote,
+ codFee: codFeeAmount || undefined,
  };
  try {
  await submitTenantOrder(newOrder, store);
@@ -3188,19 +3277,106 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  <div>
  <label className="block font-bold mb-1">{st('طريقة الدفع:')}</label>
  <div data-checkout-pay-methods className="flex flex-wrap gap-1.5" role="group" aria-label={st('طريقة الدفع')}>
- {([['cash_on_delivery', st('الدفع عند الاستلام')], ['instapay', st('تحويل إنستاباي −5%')], ['vodafone_cash', st('فودافون كاش −5%')]] as const).filter(([v]) => availablePayMethods.includes(v)).map(([v, label]) => (
- <button
- key={v}
- type="button"
- data-pay-method={v}
- onClick={() => { playClick(); setPaymentMethod(v); }}
- className={`rounded-full px-3 py-1.5 text-xs font-black ${paymentMethod === v ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'border border-black/20 dark:border-white/20'}`}
- >
- {label}
- </button>
- ))}
+ {availablePayMethods.map((v) => {
+   const pct = discountPctFor(paymentSettings, v);
+   const label =
+     v === 'cash_on_delivery'
+       ? st('الدفع عند الاستلام')
+       : v === 'instapay'
+         ? `${st('تحويل إنستاباي')}${pct > 0 ? ` −${pct}%` : ''}`
+         : v === 'vodafone_cash'
+           ? `${st('فودافون كاش')}${pct > 0 ? ` −${pct}%` : ''}`
+           : st('الدفع بالبطاقة البنكية');
+   return (
+     <button
+       key={v}
+       type="button"
+       data-pay-method={v}
+       aria-pressed={activePayMethod === v}
+       onClick={() => { playClick(); setPaymentMethod(v); setReceiptError(''); }}
+       className={`rounded-full px-3 py-1.5 text-xs font-black ${activePayMethod === v ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'border border-black/20 dark:border-white/20'}`}
+     >
+       {label}
+     </button>
+   );
+ })}
  </div>
- </div>
+ {/* Merchant payment details for the selected method (Module 2) */}
+ {activePayMethod === 'cash_on_delivery' && (codFeeAmount > 0 || paymentSettings.cod.noteAr) && (
+   <p className="mt-2 text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-cod-details>
+     {codFeeAmount > 0 && <span>{st('رسوم إضافية عند الاستلام:')} {codFeeAmount} {storeConfig.currency}</span>}
+     {paymentSettings.cod.noteAr && <span className="block opacity-75">{paymentSettings.cod.noteAr}</span>}
+   </p>
+ )}
+ {(activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash') && (() => {
+   const isIp = activePayMethod === 'instapay';
+   const value = isIp ? paymentSettings.instapay.accountValue : paymentSettings.vodafoneCash.walletNumber;
+   return (
+     <div className="mt-2 space-y-2 rounded-xl border border-inherit/20 p-3" data-merchant-pay-details={activePayMethod}>
+       <p className="text-[11px] font-black">
+         {isIp ? st('حوّل على إنستاباي المتجر:') : st('حوّل على فودافون كاش المتجر:')}
+       </p>
+       <div className="flex items-center gap-2">
+         <span className="flex-1 min-w-0 truncate text-sm font-black tabular-nums" dir="ltr">{value}</span>
+         <button
+           type="button"
+           data-copy-pay-number
+           onClick={() => {
+             void navigator.clipboard?.writeText(value).then(() => {
+               setCopiedPayNumber(true);
+               window.setTimeout(() => setCopiedPayNumber(false), 2000);
+             }).catch(() => setCopiedPayNumber(false));
+           }}
+           className="shrink-0 rounded-lg bg-[#141517] px-2.5 py-1.5 text-[11px] font-black text-white dark:bg-white dark:text-[#141517]"
+         >
+           {copiedPayNumber ? st('اتنسخ!') : st('نسخ الرقم')}
+         </button>
+       </div>
+       {isIp && paymentSettings.instapay.accountName && (
+         <p className="text-[11px] font-bold opacity-75">{st('اسم صاحب الحساب:')} {paymentSettings.instapay.accountName}</p>
+       )}
+       {isIp && paymentSettings.instapay.paymentLink && (
+         <a
+           href={paymentSettings.instapay.paymentLink}
+           target="_blank"
+           rel="noreferrer"
+           data-instapay-link
+           className="inline-flex rounded-lg border-2 border-inherit/30 px-2.5 py-1.5 text-[11px] font-black"
+         >
+           {st('فتح رابط إنستاباي')}
+         </a>
+       )}
+       <label className="block">
+         <span className="mb-1 block text-[11px] font-black">
+           {st('صورة إيصال التحويل')}{receiptRequired ? ' *' : ` (${st('اختياري')})`}
+         </span>
+         <input
+           type="file"
+           accept="image/*"
+           data-receipt-upload
+           onChange={(e) => { setReceiptFile(e.target.files?.[0] ?? null); setReceiptError(''); }}
+           className="w-full rounded-xl border border-inherit/30 bg-inherit p-2.5 text-xs font-bold"
+         />
+         {receiptFile && <span className="mt-1 block truncate text-[11px] font-bold opacity-70">{receiptFile.name}</span>}
+       </label>
+       {receiptError && <p role="alert" className="text-[11px] font-black text-red-600 dark:text-red-400">{receiptError}</p>}
+     </div>
+   );
+ })()}
+ {activePayMethod === 'card' && (
+   <div className="mt-2 space-y-2 rounded-xl border border-inherit/20 p-3" data-card-gateway-details>
+     <div className="flex flex-wrap gap-1.5 grayscale" aria-label={st('البطاقات المقبولة')}>
+       {paymentSettings.onlineGateway.acceptedCards.map((card) => (
+         <span key={card} data-accepted-card={card} className="rounded-md border border-black/25 px-2 py-1 text-[11px] font-black dark:border-white/25">
+           {card === 'visa' ? 'Visa' : card === 'mastercard' ? 'Mastercard' : card === 'meeza' ? 'Meeza' : 'Apple Pay'}
+         </span>
+       ))}
+     </div>
+     <p className="text-[11px] font-bold opacity-75">
+       {st('هنسجل طلبك الأول وبعدين هنفتحلك صفحة الدفع بالبطاقة بتاعة المتجر.')}
+     </p>
+   </div>
+ )} </div>
 
  <div>
  <label className="block font-bold mb-1">{st('العنوان التفصيلي للتوصيل:')}</label>
@@ -3232,12 +3408,6 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>{st('اتطبق خصم')} {promoDiscount} {storeConfig.currency} بكود {promo.code} ✓</p>}
  </div>
  )}
- {paymentMethod === 'instapay' && merchantSettings?.payments?.instapayNumber && (
- <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>{st('حوّل على إنستاباي المتجر:')} <span className="font-mono" dir="ltr">{merchantSettings.payments.instapayNumber}</span></p>
- )}
- {paymentMethod === 'vodafone_cash' && merchantSettings?.payments?.vodafoneNumber && (
- <p className="text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-merchant-pay-number>{st('حوّل على فودافون كاش المتجر:')} <span className="font-mono" dir="ltr">{merchantSettings.payments.vodafoneNumber}</span></p>
- )}
  {cartStockIssues.length > 0 && (
  <div data-stock-warnings className="space-y-1">
  {cartStockIssues.map((issue) => (
@@ -3252,19 +3422,24 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  {checkoutTotal} {storeConfig.currency}
  </span>
  </div>
- {paymentMethod !== 'cash_on_delivery' && grandTotal > checkoutTotal && (
- <p className="text-center text-[11px] font-black text-emerald-600 dark:text-emerald-400">
- {st('وفّرت')} {grandTotal - checkoutTotal} {storeConfig.currency} {st('بالدفع المسبق (−5%)')}
+ {prepaidDiscountAmount > 0 && (
+ <p className="text-center text-[11px] font-black text-emerald-600 dark:text-emerald-400" data-prepaid-discount>
+ {st('وفّرت')} {prepaidDiscountAmount} {storeConfig.currency} {st('بالدفع المسبق')} (−{prepaidDiscountPct}%)
+ </p>
+ )}
+ {codFeeAmount > 0 && (
+ <p className="text-center text-[11px] font-black opacity-70" data-cod-fee-note>
+ {st('شامل رسوم الدفع عند الاستلام')} +{codFeeAmount} {storeConfig.currency}
  </p>
  )}
 
  <button
  type="submit"
- disabled={cartStockBlocked.length > 0}
+ disabled={cartStockBlocked.length > 0 || checkoutBusy}
  className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
  >
  <Send className="w-4 h-4" />
- <span>{st('تأكيد وإرسال الطلب الآن')} </span>
+ <span>{checkoutBusy ? st('بنبعت طلبك…') : activePayMethod === 'cash_on_delivery' ? st('تأكيد الطلب الآن') : activePayMethod === 'card' ? st('تأكيد الطلب والدفع بالبطاقة') : st('تأكيد وإرسال الطلب الآن')} </span>
  </button>
  </form>
  </div>
@@ -3319,11 +3494,18 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  footerStyle={rawAxes.footer}
  themeMode={isDarkTemplate ? 'dark' : 'light'}
  storeSlug={subdomain}
+ templateSlug={store.templateId}
+ niche={storeConfig.niche}
  storeName={storeConfig.storeName}
  logoUrl={storeLogoImg}
  taglineAr={displayTagline}
  whatsappNumber={contactPhone}
- paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
+ paymentConfig={{
+   cod: paymentSettings.cod.enabled,
+   instapay: paymentSettings.instapay.enabled,
+   vodafoneCash: paymentSettings.vodafoneCash.enabled,
+   instapayDiscountPct: paymentSettings.instapay.discountPct || undefined,
+ }}
  signatureMode="standard"
  hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
  showNewsletter={isSectionOn(storeConfig, 'newsletter')}
