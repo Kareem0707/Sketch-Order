@@ -79,6 +79,7 @@ import {
   DEFAULT_CATEGORIES_MAP,
   DEFAULT_PRODUCTS_MAP,
   TEMPLATE_NICHES_MAP,
+  TEMPLATE_TAGLINES_MAP,
   buildFallbackProducts,
   layoutFamilyForPreset,
   layoutPresetById,
@@ -121,9 +122,10 @@ import {
   type MotionEffectId,
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
-import { SketchBadge } from './footer/SketchBadge';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
+import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
+import { heroArchetypeForTemplate } from '../lib/heroArchetypes';
 import type { CartItem } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -3533,11 +3535,11 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 // MiniStorefront is re-exposed in three stage shapes, all driven by the
 // template's real layout axes + real demo products (no screenshots, no
 // new images, no full StorefrontPreview mount per card):
-//   - TemplateDesktopStage: ScaledDesktopPreview — the real storefront
-//     on a 1280px canvas downscaled into the stage, hover-panning the
-//     inner child (see .mk-desktop-pan in index.css).
+//   - TemplateDesktopStage: browser frame + FullBleedHeroSystem
+//     (desktop-cover surface, archetype from lib/heroArchetypes).
+//     ScaledDesktopPreview (1280px canvas) remains exported below.
 //   - TemplateMobileStage: palette-tinted stage with TWO realistic 3D
-//     iPhone frames — home (compact MiniStorefront) + Phone 2 sheet.
+//     iPhone frames — home (FullBleedHeroSystem mobile-cover) + Phone 2 sheet.
 //   - TemplateLiveStorefront: the bare mini storefront at full size,
 //     for the preview modal (mounted only when opened).
 // The gallery phones use Realistic3DIPhoneFrame variant="card-mini"
@@ -4328,10 +4330,73 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
   );
 };
 
-/** Desktop stage = the scaled 1280px desktop preview (see above). */
-export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => (
-  <ScaledDesktopPreview template={template} override={override} />
-);
+/**
+ * Cover hero props (full-bleed hero system, Part A): headline is the
+ * template's own short hero line (override tagline > eo.heroLine >
+ * TEMPLATE_TAGLINES_MAP > capped description — theme carries no
+ * headline/tagline fields), tagline is the category badge, featured
+ * is the first real demo product. Variant comes from the ordered
+ * catalog map in lib/heroArchetypes (adjacency-safe), never a hash.
+ */
+function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
+  const taglineAr = (override ?? getTemplateOverride(theme.template.id))?.layoutConfig?.taglineAr;
+  const headline =
+    taglineAr ??
+    theme.template.eo?.heroLine ??
+    TEMPLATE_TAGLINES_MAP[theme.template.id] ??
+    coverHeadline(theme.template.description, 48);
+  const featured = theme.products[0];
+  return {
+    name: theme.storeName,
+    slug: theme.template.id,
+    niche: TEMPLATE_NICHES_MAP[theme.template.id],
+    heroImage: theme.previewImage,
+    accent: theme.accent,
+    headline,
+    tagline: theme.template.categoryBadge,
+    featuredName: featured?.name,
+    featuredPrice: featured?.price,
+    variant: heroArchetypeForTemplate(theme.template.id),
+    ctaLabel: heroCtaLabel(theme),
+  };
+}
+
+/**
+ * Desktop stage (full-bleed hero system, Part A): browser frame
+ * (chrome dots + honest demo URL) around the template's full-bleed
+ * hero archetype at desktop-cover scale. ScaledDesktopPreview above
+ * is kept exported for the preview modal path; the card stage no
+ * longer renders the scaled 1280px MiniStorefront.
+ */
+export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
+  const theme = templateCardTheme(template, override);
+  return (
+    <div className="absolute inset-0 flex flex-col overflow-hidden rounded-[16px] border border-[#141517]/15 bg-[#080808]">
+      <div
+        data-browser-chrome
+        className="flex h-[22px] shrink-0 items-center gap-2 border-b border-white/10 bg-[#141517] px-2.5"
+        dir="ltr"
+      >
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-red-400" />
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+        </span>
+        <span
+          data-browser-url
+          className="flex h-[15px] min-w-0 flex-1 items-center justify-center gap-1 truncate rounded-full bg-white/10 px-2 text-[8px] font-bold whitespace-nowrap text-white/75 tabular-nums"
+        >
+          <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" />
+          <span className="truncate">sketchorder.vercel.app/#/demo/{template.id}</span>
+        </span>
+        <span className="w-[42px] shrink-0" aria-hidden="true" />
+      </div>
+      <div className="relative flex-1">
+        <FullBleedHeroSystem {...coverHeroProps(theme, override)} surface="desktop-cover" />
+      </div>
+    </div>
+  );
+};
 
 /**
  * Mobile stage: the stage cross-tints to the template's own palette
@@ -4401,8 +4466,8 @@ export const TemplateMobileStage: React.FC<{
    *  whileInView. Omitted (admin draft) = whileInView. */
   coverIndex?: number;
 }> = ({ template, override, coverIndex }) => {
-  const { t } = useLanguage();
   const theme = templateCardTheme(template, override);
+  const heroProps = coverHeroProps(theme, override);
   const reduceMotion = useReducedMotion();
   const animateOnMount = coverIndex !== undefined && coverIndex < 3;
   // Blur fix: once a phone's entrance/hover animation completes, drop
@@ -4479,7 +4544,11 @@ export const TemplateMobileStage: React.FC<{
               statusBarTheme={theme.dark ? 'dark' : 'light'}
               statusBarBg={theme.bgPage}
             >
-              <MiniStorefront theme={theme} compact t={t} safeArea />
+              <FullBleedHeroSystem
+                {...heroProps}
+                headline={coverHeadline(heroProps.headline)}
+                surface="mobile-cover"
+              />
             </Realistic3DIPhoneFrame>
             <span aria-hidden="true" className="mk-phone3d-sheen" />
           </div>
@@ -4844,12 +4913,6 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
         ) : (
           <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} />
         )}
-        {/* SketchBadge on covers (Area B): exactly one static,
-            pointer-events-none miniature per card stage — no nested
-            interactive (card is an <article>; badge is a span). */}
-        <span className="absolute bottom-2 start-2 z-20">
-          <SketchBadge variant="static" themeMode={theme.dark ? 'dark' : 'light'} storeSlug={template.id} />
-        </span>
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}
         <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">

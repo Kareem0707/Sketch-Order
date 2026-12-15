@@ -1197,6 +1197,9 @@ export function mergeStoreConfigs(
     textHighlights: incoming.textHighlights,
     offerEndsAt: incoming.offerEndsAt,
     layoutPreset: incoming.layoutPreset,
+    // Hero archetype: Studio-managed, but an old draft/portal save that
+    // predates the field must not clear a chosen archetype.
+    heroArchetype: incoming.heroArchetype ?? base.heroArchetype,
     layoutOverrides: incoming.layoutOverrides,
     designWorld: incoming.designWorld,
     motionEffects: incoming.motionEffects,

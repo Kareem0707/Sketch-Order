@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
  ShoppingBag,
- ArrowRight,
  Heart,
  Star,
  Search,
@@ -17,8 +16,6 @@ import {
  Eye,
  Feather,
  Sparkles,
- ChevronLeft,
- ChevronRight,
  ChevronDown,
  Volume2,
  VolumeX,
@@ -134,8 +131,8 @@ import {
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
-import { SmartHeroBanner } from './storefront/SmartHeroBanner';
-import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
+import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
+import { heroArchetypeForTemplate } from '../lib/heroArchetypes';
 import { SketchSelect } from './ui/SketchSelect';
 
 // Easy-orders shared constants (data, not per-template copy):
@@ -210,7 +207,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [eoSubscribed, setEoSubscribed] = useState(false);
  const [addedToast, setAddedToast] = useState(false);
  const addedToastTimer = useRef<number | null>(null);
- const [eoHeroIdx, setEoHeroIdx] = useState(0);
  const [recentOrders, setRecentOrders] = useState<TenantCustomerOrder[] | null>(null);
  const [toastVisible, setToastVisible] = useState(false);
  const [toastDismissed, setToastDismissed] = useState(false);
@@ -524,22 +520,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   displayTagline && displayTagline !== templateMeta?.description
   ? displayTagline
   : TEMPLATE_TAGLINES_MAP[store.templateId] ?? storeConfig.storeName;
- // Inline word styling (Module 4): merchant rules from
- // store_config.textHighlights applied at the generic hero headline
- // slots below — heroTitle rules style the store-name headline,
- // tagline/heroSubtitle rules style the tagline (same string; the
- // tagline is what renders as hero subtitle). No rules -> plain
- // strings, rendering unchanged. Paradigm templates keep their own
- // headlines and skip this.
- const styledStoreName = (
-  <StyledRichHeadline text={storeConfig.storeName} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle'])} />
- );
- const styledTagline = (
-  <StyledRichHeadline text={displayTagline} rules={rulesForFields(storeConfig.textHighlights, ['tagline', 'heroSubtitle'])} />
- );
- const styledHeroTitle = (
-  <StyledRichHeadline text={heroTitle} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle', 'tagline', 'heroSubtitle'])} />
- );
  // The merchant's uploaded logo (Studio -> order -> approval stamps it
  // into store_config.images) — shown in the header brand slot when
  // present; the store-name text is the fallback so stores without a
@@ -620,7 +600,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const eoHeaderKind = isEasyOrders ? (eo.header ?? 'centered') : 'standard';
  const eoHeaderCentered = eoHeaderKind === 'centered';
  const eoHeaderAccent = isEasyOrders && (eo.headerAccent ?? false);
- const eoHeroKind = eo.hero ?? 'collectionCard';
  // Size guide for the product detail (B11): the owner's stored guide
  // wins, then the template's own guide, then the shared default for
  // clothing niches. Other niches get no guide at all.
@@ -671,11 +650,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // products as full-width look cards; all other branches key off axes.
  const isLookbookFamily = layoutFamily === 'lookbook';
  const isHeaderStandard = axes.header === 'standard';
- const isHeaderTransparent = axes.header === 'transparent';
- // Transparent header overlays the hero only on the dark hero (the
- // lookbook pattern: white text needs the dark image behind it). With
- // any other hero it renders as a plain bar above the hero.
- const showOverlayHeader = isHeaderTransparent && activePage === 'home' && axes.hero === 'dark';
+ // Full-bleed hero system: the generic hero no longer hosts an overlay
+ // header (that lived inside the old 'dark' SmartHeroBanner), so the
+ // sticky header always renders above the hero — cart/menu stay reachable.
+ const showOverlayHeader = false;
  // Phase 5 Module 3 sticky contract — the header is ALWAYS sticky now
  // (the old `tabs` -> `relative` made it scroll away while the tabs
  // stuck alone at the top, audit §2b); the tabs row sticks BELOW it at
@@ -762,8 +740,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    </div>
  );
  const eoBuyLabel = eo.buyCtaLabel ?? st('إتمام الطلب');
- const eoHeroSlides = storeConfig.products.slice(0, 3);
- const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
  const eoHeroProduct = storeConfig.products[0];
  // Countdown (real target from storeConfig.offerEndsAt; hidden when unset).
  const eoOfferEnd = storeConfig.offerEndsAt ? new Date(storeConfig.offerEndsAt).getTime() : 0;
@@ -2019,251 +1995,32 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- { /* Teko bento hero replaces every default hero (see feature sections below). */
- !features?.bentoHero && axes.hero === 'banner' && activePage === 'home' && isSectionOn(storeConfig, 'heroBanner') && storeBannerImg && (
- <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6" style={{ order: liveOrderOf('heroBanner') }}>
- <SmartHeroBanner
- src={storeBannerImg}
- alt={storeConfig.storeName}
- title={styledStoreName}
- subtitle={styledTagline}
- ctaLabel={st('تسوق المجموعة الآن')}
- ctaVisibility="desktop-viewport"
- onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ {/* Generic hero = FullBleedHeroSystem (8 archetypes). Paradigm
+     templates early-return above with their own viewport; the Teko
+     bento feature hero below is likewise its own hero and suppresses
+     this one. Announcement bar + sticky header above are untouched;
+     sections below / cart / checkout unchanged. Variant: merchant's
+     Studio pick, else the template's archetype. */}
+ {activePage === 'home' && !features?.bentoHero && isSectionOn(storeConfig, 'heroBanner') && collectionHeroImg && (
+ <div style={{ order: liveOrderOf('heroBanner') }}>
+ <FullBleedHeroSystem hideHeader
+ name={storeConfig.storeName}
+ slug={store.templateId}
+ niche={storeConfig.niche}
+ heroImage={collectionHeroImg}
  accent={liveAccent}
- onAccent={liveOnAcc}
- surface={liveCardBg ?? '#FFFFFF'}
- textColor={liveTone?.textColor ?? '#0F172A'}
- scrim="rtl"
- align="center"
- className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
- mobileClassName="h-28 rounded-2xl"
- />
- </section>
- )}
- {/* Hero axis 'dark' (lookbook): full-screen dark hero on home. The
-     transparent header overlays it when showOverlayHeader; the plain
-     header + underline pages nav for other pages live in the header
-     and section-3 blocks above/below. */}
- {!features?.bentoHero && axes.hero === 'dark' && activePage === 'home' && isSectionOn(storeConfig, 'heroBanner') && storeConfig.products[0] && (
- <div className="relative" style={{ order: liveOrderOf('heroBanner') }}>
- <SmartHeroBanner
- src={storeConfig.products[0].imageUrl}
- alt={storeConfig.storeName}
- title={styledStoreName}
- subtitle={styledTagline}
+ headline={heroTitle}
+ tagline={displayTagline !== heroTitle ? displayTagline : undefined}
+ featuredName={storeConfig.products[0]?.name}
+ featuredPrice={storeConfig.products[0]?.price}
+ variant={storeConfig.heroArchetype ?? heroArchetypeForTemplate(store.templateId)}
+ surface="live"
+ lang={storeLang}
+ highlights={storeConfig.textHighlights}
  ctaLabel={st('تسوق المجموعة الآن')}
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- accent="#FFFFFF"
- onAccent="#0F172A"
- surface="#111111"
- textColor="#FFFFFF"
- scrim="dark"
- align="center"
- className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
- mobileClassName="h-[420px] sm:h-[520px]"
- >
- {showOverlayHeader && (
- <header className="absolute inset-x-0 top-0 z-10 w-full overflow-hidden text-white">
- {/* Module 3 mobile overlay header: same 52px contract row. */}
- <div data-header-mobile="" className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3 lg:hidden">
- {mobileBrand}
- <span aria-hidden="true" className="min-w-0" />
- <span className="flex shrink-0 items-center gap-1.5">
- <StoreLanguagePill dark value={storeLang} onChange={setCustomerLang} />
- <button type="button" onClick={() => { playClick(); setIsCartOpen(true); }} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/25 backdrop-blur-sm" aria-label={st('السلة')} data-header-cart="mobile">
- <ShoppingBag className="h-4 w-4" />
- {cartCount > 0 && <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-0.5 text-[10px] font-black text-slate-900">{cartCount}</span>}
- </button>
- <button type="button" onClick={() => { playClick(); setEoMenuOpen(true); }} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/25 backdrop-blur-sm" aria-label={st('القائمة')} aria-haspopup="dialog" data-header-menu="mobile">
- <Menu className="h-5 w-5" strokeWidth={2} />
- </button>
- </span>
- </div>
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 hidden lg:flex items-center gap-3">
- <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
- <Menu className="w-5 h-5" />
- </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
- <Search className="w-5 h-5" />
- </button>
- <div className="flex-1 min-w-0 text-center">
- {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
- </div>
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative p-2 rounded-full hover:bg-white/10 transition-colors shrink-0"
- aria-label={st('السلة')}
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-white text-slate-900 text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- </header>
- )}
- </SmartHeroBanner>
- </div>
- )}
-
- {/* Hero axis 'none': the preset deliberately ships no hero, but a store
-     whose top shows no image reads as a blank page — render a compact
-     image-led header (same shape as the 'banner' hero) so the top always
-     shows the store's imagery. */}
- {!features?.bentoHero && axes.hero === 'none' && activePage === 'home' && isSectionOn(storeConfig, 'heroBanner') && collectionHeroImg && (
- <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6" style={{ order: liveOrderOf('heroBanner') }}>
- <SmartHeroBanner
- src={collectionHeroImg}
- alt={storeConfig.storeName}
- title={styledStoreName}
- subtitle={styledTagline}
- ctaLabel={st('تسوق المجموعة الآن')}
- ctaVisibility="desktop-viewport"
- onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- accent={liveAccent}
- onAccent={liveOnAcc}
- surface={liveCardBg ?? '#FFFFFF'}
- textColor={liveTone?.textColor ?? '#0F172A'}
- scrim="rtl"
- align="center"
- className="reveal-instant store-hero lg:h-[480px] lg:min-h-[480px] xl:h-[540px] xl:min-h-[540px]"
- mobileClassName="h-28 rounded-2xl"
- />
- </section>
- )}
-
- {/* ======================================================== */}
- {/* 2. STORE HERO BANNER (home page only) */}
- {/* ======================================================== */}
- {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && isSectionOn(storeConfig, 'heroBanner') && (
- <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4" style={{ order: liveOrderOf('heroBanner') }}>
- <p dir={/[\u0600-\u06FF]/.test(eo.heroLine ?? '') ? 'rtl' : 'ltr'} className="text-center text-xs sm:text-sm font-bold opacity-85 leading-relaxed">
- {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
- </p>
- <div className={`reveal-instant store-hero rounded-3xl bg-[#F5F0EB] text-slate-900 px-5 py-8 sm:py-10 text-center space-y-3 ${axes.hero === 'full-bleed' ? 'min-h-[420px] flex flex-col items-center justify-center' : ''}`} >
- {collectionHeroImg ? (
- <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] lg:h-[480px] xl:h-[540px] object-cover rounded-2xl [animation:none]" />
- ) : null}
- <p className="font-black text-2xl sm:text-4xl lg:text-5xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
- {styledStoreName}
- </p>
- {eo.headerTagline ? (
- <p className="text-[10px] font-bold tracking-[0.3em] opacity-60">{eo.headerTagline}</p>
- ) : null}
- <button
- onClick={() => {
- const el = document.getElementById('products-section');
- if (el) el.scrollIntoView({ behavior: 'smooth' });
- }}
- className="mt-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-950 text-white font-black text-xs shadow-md transition-transform active:scale-95"
- >
- <span>{eo.heroCollectionLabel && !/شتوي|الكولكشن/.test(eo.heroCollectionLabel) ? eo.heroCollectionLabel : `تسوق ${templateMeta?.categoryBadge ?? st('المنتجات')}`}</span>
- <ArrowRight className="w-4 h-4 -scale-x-100" />
- </button>
- </div>
- </section>
- )}
-
- {/* EO slider hero: same condition as the Studio preview (eoHeroKind !== 'collectionCard') — per-axis hero overrides that normalize to 'slider' / 'full-bleed' ('countdown' / 'gradient') keep the image-led hero on templates whose eo.hero is 'none'; previously they rendered no hero at all live. */}
- {activePage === 'home' && isEasyOrders && !features?.bentoHero && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind !== 'collectionCard')) && eoHeroSlide && isSectionOn(storeConfig, 'heroBanner') && (
- <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4" style={{ order: liveOrderOf('heroBanner') }}>
- <div className="reveal-instant store-hero relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
- <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className={`w-full ${axes.hero === 'full-bleed' ? 'aspect-[4/3] sm:aspect-[21/9]' : 'aspect-[4/3] sm:aspect-[16/7]'} lg:h-[480px] xl:h-[540px] object-cover [animation:none]`} />
- <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
- <button
- disabled={eoHeroIdx <= 0}
- onClick={() => setEoHeroIdx((i) => Math.max(0, i - 1))}
- className="absolute top-1/2 -translate-y-1/2 right-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label={st('الصورة السابقة')}
- >
- <ChevronRight className="w-5 h-5" />
- </button>
- <button
- disabled={eoHeroIdx >= eoHeroSlides.length - 1}
- onClick={() => setEoHeroIdx((i) => Math.min(eoHeroSlides.length - 1, i + 1))}
- className="absolute top-1/2 -translate-y-1/2 left-3 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
- aria-label={st('الصورة التالية')}
- >
- <ChevronLeft className="w-5 h-5" />
- </button>
- <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
- {eoHeroSlides.map((sl, i) => (
- <button key={sl.id} onClick={() => setEoHeroIdx(i)} aria-label={`${st('صورة')} ${i + 1}`} className={`w-2 h-2 rounded-full ${i === Math.min(eoHeroIdx, eoHeroSlides.length - 1) ? 'bg-white' : 'bg-white/50'}`} />
- ))}
- </div>
- <div className="absolute bottom-0 right-0 left-0 p-5 text-white space-y-2">
- <h1 className="text-2xl sm:text-3xl lg:text-5xl font-black leading-tight lg:leading-[1.15]">{styledHeroTitle}</h1>
- <p className="text-xs lg:text-lg font-bold opacity-80">{eoHeroSlide.name} — {eoHeroSlide.price} {storeConfig.currency}</p>
- <button
- onClick={() => openProduct(eoHeroSlide)}
- className="inline-flex px-6 py-3 lg:h-12 lg:px-7 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- >
- {eoBuyLabel}
- </button>
- </div>
- </div>
- </section>
- )}
-
- {activePage === 'home' && !isEasyOrders && (axes.hero === 'slider' || axes.hero === 'split' || axes.hero === 'full-bleed') && isSectionOn(storeConfig, 'heroBanner') && (
- <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('heroBanner') }}>
- {/* Sketch-identity hero (Item 2): solid ink, hard orange offset
- shadow and a taped Marhey badge — no more slate/indigo gradient,
- no "LIMITED COLLECTION 2026" badge, no generic "100% quality"
- copy. The badge and the line under the title are real store data
- (template category + product/category counts). */}
- <div
- className={`reveal-instant store-hero relative rounded-3xl p-5 sm:p-12 lg:p-12 overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 text-white ${axes.hero === 'full-bleed' ? 'min-h-[420px] lg:min-h-[480px] xl:min-h-[540px]' : 'lg:min-h-[480px] xl:min-h-[540px]'} bg-[#0F0F0F] border-2 border-black shadow-[6px_6px_0_#D9722B]`}
- >
- <div className="max-w-xl space-y-4 text-right min-w-0">
- <span
- className="text-xs font-black px-3 py-1 rounded-full inline-block -rotate-1"
- style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)', fontFamily: "'Marhey', 'Cairo', sans-serif" }}
- >
- {templateMeta?.categoryBadge ?? storeConfig.niche}
- </span>
- <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
- {styledHeroTitle}
- </h1>
- <p className="text-xs sm:text-sm lg:text-lg text-white/70 leading-relaxed font-bold break-words">
- {st('تصفّح')} {storeConfig.products.length} {st('منتج في')} {storeConfig.categories.filter((c) => c !== 'الكل').length} {st('تصنيف — اطلب الآن واستلم خلال دقائق.')}
- </p>
- <div className="pt-2">
- <button
- onClick={() => {
- const el = document.getElementById('products-section');
- if (el) el.scrollIntoView({ behavior: 'smooth' });
- }}
- className="px-6 py-3 lg:h-12 lg:px-7 lg:text-sm rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-lg transition-transform active:scale-95 inline-flex items-center gap-2"
- >
- <span>{st('تسوق المجموعة الآن')}</span>
- <ArrowRight className="w-4 h-4 -scale-x-100" />
- </button>
- </div>
- </div>
-
- {storeConfig.products[0] && (
- <div className="relative w-48 h-48 sm:w-64 sm:h-64 lg:w-80 lg:h-80 shrink-0 rotate-2">
- <span aria-hidden="true" className="sketch-tape absolute -top-2 left-1/2 -translate-x-1/2 z-10" />
- <div className="w-full h-full rounded-3xl overflow-hidden border-2 border-white/20 shadow-2xl">
- <SmartStoreImage
- slot="product-card"
- sizes="320px"
- loading="eager"
- fetchPriority="high"
- src={storeConfig.products[0].imageUrl}
- alt={storeConfig.storeName}
- className="w-full h-full object-cover hover:scale-105 transition-transform duration-500 motion-reduce:transition-none motion-reduce:hover:scale-100 [animation:none]"
  />
  </div>
- </div>
- )}
- </div>
- </section>
  )}
 
  {/* Module 3 purge: the under-hero pages row

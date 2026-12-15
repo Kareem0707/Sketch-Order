@@ -26,8 +26,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Copy,
   EyeOff,
@@ -156,10 +154,9 @@ import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useReferralStatus } from '../lib/referral';
 import { ReferralLockNotice } from './referral/ReferralLockNotice';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
-import { SmartHeroBanner } from './storefront/SmartHeroBanner';
-import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
+import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
+import { HERO_ARCHETYPES, heroArchetypeForTemplate, type HeroArchetypeId } from '../lib/heroArchetypes';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
-import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -197,6 +194,70 @@ import { InfernoPizza } from './storefront/InfernoPizza';
  *  Kept as an alias so existing call sites are untouched; the derivation
  *  lives in templateDisplayName (studioData.ts) and is shared by the
  *  showcase, tplName, the card mockups and the default storeName. */
+/** Mini wireframe for one hero archetype (الهيكل selector): simple divs
+ *  sketching where the copy sits over the full-bleed image. */
+const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: string }) => {
+  const bar = 'rounded-full bg-white/90';
+  const dot = 'rounded-full shrink-0';
+  const acc = accent ?? '#D9722B';
+  return (
+    <span aria-hidden="true" className="relative block h-16 overflow-hidden rounded-lg border border-black/25 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black">
+      <span className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 70% 20%, ${acc} 0%, transparent 55%)` }} />
+      {id === 'cinema-center-studio' && (
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
+          <span className={`${dot} h-2.5 w-2.5`} style={{ backgroundColor: acc }} />
+          <span className={`${bar} h-1.5 w-14`} /><span className={`${bar} h-1 w-9 opacity-60`} />
+        </span>
+      )}
+      {id === 'runway-bottom-editorial' && (
+        <span className="absolute inset-x-2 bottom-2 space-y-1">
+          <span className={`${bar} block h-1.5 w-16`} /><span className={`${bar} block h-1 w-10 opacity-60`} />
+          <span className="block h-1 w-full" style={{ backgroundColor: acc }} />
+        </span>
+      )}
+      {id === 'poster-masthead-top' && (
+        <span className="absolute inset-x-2 top-2 space-y-1 text-center">
+          <span className={`${bar} mx-auto block h-2 w-20`} />
+          <span className="mx-auto block h-px w-full bg-white/50" />
+          <span className={`${bar} mx-auto block h-1 w-10 opacity-60`} />
+        </span>
+      )}
+      {id === 'kinetic-drop-spotlight' && (
+        <>
+          <span className="absolute -start-3 top-1/2 h-10 w-24 -translate-y-1/2 -rotate-12 rounded-full opacity-70" style={{ backgroundColor: acc }} />
+          <span className="absolute end-2 top-1/2 -translate-y-1/2 space-y-1">
+            <span className={`${bar} block h-1.5 w-12`} /><span className={`${bar} block h-1 w-8 opacity-60`} />
+          </span>
+        </>
+      )}
+      {id === 'spatial-glass-corner' && (
+        <span className="absolute bottom-2 start-2 w-16 space-y-1 rounded-md border border-white/50 bg-white/20 p-1.5 backdrop-blur-sm">
+          <span className={`${bar} block h-1.5 w-10`} /><span className={`${bar} block h-1 w-7 opacity-60`} />
+        </span>
+      )}
+      {id === 'organic-framed-canvas' && (
+        <span className="absolute inset-2 flex flex-col items-center justify-center gap-1 rounded-[999px] border-2 border-dashed border-white/70">
+          <span className={`${bar} h-1.5 w-12`} /><span className={`${bar} h-1 w-8 opacity-60`} />
+        </span>
+      )}
+      {id === 'duality-50-50-fullheight' && (
+        <span className="absolute inset-0 flex">
+          <span className="flex w-1/2 flex-col justify-center gap-1 px-2">
+            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
+          </span>
+          <span className="w-1/2 opacity-60" style={{ backgroundColor: acc }} />
+        </span>
+      )}
+      {id === 'swiss-frame-overlay' && (
+        <span className="absolute inset-1.5 border-2 border-white/80 p-1.5">
+          <span className={`${bar} block h-1.5 w-12`} />
+          <span className="absolute bottom-1.5 end-1.5 h-1.5 w-6" style={{ backgroundColor: acc }} />
+        </span>
+      )}
+    </span>
+  );
+};
+
 export const pickerTemplateName = (nameEn: string): string => templateDisplayName(nameEn);
 
 /** B11: the size-guide table as the customer sees it — horizontally
@@ -308,7 +369,7 @@ import {
 } from './studioColorSchemes';
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
-import { contrastTextOn, heroCtaLabelForTemplate, templateCardTheme } from './templateCardComposition';
+import { contrastTextOn, templateCardTheme } from './templateCardComposition';
 import {
   Realistic3DIPhoneFrame,
 } from './hardware/Realistic3DIPhoneFrame';
@@ -817,25 +878,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     textColor: meta.textColor,
   });
   const previewOnAcc = previewPalette.accentInk;
-  const eoHeroKind = eo.hero ?? 'collectionCard';
   // Hero image for the image-led heroes below (the collectionCard hero
   // and the 'none' fallback): the merchant's uploaded hero image wins,
   // then the template's cover, then the first product photo — so the top
   // of the preview never renders a blank block.
   const previewHeroImg = config.images?.hero || meta.previewImage || config.products.find((p) => !isHiddenProduct(p))?.imageUrl;
-  // Inline word styling (Module 4): merchant rules from
-  // config.textHighlights applied at every generic hero headline slot
-  // below — the same nodes TenantLiveStore builds from store_config,
-  // so preview == live. heroTitle rules style the store-name
-  // headline; tagline/heroSubtitle rules style the tagline (same
-  // string). No rules -> plain strings, rendering unchanged.
-  // Paradigm templates keep their own headlines and skip this.
-  const styledStoreName = (
-    <StyledRichHeadline text={config.storeName} rules={rulesForFields(config.textHighlights, ['heroTitle'])} />
-  );
-  const styledTagline = (
-    <StyledRichHeadline text={config.tagline} rules={rulesForFields(config.textHighlights, ['tagline', 'heroSubtitle'])} />
-  );
   // Module 4: dynamically load the picked Studio font (and any
   // TextHighlightRule fonts) so changing the font in the panel updates
   // the preview even for families index.html does not preload.
@@ -1028,19 +1075,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       ? config.layoutPreset
       : storeLayoutFor(meta.id);
   const layoutFamily = layoutFamilyForPreset(presetId);
-  // Non-easyOrders hero style: the hero axis wins when it names a
-  // concrete shape; 'slider' keeps the template's own heroStyle
-  // (split / centered / banner / giant / playful / full-bleed / default).
-  const nonEoHeroStyle =
-    axes.hero === 'split'
-      ? 'split'
-      : axes.hero === 'banner'
-        ? 'banner'
-        : axes.hero === 'full-bleed'
-          ? 'full-bleed'
-          : meta.heroStyle;
   const allLabel = t('studio.026');
-  const [eoHeroIdx, setEoHeroIdx] = useState(0);
   const [eoSort, setEoSort] = useState<'featured' | 'low' | 'high'>('featured');
   // Shared template features: global on-model / garment toggle for the
   // product cards (mada / kode). Default is the on-model view.
@@ -1144,8 +1179,6 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // Module 7: hidden products (visible === false) never render on any
   // storefront surface; they stay editable in the products panel.
   const visibleProducts = config.products.filter((p) => !isHiddenProduct(p));
-  const eoHeroSlides = visibleProducts.slice(0, 3);
-  const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
   const categories = [t('studio.026'), ...config.categories.filter((c) => c !== t('studio.026'))];
   const filtered =
     selectedCategory === t('studio.026')
@@ -1277,63 +1310,6 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         <bdi>{config.storeName}</bdi>
       </span>
     </span>
-  );
-
-  // HD media gap fix (2026-12-12): the Studio preview hero was a raw
-  // <img> object-cover, so a portrait/low-res merchant hero stretched
-  // across the 1280px wide preview even though the live store splits
-  // (SmartHeroBanner Mode B). Wide preview (desktop frame / fullscreen
-  // live preview) now renders the image-led full-bleed hero branches
-  // through SmartHeroBanner with forceDesktop (the frame is a scaled
-  // virtual canvas — measured width would misclassify it); each branch
-  // keeps its own scrim/align/badge/CTA mapping so layout presets stay
-  // visually distinct. Bounded-identity heroes (split / centered /
-  // giant / playful / banner-strip, whose image is not full-bleed) and
-  // the phone/tablet preview keep their exact geometry, with the raw
-  // <img> swapped for SmartStoreImage on the hero slot for this frame.
-  const heroSlot = widePreview ? 'hero-desktop' : 'hero-mobile';
-  const smartHeroBadge = (
-    <span
-      className="inline-flex w-fit items-center rounded-full px-3 py-1 text-[11px] font-black"
-      style={{ backgroundColor: previewAccent, color: previewOnAcc }}
-    >
-      {meta.categoryBadge}
-    </span>
-  );
-  // EO slider arrows + dots, shared by the phone hero and the wide
-  // SmartHeroBanner overlay slot (children render above the scrim).
-  const eoSliderControls = (
-    <>
-      <button
-        type="button"
-        disabled={eoHeroIdx <= 0}
-        onClick={() => setEoHeroIdx((i) => Math.max(0, i - 1))}
-        className="absolute top-1/2 -translate-y-1/2 right-2 z-20 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
-        aria-label={t('studio.038')}
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-      <button
-        type="button"
-        disabled={eoHeroIdx >= eoHeroSlides.length - 1}
-        onClick={() => setEoHeroIdx((i) => Math.min(eoHeroSlides.length - 1, i + 1))}
-        className="absolute top-1/2 -translate-y-1/2 left-2 z-20 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center disabled:opacity-40"
-        aria-label={t('studio.039')}
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
-        {eoHeroSlides.map((sl, i) => (
-          <button
-            key={sl.id}
-            type="button"
-            onClick={() => setEoHeroIdx(i)}
-            aria-label={t('studio.172', { n: i + 1 })}
-            className={`w-2 h-2 rounded-full ${i === Math.min(eoHeroIdx, eoHeroSlides.length - 1) ? 'bg-white' : 'bg-white/50'}`}
-          />
-        ))}
-      </div>
-    </>
   );
 
   // Preview cart adds one unit per call — this adapter adds a chosen
@@ -2063,425 +2039,33 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
            bottom-nav only; floating axes got 16px and the pill covered
            titles, audit §7). */
         <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
-          {/* Standard heroes (hero axis 'slider' / 'split' / 'full-bleed'
-          for easyOrders; any non-'none'/non-'dark' axis for the other
-          templates, where the template's own heroStyle fills in the
-          shape). 'full-bleed' renders them taller via the [&_img]:h-80
-          wrapper; 'banner' and 'dark' render their own dedicated hero
-          just below. */}
-          {/* [&_img]:h-80 is phone/tablet-only: in wide preview the hero
-              is SmartHeroBanner, whose Mode A/B geometry owns img height
-              (h-80 would crush the Mode B framed image). */}
-          <div className={axes.hero === 'full-bleed' && !widePreview ? '[&_img]:h-80' : undefined} style={{ order: previewOrderOf('heroBanner') }}>
-          {/* Transparent header sits ABSOLUTE over the hero on the home page,
-              so the hero's first line (eo.heroLine) needs to start below it —
-              otherwise the white store name prints over the tagline (Sitra:
-              "Sitra" over "Modest, beautiful, yours."). Other headers are
-              in-flow bars, so only the transparent one gets the extra pad. */}
-          {page === 'home' && isEasyOrders && !features?.bentoHero && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind === 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind === 'collectionCard') || axes.hero === 'split') && (
-            <div className={`px-4 space-y-3 ${axes.header === 'transparent' || axes.header === 'transparent-overlay-hero' ? (widePreview ? 'pt-[92px]' : 'pt-[76px]') : 'pt-4'}`}>
-              <p dir={/[\u0600-\u06FF]/.test(eo.heroLine ?? '') ? 'rtl' : 'ltr'} className={`text-center font-bold opacity-85 leading-relaxed ${widePreview ? 'text-sm' : 'text-[11px]'}`}>
-                {eo.heroLine ?? 'Thoughtfully chosen essentials for your everyday wardrobe.'}
-              </p>
-              {widePreview && previewHeroImg ? (
-                <SmartHeroBanner
-                  src={previewHeroImg}
-                  alt={config.storeName}
-                  title={styledStoreName}
-                  subtitle={eo.headerTagline ?? styledTagline}
-                  badge={smartHeroBadge}
-                  ctaLabel={heroCtaLabelForTemplate(meta, previewLang)}
-                  onCta={scrollToProducts}
-                  accent={previewAccent}
-                  onAccent={previewOnAcc}
-                  surface={meta.cardBg}
-                  textColor={meta.textColor}
-                  scrim="bottom"
-                  align="center"
-                  className="reveal store-hero"
-                  mobileClassName="aspect-[16/7] rounded-3xl"
-                  forceDesktop
-                />
-              ) : (
-              <div className="reveal store-hero rounded-3xl bg-[#F5F0EB] px-4 py-6 text-center space-y-2" style={{ color: '#111111' }}>
-                {previewHeroImg ? (
-                  <SmartStoreImage slot={heroSlot} src={previewHeroImg} alt={config.storeName} className="w-full aspect-[16/7] object-cover rounded-2xl [animation:none]" />
-                ) : null}
-                <p className={`hero-cascade-0 font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`} style={{ fontFamily: "'Playfair Display', serif" }}>
-                  {styledStoreName}
-                </p>
-                {eo.headerTagline ? (
-                  <p className={`hero-cascade-90 font-bold tracking-[0.3em] opacity-60 ${widePreview ? 'text-sm' : 'text-[9px]'}`}>{eo.headerTagline}</p>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={scrollToProducts}
-                  className={`hero-cascade-160 mt-1 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-slate-950 px-5 text-white font-black ${widePreview ? 'h-12 px-7 text-sm' : 'py-2 text-xs'}`}
-                >
-                  <span>{heroCtaLabelForTemplate(meta, previewLang)}</span>
-                  <ArrowRight className="w-3.5 h-3.5 -scale-x-100" />
-                </button>
-              </div>
-              )}
-            </div>
-          )}
-
-          {page === 'home' && isEasyOrders && !features?.bentoHero && eoHeroSlide && config.sections.heroBanner && ((axes.hero === 'slider' && eoHeroKind !== 'collectionCard') || (axes.hero === 'full-bleed' && eoHeroKind !== 'collectionCard')) && (
-            <div className="px-3 pt-3">
-              {widePreview ? (
-                <SmartHeroBanner
-                  src={eoHeroSlide.imageUrl}
-                  alt={eoHeroSlide.name}
-                  title={styledTagline}
-                  subtitle={`${eoHeroSlide.name} — ${fmt(eoHeroSlide.price)}`}
-                  badge={smartHeroBadge}
-                  ctaLabel={eoBuyLabel}
-                  onCta={() => onExpand(eoHeroSlide.id)}
-                  accent={previewAccent}
-                  onAccent={previewOnAcc}
-                  surface={meta.cardBg}
-                  textColor={meta.textColor}
-                  scrim="bottom"
-                  align="bottom"
-                  className="reveal store-hero rounded-3xl"
-                  mobileClassName="aspect-[16/9] rounded-3xl"
-                  forceDesktop
-                >
-                  {eoSliderControls}
-                </SmartHeroBanner>
-              ) : (
-              <div className="reveal store-hero relative rounded-3xl overflow-hidden bg-[#EFE6DA]">
-                <SmartStoreImage slot={heroSlot} src={eoHeroSlide.imageUrl} alt={eoHeroSlide.name} className="w-full aspect-[16/9] object-cover [animation:none]" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-                {eoSliderControls}
-                <div className="absolute bottom-0 right-0 left-0 p-3 text-white space-y-1.5">
-                  <h2 className="font-black leading-tight text-lg">{styledTagline}</h2>
-                  <p className="font-bold opacity-80 text-[11px]">{eoHeroSlide.name} — {fmt(eoHeroSlide.price)}</p>
-                  <button
-                    type="button"
-                    onClick={() => onExpand(eoHeroSlide.id)}
-                    className="inline-flex rounded-full text-[var(--on-acc,#FFFFFF)] font-black px-4 py-2 text-xs"
-                    style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                  >
-                    {eoBuyLabel}
-                  </button>
-                </div>
-              </div>
-              )}
-            </div>
-          )}
-
-          {page === 'home' && !isEasyOrders && config.sections.heroBanner && axes.hero !== 'none' && axes.hero !== 'dark' && (
-            <>
-              {nonEoHeroStyle === 'split' ? (
-                <div className={`reveal store-hero flex items-stretch ${widePreview ? 'min-h-[460px]' : ''}`} style={{ backgroundColor: meta.cardBg }}>
-                  <div className={`flex-1 flex flex-col justify-center ${widePreview ? 'p-8' : 'p-4'}`}>
-                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`}>{styledStoreName}</h2>
-                    <p className={`font-bold opacity-80 leading-relaxed mt-1 ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
-                    <button
-                      type="button"
-                      onClick={scrollToProducts}
-                      className={`mt-2 rounded-full text-[var(--on-acc,#FFFFFF)] font-black self-start ${widePreview ? 'h-12 px-7 text-sm inline-flex items-center' : 'px-4 py-1.5 text-xs'}`}
-                      style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                    >{t('studio.128')}</button>
-                  </div>
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className="w-2/5 object-cover [animation:none]"
-                  />
-                </div>
-              ) : nonEoHeroStyle === 'centered' ? (
-                <div className={`reveal store-hero px-4 py-6 text-center ${widePreview ? 'min-h-[460px] flex flex-col items-center justify-center px-8' : ''}`} style={{ backgroundColor: meta.bgPage }}>
-                  <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`}>{styledStoreName}</h2>
-                  <p className={`font-bold opacity-80 leading-relaxed mt-1 max-w-xs mx-auto ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      onClick={scrollToProducts}
-                      className={`mt-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black ${widePreview ? 'h-12 px-7 text-sm inline-flex items-center' : 'px-5 py-2 text-xs'}`}
-                      style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                    >{t('studio.128')}</button>
-                  </div>
-                </div>
-              ) : nonEoHeroStyle === 'banner' ? (
-                <div>
-                  <div className="reveal store-hero px-4 py-3 text-center text-[var(--on-acc,#FFFFFF)]" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
-                    <p className={`font-black ${widePreview ? 'text-xl' : 'text-sm'}`}><Flame className="w-4 h-4 inline text-[var(--on-acc,#FFFFFF)]" /> {styledTagline}</p>
-                    <p className={`font-bold opacity-90 ${widePreview ? 'text-sm mt-1' : 'text-xs'}`}>{styledStoreName}</p>
-                  </div>
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className={`w-full object-cover [animation:none] ${widePreview ? 'h-[420px]' : 'h-28'}`}
-                  />
-                </div>
-              ) : nonEoHeroStyle === 'giant' ? (
-                <div className="reveal store-hero px-4 pt-5 pb-3" style={{ backgroundColor: meta.bgPage }}>
-                  <h2 className="font-black leading-none tracking-tight" style={{ fontSize: widePreview ? '3rem' : '2.4rem' }}>
-                    {styledStoreName}
-                  </h2>
-                  <p className={`font-black mt-2 uppercase tracking-widest opacity-70 ${widePreview ? 'text-sm' : 'text-xs'}`}>{styledTagline}</p>
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className={`w-full object-cover rounded-xl mt-3 [animation:none] ${widePreview ? 'h-[380px]' : 'h-40'}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={scrollToProducts}
-                    className={`mt-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black ${widePreview ? 'h-12 px-7 text-sm inline-flex items-center' : 'px-4 py-1.5 text-xs'}`}
-                    style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                  >{t('studio.128')}</button>
-                </div>
-              ) : nonEoHeroStyle === 'playful' ? (
-                <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
-                  <div className="reveal store-hero rounded-3xl p-4 text-center text-[var(--on-acc,#FFFFFF)]" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
-                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`} style={{ color: 'var(--on-acc, #FFFFFF)' }}>{styledStoreName}</h2>
-                    <p className={`font-bold mt-1 ${widePreview ? 'text-lg' : 'text-xs'}`} style={{ color: 'var(--on-acc, #FFFFFF)', opacity: 0.9 }}>{styledTagline}</p>
-                  </div>
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className={`w-full object-cover rounded-3xl mt-3 border-2 border-black/10 [animation:none] ${widePreview ? 'h-[380px]' : 'h-36'}`}
-                  />
-                  <div className="flex justify-center mt-3">
-                    <button
-                      type="button"
-                      onClick={scrollToProducts}
-                      className={`rounded-full text-[var(--on-acc,#FFFFFF)] font-black ${widePreview ? 'h-12 px-7 text-sm inline-flex items-center' : 'px-4 py-1.5 text-xs'}`}
-                      style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                    >{t('studio.128')}</button>
-                  </div>
-                </div>
-              ) : nonEoHeroStyle === 'full-bleed' ? (
-                widePreview ? (
-                  <SmartHeroBanner
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    title={styledStoreName}
-                    subtitle={styledTagline}
-                    badge={smartHeroBadge}
-                    ctaLabel={t('studio.128')}
-                    onCta={scrollToProducts}
-                    accent={previewAccent}
-                    onAccent={previewOnAcc}
-                    surface={meta.cardBg}
-                    textColor={meta.textColor}
-                    scrim="bottom"
-                    align="bottom"
-                    className="reveal store-hero"
-                    mobileClassName="h-56"
-                    forceDesktop
-                  />
-                ) : (
-                <div className="relative">
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className="w-full object-cover [animation:none] h-56"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{styledTagline}</p>
-                    <h2 className="font-black leading-tight mt-1 text-2xl">{styledStoreName}</h2>
-                    <button
-                      type="button"
-                      onClick={scrollToProducts}
-                      className="mt-2 rounded-full text-[var(--on-acc,#FFFFFF)] font-black px-4 py-1.5 text-xs"
-                      style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                    >{t('studio.128')}</button>
-                  </div>
-                </div>
-                )
-              ) : (
-                widePreview ? (
-                  <SmartHeroBanner
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    title={styledStoreName}
-                    subtitle={styledTagline}
-                    badge={smartHeroBadge}
-                    ctaLabel={t('studio.128')}
-                    onCta={scrollToProducts}
-                    accent={previewAccent}
-                    onAccent={previewOnAcc}
-                    surface={meta.cardBg}
-                    textColor={meta.textColor}
-                    scrim="rtl"
-                    align="start"
-                    className="reveal store-hero"
-                    mobileClassName="h-44"
-                    forceDesktop
-                  />
-                ) : (
-                <div className="relative">
-                  <SmartStoreImage
-                    slot={heroSlot}
-                    src={config.images?.hero || meta.previewImage}
-                    alt={config.storeName}
-                    className="w-full object-cover [animation:none] h-44"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                  <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <h2 className="font-black leading-tight text-xl">{styledStoreName}</h2>
-                    <p className="font-bold opacity-90 leading-relaxed text-xs">{styledTagline}</p>
-                    <button
-                      type="button"
-                      onClick={scrollToProducts}
-                      className="mt-2 rounded-full text-[var(--on-acc,#FFFFFF)] font-black px-4 py-1.5 text-xs"
-                      style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                    >{t('studio.128')}</button>
-                  </div>
-                </div>
-                )
-              )}
-            </>
-          )}
-          </div>
-
-          {/* Compact hero banner (hero axis 'banner', easyOrders only —
-          other templates render their 'banner' heroStyle in the standard
-          hero block above): a small image banner with the store name +
-          tagline, not the full slider/collection card. */}
-          {page === 'home' && !features?.bentoHero && axes.hero === 'banner' && isEasyOrders && config.sections.heroBanner && (
-            widePreview ? (
-              <div style={{ order: previewOrderOf('heroBanner') }}>
-                <SmartHeroBanner
-                  src={config.images?.hero || meta.previewImage}
-                  alt={config.storeName}
-                  title={styledStoreName}
-                  subtitle={styledTagline}
-                  badge={smartHeroBadge}
-                  ctaLabel={t('studio.128')}
-                  onCta={scrollToProducts}
-                  accent={previewAccent}
-                  onAccent={previewOnAcc}
-                  surface={meta.cardBg}
-                  textColor={meta.textColor}
-                  scrim="dark"
-                  align="center"
-                  className="reveal store-hero"
-                  mobileClassName="h-28 rounded-[24px]"
-                  forceDesktop
-                />
-              </div>
-            ) : (
-            <div className="reveal store-hero relative overflow-hidden h-28" style={{ order: previewOrderOf('heroBanner') }}>
-              <SmartStoreImage
-                slot={heroSlot}
-                src={config.images?.hero || meta.previewImage}
-                alt={config.storeName}
-                className="w-full h-full object-cover [animation:none]"
+          {/* Generic hero = FullBleedHeroSystem (8 archetypes), same
+              component + variant resolution as TenantLiveStore, so
+              preview == bought store. Paradigm templates early-return
+              above; the Teko bento feature hero below suppresses this.
+              surface="live" in every frame: the preview scrolls inside
+              its frame/pane, so the live min-h-[88vh] hero reads as a
+              full-screen first screen and scrolls to the sections
+              below instead of overflowing the Studio. */}
+          {page === 'home' && !features?.bentoHero && config.sections.heroBanner && previewHeroImg && (
+            <div style={{ order: previewOrderOf('heroBanner') }}>
+              <FullBleedHeroSystem hideHeader
+                name={config.storeName}
+                slug={meta.id}
+                niche={config.niche}
+                heroImage={previewHeroImg}
+                accent={previewAccent}
+                headline={config.tagline}
+                featuredName={visibleProducts[0]?.name}
+                featuredPrice={visibleProducts[0]?.price}
+                variant={config.heroArchetype ?? heroArchetypeForTemplate(meta.id)}
+                surface="live"
+                lang={previewLang}
+                highlights={config.textHighlights}
+                ctaLabel={t('studio.128')}
+                onCta={scrollToProducts}
               />
-              <div className="absolute inset-0 bg-black/55" />
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
-                <h2 className="font-black leading-tight text-xl">{styledStoreName}</h2>
-                <p className="font-bold opacity-90 mt-0.5 text-xs">{styledTagline}</p>
-              </div>
             </div>
-            )
-          )}
-
-          {/* Dark hero (hero axis 'dark'): tall image with a dark gradient,
-          big store name + tagline + CTA to the products. A transparent
-          top bar sits over the top of this hero (see header). */}
-          {page === 'home' && !features?.bentoHero && axes.hero === 'dark' && config.sections.heroBanner && (
-            widePreview ? (
-              <div style={{ order: previewOrderOf('heroBanner') }}>
-                <SmartHeroBanner
-                  src={config.images?.hero || meta.previewImage}
-                  alt={config.storeName}
-                  title={styledStoreName}
-                  subtitle={styledTagline}
-                  badge={smartHeroBadge}
-                  ctaLabel={t('studio.128')}
-                  onCta={scrollToProducts}
-                  accent="#FFFFFF"
-                  onAccent="#0F172A"
-                  surface="#111111"
-                  textColor="#FFFFFF"
-                  scrim="dark"
-                  align="center"
-                  className="reveal store-hero"
-                  mobileClassName="h-[215px]"
-                  forceDesktop
-                />
-              </div>
-            ) : (
-            <div className="reveal store-hero relative overflow-hidden h-[215px]" style={{ order: previewOrderOf('heroBanner') }}>
-              <SmartStoreImage
-                slot={heroSlot}
-                src={config.images?.hero || meta.previewImage}
-                alt={config.storeName}
-                className="w-full h-full object-cover [animation:none]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
-              <div className="absolute bottom-0 right-0 left-0 p-5 text-white">
-                <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{styledTagline}</p>
-                <h2 className="font-black leading-tight mt-1 text-3xl">{styledStoreName}</h2>
-                <button
-                  type="button"
-                  onClick={scrollToProducts}
-                  className="mt-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black px-5 py-2 text-xs"
-                  style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                >{t('studio.128')}</button>
-              </div>
-            </div>
-            )
-          )}
-
-          {/* Hero axis 'none': the preset deliberately ships no hero, but a
-          preview whose top shows no image reads as a blank page — render
-          a compact image-led header (same shape as the 'banner' hero) so
-          the top always shows the store's imagery. */}
-          {page === 'home' && !features?.bentoHero && axes.hero === 'none' && config.sections.heroBanner && (
-            widePreview && previewHeroImg ? (
-              <div style={{ order: previewOrderOf('heroBanner') }}>
-                <SmartHeroBanner
-                  src={previewHeroImg}
-                  alt={config.storeName}
-                  title={styledStoreName}
-                  subtitle={styledTagline}
-                  badge={smartHeroBadge}
-                  ctaLabel={t('studio.128')}
-                  onCta={scrollToProducts}
-                  accent={previewAccent}
-                  onAccent={previewOnAcc}
-                  surface={meta.cardBg}
-                  textColor={meta.textColor}
-                  scrim="dark"
-                  align="center"
-                  className="reveal store-hero"
-                  mobileClassName="h-28 rounded-[24px]"
-                  forceDesktop
-                />
-              </div>
-            ) : (
-            <div className={`reveal store-hero relative overflow-hidden ${widePreview ? 'h-[460px] rounded-[24px]' : 'h-28'}`} style={{ order: previewOrderOf('heroBanner') }}>
-              {previewHeroImg ? (
-                <SmartStoreImage slot={heroSlot} src={previewHeroImg} alt={config.storeName} className="w-full h-full object-cover [animation:none]" />
-              ) : null}
-              <div className="absolute inset-0 bg-black/55" />
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
-                <h2 className={`font-black leading-tight ${widePreview ? 'text-4xl lg:text-5xl' : 'text-xl'}`}>{styledStoreName}</h2>
-                <p className={`font-bold opacity-90 mt-0.5 ${widePreview ? 'text-lg mt-2 max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
-                {widePreview && (
-                  <button
-                    type="button"
-                    onClick={scrollToProducts}
-                    className="mt-3 h-12 inline-flex items-center rounded-full px-7 text-sm font-black"
-                    style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}
-                  >{t('studio.128')}</button>
-                )}
-              </div>
-            </div>
-            )
           )}
 
           {/* Module 3 purge: the under-hero pages row
@@ -4498,7 +4082,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         setStoreConfig((p) => ({ ...p, storeLanguage: next }));
       },
       widePreview: viewportMode === 'desktop',
-      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage]),
+      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage, storeConfig.heroArchetype]),
     }),
     [storeConfig, previewMeta, fontTouched, selectedFont, meta.fontFamily, cart, addToCart, updateQty, removeFromCart, screen, selectedCategory, expandedId, previewSearchOpen, previewSearchQuery, clearCart, viewportMode],
   );
@@ -4515,6 +4099,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ? storeConfig.layoutPreset
       : storeLayoutFor(selectedTemplateId);
   const activePreset = layoutPresetById(activePresetId);
+  // Hero archetype shown in the preview: merchant pick, else template default.
+  const activeHeroArchetype = storeConfig.heroArchetype ?? heroArchetypeForTemplate(selectedTemplateId);
   // Paradigm templates own their whole viewport (see StorefrontPreview):
   // section toggles / layout axes / hero-banner images do not reshape
   // them, in preview or live. The panels say so instead of offering
@@ -5654,6 +5240,46 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
               </p>
             )}
+            {/* Hero archetype selector: 8 full-bleed first screens.
+                Writes config.heroArchetype (travels order -> approval ->
+                live store like layoutPreset); preview switches instantly.
+                Same referral lock + paradigm notice as the rest of الهيكل. */}
+            <div className="pt-1">
+              <p className="text-xs font-black mb-1">شاشة البداية (الهيرو)</p>
+              <p className="text-[11px] font-bold opacity-70 mb-2">اختار شكل أول شاشة العميل يشوفها — المعاينة بتتغيّر على طول.</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="شاشة البداية (الهيرو)">
+                {HERO_ARCHETYPES.map((a) => {
+                  const active = a.id === activeHeroArchetype;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      data-hero-archetype={a.id}
+                      disabled={layoutLocked || isParadigmTemplate || !!paradigmFeatures?.bentoHero}
+                      aria-disabled={layoutLocked || isParadigmTemplate || !!paradigmFeatures?.bentoHero}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (layoutLocked || isParadigmTemplate || paradigmFeatures?.bentoHero) return;
+                        playClick();
+                        setStoreConfig((p) => ({ ...p, heroArchetype: a.id }));
+                        focusPreview('hero');
+                      }}
+                      className={`w-full rounded-xl border-2 px-2 py-2 text-right transition-all disabled:opacity-50 ${
+                        active
+                          ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
+                          : 'border-black/40 hover:border-black'
+                      }`}
+                    >
+                      <HeroArchetypeWireframe id={a.id} accent={storeConfig.accentColor} />
+                      <span className="mt-1.5 flex items-center gap-1.5 text-xs font-black">
+                        {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+                        <span className="truncate">{a.labelAr}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {LAYOUT_FAMILIES.map((fam) => (
               <div key={fam.id}>
                 <p className="text-xs font-black opacity-70 mb-1.5">{t(fam.labelKey)}</p>

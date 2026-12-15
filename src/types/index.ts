@@ -633,6 +633,15 @@ export interface CustomStoreConfig {
   // studioData.ts). Absent -> the preset derived from the template id via
   // storeLayoutFor(templateId). Set by buildInitialStoreConfig.
   layoutPreset?: string;
+  // Full-bleed hero archetype (src/lib/heroArchetypes.ts, 8 ids) picked
+  // in the Studio «الهيكل» panel. Travels Studio -> order -> approval ->
+  // live store inside store_config like layoutPreset (approval is a
+  // wholesale overlay, mergeStoreConfigs preserves it). Absent (old
+  // drafts/orders/stores, and buildInitialStoreConfig — stamping there
+  // would cycle studioData <-> lib/heroArchetypes) -> renderers resolve
+  // heroArchetypeForTemplate(templateId), so every store still gets its
+  // template's archetype with no migration.
+  heroArchetype?: import('../lib/heroArchetypes').HeroArchetypeId;
   // Design DNA World (2026-12-14, src/config/design-worlds.ts): one of
   // the 8 worlds, stamped by buildInitialStoreConfig from the
   // template's traits and travelling Studio -> order -> approval ->
