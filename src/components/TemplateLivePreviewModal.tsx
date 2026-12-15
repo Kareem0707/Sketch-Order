@@ -25,6 +25,7 @@
 // of the modal's white. No max-w cap strands the content anymore.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioData';
@@ -130,7 +131,6 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // instead of rendering viewport-wide (sm:max-w-xl) past the frame.
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const thumbButtonRef = useRef<HTMLButtonElement>(null);
-  const [phoneScale, setPhoneScale] = useState(1);
   // M1: mobile mode on a real phone = native full-width, no double
   // bezel. The modal body width decides (94vw of a phone < 480px).
   const [bodyWidth, setBodyWidth] = useState(0);
@@ -143,11 +143,6 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       // bodyRef.current, not the captured node: native/framed branches
       // swap the element, and a detached node's clientWidth is 0.
       setBodyWidth(bodyRef.current?.clientWidth ?? body.clientWidth);
-      const btnH = thumbButtonRef.current?.offsetHeight ?? 0; // 0 when sm:hidden
-      const availH = body.clientHeight - 32 - (btnH > 0 ? btnH + 12 : 0);
-      const availW = body.clientWidth - 8;
-      const s = Math.min(1, availW / 400, availH / 844);
-      setPhoneScale(Number.isFinite(s) && s > 0 ? s : 1);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -169,8 +164,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       if (!el) return;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0) return;
-      const scale = rect.width / 390;
-      const inset = 16 * scale; // chassis+bezel+gutter screen inset
+      const inset = 16; // native 1:1 frame: chassis+bezel+gutter inset
       const next: SheetBounds = {
         left: rect.left + inset,
         top: rect.top + inset,
@@ -201,7 +195,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       window.removeEventListener('resize', measure);
       body?.removeEventListener('scroll', measure);
     };
-  }, [mode, phoneScale, mobileNative]);
+  }, [mode, mobileNative]);
 
   // Esc closes; focus the close button. Page-scroll locking goes
   // through the shared reference-counted hook (Worker 3, 2026-12-11):
@@ -230,10 +224,10 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // (#/demo/<template id>) — never #/store/…, which 404s for template
   // ids. The onOpenLiveStore prop stays in the interface (call sites
   // pass it) but is no longer read here.
-  return (
+  return createPortal(
     <StoreCartProvider theme={theme} sheetBounds={sheetBounds}>
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
@@ -375,44 +369,19 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                   the modal body at any viewport, no modal scrolling. */}
               <div
                 ref={phoneWrapRef}
-                className="shrink-0"
+                className="h-[min(780px,calc(100dvh-116px))] w-[390px] max-w-full shrink-0 [transform:none] [will-change:auto]"
                 data-phone-frame
-                // dir="ltr": the inner 390px div overflows this scaled
-                // wrapper; in the app's RTL context that overflow aligns
-                // RIGHT, shifting the phone ~100px left and clipping the
-                // 9:41/status bar (measured 2026-12-11: frame x=-50 at a
-                // 390 viewport). LTR aligns it left so the scaled phone
-                // starts exactly at the wrapper's left edge. The inner
-                // div itself carries no dir, so the storefront inside
-                // still inherits the page direction as before.
                 dir="ltr"
-                style={{ width: 390 * phoneScale, height: 844 * phoneScale }}
               >
-                <div
-                  style={{
-                    width: 390,
-                    height: 844,
-                    transform: `scale(${phoneScale})`,
-                    transformOrigin: 'top left',
-                  }}
+                <Realistic3DIPhoneFrame
+                  variant="modal-hero"
+                  finish="graphite-titanium"
+                  enable3DTilt={false}
+                  statusBarTheme={theme.dark ? 'dark' : 'light'}
+                  className="h-full w-[390px] max-w-full shrink-0"
                 >
-                  {/* 3D frame (Worker C, 2026-12-12): same 390×844 box
-                      and 16px screen inset as the old frame, so the
-                      scale-to-fit wrapper and fill storefront are
-                      untouched. Its ambient floor glow paints 16px
-                      below the box — inside this body's py-4 bottom
-                      padding once scaled (16×scale ≤ 16), so nothing
-                      clips. statusBarTheme mirrors the old isDarkTop. */}
-                  <Realistic3DIPhoneFrame
-                    variant="modal-hero"
-                    finish="graphite-titanium"
-                    enable3DTilt={false}
-                    statusBarTheme={theme.dark ? 'dark' : 'light'}
-                    className="h-[844px] w-[390px] max-w-full shrink-0"
-                  >
-                    <TemplateLiveStorefront template={template} fill interactive />
-                  </Realistic3DIPhoneFrame>
-                </div>
+                  <TemplateLiveStorefront template={template} fill interactive />
+                </Realistic3DIPhoneFrame>
               </div>
               {/* Thumb action on small screens (the top-bar use-now button
                   hides below sm). */}
@@ -437,6 +406,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
       <CartCheckoutSheet />
       <DemoToast />
     </div>
-    </StoreCartProvider>
+    </StoreCartProvider>,
+    document.body,
   );
 };

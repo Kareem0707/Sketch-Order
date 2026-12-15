@@ -194,105 +194,169 @@ import { InfernoPizza } from './storefront/InfernoPizza';
  *  Kept as an alias so existing call sites are untouched; the derivation
  *  lives in templateDisplayName (studioData.ts) and is shared by the
  *  showcase, tplName, the card mockups and the default storeName. */
-/** Mini wireframe for one hero archetype (الهيكل selector): simple divs
- *  sketching where the copy sits over the full-bleed image. */
+/** Mini wireframe for one of the 12 industry architectures (الهيكل
+ *  selector): simple divs sketching the structure's signature layout. */
 const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: string }) => {
   const bar = 'rounded-full bg-white/90';
   const acc = accent ?? '#D9722B';
   const cell = 'rounded-[4px] border border-white/35 bg-white/10';
+  const gold = '#C6A15B';
   return (
     <span aria-hidden="true" className="relative block h-16 overflow-hidden rounded-lg border border-black/25 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black">
       <span className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 70% 20%, ${acc} 0%, transparent 55%)` }} />
-      {id === 'fullbleed-cinema-studio' && (
-        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: acc }} />
+      {id === 'cinema-dark-culinary' && (
+        <span className="absolute inset-0 flex flex-col items-center justify-end gap-1.5 bg-[#080808]/70 pb-2">
           <span className={`${bar} h-1.5 w-14`} /><span className={`${bar} h-1 w-9 opacity-60`} />
-        </span>
-      )}
-      {id === 'editorial-50-50-split' && (
-        <span className="absolute inset-0 flex">
-          <span className="flex w-1/2 flex-col justify-center gap-1 bg-black/70 px-2">
-            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
-            <span className="mt-0.5 h-2 w-8 rounded-full border" style={{ borderColor: acc }} />
-          </span>
-          <span className="w-1/2 opacity-60" style={{ backgroundColor: acc }} />
-        </span>
-      )}
-      {id === 'apple-bento-grid' && (
-        <span className="absolute inset-1.5 grid grid-cols-12 gap-1">
-          <span className={`${cell} col-span-7 flex flex-col justify-center gap-1 px-1.5`}>
-            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
-          </span>
-          <span className="col-span-5 flex flex-col gap-1">
-            <span className="flex-1 rounded-[4px] opacity-60" style={{ backgroundColor: acc }} />
-            <span className={`${cell} h-3.5`} />
+          <span className="flex gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-2 w-6 rounded-full border border-white/60" style={i === 0 ? { backgroundColor: acc, borderColor: acc } : undefined} />
+            ))}
           </span>
         </span>
       )}
-      {id === 'minimal-lookbook-trio' && (
+      {id === 'vault-luxury-jewelry' && (
+        <span className="absolute inset-1 flex flex-col items-center justify-center gap-1 bg-[#09090B]" style={{ border: `1px solid ${gold}99` }}>
+          <span className="h-6 w-5 rounded-t-full border" style={{ borderColor: gold, backgroundColor: `${acc}55` }} />
+          <span className="h-px w-8" style={{ backgroundColor: gold }} />
+          <span className="h-2 w-10 border" style={{ borderColor: gold }} />
+        </span>
+      )}
+      {id === 'editorial-lookbook-trio' && (
         <span className="absolute inset-1.5 flex flex-col items-center gap-1 bg-[#FAF7F2] p-1.5">
           <span className="h-1.5 w-14 rounded-full bg-zinc-800" />
           <span className="grid w-full flex-1 grid-cols-3 gap-1">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="rounded-t-full opacity-70" style={{ backgroundColor: i === 1 ? acc : '#C9BBA6' }} />
+              <span key={i} className={`rounded-[3px] opacity-80 ${i === 1 ? 'translate-y-1' : ''}`} style={{ backgroundColor: i === 1 ? acc : '#C9BBA6' }} />
             ))}
           </span>
         </span>
       )}
-      {id === 'organic-archway-split' && (
-        <span className="absolute inset-0 flex items-center gap-2 bg-[#F3F5EE] px-2">
-          <span className="flex w-1/2 flex-col gap-1">
-            <span className="h-1.5 w-10 rounded-full bg-[#14291E]" />
-            <span className="h-1 w-7 rounded-full bg-[#14291E]/50" />
-            <span className="mt-0.5 h-2.5 w-9 rounded-full bg-[#14291E]" />
-          </span>
-          <span className="h-12 w-9 rounded-t-full rounded-b-[4px] opacity-80" style={{ backgroundColor: acc }} />
-        </span>
-      )}
-      {id === 'street-vault-spotlight' && (
-        <span className="absolute inset-0 flex flex-col bg-[#FAFAF8]">
-          <span className="h-2 border-b-2 border-zinc-900" />
-          <span className="flex flex-1 items-center gap-2 px-2">
-            <span className="flex w-1/2 flex-col gap-1">
-              <span className="h-2 w-12 rounded-sm bg-zinc-900" />
-              <span className="h-2 w-9 rounded-sm bg-zinc-900" />
-              <span className="mt-0.5 h-2.5 w-8 rounded-full bg-zinc-900" />
-            </span>
-            <span className="h-10 flex-1 rounded-md border-2 border-zinc-900 bg-[#F97316]/30 p-1">
-              <span className="block h-full rounded-sm opacity-70" style={{ backgroundColor: acc }} />
+      {id === 'streetwear-poster-brutalist' && (
+        <span className="absolute inset-0 flex flex-col bg-[#111215]">
+          <span className="h-2 border-b border-white/70 bg-white" />
+          <span className="relative flex-1" style={{ backgroundColor: `${acc}66` }}>
+            <span className="absolute end-1.5 top-1 h-8 w-1.5 border border-white/80" />
+            <span className="absolute bottom-1.5 start-2 flex flex-col gap-1">
+              <span className="h-2 w-14 rounded-[2px] bg-white" />
+              <span className="h-2 w-10 rounded-[2px] bg-white" />
             </span>
           </span>
+          <span className="h-2 border-t-2 border-[#111215] bg-white" />
         </span>
       )}
-      {id === 'swiss-arch-grid' && (
-        <span className="absolute inset-1.5 flex flex-col border border-white/80 bg-[#FAF8F5]">
-          <span className="h-2 border-b border-zinc-800/70" />
-          <span className="flex flex-1">
-            <span className="flex w-3/5 flex-col justify-center gap-1 border-e border-zinc-800/70 px-1.5">
-              <span className="h-1.5 w-10 rounded-full bg-zinc-900" />
-              <span className="h-1 w-7 rounded-full bg-zinc-900/50" />
-            </span>
-            <span className="flex flex-1 items-center justify-center">
-              <span className="h-9 w-7 rounded-t-full border border-zinc-800/70 opacity-80" style={{ backgroundColor: acc }} />
-            </span>
+      {id === 'modular-bento-tech' && (
+        <span className="absolute inset-1.5 grid grid-cols-12 gap-1 bg-[#0B1016] p-0.5">
+          <span className={`${cell} col-span-6 flex flex-col justify-center gap-1 px-1.5`}>
+            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
+            <span className="mt-0.5 h-2 w-8 rounded-full" style={{ backgroundColor: acc }} />
           </span>
-          <span className="h-2 border-t border-zinc-800/70" />
+          <span className="col-span-4 rounded-[4px] opacity-70" style={{ backgroundColor: acc }} />
+          <span className="col-span-2 flex flex-col gap-1">
+            <span className={`${cell} flex-1`} />
+            <span className={`${cell} h-3.5`} />
+          </span>
         </span>
       )}
-      {id === 'hyper-mart-pro' && (
-        <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#F6F7F9] p-1.5">
-          <span className="h-3 rounded-full border border-black/20 bg-white" />
+      {id === 'editorial-magazine-books' && (
+        <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#F7F3EB] p-1.5">
+          <span className="border-y-2 border-zinc-800 py-px text-center">
+            <span className="mx-auto block h-1 w-12 rounded-full bg-zinc-800" />
+          </span>
+          <span className="mx-auto h-1.5 w-16 rounded-full bg-zinc-800" />
+          <span className="grid w-full flex-1 grid-cols-3 gap-1 border-t border-zinc-400 pt-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="relative rounded-[2px] border border-zinc-400" style={{ backgroundColor: i === 0 ? acc : '#E4DCC8' }}>
+                {i === 0 && <span className="absolute start-0.5 top-0.5 h-1.5 w-4 rounded-full bg-white" />}
+              </span>
+            ))}
+          </span>
+        </span>
+      )}
+      {id === 'playful-pop-bento-kids' && (
+        <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#FFFBF2] p-1.5">
           <span className="flex gap-1">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="h-2 w-7 rounded-full" style={{ backgroundColor: i === 0 ? acc : '#D8DCE2' }} />
+              <span key={i} className="h-2.5 flex-1 rounded-full" style={{ backgroundColor: i === 1 ? acc : '#EFE3CE' }} />
             ))}
           </span>
-          <span className="h-5 rounded-md opacity-70" style={{ backgroundColor: acc }} />
-          <span className="grid flex-1 grid-cols-4 gap-1">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="rounded-[3px] border border-black/10 bg-white" />
+          <span className="grid w-full flex-1 grid-cols-3 gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="rounded-[8px] border border-black/10 bg-white p-0.5">
+                <span className="block h-full rounded-[6px] opacity-75" style={{ backgroundColor: i === 1 ? acc : '#F2D8B3' }} />
+              </span>
             ))}
           </span>
+        </span>
+      )}
+      {id === 'warm-pet-care-hub' && (
+        <span className="absolute inset-1.5 flex flex-col items-center gap-1 bg-[#FBF3E4] p-1.5">
+          <span className="h-1.5 w-14 rounded-full bg-[#33261A]" />
+          <span className="flex w-full flex-1 gap-1">
+            {[0, 1].map((i) => (
+              <span key={i} className="relative flex-1 overflow-hidden rounded-[8px]" style={{ backgroundColor: i === 0 ? acc : '#E8CFA3' }}>
+                <span className="absolute inset-x-2 bottom-1 h-1.5 rounded-full bg-white/90" />
+              </span>
+            ))}
+          </span>
+        </span>
+      )}
+      {id === 'kinetic-sport-performance' && (
+        <span className="absolute inset-0 flex flex-col bg-[#17191D]">
+          <span className="relative flex-1 overflow-hidden">
+            <span className="absolute inset-y-0 end-0 w-3/5 opacity-75" style={{ backgroundColor: acc, clipPath: 'polygon(24% 0, 100% 0, 100% 100%, 0 100%)' }} />
+            <span className="absolute bottom-2 start-2 flex -skew-x-6 flex-col gap-1">
+              <span className="h-2 w-14 rounded-[2px] bg-white" />
+              <span className="h-2 w-9 rounded-[2px] bg-white/70" />
+            </span>
+          </span>
+          <span className="flex border-t border-white/30">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-2.5 flex-1 border-e border-white/30 last:border-e-0" />
+            ))}
+          </span>
+        </span>
+      )}
+      {id === 'shop-the-look-outfit-set' && (
+        <span className="absolute inset-0 flex bg-[#F6F2EC]">
+          <span className="relative w-3/5" style={{ backgroundColor: `${acc}77` }}>
+            {['22%', '48%', '74%'].map((top, i) => (
+              <span key={i} className="absolute flex h-2.5 w-2.5 items-center justify-center rounded-full border border-white" style={{ top, insetInlineStart: i === 1 ? '58%' : '40%', backgroundColor: acc }} />
+            ))}
+          </span>
+          <span className="flex flex-1 flex-col justify-center gap-1 px-1.5">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="flex items-center gap-1 border-b border-zinc-300 pb-0.5">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: acc }} />
+                <span className="h-1 flex-1 rounded-full bg-zinc-700" />
+              </span>
+            ))}
+            <span className="mt-0.5 h-2.5 w-full bg-zinc-900" />
+          </span>
+        </span>
+      )}
+      {id === 'organic-archway-botanical' && (
+        <span className="absolute inset-0 flex items-center gap-2 bg-[#EEF2E6] px-2">
+          <span className="flex w-1/2 flex-col gap-1">
+            <span className="h-1.5 w-10 rounded-full bg-[#1E3325]" />
+            <span className="h-1 w-7 rounded-full bg-[#1E3325]/50" />
+            <span className="mt-0.5 h-2.5 w-9 rounded-full bg-[#1E3325]" />
+            <span className="flex gap-0.5">
+              {[0, 1].map((i) => (
+                <span key={i} className="h-1.5 w-5 rounded-full border border-[#1E3325]/50" />
+              ))}
+            </span>
+          </span>
+          <span className="h-12 w-9 rounded-t-full rounded-b-[4px] opacity-85" style={{ backgroundColor: acc }} />
+        </span>
+      )}
+      {id === 'luxury-50-50-fragrance' && (
+        <span className="absolute inset-0 flex bg-[#0E0D0B]">
+          <span className="flex w-1/2 flex-col justify-center gap-1 px-2">
+            <span className="h-1 w-6 rounded-full" style={{ backgroundColor: gold }} />
+            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
+            <span className="mt-0.5 h-2.5 w-9 border" style={{ borderColor: gold }} />
+          </span>
+          <span className="w-1/2 opacity-70" style={{ backgroundColor: acc }} />
         </span>
       )}
     </span>
@@ -2080,7 +2144,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
            bottom-nav only; floating axes got 16px and the pill covered
            titles, audit §7). */
         <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
-          {/* Generic hero = StorefrontFirstFold hero (6+2 architectures),
+          {/* Generic hero = StorefrontFirstFold hero (12 industry architectures),
               same component + variant resolution as TenantLiveStore and
               the covers, so preview == bought store == card. The real
               Studio header above stays external (sticky + wiring);
@@ -4695,9 +4759,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               // 844px iPhone frame scrolls inside it (never clipped by
               // the sticky stage), and the storefront column's
               // pb-[120px] lets footer + seal clear the bottom chrome.
-              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:overflow-visible lg:h-[864px]"
+              className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:overflow-visible lg:h-[min(780px,calc(100dvh-116px))]"
             >
-              <div dir="rtl" className="relative mx-auto shrink-0" style={{ width: PHONE_W, height: PHONE_H }}>
+              <div dir="rtl" data-studio-phone-native className="relative mx-auto shrink-0 transform-none" style={{ width: PHONE_W, height: PHONE_H, transform: 'none' }}>
                 <div
                   className="relative"
                   style={{ width: PHONE_W, height: PHONE_H }}
@@ -5285,7 +5349,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
               </p>
             )}
-            {/* Hero archetype selector: 6+2 first-fold architectures.
+            {/* Hero architecture selector: 12 industry architectures.
                 Writes config.heroArchetype (travels order -> approval ->
                 live store like layoutPreset); preview switches instantly.
                 Same referral lock + paradigm notice as the rest of الهيكل. */}

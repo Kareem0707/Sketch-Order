@@ -1130,11 +1130,11 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             )}
           </div>
         </div>
-        <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-6">
+        <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 overflow-visible border-t border-white/[0.07] pt-7">
           <p className="text-[12px]" style={{ color: MUTED }}>
             {t.rights}
           </p>
-          <SketchBadge themeMode="dark" storeSlug="inferno" />
+          <span className="ms-auto inline-flex shrink-0"><SketchBadge themeMode="dark" storeSlug="inferno" /></span>
         </div>
       </footer>
 

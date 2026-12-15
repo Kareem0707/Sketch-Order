@@ -1995,7 +1995,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {/* Generic hero = StorefrontFirstFold hero (6+2 architectures) —
+ {/* Generic hero = StorefrontFirstFold hero (12 industry architectures) —
      the same component the covers scale down, so card == bought
      store. Paradigm templates early-return above with their own
      viewport; the Teko bento feature hero below suppresses this one.

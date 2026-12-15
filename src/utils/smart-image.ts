@@ -106,7 +106,7 @@ const SLOT_SPECS: Record<ImageSlot, SlotSpec> = {
   // stage / modal / live store never use this slot.
   'cover-mini': {
     width: 600,
-    quality: 85,
+    quality: 90,
     srcSetWidths: [600],
     sizes: '200px',
     loading: 'lazy',

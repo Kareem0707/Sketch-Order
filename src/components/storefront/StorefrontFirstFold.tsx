@@ -10,7 +10,7 @@
 //     hero's section-order slot; the architecture below it is identical).
 //
 // Header rule: the real StorefrontHeader sits ABOVE the hero in flow,
-// except architecture A (fullbleed-cinema-studio) where it floats over
+// except cinema-dark-culinary where it floats over
 // the photo. Covers pass isCover: handlers are stripped, the whole fold
 // is pointer-events-none + aria-hidden, and no cart side effect can
 // fire from a card. The platform seal never renders here.
@@ -27,7 +27,7 @@ import {
 
 export interface StorefrontFirstFoldProps extends Omit<
   FullBleedHeroSystemProps,
-  'surface' | 'hideHeader' | 'layout'
+  'surface' | 'hideHeader' | 'layout' | 'viewportMode'
 > {
   layout: Exclude<HeroLayoutMode, 'responsive'> | 'responsive';
   /** Header preset from the template's header axis. */
@@ -71,7 +71,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
   } = props;
   const lang = heroProps.lang ?? 'ar';
   const isCover = !!heroProps.isCover;
-  const floating = heroProps.variant === 'fullbleed-cinema-studio';
+  const floating = heroProps.variant === 'cinema-dark-culinary';
   const surface =
     layout === 'desktop' ? 'desktop-cover' : layout === 'mobile' ? 'mobile-cover' : 'live';
 
@@ -134,6 +134,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
       <FullBleedHeroSystem
         {...heroProps}
         surface={surface}
+        viewportMode={layout}
         layout={layout}
         hideHeader
         onCta={isCover ? undefined : heroProps.onCta}
@@ -186,8 +187,12 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
     const el = shellRef.current;
     if (!el) return;
     const measure = () => {
-      const w = el.getBoundingClientRect().width;
-      if (w > 0) setContainerW((prev) => (Math.abs(prev - w) > 0.5 ? w : prev));
+      // Integer-snap the container width: a fractional stage width
+      // gives a fractional scale, and the scaled canvas rasterizes
+      // off-pixel (soft text/images on covers). Whole px in, scale
+      // rounded to 3 decimals below.
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setContainerW((prev) => (prev !== w ? w : prev));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -213,7 +218,7 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
     };
   }, []);
 
-  const scale = containerW > 0 ? containerW / nativeWidth : 0;
+  const scale = containerW > 0 ? Math.round((containerW / nativeWidth) * 1000) / 1000 : 0;
   return (
     <div
       ref={shellRef}

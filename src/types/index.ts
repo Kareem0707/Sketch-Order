@@ -633,7 +633,8 @@ export interface CustomStoreConfig {
   // studioData.ts). Absent -> the preset derived from the template id via
   // storeLayoutFor(templateId). Set by buildInitialStoreConfig.
   layoutPreset?: string;
-  // Full-bleed hero archetype (src/lib/heroArchetypes.ts, 8 ids) picked
+  // Industry hero architecture (src/config/industry-architectures.ts,
+  // 12 ids; legacy 8-archetype values normalize on read) picked
   // in the Studio «الهيكل» panel. Travels Studio -> order -> approval ->
   // live store inside store_config like layoutPreset (approval is a
   // wholesale overlay, mergeStoreConfigs preserves it). Absent (old

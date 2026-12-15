@@ -694,7 +694,7 @@ export function SketchSignatureFooter({
       </div>
       <div
         data-legal-row="b"
-        className={`ft-sealrow mt-3 flex w-full justify-center overflow-visible border-t ${BORDER} pt-6`}
+        className={`ft-sealrow mt-3 flex w-full justify-start overflow-visible border-t ${BORDER} pt-7`}
       >
         <SketchBadge storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} themeMode={resolvedTheme} />
       </div>

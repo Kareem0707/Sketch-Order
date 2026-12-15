@@ -83,6 +83,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
 
   return (
     <a
+      dir="rtl"
       ref={anchorRef}
       href={sealHref(storeSlug)}
       target="_blank"
