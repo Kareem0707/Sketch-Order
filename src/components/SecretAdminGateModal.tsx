@@ -352,18 +352,18 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       <div
         className={`w-full max-w-md m-auto p-6 sm:p-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
           isDarkMode
-            ? 'bg-[#18181B] border-amber-500/70 text-zinc-100 shadow-[6px_6px_0px_#FAF8F5]'
+            ? 'bg-[#18181B] border-[#F97316]/70 text-zinc-100 shadow-[6px_6px_0px_#FAF8F5]'
             : 'bg-white border-[#0F0F0F] text-slate-900 shadow-[6px_6px_0px_#0F0F0F]'
         }`}
       >
         {/* Top Header Badge */}
         <div className="flex items-center justify-between mb-5 pb-4 border-b border-dashed border-zinc-700/30">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border-2 border-amber-500 flex items-center justify-center text-amber-500 sketch-border-circle shadow-inner">
+            <div className="w-10 h-10 rounded-2xl bg-[#F97316]/15 border-2 border-[#F97316] flex items-center justify-center text-[#D9722B] sketch-border-circle shadow-inner">
               <Lock className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <span className="text-[10px] font-black tracking-widest uppercase bg-amber-500/20 text-amber-600 dark:text-amber-400 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+              <span className="text-[11px] font-black tracking-widest uppercase bg-[#F97316]/15 text-[#C2410C] dark:text-[#E88B4D] px-2.5 py-0.5 rounded-full border border-[#F97316]/30">
                 SECRET VAULT ACCESS
               </span>
               <h2 className="text-lg font-black mt-0.5">{t('gate.006')}</h2>
@@ -387,22 +387,22 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-black text-emerald-500">{t('gate.007')}</h3>
-            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}{' '}<span className="text-amber-400 font-mono">{successUser}</span>
+            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}{' '}<span className="text-[#E88B4D] ">{successUser}</span>
             </p>
             <p className="text-[11px] text-zinc-500">{t('gate.009')}</p>
           </div>
         ) : (
           <div className="space-y-5">
             {/* Owner email requirement banner */}
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-200 space-y-1.5">
+            <div className="p-3.5 rounded-2xl bg-[#F97316]/10 border border-[#F97316]/25 text-xs text-[#9A3412] dark:text-[#FDBA74] space-y-1.5">
               <div className="flex items-center gap-2 font-black">
-                <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[#D9722B] shrink-0" />
                 <span>{t('gate.010')}</span>
               </div>
-              <p className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 text-center" dir="ltr">
+              <p className="text-[11px] font-bold text-[#C2410C] dark:text-[#E88B4D] bg-[#F97316]/10 px-2 py-1 rounded-lg border border-[#F97316]/20 text-center" dir="ltr">
                 {AUTHORIZED_OWNER_EMAIL}
               </p>
-              <p className="text-[10px] opacity-80 leading-relaxed">{t('gate.011')}</p>
+              <p className="text-[11px] opacity-80 leading-relaxed">{t('gate.011')}</p>
             </div>
 
             {/* Error Message Box */}
@@ -464,7 +464,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                     type="checkbox"
                     checked={rememberDevice}
                     onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="w-4 h-4 accent-amber-500 rounded-md cursor-pointer"
+                    className="w-4 h-4 accent-[#F97316] rounded-md cursor-pointer"
                   />
                   <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
                 </label>
@@ -485,10 +485,10 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                     required
                     dir="ltr"
                     autoComplete="username"
-                    className={`w-full px-4 py-3 rounded-2xl border-2 text-sm font-mono transition-all focus:outline-hidden ${
+                    className={`w-full px-4 py-3 rounded-2xl border-2 text-sm transition-all focus:outline-hidden ${
                       isDarkMode
-                        ? 'bg-zinc-900 border-zinc-700 text-white focus:border-amber-500'
-                        : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-amber-500'
+                        ? 'bg-zinc-900 border-zinc-700 text-white focus:border-[#F97316]'
+                        : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-[#F97316]'
                     }`}
                   />
                 </div>
@@ -504,10 +504,10 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                       placeholder={t('gate.004')}
                       required
                       autoFocus
-                      className={`w-full px-4 py-3 pl-11 rounded-2xl border-2 text-sm font-mono tracking-wider transition-all focus:outline-hidden ${
+                      className={`w-full px-4 py-3 pl-11 rounded-2xl border-2 text-sm tracking-wider transition-all focus:outline-hidden ${
                         isDarkMode
-                          ? 'bg-zinc-900 border-zinc-700 text-white focus:border-amber-500'
-                          : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-amber-500'
+                          ? 'bg-zinc-900 border-zinc-700 text-white focus:border-[#F97316]'
+                          : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-[#F97316]'
                       }`}
                     />
                     <button
@@ -525,7 +525,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                     type="checkbox"
                     checked={rememberDevice}
                     onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="w-4 h-4 accent-amber-500 rounded-md cursor-pointer"
+                    className="w-4 h-4 accent-[#F97316] rounded-md cursor-pointer"
                   />
                   <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
                 </label>
@@ -534,7 +534,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                   <button
                     type="submit"
                     disabled={loginBusy}
-                    className="flex-1 py-3 px-4 bg-amber-500 hover:bg-amber-600 active:scale-98 text-slate-950 font-black rounded-2xl border-2 border-amber-600 shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                    className="flex-1 py-3 px-4 bg-[#D9722B] hover:bg-[#C2410C] active:scale-98 text-white font-black rounded-2xl border-2 border-[#9A3412] shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
                   >
                     <KeyRound className="w-4 h-4" />
                     <span>{t('gate.017')}</span>
@@ -550,14 +550,14 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopySecretLink}
-                  className="text-amber-500 hover:text-amber-600 flex items-center gap-1 font-mono text-[11px]"
+                  className="text-[#D9722B] hover:text-[#C2410C] flex items-center gap-1 text-[11px]"
                 >
                   {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedLink ? t('portal.063') : t('gate.005')}</span>
                 </button>
               </div>
               <div
-                className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 truncate select-all cursor-pointer"
+                className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-[11px] text-zinc-700 dark:text-zinc-300 truncate select-all cursor-pointer"
                 onClick={handleCopySecretLink}
                 dir="ltr"
               >

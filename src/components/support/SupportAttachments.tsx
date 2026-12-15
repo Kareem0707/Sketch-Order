@@ -84,7 +84,7 @@ export const SupportAttachments: React.FC<{
             <span className="block truncate text-xs font-black" dir="auto">
               {a.name}
             </span>
-            <span className="block text-[10px] font-bold opacity-90" dir="ltr">
+            <span className="block text-[11px] font-bold opacity-90" dir="ltr">
               {formatFileSize(a.size)}
             </span>
           </span>
@@ -105,7 +105,7 @@ export const SupportAttachments: React.FC<{
               تنزيل
             </a>
           ) : (
-            <span className="shrink-0 text-[10px] font-bold opacity-60">غير متاح</span>
+            <span className="shrink-0 text-[11px] font-bold opacity-60">غير متاح</span>
           )}
         </div>
       ))}

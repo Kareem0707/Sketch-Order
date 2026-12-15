@@ -435,7 +435,7 @@ export const SupportChatWidget: React.FC = () => {
             ) : null}
 
             {identity.fromGoogle && !conversation ? (
-              <div className="mx-auto w-fit max-w-full truncate rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3 py-1 text-[11px] font-black text-emerald-800 dark:text-emerald-200">
+              <div className="mx-auto w-fit max-w-full truncate rounded-full bg-neutral-50 dark:bg-emerald-500/15 border border-neutral-200 dark:border-emerald-500/30 px-3 py-1 text-[11px] font-black text-emerald-800 dark:text-emerald-200">
                 هتتكلم باسم {identity.name || identity.email} (حساب Google)
               </div>
             ) : null}
@@ -455,7 +455,7 @@ export const SupportChatWidget: React.FC = () => {
                       <div className="text-[13px] font-bold leading-relaxed text-[#141517] dark:text-[#E6F4EA] whitespace-pre-wrap break-words">
                         {m.body}
                       </div>
-                      <div className="mt-1 text-[10px] font-bold text-[#C2410C] dark:text-emerald-300">
+                      <div className="mt-1 text-[11px] font-bold text-[#C2410C] dark:text-emerald-300">
                         {timeLabel(m.createdAt)}
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export const SupportChatWidget: React.FC = () => {
                         </div>
                       ) : null}
                       <SupportAttachments attachments={m.attachments} tone="customer" />
-                      <div className="mt-1 text-[10px] font-bold text-white">
+                      <div className="mt-1 text-[11px] font-bold text-white">
                         {timeLabel(m.createdAt)}
                         {m.isReadByAdmin ? ' • اتشافت' : ''}
                       </div>
@@ -484,7 +484,7 @@ export const SupportChatWidget: React.FC = () => {
                 <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
                   <MascotAvatar size={32} />
                   <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3 py-2.5 shadow-sm">
-                    <div className="text-[10px] font-black text-[#C2410C] dark:text-[#FB923C] mb-0.5">
+                    <div className="text-[11px] font-black text-[#C2410C] dark:text-[#FB923C] mb-0.5">
                       فريق Sketch Order
                     </div>
                     {m.body ? (
@@ -493,7 +493,7 @@ export const SupportChatWidget: React.FC = () => {
                       </div>
                     ) : null}
                     <SupportAttachments attachments={m.attachments} tone="admin" />
-                    <div className="mt-1 text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]">
+                    <div className="mt-1 text-[11px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]">
                       {timeLabel(m.createdAt)}
                     </div>
                   </div>
@@ -518,7 +518,7 @@ export const SupportChatWidget: React.FC = () => {
           </div>
 
           {error ? (
-            <div className="shrink-0 mx-3 mb-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-[12px] font-black text-rose-800 dark:text-rose-200 leading-relaxed">
+            <div className="shrink-0 mx-3 mb-2 rounded-xl bg-neutral-50 dark:bg-rose-500/15 border border-neutral-200 dark:border-rose-500/30 px-3 py-2 text-[12px] font-black text-rose-800 dark:text-rose-200 leading-relaxed">
               {error}
             </div>
           ) : null}
@@ -571,7 +571,7 @@ export const SupportChatWidget: React.FC = () => {
               >
                 حفظ وبدء المحادثة
               </button>
-              <div className="text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF] leading-relaxed">
+              <div className="text-[11px] font-bold text-[#5A5E68] dark:text-[#9CA3AF] leading-relaxed">
                 بياناتك بتستخدم للرد عليك بس، والمرفقات بتتخزن بشكل خاص ومش بتتفتح غير من فريق الدعم.
               </div>
             </form>

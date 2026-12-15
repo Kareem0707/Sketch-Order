@@ -357,7 +357,7 @@ export const PricingModule: React.FC<PricingModuleProps> = ({ onToast }) => {
   return (
     <div className="space-y-4">
       {sourceNote ? (
-        <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 leading-relaxed">
+        <p className="text-xs font-bold text-amber-800 bg-neutral-50 border border-neutral-200 rounded-2xl px-4 py-3 leading-relaxed">
           {sourceNote}
         </p>
       ) : null}
@@ -724,7 +724,7 @@ export const PricingModule: React.FC<PricingModuleProps> = ({ onToast }) => {
               </button>
             </div>
             {promoError ? (
-              <p className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2">
                 {promoError}
               </p>
             ) : null}
@@ -736,7 +736,7 @@ export const PricingModule: React.FC<PricingModuleProps> = ({ onToast }) => {
                 value={promoForm.code}
                 onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value.toUpperCase() })}
                 placeholder="SKETCH10"
-                className={`${inputCls} font-mono`}
+                className={`${inputCls} `}
                 required
               />
             </div>

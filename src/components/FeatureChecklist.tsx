@@ -220,11 +220,11 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <div className="flex items-center justify-between border-b-2 border-[#0F0F0F] pb-3 mb-4">
  <div className="flex items-center gap-2">
  <div className="w-3 h-3 bg-[#0F0F0F] sketch-border-circle"></div>
- <span className="font-mono text-xs font-black tracking-wider">
+ <span className="text-xs font-black tracking-wider">
  BLUEPRINT SCHEMATIC #EG-2026
  </span>
  </div>
- <span className="text-[11px] font-mono font-bold bg-[#0F0F0F] text-white px-2 py-0.5 sketch-border-pill">
+ <span className="text-[11px] font-bold bg-[#0F0F0F] text-white px-2 py-0.5 sketch-border-pill">
  LIVE COMPILER
  </span>
  </div>
@@ -234,10 +234,10 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  
  <div className="space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2 border border-[#0F0F0F] p-2 bg-white sketch-border-pill">
- <span className="text-[11px] font-mono font-bold break-all min-w-0">
+ <span className="text-[11px] font-bold break-all min-w-0">
  {' sketchorder.vercel.app/#/store/your-brand'}
  </span>
- <span className="text-[10px] font-bold shrink-0">
+ <span className="text-[11px] font-bold shrink-0">
  {selectedIds.includes('f-brand-sound') ? t('checklist.006') : t('checklist.007')}
  </span>
  </div>
@@ -265,24 +265,24 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  {selectedIds.includes('f-brand-stickman') && (
  <div className="border-2 border-[#0F0F0F] p-2 bg-white sketch-border-3 text-xs font-bold flex items-center justify-between">
  <span>{t('checklist.016')}</span>
- <span className="font-mono text-[10px] bg-[#0F0F0F] text-white px-1.5 py-0.5 sketch-border-pill">{t('checklist.017')}</span>
+ <span className="text-[11px] bg-[#0F0F0F] text-white px-1.5 py-0.5 sketch-border-pill">{t('checklist.017')}</span>
  </div>
  )}
 
  <div className="flex flex-wrap gap-1.5 pt-1">
  {selectedIds.includes('f-pay-online') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.018')}</span>
+ <span className="text-[11px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-bold">{t('checklist.018')}</span>
  )}
  {selectedIds.includes('f-ship-sync') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.019')}</span>
+ <span className="text-[11px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-bold">{t('checklist.019')}</span>
  )}
  {selectedIds.includes('f-ord-invoice') && (
- <span className="text-[10px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-mono font-bold">{t('checklist.020')}</span>
+ <span className="text-[11px] border border-[#0F0F0F] bg-white px-2 py-0.5 sketch-border-pill font-bold">{t('checklist.020')}</span>
  )}
  </div>
  </div>
 
- <div className="border-t border-dashed border-[#0F0F0F] pt-2 mt-3 flex justify-between items-center text-[11px] font-mono font-bold text-[#0F0F0F]/80">
+ <div className="border-t border-dashed border-[#0F0F0F] pt-2 mt-3 flex justify-between items-center text-[11px] font-bold text-[#0F0F0F]/80">
  <span>{t('checklist.030', { count: selectedIds.length })}</span>
  <span>{t('checklist.021')}<Check className="w-3.5 h-3.5 inline text-emerald-600" /></span>
  </div>
@@ -293,7 +293,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <div className="flex justify-between items-baseline">
  <span className="text-sm font-bold">{t('checklist.022')}</span>
  <div className="text-right">
- <span className="text-xs text-[#0F0F0F]/60 line-through font-mono ml-2">
+ <span className="text-xs text-[#0F0F0F]/60 line-through ml-2">
  {t('common.currency', { amount: rawTotal })}
  </span>
  <span className="text-3xl font-black font-heading tracking-tight">
@@ -307,7 +307,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <span className="font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('checklist.024')}</span>
  </div>
 
- <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">{t('checklist.025')}{' '}<span className="font-mono font-black text-sm">{t('common.currency', { amount: discount })}</span>
+ <div className="p-2 border-2 border-dashed border-[#0F0F0F] bg-neutral-50 sketch-border-tag text-xs font-bold text-center -rotate-1">{t('checklist.025')}{' '}<span className="font-black text-sm">{t('common.currency', { amount: discount })}</span>
  </div>
 
  <button
@@ -387,7 +387,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <span>{item.sketchIcon}</span>
  <span>{item.title}</span>
  </h3>
- <span className="text-sm font-mono font-black shrink-0">
+ <span className="text-sm font-black shrink-0">
  +{t('common.currency', { amount: item.basePrice })}
  </span>
  </div>
@@ -396,7 +396,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  {item.description}
  </p>
 
- <div className="flex items-center gap-3 pt-1 text-[11px] font-mono font-bold text-[#0F0F0F]/60">
+ <div className="flex items-center gap-3 pt-1 text-[11px] font-bold text-[#0F0F0F]/60">
  <span className="text-[#D9722B] dark:text-[#E88B4D]">{t('checklist.029')}</span>
  <span>•</span>
  <span>{t('checklist.031', { module: item.blueprintModule })}</span>

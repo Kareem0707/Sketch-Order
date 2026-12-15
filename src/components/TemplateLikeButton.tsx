@@ -69,11 +69,11 @@ export const TemplateLikeButton: React.FC<TemplateLikeButtonProps> = ({
         toggle();
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-black whitespace-nowrap tabular-nums transition-transform hover:scale-105 active:scale-95 ${surface} ${className}`}
+      className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold whitespace-nowrap tabular-nums transition-transform hover:scale-105 active:scale-95 ${surface} ${className}`}
     >
       <Heart
         key={isFavorite ? 'liked' : 'unliked'}
-        className={`h-4 w-4 shrink-0 ${
+        className={`h-3.5 w-3.5 shrink-0 ${
           isFavorite
             ? 'mk-heart-pop fill-[#D9722B] text-[#D9722B]'
             : variant === 'bar' && isDarkMode

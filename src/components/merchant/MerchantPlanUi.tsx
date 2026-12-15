@@ -72,7 +72,7 @@ export const PlanPreviewSwitcher: React.FC<{
     role="group"
     aria-label="معاينة الباقة"
   >
-    <span className="px-2 text-[10px] font-black opacity-60">معاينة الباقة:</span>
+    <span className="px-2 text-[11px] font-black opacity-60">معاينة الباقة:</span>
     {PLANS.map((plan) => (
       <button
         key={plan}
@@ -148,7 +148,7 @@ export const QuotaMeter: React.FC<{
   <div data-quota-meter={labelAr} className="space-y-1.5">
     <div className="flex items-center justify-between text-xs font-black">
       <span>{labelAr}</span>
-      <span className="font-mono">
+      <span className="">
         {quota.used} / {quota.unlimited ? '∞' : quota.max}
       </span>
     </div>

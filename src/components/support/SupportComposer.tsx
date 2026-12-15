@@ -120,7 +120,7 @@ export const SupportComposer: React.FC<{
                 <span className="block max-w-[130px] truncate text-[11px] font-black text-[#141517] dark:text-[#F4F5F7]">
                   {item.file.name}
                 </span>
-                <span className="block text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]" dir="ltr">
+                <span className="block text-[11px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]" dir="ltr">
                   {item.progress != null && item.progress < 100
                     ? `${item.progress}%`
                     : formatFileSize(item.file.size)}
@@ -139,7 +139,7 @@ export const SupportComposer: React.FC<{
                 aria-label={`حذف المرفق ${item.file.name}`}
                 disabled={busy}
                 onClick={() => onFilesChange(files.filter((_, i) => i !== idx))}
-                className="shrink-0 w-6 h-6 rounded-full bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/15 text-[#5A5E68] dark:text-[#9CA3AF] hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-300 dark:hover:border-rose-400/50 flex items-center justify-center disabled:opacity-40"
+                className="shrink-0 w-6 h-6 rounded-full bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/15 text-[#5A5E68] dark:text-[#9CA3AF] hover:text-rose-600 dark:hover:text-rose-300 hover:border-neutral-300 dark:hover:border-rose-400/50 flex items-center justify-center disabled:opacity-40"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={2} />
               </button>

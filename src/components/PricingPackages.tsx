@@ -5,6 +5,7 @@ import { playClick } from '../utils/soundEffects';
 import { formatNum } from '../utils/format-numbers';
 import { useLanguage, type TFunction } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { SketchBadge } from './ui/SketchBadge';
 import {
   LEGACY_TO_PRICING_ID,
   mergePlanViewModel,
@@ -131,16 +132,16 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  and can never leak into a strip across the card. */}
  {plan.badge && (
  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
- <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#C2410C] text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
+ <SketchBadge variant={isPro ? 'ink' : 'accent'} className="pro-badge-sheen relative overflow-hidden px-4 shadow-md">
  {plan.badge}
- </span>
+ </SketchBadge>
  </div>
  )}
 
  <div>
  {/* Plan Title & En label */}
  <div className="border-b-2 border-[#0F0F0F] dark:border-white/15 pb-4 mb-4">
- <div className="text-xs font-mono font-bold text-[#0F0F0F]/60 dark:text-[#9CA3AF]">
+ <div className="text-xs font-bold text-[#0F0F0F]/60 dark:text-[#9CA3AF]">
  {plan.nameEn}
  </div>
  <h3 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white mt-0.5">
@@ -151,13 +152,13 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
  {typeof plan.price === 'number' ? (
  <>
- <span className={`text-4xl font-black font-mono tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#C2410C] dark:text-[#FB923C]'}`}>
+ <span className={`text-4xl font-black tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#C2410C] dark:text-[#FB923C]'}`}>
  {formatNum(plan.price)}
  </span>
  <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-[#E5E7EB]">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-[#9CA3AF]">{t('pricing.009')}</span>
  </span>
  {plan.showDiscountBadge && plan.compareAtPrice ? (
- <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/60 dark:text-[#9CA3AF] line-through decoration-2">
+ <span className="text-base font-black tabular-nums text-[#0F0F0F]/60 dark:text-[#9CA3AF] line-through decoration-2">
  {formatNum(plan.compareAtPrice)}
  </span>
  ) : null}
@@ -171,13 +172,13 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  </div>
  {plan.showDiscountBadge && plan.discountPct ? (
  <div className="mt-2 flex flex-wrap items-center gap-1.5">
- <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-white/20">
+ <SketchBadge variant="accent" size="compact">
  {t('pricing.savePct', { pct: formatNum(plan.discountPct) })}
- </span>
+ </SketchBadge>
  {plan.saveAmountEgp ? (
- <span className="px-2.5 py-1 rounded-full tabular-nums bg-orange-50 dark:bg-[#1C2029] text-[#C2410C] dark:text-[#FB923C] text-[11px] font-black border border-orange-200 dark:border-[#F97316]/40">
+ <SketchBadge variant="subtle" size="compact">
  {t('pricing.saveAmount', { amount: formatNum(plan.saveAmountEgp) })}
- </span>
+ </SketchBadge>
  ) : null}
  </div>
  ) : null}
@@ -214,7 +215,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <ul className="space-y-2.5 my-4 text-xs font-bold text-[#0F0F0F]/90 dark:text-[#E5E7EB]">
  {plan.features.map((feat, i) => (
  <li key={i} className="flex items-start gap-2">
- <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#F97316] bg-[#0F0F0F] dark:bg-[#F97316] text-white dark:text-[#141517] flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
+ <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#F97316] bg-[#0F0F0F] dark:bg-[#F97316] text-white dark:text-[#141517] flex items-center justify-center shrink-0 mt-0.5 text-[11px] font-black">
  <Check className="w-2.5 h-2.5" />
  </span>
  <span className="leading-snug">{feat}</span>

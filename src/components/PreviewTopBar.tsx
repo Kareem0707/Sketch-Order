@@ -222,13 +222,13 @@ export const DesktopPreviewFrame: React.FC<{
             className="flex shrink-0 items-center gap-2 border-b border-black/10 bg-black/[0.03] px-3 py-2"
             dir="ltr"
           >
-            <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#141517]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#F97316]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#9CA3AF]" />
             <span className="mx-auto truncate rounded-full bg-black/5 px-3 py-1 text-[11px] font-bold text-slate-500">
               {browserLabel}
             </span>
-            <span className="font-mono text-[11px] font-bold text-slate-400">1280px</span>
+            <span className="text-[11px] font-bold text-slate-400">1280px</span>
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto" data-desktop-preview-scroll="">
@@ -287,13 +287,13 @@ export const DesktopPreviewFrame: React.FC<{
                 className="flex shrink-0 items-center gap-2 border-b border-black/10 bg-[#F4F1EA] px-4 py-2.5"
                 dir="ltr"
               >
-                <span className="h-3 w-3 rounded-full bg-red-400" />
-                <span className="h-3 w-3 rounded-full bg-amber-400" />
-                <span className="h-3 w-3 rounded-full bg-emerald-400" />
+                <span className="h-3 w-3 rounded-full bg-[#141517]" />
+                <span className="h-3 w-3 rounded-full bg-[#F97316]" />
+                <span className="h-3 w-3 rounded-full bg-[#9CA3AF]" />
                 <span className="mx-auto truncate rounded-full bg-black/5 px-4 py-1 text-[13px] font-bold text-slate-500">
                   {browserLabel ?? 'Sketch Order'}
                 </span>
-                <span className="font-mono text-[13px] font-bold text-slate-400">1280px</span>
+                <span className="text-[13px] font-bold text-slate-400">1280px</span>
               </div>
               <div className="@container min-h-0 flex-1 overflow-y-auto" data-desktop-preview-scroll="">
                 {children}

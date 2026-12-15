@@ -1169,7 +1169,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        particleCount: 90,
        spread: 75,
        origin: { y: 0.6 },
-       colors: ['#3F3F46', '#10B981', '#FFBD24', '#0F172A'],
+       colors: ['#D9722B', '#0F0F0F', '#FFFFFF', '#E88B4D'],
        shapes: ['square', 'circle'],
      });
      setGeneratedOrderId(savedOrderId);
@@ -1216,8 +1216,8 @@ ${t('order.155')}`;
  };
 
  return (
- <div ref={overlayRef} data-sketch-overlay="checkout" className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
- <div className="relative max-w-xl w-full m-auto bg-white dark:bg-[#111111] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl paper-pattern">
+ <div ref={overlayRef} data-sketch-overlay="checkout" className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
+ <div className="relative max-w-xl w-full m-auto bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl">
  
  {/* Close Button */}
  <button
@@ -1227,7 +1227,7 @@ ${t('order.155')}`;
  onClose();
  }}
  disabled={isSubmitting}
- className="absolute top-4 left-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
+ className="absolute top-4 left-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
  aria-label={t('order.046')}
  >
  <X className="w-5 h-5" />
@@ -1243,17 +1243,17 @@ ${t('order.155')}`;
  <h2 className="text-2xl sm:text-3xl font-black font-heading text-[#0F0F0F] dark:text-white">{t('order.064')}</h2>
 
  {/* 3 Guarantees */}
- <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+ <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs font-bold text-[#0F0F0F]/60 dark:text-white/70">
  <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <CheckCircle2 className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.065')}</span>
  </span>
- <span className="text-slate-400 dark:text-slate-600">•</span>
+ <span className="text-[#0F0F0F]/60 dark:text-white/60">•</span>
  <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.066')}</span>
  </span>
- <span className="text-slate-400 dark:text-slate-600">•</span>
+ <span className="text-[#0F0F0F]/60 dark:text-white/60">•</span>
  <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <Zap className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.067')}</span>
@@ -1261,7 +1261,7 @@ ${t('order.155')}`;
  </div>
 
  {selectedTemplate && formData.customStoreConfig?.templateId === selectedTemplate.id && (
- <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B]/60 sketch-border-tag bg-zinc-100 dark:bg-zinc-800/60 text-xs font-bold text-zinc-900 dark:text-zinc-300 flex items-center justify-center gap-1.5">
+ <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B]/60 sketch-border-tag bg-black/[0.04] dark:bg-white/[0.06] text-xs font-bold text-[#0F0F0F]/65 dark:text-white/70 flex items-center justify-center gap-1.5">
  <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>
    قالبك المخصص من الاستوديو:{' '}
@@ -1277,11 +1277,11 @@ ${t('order.155')}`;
  {/* MULTI-STEP WIZARD PROGRESS BAR (3 STEPS) */}
  {/* ======================================================== */}
  {!isSubmitted && (
- <div className="mb-5 pb-3 border-b border-dashed border-slate-300 dark:border-[#262626]">
+ <div className="mb-5 pb-3 border-b border-dashed border-black/20 dark:border-[#262626]">
  <div className="flex items-center justify-between relative px-2 sm:px-6">
  
  {/* Connector line */}
- <div className="absolute top-1/2 left-6 right-6 -translate-y-1/2 h-1 bg-slate-200 dark:bg-[#262626] -z-0">
+ <div className="absolute top-1/2 left-6 right-6 -translate-y-1/2 h-1 bg-black/10 dark:bg-[#262626] -z-0">
  <div
  className="h-full bg-[#D9722B] transition-all duration-300"
  style={{ width: currentStep === 1 ? '0%' : currentStep === 2 ? '50%' : '100%' }}
@@ -1302,15 +1302,15 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 1
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-white/40 scale-110 shadow-md'
  : currentStep > 1
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
- : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-white/40'
+ : 'bg-white dark:bg-[#262626] text-[#0F0F0F]/60 border-black/20 dark:border-[#333333]'
  }`}
  >
  {currentStep > 1 ? <Check className="w-4 h-4" /> : '1'}
  </div>
- <span className={`text-[11px] font-black ${currentStep === 1 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.068')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 1 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-[#0F0F0F]/60 dark:text-white/60'}`}>{t('order.068')}</span>
  </button>
 
  {/* Step 2 Pill */}
@@ -1329,15 +1329,15 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 2
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-white/40 scale-110 shadow-md'
  : currentStep > 2
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
- : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-white/40'
+ : 'bg-white dark:bg-[#262626] text-[#0F0F0F]/60 border-black/20 dark:border-[#333333]'
  }`}
  >
  {currentStep > 2 ? <Check className="w-4 h-4" /> : '2'}
  </div>
- <span className={`text-[11px] font-black ${currentStep === 2 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.069')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 2 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-[#0F0F0F]/60 dark:text-white/60'}`}>{t('order.069')}</span>
  </button>
 
  {/* Step 3 Pill */}
@@ -1362,13 +1362,13 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 3
- ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
- : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-white/40 scale-110 shadow-md'
+ : 'bg-white dark:bg-[#262626] text-[#0F0F0F]/60 border-black/20 dark:border-[#333333]'
  }`}
  >
  3
  </div>
- <span className={`text-[11px] font-black ${currentStep === 3 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.070')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 3 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-[#0F0F0F]/60 dark:text-white/60'}`}>{t('order.070')}</span>
  </button>
 
  </div>
@@ -1432,15 +1432,15 @@ ${t('order.155')}`;
  }}
  className={`p-3 text-right border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${
  isSelected
- ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-slate-950 sketch-shadow-sm -translate-y-0.5 ring-2 ring-[#D9722B]/50'
- : 'bg-white dark:bg-[#262626] hover:bg-neutral-50 dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-slate-200'
+ ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] sketch-shadow-sm -translate-y-0.5 ring-2 ring-[#D9722B]/50'
+ : 'bg-white dark:bg-[#262626] hover:bg-white dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white/70'
  }`}
  >
  <div className="text-xs font-black">{plan.name}</div>
  <div className="text-base font-black mt-1 font-heading">
  {plan.priceDisplay}
  </div>
- <div className={`text-[10px] mt-1.5 line-clamp-2 leading-tight ${isSelected ? 'text-slate-300 dark:text-slate-950 font-bold' : 'text-[#0F0F0F]/65 dark:text-slate-400'}`}>
+ <div className={`text-[10px] mt-1.5 line-clamp-2 leading-tight ${isSelected ? 'text-white/70 dark:text-[#0F0F0F] font-bold' : 'text-[#0F0F0F]/65 dark:text-white/60'}`}>
  {plan.badge}
  </div>
  </button>
@@ -1452,9 +1452,9 @@ ${t('order.155')}`;
  {/* Store Name & Subdomain */}
  <div className="space-y-3 pt-1">
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.072')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.072')}</label>
  <div className="relative">
- <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+ <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
  type="text"
  maxLength={120}
@@ -1474,7 +1474,7 @@ ${t('order.155')}`;
  }}
  className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold border-2 ${
  stepErrors.storeName ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 focus:outline-hidden`}
+ } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden`}
  />
  </div>
  {stepErrors.storeName && (
@@ -1486,13 +1486,13 @@ ${t('order.155')}`;
 
  <div>
  <div className="flex items-center justify-between mb-1">
- <label className="text-xs font-black text-[#0F0F0F] dark:text-slate-200">{t('order.073')}</label>
+ <label className="text-xs font-black text-[#0F0F0F] dark:text-white/70">{t('order.073')}</label>
  <span className="text-[10px] text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
  <Sparkles className="w-3 h-3" />{t('order.074')}</span>
  </div>
 
  <div className="flex items-center min-w-0" dir="ltr">
- <span className="p-2.5 bg-neutral-100 dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
+ <span className="p-2.5 bg-black/[0.04] dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] text-[11px] tabular-nums font-bold text-[#0F0F0F]/60 dark:text-white/70 whitespace-nowrap shrink-0">
  sketchorder.vercel.app/#/store/
  </span>
  <input
@@ -1514,7 +1514,7 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className={`min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 text-left focus:outline-hidden`}
+ className={`min-w-0 flex-1 p-2.5 text-xs font-bold tabular-nums border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 text-left focus:outline-hidden`}
  />
  </div>
 
@@ -1537,7 +1537,7 @@ ${t('order.155')}`;
  توليد تلقائي من الاسم
  </button>
  ) : cleanSubdomain ? (
- <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+ <p className="mt-1.5 text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
  يُولّد تلقائياً من اسم البراند — عدّله يدوياً لو حابب لينك مختلف.
  {cleanSubdomain.length < 3 && (
  <span className="block text-red-500">اللينك قصير — لازم 3 حروف على الأقل، زوّد عليه يدوياً.</span>
@@ -1548,7 +1548,7 @@ ${t('order.155')}`;
      checking / taken / no live store uses it / could not verify.
      It never claims "available" without the lookup behind it. */}
  {cleanSubdomain ? (
- <div className={`mt-2 p-2 border rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold ${slugCheck.slug === cleanSubdomain && slugCheck.status === 'taken' ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-700 dark:text-red-300' : 'bg-zinc-100 dark:bg-zinc-800/60 border-zinc-300 dark:border-[#D9722B] text-zinc-900 dark:text-zinc-300'}`}>
+ <div className={`mt-2 p-2 border rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold ${slugCheck.slug === cleanSubdomain && slugCheck.status === 'taken' ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-700 dark:text-red-300' : 'bg-black/[0.04] dark:bg-white/[0.06] border-black/15 dark:border-[#D9722B] text-[#0F0F0F]/65 dark:text-white/70'}`}>
  <div className="flex items-center gap-1.5 min-w-0 shrink-0">
  {slugCheck.slug === cleanSubdomain && slugCheck.status === 'checking' ? (
  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -1569,12 +1569,12 @@ ${t('order.155')}`;
          : lang === 'ar' ? 'هنأكد حجز اللينك عند إرسال الطلب' : 'We will confirm this link when you submit'}
  </span>
  </div>
- <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
+ <span className="tabular-nums text-[11px] text-[#C2410C] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
  sketchorder.vercel.app/#/store/{cleanSubdomain}
  </span>
  </div>
  ) : (
- <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+ <p className="mt-1.5 text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
    هيتولّد تلقائياً من اسم البراند، أو اكتبه بنفسك — حروف إنجليزية وشرطات فقط.
  </p>
  )}
@@ -1605,19 +1605,19 @@ ${t('order.155')}`;
  <div className="space-y-4 animate-in fade-in duration-200">
  
  {/* Google Sign-In Identity Card */}
- <div className="p-3.5 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C]/80 sketch-border-1 sketch-shadow-sm space-y-2.5">
+ <div className="p-3.5 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C]/80 sketch-border-1 sketch-shadow-sm space-y-2.5">
    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
      <div className="flex min-w-0 items-center gap-2">
        <GoogleGIcon />
        <span className="min-w-0 font-heading font-black text-xs sm:text-sm leading-snug text-[#0F0F0F] dark:text-white">{t('order.077')}</span>
      </div>
      {formData.isGoogleVerified ? (
-       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#C2410C] dark:text-[#E88B4D] bg-[#D9722B]/[0.07] px-2 py-0.5 rounded-full border border-[#D9722B]/40 flex items-center gap-1">
+       <span className="shrink-0 whitespace-nowrap text-[10px] tabular-nums font-bold text-[#C2410C] dark:text-[#E88B4D] bg-[#D9722B]/[0.07] px-2 py-0.5 rounded-full border border-[#D9722B]/40 flex items-center gap-1">
          <CheckCircle2 className="w-3 h-3 shrink-0" />
          <span>{t('order.078')}</span>
        </span>
      ) : (
-       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 rounded-full border border-black/15 dark:border-white/20">{t('order.079')}</span>
+       <span className="shrink-0 whitespace-nowrap text-[10px] tabular-nums font-bold text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 rounded-full border border-black/15 dark:border-white/20">{t('order.079')}</span>
      )}
    </div>
 
@@ -1637,11 +1637,11 @@ ${t('order.155')}`;
            </div>
          )}
          <div className="min-w-0 flex-1">
-           <div className="text-xs font-black text-zinc-900 dark:text-white leading-tight flex flex-wrap items-center gap-x-1.5 gap-y-1">
+           <div className="text-xs font-black text-[#0F0F0F]/65 dark:text-white leading-tight flex flex-wrap items-center gap-x-1.5 gap-y-1">
              <span className="min-w-0 break-words">{formData.fullName}</span>
              <span className="shrink-0 whitespace-nowrap text-[9px] bg-[#D9722B]/[0.07] text-[#C2410C] dark:text-[#E88B4D] px-1.5 py-0.5 rounded-full font-bold inline-flex items-center gap-0.5">{t('order.080')}<Check className="w-3 h-3" /></span>
            </div>
-           <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 break-all" dir="ltr">{formData.customerEmail}</div>
+           <div className="text-[10px] tabular-nums text-[#0F0F0F]/65 dark:text-white/70 break-all" dir="ltr">{formData.customerEmail}</div>
          </div>
        </div>
        <button
@@ -1663,12 +1663,12 @@ ${t('order.155')}`;
            playClick();
            setIsGoogleModalOpen(true);
          }}
-         className="w-full py-2.5 px-3.5 rounded-xl border-2 border-zinc-300 dark:border-[#333333] bg-white dark:bg-[#262626] hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-transform active:scale-98"
+         className="w-full py-2.5 px-3.5 rounded-xl border-2 border-black/15 dark:border-[#333333] bg-white dark:bg-[#262626] hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-transform active:scale-98"
        >
          <GoogleGIcon />
          <span className="min-w-0 leading-snug">{t('order.082')}</span>
        </button>
-       <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold text-center">{t('order.083')}</p>
+       <p className="text-[10px] text-[#0F0F0F]/65 dark:text-white/70 font-bold text-center">{t('order.083')}</p>
      </div>
    )}
    {switchGoogleError && (
@@ -1678,9 +1678,9 @@ ${t('order.155')}`;
 
  {/* Verified Email Field */}
  <div>
-   <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.084')}</label>
+   <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.084')}</label>
    <div className="relative">
-     <Mail className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+     <Mail className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
      <input
        type="email"
        required
@@ -1693,7 +1693,7 @@ ${t('order.155')}`;
            setStepErrors((prev) => ({ ...prev, customerEmail: '' }));
          }
        }}
-       className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold font-mono border-2 ${
+       className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
          stepErrors.customerEmail ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
        } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-right focus:outline-hidden`}
      />
@@ -1707,7 +1707,7 @@ ${t('order.155')}`;
  
  {/* Full Name */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.085')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.085')}</label>
  <input
  type="text"
  required
@@ -1732,9 +1732,9 @@ ${t('order.155')}`;
 
  {/* WhatsApp Phone with Live Validation */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.086')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.086')}</label>
  <div className="relative">
- <Phone className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+ <Phone className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
  type="tel"
  inputMode="tel"
@@ -1755,9 +1755,9 @@ ${t('order.155')}`;
    setFormData((prev) => ({ ...prev, whatsapp: normalized }));
  }
  }}
- className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold font-mono border-2 ${
+ className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
  stepErrors.whatsapp ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 text-right focus:outline-hidden`}
+ } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 text-right focus:outline-hidden`}
  />
  </div>
  {stepErrors.whatsapp ? (
@@ -1768,7 +1768,7 @@ ${t('order.155')}`;
  <p className="text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold mt-1 flex items-center gap-1">
  <CheckCircle2 className="w-3.5 h-3.5" />{t('order.087')}</p>
  ) : (
- <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mt-1">
+ <p className="text-[11px] text-[#0F0F0F]/60 dark:text-white/60 font-bold mt-1">
  {PHONE_HELPER_AR}
  </p>
  )}
@@ -1777,7 +1777,7 @@ ${t('order.155')}`;
  {/* Niche & Governorate */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.088')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.088')}</label>
  <SketchSelect
  value={formData.storeType}
  onChange={(v) => setFormData({ ...formData, storeType: v })}
@@ -1807,7 +1807,7 @@ ${t('order.155')}`;
  </div>
 
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.089')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.089')}</label>
  <SketchSelect
  value={formData.governorate}
  onChange={(v) => setFormData({ ...formData, governorate: v })}
@@ -1850,15 +1850,16 @@ ${t('order.155')}`;
  {/* ---------------------------------------------------- */}
  {currentStep === 3 && (
  <div className="space-y-4 animate-in fade-in duration-200">
-       {/* Module 7 — checkout 3-token system: ink (#0F0F0F / white),
-          neutral surface (white / #1C1C1C + hairline borders) and
-          ONE accent (orange #D9722B). No amber/green/red/purple
-          boxes anywhere in the steps; red stays for errors only. */}
+       {/* Checkout 3-token system: solid canvas (#FAF9F6 / #111111,
+          no dot-grid), neutral surface (white / #1C1C1C + hairline
+          borders), ink (#0F0F0F / white) and ONE orange accent
+          (#D9722B). No decorative colour boxes in any step;
+          red stays for errors only. Cairo throughout. */}
       {/* Selected package — clean summary card, price in orange */}
       <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] sketch-border-1 sketch-shadow-sm space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span className="text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 rounded-full border border-black/15 dark:border-white/20">{t('order.092')}</span>
-          <span className="text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60 font-mono">{t('order.093')}</span>
+          <span className="text-[11px] font-black text-[#0F0F0F]/60 dark:text-white/60">{lang === 'ar' ? 'الباقة المختارة' : 'Selected package'}</span>
+          <span className="text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60 tabular-nums">{t('order.093')}</span>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-b border-black/10 dark:border-white/10 pb-2.5">
@@ -1866,28 +1867,28 @@ ${t('order.155')}`;
             <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white leading-tight break-words">
               {currentPlan.name}
             </h3>
-            <p className="text-[11px] text-zinc-600 dark:text-zinc-300 font-bold mt-0.5">
+            <p className="text-[11px] text-[#0F0F0F]/65 dark:text-white/70 font-bold mt-0.5">
               {currentPlan.badge}
             </p>
           </div>
 
           <div className="text-right sm:text-left shrink-0">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#C2410C] dark:text-[#E88B4D]">
+            <span className="text-xl sm:text-2xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
               {totalPriceDisplay}
             </span>
             {promoTotals ? (
-              <span className="text-xs font-black font-mono text-zinc-500 dark:text-zinc-400 line-through block">
+              <span className="text-xs font-black tabular-nums text-[#0F0F0F]/65 dark:text-white/70 line-through block">
                 {formatCurrencyEGP(promoTotals.originalEgp)}
               </span>
             ) : null}
-            <span className="text-[10px] block font-bold text-zinc-500 dark:text-zinc-400">{t('order.094')}</span>
+            <span className="text-[10px] block font-bold text-[#0F0F0F]/65 dark:text-white/70">{t('order.094')}</span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-[#0F0F0F]/65 dark:text-white/70">
           <span className="font-bold min-w-0">{t('order.095')}{' '}<strong className="break-words">{formData.storeName || t('order.056')}</strong>
           </span>
-          <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
+          <span className="tabular-nums text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
             https://sketchorder.vercel.app/#/store/{cleanSubdomain}
           </span>
         </div>
@@ -1923,7 +1924,7 @@ ${t('order.155')}`;
  onClick={() => handleSelectPaymentMethod(id)}
  className={`w-full p-3.5 border-2 sketch-border-2 text-[#0F0F0F] dark:text-white flex items-center gap-3 text-start cursor-pointer transition-colors ${
  isSelected
- ? 'border-[#D9722B] bg-[#D9722B]/[0.07]'
+ ? 'border-[#D9722B] bg-[#D9722B]/[0.07] ring-2 ring-[#D9722B]/40'
  : 'border-[#0F0F0F]/25 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] hover:border-[#0F0F0F]/60 dark:hover:border-white/40'
  }`}
  >
@@ -1935,7 +1936,7 @@ ${t('order.155')}`;
  >
  {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-[#D9722B]" />}
  </span>
- <Logo className="w-7 h-7 shrink-0" />
+ <Logo className="w-7 h-7 shrink-0 grayscale" />
  <span className="min-w-0 flex-1">
  <span className="block text-sm font-black leading-snug">{title}</span>
  <span className="block text-[11px] font-bold leading-snug text-[#0F0F0F]/60 dark:text-white/60">{subtitle}</span>
@@ -1949,14 +1950,14 @@ ${t('order.155')}`;
  {/* Transfer box — ONLY the selected method's number, monochrome.
      Copy + (InstaPay) open-app link; no brand-coloured boxes. */}
  <div className="p-3.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] space-y-3">
- <span className="text-xs font-black text-[#0F0F0F] dark:text-zinc-200 block">{t('order.099')}</span>
+ <span className="text-xs font-black text-[#0F0F0F] dark:text-white/70 block">{t('order.099')}</span>
 
  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
  <div className="min-w-0">
- <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+ <div className="text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
  {t(selectedPaymentMethod === 'vodafone_cash' ? 'order.165' : 'order.100')}
  </div>
- <div className="font-mono font-black text-lg tracking-wider text-[#0F0F0F] dark:text-white" dir="ltr">
+ <div className="font-black text-2xl sm:text-3xl tracking-wider tabular-nums text-[#0F0F0F] dark:text-white" dir="ltr">
  {selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER}
  </div>
  </div>
@@ -2000,24 +2001,24 @@ ${t('order.155')}`;
  </a>
  ) : (
  <p className="text-center text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
- {t('order.168')}
+ {lang === 'ar' ? 'افتح محفظة فودافون كاش وحوّل على الرقم اللي فوق' : 'Open your Vodafone Cash wallet and transfer to the number above'}
  </p>
  )}
  </div>
 
  {/* Receipt Upload Box */}
  <div>
- <label className="block text-xs font-black mb-1.5 text-slate-900 dark:text-slate-200">{t(selectedPaymentMethod === 'vodafone_cash' ? 'order.167' : 'order.104')}</label>
+ <label className="block text-xs font-black mb-1.5 text-[#0F0F0F]/60 dark:text-white/70">{t(selectedPaymentMethod === 'vodafone_cash' ? 'order.167' : 'order.104')}</label>
  {receiptError ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{receiptError}</div>) : null}
  {stepErrors.receipt ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{stepErrors.receipt}</div>) : null}
  {receiptBase64 ? (
  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 p-2.5 bg-white dark:bg-[#1C1C1C] border-2 border-[#D9722B] rounded-xl shadow-xs">
  <div className="flex min-w-0 items-center gap-2.5">
- <img src={receiptBase64} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-slate-300 dark:border-[#333333]" />
+ <img src={receiptBase64} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-black/20 dark:border-[#333333]" />
  <div>
  <span className="text-xs font-black text-[#C2410C] dark:text-[#E88B4D] flex items-center gap-1">
  <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />{t('order.105')}</span>
- <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+ <span className="text-[10px] text-[#0F0F0F]/60 dark:text-white/60 tabular-nums">
  {receiptFile ? `${Math.max(1, Math.round(receiptFile.size / 1024))}KB — ` : ''}{t('order.106')}
  </span>
  </div>
@@ -2066,14 +2067,14 @@ ${t('order.155')}`;
 
  {/* Notes */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.109')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.109')}</label>
  <textarea
  rows={2}
  maxLength={1000}
  placeholder={t('order.058')}
  value={formData.notes}
  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
- className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
+ className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
  ></textarea>
  </div>
 
@@ -2106,7 +2107,7 @@ ${t('order.155')}`;
  value={promoInput}
  onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }}
  placeholder={t('promo.placeholder')}
- className="flex-1 min-w-0 p-2.5 text-sm font-mono font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
+ className="flex-1 min-w-0 p-2.5 text-sm tabular-nums font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
  />
  <button type="button" disabled={promoChecking || !promoInput.trim()} onClick={() => void handleApplyPromo()} className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! px-4 text-sm font-heading disabled:opacity-50 shrink-0">
  {promoChecking ? t('promo.checking') : t('promo.apply')}
@@ -2123,20 +2124,20 @@ ${t('order.155')}`;
  {/* Price Summary Box */}
  <div className="p-3.5 border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] sketch-border-1">
  {promoTotals && appliedPromo ? (
- <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
+ <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-white/70 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
  <div className="flex items-center justify-between">
  <span>{t('promo.originalPrice')}</span>
- <span className="font-mono line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
+ <span className="tabular-nums line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
  </div>
  <div className="flex items-center justify-between text-[#C2410C] dark:text-[#E88B4D]">
  <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
- <span className="font-mono tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
+ <span className="tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
  </div>
  </div>
  ) : null}
  <div className="flex items-center justify-between">
  <div>
- <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">{promoTotals ? t('promo.totalAfter') : t('order.110')}</span>
+ <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-white/60">{promoTotals ? t('promo.totalAfter') : t('order.110')}</span>
  <div className="text-xl font-black font-heading text-[#C2410C] dark:text-[#E88B4D]">
  {totalPriceDisplay}
  </div>
@@ -2168,7 +2169,7 @@ ${t('order.155')}`;
  {submitErrorDetail && (
  <details className="text-[11px] font-bold text-red-700/90 dark:text-red-300/90">
  <summary className="cursor-pointer select-none font-black">التفاصيل التقنية</summary>
- <pre dir="ltr" className="mt-1.5 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left font-mono text-[10px] leading-relaxed max-h-40 overflow-y-auto">{submitErrorDetail}</pre>
+ <pre dir="ltr" className="mt-1.5 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left tabular-nums text-[10px] leading-relaxed max-h-40 overflow-y-auto">{submitErrorDetail}</pre>
  </details>
  )}
  <div className="flex flex-col sm:flex-row gap-2">
@@ -2221,7 +2222,7 @@ ${t('order.155')}`;
  </button>
  </div>
 
- <div className="text-[11px] text-center text-[#0F0F0F]/70 dark:text-slate-400 pt-1 font-bold">{t('order.113')}</div>
+ <div className="text-[11px] text-center text-[#0F0F0F]/70 dark:text-white/60 pt-1 font-bold">{t('order.113')}</div>
 
  </div>
  )}
@@ -2234,7 +2235,7 @@ ${t('order.155')}`;
  <div className="text-center py-3 space-y-4 animate-in zoom-in-95 duration-300">
  <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white leading-relaxed">
  تم إرسال طلبك بنجاح — قيد المراجعة{' '}
- <span className="font-mono text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
+ <span className="tabular-nums text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
    #{generatedOrderId}
  </span>
  </h3>
@@ -2246,16 +2247,16 @@ ${t('order.155')}`;
  <span className="text-xs font-black text-[#0F0F0F] dark:text-white">{t('order.114')}</span>
  </div>
  <div className="text-2xl sm:text-3xl font-black font-heading text-[#0F0F0F] dark:text-white tracking-tight">
- <span dir="ltr">#{generatedOrderId}</span> <Check className="w-6 h-6 inline text-emerald-500" />
+ <span dir="ltr">#{generatedOrderId}</span> <Check className="w-6 h-6 inline text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-slate-300">
+ <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-white/70">
  {t('order.158', { date: stampDate, plan: currentPlan.name, price: totalPriceDisplay })}
  </div>
- <div className="text-xs font-mono font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B] break-all" dir="ltr">
+ <div className="text-xs tabular-nums font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-[#D9722B] break-all" dir="ltr">
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (
-   <div className="text-[11px] font-bold mt-2 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
+   <div className="text-[11px] font-bold mt-2 text-[#0F0F0F] dark:text-white bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-white/20 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
      <span className="break-all min-w-0">{formData.customerEmail}</span>
      {formData.isGoogleVerified ? (
        <span className="text-[10px] inline-flex items-center gap-1 shrink-0 whitespace-nowrap"><Check className="w-3 h-3" />{t('order.115')}</span>
@@ -2267,14 +2268,14 @@ ${t('order.155')}`;
  </div>
 
  {notifyWarning ? (
- <div className="max-w-md mx-auto p-3 rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-bold">
+ <div className="max-w-md mx-auto p-3 rounded-xl border-2 border-[#D9722B] bg-[#D9722B]/[0.07] text-[#0F0F0F] dark:text-white text-xs font-bold">
  {notifyWarning}
  </div>
  ) : null}
 
  <div className="space-y-1.5 px-2">
- <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
- {t('order.160', { store: formData.storeName })} <strong className="text-[#C2410C] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
+ <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-white/70 max-w-md mx-auto leading-relaxed">
+ {t('order.160', { store: formData.storeName })} <strong className="text-[#C2410C] dark:text-[#E88B4D] tabular-nums">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -2300,7 +2301,7 @@ ${t('order.155')}`;
  playClick();
  onClose();
  }}
- className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:underline"
+ className="text-xs font-bold text-[#0F0F0F]/60 dark:text-white/60 hover:underline"
  >{t('order.119')}</button>
 
  </div>
@@ -2311,9 +2312,9 @@ ${t('order.155')}`;
  {/* ======================================================== */}
  {isGoogleModalOpen && (
    <div className="fixed inset-0 z-60 flex justify-center overflow-y-auto overscroll-contain p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
-     <div className="relative max-w-md w-full m-auto bg-white dark:bg-[#111111] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 shadow-2xl space-y-4">
+     <div className="relative max-w-md w-full m-auto bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 shadow-2xl space-y-4">
        {/* Modal Header */}
-       <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#262626] pb-3">
+       <div className="flex items-center justify-between border-b border-black/15 dark:border-[#262626] pb-3">
          <div className="flex items-center gap-2">
            <GoogleGIcon />
            <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white">
@@ -2322,7 +2323,7 @@ ${t('order.155')}`;
          </div>
          <button
            onClick={() => setIsGoogleModalOpen(false)}
-           className="p-1 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-400 hover:text-zinc-700 dark:hover:text-white"
+           className="p-1 rounded-xl hover:bg-black/[0.04] dark:hover:bg-[#262626] text-[#0F0F0F]/40 hover:text-[#0F0F0F]/65 dark:hover:text-white"
          >
            <X className="w-5 h-5" />
          </button>
@@ -2334,8 +2335,8 @@ ${t('order.155')}`;
            <div className="space-y-2">
              <div id="google-official-btn-slot" className="flex w-full max-w-full justify-center min-h-[44px] items-center overflow-hidden">
                {!getActiveGoogleClientId() && (
-                 <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-300 text-right space-y-1.5">
-                   <div className="font-black flex items-center gap-1.5 text-[#4285F4]">
+                 <div className="p-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-black/15 dark:border-white/20 text-xs text-[#0F0F0F] dark:text-white text-right space-y-1.5">
+                   <div className="font-black flex items-center gap-1.5 text-[#C2410C] dark:text-[#E88B4D]">
                      <GoogleGIcon />
                      <span>{t('order.122')}</span>
                    </div>
@@ -2347,57 +2348,57 @@ ${t('order.155')}`;
              </div>
 
              {getActiveGoogleClientId() && (
-               <div className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 py-1 px-2.5 rounded-full inline-flex items-center gap-1">
+               <div className="text-[10px] tabular-nums font-bold text-[#0F0F0F] dark:text-white bg-black/[0.04] dark:bg-white/[0.06] py-1 px-2.5 rounded-full inline-flex items-center gap-1">
                  <CheckCircle2 className="w-3 h-3" />
                  <span>{t('order.126')}</span>
                </div>
              )}
            </div>
 
-           <div className="relative border-t border-zinc-200 dark:border-[#262626] my-2">
-             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-[#111111] px-2 text-[10px] font-bold text-zinc-400 uppercase">{t('order.127')}</span>
+           <div className="relative border-t border-black/15 dark:border-[#262626] my-2">
+             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#FAF9F6] dark:bg-[#111111] px-2 text-[10px] font-bold text-[#0F0F0F]/50 dark:text-white/50 uppercase">{t('order.127')}</span>
            </div>
 
            <div className="space-y-2.5 text-right">
              <div>
-               <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 leading-relaxed mb-2">{lang === 'ar' ? 'أو اكتب بريدك يدوياً (من غير تسجيل دخول جوجل) — هنستخدمه لإرسال رابط متجرك.' : 'Or enter your email manually (without Google sign-in) — we will use it to send your store link.'}</p>
-               <label className="block text-[11px] font-black text-zinc-700 dark:text-zinc-300 mb-1">{t('order.128')}</label>
+               <p className="text-[11px] font-bold text-[#0F0F0F]/65 dark:text-white/70 leading-relaxed mb-2">{lang === 'ar' ? 'أو اكتب بريدك يدوياً (من غير تسجيل دخول جوجل) — هنستخدمه لإرسال رابط متجرك.' : 'Or enter your email manually (without Google sign-in) — we will use it to send your store link.'}</p>
+               <label className="block text-[11px] font-black text-[#0F0F0F]/65 dark:text-white/70 mb-1">{t('order.128')}</label>
                <input
                  type="email"
                  dir="ltr"
                  placeholder="example@gmail.com"
                  value={googleEmailInput}
                  onChange={(e) => setGoogleEmailInput(e.target.value)}
-                 className="w-full px-3 py-2 rounded-xl border-2 border-zinc-300 dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] text-xs font-mono font-bold text-left focus:border-[#4285F4] outline-hidden"
+                 className="w-full px-3 py-2 rounded-xl border-2 border-black/15 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs tabular-nums font-bold text-left focus:border-[#D9722B] outline-hidden"
                />
              </div>
 
              <div>
-               <label className="block text-[11px] font-black text-zinc-700 dark:text-zinc-300 mb-1">{t('order.129')}</label>
+               <label className="block text-[11px] font-black text-[#0F0F0F]/65 dark:text-white/70 mb-1">{t('order.129')}</label>
                <input
                  type="text"
                  placeholder={t('order.061')}
                  value={googleNameInput}
                  onChange={(e) => setGoogleNameInput(e.target.value)}
-                 className="w-full px-3 py-2 rounded-xl border-2 border-zinc-300 dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] text-xs font-bold text-right focus:border-[#4285F4] outline-hidden"
+                 className="w-full px-3 py-2 rounded-xl border-2 border-black/15 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-bold text-right focus:border-[#D9722B] outline-hidden"
                />
              </div>
 
              {googleManualError && (<p className="text-[11px] font-bold text-red-500">{googleManualError}</p>)}
            </div>
 
-           <div className="pt-3 border-t border-zinc-200 dark:border-[#333333] flex items-center justify-end gap-2">
+           <div className="pt-3 border-t border-black/15 dark:border-[#333333] flex items-center justify-end gap-2">
              <button
                type="button"
                onClick={() => setIsGoogleModalOpen(false)}
-               className="px-3.5 py-2 rounded-xl border border-zinc-300 dark:border-[#333333] text-xs font-bold text-zinc-600 dark:text-zinc-300 hover:bg-neutral-100 dark:hover:bg-[#262626]"
+               className="px-3.5 py-2 rounded-xl border border-black/15 dark:border-[#333333] text-xs font-bold text-[#0F0F0F]/65 dark:text-white/70 hover:bg-black/[0.04] dark:hover:bg-[#262626]"
              >{t('studio.160')}</button>
              <button
                type="button"
                onClick={() => {
                  handleGoogleSignInConfirm(googleEmailInput, googleNameInput);
                }}
-               className="px-4 py-2 rounded-xl bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-black shadow-md flex items-center gap-1.5"
+               className="px-4 py-2 rounded-xl bg-[#0F0F0F] hover:opacity-90 dark:bg-white dark:text-[#0F0F0F] text-white text-xs font-black shadow-md flex items-center gap-1.5"
              >
                <Check className="w-4 h-4" />
                <span>{t('order.131')}</span>

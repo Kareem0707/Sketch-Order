@@ -341,6 +341,7 @@ import { queueSaveStudioDraft } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 import { SketchSelect } from './ui/SketchSelect';
+import { SketchBadge } from './ui/SketchBadge';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
 // Compatibility re-exports: other components import these names from this
@@ -2698,7 +2699,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  [eoCountdownParts.secs, t('studio.044')],
  ].map(([v, label]) => (
  <span key={label as string} className="min-w-12 rounded-xl bg-white/15 px-1.5 py-1.5">
- <span className="block font-mono font-black text-base">{String(v).padStart(2, '0')}</span>
+ <span className="block tabular-nums font-black text-base">{String(v).padStart(2, '0')}</span>
  <span className="block text-[9px] font-bold opacity-80">{label as string}</span>
  </span>
  ))}
@@ -6095,9 +6096,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   {LAYOUT_AXIS_OPTIONS.map((def) => (
                     <div key={def.key} className="flex items-center justify-between gap-2 text-[11px]">
                       <span className={`font-bold ${railDescCls}`}>{t(def.labelKey)}</span>
-                      <span className="font-black px-2 py-0.5 rounded-full bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#D9722B]">
+                      <SketchBadge variant="subtle" size="compact" dark={dark}>
                         {t(`layoutAxisValue.${previewAxes[def.key]}`)}
-                      </span>
+                      </SketchBadge>
                     </div>
                   ))}
                 </div>
@@ -6114,7 +6115,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-2 text-xs">
                   <span className={`font-bold ${railDescCls}`}>{label}</span>
-                  <span className={`font-black ${railHeadCls}`}>{value}</span>
+                  {/^\d/.test(value) ? (
+                    <SketchBadge variant="subtle" size="compact" dark={dark} numeric={value} />
+                  ) : (
+                    <SketchBadge variant="subtle" size="compact" dark={dark}>{value}</SketchBadge>
+                  )}
                 </div>
               ))}
             </div>

@@ -204,7 +204,7 @@ export const PlanUpgradesModule: React.FC = () => {
       </div>
 
       {tableMissing && (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed font-bold text-amber-800">
+        <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-relaxed font-bold text-amber-800">
           جدول plan_upgrade_requests مش موجود لسه في Supabase — شغّل ملف
           supabase/plan-upgrade-requests.sql من SQL Editor عشان طلبات الترقية
           تتسجل وتظهر هنا. لحد ما يشتغل، زرار الترقية في لوحة التاجر هيرجع
@@ -212,12 +212,12 @@ export const PlanUpgradesModule: React.FC = () => {
         </p>
       )}
       {errorAr && (
-        <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800" role="alert">
+        <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-bold text-rose-800" role="alert">
           {errorAr}
         </p>
       )}
       {noticeAr && (
-        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800">
+        <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-bold text-emerald-800">
           {noticeAr}
         </p>
       )}
@@ -248,7 +248,7 @@ export const PlanUpgradesModule: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E3DC] pb-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                     <span
-                      className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 font-mono text-[13px] font-black text-[#C2410C]"
+                      className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-[13px] font-black text-[#C2410C]"
                       dir="ltr"
                     >
                       {request.requestCode}
@@ -256,7 +256,7 @@ export const PlanUpgradesModule: React.FC = () => {
                     <h4 className="truncate text-base font-black text-[#141517]">
                       {request.storeName || request.storeSlug}
                     </h4>
-                    <span className="font-mono text-[11px] font-bold text-[#5A5E68]" dir="ltr">
+                    <span className="text-[11px] font-bold text-[#5A5E68]" dir="ltr">
                       /store/{request.storeSlug}
                     </span>
                     <Pill tone={meta.tone}>{meta.label}</Pill>
@@ -278,7 +278,7 @@ export const PlanUpgradesModule: React.FC = () => {
                         className="mt-1 inline-flex items-center gap-1.5 text-xs font-black text-[#C2410C] hover:underline"
                       >
                         <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        <span className="font-mono" dir="ltr">{request.ownerPhone}</span>
+                        <span className="" dir="ltr">{request.ownerPhone}</span>
                       </a>
                     ) : null}
                     {request.ownerEmail ? (
@@ -299,7 +299,7 @@ export const PlanUpgradesModule: React.FC = () => {
                       {fmtEgp(request.economyPriceEgp)} · {paymentLabel(request.paymentMethod as 'instapay' | 'vodafone_cash')}
                     </p>
                     {request.transactionRef ? (
-                      <p className="mt-0.5 font-mono text-[11px] font-bold text-[#5A5E68]" dir="ltr">
+                      <p className="mt-0.5 text-[11px] font-bold text-[#5A5E68]" dir="ltr">
                         Ref: {request.transactionRef}
                       </p>
                     ) : null}
@@ -323,13 +323,13 @@ export const PlanUpgradesModule: React.FC = () => {
                 </div>
 
                 {request.status === 'rejected' && request.rejectionReason ? (
-                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
+                  <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-bold text-rose-800">
                     سبب الرفض: {request.rejectionReason}
                   </p>
                 ) : null}
 
                 {rejectingCode === request.requestCode ? (
-                  <div className="space-y-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+                  <div className="space-y-2.5 rounded-2xl border border-neutral-200 bg-neutral-50 p-3.5">
                     <label
                       className="block text-xs font-black text-rose-900"
                       htmlFor={`upgrade-reject-${request.requestCode}`}
@@ -387,7 +387,7 @@ export const PlanUpgradesModule: React.FC = () => {
                         setRejectingCode(request.requestCode);
                         setRejectReason('');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-black text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-black text-rose-700 transition-colors hover:bg-neutral-50 disabled:opacity-50"
                     >
                       <X className="h-4 w-4" strokeWidth={1.75} />
                       رفض الطلب

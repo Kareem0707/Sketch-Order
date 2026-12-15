@@ -260,7 +260,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  </div>
 
  {/* Footer tip */}
- <div className="mt-3 text-[11px] font-mono text-center text-[#0F0F0F]/70">{t('doodle.007')}</div>
+ <div className="mt-3 text-[11px] text-center text-[#0F0F0F]/70">{t('doodle.007')}</div>
 
  </div>
  </div>

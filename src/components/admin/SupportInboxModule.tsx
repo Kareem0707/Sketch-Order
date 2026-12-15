@@ -289,7 +289,7 @@ export const SupportInboxModule: React.FC<{
       </div>
 
       {error ? (
-        <p className="mx-4 mt-3 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5 text-[13px] font-black text-rose-800 leading-relaxed">
+        <p className="mx-4 mt-3 rounded-xl bg-neutral-50 border border-neutral-200 px-3 py-2.5 text-[13px] font-black text-rose-800 leading-relaxed">
           {error}
         </p>
       ) : null}
@@ -369,7 +369,7 @@ export const SupportInboxModule: React.FC<{
                           <span className="min-w-0 flex-1 truncate text-[13px] font-black text-[#141517]">
                             {c.customerName || c.customerEmail || c.customerPhone || 'زائر'}
                           </span>
-                          <span className="shrink-0 text-[10px] font-bold text-[#5A5E68]">
+                          <span className="shrink-0 text-[11px] font-bold text-[#5A5E68]">
                             {whenLabel(c.lastMessageAt ?? c.createdAt)}
                           </span>
                           {c.unreadForAdmin > 0 ? (
@@ -449,7 +449,7 @@ export const SupportInboxModule: React.FC<{
                   </div>
                 </div>
                 {thread.pageUrl ? (
-                  <p className="mt-1 truncate text-[10px] font-bold text-[#5A5E68]" dir="ltr">
+                  <p className="mt-1 truncate text-[11px] font-bold text-[#5A5E68]" dir="ltr">
                     {thread.pageUrl}
                   </p>
                 ) : null}
@@ -465,10 +465,10 @@ export const SupportInboxModule: React.FC<{
                     return (
                       <div
                         key={m.id}
-                        className="mx-auto w-fit max-w-[90%] rounded-2xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-xs font-bold text-emerald-900 leading-relaxed"
+                        className="mx-auto w-fit max-w-[90%] rounded-2xl bg-neutral-50 border border-neutral-200 px-3 py-2 text-center text-xs font-bold text-emerald-900 leading-relaxed"
                       >
                         {m.body}
-                        <span className="block text-[10px] text-emerald-700/70 mt-0.5">
+                        <span className="block text-[11px] text-emerald-700/70 mt-0.5">
                           {fullWhen(m.createdAt)}
                         </span>
                       </div>
@@ -489,7 +489,7 @@ export const SupportInboxModule: React.FC<{
                             </div>
                           ) : null}
                           <SupportAttachments attachments={m.attachments} tone="customer" />
-                          <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/70">
+                          <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-white/70">
                             {fullWhen(m.createdAt)}
                             {m.isReadByCustomer ? (
                               <>
@@ -511,7 +511,7 @@ export const SupportInboxModule: React.FC<{
                           </div>
                         ) : null}
                         <SupportAttachments attachments={m.attachments} tone="admin" />
-                        <div className="mt-1 text-[10px] font-bold text-[#5A5E68]">
+                        <div className="mt-1 text-[11px] font-bold text-[#5A5E68]">
                           {fullWhen(m.createdAt)}
                         </div>
                       </div>

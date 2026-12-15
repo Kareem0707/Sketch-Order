@@ -75,7 +75,7 @@ export const PendingTracker: React.FC = () => (
       <li key={step.label} className="flex items-center gap-2 text-[11px] font-bold">
         <span
           aria-hidden="true"
-          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center text-[9px] shrink-0 ${
+          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center text-[11px] shrink-0 ${
             step.state === 'done'
               ? 'bg-emerald-500 border-emerald-500 text-white'
               : step.state === 'current'
@@ -426,13 +426,13 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-black truncate">{entry.brandName}</p>
-          <p className="text-[10px] font-bold opacity-60 truncate" dir="ltr">
+          <p className="text-[11px] font-bold opacity-60 truncate" dir="ltr">
             {link}
           </p>
           {(templateEn || planAr || entry.orderCode) && (
-            <p className="text-[10px] font-bold opacity-70 mt-0.5">
+            <p className="text-[11px] font-bold opacity-70 mt-0.5">
               {entry.orderCode && (
-                <span dir="ltr" className="font-mono">{`#${entry.orderCode}`}</span>
+                <span dir="ltr" className="">{`#${entry.orderCode}`}</span>
               )}
               {entry.orderCode && (templateEn || planAr) ? ' · ' : ''}
               {templateEn && <span dir="ltr">{templateEn}</span>}
@@ -442,7 +442,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
           )}
         </div>
         <span
-          className={`shrink-0 px-2 py-1 rounded-full border text-[10px] font-black ${meta.cls}`}
+          className={`shrink-0 px-2 py-1 rounded-full border text-[11px] font-black ${meta.cls}`}
         >
           {meta.badge}
         </span>

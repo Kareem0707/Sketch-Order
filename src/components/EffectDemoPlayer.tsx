@@ -353,7 +353,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           >
             <ShoppingCart className="h-4.5 w-4.5 text-zinc-800" strokeWidth={1.75} />
             <span
-              className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D9722B] text-[10px] font-black text-white"
+              className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#D9722B] text-[11px] font-black text-white"
               style={{ transform: `scale(${1 + bounce * 0.45})` }}
             >
               {count}
@@ -362,7 +362,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
         </div>
         <div className="mx-auto w-36">
           <MiniCard tone={TONES[4]} imgH={44}>
-            <div className="mt-2 rounded-full bg-[#D9722B] py-1 text-center text-[10px] font-black text-white">+ أضف للسلة</div>
+            <div className="mt-2 rounded-full bg-[#D9722B] py-1 text-center text-[11px] font-black text-white">+ أضف للسلة</div>
           </MiniCard>
         </div>
         <Cursor x={cx} y={cy} press={pressedAt(p, [0.34, 0.66])} />
@@ -383,7 +383,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
             <MiniCard key={i} tone={TONES[i]} imgH={36} />
           ))}
         </div>
-        <span className="absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-black text-white">
+        <span className="absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-black text-white">
           {Math.round(s * 100)}%
         </span>
       </div>
@@ -491,7 +491,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <span className="h-1.5 w-24 rounded-full bg-white/50" />
           <span className="mt-1 rounded-full bg-[#D9722B] px-5 py-1.5 text-[11px] font-black text-white">تسوّق الآن</span>
         </div>
-        <span className="absolute bottom-2 left-2.5 rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-bold text-white/85">bg 0.45x · text 1x</span>
+        <span className="absolute bottom-2 left-2.5 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white/85">bg 0.45x · text 1x</span>
       </div>
     );
   },
@@ -580,13 +580,13 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
         <div className="relative w-44">
           <MiniCard tone={TONES[0]} imgH={76} />
           <span
-            className="absolute -top-3 right-2 rounded-full bg-[#D9722B] px-2.5 py-1 text-[10px] font-black text-white shadow-lg"
+            className="absolute -top-3 right-2 rounded-full bg-[#D9722B] px-2.5 py-1 text-[11px] font-black text-white shadow-lg"
             style={{ transform: `translateY(${bob}px) rotate(-4deg)` }}
           >
             خصم 25%
           </span>
           <span
-            className="absolute -bottom-3 left-2 rounded-full bg-emerald-500 px-2.5 py-1 text-[10px] font-black text-white shadow-lg"
+            className="absolute -bottom-3 left-2 rounded-full bg-emerald-500 px-2.5 py-1 text-[11px] font-black text-white shadow-lg"
             style={{ transform: `translateY(${-bob}px) rotate(3deg)` }}
           >
             الأكثر مبيعاً
@@ -649,7 +649,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <Img h={62} tone={TONES[3]} />
           <div className="mt-2.5 h-2 w-3/5 rounded-full bg-zinc-300" />
           <div className="mt-1.5 h-2 w-2/5 rounded-full bg-[#D9722B]/80" />
-          <div className="mt-3 rounded-full bg-zinc-900 py-1.5 text-center text-[10px] font-black text-white">اطلب الآن</div>
+          <div className="mt-3 rounded-full bg-zinc-900 py-1.5 text-center text-[11px] font-black text-white">اطلب الآن</div>
         </div>
       </div>
     );
@@ -685,7 +685,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
         <div className="grid grid-cols-3 gap-2" dir="rtl" style={{ transform: `translateY(${-scroll * 44}px) skewY(${skew}deg)` }}>
           {[0, 1, 2, 3, 4, 5].map((i) => <MiniCard key={i} tone={TONES[i]} imgH={36} />)}
         </div>
-        <span className="absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-black text-white">skew {skew.toFixed(1)}°</span>
+        <span className="absolute bottom-2.5 left-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-black text-white">skew {skew.toFixed(1)}°</span>
       </div>
     );
   },
@@ -789,7 +789,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
               <div key={i} className="flex items-center gap-2" dir="rtl">
                 <div className="h-7 w-7 rounded-md" style={{ background: TONES[i] }} />
                 <div className="h-1.5 flex-1 rounded-full bg-zinc-200" />
-                <span className="text-[10px] font-black text-[#D9722B]">{i ? '499' : '899'} ج.م</span>
+                <span className="text-[11px] font-black text-[#D9722B]">{i ? '499' : '899'} ج.م</span>
               </div>
             ))}
           </div>
@@ -811,7 +811,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <div className="absolute inset-2" style={{ opacity: swap, transform: `scale(${1.14 - swap * 0.1}) rotate(${-2 + swap * 2}deg)`, filter: 'saturate(1.25) contrast(1.08)' }}>
             <Img h={80} tone="linear-gradient(135deg,#7a4a21,#3a2210)" />
           </div>
-          <span className="absolute end-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-black text-white">{swap > 0.5 ? 'زاوية 2' : 'زاوية 1'}</span>
+          <span className="absolute end-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-black text-white">{swap > 0.5 ? 'زاوية 2' : 'زاوية 1'}</span>
           <Lines w="60%" />
         </div>
         <Cursor x={cx} y={cy} />
@@ -858,7 +858,7 @@ const CHOREOS: Record<MotionEffectId, Choreo> = {
           <Check className="h-7 w-7" strokeWidth={2.4} />
         </span>
         <p className="text-sm font-black text-white" style={{ opacity: check }}>تم استلام طلبك بنجاح</p>
-        <p className="text-[10px] font-bold text-white/85" style={{ opacity: check }}>رقم الطلب SK-1042</p>
+        <p className="text-[11px] font-bold text-white/85" style={{ opacity: check }}>رقم الطلب SK-1042</p>
         {burst > 0 && burst < 1 && Array.from({ length: 30 }).map((_, i) => {
           const a = (i / 30) * Math.PI * 2;
           const d = burst * (70 + (i % 5) * 16);
@@ -1002,8 +1002,8 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                 {t(`motion.fx.${def.id}.name`)}
               </p>
               <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${
-                  def.group === 'premium' ? 'bg-violet-600 text-white' : def.group === 'signature' ? 'bg-[#D9722B] text-white' : 'bg-white/12 text-white/85'
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black ${
+                  def.group === 'premium' ? 'bg-[#141517] text-white' : def.group === 'signature' ? 'bg-[#D9722B] text-white' : 'bg-white/12 text-white/85'
                 }`}
               >
                 {def.group === 'standard' ? t('motion.demo.standard') : (
@@ -1044,7 +1044,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                 ) : (
                   choreo(phase)
                 )}
-                <span className="absolute left-2 top-2 z-40 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-black tracking-wider text-white/90">
+                <span className="absolute left-2 top-2 z-40 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-black tracking-wider text-white/90">
                   LOOP • HD
                 </span>
                 {/* Controls */}
@@ -1053,7 +1053,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                     type="button"
                     data-fx-demo-playpause
                     onClick={togglePlay}
-                    className="rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur hover:bg-black/80"
+                    className="rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-black text-white backdrop-blur hover:bg-black/80"
                   >
                     {playing ? <span className="inline-flex items-center gap-1"><Pause className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.pause')}</span> : <span className="inline-flex items-center gap-1"><Play className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.play')}</span>}
                   </button>
@@ -1061,7 +1061,7 @@ export const EffectDemoPlayer: React.FC<EffectDemoPlayerProps> = ({
                     type="button"
                     data-fx-demo-replay
                     onClick={replay}
-                    className="rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur hover:bg-black/80"
+                    className="rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-black text-white backdrop-blur hover:bg-black/80"
                   >
                     <span className="inline-flex items-center gap-1"><RotateCcw className="h-3 w-3" strokeWidth={1.75} />{t('motion.demo.replay')}</span>
                   </button>

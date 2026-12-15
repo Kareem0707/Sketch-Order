@@ -78,7 +78,7 @@ export const AccountMenuContent: React.FC<{
       {isAdmin && (
         <button
           onClick={onOpenAdmin}
-          className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors"
+          className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 text-[#C2410C] dark:text-[#E88B4D] hover:bg-[#F97316]/10 transition-colors"
           title={t('nav.010')}
         >
           <ShieldCheck className="w-4 h-4 shrink-0" />

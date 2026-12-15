@@ -284,7 +284,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                         <span
                           className={`min-w-5 h-5 px-1 rounded-full text-[11px] font-black tabular-nums flex items-center justify-center ${
                             isCollapsed ? 'absolute -top-1 -left-1' : ''
-                          } ${active ? 'bg-[#F97316] text-white' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}
+                          } ${active ? 'bg-[#F97316] text-white' : 'bg-neutral-50 text-amber-700 border border-neutral-200'}`}
                         >
                           {fmtNum(item.badge)}
                         </span>
@@ -399,7 +399,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
               >
                 <Search className="w-4 h-4" strokeWidth={1.75} />
                 <span className="hidden md:inline">بحث سريع…</span>
-                <kbd className="text-[10px] font-black bg-[#FAF9F6] border border-[#E6E3DC] rounded-md px-1.5 py-0.5" dir="ltr">
+                <kbd className="text-[11px] font-black bg-[#FAF9F6] border border-[#E6E3DC] rounded-md px-1.5 py-0.5" dir="ltr">
                   ⌘K
                 </kbd>
               </button>
@@ -536,7 +536,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                         setProfileOpen(false);
                         onLogout();
                       }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-black text-rose-700 hover:bg-rose-50 text-right"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-black text-rose-700 hover:bg-neutral-50 text-right"
                     >
                       <LogOut className="w-4 h-4" strokeWidth={1.75} />
                       تسجيل الخروج وإخفاء الأدمن
@@ -553,7 +553,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
 
         <main className="px-3 sm:px-5 py-5 max-w-[1400px] mx-auto space-y-4 pb-16">
           {successMessage ? (
-            <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 animate-fadeIn">
+            <div className="bg-neutral-50 border border-neutral-200 text-emerald-900 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 animate-fadeIn">
               <p className="text-sm font-black leading-relaxed break-words min-w-0">{successMessage}</p>
               <button type="button" onClick={onDismissSuccess} aria-label="إغلاق" className="shrink-0 text-emerald-700">
                 <X className="w-4 h-4" strokeWidth={1.75} />
@@ -561,7 +561,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
             </div>
           ) : null}
           {errorMessage ? (
-            <div className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 animate-fadeIn">
+            <div className="bg-neutral-50 border border-neutral-200 text-rose-900 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 animate-fadeIn">
               <p className="text-sm font-black leading-relaxed break-words min-w-0">{errorMessage}</p>
               <button type="button" onClick={onDismissError} aria-label="إغلاق" className="shrink-0 text-rose-700">
                 <X className="w-4 h-4" strokeWidth={1.75} />
@@ -570,7 +570,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
           ) : null}
 
           {showSchemaBanner && schemaHealth ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3.5 animate-fadeIn">
+            <div className="bg-neutral-50 border border-neutral-200 rounded-2xl px-4 py-3.5 animate-fadeIn">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <TriangleAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
@@ -593,7 +593,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                       <button
                         type="button"
                         onClick={onRecheckSchema}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-amber-900 text-xs font-black border border-amber-200 hover:border-amber-400 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-amber-900 text-xs font-black border border-neutral-200 hover:border-amber-400 transition-colors"
                       >
                         إعادة الفحص
                       </button>

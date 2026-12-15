@@ -351,7 +351,7 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
           </button>
         </div>
         {listWarning ? (
-          <p className="mx-4 sm:mx-5 mt-4 text-xs font-black p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 leading-relaxed">
+          <p className="mx-4 sm:mx-5 mt-4 text-xs font-black p-3 rounded-xl border bg-neutral-50 border-neutral-200 text-amber-900 leading-relaxed">
             {listWarning}
           </p>
         ) : null}
@@ -432,7 +432,7 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
                           type="button"
                           onClick={() => setDeleteTarget(entry)}
                           disabled={busy !== null}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 text-xs font-black border border-rose-200 transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-neutral-50 text-rose-700 text-xs font-black border border-neutral-200 transition-colors disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                           حذف
@@ -475,7 +475,7 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
               تاريخ النسخة: {fmtOrderDate(restoreTarget.snapshot.createdAt)} — المحتويات:
             </p>
             <CountsLine counts={restoreTarget.snapshot.counts} />
-            <div className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-relaxed space-y-1.5">
+            <div className="text-xs font-bold text-amber-900 bg-neutral-50 border border-neutral-200 rounded-xl p-3 leading-relaxed space-y-1.5">
               <p>
                 الاستعادة هتستبدل البيانات المحلية على الجهاز ده بمحتويات النسخة، وهترفعها
                 للسحابة (طلبات/عملاء/متاجر/إعدادات/أسعار/أكواد/قوالب).

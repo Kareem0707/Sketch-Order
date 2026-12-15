@@ -78,7 +78,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         
         {/* Section Header with SEO Anchor */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-black -rotate-1 sketch-shadow-sm">
             <BookOpen className="w-4 h-4 text-[#D9722B]" />
             <span>{t('blog.014')}</span>
           </div>
@@ -146,12 +146,12 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 />
                 
                 <div className="absolute top-3 right-3">
-                  <span className="text-[10px] font-mono font-black px-2.5 py-1 rounded-full bg-[#0F0F0F]/85 text-white dark:bg-black/85 backdrop-blur-xs border border-white/20">
+                  <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#0F0F0F]/85 text-white dark:bg-black/85 backdrop-blur-xs border border-white/20">
                     {article.categoryLabel}
                   </span>
                 </div>
 
-                <div className="absolute bottom-2 left-3 flex items-center gap-1.5 text-[10px] font-mono font-bold text-white bg-black/60 px-2.5 py-0.5 rounded-full backdrop-blur-2xs">
+                <div className="absolute bottom-2 left-3 flex items-center gap-1.5 text-[11px] font-bold text-white bg-black/60 px-2.5 py-0.5 rounded-full backdrop-blur-2xs">
                   <Clock className="w-3 h-3 text-[#D9722B]" />
                   <span>{article.readTime}</span>
                 </div>
@@ -160,7 +160,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               {/* Article Summary */}
               <div className="p-5 sm:p-6 space-y-3 flex-1 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-400">
                     <Calendar className="w-3 h-3" />
                     <span>{article.publishedDate}</span>
                   </div>
@@ -220,10 +220,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             {/* Modal Header */}
             <div className="bg-[#FAF8F5] dark:bg-[#111111] border-b-2 border-zinc-200 dark:border-[#333333] p-4 sm:p-5 flex items-center justify-between gap-4 sticky top-0 z-20">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-black px-2.5 py-0.5 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
                   {readingArticle.categoryLabel}
                 </span>
-                <span className="text-xs font-mono text-zinc-400 hidden sm:inline">
+                <span className="text-xs text-zinc-400 hidden sm:inline">
                   • {readingArticle.readTime}
                 </span>
               </div>
@@ -262,7 +262,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     <span>{readingArticle.author} ({readingArticle.authorRole})</span>
                   </div>
                   <span>•</span>
-                  <div className="flex items-center gap-1.5 font-mono">
+                  <div className="flex items-center gap-1.5 ">
                     <Calendar className="w-4 h-4" />
                     <span>{readingArticle.publishedDate}</span>
                   </div>
@@ -302,11 +302,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     )}
 
                     {sec.tips && sec.tips.length > 0 && (
-                      <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 space-y-2">
-                        <span className="text-xs font-mono font-black text-emerald-700 dark:text-emerald-400 block">{t('blog.020')}</span>
+                      <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-900/30 border border-neutral-200 dark:border-neutral-700/50 space-y-2">
+                        <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 block">{t('blog.020')}</span>
                         <ul className="space-y-1.5">
                           {sec.tips.map((t, tIdx) => (
-                            <li key={tIdx} className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
+                            <li key={tIdx} className="text-xs sm:text-sm font-bold text-[#0F0F0F] dark:text-zinc-200 flex items-start gap-2">
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                               <span>{t}</span>
                             </li>
@@ -320,7 +320,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
               {/* Conclusion */}
               <div className="p-5 rounded-2xl bg-[#0F0F0F] text-white dark:bg-[#1C1C1C] border-2 border-[#0F0F0F] dark:border-[#333333] space-y-2">
-                <span className="text-xs font-mono font-bold text-[#D9722B]">{t('blog.021')}</span>
+                <span className="text-xs font-bold text-[#D9722B]">{t('blog.021')}</span>
                 <p className="text-sm font-bold leading-relaxed text-zinc-200">
                   {readingArticle.content.conclusion}
                 </p>
@@ -328,11 +328,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
               {/* SEO Keywords Tags Display */}
               <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-mono font-bold text-zinc-400 ml-1">{t('blog.022')}</span>
+                <span className="text-[11px] font-bold text-zinc-400 ml-1">{t('blog.022')}</span>
                 {readingArticle.seoKeywords.map((kw, kwIdx) => (
                   <span
                     key={kwIdx}
-                    className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-[#262626] text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-[#333333]"
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-[#262626] text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-[#333333]"
                   >
                     #{kw}
                   </span>

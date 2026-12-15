@@ -1429,7 +1429,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </div>
  <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
  <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
- {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 leading-relaxed">{sbAuthError}</div>) : null}
+ {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 leading-relaxed">{sbAuthError}</div>) : null}
  <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50">
  {sbAuthBusy ? t('admin.024') : t('admin.025')}
  </button>

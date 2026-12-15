@@ -220,7 +220,7 @@ export const AuditModule: React.FC<{
           </label>
         </div>
         {warning ? (
-          <p className="text-xs font-black p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 leading-relaxed">
+          <p className="text-xs font-black p-3 rounded-xl border bg-neutral-50 border-neutral-200 text-amber-900 leading-relaxed">
             {warning}
           </p>
         ) : null}
@@ -278,7 +278,7 @@ export const AuditModule: React.FC<{
                       {log.summaryAr || auditActionLabelAr(log.actionType)}
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <span className="text-[11px] font-mono font-bold text-[#5A5E68]" dir="ltr">
+                      <span className="text-[11px] font-bold text-[#5A5E68]" dir="ltr">
                         {log.actionType}
                         {log.entityId ? ` · ${log.entityId}` : ''}
                       </span>
@@ -300,7 +300,7 @@ export const AuditModule: React.FC<{
                     {expanded && hasMetadata ? (
                       <pre
                         dir="ltr"
-                        className="mt-2 p-3 rounded-xl bg-[#141517] text-[#FAF9F6] text-[11px] font-mono leading-relaxed overflow-x-auto text-left"
+                        className="mt-2 p-3 rounded-xl bg-[#141517] text-[#FAF9F6] text-[11px] leading-relaxed overflow-x-auto text-left"
                       >
                         {JSON.stringify(log.metadata, null, 2)}
                       </pre>

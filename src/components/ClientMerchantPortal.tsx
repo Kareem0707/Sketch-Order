@@ -41,6 +41,7 @@ import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { formatNum, toLatinDigits } from '../utils/format-numbers';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
 import { SketchSelect } from './ui/SketchSelect';
+import { SketchBadge } from './ui/SketchBadge';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
   getStoredGoogleProfile,
@@ -1920,7 +1921,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="w-2 h-2 rounded-full bg-[#D9722B]"></span>
  <span>{st.brandName}</span>
  </div>
- <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D]">
+ <span className="text-[11px] text-[#C2410C] dark:text-[#E88B4D]">
  @{st.subdomain}
  </span>
  </button>
@@ -2101,9 +2102,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
                 <h1 className="font-heading font-black text-lg sm:text-xl leading-none">
                   {currentStore.brandName}
                 </h1>
-                <span className="text-[10px] font-mono font-black bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white px-2 py-0.5 rounded-full">{t('portal.082')}</span>
+                <SketchBadge variant="accent" size="compact">{t('portal.082')}</SketchBadge>
                 {isAdminEntry && (
-                  <span className="text-[10px] font-black bg-amber-500 text-white px-2 py-0.5 rounded-full whitespace-nowrap">{t('portal.083')}</span>
+                  <SketchBadge variant="ink" size="compact">{t('portal.083')}</SketchBadge>
                 )}
               </div>
             </div>
@@ -2154,7 +2155,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
          {t('portal.085')}
        </p>
-       <p className="text-base sm:text-xl font-mono font-black break-all" dir="ltr">{guaranteedLiveStoreUrl}</p>
+       <p className="text-base sm:text-xl font-black break-all" dir="ltr">{guaranteedLiveStoreUrl}</p>
        <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 leading-relaxed">{t('portal.086')}</p>
      </div>
      <div className="flex sm:flex-col gap-2 shrink-0">
@@ -2195,10 +2196,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  } sketch-border-1`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.091')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.091')}</span>
  <DollarSign className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(totalSales)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.092')}</p>
@@ -2213,10 +2214,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  } sketch-border-2`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.093')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.093')}</span>
  <Clock className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {newOrdersCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.095')}</p>
@@ -2231,10 +2232,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  } sketch-border-3`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.096')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.096')}</span>
  <Package className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {currentStore.storeConfig.products.length} <span className="text-sm font-heading">{t('portal.097')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.098')}</p>
@@ -2271,12 +2272,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {tab === 'analytics' && (hasAnalytics ? <BarChart3 className="w-4 h-4" /> : <Lock className="w-4 h-4" />)}
  <span>{label}</span>
  {tab === 'orders' && newOrdersCount > 0 && (
- <span className="px-2 py-0.5 rounded-full bg-slate-950 text-white text-[10px] font-mono">
- {t('portal.155', { count: newOrdersCount })}
- </span>
+ <SketchBadge variant="ink" size="compact" numeric={newOrdersCount}>
+ {t('portal.155', { count: '' }).trim()}
+ </SketchBadge>
  )}
  {tab === 'analytics' && !hasAnalytics && (
- <span className="text-[10px] font-bold opacity-70">{t('portal.102')}</span>
+ <span className="text-[11px] font-bold opacity-70">{t('portal.102')}</span>
  )}
  </button>
  ))}
@@ -2324,9 +2325,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    باقتك الحالية: {MERCHANT_PLAN_LABEL_AR[realPlan]}
  </span>
  {isPreviewingOtherPlan && (
- <span data-plan-preview-banner className="rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-700 dark:text-amber-300 px-3 py-1 text-[11px] font-black">
+ <SketchBadge variant="subtle" data-plan-preview-banner style={{ whiteSpace: 'normal', height: 'auto', minHeight: 30, textAlign: 'start' }}>
    معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} — الأقفال والحدود المعروضة للمعاينة بس، وباقة المتجر الحقيقية ما اتغيرتش
- </span>
+ </SketchBadge>
  )}
  </div>
 
@@ -2371,7 +2372,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return (
  <div key={prod.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
  <span className="line-clamp-1">{prod.name}</span>
- <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}`}>{h.labelAr}</span>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}`}>{h.labelAr}</span>
  </div>
  );
  })}
@@ -2381,15 +2382,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-cogs-panel>
  <h3 className="font-heading font-black text-base">صافي الربح (بعد تكلفة المنتجات)</h3>
  {hasFrozenProfit ? (
- <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(frozenProfit)} {t('pricing.008')}</span>
- {expensesTotal > 0 && <> — مصروفات: {formatNum(expensesTotal)} — الصافي: <span className="font-mono font-black">{formatNum(frozenProfit - expensesTotal)} {t('pricing.008')}</span></>}</p>
+ <p className="text-sm font-bold">ربح الطلبات: <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(frozenProfit)} {t('pricing.008')}</span>
+ {expensesTotal > 0 && <> — مصروفات: {formatNum(expensesTotal)} — الصافي: <span className="font-black">{formatNum(frozenProfit - expensesTotal)} {t('pricing.008')}</span></>}</p>
  ) : (
  <p className="text-xs font-bold opacity-70">لسه مفيش طلبات بسعر تكلفة معروف — ضيف سعر التكلفة لمنتجاتك وهيتحسب الربح تلقائياً مع تأكيد كل طلب.</p>
  )}
  </div>
  ) : (
  <LockedFeature featureAr="حساب التكلفة وصافي الربح" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5 space-y-2"><h3 className="font-heading font-black">صافي الربح</h3><p className="font-mono text-2xl font-black">12,480 ج.م</p><p className="text-xs">تكلفة المنتجات — هامش الربح — المصروفات</p></div>
+ <div className="p-5 space-y-2"><h3 className="font-heading font-black">صافي الربح</h3><p className="text-2xl font-black">12,480 ج.م</p><p className="text-xs">تكلفة المنتجات — هامش الربح — المصروفات</p></div>
  </LockedFeature>
  )}
  {caps.peakHours ? (
@@ -2402,7 +2403,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {peak.map((h) => (
  <div key={h.hour} className="flex-1 flex flex-col items-center gap-1">
  <div className="w-full rounded-t bg-[#D9722B]" style={{ height: `${Math.max(4, (h.orders / peakMax) * 72)}px` }} title={`${h.hour}:00 — ${h.orders}`} />
- <span className="text-[8px] font-mono opacity-60">{h.hour}</span>
+ <span className="text-[11px] opacity-60">{h.hour}</span>
  </div>
  ))}
  </div>
@@ -2451,13 +2452,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Order Header */}
  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-inherit/20">
  <div className="flex items-center gap-3">
- <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/30">
+ <span className="font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/30">
  #{order.id}
  </span>
  <div className="font-heading font-black text-base">
  {t('portal.157', { name: order.customerName })}
  </div>
- <span className="text-xs font-mono opacity-50 tabular-nums">{toLatinDigits(order.createdAt)}</span>
+ <span className="text-xs opacity-50 tabular-nums">{toLatinDigits(order.createdAt)}</span>
  </div>
 
  {/* Status Selector */}
@@ -2506,7 +2507,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 pt-1 hover:underline"
  >
  <MessageCircle className="w-3.5 h-3.5" />
- <span className="font-mono">{order.customerPhone} {t('portal.159')}</span>
+ <span className="">{order.customerPhone} {t('portal.159')}</span>
  </a>
  </div>
 
@@ -2533,7 +2534,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Total & Payment Method */}
  <div className="space-y-1 md:text-left">
  <span className="font-bold opacity-60 block">{t('portal.112')}</span>
- <div className="text-xl font-black font-mono text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-xl font-black text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: order.totalAmount })}
  </div>
  <span className="text-[11px] font-bold opacity-80 block">
@@ -2565,7 +2566,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" onClick={() => setDrawerOrderId(null)} className="p-1 rounded-full opacity-60 hover:opacity-100" aria-label="إغلاق"><X className="w-5 h-5" /></button>
  </div>
  <div className="text-xs space-y-1 font-bold">
- <p>{drawerOrder.customerName} — <span className="font-mono">{drawerOrder.customerPhone}</span></p>
+ <p>{drawerOrder.customerName} — <span className="">{drawerOrder.customerPhone}</span></p>
  <p className="opacity-70">{drawerOrder.customerGovernorate} — {drawerOrder.customerAddress}</p>
  <p className="opacity-70 tabular-nums">{toLatinDigits(drawerOrder.createdAt)} — {STATUS_LABELS[drawerOrder.status]}</p>
  </div>
@@ -2580,11 +2581,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="text-emerald-700 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
  )}
  </div>
- <span className="font-mono font-black">{formatNum(item.price * item.quantity)}</span>
+ <span className="font-black">{formatNum(item.price * item.quantity)}</span>
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#C2410C] dark:text-[#E88B4D]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="text-[#C2410C] dark:text-[#E88B4D]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
  <p className="text-xs font-black text-emerald-700 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (تكلفة المنتجات {formatNum(drawerOrder.cogsTotal)})</p>
  )}
@@ -2698,7 +2699,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="w-full h-full object-cover"
  />
  {prod.badge && (
- <span className="absolute top-2 right-2 text-[10px] font-black bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white px-2 py-0.5 rounded-full">
+ <span className="absolute top-2 right-2 text-[11px] font-black bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white px-2 py-0.5 rounded-full">
  {prod.badge}
  </span>
  )}
@@ -2707,18 +2708,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Content */}
  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
  <div>
- <span className="text-[10px] font-bold opacity-60 uppercase">{prod.category}</span>
+ <span className="text-[11px] font-bold opacity-60 uppercase">{prod.category}</span>
  <h4 className="font-heading font-black text-sm line-clamp-1">{prod.name}</h4>
  {(() => { const h = inventoryHealth(prod); return (
- <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : h.health === 'low' ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
+ <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : h.health === 'low' ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
  ); })()}
  {caps.cogsProfit && typeof prod.costPrice === 'number' && (
- <span className="block text-[10px] font-bold opacity-60 mt-1">تكلفة {formatNum(prod.costPrice)} — ربح القطعة {formatNum(prod.price - prod.costPrice)}</span>
+ <span className="block text-[11px] font-bold opacity-60 mt-1">تكلفة {formatNum(prod.costPrice)} — ربح القطعة {formatNum(prod.price - prod.costPrice)}</span>
  )}
  </div>
 
  <div className="flex items-baseline justify-between pt-2 border-t border-inherit/20">
- <div className="font-mono font-black text-base text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="font-black text-base text-[#C2410C] dark:text-[#E88B4D]">
  {prod.price} {currentStore.storeConfig.currency}
  </div>
 
@@ -2758,9 +2759,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {sizes.flatMap((size) => colorList.map((color) => {
  const key = variantKey(size, color);
  return (
- <label key={key} className="text-[10px] font-black space-y-1">
+ <label key={key} className="text-[11px] font-black space-y-1">
  <span className="block opacity-70">{[size, color].filter(Boolean).join(' / ') || 'الكل'}</span>
- <input type="number" min="0" data-variant-stock={`${prod.id}:${key}`} defaultValue={prod.variantStock?.[key] ?? ''} placeholder="∞" onBlur={(e) => handleVariantStockChange(prod.id, key, e.target.value)} className="w-20 p-2 rounded-lg border border-inherit/30 bg-inherit font-mono font-bold text-xs" />
+ <input type="number" min="0" data-variant-stock={`${prod.id}:${key}`} defaultValue={prod.variantStock?.[key] ?? ''} placeholder="∞" onBlur={(e) => handleVariantStockChange(prod.id, key, e.target.value)} className="w-20 p-2 rounded-lg border border-inherit/30 bg-inherit font-bold text-xs" />
  </label>
  );
  }))}
@@ -2777,7 +2778,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ) : (
  <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">مخزون المقاسات والألوان</p><div className="flex gap-2 mt-2">{['S','M','L','XL'].map((z)=>(<span key={z} className="px-3 py-2 rounded-lg border font-mono text-xs">{z}: 12</span>))}</div></div>
+ <div className="p-5"><p className="font-heading font-black">مخزون المقاسات والألوان</p><div className="flex gap-2 mt-2">{['S','M','L','XL'].map((z)=>(<span key={z} className="px-3 py-2 rounded-lg border text-xs">{z}: 12</span>))}</div></div>
  </LockedFeature>
  )}
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-inventory-logs>
@@ -2787,7 +2788,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) : inventoryLogs.slice(0, 12).map((log) => (
  <div key={log.id} className="flex items-center justify-between text-[11px] font-bold border-b border-inherit/10 pb-1.5 last:border-0">
  <span className="line-clamp-1">{log.productName}{log.variantKey && log.variantKey !== '|' ? ` (${log.variantKey.replace('|', ' / ')})` : ''} — {log.reason === 'order_deduct' ? 'خصم طلب' : log.reason === 'order_restore' ? 'استرجاع إلغاء' : 'تعديل يدوي'}{log.orderId ? ` #${log.orderId}` : ''}</span>
- <span className={`font-mono font-black ${log.delta < 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{log.delta > 0 ? '+' : ''}{log.delta}{log.balanceAfter !== null ? ` → ${log.balanceAfter}` : ''}</span>
+ <span className={`font-black ${log.delta < 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{log.delta > 0 ? '+' : ''}{log.delta}{log.balanceAfter !== null ? ` → ${log.balanceAfter}` : ''}</span>
  </div>
  ))}
  </div>
@@ -2860,7 +2861,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب</span>
  </div>
  <div className="flex items-center gap-3">
- <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
+ <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
  <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#15803D] dark:text-[#4ADE80] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
  </div>
  </div>
@@ -2881,7 +2882,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="p-6 space-y-3">
  <h3 className="font-heading font-black text-lg">{t('portal.113')}</h3>
  <p className="text-xs font-bold opacity-70">{t('portal.161', { plan: PLAN_AR_NAME[planTier] })}</p>
- <div className="grid grid-cols-3 gap-3">{['الإيرادات','متوسط الطلب','الأكثر مبيعاً'].map((x)=>(<div key={x} className="rounded-xl border p-3"><p className="text-[10px] font-black opacity-60">{x}</p><p className="font-mono font-black">8,450</p></div>))}</div>
+ <div className="grid grid-cols-3 gap-3">{['الإيرادات','متوسط الطلب','الأكثر مبيعاً'].map((x)=>(<div key={x} className="rounded-xl border p-3"><p className="text-[11px] font-black opacity-60">{x}</p><p className="font-black">8,450</p></div>))}</div>
  </div>
  </LockedFeature>
  ) : orders.length === 0 ? (
@@ -2901,10 +2902,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.117')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.117')}</span>
  <DollarSign className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(analyticsRevenue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.118')}</p>
@@ -2918,10 +2919,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.119')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.119')}</span>
  <ShoppingBag className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {analyticsBillableOrders.length} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.162', { count: deliveredCount })}</p>
@@ -2935,10 +2936,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.120')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.120')}</span>
  <TrendingUp className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(avgOrderValue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.121')}</p>
@@ -2952,10 +2953,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-mono font-black opacity-75">{t('portal.122')}</span>
+ <span className="text-xs font-black opacity-75">{t('portal.122')}</span>
  <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {deliveredCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.163', { count: orders.length })}</p>
@@ -2968,7 +2969,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  key={st}
  className="px-3 py-1.5 rounded-full border-2 border-inherit/20 text-xs font-black tabular-nums"
  >
- {STATUS_LABELS[st]}: <span className="font-mono">{statusCounts[st]}</span>
+ {STATUS_LABELS[st]}: <span className="">{statusCounts[st]}</span>
  </span>
  ))}
  </div>
@@ -2991,7 +2992,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  key={p.name}
  className="flex items-center gap-3 border-b border-inherit/10 pb-2 last:border-0 last:pb-0"
  >
- <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{i + 1}</span>
+ <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">{i + 1}</span>
  {p.imageUrl ? (
  <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border" />
  ) : null}
@@ -2999,7 +3000,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="font-bold text-xs line-clamp-1">{p.name}</div>
  <div className="text-[11px] opacity-60">{t('portal.164', { count: p.units })}</div>
  </div>
- <div className="font-mono font-black text-sm text-[#C2410C] dark:text-[#E88B4D]">
+ <div className="font-black text-sm text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: formatNum(p.revenue) })}
  </div>
  </div>
@@ -3021,12 +3022,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-2 last:border-0 last:pb-0 text-xs"
  >
  <div className="min-w-0">
- <span className="font-mono font-black">#{o.id}</span>
+ <span className="font-black">#{o.id}</span>
  <span className="opacity-70"> — {o.customerName}</span>
  </div>
  <div className="flex items-center gap-2 shrink-0">
  <span className="font-bold opacity-70">{STATUS_LABELS[o.status]}</span>
- <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">
+ <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: formatNum(o.totalAmount) })}
  </span>
  </div>
@@ -3051,9 +3052,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {settingsError && <p role="alert" className="text-xs font-black px-3 py-2 rounded-xl bg-red-500/10 border-2 border-red-500/40 text-red-700 dark:text-red-400">{settingsError}</p>}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
  <label className="font-bold space-y-1"><span className="block">رسوم الشحن الافتراضية (ج.م)</span>
- <input type="number" min="0" data-shipping-default value={settingsDraft.shippingFeeDefault ?? ''} placeholder="50" onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFeeDefault: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+ <input type="number" min="0" data-shipping-default value={settingsDraft.shippingFeeDefault ?? ''} placeholder="50" onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFeeDefault: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" /></label>
  <label className="font-bold space-y-1"><span className="block">شحن مجاني من (ج.م)</span>
- <input type="number" min="0" value={settingsDraft.freeShippingThreshold ?? ''} placeholder="—" onChange={(e) => setSettingsDraft((d) => ({ ...d, freeShippingThreshold: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+ <input type="number" min="0" value={settingsDraft.freeShippingThreshold ?? ''} placeholder="—" onChange={(e) => setSettingsDraft((d) => ({ ...d, freeShippingThreshold: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" /></label>
 </div>
 <div className="space-y-2">
 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3063,7 +3064,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs" data-shipping-governorates>
 {EGYPT_GOVERNORATES.map((gov) => (
 <label key={gov} className="font-bold space-y-1"><span className="block">{gov}</span>
-<input type="number" min="0" inputMode="numeric" data-shipping-gov={gov} value={settingsDraft.shippingFees?.[gov] ?? ''} placeholder={String(settingsDraft.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[gov])} onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFees: { ...(d.shippingFees ?? {}), [gov]: e.target.value === '' ? undefined as unknown as number : Math.max(0, Number(e.target.value) || 0) } }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+<input type="number" min="0" inputMode="numeric" data-shipping-gov={gov} value={settingsDraft.shippingFees?.[gov] ?? ''} placeholder={String(settingsDraft.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[gov])} onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFees: { ...(d.shippingFees ?? {}), [gov]: e.target.value === '' ? undefined as unknown as number : Math.max(0, Number(e.target.value) || 0) } }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" /></label>
 ))}
 </div>
 </div>
@@ -3078,7 +3079,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {label}
  </label>
  {numKey && payments[key] && (
- <input dir="ltr" data-payment-number={key} value={payments[numKey] ?? ''} placeholder="رقمك أنت (المحفظة/الحساب)" onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [numKey]: e.target.value } }))} className="flex-1 min-w-48 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <input dir="ltr" data-payment-number={key} value={payments[numKey] ?? ''} placeholder="رقمك أنت (المحفظة/الحساب)" onChange={(e) => setSettingsDraft((d) => ({ ...d, payments: { ...(d.payments ?? { cod: true, instapay: true, vodafoneCash: true }), [numKey]: e.target.value } }))} className="flex-1 min-w-48 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
  )}
  </div>
  );
@@ -3097,8 +3098,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>
  <h3 className="font-heading font-black text-base">أكواد الخصم</h3>
  <div className="flex flex-wrap gap-2 text-xs">
- <input dir="ltr" value={promoDraft.code} onChange={(e) => setPromoDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))} onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget.closest('div')?.querySelector('button') as HTMLButtonElement | null)?.click(); }} placeholder="CODE10" data-promo-code className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
- <input type="number" min="1" max="90" value={promoDraft.discountPct} onChange={(e) => setPromoDraft((d) => ({ ...d, discountPct: e.target.value }))} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" aria-label="نسبة الخصم %" />
+ <input dir="ltr" value={promoDraft.code} onChange={(e) => setPromoDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))} onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget.closest('div')?.querySelector('button') as HTMLButtonElement | null)?.click(); }} placeholder="CODE10" data-promo-code className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
+ <input type="number" min="1" max="90" value={promoDraft.discountPct} onChange={(e) => setPromoDraft((d) => ({ ...d, discountPct: e.target.value }))} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" aria-label="نسبة الخصم %" />
  <button type="button" onClick={() => {
    const code = promoDraft.code.trim().toUpperCase();
    const pct = Math.min(90, Math.max(1, Number(promoDraft.discountPct) || 0));
@@ -3111,7 +3112,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  {(settingsDraft.promoCodes ?? []).map((c) => (
  <div key={c.code} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
- <span className="font-mono font-black" dir="ltr">{c.code}</span><span>خصم {c.discountPct}%</span>
+ <span className="font-black" dir="ltr">{c.code}</span><span>خصم {c.discountPct}%</span>
  <button type="button" aria-pressed={c.active} onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).map((x) => x.code === c.code ? { ...x, active: !x.active } : x) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${c.active ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40' : 'opacity-60 border-inherit/30'}`}>{c.active ? 'شغال' : 'موقوف'}</button>
  <button type="button" onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).filter((x) => x.code !== c.code) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className="p-1.5 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-500/10" aria-label={`حذف ${c.code}`}><Trash2 className="w-4 h-4" /></button>
  </div>
@@ -3119,7 +3120,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ) : (
  <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
- <div className="p-5"><p className="font-heading font-black">أكواد الخصم</p><p className="font-mono text-sm mt-1" dir="ltr">WELCOME10 — 10%</p></div>
+ <div className="p-5"><p className="font-heading font-black">أكواد الخصم</p><p className="text-sm mt-1" dir="ltr">WELCOME10 — 10%</p></div>
  </LockedFeature>
  )}
 
@@ -3128,7 +3129,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <h3 className="font-heading font-black text-base">المصروفات</h3>
  <div className="flex flex-wrap gap-2 text-xs">
  <input value={expenseDraft.label} onChange={(e) => setExpenseDraft((d) => ({ ...d, label: e.target.value }))} placeholder="بند المصروف (إعلان، تغليف…)" className="flex-1 min-w-40 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
- <input type="number" min="0" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="المبلغ" className="w-28 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <input type="number" min="0" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="المبلغ" className="w-28 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
  <button type="button" onClick={() => {
    const amount = Math.max(0, Number(expenseDraft.amount) || 0);
    if (!expenseDraft.label.trim() || !amount || !activeSubdomain) return;
@@ -3139,7 +3140,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  {expenses.slice(0, 8).map((e) => (
  <div key={e.id} className="flex items-center justify-between gap-2 text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
- <span className="flex-1 min-w-0 truncate">{e.label}</span><span className="font-mono font-black">{formatNum(e.amount)} {t('pricing.008')}</span>
+ <span className="flex-1 min-w-0 truncate">{e.label}</span><span className="font-black">{formatNum(e.amount)} {t('pricing.008')}</span>
  <button type="button" aria-label={`حذف مصروف ${e.label}`} onClick={() => { if (!activeSubdomain || !confirm(`حذف مصروف «${e.label}»؟ هيتعدّل صافي الربح.`)) return; const next = expenses.filter((x) => x.id !== e.id); setExpenses(next); saveExpenses(activeSubdomain, next); }} className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10"><Trash2 className="w-4 h-4" /></button>
  </div>
  ))}
@@ -3169,7 +3170,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </p>
  </div>
  <div className="flex flex-wrap items-center gap-2">
- <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#C2410C]/[0.07] font-mono font-black text-sm" data-referral-code>
+ <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#C2410C]/[0.07] font-black text-sm" data-referral-code>
  {referralCodeForSlug(activeSubdomain ?? '')}
  </span>
  <button
@@ -3201,7 +3202,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <ul className="space-y-1 text-xs font-bold">
  {referral.status?.referrals.slice(0, 6).map((r) => (
  <li key={r.referredSlug} className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-1 last:border-0">
- <span dir="ltr" className="font-mono">{r.referredSlug}</span>
+ <span dir="ltr" className="">{r.referredSlug}</span>
  <span className={r.status === 'credited' ? 'text-emerald-700 dark:text-emerald-400 font-black' : 'opacity-60'}>
  {r.status === 'credited'
  ? lang === 'ar' ? 'مؤكدة ✓' : 'Credited ✓'
@@ -3337,7 +3338,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C] dark:text-[#E88B4D]" />}
  <span className="truncate">{lang === 'ar' ? p.name : p.nameEn}</span>
  </span>
- <span className="block text-[10px] opacity-60 mt-1 leading-relaxed">{p.desc}</span>
+ <span className="block text-[11px] opacity-60 mt-1 leading-relaxed">{p.desc}</span>
  </button>
  );
  })}
@@ -3392,7 +3393,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  min="0"
  value={formPrice}
  onChange={(e) => handlePriceChange(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
@@ -3404,7 +3405,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder={t('portal.047')}
  value={formOriginalPrice}
  onChange={(e) => handleOriginalPriceChange(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
@@ -3417,7 +3418,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder="0"
  value={formDiscount}
  onChange={(e) => handleDiscountChange(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
  </div>
@@ -3460,10 +3461,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  value={formImageUrl}
  onChange={(e) => setFormImageUrl(e.target.value)}
  placeholder={t('portal.051')}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit text-[11px]"
  dir="ltr"
  />
- <p className="text-[10px] opacity-60 mt-1 font-bold">{lang === 'ar' ? 'الصورة هتظهر في متجرك فور حفظها.' : 'The image appears in your store as soon as you save.'}</p>
+ <p className="text-[11px] opacity-60 mt-1 font-bold">{lang === 'ar' ? 'الصورة هتظهر في متجرك فور حفظها.' : 'The image appears in your store as soon as you save.'}</p>
  </div>
 
  <div>
@@ -3510,7 +3511,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder={t('portal.055')}
  value={formCostPrice}
  onChange={(e) => setFormCostPrice(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
@@ -3533,7 +3534,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder={t('portal.057')}
  value={formColors}
  onChange={(e) => setFormColors(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit text-[11px]"
  dir="ltr"
  />
  </div>
@@ -3549,7 +3550,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder={t('portal.058')}
  value={formRating}
  onChange={(e) => setFormRating(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
@@ -3561,7 +3562,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder="0"
  value={formReviewsCount}
  onChange={(e) => setFormReviewsCount(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
 
@@ -3572,7 +3573,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  placeholder={t('portal.059')}
  value={formSoldCount}
  onChange={(e) => setFormSoldCount(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
+ className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
  </div>
  </div>
@@ -3616,7 +3617,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
        <div className="space-y-2">
          <div className="relative">
-           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-zinc-600 dark:text-zinc-400 pointer-events-none">
+           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-600 dark:text-zinc-400 pointer-events-none">
              https://
            </span>
            <input
@@ -3625,12 +3626,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
              placeholder={t('portal.062')}
              value={newCustomDomainInput}
              onChange={(e) => setNewCustomDomainInput(e.target.value)}
-             className="w-full pl-18 pr-3 py-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#3A3A3A] bg-neutral-50 dark:bg-[#1C1C1C] font-mono text-xs font-bold focus:border-[#D9722B] outline-hidden text-left"
+             className="w-full pl-18 pr-3 py-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#3A3A3A] bg-neutral-50 dark:bg-[#1C1C1C] text-xs font-bold focus:border-[#D9722B] outline-hidden text-left"
            />
          </div>
 
          {/* DNS Help & Real Records Cards */}
-         <div className="p-3.5 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border border-zinc-200 dark:border-[#333333] text-xs font-mono font-bold space-y-2.5 text-zinc-600 dark:text-zinc-300">
+         <div className="p-3.5 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border border-zinc-200 dark:border-[#333333] text-xs font-bold space-y-2.5 text-zinc-600 dark:text-zinc-300">
            <div className="text-[#C2410C] dark:text-[#E88B4D] font-heading font-black text-xs flex items-center justify-between">
              <span>{t('portal.146')}</span>
             </div>
@@ -3638,8 +3639,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
            {/* Record 1: A Record */}
            <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
              <div>
-               <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.147')}</span>
-               <span className="font-mono text-xs">@ <ArrowLeft className="w-3 h-3 inline" /> 76.76.21.21</span>
+               <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.147')}</span>
+               <span className="text-xs">@ <ArrowLeft className="w-3 h-3 inline" /> 76.76.21.21</span>
              </div>
              <button
                type="button"
@@ -3655,8 +3656,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
            {/* Record 2: CNAME Record */}
            <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
              <div>
-               <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.148')}</span>
-               <span className="font-mono text-xs">www <ArrowLeft className="w-3 h-3 inline" /> cname.vercel-dns.com</span>
+               <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.148')}</span>
+               <span className="text-xs">www <ArrowLeft className="w-3 h-3 inline" /> cname.vercel-dns.com</span>
              </div>
              <button
                type="button"

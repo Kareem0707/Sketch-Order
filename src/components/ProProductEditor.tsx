@@ -661,7 +661,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                       const stock = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
                       setVariants((prev) => prev.map((x) => (x.id === v.id ? { ...x, stock } : x)));
                     }}
-                    className="w-24 rounded-lg border border-black/20 px-2 py-1.5 font-mono text-xs font-bold"
+                    className="w-24 rounded-lg border border-black/20 px-2 py-1.5 tabular-nums text-xs font-bold"
                   />
                 </label>
                 <p className="mb-1.5 flex items-center gap-1 text-[11px] font-black opacity-70">

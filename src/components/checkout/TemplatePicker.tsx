@@ -116,7 +116,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               <span className="font-heading font-black text-base text-[#0F0F0F] dark:text-white" dir="ltr">
                 {templateDisplayName(selected.nameEn)}
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
                 {nicheLabel(nicheOf(selected))}
               </span>
             </div>
@@ -221,13 +221,13 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                       >
                         {templateDisplayName(meta.nameEn)}
                       </span>
-                      <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-px rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
+                      <span className="inline-block mt-0.5 text-[11px] font-bold px-1.5 py-px rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
                         {nicheLabel(nicheOf(meta))}
                       </span>
                     </span>
                   </button>
                   {isSelected && (
-                    <span className="absolute top-8 start-2.5 z-10 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#D9722B] text-white flex items-center gap-0.5 shadow">
+                    <span className="absolute top-8 start-2.5 z-10 text-[11px] font-black px-1.5 py-0.5 rounded-full bg-[#D9722B] text-white flex items-center gap-0.5 shadow">
                       <Check className="w-3 h-3" strokeWidth={3.5} /> محدد
                     </span>
                   )}
@@ -238,7 +238,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                       setPreviewMeta(meta);
                     }}
                     aria-label={`معاينة ${templateDisplayName(meta.nameEn)}`}
-                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[10px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#D9722B] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
+                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#D9722B] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
                   >
                     معاينة <ArrowUpLeft className="w-3 h-3" strokeWidth={2.5} />
                   </button>

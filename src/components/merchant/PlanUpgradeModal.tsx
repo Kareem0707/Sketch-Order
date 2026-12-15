@@ -262,11 +262,14 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
     }
   };
 
+  // Checkout 3-token system (same as OrderModal step 3): solid
+  // canvas (#FAF9F6 / #111111, no dot-grid), neutral surface
+  // (white / #1C1C1C), ink (#0F0F0F / white) + ONE orange accent.
   const card = dark
-    ? 'bg-[#1C1C1C] border-[#333333] text-white'
-    : 'bg-white border-[#0F0F0F] text-[#141517]';
-  const muted = dark ? 'text-white/60' : 'text-[#5A5E68]';
-  const inner = dark ? 'border-[#333333] bg-[#262626]' : 'border-[#E6E3DC] bg-[#FAF9F6]';
+    ? 'bg-[#111111] border-[#333333] text-white'
+    : 'bg-[#FAF9F6] border-[#0F0F0F] text-[#0F0F0F]';
+  const muted = dark ? 'text-white/60' : 'text-[#0F0F0F]/60';
+  const inner = dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-black/15 bg-white';
 
   return (
     <div
@@ -281,7 +284,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
     >
       <div
         dir="rtl"
-        className={`max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-2 p-5 shadow-2xl sm:rounded-3xl ${card}`}
+        className={`max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-2 p-5 shadow-2xl [font-family:Cairo,sans-serif] sm:rounded-3xl ${card}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -309,11 +312,11 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
         {successCode ? (
           <div className="space-y-4 py-2 text-center" data-upgrade-success>
-            <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+            <CheckCircle2 className="mx-auto h-14 w-14 text-[#C2410C] dark:text-[#E88B4D]" />
             <h3 className="font-heading text-base font-black">طلب الترقية اتبعت للإدارة ✓</h3>
             <p className={`text-sm font-bold leading-relaxed ${muted}`}>
               رقم طلبك{' '}
-              <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
+              <span className="tabular-nums font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
                 {successCode}
               </span>
               . أول ما إيصال التحويل يتراجع ويتعتمد، متجرك هيبقى على الباقة
@@ -358,11 +361,11 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
           </div>
         ) : pending ? (
           <div className="space-y-4 py-2 text-center" data-upgrade-pending>
-            <ReceiptText className="mx-auto h-12 w-12 text-amber-500" />
+            <ReceiptText className="mx-auto h-12 w-12 text-[#C2410C] dark:text-[#E88B4D]" />
             <h3 className="font-heading text-base font-black">طلب ترقيتك بانتظار المراجعة</h3>
             <p className={`text-sm font-bold leading-relaxed ${muted}`}>
               طلب{' '}
-              <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
+              <span className="tabular-nums font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
                 {latest?.requestCode}
               </span>{' '}
               ({formatNum(latest?.amountEgp ?? diffEgp)} ج.م) وصل للإدارة وبيتراجع.
@@ -380,7 +383,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
           <div className="space-y-4">
             {latest?.status === 'rejected' ? (
               <p
-                className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold leading-relaxed text-rose-800"
+                className="rounded-2xl border border-red-300 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-bold leading-relaxed text-red-700 dark:text-red-300"
                 data-upgrade-rejected-note
               >
                 طلب الترقية اللي فات ({latest.requestCode}) اترفض
@@ -393,19 +396,19 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
             <div className={`rounded-2xl border-2 p-4 ${inner}`} data-upgrade-pricing>
               <div className="flex items-center justify-between text-sm font-bold">
                 <span className={muted}>الباقة الاحترافية Pro</span>
-                <span className="font-mono font-black">{formatNum(proEgp)} ج.م</span>
+                <span className="tabular-nums font-black">{formatNum(proEgp)} ج.م</span>
               </div>
               <div className="mt-1.5 flex items-center justify-between text-sm font-bold">
                 <span className={muted}>باقتك الاقتصادية الحالية (مدفوعة)</span>
-                <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">
+                <span className="font-black tabular-nums text-[#0F0F0F] dark:text-white">
                   − {formatNum(economyEgp)} ج.م
                 </span>
               </div>
               <div
-                className={`mt-3 flex items-center justify-between border-t pt-3 ${dark ? 'border-[#333333]' : 'border-[#E6E3DC]'}`}
+                className={`mt-3 flex items-center justify-between border-t pt-3 ${dark ? 'border-[#333333]' : 'border-black/10'}`}
               >
                 <span className="text-sm font-black">فرق الترقية اللي هتدفعه</span>
-                <span className="font-mono text-2xl font-black text-[#C2410C] dark:text-[#E88B4D]" data-upgrade-diff>
+                <span className="tabular-nums text-2xl font-black text-[#C2410C] dark:text-[#E88B4D]" data-upgrade-diff>
                   {formatNum(diffEgp)} ج.م
                 </span>
               </div>
@@ -422,53 +425,92 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="طريقة الدفع">
                 {(
                   [
-                    { id: 'instapay', label: 'إنستاباي InstaPay', number: UPGRADE_INSTAPAY_NUMBER },
-                    { id: 'vodafone_cash', label: 'فودافون كاش', number: UPGRADE_VODAFONE_CASH_NUMBER },
+                    { id: 'instapay', label: 'إنستاباي — InstaPay', subtitle: 'تحويل فوري لحظي' },
+                    { id: 'vodafone_cash', label: 'فودافون كاش — Vodafone Cash', subtitle: 'محفظة إلكترونية' },
                   ] as const
-                ).map((option) => (
+                ).map((option) => {
+                  const isSelected = method === option.id;
+                  return (
                   <button
                     key={option.id}
                     type="button"
                     role="radio"
-                    aria-checked={method === option.id}
+                    aria-checked={isSelected}
                     data-upgrade-method={option.id}
                     onClick={() => setMethod(option.id)}
-                    className={`rounded-2xl border-2 p-3 text-right transition-colors ${
-                      method === option.id
-                        ? 'border-[#D9722B] bg-[#D9722B]/10'
+                    className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-right transition-colors ${
+                      isSelected
+                        ? 'border-[#D9722B] bg-[#D9722B]/[0.07] ring-2 ring-[#D9722B]/40'
                         : dark
-                          ? 'border-[#333333] bg-[#262626]'
-                          : 'border-[#E6E3DC] bg-white'
+                          ? 'border-[#333333] bg-[#1C1C1C] hover:border-white/40'
+                          : 'border-black/20 bg-white hover:border-[#0F0F0F]/60'
                     }`}
                   >
-                    <span className="block text-xs font-black">{option.label}</span>
-                    <span className="mt-1 block font-mono text-sm font-black" dir="ltr">
-                      {option.number}
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        isSelected ? 'border-[#D9722B]' : dark ? 'border-white/40' : 'border-[#0F0F0F]/40'
+                      }`}
+                    >
+                      {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-[#D9722B]" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-black leading-snug">{option.label}</span>
+                      <span className={`block text-[11px] font-bold leading-snug ${muted}`}>{option.subtitle}</span>
                     </span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
-              <button
-                type="button"
-                onClick={() => void copyNumber(payNumber)}
-                data-upgrade-copy
-                className={`flex w-full items-center justify-between rounded-2xl border-2 border-dashed px-4 py-3 ${inner}`}
-              >
-                <span className="font-mono text-base font-black tracking-wider" dir="ltr">
-                  {payNumber}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#C2410C] dark:text-[#E88B4D]">
-                  {copied === payNumber ? (
-                    <>
-                      <Check className="h-4 w-4" /> اتنسخ
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4" /> انسخ الرقم
-                    </>
-                  )}
-                </span>
-              </button>
+              <div className={`space-y-3 rounded-2xl border-2 px-4 py-3.5 ${inner}`}>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="min-w-0">
+                    <div className={`text-[11px] font-bold ${muted}`}>
+                      {method === 'vodafone_cash' ? 'رقم فودافون كاش للتحويل:' : 'رقم إنستاباي للتحويل:'}
+                    </div>
+                    <div className="text-2xl font-black tracking-wider tabular-nums sm:text-3xl" dir="ltr">
+                      {payNumber}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyNumber(payNumber)}
+                    data-upgrade-copy
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition-colors ${
+                      copied === payNumber
+                        ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+                        : dark
+                          ? 'border-2 border-white/40 bg-[#262626] text-white hover:bg-white/[0.06]'
+                          : 'border-2 border-[#0F0F0F] bg-white text-[#0F0F0F] hover:bg-black/[0.04]'
+                    }`}
+                  >
+                    {copied === payNumber ? (
+                      <>
+                        <Check className="h-4 w-4" /> اتنسخ
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" /> نسخ الرقم
+                      </>
+                    )}
+                  </button>
+                </div>
+                {method === 'instapay' ? (
+                  <a
+                    href="https://www.instapay.eg/"
+                    target="_blank"
+                    rel="noreferrer"
+                    data-upgrade-instapay-open
+                    className="flex items-center justify-center gap-2 rounded-xl border-2 border-[#0F0F0F] bg-[#0F0F0F] p-2.5 text-xs font-black text-white transition-opacity hover:opacity-90 dark:border-white/40 dark:bg-white dark:text-[#0F0F0F]"
+                  >
+                    فتح إنستاباي ↗
+                  </a>
+                ) : (
+                  <p className={`text-center text-[11px] font-bold ${muted}`}>
+                    افتح محفظة فودافون كاش وحوّل على الرقم اللي فوق
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Receipt upload */}
@@ -487,7 +529,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                 }}
               />
               {receiptDataUrl ? (
-                <div className={`flex items-center gap-3 rounded-2xl border-2 p-3 ${inner}`}>
+                <div className={`flex items-center gap-3 rounded-2xl border-2 border-[#D9722B] p-3 ${inner}`}>
                   {receiptDataUrl.startsWith('data:image/') ? (
                     <img
                       src={receiptDataUrl}
@@ -512,7 +554,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                       setReceiptDataUrl(null);
                       setReceiptName('');
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-black/15 dark:border-white/20 bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -523,7 +565,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                   disabled={receiptBusy}
                   onClick={() => fileRef.current?.click()}
                   data-upgrade-receipt-pick
-                  className={`flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-5 text-center disabled:opacity-60 ${inner}`}
+                  className={`flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors hover:border-[#D9722B] hover:bg-[#D9722B]/[0.07] disabled:opacity-60 ${dark ? 'border-white/30 bg-[#1C1C1C]' : 'border-[#0F0F0F]/50 bg-white'}`}
                 >
                   {receiptBusy ? (
                     <Loader2 className="h-6 w-6 animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
@@ -550,7 +592,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
             {errorAr ? (
               <p
-                className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold leading-relaxed text-rose-800"
+                className="rounded-2xl border border-red-300 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-bold leading-relaxed text-red-700 dark:text-red-300"
                 data-upgrade-error
                 role="alert"
               >

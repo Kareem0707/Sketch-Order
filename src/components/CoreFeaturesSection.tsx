@@ -61,7 +61,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       title: t('features.001'),
       titleEn: 'BUY ONCE, OWN FOREVER',
       badge: t('features.002'),
-      tagColor: 'bg-emerald-500 text-white dark:bg-emerald-600',
+      tagColor: 'bg-[#141517] text-white dark:bg-[#26282B]',
       image: '/assets/features/buy-once-own-forever.jpg',
       points: [
         t('features.003'),
@@ -89,7 +89,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       title: t('features.011'),
       titleEn: 'LIFETIME WARRANTY & PEACE OF MIND',
       badge: t('features.012'),
-      tagColor: 'bg-blue-600 text-white dark:bg-blue-600',
+      tagColor: 'bg-[#5A5E68] text-white dark:bg-[#5A5E68]',
       image: '/assets/features/lifetime-warranty.jpg',
       points: [
         t('features.013'),
@@ -106,7 +106,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-mono font-black -rotate-1 sketch-shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-black -rotate-1 sketch-shadow-sm">
             <Sparkles className="w-3.5 h-3.5 text-[#D9722B]" />
             <span>{t('features.017')}</span>
           </div>
@@ -170,7 +170,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                   
                   {/* Floating Badge on Image */}
                   <div className="absolute top-2.5 right-2.5 z-10">
-                    <span className={`text-[10px] font-mono font-black px-2.5 py-0.5 rounded-full shadow-sm ${feature.tagColor}`}>
+                    <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full shadow-sm ${feature.tagColor}`}>
                       {feature.badge}
                     </span>
                   </div>
@@ -227,7 +227,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             booking CTA for all three features (opens checkout). */}
         <div className="mt-6 w-full rounded-[20px] border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C] p-4 sm:p-5 shadow-[4px_4px_0_#0F0F0F] dark:shadow-[4px_4px_0_#262626] flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm -rotate-2">
+            <div className="w-10 h-10 rounded-xl bg-[#D9722B] text-white flex items-center justify-center shrink-0 shadow-sm -rotate-2">
               <Award className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -264,7 +264,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                 <h3 className="font-heading font-black text-lg text-[#0F0F0F] dark:text-white">
                   {selectedImageModal.title}
                 </h3>
-                <span className="text-xs font-mono text-zinc-400">{selectedImageModal.description}</span>
+                <span className="text-xs text-zinc-400">{selectedImageModal.description}</span>
               </div>
               <button
                 onClick={() => setSelectedImageModal(null)}
@@ -284,7 +284,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-xs font-bold font-mono px-3 py-1 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
                 {selectedImageModal.badge}
               </span>
               <SketchButton

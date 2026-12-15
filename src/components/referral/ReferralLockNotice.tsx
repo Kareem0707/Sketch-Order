@@ -53,7 +53,7 @@ export const ReferralLockNotice: React.FC<ReferralLockNoticeProps> = ({
             {referralCode ? (
               <>
                 {' '}
-                <span dir="ltr" className="font-mono font-black">
+                <span dir="ltr" className="font-black">
                   {referralCode}
                 </span>
               </>
@@ -71,7 +71,7 @@ export const ReferralLockNotice: React.FC<ReferralLockNoticeProps> = ({
             {referralCode ? (
               <>
                 {' '}
-                <span dir="ltr" className="font-mono font-black">
+                <span dir="ltr" className="font-black">
                   {referralCode}
                 </span>
               </>

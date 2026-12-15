@@ -24,6 +24,7 @@ import { setDockOverlayOpen } from '../lib/dockOverlay';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { SketchBadge } from './ui/SketchBadge';
 import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
@@ -143,7 +144,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   </svg>
                 )}
               </button>
-              <span className="text-[10px] font-mono font-bold bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F] dark:border-[#333333] px-2 py-0.5 rounded-md mt-1">{t('hero.007')}</span>
+              <SketchBadge variant="subtle" size="compact" className="mt-1">{t('hero.007')}</SketchBadge>
             </div>
 
             {/* Speech Bubble Headline */}
@@ -270,7 +271,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               />
             </div>
             {/* Item 2 — count pill in the brand orange, not generic green. */}
-            <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036', { count: publicTemplateCount })}</span>
+            <SketchBadge variant="ink" numeric={publicTemplateCount}>{t('nav.036', { count: '' }).trim()}</SketchBadge>
           </div>
 
           <div data-home-templates={visibleTemplates.length} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
@@ -338,19 +339,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{publicTemplateCount}</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{publicTemplateCount}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">0%</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">0%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.018')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">100%</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">100%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.019')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">{t('hero.020')}</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{t('hero.020')}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.021')}</div>
           </div>
         </div>

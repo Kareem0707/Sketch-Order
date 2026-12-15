@@ -225,7 +225,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
               aria-haspopup="dialog"
               className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#141517]/15 bg-white/85 py-1.5 pe-3 ps-1.5 shadow-[0_10px_28px_rgba(20,21,23,0.18)] backdrop-blur-xl backdrop-saturate-150 transition-transform active:scale-95 dark:border-white/15 dark:bg-[#1C1C1C]/85"
             >
-              <span className="flex h-6 min-w-8 items-center justify-center rounded-full bg-[#F97316] px-1.5 font-mono text-[11px] font-black text-white">
+              <span className="flex h-6 min-w-8 items-center justify-center rounded-full bg-[#F97316] px-1.5 text-[11px] font-black text-white">
                 {active.num}
               </span>
               <span className="relative block h-5 min-w-14 overflow-hidden text-start">
@@ -284,7 +284,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
                     }`}
                   >
                     <span
-                      className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-full font-mono text-xs font-black ${
+                      className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-full text-xs font-black ${
                         isActive
                           ? 'bg-[#F97316] text-white'
                           : 'bg-[#141517]/8 text-[#141517]/70 dark:bg-white/10 dark:text-white/70'

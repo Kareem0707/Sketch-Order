@@ -99,12 +99,12 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-black text-base text-[#141517]">{store.brandName}</h3>
-                        <span className="font-mono text-[11px] font-bold text-[#C2410C] bg-orange-50 border border-orange-200 rounded-md px-2 py-0.5 break-all" dir="ltr">
+                        <span className="text-[11px] font-bold text-[#C2410C] bg-orange-50 border border-orange-200 rounded-md px-2 py-0.5 break-all" dir="ltr">
                           /store/{subdomain}
                         </span>
                       </div>
                       <p className="text-xs font-bold text-[#5A5E68] mt-0.5">
-                        المالك: {store.ownerName} · <span className="font-mono" dir="ltr">{store.ownerPhone}</span>
+                        المالك: {store.ownerName} · <span className="" dir="ltr">{store.ownerPhone}</span>
                         {store.ownerEmail ? (
                           <>
                             {' '}· <span dir="ltr">{store.ownerEmail}</span>
@@ -171,8 +171,8 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                       onClick={() => onToggleStatus(subdomain)}
                       className={
                         isActive
-                          ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-black border border-amber-200 transition-colors'
-                          : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-black border border-emerald-200 transition-colors'
+                          ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-50 hover:bg-neutral-100 text-amber-700 text-xs font-black border border-neutral-200 transition-colors'
+                          : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-50 hover:bg-neutral-100 text-emerald-700 text-xs font-black border border-neutral-200 transition-colors'
                       }
                     >
                       <Power className="w-4 h-4" strokeWidth={1.75} />
@@ -182,7 +182,7 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => onDelete(subdomain)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 text-xs font-black border border-rose-200 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-neutral-50 text-rose-700 text-xs font-black border border-neutral-200 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                       مسح المتجر

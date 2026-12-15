@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+/* Platform chrome tokens (Worker C purge): Cairo is THE platform font
+   (font-sans roots in App/Privacy previously fell back to system sans;
+   merchant storefronts keep their own --store-font-family, untouched),
+   and platform colour is 3-token ink / orange / muted. Semantic
+   success/error/warning stay as subtle text/icon/dot only — no tinted
+   rainbow panels. Accent display words keep .font-curly (brand). */
+@theme {
+  --font-sans: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-ink: #141517;
+  --color-accent: #D9722B;
+  --color-muted: #5A5E68;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
@@ -541,7 +554,7 @@ html.dark .btn-sketch-primary {
 
 html.dark .btn-sketch-primary:hover {
   background-color: #9A3412 !important;
-  border-color: #F59E0B !important;
+  border-color: #F97316 !important;
   color: #FFFFFF !important;
   box-shadow: -6px 6px 0px #FAF8F5 !important;
 }
@@ -1358,7 +1371,7 @@ html.dark .fx-ambient-bg::after {
    - vaul sheets / auto-animate -> plain CSS + the existing modal pattern.
    Tokens: warm dot-grid page #FAF9F6, hairline #E6E3DC, charcoal
    #141517, Sketch Orange #F97316 (the marketplace's own orange — the
-   site's #D9722B stays everywhere else), emerald #10B981.
+   site's #D9722B stays everywhere else).
    RULES: transform / opacity only (one tiny column-gap exception on the
    dual-phone row, two small elements); hover-only effects live inside
    @media (hover:hover) and (pointer:fine); reduced motion kills them.
@@ -1370,7 +1383,6 @@ html.dark .fx-ambient-bg::after {
   --mk-charcoal: #141517;
   --mk-orange: #F97316;
   --mk-orange-deep: #EA580C;
-  --mk-emerald: #10B981;
   --mk-card: #FFFFFF;
   --mk-muted: #6F6E68;
   --mk-ink: #141517;
@@ -1586,13 +1598,13 @@ html.dark .marketplace-liquid-glass {
    Do not edit rules above this banner from this batch.
    ===================================================================== */
 
-/* Pro plan price (2,400): warm-gold shimmer gradient text. The peak
-   is #FDE68A (never #FFFFFF — a white peak washed the digit out
+/* Pro plan price (2,400): orange-ramp shimmer gradient text. The peak
+   is #FDBA74 (never #FFFFFF — a white peak washed the digit out
    against the white card, Screenshot__1475). The gradient rests
    off-canvas (120% / -120%) so the price reads solid orange most
    of the cycle and flashes once. */
 .pro-price-shimmer {
-  background-image: linear-gradient(110deg, #C2410C 0%, #EA580C 34%, #F59E0B 46%, #FDE68A 50%, #F59E0B 54%, #EA580C 66%, #C2410C 100%);
+  background-image: linear-gradient(110deg, #C2410C 0%, #EA580C 34%, #F97316 46%, #FDBA74 50%, #F97316 54%, #EA580C 66%, #C2410C 100%);
   background-size: 230% 100%;
   -webkit-background-clip: text;
   background-clip: text;

@@ -121,6 +121,7 @@ import {
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge } from './footer/SketchBadge';
+import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
 import type { CartItem } from '../types';
 
@@ -592,7 +593,7 @@ const ProductMiniCard: React.FC<{
         </span>
       )}
       <div className="flex items-center justify-between gap-1">
-        <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+        <div className="min-w-0 truncate tabular-nums text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
           <StorePrice product={product} />
           {product.originalPrice && product.originalPrice > product.price && (
             <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
@@ -1147,7 +1148,7 @@ const InteractiveProductCard: React.FC<{
           </span>
         )}
         <div className="flex items-center justify-between gap-1">
-          <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+          <div className="min-w-0 truncate tabular-nums text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
             <StorePrice product={product} />
             {product.originalPrice && product.originalPrice > product.price && (
               <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
@@ -1229,7 +1230,7 @@ const InteractiveProductRow: React.FC<{
         />
       )}
       <span
-        className="shrink-0 font-mono text-[8px] font-black @[40rem]:text-[9px]"
+        className="shrink-0 tabular-nums text-[8px] font-black @[40rem]:text-[9px]"
         style={{ color: theme.priceColor }}
       >
         <StorePrice product={product} />
@@ -1574,7 +1575,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
             {p.name}
           </span>
           <span
-            className={`shrink-0 font-mono font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
+            className={`shrink-0 tabular-nums font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
             style={{ color: theme.priceColor }}
           >
             <StorePrice product={p} />
@@ -1666,7 +1667,7 @@ const InteractiveFeatureCard: React.FC<{
         >
           {p0.name}
         </div>
-        <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+        <div className="tabular-nums text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
           <StorePrice product={p0} />
           {p0.originalPrice && p0.originalPrice > p0.price && (
             <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
@@ -2362,7 +2363,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
           {['05', '12', '30'].map((v) => (
             <span
               key={v}
-              className="rounded-md bg-white/95 px-1.5 py-1 font-mono text-[8px] font-black @[64rem]:px-3 @[64rem]:py-2 @[64rem]:text-base"
+              className="rounded-md bg-white/95 px-1.5 py-1 tabular-nums text-[8px] font-black @[64rem]:px-3 @[64rem]:py-2 @[64rem]:text-base"
               style={{ color: theme.priceColor }}
             >
               {v}
@@ -2383,7 +2384,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
             {['05', '12', '30'].map((v) => (
               <span
                 key={v}
-                className="rounded-md px-1.5 py-0.5 font-mono text-[8px] font-black @[64rem]:px-2.5 @[64rem]:py-1 @[64rem]:text-sm"
+                className="rounded-md px-1.5 py-0.5 tabular-nums text-[8px] font-black @[64rem]:px-2.5 @[64rem]:py-1 @[64rem]:text-sm"
                 style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
               >
                 {v}
@@ -2744,7 +2745,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
             >
               {p0.name}
             </div>
-            <div className="font-mono text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
+            <div className="tabular-nums text-[9px] font-black @[40rem]:text-[10px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
               <StorePrice product={p0} />
               {p0.originalPrice && p0.originalPrice > p0.price && (
                 <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
@@ -2798,7 +2799,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
                 />
               )}
               <span
-                className="shrink-0 font-mono text-[8px] font-black @[40rem]:text-[9px]"
+                className="shrink-0 tabular-nums text-[8px] font-black @[40rem]:text-[9px]"
                 style={{ color: theme.priceColor }}
               >
                 <StorePrice product={p} />
@@ -2822,7 +2823,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
             {p.name}
           </span>
           <span
-            className={`shrink-0 font-mono font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
+            className={`shrink-0 tabular-nums font-black ${big ? 'text-[8px] @[64rem]:text-[16px]' : 'text-[7px] @[64rem]:text-[14px]'}`}
             style={{ color: theme.priceColor }}
           >
             <StorePrice product={p} />
@@ -2972,7 +2973,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
             <ShoppingBag className="h-3 w-3" />
             <span>2</span>
           </span>
-          <span className="font-mono text-[8px] font-black">{cartTotal} ج.م</span>
+          <span className="tabular-nums text-[8px] font-black">{cartTotal} ج.م</span>
         </div>
       );
     // Phase 3 density: the floating cart is NEVER an unpadded absolute
@@ -2997,7 +2998,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
             <ShoppingBag className="h-3.5 w-3.5 @[22rem]:h-4 @[22rem]:w-4" style={{ color: theme.priceColor }} />
             <span>🛍 02</span>
           </span>
-          <span className="font-mono text-[8px] font-black tabular-nums @[22rem]:text-[11px]" style={{ color: theme.priceColor }}>
+          <span className="tabular-nums text-[8px] font-black tabular-nums @[22rem]:text-[11px]" style={{ color: theme.priceColor }}>
             {cartTotal} ج.م
           </span>
         </div>
@@ -3376,7 +3377,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
                 <span key={p.id} className="flex min-w-0 items-center gap-2 text-sm font-bold" style={{ color: theme.textColor }}>
                   <CoverSmartImage slot="thumbnail" src={p.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" />
                   <span className="truncate">{p.name}</span>
-                  <span className="shrink-0 font-mono font-black" style={{ color: theme.priceColor }}>
+                  <span className="shrink-0 tabular-nums font-black" style={{ color: theme.priceColor }}>
                     <StorePrice product={p} />
                   </span>
                   <span className="shrink-0 font-bold opacity-50 line-through">{p.originalPrice} ج.م</span>
@@ -3583,7 +3584,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
               <div className="truncate text-[7px] leading-tight font-bold">{p.name}</div>
               <div className="text-[6px] leading-tight opacity-60">×1</div>
             </div>
-            <span className="shrink-0 font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
+            <span className="shrink-0 tabular-nums text-[7px] font-black" style={{ color: theme.priceColor }}>
               <StorePrice product={p} />
             </span>
           </div>
@@ -3591,7 +3592,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         <div className="flex shrink-0 flex-col gap-0 border-t pt-1" style={{ borderColor: withAlpha(theme.textColor, 0.12) }}>
           <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>المجموع الفرعي</span>
-            <span className="font-mono">{subtotal} ج.م</span>
+            <span className="tabular-nums">{subtotal} ج.م</span>
           </div>
           <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>التوصيل</span>
@@ -3599,7 +3600,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
           </div>
           <div className="flex items-center justify-between text-[8px] font-black leading-tight">
             <span>الإجمالي</span>
-            <span className="font-mono" style={{ color: theme.priceColor }}>{subtotal} ج.م</span>
+            <span className="tabular-nums" style={{ color: theme.priceColor }}>{subtotal} ج.م</span>
           </div>
         </div>
         <OneLineCta theme={theme} phone2>تأكيد الطلب ←</OneLineCta>
@@ -3699,7 +3700,7 @@ const EditorialStorySheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
           >
             <span
-              className="shrink-0 font-mono text-[8px] font-black"
+              className="shrink-0 tabular-nums text-[8px] font-black"
               style={{ color: theme.priceColor }}
               dir="ltr"
             >
@@ -3707,7 +3708,7 @@ const EditorialStorySheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
             </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[7px] leading-tight font-bold @[22rem]:text-[11.5px]">{p.name}</div>
-              <div className="font-mono text-[7px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
+              <div className="tabular-nums text-[7px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
                 {p.price} ج
               </div>
             </div>
@@ -3752,7 +3753,7 @@ const BentoSpecSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           <div className="flex items-center gap-0.5 truncate text-[7px] font-black @[22rem]:py-2 @[22rem]:text-[11.5px]">
             <Star className="h-2 w-2 shrink-0 fill-amber-400 text-amber-400" />
             <span className="shrink-0">{p0.rating ? p0.rating.toFixed(1) : 'جديد'}</span>
-            <span className="shrink-0 font-mono" style={{ color: theme.priceColor }}>
+            <span className="shrink-0 tabular-nums" style={{ color: theme.priceColor }}>
               {p0.price} ج
             </span>
           </div>
@@ -3785,7 +3786,7 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
           {/* Module 3: name + price below the photo, never on it. */}
           <div className="flex items-baseline justify-between gap-1.5 pt-1">
             <span className="min-w-0 truncate text-[7px] font-bold @[22rem]:text-[11.5px]">{p0.name}</span>
-            <span className="shrink-0 font-mono text-[7px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
+            <span className="shrink-0 tabular-nums text-[7px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
               <StorePrice product={p0} />
             </span>
           </div>
@@ -3826,7 +3827,7 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
           style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
           <div className="truncate text-[7px] font-bold">أكمل الطقم: {p1.name}</div>
-          <div className="font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
+          <div className="tabular-nums text-[7px] font-black" style={{ color: theme.priceColor }}>
             <StorePrice product={p1} />
           </div>
         </div>
@@ -3876,7 +3877,7 @@ const VsComparisonSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
           style={{ backgroundColor: theme.cardBg, borderColor: withAlpha(theme.accent, 0.45) }}
         >
           <div className="truncate text-[6px] font-bold">{cheaper.name}</div>
-          <div className="truncate font-mono text-[6px] font-black" style={{ color: theme.priceColor }}>
+          <div className="truncate tabular-nums text-[6px] font-black" style={{ color: theme.priceColor }}>
             وفّر {saving} ج · الأرخص
           </div>
         </div>
@@ -3905,7 +3906,7 @@ const VaultDropSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
         </div>
         <div className="flex shrink-0 items-center gap-1" dir="ltr">
           <span
-            className="flex items-center gap-1 rounded-md px-1.5 py-0 font-mono text-[7px] font-black"
+            className="flex items-center gap-1 rounded-md px-1.5 py-0 tabular-nums text-[7px] font-black"
             style={{ backgroundColor: theme.cardBg, color: theme.priceColor }}
           >
             <Timer className="h-2.5 w-2.5" />
@@ -3918,7 +3919,7 @@ const VaultDropSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
               photo (was a frosted gradient overlay across it). */}
           <div className="flex items-baseline justify-between gap-1.5 pt-1">
             <span className="min-w-0 truncate text-[8px] font-black @[22rem]:text-[12px]">{p0.name}</span>
-            <span className="shrink-0 font-mono text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
+            <span className="shrink-0 tabular-nums text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
               <StorePrice product={p0} />
             </span>
           </div>
@@ -3973,7 +3974,7 @@ const MonolithCraftSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =
           <span className="shrink-0 opacity-50">·</span>
           <span className="shrink-0">{p0.category}</span>
           <span className="shrink-0 opacity-50">·</span>
-          <span className="shrink-0 font-mono" style={{ color: theme.priceColor }}>
+          <span className="shrink-0 tabular-nums" style={{ color: theme.priceColor }}>
             {p0.price} ج
           </span>
         </div>
@@ -3981,7 +3982,7 @@ const MonolithCraftSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =
           className="shrink-0 rounded-xl border px-2 py-1"
           style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
-          <div className="text-center font-mono text-[7px] font-black" style={{ color: theme.priceColor }}>
+          <div className="text-center tabular-nums text-[7px] font-black" style={{ color: theme.priceColor }}>
             <StorePrice product={p0} />
           </div>
           <div
@@ -4061,7 +4062,7 @@ const CinematicShowcaseSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme 
             style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
           >
             <span className="min-w-0 truncate text-[8px] font-black leading-tight @[22rem]:text-[12px]">{p0.name}</span>
-            <span className="shrink-0 font-mono text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
+            <span className="shrink-0 tabular-nums text-[8px] font-black @[22rem]:text-[11.5px]" style={{ color: theme.priceColor }}>
               <StorePrice product={p0} />
             </span>
           </div>
@@ -4272,7 +4273,7 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
         </span>
         <span
           data-browser-url
-          className="flex h-[15px] min-w-0 flex-1 items-center justify-center gap-1 truncate rounded-full px-2 font-mono text-[8px] font-bold whitespace-nowrap"
+          className="flex h-[15px] min-w-0 flex-1 items-center justify-center gap-1 truncate rounded-full px-2 tabular-nums text-[8px] font-bold whitespace-nowrap"
           style={{ backgroundColor: withAlpha(theme.textColor, 0.07), color: theme.textColor }}
         >
           <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" />
@@ -4718,28 +4719,22 @@ export function templateTierFor(id: string): TemplateTier {
   return 'free';
 }
 
-/** Catalog tier pill (Phase 3): مجاني emerald | برو charcoal | جديد orange. */
+/** Catalog tier pill: مجاني subtle | برو ink | جديد accent (no emoji), compact h-26. */
 export const TierBadge: React.FC<{ tier: TemplateTier }> = ({ tier }) => {
   const { t } = useLanguage();
   if (tier === 'new') {
     return (
-      <span className="rounded-full border border-[#9A3412]/40 bg-[#FFF7ED] px-2 py-0.5 text-[10px] font-black whitespace-nowrap text-[#7C2D12] dark:bg-[#431407] dark:text-[#FFEDD5]">
-        🔥 {t('gallery.tierNew')}
-      </span>
+      <PlatformBadge variant="accent" size="compact">{t('gallery.tierNew')}</PlatformBadge>
     );
   }
   // Defensive: even a direct 'pro' prop renders مجاني while the flag is off.
   if (tier === 'pro' && FEATURE_FLAGS.ENABLE_PRO_TIER) {
     return (
-      <span className="rounded-full border border-black/25 bg-[#262626] px-2 py-0.5 text-[10px] font-black whitespace-nowrap text-white">
-        {t('gallery.tierPro')}
-      </span>
+      <PlatformBadge variant="ink" size="compact">{t('gallery.tierPro')}</PlatformBadge>
     );
   }
   return (
-    <span className="rounded-full border border-[#065F46]/40 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-black whitespace-nowrap text-[#064E3B] dark:bg-[#022C22] dark:text-[#A7F3D0]">
-      {t('gallery.tierFree')}
-    </span>
+    <PlatformBadge variant="subtle" size="compact">{t('gallery.tierFree')}</PlatformBadge>
   );
 };
 

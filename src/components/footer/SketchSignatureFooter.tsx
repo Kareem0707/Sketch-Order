@@ -549,7 +549,7 @@ export function SketchSignatureFooter({
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--ft-accent,#D9722B)]" />
           <span dir="ltr">InstaPay</span>
           {resolvedPayment.instapayDiscountPct != null && resolvedPayment.instapayDiscountPct > 0 && (
-            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-600">
+            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-black text-emerald-600">
               -{resolvedPayment.instapayDiscountPct}%
             </span>
           )}
@@ -877,7 +877,7 @@ export function SketchSignatureFooter({
             <span className="flex items-center gap-1.5">
               <span dir="ltr">InstaPay</span>
               {resolvedPayment.instapayDiscountPct != null && resolvedPayment.instapayDiscountPct > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-600">
+                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-black text-emerald-600">
                   -{resolvedPayment.instapayDiscountPct}%
                 </span>
               )}

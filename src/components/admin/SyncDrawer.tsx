@@ -169,7 +169,7 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
               >
                 <span className="mt-0.5 shrink-0">
                   {d.status === 'ok' ? (
-                    <span className="w-6 h-6 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                    <span className="w-6 h-6 rounded-full bg-neutral-50 border border-neutral-200 flex items-center justify-center text-emerald-700">
                       <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
                     </span>
                   ) : d.status === 'running' ? (
@@ -206,7 +206,7 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
           })}
 
           {anyMissingTable && !running ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+            <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-4 space-y-2.5">
               <p className="font-black text-sm text-amber-900">جداول Admin OS لسه مش مهيأة في قاعدة البيانات</p>
               <p className="text-xs font-bold text-amber-800 leading-relaxed">{ADMIN_SCHEMA_INSTRUCTIONS_AR}</p>
               <button type="button" onClick={() => void copySql()} className={btnAccent}>

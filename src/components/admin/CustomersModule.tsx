@@ -366,7 +366,7 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
           </div>
         </div>
         {sourceNote ? (
-          <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+          <p className="text-xs font-bold text-amber-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 leading-relaxed">
             {sourceNote}
           </p>
         ) : null}
@@ -834,7 +834,7 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
               </button>
             </div>
             {formError ? (
-              <p className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2">
                 {formError}
               </p>
             ) : null}

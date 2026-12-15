@@ -44,7 +44,8 @@ interface AnalyticsModuleProps {
 }
 
 // Visible on white AND dark cards (ink/cream segments vanished).
-const DONUT_COLORS = ['#F97316', '#14B8A6', '#F59E0B', '#94A3B8'];
+// 3-token (Worker C): orange / muted shades only, visible on white + dark cards.
+const DONUT_COLORS = ['#F97316', '#9CA3AF', '#FB923C', '#5A5E68'];
 
 function downloadCsv(orders: AdminOrder[], range: AnalyticsRange) {
   const csv = buildOrdersCsv(orders);

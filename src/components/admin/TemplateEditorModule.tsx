@@ -408,7 +408,7 @@ const ColorField: React.FC<{
         value={value}
         onChange={(e) => onChange(e.target.value)}
         dir="ltr"
-        className={`${inputCls} font-mono text-left`}
+        className={`${inputCls} text-left`}
       />
     </span>
   </Field>
@@ -716,7 +716,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
       </div>
 
       {duplicateOrders.length > 0 ? (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-2.5">
+        <div className="bg-neutral-50 border border-neutral-200 rounded-2xl px-4 py-3 flex items-start gap-2.5">
           <TriangleAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
           <p className="text-xs font-bold text-amber-900 leading-relaxed">
             ترتيب عرض مكرر: {duplicateOrders.map(([order, ids]) => `#${fmtNum(order)} (${ids.join('، ')})`).join(' — ')}.
@@ -877,17 +877,17 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
               </button>
             </div>
             {!nameValid ? (
-              <p className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2">
                 اسم القالب لازم يكون إنجليزي كلمة واحدة (حروف وأرقام بس، من غير مسافات أو عربي) — النشر متوقف لحد ما يتصلح.
               </p>
             ) : null}
             {!orderValid ? (
-              <p className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2">
                 ترتيب العرض لازم يكون من 1 لـ 144.
               </p>
             ) : null}
             {duplicateImages.length > 0 ? (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 flex items-start gap-2">
+              <div className="bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2.5 flex items-start gap-2">
                 <TriangleAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
                 <p className="text-xs font-bold text-amber-900 leading-relaxed">
                   صور مكررة مع قوالب تانية ({fmtNum(duplicateImages.length)}):{' '}
@@ -909,7 +909,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                       value={draft.displayNameEn}
                       onChange={(e) => patch({ displayNameEn: e.target.value })}
                       dir="ltr"
-                      className={`${inputCls} text-left ${nameValid ? '' : 'border-rose-300'}`}
+                      className={`${inputCls} text-left ${nameValid ? '' : 'border-neutral-300'}`}
                     />
                   </Field>
                   <Field label="ترتيب العرض في «الكل» (1–144)">

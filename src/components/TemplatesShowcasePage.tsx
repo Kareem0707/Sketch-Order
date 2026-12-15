@@ -70,6 +70,7 @@ import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
 import { HorizontalCategoryScroller } from './HorizontalCategoryScroller';
 import { SketchButton } from './ui/SketchButton';
+import { SketchBadge } from './ui/SketchBadge';
 import {
   effectiveOrder,
   isTemplateVisible,
@@ -365,9 +366,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const isFiltered =
     favoritesOnly || selectedCategoryFilter !== 'all' || searchQuery.trim() !== '';
+  // Label-only half of the count badge; the numbers render in the
+  // badge's orange numeric segment (shown/total when filtered).
   const counterLabel = isFiltered
-    ? t('gallery.countFiltered', { shown: filteredTemplates.length, total: publicCount })
-    : t('gallery.countAll', { count: publicCount });
+    ? t('gallery.countFiltered', { shown: '', total: '' }).replace(/\s+/g, ' ').trim()
+    : t('gallery.countAll', { count: '' }).trim();
 
   const clearAllFilters = () => {
     playClick();
@@ -462,17 +465,14 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             </h1>
             {/* Count pill at every width: numbers-only on phones,
                 full label from md up. */}
-            <span
+            <SketchBadge
+              variant="ink"
+              dark={isDarkMode}
               data-templates-count-pill
-              className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums md:px-3 ${
-                isDarkMode ? 'bg-white/10 text-slate-200' : 'bg-[#141517]/5 text-slate-600'
-              }`}
+              numeric={isFiltered ? `${filteredTemplates.length}/${publicCount}` : publicCount}
             >
-              <span className="md:hidden">
-                {isFiltered ? `${filteredTemplates.length}/${publicCount}` : publicCount}
-              </span>
               <span className="hidden md:inline">{counterLabel}</span>
-            </span>
+            </SketchBadge>
           </div>
 
           <div className="flex-1" />

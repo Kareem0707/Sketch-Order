@@ -201,7 +201,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   return (
     <div className="space-y-4">
       {receiptError && (
-        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-black text-rose-800">
+        <p role="alert" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-black text-rose-800">
           {receiptError}
         </p>
       )}
@@ -243,8 +243,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
         data-cloud-status={cloudStatus.source}
         className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-black ${
           cloudStatus.source === 'cloud'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            : 'bg-amber-50 border-amber-300 text-amber-900'
+            ? 'bg-neutral-50 border-neutral-200 text-emerald-800'
+            : 'bg-neutral-50 border-neutral-300 text-amber-900'
         }`}
       >
         <span className="inline-flex items-center gap-1.5">
@@ -360,14 +360,14 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                 {/* Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E3DC] pb-3">
                   <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                    <span className="font-mono font-black text-[13px] px-2.5 py-1 rounded-lg bg-orange-50 text-[#C2410C] border border-orange-200" dir="ltr">
+                    <span className="font-black text-[13px] px-2.5 py-1 rounded-lg bg-orange-50 text-[#C2410C] border border-orange-200" dir="ltr">
                       {order.orderCode}
                     </span>
                     <h3 className="font-black text-base text-[#141517] truncate">
                       {order.storeName || order.customerName}
                     </h3>
                     {order.storeSlug ? (
-                      <span className="text-[11px] font-bold text-[#5A5E68] font-mono break-all" dir="ltr">
+                      <span className="text-[11px] font-bold text-[#5A5E68] break-all" dir="ltr">
                         /store/{order.storeSlug}
                       </span>
                     ) : null}
@@ -391,10 +391,10 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                         className="inline-flex items-center gap-1.5 mt-1 text-xs font-black text-[#C2410C] hover:underline"
                       >
                         <MessageCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        <span className="font-mono" dir="ltr">{order.customerPhone}</span>
+                        <span className="" dir="ltr">{order.customerPhone}</span>
                       </a>
                     ) : order.customerPhone ? (
-                      <p className="mt-1 text-xs font-bold text-[#5A5E68] font-mono" dir="ltr">{order.customerPhone}</p>
+                      <p className="mt-1 text-xs font-bold text-[#5A5E68] " dir="ltr">{order.customerPhone}</p>
                     ) : null}
                     {order.customerEmail ? (
                       <a
@@ -426,7 +426,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                       {order.discountPct ? ` · خصم ${fmtNum(order.discountPct)}٪` : ''}
                     </p>
                     {order.transactionRef ? (
-                      <p className="mt-0.5 text-[11px] font-bold text-[#5A5E68] font-mono break-all" dir="ltr">
+                      <p className="mt-0.5 text-[11px] font-bold text-[#5A5E68] break-all" dir="ltr">
                         Ref: {order.transactionRef}
                       </p>
                     ) : null}
@@ -492,7 +492,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
 
                 {/* Reject reason inline prompt */}
                 {rejectingCode === order.orderCode ? (
-                  <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-3.5 space-y-2.5">
                     <label className="block text-xs font-black text-rose-900" htmlFor={`reject-${order.orderCode}`}>
                       سبب الرفض (هيتسجل في ملاحظات الطلب)
                     </label>
@@ -593,7 +593,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                             setRejectingCode(order.orderCode);
                             setRejectReason('');
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 text-xs font-black border border-rose-200 transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-50 text-rose-700 text-xs font-black border border-neutral-200 transition-colors disabled:opacity-50"
                         >
                           <X className="w-4 h-4" strokeWidth={1.75} />
                           رفض الطلب
@@ -646,7 +646,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                     onClick={() => onDelete(order)}
                     aria-label={`حذف طلب ${order.orderCode}`}
                     title="حذف الطلب نهائياً"
-                    className="mt-2.5 w-9 h-9 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
+                    className="mt-2.5 w-9 h-9 rounded-xl flex items-center justify-center text-rose-600 hover:bg-neutral-50 border border-transparent hover:border-neutral-200 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                   </button>

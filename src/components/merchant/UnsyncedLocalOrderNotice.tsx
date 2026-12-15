@@ -61,7 +61,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
       className={`rounded-xl border border-dashed text-start ${
         isDarkMode
           ? 'border-amber-500/50 bg-amber-500/10 text-amber-100'
-          : 'border-amber-400 bg-amber-50 text-amber-900'
+          : 'border-amber-400 bg-neutral-50 text-amber-900'
       }`}
     >
       <button
@@ -74,7 +74,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
         className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-black cursor-pointer"
       >
         <span>
-          يوجد طلب قديم على الجهاز ده (<span dir="ltr" className="font-mono">#{order.orderCode}</span>)
+          يوجد طلب قديم على الجهاز ده (<span dir="ltr" className="">#{order.orderCode}</span>)
           لسه ما وصلش للإدارة
         </span>
         <ChevronDown
@@ -89,7 +89,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
             {order.brandName ? <> — متجر «{order.brandName}»</> : null}
             {order.slug ? (
               <>
-                {' '}(<span dir="ltr" className="font-mono">/store/{order.slug}</span>)
+                {' '}(<span dir="ltr" className="">/store/{order.slug}</span>)
               </>
             ) : null}
             . ابعته عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.

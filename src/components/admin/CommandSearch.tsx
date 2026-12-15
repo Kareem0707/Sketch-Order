@@ -196,7 +196,7 @@ export const CommandSearch: React.FC<CommandSearchProps> = ({
             placeholder="ابحث برقم طلب، اسم عميل، موبايل، إيميل، متجر، قالب…"
             className="flex-1 py-3.5 text-sm font-bold text-[#141517] outline-none placeholder:text-[#5A5E68]/70 placeholder:font-normal bg-transparent min-w-0"
           />
-          <kbd className="text-[10px] font-black text-[#5A5E68] bg-[#FAF9F6] border border-[#E6E3DC] rounded-md px-1.5 py-0.5 shrink-0">
+          <kbd className="text-[11px] font-black text-[#5A5E68] bg-[#FAF9F6] border border-[#E6E3DC] rounded-md px-1.5 py-0.5 shrink-0">
             ESC
           </kbd>
         </div>

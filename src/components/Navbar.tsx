@@ -441,7 +441,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <span>{l.nativeName}</span>
-                  <span className="rounded-full border border-current px-1.5 py-px text-[9px] font-black uppercase opacity-60" dir="ltr">{l.code}</span>
+                  <span className="rounded-full border border-current px-1.5 py-px text-[11px] font-black uppercase opacity-60" dir="ltr">{l.code}</span>
                 </span>
                 {l.code === lang && <Check className="w-4 h-4" />}
               </button>
@@ -464,7 +464,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       aria-label={t('nav.014')}
     >
       {isDarkMode ? (
-        <Sun className="w-[15px] h-[15px] text-amber-400" strokeWidth={1.9} />
+        <Sun className="w-[15px] h-[15px] text-[#E88B4D]" strokeWidth={1.9} />
       ) : (
         <Moon className="w-[15px] h-[15px]" strokeWidth={1.9} />
       )}
@@ -482,7 +482,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         onOpenOwnerAdmin();
       }}
       className={`${navCtrlIcon} hidden lg:flex ${
-        isDarkMode ? 'text-amber-400' : 'text-[#C2410C]'
+        isDarkMode ? 'text-[#E88B4D]' : 'text-[#C2410C]'
       }`}
       title={t('nav.010')}
       aria-label={t('nav.010')}

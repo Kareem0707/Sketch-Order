@@ -4,6 +4,7 @@ import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playPencilScratch, playClick } from '../utils/soundEffects';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
+import { SketchBadge } from './ui/SketchBadge';
 import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 
 export const SplitSimulator: React.FC = () => {
@@ -76,7 +77,7 @@ export const SplitSimulator: React.FC = () => {
  
  {/* Header & Explanation */}
  <div className="text-center max-w-3xl mx-auto mb-10">
- <div className="inline-block border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 px-3 py-1 sketch-border-tag text-xs font-black -rotate-2 mb-3 sketch-shadow-sm">{t('simulator.003')}</div>
+ <SketchBadge variant="subtle" className="-rotate-2 mb-3">{t('simulator.003')}</SketchBadge>
 
  <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}{' '}<ScrollInkHighlight variant="scrub" className="font-curly">{t('simulator.005')}{' '}{t('simulator.006')}</ScrollInkHighlight></h2>
 
@@ -131,24 +132,24 @@ export const SplitSimulator: React.FC = () => {
  </span>
  <span className="text-sm sm:text-lg font-black font-heading text-[#0F0F0F] dark:text-white">{t('simulator.008')}</span>
  </div>
- <span className="text-[10px] sm:text-xs font-mono font-bold line-through opacity-80 text-red-500">{t('simulator.011')}</span>
+ <span className="text-[11px] sm:text-xs font-bold line-through opacity-80 text-red-500">{t('simulator.011')}</span>
  </div>
 
  {/* Chaotic Desk Mockup Content */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-auto relative">
  {/* Crumpled Note 1: Manual Math Errors */}
  <div className="border-2 border-[#0F0F0F] dark:border-[#333333] p-4 sketch-border-2 bg-white dark:bg-[#262626] rotate-1 sketch-shadow-sm space-y-2">
- <div className="text-xs font-mono font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.012')}</div>
+ <div className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.012')}</div>
  <div className="text-sm font-bold space-y-1">
  <div>{t('simulator.040')} <span className="line-through text-red-500">2200</span>{' '}{t('simulator.014')}</div>
  <div>{t('simulator.041')} <span className="line-through text-red-500">40</span>{' '}{t('simulator.016')}</div>
- <div className="text-xs border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 font-mono text-red-500">{t('simulator.017')}{' '}<span className="line-through font-bold">2510</span>{' '}{t('simulator.018')}</div>
+ <div className="text-xs border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-red-500">{t('simulator.017')}{' '}<span className="line-through font-bold">2510</span>{' '}{t('simulator.018')}</div>
  </div>
  </div>
 
  {/* Crumpled Note 2: Lost WhatsApp Chat */}
  <div className="border-2 border-[#0F0F0F] dark:border-[#333333] p-4 sketch-border-3 bg-white dark:bg-[#262626] -rotate-2 sketch-shadow-sm space-y-2">
- <div className="text-xs font-mono font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.019')}</div>
+ <div className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400 border-b border-[#0F0F0F] dark:border-[#333333] pb-1">{t('simulator.019')}</div>
  <div className="text-xs space-y-1.5 font-bold">
  <div className="p-1 border border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-slate-50 dark:bg-[#1C1C1C]/60">
  {t('simulator.001')}
@@ -164,7 +165,7 @@ export const SplitSimulator: React.FC = () => {
  </div>
 
  {/* Bottom Status */}
- <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-mono font-bold flex justify-between items-center text-[#0F0F0F]/80 dark:text-slate-400">
+ <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-bold flex justify-between items-center text-[#0F0F0F]/80 dark:text-slate-400">
  <span>{t('simulator.023')}</span>
  <span>{t('simulator.024')}</span>
  </div>
@@ -185,7 +186,7 @@ export const SplitSimulator: React.FC = () => {
  </span>
  <span className="text-sm sm:text-lg font-black font-heading whitespace-nowrap text-[#0F0F0F] dark:text-white">{t('simulator.025')}</span>
  </div>
- <span className="text-[10px] sm:text-xs font-mono font-bold bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 px-2 py-0.5 sketch-border-pill">{t('simulator.026')}</span>
+ <SketchBadge variant="ink" size="compact">{t('simulator.026')}</SketchBadge>
  </div>
 
  {/* Clean Wireframe Store Flow Mockup */}
@@ -195,10 +196,10 @@ export const SplitSimulator: React.FC = () => {
  <div className="flex items-center justify-between border-b border-[#0F0F0F] dark:border-[#333333] pb-1">
  <span className="text-xs font-bold flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
  <ShoppingCart className="w-3.5 h-3.5" />{t('simulator.027')}</span>
- <span className="text-xs font-mono font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.028')}</span>
+ <span className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.028')}</span>
  </div>
  <p className="text-xs font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('simulator.029')}</p>
- <div className="text-[10px] font-mono font-bold text-right border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.030')}</div>
+ <div className="text-[11px] font-bold text-right border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.030')}</div>
  </div>
 
  {/* Feature 2 */}
@@ -206,10 +207,10 @@ export const SplitSimulator: React.FC = () => {
  <div className="flex items-center justify-between border-b border-[#0F0F0F] dark:border-[#333333] pb-1">
  <span className="text-xs font-bold flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
  <Check className="w-3.5 h-3.5" />{t('simulator.031')}</span>
- <span className="text-[10px] bg-[#0F0F0F] dark:bg-[#1C1C1C] text-white px-1.5 py-0.5 sketch-border-pill font-mono border dark:border-[#333333]">{t('simulator.032')}</span>
+ <SketchBadge variant="subtle" size="compact">{t('simulator.032')}</SketchBadge>
  </div>
  <p className="text-xs font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('simulator.033')}</p>
- <div className="text-[10px] font-mono font-bold border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-zinc-400">{t('simulator.034')}</div>
+ <div className="text-[11px] font-bold border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-zinc-400">{t('simulator.034')}</div>
  </div>
 
  {/* Feature 3 */}
@@ -219,7 +220,7 @@ export const SplitSimulator: React.FC = () => {
  </div>
 
  {/* Bottom Status */}
- <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-mono font-bold flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-[#0F0F0F] dark:text-slate-300 min-w-0">
+ <div className="border-t-2 border-[#0F0F0F] dark:border-[#333333] pt-3 text-xs font-bold flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-[#0F0F0F] dark:text-slate-300 min-w-0">
  <span>{t('simulator.036')}</span>
  <span>{t('simulator.037')}</span>
  </div>
@@ -274,11 +275,11 @@ export const SplitSimulator: React.FC = () => {
  <span data-split-halo aria-hidden="true" className="drafting-halo pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#F97316]"></span>
  )}
  <span className="text-xl sm:text-2xl select-none leading-none -rotate-45"></span>
- <span className="text-[8px] font-mono font-black uppercase text-[#D9722B] dark:text-[#E88B4D] hidden sm:inline">{t('simulator.038')}</span>
+ <span className="text-[11px] font-black uppercase text-[#D9722B] dark:text-[#E88B4D] hidden sm:inline">{t('simulator.038')}</span>
  </div>
 
  <div
- className="pointer-events-none absolute top-3 z-30 -translate-x-1/2 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:text-slate-950 text-[10px] sm:text-xs font-mono font-black px-3 py-1 sketch-border-pill -rotate-2 whitespace-nowrap shadow-md"
+ className="pointer-events-none absolute top-3 z-30 -translate-x-1/2 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:text-slate-950 text-[11px] sm:text-xs font-black px-3 py-1 sketch-border-pill -rotate-2 whitespace-nowrap shadow-md"
  style={{ left: `clamp(52px, ${sliderPos}%, calc(100% - 52px))`, transition: dragging || reducedMotion ? undefined : 'left 450ms cubic-bezier(0.22, 1, 0.36, 1)' }}
  >{t('simulator.039')}</div>
  </div>

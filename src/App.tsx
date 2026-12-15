@@ -35,6 +35,7 @@ import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useNativeMobileLock } from './hooks/useNativeMobileLock';
 import { useLanguage } from './i18n';
 import { SketchButton } from './components/ui/SketchButton';
+import { SketchBadge } from './components/ui/SketchBadge';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { DraftingScrollEngine } from './components/motion/DraftingScrollEngine';
 import { BlueprintCanvasParallax } from './components/motion/BlueprintCanvasParallax';
@@ -670,7 +671,7 @@ export const App: React.FC = () => {
           <p className="text-sm font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center mb-6">{t('app.010')}</p>
           {recoveryDone ? (
             <div className="text-center">
-              <p className="text-base font-black text-green-600 dark:text-green-400 mb-6">{t('app.011')}</p>
+              <p className="text-base font-black text-emerald-700 dark:text-emerald-400 mb-6">{t('app.011')}</p>
               <button
                 onClick={handleRecoveryGoToAdmin}
                 className="w-full py-3 px-6 bg-[#D9722B] text-white font-black rounded-xl hover:opacity-90 transition active:scale-95"
@@ -963,7 +964,7 @@ export const App: React.FC = () => {
           <BlueprintSectionSpine />
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-10">
-              <span className="text-xs font-mono font-bold bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-3 py-1 sketch-border-pill -rotate-1 inline-block mb-2">{t('app.015')}</span>
+              <SketchBadge variant="accent" className="-rotate-1 mb-2">{t('app.015')}</SketchBadge>
               <h2 className="text-2xl sm:text-4xl font-black font-heading">{t('app.016')}</h2>
             </div>
 
@@ -978,14 +979,14 @@ export const App: React.FC = () => {
                 } sketch-border-2`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
                     1
                   </span>
-                  <span className="text-xs font-bold opacity-70">{t('app.017')}</span>
+                  <SketchBadge variant="subtle" size="compact">{t('app.017')}</SketchBadge>
                 </div>
                 <h3 className="text-lg font-black font-heading">{t('app.018')}</h3>
                 <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.019')}</p>
-                <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
+                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.020')}</div>
               </div>
               </DraftingSheetReveal>
@@ -1000,14 +1001,14 @@ export const App: React.FC = () => {
                 } sketch-border-1`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
                     2
                   </span>
-                  <span className="text-xs font-bold opacity-70">{t('app.021')}</span>
+                  <SketchBadge variant="subtle" size="compact">{t('app.021')}</SketchBadge>
                 </div>
                 <h3 className="text-lg font-black font-heading">{t('app.022')}</h3>
                 <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.023')}</p>
-                <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
+                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.024')}</div>
               </div>
               </DraftingSheetReveal>
@@ -1022,14 +1023,14 @@ export const App: React.FC = () => {
                 } sketch-border-3`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black font-mono text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
                     3
                   </span>
-                  <span className="text-xs font-bold opacity-70">{t('app.025')}</span>
+                  <SketchBadge variant="subtle" size="compact">{t('app.025')}</SketchBadge>
                 </div>
                 <h3 className="text-lg font-black font-heading">{t('app.026')}</h3>
                 <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.027')}</p>
-                <div className="text-[11px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
+                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
                   <Check className="w-3 h-3 inline" />{t('app.028')}</div>
               </div>
               </DraftingSheetReveal>

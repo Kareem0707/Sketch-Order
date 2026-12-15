@@ -151,13 +151,13 @@ export const CustomQuotesModule: React.FC = () => {
       </div>
 
       {statusError && (
-        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed font-black text-rose-800">
+        <p role="alert" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-relaxed font-black text-rose-800">
           {statusError}
         </p>
       )}
 
       {tableMissing && (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed font-bold text-amber-800">
+        <p className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-relaxed font-bold text-amber-800">
           جدول admin_custom_quotes مش موجود لسه في Supabase — شغّل ملف
           supabase/admin-schema.sql من SQL Editor عشان طلبات عرض السعر تتسجل
           وتظهر هنا من كل الأجهزة. اللي ظاهر تحت دلوقتي محفوظ محلياً على
@@ -190,7 +190,7 @@ export const CustomQuotesModule: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E3DC] pb-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                     <span
-                      className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 font-mono text-[13px] font-black text-[#C2410C]"
+                      className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-[13px] font-black text-[#C2410C]"
                       dir="ltr"
                     >
                       {q.quote_code || '#CQ-LOCAL'}

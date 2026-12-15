@@ -57,9 +57,9 @@ export const iconBtn =
 export type PillTone = 'emerald' | 'amber' | 'rose' | 'neutral' | 'accent';
 
 const PILL_TONES: Record<PillTone, string> = {
-  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-700 border-amber-200',
-  rose: 'bg-rose-50 text-rose-700 border-rose-200',
+  emerald: 'bg-neutral-50 text-emerald-700 border-neutral-200',
+  amber: 'bg-neutral-50 text-amber-700 border-neutral-200',
+  rose: 'bg-neutral-50 text-rose-700 border-neutral-200',
   neutral: 'bg-[#FAF9F6] text-[#5A5E68] border-[#E6E3DC]',
   accent: 'bg-orange-50 text-[#C2410C] border-orange-200',
 };

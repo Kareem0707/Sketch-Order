@@ -43,9 +43,9 @@ interface TrackOrder extends SyncedOrder {
 }
 
 const STATUS_META: Record<TrackOrder['status'], { label: string; cls: string }> = {
-  pending: { label: 'قيد المراجعة', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
-  approved: { label: 'تم الاعتماد', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  rejected: { label: 'مرفوض', cls: 'bg-rose-100 text-rose-800 border-rose-300' },
+  pending: { label: 'قيد المراجعة', cls: 'bg-neutral-100 text-amber-800 border-neutral-300' },
+  approved: { label: 'تم الاعتماد', cls: 'bg-neutral-100 text-emerald-800 border-neutral-300' },
+  rejected: { label: 'مرفوض', cls: 'bg-neutral-100 text-rose-800 border-neutral-300' },
   archived: { label: 'مؤرشف', cls: 'bg-zinc-200 text-zinc-600 border-zinc-300' },
 };
 
@@ -80,14 +80,14 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           <span
-            className="font-mono font-black text-[13px] px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950 text-[#C2410C] dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+            className="font-black text-[13px] px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950 text-[#C2410C] dark:text-orange-300 border border-orange-200 dark:border-orange-800"
             dir="ltr"
           >
             #{order.orderCode}
           </span>
           <h3 className="font-black text-base truncate">{order.brandName}</h3>
           {order.slug ? (
-            <span className="text-[11px] font-bold opacity-60 font-mono break-all" dir="ltr">
+            <span className="text-[11px] font-bold opacity-60 break-all" dir="ltr">
               /store/{order.slug}
             </span>
           ) : null}
@@ -131,7 +131,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
       </ol>
 
       {order.status === 'rejected' && order.rejectionReason ? (
-        <p className="text-xs font-bold bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 rounded-xl px-3 py-2 leading-relaxed">
+        <p className="text-xs font-bold bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-rose-800 dark:text-rose-200 rounded-xl px-3 py-2 leading-relaxed">
           سبب الرفض: {order.rejectionReason}
         </p>
       ) : null}
@@ -341,7 +341,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
         </form>
 
         {error ? (
-          <p className="text-sm font-black text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 rounded-2xl px-4 py-3 text-center">
+          <p className="text-sm font-black text-rose-700 dark:text-rose-300 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl px-4 py-3 text-center">
             {error}
           </p>
         ) : null}
@@ -373,7 +373,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
                 جاري تحميل طلباتك من السحابة...
               </p>
             ) : mineState === 'error' && myOrders.length === 0 ? (
-              <p className="text-sm font-bold text-rose-700 dark:text-rose-300 text-center bg-rose-50 dark:bg-rose-950 border border-rose-200 dark:border-rose-800 rounded-2xl px-4 py-6">
+              <p className="text-sm font-bold text-rose-700 dark:text-rose-300 text-center bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl px-4 py-6">
                 تعذّر تحميل طلباتك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».
               </p>
             ) : myOrders.length === 0 && unsyncedOrders.length === 0 ? (

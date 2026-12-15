@@ -111,10 +111,10 @@ const InlineMessageView: React.FC<{ message: InlineMessage | null }> = ({ messag
     <div
       className={`text-xs font-black p-3 rounded-xl border leading-relaxed space-y-1 ${
         message.tone === 'ok'
-          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          ? 'bg-neutral-50 border-neutral-200 text-emerald-800'
           : message.tone === 'warn'
-            ? 'bg-amber-50 border-amber-200 text-amber-900'
-            : 'bg-rose-50 border-rose-200 text-rose-800'
+            ? 'bg-neutral-50 border-neutral-200 text-amber-900'
+            : 'bg-neutral-50 border-neutral-200 text-rose-800'
       }`}
       role="status"
       aria-live="polite"
@@ -235,12 +235,12 @@ const CloudDiagnosticsSection: React.FC<{
             تشخيص السحابة — Supabase والإيميل
           </h2>
           <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
-            فحص حي من السيرفر (<span dir="ltr" className="font-mono">GET /api/health</span>):
+            فحص حي من السيرفر (<span dir="ltr" className="">GET /api/health</span>):
             تهيئة Supabase بمفتاح الخدمة، الجداول الأساسية، باكتات الإيصالات الخاصة، وخدمة الإيميل.
             {report ? (
               <>
                 {' '}
-                آخر فحص: <span dir="ltr" className="font-mono">{report.checkedAt}</span>
+                آخر فحص: <span dir="ltr" className="">{report.checkedAt}</span>
               </>
             ) : null}
           </p>
@@ -264,7 +264,7 @@ const CloudDiagnosticsSection: React.FC<{
 
       {keyRoleWarning ? (
         <p
-          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-rose-50 border-rose-300 text-rose-800"
+          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-neutral-50 border-neutral-300 text-rose-800"
           role="alert"
         >
           {keyRoleWarning}
@@ -303,12 +303,12 @@ const CloudDiagnosticsSection: React.FC<{
         <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
           {CLOUD_HEALTH_TABLES.map((table) => (
             <Pill key={table} tone={report.tables[table]?.ready ? 'emerald' : 'rose'}>
-              <span className="font-mono">{table}</span>
+              <span className="">{table}</span>
             </Pill>
           ))}
           {CLOUD_HEALTH_BUCKETS.map((bucket) => (
             <Pill key={bucket} tone={report.buckets[bucket]?.ready ? 'emerald' : 'rose'}>
-              <span className="font-mono">
+              <span className="">
                 {bucket}
                 {report.buckets[bucket]?.private === false ? ' (PUBLIC!)' : ''}
               </span>
@@ -319,29 +319,29 @@ const CloudDiagnosticsSection: React.FC<{
 
       {unavailable ? (
         <p
-          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-rose-50 border-rose-200 text-rose-800"
+          className="text-xs font-black p-3 rounded-xl border leading-relaxed bg-neutral-50 border-neutral-200 text-rose-800"
           role="status"
         >
-          خدمة الفحص (<span dir="ltr" className="font-mono">/api/health</span>) مش متاحة دلوقتي —
+          خدمة الفحص (<span dir="ltr" className="">/api/health</span>) مش متاحة دلوقتي —
           في وضع التطوير المحلي مفيش API، وعلى الموقع الحي ده معناه إن النشر لسه ما وصلش.
           كود SQL تحت لسه قابل للنسخ والتشغيل في Supabase.
         </p>
       ) : null}
 
       {report && (visibleErrors.length > 0 || report.missingEnv.length > 0) ? (
-        <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 space-y-1.5" role="status">
+        <div className="p-3 rounded-xl border border-neutral-200 bg-neutral-50 space-y-1.5" role="status">
           <p className="text-xs font-black text-rose-800">الأخطاء بالظبط (من السيرفر):</p>
           <ul className="space-y-1">
             {visibleErrors.map((err) => (
               <li key={`${err.scope}:${err.code}`} className="text-[11px] font-bold text-rose-800 leading-relaxed">
-                <span dir="ltr" className="font-mono font-black">
+                <span dir="ltr" className="font-black">
                   [{err.scope}] {err.code}
                 </span>{' '}
                 — <span dir="auto">{err.message}</span>
                 {err.hint ? (
                   <>
                     {' '}
-                    <span dir="ltr" className="font-mono">
+                    <span dir="ltr" className="">
                       hint: {err.hint}
                     </span>
                   </>
@@ -349,7 +349,7 @@ const CloudDiagnosticsSection: React.FC<{
                 {err.details ? (
                   <>
                     {' '}
-                    <span dir="ltr" className="font-mono">
+                    <span dir="ltr" className="">
                       details: {err.details}
                     </span>
                   </>
@@ -360,7 +360,7 @@ const CloudDiagnosticsSection: React.FC<{
           {report.missingEnv.length > 0 ? (
             <p className="text-[11px] font-bold text-rose-800">
               متغيرات ناقصة في Vercel:{' '}
-              <span dir="ltr" className="font-mono font-black">{report.missingEnv.join(', ')}</span>
+              <span dir="ltr" className="font-black">{report.missingEnv.join(', ')}</span>
             </p>
           ) : null}
         </div>
@@ -599,9 +599,9 @@ const EmailNotificationsSection: React.FC<{
           </h2>
           <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
             كل طلب متجر جديد يوصلك إيميل فيه بيانات العميل والباقة والقالب والمبلغ وإيصال التحويل.
-            الإرسال الأساسي عبر EmailJS من <span dir="ltr" className="font-mono">sketchorder.eg@gmail.com</span> باسم
-            Sketch Order والرد على العميل، ونسخة Resend ثانوية على <span dir="ltr" className="font-mono">karimo07zsc@gmail.com</span> فيها
-            الإيصال مرفق لحد ما يتوثق دومين. العنوان الافتراضي للاستقبال <span dir="ltr" className="font-mono">{DEFAULT_ADMIN_NOTIFICATION_EMAIL}</span> —
+            الإرسال الأساسي عبر EmailJS من <span dir="ltr" className="">sketchorder.eg@gmail.com</span> باسم
+            Sketch Order والرد على العميل، ونسخة Resend ثانوية على <span dir="ltr" className="">karimo07zsc@gmail.com</span> فيها
+            الإيصال مرفق لحد ما يتوثق دومين. العنوان الافتراضي للاستقبال <span dir="ltr" className="">{DEFAULT_ADMIN_NOTIFICATION_EMAIL}</span> —
             الإعداد المحفوظ هنا يغلبه لما السيرفر يقدر يقرأ admin_settings.
           </p>
         </div>
@@ -639,7 +639,7 @@ const EmailNotificationsSection: React.FC<{
             placeholder={DEFAULT_ADMIN_NOTIFICATION_EMAIL}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={`${inputCls} font-mono`}
+            className={`${inputCls} `}
           />
         </div>
         <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] cursor-pointer">
@@ -713,7 +713,7 @@ const PasswordField: React.FC<{
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} font-mono pl-10`}
+          className={`${inputCls} pl-10`}
         />
         <button
           type="button"
@@ -829,7 +829,7 @@ const SessionSecuritySection: React.FC<{
             {adminEmail ? (
               <>
                 {' '}
-                الجلسة الحالية: <span dir="ltr" className="font-mono">{adminEmail}</span>
+                الجلسة الحالية: <span dir="ltr" className="">{adminEmail}</span>
               </>
             ) : null}
           </p>
@@ -850,7 +850,7 @@ const SessionSecuritySection: React.FC<{
             readOnly
             dir="ltr"
             value={secretUrl}
-            className={`${inputCls} font-mono flex-1`}
+            className={`${inputCls} flex-1`}
             onFocus={(e) => e.target.select()}
           />
           <button type="button" onClick={onCopySecretUrl} className={`${btnAccent} whitespace-nowrap`}>
@@ -916,7 +916,7 @@ const SessionSecuritySection: React.FC<{
         <button
           type="button"
           onClick={onLogoutAll}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 text-xs font-black border border-rose-200 transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-neutral-50 text-rose-700 text-xs font-black border border-neutral-200 transition-colors"
         >
           <LogOut className="w-4 h-4" strokeWidth={1.75} />
           تسجيل الخروج
@@ -983,7 +983,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               placeholder={t('admin.043')}
               value={props.vercelToken}
               onChange={(e) => props.setVercelToken(e.target.value)}
-              className={`${inputCls} font-mono`}
+              className={`${inputCls} `}
               dir="ltr"
             />
           </div>
@@ -997,7 +997,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               placeholder={t('admin.044')}
               value={props.vercelProjectId}
               onChange={(e) => props.setVercelProjectId(e.target.value)}
-              className={`${inputCls} font-mono`}
+              className={`${inputCls} `}
               dir="ltr"
             />
           </div>
@@ -1011,7 +1011,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               placeholder={t('admin.045')}
               value={props.vercelTeamId}
               onChange={(e) => props.setVercelTeamId(e.target.value)}
-              className={`${inputCls} font-mono`}
+              className={`${inputCls} `}
               dir="ltr"
             />
           </div>
@@ -1032,8 +1032,8 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
           <p
             className={`text-xs font-black p-3 rounded-xl border leading-relaxed ${
               props.vercelConnStatus === 'connected'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-rose-50 border-rose-200 text-rose-800'
+                ? 'bg-neutral-50 border-neutral-200 text-emerald-800'
+                : 'bg-neutral-50 border-neutral-200 text-rose-800'
             }`}
           >
             {props.vercelConnMessage}
@@ -1048,7 +1048,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               placeholder={t('admin.046')}
               value={props.newDomainInput}
               onChange={(e) => props.setNewDomainInput(e.target.value)}
-              className={`${inputCls} font-mono flex-1`}
+              className={`${inputCls} flex-1`}
               dir="ltr"
               aria-label="دومين جديد"
             />
@@ -1074,7 +1074,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               ref={dnsInputRef}
               type="text"
               placeholder={t('admin.049')}
-              className={`${inputCls} font-mono flex-1`}
+              className={`${inputCls} flex-1`}
               dir="ltr"
               aria-label="دومين لفحص DNS"
             />
@@ -1093,12 +1093,12 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
             <div
               className={`p-3.5 rounded-xl border text-xs font-bold leading-relaxed ${
                 props.dnsCheckResult.isVercelIp
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                  ? 'bg-neutral-50 border-neutral-200 text-emerald-900'
+                  : 'bg-neutral-50 border-neutral-200 text-amber-900'
               }`}
             >
               <p className="font-black">{props.dnsCheckResult.message}</p>
-              <p className="font-mono mt-1" dir="ltr">
+              <p className="mt-1" dir="ltr">
                 {t('admin.169', { ips: props.dnsCheckResult.resolvedIps.join(', ') || t('admin.050') })}
               </p>
               <p className="opacity-70 mt-0.5">{t('admin.170', { time: props.dnsCheckResult.checkedAt })}</p>
@@ -1120,10 +1120,10 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
                   className="p-3 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="font-mono font-black text-xs text-[#141517] truncate" dir="ltr">
+                    <p className="font-black text-xs text-[#141517] truncate" dir="ltr">
                       {dom.name}
                     </p>
-                    <p className="text-[10px] font-bold text-[#5A5E68] font-mono mt-0.5" dir="ltr">
+                    <p className="text-[11px] font-bold text-[#5A5E68] mt-0.5" dir="ltr">
                       Apex: {dom.apexName}
                     </p>
                   </div>
@@ -1182,11 +1182,11 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
             </li>
             <li>
               {t('admin.131')} <strong className="text-[#141517]">Authorized JavaScript origins</strong> {t('admin.132')}{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white border border-[#E6E3DC] font-mono text-[11px]" dir="ltr">
+              <code className="px-1.5 py-0.5 rounded bg-white border border-[#E6E3DC] text-[11px]" dir="ltr">
                 http://localhost:5173
               </code>{' '}
               {t('admin.133')}{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white border border-[#E6E3DC] font-mono text-[11px]" dir="ltr">
+              <code className="px-1.5 py-0.5 rounded bg-white border border-[#E6E3DC] text-[11px]" dir="ltr">
                 https://{window.location.host}
               </code>
             </li>
@@ -1209,7 +1209,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
               placeholder={t('admin.053')}
               value={props.googleClientId}
               onChange={(e) => props.setGoogleClientId(e.target.value)}
-              className={`${inputCls} font-mono flex-1`}
+              className={`${inputCls} flex-1`}
             />
             <button type="button" onClick={props.onSaveGoogleClientId} className={`${btnAccent} whitespace-nowrap`}>
               {t('order.138')}
@@ -1236,7 +1236,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
       </section>
 
       {/* Danger zone: existing reset, preserved */}
-      <section className={`${cardSoft} border-rose-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3`} aria-label="منطقة الخطر">
+      <section className={`${cardSoft} border-neutral-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3`} aria-label="منطقة الخطر">
         <div>
           <h2 className="font-black text-sm text-rose-800">تصفير طلبات المواقع</h2>
           <p className="text-xs font-bold text-[#5A5E68] mt-0.5">
@@ -1246,7 +1246,7 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
         <button
           type="button"
           onClick={props.onResetOrders}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 text-xs font-black border border-rose-200 transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-neutral-50 text-rose-700 text-xs font-black border border-neutral-200 transition-colors"
         >
           <Trash2 className="w-4 h-4" strokeWidth={1.75} />
           تصفير الطلبات

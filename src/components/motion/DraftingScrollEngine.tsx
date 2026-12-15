@@ -188,7 +188,7 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
               style={{ top: fractions[i] * (TRACK_H - 26) }}
             >
               <span
-                className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border font-mono text-[9px] font-black transition-all duration-300 ${
+                className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border text-[11px] font-black transition-all duration-300 ${
                   active
                     ? 'scale-110 border-[#F97316] bg-[#F97316] text-white shadow-[0_2px_10px_rgba(249,115,22,0.45)]'
                     : 'border-[#141517]/25 bg-white/85 text-[#141517]/60 hover:border-[#F97316] hover:text-[#F97316] dark:border-white/25 dark:bg-[#1C1C1C]/85 dark:text-white/60'

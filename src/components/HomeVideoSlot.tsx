@@ -227,7 +227,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               </button>
 
               {/* Time Display */}
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="text-[11px] text-zinc-400">
                 {formatTime(currentTime)} / {formatTime(duration)}
               </span>
 
