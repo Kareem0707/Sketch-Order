@@ -5,9 +5,10 @@
 // STUDIO_TEMPLATES in catalog order:
 //   1. every template resolves to one of the 8 archetypes;
 //   2. zero adjacent pairs share an archetype;
-//   3. the 8 flagship pins hold (naseem/inferno/codebase/kicks/nabta/
-//      sitra/sketch-order/volt);
-//   4. distribution counts per archetype (reported, not asserted).
+//   3. the 7 flagship pins hold (inferno A, naseem B, codebase C,
+//      sitra D, nabta E, kicks F, sketch-order G);
+//   4. every legacy stored value maps to its new architecture;
+//   5. distribution counts per archetype (reported, not asserted).
 // Exit code 1 on any failed assertion. Run: node scripts/hero-adjacency-check.mjs
 import { createServer } from 'vite';
 
@@ -35,15 +36,27 @@ try {
   }
 
   const expectedPins = {
-    'naseem-perfume': 'runway-bottom-editorial',
-    inferno: 'cinema-center-studio',
-    'codebase-dev': 'spatial-glass-corner',
-    kicks: 'kinetic-drop-spotlight',
-    'nabta-plants': 'organic-framed-canvas',
-    'sitra-modest': 'poster-masthead-top',
-    'sketch-order': 'swiss-frame-overlay',
-    volt: 'duality-50-50-fullheight',
+    inferno: 'fullbleed-cinema-studio',
+    'naseem-perfume': 'editorial-50-50-split',
+    'codebase-dev': 'apple-bento-grid',
+    'sitra-modest': 'minimal-lookbook-trio',
+    'nabta-plants': 'organic-archway-split',
+    kicks: 'street-vault-spotlight',
+    'sketch-order': 'swiss-arch-grid',
   };
+  const expectedLegacy = {
+    'cinema-center-studio': 'fullbleed-cinema-studio',
+    'runway-bottom-editorial': 'editorial-50-50-split',
+    'spatial-glass-corner': 'apple-bento-grid',
+    'poster-masthead-top': 'minimal-lookbook-trio',
+    'organic-framed-canvas': 'organic-archway-split',
+    'kinetic-drop-spotlight': 'street-vault-spotlight',
+    'duality-50-50-fullheight': 'editorial-50-50-split',
+    'swiss-frame-overlay': 'swiss-arch-grid',
+  };
+  const legacyFailures = Object.entries(expectedLegacy).filter(
+    ([oldId, newId]) => hero.normalizeHeroArchetype(oldId) !== newId,
+  );
   const pinFailures = Object.entries(expectedPins).filter(
     ([id, archetype]) => hero.heroArchetypeForTemplate(id) !== archetype,
   );
@@ -58,8 +71,9 @@ try {
   console.log(`unknown archetypes: ${unknown.length}`);
   console.log(`adjacent duplicates: ${adjacent.length}${adjacent.length ? ` (${adjacent.join('; ')})` : ''}`);
   console.log(`flagship pin failures: ${pinFailures.length}${pinFailures.length ? ` (${pinFailures.map(([id]) => id).join(', ')})` : ''}`);
+  console.log(`legacy mapping failures: ${legacyFailures.length}${legacyFailures.length ? ` (${legacyFailures.map(([id]) => id).join(', ')})` : ''}`);
 
-  if (unknown.length || adjacent.length || pinFailures.length) process.exitCode = 1;
+  if (unknown.length || adjacent.length || pinFailures.length || legacyFailures.length) process.exitCode = 1;
 } finally {
   await server.close();
 }

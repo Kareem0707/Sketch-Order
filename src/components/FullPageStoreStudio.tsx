@@ -154,8 +154,8 @@ import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useReferralStatus } from '../lib/referral';
 import { ReferralLockNotice } from './referral/ReferralLockNotice';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
-import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
-import { HERO_ARCHETYPES, heroArchetypeForTemplate, type HeroArchetypeId } from '../lib/heroArchetypes';
+import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
+import { HERO_ARCHETYPES, heroArchetypeForTemplate, normalizeHeroArchetype, type HeroArchetypeId } from '../lib/heroArchetypes';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
@@ -198,60 +198,101 @@ import { InfernoPizza } from './storefront/InfernoPizza';
  *  sketching where the copy sits over the full-bleed image. */
 const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: string }) => {
   const bar = 'rounded-full bg-white/90';
-  const dot = 'rounded-full shrink-0';
   const acc = accent ?? '#D9722B';
+  const cell = 'rounded-[4px] border border-white/35 bg-white/10';
   return (
     <span aria-hidden="true" className="relative block h-16 overflow-hidden rounded-lg border border-black/25 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black">
       <span className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 70% 20%, ${acc} 0%, transparent 55%)` }} />
-      {id === 'cinema-center-studio' && (
+      {id === 'fullbleed-cinema-studio' && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-          <span className={`${dot} h-2.5 w-2.5`} style={{ backgroundColor: acc }} />
+          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: acc }} />
           <span className={`${bar} h-1.5 w-14`} /><span className={`${bar} h-1 w-9 opacity-60`} />
         </span>
       )}
-      {id === 'runway-bottom-editorial' && (
-        <span className="absolute inset-x-2 bottom-2 space-y-1">
-          <span className={`${bar} block h-1.5 w-16`} /><span className={`${bar} block h-1 w-10 opacity-60`} />
-          <span className="block h-1 w-full" style={{ backgroundColor: acc }} />
-        </span>
-      )}
-      {id === 'poster-masthead-top' && (
-        <span className="absolute inset-x-2 top-2 space-y-1 text-center">
-          <span className={`${bar} mx-auto block h-2 w-20`} />
-          <span className="mx-auto block h-px w-full bg-white/50" />
-          <span className={`${bar} mx-auto block h-1 w-10 opacity-60`} />
-        </span>
-      )}
-      {id === 'kinetic-drop-spotlight' && (
-        <>
-          <span className="absolute -start-3 top-1/2 h-10 w-24 -translate-y-1/2 -rotate-12 rounded-full opacity-70" style={{ backgroundColor: acc }} />
-          <span className="absolute end-2 top-1/2 -translate-y-1/2 space-y-1">
-            <span className={`${bar} block h-1.5 w-12`} /><span className={`${bar} block h-1 w-8 opacity-60`} />
-          </span>
-        </>
-      )}
-      {id === 'spatial-glass-corner' && (
-        <span className="absolute bottom-2 start-2 w-16 space-y-1 rounded-md border border-white/50 bg-white/20 p-1.5 backdrop-blur-sm">
-          <span className={`${bar} block h-1.5 w-10`} /><span className={`${bar} block h-1 w-7 opacity-60`} />
-        </span>
-      )}
-      {id === 'organic-framed-canvas' && (
-        <span className="absolute inset-2 flex flex-col items-center justify-center gap-1 rounded-[999px] border-2 border-dashed border-white/70">
-          <span className={`${bar} h-1.5 w-12`} /><span className={`${bar} h-1 w-8 opacity-60`} />
-        </span>
-      )}
-      {id === 'duality-50-50-fullheight' && (
+      {id === 'editorial-50-50-split' && (
         <span className="absolute inset-0 flex">
-          <span className="flex w-1/2 flex-col justify-center gap-1 px-2">
+          <span className="flex w-1/2 flex-col justify-center gap-1 bg-black/70 px-2">
             <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
+            <span className="mt-0.5 h-2 w-8 rounded-full border" style={{ borderColor: acc }} />
           </span>
           <span className="w-1/2 opacity-60" style={{ backgroundColor: acc }} />
         </span>
       )}
-      {id === 'swiss-frame-overlay' && (
-        <span className="absolute inset-1.5 border-2 border-white/80 p-1.5">
-          <span className={`${bar} block h-1.5 w-12`} />
-          <span className="absolute bottom-1.5 end-1.5 h-1.5 w-6" style={{ backgroundColor: acc }} />
+      {id === 'apple-bento-grid' && (
+        <span className="absolute inset-1.5 grid grid-cols-12 gap-1">
+          <span className={`${cell} col-span-7 flex flex-col justify-center gap-1 px-1.5`}>
+            <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
+          </span>
+          <span className="col-span-5 flex flex-col gap-1">
+            <span className="flex-1 rounded-[4px] opacity-60" style={{ backgroundColor: acc }} />
+            <span className={`${cell} h-3.5`} />
+          </span>
+        </span>
+      )}
+      {id === 'minimal-lookbook-trio' && (
+        <span className="absolute inset-1.5 flex flex-col items-center gap-1 bg-[#FAF7F2] p-1.5">
+          <span className="h-1.5 w-14 rounded-full bg-zinc-800" />
+          <span className="grid w-full flex-1 grid-cols-3 gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="rounded-t-full opacity-70" style={{ backgroundColor: i === 1 ? acc : '#C9BBA6' }} />
+            ))}
+          </span>
+        </span>
+      )}
+      {id === 'organic-archway-split' && (
+        <span className="absolute inset-0 flex items-center gap-2 bg-[#F3F5EE] px-2">
+          <span className="flex w-1/2 flex-col gap-1">
+            <span className="h-1.5 w-10 rounded-full bg-[#14291E]" />
+            <span className="h-1 w-7 rounded-full bg-[#14291E]/50" />
+            <span className="mt-0.5 h-2.5 w-9 rounded-full bg-[#14291E]" />
+          </span>
+          <span className="h-12 w-9 rounded-t-full rounded-b-[4px] opacity-80" style={{ backgroundColor: acc }} />
+        </span>
+      )}
+      {id === 'street-vault-spotlight' && (
+        <span className="absolute inset-0 flex flex-col bg-[#FAFAF8]">
+          <span className="h-2 border-b-2 border-zinc-900" />
+          <span className="flex flex-1 items-center gap-2 px-2">
+            <span className="flex w-1/2 flex-col gap-1">
+              <span className="h-2 w-12 rounded-sm bg-zinc-900" />
+              <span className="h-2 w-9 rounded-sm bg-zinc-900" />
+              <span className="mt-0.5 h-2.5 w-8 rounded-full bg-zinc-900" />
+            </span>
+            <span className="h-10 flex-1 rounded-md border-2 border-zinc-900 bg-[#F97316]/30 p-1">
+              <span className="block h-full rounded-sm opacity-70" style={{ backgroundColor: acc }} />
+            </span>
+          </span>
+        </span>
+      )}
+      {id === 'swiss-arch-grid' && (
+        <span className="absolute inset-1.5 flex flex-col border border-white/80 bg-[#FAF8F5]">
+          <span className="h-2 border-b border-zinc-800/70" />
+          <span className="flex flex-1">
+            <span className="flex w-3/5 flex-col justify-center gap-1 border-e border-zinc-800/70 px-1.5">
+              <span className="h-1.5 w-10 rounded-full bg-zinc-900" />
+              <span className="h-1 w-7 rounded-full bg-zinc-900/50" />
+            </span>
+            <span className="flex flex-1 items-center justify-center">
+              <span className="h-9 w-7 rounded-t-full border border-zinc-800/70 opacity-80" style={{ backgroundColor: acc }} />
+            </span>
+          </span>
+          <span className="h-2 border-t border-zinc-800/70" />
+        </span>
+      )}
+      {id === 'hyper-mart-pro' && (
+        <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#F6F7F9] p-1.5">
+          <span className="h-3 rounded-full border border-black/20 bg-white" />
+          <span className="flex gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-2 w-7 rounded-full" style={{ backgroundColor: i === 0 ? acc : '#D8DCE2' }} />
+            ))}
+          </span>
+          <span className="h-5 rounded-md opacity-70" style={{ backgroundColor: acc }} />
+          <span className="grid flex-1 grid-cols-4 gap-1">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="rounded-[3px] border border-black/10 bg-white" />
+            ))}
+          </span>
         </span>
       )}
     </span>
@@ -2039,31 +2080,35 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
            bottom-nav only; floating axes got 16px and the pill covered
            titles, audit §7). */
         <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
-          {/* Generic hero = FullBleedHeroSystem (8 archetypes), same
-              component + variant resolution as TenantLiveStore, so
-              preview == bought store. Paradigm templates early-return
-              above; the Teko bento feature hero below suppresses this.
-              surface="live" in every frame: the preview scrolls inside
-              its frame/pane, so the live min-h-[88vh] hero reads as a
-              full-screen first screen and scrolls to the sections
-              below instead of overflowing the Studio. */}
+          {/* Generic hero = StorefrontFirstFold hero (6+2 architectures),
+              same component + variant resolution as TenantLiveStore and
+              the covers, so preview == bought store == card. The real
+              Studio header above stays external (sticky + wiring);
+              paradigm templates early-return above; the Teko bento
+              feature hero below suppresses this. */}
           {page === 'home' && !features?.bentoHero && config.sections.heroBanner && previewHeroImg && (
             <div style={{ order: previewOrderOf('heroBanner') }}>
-              <FullBleedHeroSystem hideHeader
+              <StorefrontFirstFold externalHeader
+                layout={widePreview ? 'desktop' : 'mobile'}
                 name={config.storeName}
                 slug={meta.id}
                 niche={config.niche}
                 heroImage={previewHeroImg}
                 accent={previewAccent}
                 headline={config.tagline}
+                tagline={meta.categoryBadge}
+                subtitle={meta.description}
                 featuredName={visibleProducts[0]?.name}
                 featuredPrice={visibleProducts[0]?.price}
-                variant={config.heroArchetype ?? heroArchetypeForTemplate(meta.id)}
-                surface="live"
+                products={visibleProducts.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
+                categories={config.categories}
+                variant={normalizeHeroArchetype(config.heroArchetype) ?? heroArchetypeForTemplate(meta.id)}
                 lang={previewLang}
                 highlights={config.textHighlights}
                 ctaLabel={t('studio.128')}
                 onCta={scrollToProducts}
+                onCategory={(c) => { onSelectCategory(c); scrollToProducts(); }}
+                onSearch={(q) => { onSearchQueryChange(q); onSearchOpenChange(true); scrollToProducts(); }}
               />
             </div>
           )}
@@ -4100,7 +4145,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       : storeLayoutFor(selectedTemplateId);
   const activePreset = layoutPresetById(activePresetId);
   // Hero archetype shown in the preview: merchant pick, else template default.
-  const activeHeroArchetype = storeConfig.heroArchetype ?? heroArchetypeForTemplate(selectedTemplateId);
+  const activeHeroArchetype = normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(selectedTemplateId);
   // Paradigm templates own their whole viewport (see StorefrontPreview):
   // section toggles / layout axes / hero-banner images do not reshape
   // them, in preview or live. The panels say so instead of offering
@@ -5240,7 +5285,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
               </p>
             )}
-            {/* Hero archetype selector: 8 full-bleed first screens.
+            {/* Hero archetype selector: 6+2 first-fold architectures.
                 Writes config.heroArchetype (travels order -> approval ->
                 live store like layoutPreset); preview switches instantly.
                 Same referral lock + paradigm notice as the rest of الهيكل. */}

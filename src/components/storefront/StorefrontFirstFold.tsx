@@ -1,0 +1,244 @@
+// StorefrontFirstFold — header + hero, the real first fold.
+//
+// One composition shared by:
+//   - template covers (desktop 1280x800 stage + mobile 390px phone,
+//     rendered natively then downscaled by ScaledFirstFoldStage), and
+//   - the live generic storefront / Studio preview / demo, which render
+//     the same hero architecture under their own real header
+//     (externalHeader: their header carries cart/search/menu wiring and
+//     must stay sticky above every page, so it cannot move inside the
+//     hero's section-order slot; the architecture below it is identical).
+//
+// Header rule: the real StorefrontHeader sits ABOVE the hero in flow,
+// except architecture A (fullbleed-cinema-studio) where it floats over
+// the photo. Covers pass isCover: handlers are stripped, the whole fold
+// is pointer-events-none + aria-hidden, and no cart side effect can
+// fire from a card. The platform seal never renders here.
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  FullBleedHeroSystem,
+  type FullBleedHeroSystemProps,
+  type HeroLayoutMode,
+} from './FullBleedHeroSystem';
+import {
+  StorefrontHeader,
+  type StorefrontHeaderPreset,
+} from './StorefrontHeader';
+
+export interface StorefrontFirstFoldProps extends Omit<
+  FullBleedHeroSystemProps,
+  'surface' | 'hideHeader' | 'layout'
+> {
+  layout: Exclude<HeroLayoutMode, 'responsive'> | 'responsive';
+  /** Header preset from the template's header axis. */
+  headerPreset?: StorefrontHeaderPreset;
+  cardBg?: string;
+  textColor?: string;
+  onAccent?: string;
+  logoUrl?: string | null;
+  category?: string | null;
+  cartCount?: number;
+  cartTotal?: number;
+  announcement?: string | null;
+  onOpenCart?: () => void;
+  onMenu?: () => void;
+  onHeaderSearch?: () => void;
+  onNavigate?: (id: string) => void;
+  /** Live/Studio/demo: parent already renders the real header above. */
+  externalHeader?: boolean;
+  className?: string;
+}
+
+export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) => {
+  const {
+    layout,
+    headerPreset = 'minimal-glass',
+    cardBg = '#FFFFFF',
+    textColor = '#141517',
+    onAccent = '#FFFFFF',
+    logoUrl,
+    category,
+    cartCount = 2,
+    cartTotal,
+    announcement,
+    onOpenCart,
+    onMenu,
+    onHeaderSearch,
+    onNavigate,
+    externalHeader = false,
+    className = '',
+    ...heroProps
+  } = props;
+  const lang = heroProps.lang ?? 'ar';
+  const isCover = !!heroProps.isCover;
+  const floating = heroProps.variant === 'fullbleed-cinema-studio';
+  const surface =
+    layout === 'desktop' ? 'desktop-cover' : layout === 'mobile' ? 'mobile-cover' : 'live';
+
+  const header = externalHeader ? null : (
+    <StorefrontHeader
+      preset={floating ? 'luxury-transparent' : headerPreset}
+      mode="container"
+      forceBreakpoint={layout === 'mobile' ? 'mobile' : 'desktop'}
+      storeName={heroProps.name}
+      templateSlug={heroProps.slug}
+      niche={heroProps.niche}
+      category={category}
+      logoUrl={logoUrl}
+      categories={heroProps.categories ?? []}
+      activeCategory={heroProps.categories?.[0]}
+      navItems={
+        lang === 'en'
+          ? [
+              { id: 'home', label: 'Home' },
+              { id: 'products', label: 'Products' },
+              { id: 'offers', label: 'Offers' },
+            ]
+          : [
+              { id: 'home', label: 'الرئيسية' },
+              { id: 'products', label: 'المنتجات' },
+              { id: 'offers', label: 'العروض' },
+            ]
+      }
+      activeNav="home"
+      onNavigate={isCover ? undefined : onNavigate}
+      onOpenCart={isCover ? undefined : onOpenCart}
+      onSearch={isCover ? undefined : onHeaderSearch}
+      onMenu={isCover ? undefined : onMenu}
+      storeLanguage={lang}
+      cartCount={cartCount}
+      cartTotal={cartTotal}
+      currency={lang === 'en' ? 'EGP' : 'ج.م'}
+      announcement={announcement}
+      accent={heroProps.accent}
+      onAccent={onAccent}
+      cardBg={cardBg}
+      textColor={textColor}
+      sticky={false}
+      opaque
+      className={floating ? 'absolute inset-x-0 top-0 z-20' : 'relative z-20 shrink-0'}
+    />
+  );
+
+  return (
+    <div
+      data-first-fold={heroProps.variant}
+      data-first-fold-layout={layout}
+      aria-hidden={isCover || undefined}
+      className={`relative flex w-full flex-col overflow-hidden ${
+        isCover ? 'h-full' : ''
+      } ${isCover ? 'pointer-events-none select-none' : ''} ${className}`}
+      style={{ backgroundColor: cardBg }}
+    >
+      {header}
+      <FullBleedHeroSystem
+        {...heroProps}
+        surface={surface}
+        layout={layout}
+        hideHeader
+        onCta={isCover ? undefined : heroProps.onCta}
+        onSearch={isCover ? undefined : heroProps.onSearch}
+        onCategory={isCover ? undefined : heroProps.onCategory}
+      />
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// ScaledFirstFoldStage — native-size canvas downscaled into a card/phone.
+//
+// The child renders at its REAL native size (1280x800 desktop,
+// 390x844 mobile) and is scaled by containerWidth / nativeWidth,
+// measured with ResizeObserver. Direction logic: the scaler shell is
+// dir="ltr" and the canvas is pinned left-0/top-0 with
+// transform-origin "top left", so scaling is purely physical and can
+// never mirror or offset under an RTL ancestor; the canvas content
+// itself carries its own dir (ar = rtl) inside. The shell isolates
+// stacking (isolation: isolate), kills backdrop-filter on every
+// descendant (glass blur inside a scaled layer is a known soft-raster /
+// repaint trap), never sets will-change at rest, and lazy-mounts the
+// canvas only when the card approaches the viewport
+// (IntersectionObserver, 400px root margin) so a 144-card gallery does
+// not mount 144 first folds up front.
+// ---------------------------------------------------------------------------
+
+export interface ScaledFirstFoldStageProps {
+  nativeWidth: number;
+  nativeHeight: number;
+  /** Placeholder paint before lazy mount / first measure. */
+  placeholderBg?: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
+  nativeWidth,
+  nativeHeight,
+  placeholderBg = '#111111',
+  className = '',
+  children,
+}) => {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [containerW, setContainerW] = useState(0);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setContainerW((prev) => (Math.abs(prev - w) > 0.5 ? w : prev));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    let io: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            setMounted(true);
+            io?.disconnect();
+          }
+        },
+        { rootMargin: '400px' },
+      );
+      io.observe(el);
+    } else {
+      setMounted(true);
+    }
+    return () => {
+      ro.disconnect();
+      io?.disconnect();
+    };
+  }, []);
+
+  const scale = containerW > 0 ? containerW / nativeWidth : 0;
+  return (
+    <div
+      ref={shellRef}
+      dir="ltr"
+      data-scaled-first-fold={`${nativeWidth}x${nativeHeight}`}
+      className={`relative h-full w-full overflow-hidden ${className}`}
+      style={{ isolation: 'isolate', backgroundColor: placeholderBg }}
+    >
+      {mounted && scale > 0 && (
+        <div
+          aria-hidden="true"
+          inert
+          className="pointer-events-none absolute top-0 left-0 select-none [&_*]:[backdrop-filter:none!important] [&_*]:[-webkit-backdrop-filter:none!important]"
+          style={{
+            width: nativeWidth,
+            height: nativeHeight,
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default StorefrontFirstFold;

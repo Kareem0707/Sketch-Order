@@ -124,7 +124,7 @@ import {
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
-import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
+import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { heroArchetypeForTemplate } from '../lib/heroArchetypes';
 import type { CartItem } from '../types';
 
@@ -2001,6 +2001,33 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
   // full-scale: they keep the mini hero below on the product-card slot
   // (max 960w srcSet), so 12+ cards never fetch a 2048px hero.
   const full = !!interactive;
+  // First-fold architectures (6+2): the interactive demo/modal hero is
+  // the SAME architecture the cover scales down and the live generic
+  // store renders — one structure per template across card, demo and
+  // bought store. axes.hero 'none' keeps no hero; static/mini renders
+  // below are untouched (covers no longer use MiniHero at all).
+  if (full && axes.hero !== 'none') {
+    const heroProps = coverHeroProps(theme);
+    return (
+      <StorefrontFirstFold
+        externalHeader
+        layout={compact ? 'mobile' : 'desktop'}
+        {...heroProps}
+        lang={storeLang}
+        ctaLabel={heroCtaLabel(theme, storeLang)}
+        onCta={demo ? () => scrollDemoTo('products') : undefined}
+        onSearch={demo ? () => demo.setSearchOpen(true) : undefined}
+        onCategory={
+          demo
+            ? (c) => {
+                demo.setActiveCategory(c);
+                scrollDemoTo('products');
+              }
+            : undefined
+        }
+      />
+    );
+  }
   const img = (extra?: string) => (
     <CoverSmartImage
       src={theme.previewImage}
@@ -3535,11 +3562,15 @@ export const TemplateCardComposition: React.FC<TemplateCardCompositionProps> = (
 // MiniStorefront is re-exposed in three stage shapes, all driven by the
 // template's real layout axes + real demo products (no screenshots, no
 // new images, no full StorefrontPreview mount per card):
-//   - TemplateDesktopStage: browser frame + FullBleedHeroSystem
-//     (desktop-cover surface, archetype from lib/heroArchetypes).
-//     ScaledDesktopPreview (1280px canvas) remains exported below.
+//   - TemplateDesktopStage: browser frame + the REAL first fold
+//     (StorefrontFirstFold header+hero, 6+2 architectures) rendered at
+//     native 1280x800 and scaled by cardWidth/1280 — cover == live.
+//     ScaledDesktopPreview (1280px MiniStorefront canvas) remains
+//     exported below for the preview-modal path.
 //   - TemplateMobileStage: palette-tinted stage with TWO realistic 3D
-//     iPhone frames — home (FullBleedHeroSystem mobile-cover) + Phone 2 sheet.
+//     iPhone frames — right = real mobile first fold at native 390px
+//     scaled to the phone, left = real products section likewise.
+//     (Phone2Sheet survives exported as a fallback, no longer mounted.)
 //   - TemplateLiveStorefront: the bare mini storefront at full size,
 //     for the preview modal (mounted only when opened).
 // The gallery phones use Realistic3DIPhoneFrame variant="card-mini"
@@ -4123,7 +4154,7 @@ const CinematicShowcaseSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme 
 
 /** Phone 2 switch: archetype screen for the template, checkout sheet
  * only as the unreachable fallback. */
-const Phone2Sheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+export const Phone2Sheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   switch (phone2ArchetypeFor(theme)) {
     case 'editorial':
       return <EditorialStorySheet theme={theme} />;
@@ -4354,12 +4385,169 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     accent: theme.accent,
     headline,
     tagline: theme.template.categoryBadge,
+    subtitle: theme.template.description,
     featuredName: featured?.name,
     featuredPrice: featured?.price,
+    products: theme.products.slice(0, 4).map((p) => ({
+      name: p.name,
+      price: p.price,
+      imageUrl: p.imageUrl,
+      originalPrice: p.originalPrice,
+    })),
+    categories: theme.categories,
     variant: heroArchetypeForTemplate(theme.template.id),
     ctaLabel: heroCtaLabel(theme),
+    headerPreset: headerPresetForAxis(theme.axes.header),
+    cardBg: theme.cardBg,
+    textColor: theme.textColor,
+    onAccent: theme.onAccent,
+    category: theme.template.category,
+    cartCount: 2,
+    cartTotal: theme.products[0].price + theme.products[1 % theme.products.length].price,
+    announcement:
+      theme.axes.header === 'announcement' || theme.axes.header === 'announcement-ticker-glass'
+        ? theme.template.tag
+        : null,
   };
 }
+
+/**
+ * Inferno cover first fold: the REAL InfernoPizza header + blended
+ * hero (firstFoldOnly extraction), handlers disabled via isCover.
+ * Every other paradigm template's cover is architecture-rendered with
+ * its own data (mounting 22 full paradigm storefronts per card is not
+ * lightweight); generic templates are exact — same StorefrontFirstFold
+ * the live store renders.
+ */
+const InfernoCoverFirstFold: React.FC<{
+  theme: TemplateCardTheme;
+  layout: 'desktop' | 'mobile';
+}> = ({ theme, layout }) => (
+  <InfernoPizza
+    firstFoldOnly
+    isCover
+    products={theme.products}
+    currency="ج.م"
+    accent={theme.accent}
+    onAccText={theme.onAccent}
+    formatPrice={(n) => `${n.toLocaleString('en-US')} ج.م`}
+    layout={layout}
+    cart={[]}
+    onAddToCart={() => {}}
+    onUpdateQty={() => {}}
+    onRemoveFromCart={() => {}}
+    bundleResult={{ lines: [], discount: 0, applied: false }}
+    cartSubtotal={0}
+    shippingFee={0}
+    grandTotal={0}
+    freeShipThreshold={1000}
+    onCodSubmit={async () => ({ ok: false, error: 'cover' })}
+    storeName={theme.storeName}
+    initialLang="en"
+  />
+);
+
+/** Cover first fold at native size (1280 desktop / 390 mobile). */
+const CoverFirstFold: React.FC<{
+  theme: TemplateCardTheme;
+  override?: TemplateOverride;
+  layout: 'desktop' | 'mobile';
+}> = ({ theme, override, layout }) => {
+  if (theme.template.id === 'inferno') {
+    return <InfernoCoverFirstFold theme={theme} layout={layout} />;
+  }
+  return (
+    <StorefrontFirstFold
+      {...coverHeroProps(theme, override)}
+      layout={layout}
+      isCover
+      lang="ar"
+    />
+  );
+};
+
+/**
+ * Left phone: the template's REAL products section at native 390px
+ * (header row + category chips + 2-col product grid with real photos,
+ * names and prices), scaled into the phone by ScaledFirstFoldStage.
+ * Inert spans only — no cart side effects from a cover.
+ */
+const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const inferno = theme.template.id === 'inferno';
+  return (
+    <div
+      dir={inferno ? 'ltr' : 'rtl'}
+      aria-hidden="true"
+      className="pointer-events-none flex h-full w-full flex-col overflow-hidden select-none"
+      style={{ backgroundColor: theme.bgPage, color: theme.textColor }}
+    >
+      <div
+        className="flex shrink-0 items-center justify-between px-4 pt-4 pb-3"
+        style={{ backgroundColor: theme.cardBg }}
+      >
+        <span dir="auto" className="truncate text-lg font-black">
+          {theme.storeName}
+          <span aria-hidden="true" style={{ color: theme.accent }}>. </span>
+        </span>
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+          style={{ backgroundColor: theme.accentStrong }}
+        >
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+      <div className="shrink-0 px-4 pt-4">
+        <p className="text-2xl font-black">{inferno ? 'The Menu' : 'المنتجات'}</p>
+        <div className="mt-3 flex gap-2 overflow-hidden">
+          {theme.categories.slice(0, 4).map((c, i) => (
+            <span
+              key={c}
+              className="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-black whitespace-nowrap"
+              style={
+                i === 0
+                  ? { backgroundColor: theme.accentStrong, borderColor: theme.accentStrong, color: theme.onAccent }
+                  : { backgroundColor: theme.cardBg, borderColor: theme.border }
+              }
+            >
+              {c}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-hidden px-4 py-4">
+        {theme.products.slice(0, 6).map((prod) => (
+          <div
+            key={prod.id}
+            className="flex flex-col gap-1.5 rounded-2xl border p-2.5"
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+          >
+            <CoverSmartImage
+              slot="product-card"
+              src={prod.imageUrl}
+              alt=""
+              className="aspect-[4/5] w-full rounded-xl object-cover"
+              loading="lazy"
+            />
+            <p className="line-clamp-2 min-h-[2.4em] text-[13px] leading-snug font-black">
+              {prod.name}
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-black tabular-nums" style={{ color: theme.priceColor }}>
+                {prod.price.toLocaleString('en-US')} {inferno ? 'EGP' : 'ج.م'}
+              </span>
+              <span
+                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black"
+                style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
+              >
+                {inferno ? 'Add' : 'أضف'}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /**
  * Desktop stage (full-bleed hero system, Part A): browser frame
@@ -4392,7 +4580,12 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; over
         <span className="w-[42px] shrink-0" aria-hidden="true" />
       </div>
       <div className="relative flex-1">
-        <FullBleedHeroSystem {...coverHeroProps(theme, override)} surface="desktop-cover" />
+        {/* Real first fold at native 1280x800, scaled by
+            cardWidth/1280 into the 16:10 browser frame (bottom crops
+            under the chrome strip like a real browser viewport). */}
+        <ScaledFirstFoldStage nativeWidth={1280} nativeHeight={800} placeholderBg={theme.bgPage}>
+          <CoverFirstFold theme={theme} override={override} layout="desktop" />
+        </ScaledFirstFoldStage>
       </div>
     </div>
   );
@@ -4467,7 +4660,6 @@ export const TemplateMobileStage: React.FC<{
   coverIndex?: number;
 }> = ({ template, override, coverIndex }) => {
   const theme = templateCardTheme(template, override);
-  const heroProps = coverHeroProps(theme, override);
   const reduceMotion = useReducedMotion();
   const animateOnMount = coverIndex !== undefined && coverIndex < 3;
   // Blur fix: once a phone's entrance/hover animation completes, drop
@@ -4544,11 +4736,17 @@ export const TemplateMobileStage: React.FC<{
               statusBarTheme={theme.dark ? 'dark' : 'light'}
               statusBarBg={theme.bgPage}
             >
-              <FullBleedHeroSystem
-                {...heroProps}
-                headline={coverHeadline(heroProps.headline)}
-                surface="mobile-cover"
-              />
+              {/* Real mobile first fold at native 390x844 scaled to
+                  the phone width; 32px native safe-area spacer clears
+                  the frame's status-bar/notch overlay. */}
+              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage}>
+                <div className="flex h-full w-full flex-col" style={{ backgroundColor: theme.bgPage }}>
+                  <div aria-hidden="true" className="h-8 shrink-0" />
+                  <div className="min-h-0 flex-1">
+                    <CoverFirstFold theme={theme} override={override} layout="mobile" />
+                  </div>
+                </div>
+              </ScaledFirstFoldStage>
             </Realistic3DIPhoneFrame>
             <span aria-hidden="true" className="mk-phone3d-sheen" />
           </div>
@@ -4567,7 +4765,15 @@ export const TemplateMobileStage: React.FC<{
               statusBarTheme={theme.dark ? 'dark' : 'light'}
               statusBarBg={theme.bgPage}
             >
-              <Phone2Sheet theme={theme} />
+              {/* Real products section at native 390x844, scaled. */}
+              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage}>
+                <div className="flex h-full w-full flex-col" style={{ backgroundColor: theme.bgPage }}>
+                  <div aria-hidden="true" className="h-8 shrink-0" />
+                  <div className="min-h-0 flex-1">
+                    <CoverProductsFold theme={theme} />
+                  </div>
+                </div>
+              </ScaledFirstFoldStage>
             </Realistic3DIPhoneFrame>
             <span aria-hidden="true" className="mk-phone3d-sheen" />
           </div>

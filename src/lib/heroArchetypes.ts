@@ -1,16 +1,19 @@
-// Hero archetypes (full-bleed hero system, Part A).
+// Hero archetypes (6+2 real first-fold architectures).
 //
-// Eight structurally distinct full-bleed hero layouts shared by the
+// Eight structurally distinct hero architectures (A cinema, B editorial
+// 50/50 split, C bento grid, D lookbook trio, E organic archway split,
+// F street-vault spotlight, G swiss arch grid, H hyper-mart) — real
+// first-fold layouts, not overlay variants on one photo, shared by the
 // template covers (desktop stage + mobile right phone) and the live
 // storefront hero, so a card always previews the exact hero structure
 // the bought store receives. Assignment is deterministic:
 //
-//   1. Flagship pins win by id prefix (inferno -> cinema, naseem ->
-//      runway, codebase -> spatial, sitra -> poster, nabta -> organic,
-//      kicks -> kinetic, sketch-order/sketch -> swiss, exact 'volt' ->
-//      duality). Prefix means the whole id or id + '-…', so
-//      'naseem-perfume' matches 'naseem' but 'volt-sport' / 'voltlab'
-//      never match the exact-only 'volt' pin.
+//   1. Flagship pins win by id prefix (inferno -> A cinema, naseem ->
+//      B editorial split, codebase -> C bento, sitra -> D lookbook,
+//      nabta -> E archway, kicks -> F street vault, sketch-order/sketch
+//      -> G swiss). Prefix means the whole id or id + '-…', so
+//      'naseem-perfume' matches 'naseem' but a hypothetical
+//      'sketchbook' never matches the 'sketch' pin.
 //   2. Everyone else gets a niche/category-preferred archetype.
 //   3. Adjacency guarantee: the catalog map is computed ONCE in
 //      STUDIO_TEMPLATES order (flagship-pinned order); whenever the
@@ -32,30 +35,54 @@
 import { STUDIO_TEMPLATES, TEMPLATE_NICHES_MAP } from '../components/studioData';
 
 export type HeroArchetypeId =
-  | 'cinema-center-studio'
-  | 'runway-bottom-editorial'
-  | 'poster-masthead-top'
-  | 'kinetic-drop-spotlight'
-  | 'spatial-glass-corner'
-  | 'organic-framed-canvas'
-  | 'duality-50-50-fullheight'
-  | 'swiss-frame-overlay';
+  | 'fullbleed-cinema-studio'
+  | 'editorial-50-50-split'
+  | 'apple-bento-grid'
+  | 'minimal-lookbook-trio'
+  | 'organic-archway-split'
+  | 'street-vault-spotlight'
+  | 'swiss-arch-grid'
+  | 'hyper-mart-pro';
 
 export const HERO_ARCHETYPES: { id: HeroArchetypeId; labelAr: string }[] = [
-  { id: 'cinema-center-studio', labelAr: 'سينمائي بالمنتصف' },
-  { id: 'runway-bottom-editorial', labelAr: 'تحريري بالأسفل' },
-  { id: 'poster-masthead-top', labelAr: 'بوستر مجلة علوي' },
-  { id: 'kinetic-drop-spotlight', labelAr: 'ستريت وير جريء' },
-  { id: 'spatial-glass-corner', labelAr: 'بطاقة زجاجية' },
-  { id: 'organic-framed-canvas', labelAr: 'طبيعي بملء الشاشة' },
-  { id: 'duality-50-50-fullheight', labelAr: 'انقسام 50/50' },
-  { id: 'swiss-frame-overlay', labelAr: 'إطار سويسري' },
+  { id: 'fullbleed-cinema-studio', labelAr: 'سينمائي كامل الشاشة' },
+  { id: 'editorial-50-50-split', labelAr: 'انقسام تحريري 50/50' },
+  { id: 'apple-bento-grid', labelAr: 'بينتو تقني' },
+  { id: 'minimal-lookbook-trio', labelAr: 'لوك بوك ثلاثي' },
+  { id: 'organic-archway-split', labelAr: 'قوس طبيعي' },
+  { id: 'street-vault-spotlight', labelAr: 'ستريت وير' },
+  { id: 'swiss-arch-grid', labelAr: 'شبكة سويسرية' },
+  { id: 'hyper-mart-pro', labelAr: 'هايبر ماركت' },
 ];
+
+/**
+ * Legacy stored values (pre-architecture overlay variants) -> new
+ * architecture. Stored configs/orders may still carry an old id inside
+ * store_config.heroArchetype; every reader normalizes through
+ * normalizeHeroArchetype so an old pick keeps its nearest structure
+ * with no data migration.
+ */
+export const LEGACY_HERO_ARCHETYPE_MAP: Readonly<Record<string, HeroArchetypeId>> = {
+  'cinema-center-studio': 'fullbleed-cinema-studio',
+  'runway-bottom-editorial': 'editorial-50-50-split',
+  'spatial-glass-corner': 'apple-bento-grid',
+  'poster-masthead-top': 'minimal-lookbook-trio',
+  'organic-framed-canvas': 'organic-archway-split',
+  'kinetic-drop-spotlight': 'street-vault-spotlight',
+  'duality-50-50-fullheight': 'editorial-50-50-split',
+  'swiss-frame-overlay': 'swiss-arch-grid',
+};
 
 const ROTATION: readonly HeroArchetypeId[] = HERO_ARCHETYPES.map((a) => a.id);
 
 export function isHeroArchetypeId(value: unknown): value is HeroArchetypeId {
   return typeof value === 'string' && (ROTATION as readonly string[]).includes(value);
+}
+
+/** New id as-is, legacy id mapped, anything else undefined. */
+export function normalizeHeroArchetype(value: unknown): HeroArchetypeId | undefined {
+  if (isHeroArchetypeId(value)) return value;
+  return typeof value === 'string' ? LEGACY_HERO_ARCHETYPE_MAP[value] : undefined;
 }
 
 export function heroArchetypeLabelAr(id: HeroArchetypeId): string {
@@ -64,20 +91,19 @@ export function heroArchetypeLabelAr(id: HeroArchetypeId): string {
 
 /** Flagship pins: id prefix (whole id or prefix + '-…') -> archetype. */
 const FLAGSHIP_PREFIX_PINS: readonly { prefix: string; archetype: HeroArchetypeId }[] = [
-  { prefix: 'inferno', archetype: 'cinema-center-studio' },
-  { prefix: 'naseem', archetype: 'runway-bottom-editorial' },
-  { prefix: 'codebase', archetype: 'spatial-glass-corner' },
-  { prefix: 'sitra', archetype: 'poster-masthead-top' },
-  { prefix: 'nabta', archetype: 'organic-framed-canvas' },
-  { prefix: 'kicks', archetype: 'kinetic-drop-spotlight' },
-  { prefix: 'sketch-order', archetype: 'swiss-frame-overlay' },
-  { prefix: 'sketch', archetype: 'swiss-frame-overlay' },
+  { prefix: 'inferno', archetype: 'fullbleed-cinema-studio' },
+  { prefix: 'naseem', archetype: 'editorial-50-50-split' },
+  { prefix: 'codebase', archetype: 'apple-bento-grid' },
+  { prefix: 'sitra', archetype: 'minimal-lookbook-trio' },
+  { prefix: 'nabta', archetype: 'organic-archway-split' },
+  { prefix: 'kicks', archetype: 'street-vault-spotlight' },
+  { prefix: 'sketch-order', archetype: 'swiss-arch-grid' },
+  { prefix: 'sketch', archetype: 'swiss-arch-grid' },
 ];
 
-/** The pinned archetype for a flagship id, or undefined. 'volt' is exact-only. */
+/** The pinned archetype for a flagship id, or undefined. */
 export function flagshipHeroArchetype(templateId: string): HeroArchetypeId | undefined {
   const id = templateId.trim().toLowerCase();
-  if (id === 'volt') return 'duality-50-50-fullheight';
   for (const pin of FLAGSHIP_PREFIX_PINS) {
     if (id === pin.prefix || id.startsWith(`${pin.prefix}-`)) return pin.archetype;
   }
@@ -91,54 +117,64 @@ export function flagshipHeroArchetype(templateId: string): HeroArchetypeId | und
  * 'general' is deliberately absent: it carries no structural signal,
  * so those templates fall through to the deterministic hash spread.
  */
-const NICHE_PREFERRED: Readonly<Record<string, HeroArchetypeId>> = {
+const NICHE_PREFERRED: Readonly<
+  Record<string, HeroArchetypeId | readonly HeroArchetypeId[]>
+> = {
   // Food & drink: centred cinematic studio shot.
-  food: 'cinema-center-studio',
-  bakery: 'cinema-center-studio',
-  coffee: 'cinema-center-studio',
-  tea: 'cinema-center-studio',
-  // Fragrance / beauty / jewellery: bottom-anchored editorial serif.
-  perfume: 'runway-bottom-editorial',
-  beauty: 'runway-bottom-editorial',
-  skincare: 'runway-bottom-editorial',
-  jewelry: 'runway-bottom-editorial',
-  watches: 'runway-bottom-editorial',
-  // Apparel & print: magazine masthead poster.
-  fashion: 'poster-masthead-top',
-  modest: 'poster-masthead-top',
-  denim: 'poster-masthead-top',
-  books: 'poster-masthead-top',
-  handmade: 'poster-masthead-top',
-  luggage: 'poster-masthead-top',
-  // Street / sport: kinetic drop spotlight.
-  streetwear: 'kinetic-drop-spotlight',
-  sneakers: 'kinetic-drop-spotlight',
-  shoes: 'kinetic-drop-spotlight',
-  skate: 'kinetic-drop-spotlight',
-  sports: 'kinetic-drop-spotlight',
-  bikes: 'kinetic-drop-spotlight',
-  fitness: 'kinetic-drop-spotlight',
-  // Tech & digital: spatial glass spec card.
-  tech: 'spatial-glass-corner',
-  electronics: 'spatial-glass-corner',
-  subscriptions: 'spatial-glass-corner',
-  digital: 'spatial-glass-corner',
-  tools: 'spatial-glass-corner',
-  automotive: 'spatial-glass-corner',
-  // Living / natural: organic full-frame canvas.
-  plants: 'organic-framed-canvas',
-  flowers: 'organic-framed-canvas',
-  grocery: 'organic-framed-canvas',
-  pets: 'organic-framed-canvas',
-  // Home & furniture: 50/50 duality split.
-  furniture: 'duality-50-50-fullheight',
-  decor: 'duality-50-50-fullheight',
-  home: 'duality-50-50-fullheight',
-  'home-kitchen': 'duality-50-50-fullheight',
-  fixtures: 'duality-50-50-fullheight',
-  // Kids & toys: swiss hairline frame.
-  kids: 'swiss-frame-overlay',
-  toys: 'swiss-frame-overlay',
+  food: 'fullbleed-cinema-studio',
+  bakery: 'fullbleed-cinema-studio',
+  coffee: 'fullbleed-cinema-studio',
+  tea: 'fullbleed-cinema-studio',
+  // Fragrance / beauty / jewellery: editorial 50/50 split led.
+  perfume: 'editorial-50-50-split',
+  beauty: ['editorial-50-50-split', 'minimal-lookbook-trio'],
+  skincare: ['editorial-50-50-split', 'organic-archway-split'],
+  jewelry: ['editorial-50-50-split', 'minimal-lookbook-trio'],
+  watches: ['editorial-50-50-split', 'swiss-arch-grid'],
+  // Apparel & print: minimal lookbook trio led, street/editorial spread
+  // (fashion is the largest category — one structure for all of it
+  // would swamp the catalog, so it hash-spreads over three apparel-
+  // appropriate architectures; modest stays lookbook-only).
+  fashion: [
+    'minimal-lookbook-trio',
+    'minimal-lookbook-trio',
+    'street-vault-spotlight',
+    'editorial-50-50-split',
+  ],
+  modest: 'minimal-lookbook-trio',
+  denim: ['minimal-lookbook-trio', 'street-vault-spotlight'],
+  books: ['minimal-lookbook-trio', 'swiss-arch-grid'],
+  handmade: ['minimal-lookbook-trio', 'organic-archway-split'],
+  luggage: ['minimal-lookbook-trio', 'street-vault-spotlight'],
+  // Street / sport: street-vault spotlight.
+  streetwear: 'street-vault-spotlight',
+  sneakers: 'street-vault-spotlight',
+  shoes: 'street-vault-spotlight',
+  skate: 'street-vault-spotlight',
+  sports: 'street-vault-spotlight',
+  bikes: 'street-vault-spotlight',
+  fitness: 'street-vault-spotlight',
+  // Tech & digital: apple bento grid led, swiss grid spread.
+  tech: ['apple-bento-grid', 'swiss-arch-grid'],
+  electronics: ['apple-bento-grid', 'apple-bento-grid', 'swiss-arch-grid'],
+  subscriptions: 'apple-bento-grid',
+  digital: ['apple-bento-grid', 'swiss-arch-grid'],
+  tools: ['apple-bento-grid', 'hyper-mart-pro'],
+  automotive: ['apple-bento-grid', 'street-vault-spotlight'],
+  // Living / natural: organic archway split (grocery -> hyper-mart).
+  plants: 'organic-archway-split',
+  flowers: ['organic-archway-split', 'editorial-50-50-split'],
+  grocery: 'hyper-mart-pro',
+  pets: ['organic-archway-split', 'hyper-mart-pro'],
+  // Home & furniture: editorial 50/50 split led.
+  furniture: 'editorial-50-50-split',
+  decor: ['editorial-50-50-split', 'organic-archway-split'],
+  home: ['editorial-50-50-split', 'hyper-mart-pro'],
+  'home-kitchen': ['editorial-50-50-split', 'hyper-mart-pro'],
+  fixtures: ['editorial-50-50-split', 'hyper-mart-pro'],
+  // Kids & toys: swiss arch grid led.
+  kids: 'swiss-arch-grid',
+  toys: ['swiss-arch-grid', 'hyper-mart-pro'],
 };
 
 /** Stable hash (same style as storeLayoutHash in studioData). */
@@ -159,12 +195,18 @@ export function preferredHeroArchetype(
   niche?: string,
   category?: string,
 ): HeroArchetypeId {
-  return (
-    flagshipHeroArchetype(templateId) ??
+  const pin = flagshipHeroArchetype(templateId);
+  if (pin) return pin;
+  const preferred =
     (niche ? NICHE_PREFERRED[niche] : undefined) ??
-    (category ? NICHE_PREFERRED[category] : undefined) ??
-    ROTATION[heroHash(templateId) % ROTATION.length]
-  );
+    (category ? NICHE_PREFERRED[category] : undefined);
+  if (preferred) {
+    // Array entries hash-spread within the niche (deterministic per id).
+    return typeof preferred === 'string'
+      ? preferred
+      : preferred[heroHash(templateId) % preferred.length];
+  }
+  return ROTATION[heroHash(templateId) % ROTATION.length];
 }
 
 export interface HeroArchetypeAssignmentInput {

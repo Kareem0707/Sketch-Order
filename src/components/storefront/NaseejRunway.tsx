@@ -706,7 +706,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
             <span className="naseej-logo-en">NASEEJ</span>
             <span className="naseej-gold-dot" />
           </span>
-          <span className="naseej-logo-sub">دار الأزياء المحتشمة • {storeName}</span>
+          <span className="naseej-logo-sub">دار الأزياء الراقية • {storeName}</span>
         </div>
         {!isMobile && (
           <div className="naseej-header-center">

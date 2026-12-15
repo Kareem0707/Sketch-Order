@@ -78,6 +78,12 @@ export interface InfernoPizzaProps {
   initialLang?: StoreLanguage;
   /** Demo route: keep the preview top-bar toggle in sync with the pill. */
   onLangChange?: (lang: StoreLanguage) => void;
+  /** Cover extraction: render ONLY header + hero (the real first fold)
+   *  at native size for the scaled template cover — no menu, heritage,
+   *  footer, cart drawer or seal. */
+  firstFoldOnly?: boolean;
+  /** Cover render: handlers disabled, no cart/lang side effects. */
+  isCover?: boolean;
 }
 
 // Area B audit fix (2026-12-15): basil green is PRESERVED by default.
@@ -390,6 +396,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     storeName,
     initialLang,
     onLangChange,
+    firstFoldOnly = false,
+    isCover = false,
   } = props;
   const desktop = layout === 'desktop';
   const palette = infernoPalette(props.accent);
@@ -415,6 +423,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollTo = (key: 'home' | 'story' | 'menu') => {
+    if (isCover) return;
     const el = rootRef.current?.querySelector(`[data-inferno-section="${key}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -539,6 +548,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   };
 
   const switchLang = (next: StoreLanguage) => {
+    if (isCover) return;
     setLang(next);
     onLangChange?.(next);
   };
@@ -588,7 +598,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       data-inferno-secondary={palette.secondary}
       data-inferno-accent-changed={palette.merchantChanged || undefined}
       data-store-language={lang}
-      className="relative w-full overflow-x-clip bg-[#080808] text-white"
+      className={`relative w-full overflow-x-clip bg-[#080808] text-white ${firstFoldOnly ? 'flex h-full flex-col' : ''}`}
       style={{
         fontFamily:
           "var(--store-font-family, 'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif)",
@@ -636,7 +646,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               </span>
               <button
                 type="button"
-                onClick={() => setCartOpen(true)}
+                onClick={() => { if (!isCover) setCartOpen(true); }}
                 aria-label={t.yourCart}
                 data-inferno-cart-button
                 className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40"
@@ -675,7 +685,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               </span>
               <button
                 type="button"
-                onClick={() => setCartOpen(true)}
+                onClick={() => { if (!isCover) setCartOpen(true); }}
                 aria-label={t.yourCart}
                 data-inferno-cart-button
                 data-header-cart="mobile"
@@ -693,7 +703,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               </button>
               <button
                 type="button"
-                onClick={() => setMenuOpen(true)}
+                onClick={() => { if (!isCover) setMenuOpen(true); }}
                 aria-label={lang === 'ar' ? 'القائمة' : 'Menu'}
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
@@ -752,16 +762,18 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         </div>
       )}
 
-      {/* ---------- Hero ---------- */}
+      {/* ---------- Hero (blend) ----------
+          The pizza photo runs full-width and dissolves into the
+          #080808 ground through a radial vignette mask — no border,
+          no rounded card, no hard rectangular edge anywhere. The
+          cycling headline sits over the vignette's dark falloff. */}
       <section
         data-inferno-section="home"
-        className="relative flex min-h-[88vh] flex-col items-center justify-center overflow-hidden bg-[#080808] px-4 py-14 text-center"
+        data-inferno-hero-blend
+        className={`relative flex flex-col items-center justify-end overflow-hidden bg-[#080808] px-4 text-center ${
+          firstFoldOnly ? 'min-h-0 flex-1 pb-10' : 'min-h-[88vh] pb-14'
+        }`}
       >
-        <div
-          aria-hidden="true"
-          className="inferno-glow pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px]"
-          style={{ backgroundColor: withAlphaHex(palette.primary, 0.16) }}
-        />
         <img
           src={HERO_IMG}
           alt="Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background"
@@ -773,22 +785,33 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               el.src = HERO_IMG_LOCAL_FALLBACK;
             }
           }}
-          className={`inferno-hero-pizza relative aspect-[3/4] rounded-[28px] border border-white/10 object-cover object-center shadow-[0_36px_80px_-24px_rgba(230,57,38,0.45)] ${
-            desktop ? 'w-[min(380px,46vh,72vw)]' : 'w-[min(264px,68vw,42vh)]'
-          }`}
+          className="absolute inset-0 h-full w-full object-cover object-[50%_38%]"
+          style={{
+            WebkitMaskImage:
+              'radial-gradient(ellipse 82% 72% at 50% 40%, black 48%, transparent 78%)',
+            maskImage:
+              'radial-gradient(ellipse 82% 72% at 50% 40%, black 48%, transparent 78%)',
+          }}
           loading="eager"
         />
-        {/* Headline sits fully below the photo on the #080808 ground
-            (no overlap with the tray/cheese), with a soft shadow so
-            white/basil/crimson stay readable on mobile + desktop. */}
         <div
-          className={`relative mt-7 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
+          aria-hidden="true"
+          className="inferno-glow pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px]"
+          style={{ backgroundColor: withAlphaHex(palette.primary, 0.14) }}
+        />
+        {/* Bottom falloff so the headline always sits on near-black. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#080808] via-[#080808]/72 to-transparent"
+        />
+        <div
+          className={`relative z-10 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
         >
           {[0, 1].map((i) => (
             <h1
               key={i}
               aria-hidden={slide !== i}
-              className={`absolute inset-x-0 top-0 font-extrabold leading-[1.08] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
+              className={`absolute inset-x-0 bottom-0 font-extrabold leading-[1.08] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
                 desktop ? 'text-[50px]' : 'text-[32px]'
               } ${
                 slide === i
@@ -800,7 +823,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             </h1>
           ))}
         </div>
-        <div className="relative mt-2 flex items-center gap-2" role="tablist" aria-label="Hero slides">
+        <div className="relative z-10 mt-4 flex items-center gap-2" role="tablist" aria-label="Hero slides">
           {[0, 1].map((i) => (
             <button
               key={i}
@@ -808,7 +831,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               role="tab"
               aria-selected={slide === i}
               aria-label={`Slide ${i + 1}`}
-              onClick={() => setSlide(i)}
+              onClick={() => { if (!isCover) setSlide(i); }}
               className="h-2 rounded-full transition-all duration-300"
               style={{
                 width: slide === i ? 26 : 8,
@@ -820,13 +843,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         <button
           type="button"
           onClick={() => scrollTo('menu')}
-          className="group relative mt-8 flex flex-col items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white/80 transition-colors hover:text-white"
+          className="group relative z-10 mt-6 flex flex-col items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white/80 transition-colors hover:text-white"
         >
           {t.explore}
           <ChevronDown className="inferno-cue h-5 w-5" style={{ color: BASIL }} />
         </button>
       </section>
 
+      {!firstFoldOnly && (<>
       {/* ---------- Heritage ---------- */}
       <section
         data-inferno-section="story"
@@ -1487,6 +1511,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           </aside>
         </div>
       )}
+          </>)}
     </div>
   );
 };

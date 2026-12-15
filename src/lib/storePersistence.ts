@@ -36,6 +36,7 @@ import { effectiveSectionOrder, normalizeStoreSections } from '../types';
 import { formatDateArLatin } from '../utils/format-numbers';
 import { isEmptyOverwrite } from './dataLossGuards';
 import { normalizePaymentSettings, type MerchantPaymentSettings } from './merchantPayments';
+import { normalizeHeroArchetype } from './heroArchetypes';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -1198,8 +1199,12 @@ export function mergeStoreConfigs(
     offerEndsAt: incoming.offerEndsAt,
     layoutPreset: incoming.layoutPreset,
     // Hero archetype: Studio-managed, but an old draft/portal save that
-    // predates the field must not clear a chosen archetype.
-    heroArchetype: incoming.heroArchetype ?? base.heroArchetype,
+    // predates the field must not clear a chosen archetype. Legacy
+    // overlay-variant ids normalize to the new architectures here so
+    // stored configs self-heal on merge (no data migration).
+    heroArchetype:
+      normalizeHeroArchetype(incoming.heroArchetype) ??
+      normalizeHeroArchetype(base.heroArchetype),
     layoutOverrides: incoming.layoutOverrides,
     designWorld: incoming.designWorld,
     motionEffects: incoming.motionEffects,

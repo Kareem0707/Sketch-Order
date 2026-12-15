@@ -131,8 +131,8 @@ import {
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
-import { FullBleedHeroSystem } from './storefront/FullBleedHeroSystem';
-import { heroArchetypeForTemplate } from '../lib/heroArchetypes';
+import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
+import { heroArchetypeForTemplate, normalizeHeroArchetype } from '../lib/heroArchetypes';
 import { SketchSelect } from './ui/SketchSelect';
 
 // Easy-orders shared constants (data, not per-template copy):
@@ -1995,30 +1995,37 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {/* Generic hero = FullBleedHeroSystem (8 archetypes). Paradigm
-     templates early-return above with their own viewport; the Teko
-     bento feature hero below is likewise its own hero and suppresses
-     this one. Announcement bar + sticky header above are untouched;
-     sections below / cart / checkout unchanged. Variant: merchant's
-     Studio pick, else the template's archetype. */}
+ {/* Generic hero = StorefrontFirstFold hero (6+2 architectures) —
+     the same component the covers scale down, so card == bought
+     store. Paradigm templates early-return above with their own
+     viewport; the Teko bento feature hero below suppresses this one.
+     Announcement bar + real sticky header above are untouched
+     (externalHeader: cart/search/menu wiring stays there); sections
+     below / cart / checkout unchanged. Variant: merchant's Studio
+     pick (legacy values normalized), else the template's archetype. */}
  {activePage === 'home' && !features?.bentoHero && isSectionOn(storeConfig, 'heroBanner') && collectionHeroImg && (
  <div style={{ order: liveOrderOf('heroBanner') }}>
- <FullBleedHeroSystem hideHeader
+ <StorefrontFirstFold externalHeader
+ layout="responsive"
  name={storeConfig.storeName}
  slug={store.templateId}
  niche={storeConfig.niche}
  heroImage={collectionHeroImg}
  accent={liveAccent}
  headline={heroTitle}
- tagline={displayTagline !== heroTitle ? displayTagline : undefined}
+ tagline={templateMeta?.categoryBadge}
+ subtitle={displayTagline !== heroTitle ? displayTagline : templateMeta?.description}
  featuredName={storeConfig.products[0]?.name}
  featuredPrice={storeConfig.products[0]?.price}
- variant={storeConfig.heroArchetype ?? heroArchetypeForTemplate(store.templateId)}
- surface="live"
+ products={storeConfig.products.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
+ categories={storeConfig.categories}
+ variant={normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(store.templateId)}
  lang={storeLang}
  highlights={storeConfig.textHighlights}
  ctaLabel={st('تسوق المجموعة الآن')}
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+ onSearch={(q) => { setSearchQuery(q); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
+ onCategory={(c) => { setSelectedCategory(c); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
  />
  </div>
  )}

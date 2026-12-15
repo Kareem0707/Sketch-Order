@@ -1,35 +1,34 @@
-// FullBleedHeroSystem (full-bleed hero system, Part A).
+// FullBleedHeroSystem — the 6+2 real first-fold hero architectures.
 //
-// One hero renderer for three surfaces — the live storefront
-// (min-h-[88vh]), the desktop template cover (inside the browser
-// frame) and the mobile cover's right phone — driven by the eight
-// hero archetypes in lib/heroArchetypes.ts. The variant is resolved
-// by the caller via heroArchetypeForTemplate(id) (catalog map, so
-// neighbouring covers never repeat a structure); this component only
-// renders the variant it is given, which keeps covers and the bought
-// live store structurally identical.
+// Eight structurally distinct first folds (not overlay variants on one
+// photo), shared by the live generic storefront, the Studio preview,
+// the demo/modal mini storefront and the template covers (via
+// StorefrontFirstFold, which adds the real StorefrontHeader above the
+// hero — floating over it only for A cinema):
 //
-// Contract notes:
-//  - Existing images only: heroImage is the template previewImage /
-//    merchant hero, resized per surface (live w=1920, desktop cover
-//    w=960, mobile cover w=640) through getOptimizedImageAttrs plus a
-//    width rewrite for Unsplash/Pexels URLs (the 'cover-mini' slot is
-//    w=600, too soft for the desktop stage; the 'hero-desktop' slot
-//    srcSet starts at 1024w). Unknown hosts pass through untouched.
-//  - Headline goes through StyledRichHeadline so merchant word-styler
-//    highlights (TextHighlightRule[]) apply on every surface.
-//  - Transparent floating header (brand mark + English one-word name,
-//    nav links on live/desktop cover, cart) overlays the photo; the
-//    mobile cover keeps name + cart only and pads below the phone
-//    status bar / notch overlay.
-//  - Western numerals everywhere (prices, 01 / 2026, #033/100 stamp).
-//  - Hover: photo scales 1.04 and the headline lifts, under the named
-//    group/hero so card-level `group` hovers never double-trigger;
-//    both are motion-reduce safe. Covers render the CTA as a span
-//    (no nested interactive inside the card); live passes onCta and
-//    gets a real button.
-import React from 'react';
-import { ShoppingBag } from 'lucide-react';
+//   A fullbleed-cinema-studio   full-bleed photo, centred studio copy
+//   B editorial-50-50-split     dark text panel | edge-to-edge photo
+//   C apple-bento-grid          12-col bento: text tile + photo/product
+//   D minimal-lookbook-trio     ivory centred copy + 3 tall frames
+//   E organic-archway-split     text + arch photo + floating price chip
+//   F street-vault-spotlight    drop bar, oversized type, framed card
+//   G swiss-arch-grid           hairline grid panel + arch photo cell
+//   H hyper-mart-pro            search + chips + promo + product row
+//
+// Flagships render their exact copy (Naseem B, Codebase C, Sitra D,
+// Nabta E, Kicks F); every other template renders the same architecture
+// with its own name/tagline/headline/hero + product images/accent.
+// Existing catalog images only — no new photos are introduced here.
+//
+// Layout contract: `layout` forces the desktop or mobile structure
+// (covers render a native 1280px / 390px canvas downscaled by
+// transform, where viewport breakpoints would lie); 'responsive'
+// (live store / Studio / demo) stacks on mobile and opens up at md:.
+// Live desktop height is ~88vh; live mobile is auto (stacked content).
+// Covers pass isCover: CTAs/chips/search render as inert spans, so a
+// card never carries nested interactives or cart side effects.
+import React, { useState } from 'react';
+import { Search, ShoppingBag } from 'lucide-react';
 import type { HeroArchetypeId } from '../../lib/heroArchetypes';
 import type { TextHighlightRule } from '../../types';
 import { getOptimizedImageAttrs, type ImageSlot } from '../../utils/smart-image';
@@ -37,113 +36,56 @@ import { BrandLogoMark } from './BrandLogoMark';
 import { StyledRichHeadline } from './StyledRichHeadline';
 
 export type FullBleedHeroSurface = 'live' | 'desktop-cover' | 'mobile-cover';
+export type HeroLayoutMode = 'desktop' | 'mobile' | 'responsive';
+
+export interface HeroProductLite {
+  name: string;
+  price: number;
+  imageUrl: string;
+  originalPrice?: number;
+}
 
 export interface FullBleedHeroSystemProps {
   /** Store display name (English one-word on covers). */
   name: string;
-  /** Template/store slug — brand mark + Inferno special case. */
+  /** Template/store slug — brand mark + flagship copy detection. */
   slug: string;
   niche?: string;
   heroImage: string;
   accent: string;
   headline?: string;
+  /** Eyebrow line (category badge on covers). */
   tagline?: string;
+  subtitle?: string;
   featuredName?: string;
   featuredPrice?: number;
+  /** Real products for bento/lookbook/vault/hyper-mart cells. */
+  products?: HeroProductLite[];
+  categories?: string[];
   variant: HeroArchetypeId;
   surface: FullBleedHeroSurface;
+  /** Forced structure; defaults from surface (live = responsive). */
+  layout?: HeroLayoutMode;
   lang?: 'ar' | 'en';
   highlights?: TextHighlightRule[];
   ctaLabel?: string;
   onCta?: () => void;
+  onSearch?: (query: string) => void;
+  onCategory?: (category: string) => void;
   className?: string;
-  /** Suppress internal floating header (live store/Studio already render the real sticky header above). Covers keep it. */
+  /** Suppress internal header (FirstFold/live/Studio render the real header). */
   hideHeader?: boolean;
+  /** Cover render: every interactive element becomes an inert span. */
+  isCover?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Surface size tokens — one scale per surface so covers stay legible at
-// card size and the live hero keeps display typography.
-// ---------------------------------------------------------------------------
-
-interface SurfaceTokens {
-  headline: string;
-  sub: string;
-  masthead: string;
-  name: string;
-  nav: string;
-  tag: string;
-  cta: string;
-  pad: string;
-  headerPad: string;
-  markSize: number;
-  cartIcon: string;
-  frameInset: string;
-}
-
-const TOKENS: Record<FullBleedHeroSurface, SurfaceTokens> = {
-  live: {
-    headline: 'text-4xl leading-[1.12] md:text-6xl',
-    sub: 'text-sm md:text-lg',
-    masthead: 'text-6xl md:text-8xl',
-    name: 'text-lg',
-    nav: 'text-sm',
-    tag: 'px-3 py-1 text-[11px]',
-    cta: 'px-6 py-3 text-sm',
-    pad: 'p-6 md:p-12',
-    headerPad: 'px-6 py-5 md:px-12',
-    markSize: 34,
-    cartIcon: 'h-5 w-5',
-    frameInset: 'inset-4 md:inset-6',
-  },
-  'desktop-cover': {
-    headline: 'text-[22px] leading-[1.15]',
-    sub: 'text-[10px] leading-snug',
-    masthead: 'text-[34px] leading-none',
-    name: 'text-[12px]',
-    nav: 'text-[10px]',
-    tag: 'px-2 py-0.5 text-[8px]',
-    cta: 'px-3.5 py-1.5 text-[10px]',
-    pad: 'p-4',
-    headerPad: 'px-4 py-2.5',
-    markSize: 22,
-    cartIcon: 'h-3.5 w-3.5',
-    frameInset: 'inset-3',
-  },
-  'mobile-cover': {
-    headline: 'text-[16px] leading-[1.2]',
-    sub: 'text-[9px] leading-snug',
-    masthead: 'text-[24px] leading-none',
-    name: 'text-[11px]',
-    nav: 'text-[9px]',
-    tag: 'px-2 py-0.5 text-[8px]',
-    cta: 'px-3 py-1.5 text-[9px]',
-    pad: 'p-3',
-    // Top padding clears the card-mini status bar + notch overlay.
-    headerPad: 'px-3 pt-[24px] pb-2',
-    markSize: 18,
-    cartIcon: 'h-3.5 w-3.5',
-    frameInset: 'inset-2.5',
-  },
-};
-
-const HEADLINE_SHADOW = '[text-shadow:0_2px_16px_rgba(0,0,0,0.38)]';
 const SERIF_STACK = "'Playfair Display', 'Amiri', Georgia, serif";
+const HEADLINE_SHADOW = '[text-shadow:0_2px_16px_rgba(0,0,0,0.38)]';
 
 // ---------------------------------------------------------------------------
-// Image sizing per surface
+// Image sizing per layout (existing images only, width-rewritten).
 // ---------------------------------------------------------------------------
 
-const SURFACE_IMAGE: Record<
-  FullBleedHeroSurface,
-  { slot: ImageSlot; width: number; sizes: string }
-> = {
-  live: { slot: 'hero-desktop', width: 1920, sizes: '100vw' },
-  'desktop-cover': { slot: 'cover-mini', width: 960, sizes: '480px' },
-  'mobile-cover': { slot: 'hero-mobile', width: 640, sizes: '200px' },
-};
-
-/** Rewrite the w param (and drop a stale h crop) on Unsplash/Pexels URLs. */
 function rewriteWidth(url: string, width: number): string {
   try {
     const parsed = new URL(url.startsWith('//') ? `https:${url}` : url);
@@ -157,69 +99,210 @@ function rewriteWidth(url: string, width: number): string {
   }
 }
 
-function heroImageAttrs(heroImage: string, surface: FullBleedHeroSurface) {
-  const spec = SURFACE_IMAGE[surface];
-  const base = getOptimizedImageAttrs(heroImage, spec.slot);
-  const src = rewriteWidth(base.src, spec.width);
-  if (src === base.src) return base;
+function imageAttrs(src: string, layout: HeroLayoutMode, kind: 'hero' | 'product') {
+  const slot: ImageSlot = kind === 'hero' ? 'hero-desktop' : 'product-card';
+  const width =
+    kind === 'hero'
+      ? layout === 'mobile'
+        ? 780
+        : layout === 'desktop'
+          ? 1280
+          : 1920
+      : layout === 'mobile'
+        ? 480
+        : 800;
+  const base = getOptimizedImageAttrs(src, slot);
+  const rewritten = rewriteWidth(base.src, width);
+  if (rewritten === base.src) return base;
   return {
     ...base,
-    src,
-    srcSet: `${src} ${spec.width}w`,
-    sizes: spec.sizes,
-    ...(surface === 'live' ? {} : { fetchPriority: 'low' as const }),
+    src: rewritten,
+    srcSet: `${rewritten} ${width}w`,
+    sizes: layout === 'mobile' ? '390px' : '1280px',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Copy resolution — flagship exact copy wins on its pinned architecture.
+// ---------------------------------------------------------------------------
+
+interface HeroCopy {
+  eyebrow?: string;
+  headline: string;
+  subtitle?: string;
+  cta: string;
+}
+
+function resolveCopy(props: FullBleedHeroSystemProps, lang: 'ar' | 'en'): HeroCopy {
+  const slug = props.slug.trim().toLowerCase();
+  const is = (prefix: string) => slug === prefix || slug.startsWith(`${prefix}-`);
+  const generic: HeroCopy = {
+    eyebrow: props.tagline,
+    headline: props.headline?.trim() || props.name,
+    subtitle: props.subtitle,
+    cta: props.ctaLabel?.trim() || (lang === 'en' ? 'Shop now' : 'تسوق الآن'),
+  };
+  if (lang !== 'ar') return generic;
+  if (is('naseem') && props.variant === 'editorial-50-50-split') {
+    return {
+      eyebrow: 'عطور شرقية فاخرة',
+      headline: 'عطر يمشي معاك في كل مكان',
+      subtitle: props.subtitle ?? 'عود وعنبر وفانيليا — ثبات طويل وتركيبات مميزة.',
+      cta: 'اكتشف العطور ←',
+    };
+  }
+  if (is('codebase') && props.variant === 'apple-bento-grid') {
+    return {
+      eyebrow: 'أدوات مبرمجين',
+      headline: 'سيت أب برمجة على مستوى عالمي',
+      subtitle: props.subtitle ?? 'كيبوردات ميكانيكية وهبات وستاندات — أدوات مكتب للمبرمجين.',
+      cta: 'تسوق الأدوات ←',
+    };
+  }
+  if (is('sitra') && props.variant === 'minimal-lookbook-trio') {
+    return {
+      eyebrow: props.tagline,
+      headline: 'أناقة يومية — على ذوقك',
+      subtitle: 'عبايات وفساتين بخامات فاخرة وقصّات عصرية',
+      cta: 'تسوق الكولكشن ←',
+    };
+  }
+  if (is('nabta') && props.variant === 'organic-archway-split') {
+    return {
+      eyebrow: props.tagline,
+      headline: 'هات الطبيعة لبيتك',
+      subtitle: props.subtitle ?? 'نباتات داخلية وخارجية وأصص — كل نبتة مع دليل عناية واضح.',
+      cta: 'تسوق النباتات ←',
+    };
+  }
+  if (is('kicks') && props.variant === 'street-vault-spotlight') {
+    return {
+      eyebrow: props.tagline,
+      headline: 'سنيكرز بستايل الشارع',
+      subtitle: props.subtitle ?? 'نعل Air خفيف ومقاسات فورية — اطلب بضغطة والدفع عند الاستلام.',
+      cta: 'تسوق الإصدارات ←',
+    };
+  }
+  return generic;
 }
 
 // ---------------------------------------------------------------------------
 // Shared pieces
 // ---------------------------------------------------------------------------
 
-interface HeroContext {
+interface Ctx {
   props: FullBleedHeroSystemProps;
-  t: SurfaceTokens;
+  layout: HeroLayoutMode;
   lang: 'ar' | 'en';
-  headline: string;
-  ctaText: string;
-  isInferno: boolean;
+  copy: HeroCopy;
+  products: HeroProductLite[];
+  featured?: HeroProductLite;
 }
 
 function formatPrice(price: number, lang: 'ar' | 'en'): string {
   return `${price.toLocaleString('en-US')} ${lang === 'en' ? 'EGP' : 'ج.م'}`;
 }
 
-const HeroHeader: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t, lang } = ctx;
-  const compact = props.surface === 'mobile-cover';
+/** CTA: real button only when wired and not a cover; span otherwise. */
+const Cta: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({
+  ctx,
+  className = '',
+  style,
+}) => {
+  const label = /[←→]\s*$/.test(ctx.copy.cta)
+    ? ctx.copy.cta
+    : `${ctx.copy.cta} ${ctx.lang === 'en' ? '→' : '←'}`;
+  const classes = `inline-flex shrink-0 items-center justify-center gap-1 rounded-full px-6 py-3 text-sm font-black whitespace-nowrap transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${className}`;
+  if (ctx.props.onCta && !ctx.props.isCover) {
+    return (
+      <button type="button" onClick={ctx.props.onCta} className={classes} style={style}>
+        {label}
+      </button>
+    );
+  }
+  return (
+    <span aria-hidden="true" className={classes} style={style}>
+      {label}
+    </span>
+  );
+};
+
+const Headline: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({
+  ctx,
+  className = '',
+  style,
+}) => (
+  <h2 data-hero-headline className={`font-black text-balance ${className}`} style={style}>
+    <StyledRichHeadline text={ctx.copy.headline} rules={ctx.props.highlights} />
+  </h2>
+);
+
+const Eyebrow: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({
+  ctx,
+  className = '',
+  style,
+}) =>
+  ctx.copy.eyebrow ? (
+    <p className={`text-xs font-black tracking-[0.18em] ${className}`} style={style}>
+      {ctx.copy.eyebrow}
+    </p>
+  ) : null;
+
+const Subtitle: React.FC<{ ctx: Ctx; className?: string }> = ({ ctx, className = '' }) =>
+  ctx.copy.subtitle ? (
+    <p className={`line-clamp-2 text-base leading-relaxed font-bold ${className}`}>
+      {ctx.copy.subtitle}
+    </p>
+  ) : null;
+
+const Img: React.FC<{
+  ctx: Ctx;
+  src: string;
+  kind?: 'hero' | 'product';
+  className?: string;
+}> = ({ ctx, src, kind = 'hero', className = '' }) => (
+  <img
+    {...imageAttrs(src, ctx.layout, kind)}
+    alt=""
+    draggable={false}
+    loading={ctx.props.isCover ? 'lazy' : undefined}
+    className={className}
+  />
+);
+
+/** Floating header — architecture A only (cinema overlay). */
+const FloatingHeader: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, lang } = ctx;
   const links = lang === 'en' ? ['Home', 'Products', 'Offers'] : ['الرئيسية', 'المنتجات', 'العروض'];
+  const mobile = ctx.layout === 'mobile';
   return (
     <header
-      data-hero-header
-      className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 text-white ${t.headerPad}`}
+      data-hero-header="floating"
+      className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-6 py-5 text-white md:px-12"
     >
       <span className="flex min-w-0 items-center gap-2">
-        {!compact && (
-          <BrandLogoMark
-            templateSlug={props.slug}
-            niche={props.niche}
-            storeName={props.name}
-            size={t.markSize}
-            color="#FFFFFF"
-            background={props.accent}
-          />
-        )}
-        <span
-          dir="auto"
-          className={`truncate font-black tracking-tight ${t.name} ${HEADLINE_SHADOW}`}
-        >
+        <BrandLogoMark
+          templateSlug={props.slug}
+          niche={props.niche}
+          storeName={props.name}
+          size={34}
+          color="#FFFFFF"
+          background={props.accent}
+        />
+        <span dir="auto" className={`truncate text-lg font-black tracking-tight ${HEADLINE_SHADOW}`}>
           {props.name}
           <span aria-hidden="true" style={{ color: props.accent }}>
             .
           </span>
         </span>
       </span>
-      {!compact && (
-        <nav aria-hidden="true" className={`flex items-center gap-4 font-bold ${t.nav} ${HEADLINE_SHADOW}`}>
+      {!mobile && (
+        <nav
+          aria-hidden="true"
+          className={`hidden items-center gap-5 text-sm font-bold md:flex ${HEADLINE_SHADOW} ${
+            ctx.layout === 'desktop' ? 'md:flex' : ''
+          }`}
+        >
           {links.map((link) => (
             <span key={link} className="opacity-90">
               {link}
@@ -227,8 +310,8 @@ const HeroHeader: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
           ))}
         </nav>
       )}
-      <span className="relative flex shrink-0 items-center justify-center rounded-full border border-white/35 bg-black/25 p-2 backdrop-blur-md">
-        <ShoppingBag className={t.cartIcon} aria-hidden="true" />
+      <span className="relative flex shrink-0 items-center justify-center rounded-full border border-white/35 bg-black/25 p-2">
+        <ShoppingBag className="h-5 w-5" aria-hidden="true" />
         <span
           aria-hidden="true"
           className="absolute -top-0.5 -end-0.5 h-2 w-2 rounded-full border border-black/30"
@@ -239,302 +322,592 @@ const HeroHeader: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
   );
 };
 
-/** CTA: real button only when the caller wires onCta (live); span on covers. */
-const HeroCta: React.FC<{
-  ctx: HeroContext;
-  className?: string;
-  style?: React.CSSProperties;
-}> = ({ ctx, className = '', style }) => {
-  const classes = `inline-flex shrink-0 items-center justify-center rounded-full font-black whitespace-nowrap transition-transform duration-300 group-hover/hero:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${ctx.t.cta} ${className}`;
-  if (ctx.props.onCta) {
-    return (
-      <button type="button" onClick={ctx.props.onCta} className={classes} style={style}>
-        {ctx.ctaText}
-      </button>
-    );
-  }
+// ---------------------------------------------------------------------------
+// A — fullbleed-cinema-studio
+// ---------------------------------------------------------------------------
+
+const CinemaStudio: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props } = ctx;
+  const isInferno = props.slug === 'inferno' || props.slug.startsWith('inferno-');
   return (
-    <span aria-hidden="true" className={classes} style={style}>
-      {ctx.ctaText}
-    </span>
-  );
-};
-
-/** Headline with word-styler highlights + hover lift. Inferno is special-cased in cinema. */
-const HeroHeadline: React.FC<{
-  ctx: HeroContext;
-  className?: string;
-  style?: React.CSSProperties;
-}> = ({ ctx, className = '', style }) => (
-  <h2
-    data-hero-headline
-    className={`font-black text-balance transition-transform duration-500 group-hover/hero:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${ctx.t.headline} ${HEADLINE_SHADOW} ${className}`}
-    style={style}
-  >
-    <StyledRichHeadline text={ctx.headline} rules={ctx.props.highlights} />
-  </h2>
-);
-
-const HeroTagline: React.FC<{ ctx: HeroContext; className?: string }> = ({ ctx, className = '' }) =>
-  ctx.props.tagline ? (
-    <p className={`line-clamp-2 font-bold text-white/85 ${ctx.t.sub} ${HEADLINE_SHADOW} ${className}`}>
-      {ctx.props.tagline}
-    </p>
-  ) : null;
-
-/** Directional scrim: darkens the side/edge the text sits on. */
-const Scrim: React.FC<{ className: string }> = ({ className }) => (
-  <div aria-hidden="true" className={`pointer-events-none absolute inset-0 z-[1] ${className}`} />
-);
-
-function sideScrim(lang: 'ar' | 'en'): string {
-  // Text sits at the inline-start side: right in RTL, left in LTR.
-  return lang === 'ar'
-    ? 'bg-gradient-to-l from-black/70 via-black/30 to-transparent'
-    : 'bg-gradient-to-r from-black/70 via-black/30 to-transparent';
-}
-
-// ---------------------------------------------------------------------------
-// The eight variants
-// ---------------------------------------------------------------------------
-
-const CinemaCenter: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t } = ctx;
-  if (ctx.isInferno) {
-    // Inferno flagship: dual-colour centred studio headline.
-    return (
-      <>
-        <Scrim className="bg-[radial-gradient(70%_60%_at_50%_50%,rgba(0,0,0,0.55),rgba(0,0,0,0.15)_70%,transparent)]" />
+    <div className="relative flex flex-1 flex-col overflow-hidden bg-[#080808]">
+      <Img
+        ctx={ctx}
+        src={props.heroImage}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(72%_62%_at_50%_50%,rgba(0,0,0,0.55),rgba(0,0,0,0.18)_70%,transparent)]"
+      />
+      {isInferno ? (
         <div
           dir="ltr"
-          className={`relative z-10 flex flex-1 flex-col items-center justify-center gap-2 text-center text-white ${t.pad}`}
+          className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white md:p-12"
         >
           <h2
             data-hero-headline
-            className={`font-black italic transition-transform duration-500 group-hover/hero:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${t.headline} ${HEADLINE_SHADOW}`}
+            className={`text-4xl leading-[1.12] font-black italic md:text-6xl ${HEADLINE_SHADOW}`}
           >
             Slow-fermented
             <br />
             <span style={{ color: '#22A047' }}>72-hour Dough</span>
           </h2>
-          <p className={`font-bold text-white/90 ${t.sub} ${HEADLINE_SHADOW}`}>
-            The Perfect <span style={{ color: props.accent }}>Bite.</span>
+          <p className={`text-base font-bold text-white/90 md:text-lg ${HEADLINE_SHADOW}`}>
+            The Perfect <span style={{ color: props.accent }}>Bite.</span> Fresh Out of the Brick
+            Oven.
           </p>
-          <HeroCta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
+          <Cta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
         </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <Scrim className="bg-[radial-gradient(70%_60%_at_50%_50%,rgba(0,0,0,0.55),rgba(0,0,0,0.15)_70%,transparent)]" />
-      <div className={`relative z-10 flex flex-1 flex-col items-center justify-center gap-2 text-center text-white ${t.pad}`}>
-        <span aria-hidden="true" className="h-1 w-10 rounded-full" style={{ backgroundColor: props.accent }} />
-        <HeroHeadline ctx={ctx} className="max-w-3xl" />
-        <HeroTagline ctx={ctx} className="max-w-xl" />
-        <HeroCta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
-      </div>
-    </>
-  );
-};
-
-const RunwayBottom: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { t } = ctx;
-  const compact = ctx.props.surface === 'mobile-cover';
-  return (
-    <>
-      <Scrim className="bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-      <div className={`relative z-10 flex flex-1 flex-col justify-end text-white ${t.pad}`}>
-        <div className={`flex gap-3 ${compact ? 'flex-col items-start' : 'items-end justify-between'}`}>
-          <div className="min-w-0">
-            <HeroTagline ctx={ctx} className="mb-1 tracking-wide" />
-            <HeroHeadline ctx={ctx} className="max-w-2xl italic" style={{ fontFamily: SERIF_STACK }} />
-          </div>
-          <HeroCta ctx={ctx} className="border border-white/80 text-white backdrop-blur-sm" />
+      ) : (
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-white md:p-12">
+          <span
+            aria-hidden="true"
+            className="h-1 w-10 rounded-full"
+            style={{ backgroundColor: props.accent }}
+          />
+          <Eyebrow ctx={ctx} className="text-white/85" />
+          <Headline
+            ctx={ctx}
+            className={`max-w-3xl text-4xl leading-[1.12] md:text-6xl ${HEADLINE_SHADOW}`}
+          />
+          <Subtitle ctx={ctx} className={`max-w-xl text-white/85 ${HEADLINE_SHADOW}`} />
+          <Cta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 };
 
-const PosterMasthead: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t } = ctx;
-  const compact = props.surface === 'mobile-cover';
-  return (
-    <>
-      <Scrim className="bg-gradient-to-b from-black/60 via-transparent to-black/20" />
-      <div className="relative z-10 flex flex-1 flex-col text-white">
-        <div className={`${t.pad} ${compact ? 'pt-12' : props.surface === 'live' ? 'pt-24 md:pt-28' : 'pt-10'}`}>
-          <p
-            dir="ltr"
-            className={`truncate text-center font-black tracking-tight uppercase ${t.masthead} ${HEADLINE_SHADOW}`}
-          >
-            {props.name}
-          </p>
-          <div aria-hidden="true" className="mx-auto mt-1 h-px w-3/4 bg-white/60" />
-        </div>
-        <div className="mt-auto">
-          <div
-            className={`flex gap-3 bg-white/85 text-neutral-900 backdrop-blur-md ${t.pad} ${
-              compact ? 'flex-col items-start' : 'items-center justify-between'
-            }`}
-          >
-            <div className="min-w-0">
-              <h2
-                data-hero-headline
-                className={`line-clamp-2 font-black text-balance transition-transform duration-500 group-hover/hero:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${t.headline}`}
-              >
-                <StyledRichHeadline text={ctx.headline} rules={props.highlights} />
-              </h2>
-              {props.tagline && <p className={`line-clamp-1 font-bold text-neutral-600 ${t.sub}`}>{props.tagline}</p>}
-            </div>
-            <HeroCta ctx={ctx} className="text-white" style={{ backgroundColor: props.accent }} />
-          </div>
-        </div>
-      </div>
-    </>
-  );
-};
+// ---------------------------------------------------------------------------
+// B — editorial-50-50-split
+// ---------------------------------------------------------------------------
 
-const KineticDrop: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t, lang } = ctx;
+const EditorialSplit: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout } = ctx;
+  const grid =
+    layout === 'desktop'
+      ? 'grid-cols-2'
+      : layout === 'mobile'
+        ? 'grid-cols-1'
+        : 'grid-cols-1 md:grid-cols-2';
+  const photoH =
+    layout === 'desktop' ? 'h-full' : layout === 'mobile' ? 'min-h-[46%]' : 'min-h-[320px] md:min-h-0 md:h-full';
   return (
-    <>
-      <Scrim className={sideScrim(lang)} />
-      <div className={`relative z-10 flex flex-1 flex-col items-start justify-center gap-2 text-white ${t.pad}`}>
-        <span
-          className={`-rotate-3 rounded-md font-black tracking-widest text-white uppercase ${t.tag}`}
-          style={{ backgroundColor: props.accent }}
-        >
-          Drop
-        </span>
-        <HeroHeadline ctx={ctx} className="max-w-2xl uppercase" />
-        <HeroTagline ctx={ctx} className="max-w-md" />
-        <HeroCta ctx={ctx} className="mt-1 rounded-xl text-white" style={{ backgroundColor: props.accent }} />
+    <div className={`grid flex-1 ${grid} bg-[#0E0D0B]`}>
+      {/* Text panel at the RTL start side; photo edge-to-edge, no overlay. */}
+      <div className="flex flex-col items-start justify-center gap-4 p-8 text-[#F3EBDD] md:p-14">
+        <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+        <Headline
+          ctx={ctx}
+          className="text-4xl leading-[1.18] md:text-[52px]"
+          style={{ fontFamily: SERIF_STACK }}
+        />
+        <Subtitle ctx={ctx} className="max-w-md text-white/70" />
+        <Cta
+          ctx={ctx}
+          className="mt-2 border bg-transparent"
+          style={{ borderColor: props.accent, color: props.accent }}
+        />
       </div>
-      <span
-        aria-hidden="true"
-        dir="ltr"
-        className={`absolute end-3 bottom-3 z-10 rotate-6 rounded border border-white/70 px-1.5 py-0.5 font-black tracking-widest text-white tabular-nums ${t.tag}`}
-      >
-        #033/100
-      </span>
-    </>
-  );
-};
-
-const SpatialGlass: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t, lang } = ctx;
-  const compact = props.surface === 'mobile-cover';
-  return (
-    <>
-      <Scrim className={sideScrim(lang)} />
-      <div
-        className={`relative z-10 flex flex-1 flex-col items-start text-white ${t.pad} ${
-          compact ? 'justify-start pt-14' : 'justify-center'
-        }`}
-      >
-        <div className={compact ? 'max-w-full' : 'max-w-[55%]'}>
-          <HeroTagline ctx={ctx} className="mb-1" />
-          <HeroHeadline ctx={ctx} />
-        </div>
-      </div>
-      <div
-        className={`absolute z-10 rounded-2xl border border-white/35 bg-white/15 text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55)] backdrop-blur-xl ${
-          compact ? 'inset-x-3 bottom-3 p-3' : props.surface === 'live' ? 'end-12 bottom-12 w-72 p-5' : 'end-4 bottom-4 w-44 p-3'
-        }`}
-      >
-        <p className={`font-black tracking-widest text-white/75 uppercase ${t.tag}`}>
-          {lang === 'en' ? 'Featured' : 'مختار لك'}
-        </p>
-        <p className={`mt-1 line-clamp-2 font-black ${compact ? 'text-[11px]' : t.sub}`}>
-          {props.featuredName ?? props.name}
-        </p>
-        {props.featuredPrice !== undefined && (
-          <p className={`mt-0.5 font-black tabular-nums ${t.sub}`} style={{ color: props.accent }}>
-            {formatPrice(props.featuredPrice, lang)}
-          </p>
-        )}
-        <HeroCta ctx={ctx} className="mt-2 text-white" style={{ backgroundColor: props.accent }} />
-      </div>
-    </>
-  );
-};
-
-const OrganicCanvas: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t } = ctx;
-  return (
-    <>
-      <Scrim className="bg-gradient-to-b from-black/45 via-transparent to-black/35" />
-      <div
-        className={`relative z-10 flex flex-1 flex-col items-center text-center text-white ${t.pad} ${
-          props.surface === 'mobile-cover' ? 'justify-start pt-14' : 'justify-start pt-[18%]'
-        }`}
-      >
-        {props.tagline && (
-          <span className={`mb-2 line-clamp-1 max-w-full rounded-full border border-white/40 bg-white/20 font-bold backdrop-blur-md ${t.tag}`}>
-            {props.tagline}
-          </span>
-        )}
-        <HeroHeadline ctx={ctx} className="max-w-2xl" />
-        <HeroCta ctx={ctx} className="mt-3 bg-white text-neutral-900 shadow-lg" />
-      </div>
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5">
-        <span className="h-1.5 w-5 rounded-full bg-white" />
-        <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
-        <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
-      </div>
-    </>
-  );
-};
-
-const DualitySplit: React.FC<{ ctx: HeroContext; img: React.ReactNode }> = ({ ctx, img }) => {
-  const { props, t } = ctx;
-  const compact = props.surface === 'mobile-cover';
-  return (
-    <div className="relative z-0 grid flex-1 grid-cols-12">
-      <div
-        className={`col-span-5 flex flex-col items-start justify-center gap-2 text-white ${
-          compact ? 'p-2.5 pt-10' : t.pad
-        }`}
-        style={{ backgroundColor: '#0E1014' }}
-      >
-        <span aria-hidden="true" className="h-1 w-8 rounded-full" style={{ backgroundColor: props.accent }} />
-        <HeroHeadline ctx={ctx} className={compact ? '!text-[13px] leading-snug' : ''} />
-        <HeroTagline ctx={ctx} className={compact ? 'line-clamp-3' : ''} />
-        <HeroCta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
-      </div>
-      <div className="relative col-span-7 overflow-hidden">
-        {img}
-        <Scrim className="bg-gradient-to-t from-black/35 via-transparent to-black/25" />
+      <div className={`relative overflow-hidden ${photoH}`}>
+        <Img
+          ctx={ctx}
+          src={props.heroImage}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       </div>
     </div>
   );
 };
 
-const SwissFrame: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
-  const { props, t } = ctx;
+// ---------------------------------------------------------------------------
+// C — apple-bento-grid
+// ---------------------------------------------------------------------------
+
+const BentoGrid: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout, featured } = ctx;
+  const desktop = layout === 'desktop';
+  const mobile = layout === 'mobile';
   return (
+    <div className={`flex-1 bg-[#0B1016] ${mobile ? 'p-4' : 'p-4 md:p-6'}`}>
+      <div
+        className={`grid h-full grid-cols-12 gap-4 ${mobile ? '' : ''}`}
+      >
+        <div
+          className={`flex flex-col items-start justify-center gap-4 rounded-3xl border border-white/[0.08] bg-[#121A24] p-6 md:p-10 ${
+            desktop ? 'col-span-7' : mobile ? 'col-span-12' : 'col-span-12 md:col-span-7'
+          }`}
+        >
+          <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+          <Headline ctx={ctx} className="text-4xl leading-[1.15] text-white md:text-[52px]" />
+          <Subtitle ctx={ctx} className="max-w-lg text-white/65" />
+          <Cta ctx={ctx} className="mt-1 text-white" style={{ backgroundColor: props.accent }} />
+        </div>
+        <div
+          className={`flex flex-col gap-4 ${
+            desktop ? 'col-span-5' : mobile ? 'col-span-12' : 'col-span-12 md:col-span-5'
+          }`}
+        >
+          <div
+            className={`relative overflow-hidden rounded-3xl border border-white/[0.08] ${
+              mobile ? 'h-52 shrink-0' : 'min-h-[220px] flex-1 md:min-h-0'
+            }`}
+          >
+            <Img
+              ctx={ctx}
+              src={props.heroImage}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </div>
+          <div className="shrink-0 rounded-3xl border border-white/[0.08] bg-[#121A24] p-5">
+            <p className="text-[11px] font-black tracking-[0.18em] text-white/50 uppercase">
+              {ctx.lang === 'en' ? 'Featured' : 'مختار لك'}
+            </p>
+            <p className="mt-1 line-clamp-1 text-base font-black text-white">
+              {featured?.name ?? props.featuredName ?? props.name}
+            </p>
+            {(featured?.price ?? props.featuredPrice) !== undefined && (
+              <p
+                className="mt-0.5 text-base font-black tabular-nums"
+                style={{ color: props.accent }}
+              >
+                {formatPrice((featured?.price ?? props.featuredPrice) as number, ctx.lang)}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// D — minimal-lookbook-trio
+// ---------------------------------------------------------------------------
+
+const LookbookTrio: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout, products } = ctx;
+  const frames = [props.heroImage, products[0]?.imageUrl, products[1]?.imageUrl].filter(
+    (src): src is string => !!src,
+  );
+  while (frames.length < 3) frames.push(props.heroImage);
+  const mobile = layout === 'mobile';
+  return (
+    <div className="flex flex-1 flex-col bg-[#FAF7F2] text-[#1A1816]">
+      <div
+        className={`flex flex-col items-center gap-3 px-6 text-center ${
+          mobile ? 'pt-8 pb-5' : 'pt-10 pb-6 md:pt-14'
+        }`}
+      >
+        <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+        <Headline
+          ctx={ctx}
+          className={`${mobile ? 'text-3xl' : 'text-4xl md:text-5xl'} leading-[1.18]`}
+          style={{ fontFamily: SERIF_STACK }}
+        />
+        <Subtitle ctx={ctx} className="text-[#1A1816]/65" />
+        <Cta ctx={ctx} className="mt-1 bg-[#1A1816] text-white" />
+      </div>
+      <div
+        className={`grid min-h-0 flex-1 grid-cols-3 gap-3 px-5 pb-6 md:gap-4 md:px-10 md:pb-10 ${
+          mobile ? 'min-h-[300px]' : ''
+        }`}
+      >
+        {frames.slice(0, 3).map((src, i) => (
+          <div
+            key={i}
+            className={`relative overflow-hidden rounded-[20px] ${i === 1 ? 'translate-y-4' : ''}`}
+          >
+            <Img
+              ctx={ctx}
+              src={src}
+              kind={i === 0 ? 'hero' : 'product'}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// E — organic-archway-split
+// ---------------------------------------------------------------------------
+
+const ArchwaySplit: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout, featured } = ctx;
+  const desktop = layout === 'desktop';
+  const mobile = layout === 'mobile';
+  const isNabta = props.slug === 'nabta-plants' || props.slug.startsWith('nabta-');
+  const tags = isNabta
+    ? ['إضاءة طبيعية', 'توصيل آمن', 'دليل عناية']
+    : (props.categories ?? []).slice(0, 3);
+  return (
+    <div
+      className={`grid flex-1 items-center bg-[#F3F5EE] text-[#14291E] ${
+        desktop
+          ? 'grid-cols-12 gap-10 px-12 py-10'
+          : mobile
+            ? 'grid-cols-1 gap-2 px-6 pt-8 pb-8'
+            : 'grid-cols-1 gap-2 px-6 pt-8 pb-8 md:grid-cols-12 md:gap-10 md:px-12 md:py-10'
+      }`}
+    >
+      <div
+        className={`flex flex-col items-start gap-4 ${
+          desktop ? 'col-span-6' : mobile ? '' : 'md:col-span-6'
+        }`}
+      >
+        <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+        <Headline ctx={ctx} className="text-4xl leading-[1.15] md:text-[52px]" />
+        <Subtitle ctx={ctx} className="max-w-md text-[#14291E]/70" />
+        <Cta ctx={ctx} className="mt-1 bg-[#14291E] text-[#F3F5EE]" />
+        {tags.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full border border-[#14291E]/25 px-3 py-1 text-xs font-black"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div
+        className={`relative ${
+          desktop
+            ? 'col-span-6 h-full max-h-[640px] min-h-[420px]'
+            : mobile
+              ? 'mt-4 h-[380px]'
+              : 'mt-4 h-[380px] md:col-span-6 md:mt-0 md:h-full md:max-h-[640px] md:min-h-[420px]'
+        }`}
+      >
+        <Img
+          ctx={ctx}
+          src={props.heroImage}
+          className="h-full w-full rounded-t-[999px] rounded-b-[20px] object-cover"
+        />
+        {(featured ?? props.featuredName) && (
+          <span className="absolute bottom-6 start-6 flex max-w-[80%] items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-black text-[#14291E] shadow-[0_16px_36px_-16px_rgba(20,41,30,0.55)]">
+            <span className="truncate">{featured?.name ?? props.featuredName}</span>
+            {(featured?.price ?? props.featuredPrice) !== undefined && (
+              <span className="shrink-0 tabular-nums" style={{ color: props.accent }}>
+                {formatPrice((featured?.price ?? props.featuredPrice) as number, ctx.lang)}
+              </span>
+            )}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// F — street-vault-spotlight
+// ---------------------------------------------------------------------------
+
+const StreetVault: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout, products, featured } = ctx;
+  const desktop = layout === 'desktop';
+  const mobile = layout === 'mobile';
+  const isKicks = props.slug === 'kicks' || props.slug.startsWith('kicks-');
+  const thumbs = products.slice(0, 2);
+  return (
+    <div className="flex flex-1 flex-col bg-[#FAFAF8] text-[#111215]">
+      <div
+        dir="ltr"
+        className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#111215] px-5 py-2.5 text-[11px] font-black tracking-[0.22em] md:px-8 md:text-xs"
+      >
+        <span className="truncate">
+          {isKicks ? 'DROP #04 • LIMITED EDITION' : `${props.name.toUpperCase()} • LIMITED EDITION`}
+        </span>
+        <span className="shrink-0 tabular-nums">#033 / 100</span>
+      </div>
+      <div
+        className={`grid flex-1 items-center gap-8 ${
+          desktop
+            ? 'grid-cols-2 px-12 py-10'
+            : mobile
+              ? 'grid-cols-1 px-5 py-6'
+              : 'grid-cols-1 px-5 py-6 md:grid-cols-2 md:px-12 md:py-10'
+        }`}
+      >
+        <div className="flex flex-col items-start gap-4">
+          <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+          <Headline
+            ctx={ctx}
+            className={`leading-[1.05] ${mobile ? 'text-[42px]' : 'text-5xl md:text-[64px]'}`}
+          />
+          <Subtitle ctx={ctx} className="max-w-md text-[#111215]/65" />
+          <Cta ctx={ctx} className="mt-1 bg-[#111215] text-white" />
+        </div>
+        <div
+          className={`rounded-[28px] border-2 border-[#111215] p-4 md:p-5 ${
+            isKicks ? 'bg-[#F97316]/12' : ''
+          }`}
+          style={isKicks ? undefined : { backgroundColor: `${props.accent}1F` }}
+        >
+          <div className={`relative overflow-hidden rounded-2xl ${mobile ? 'h-60' : 'h-64 md:h-80'}`}>
+            <Img
+              ctx={ctx}
+              src={props.heroImage}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            {(featured?.price ?? props.featuredPrice) !== undefined && (
+              <span className="absolute bottom-3 start-3 rounded-full bg-[#111215] px-3 py-1 text-xs font-black text-white tabular-nums">
+                {formatPrice((featured?.price ?? props.featuredPrice) as number, ctx.lang)}
+              </span>
+            )}
+          </div>
+          {thumbs.length > 0 && (
+            <div className="mt-3 flex gap-3">
+              {thumbs.map((p, i) => (
+                <div
+                  key={i}
+                  className="relative h-20 flex-1 overflow-hidden rounded-xl border-2 border-[#111215]"
+                >
+                  <Img
+                    ctx={ctx}
+                    src={p.imageUrl}
+                    kind="product"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// G — swiss-arch-grid
+// ---------------------------------------------------------------------------
+
+const SwissArchGrid: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout } = ctx;
+  const desktop = layout === 'desktop';
+  const mobile = layout === 'mobile';
+  return (
+    <div className={`flex-1 bg-[#FAF8F5] text-[#141517] ${mobile ? 'p-4' : 'p-4 md:p-6'}`}>
+      <div className="flex h-full flex-col border border-[#141517]/70">
+        <div className="grid shrink-0 grid-cols-12 border-b border-[#141517]/70 text-xs font-black tracking-[0.18em]">
+          <span dir="ltr" className="col-span-2 border-e border-[#141517]/70 px-4 py-3 tabular-nums">
+            01
+          </span>
+          <span dir="auto" className="col-span-7 truncate px-4 py-3">
+            {props.name}
+          </span>
+          <span
+            dir="ltr"
+            className="col-span-3 border-s border-[#141517]/70 px-4 py-3 text-end tabular-nums"
+          >
+            2026
+          </span>
+        </div>
+        <div
+          className={`grid min-h-0 flex-1 ${
+            desktop ? 'grid-cols-12' : mobile ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-12'
+          }`}
+        >
+          <div
+            className={`flex flex-col items-start justify-center gap-4 p-6 md:p-10 ${
+              desktop
+                ? 'col-span-7 border-e border-[#141517]/70'
+                : mobile
+                  ? 'border-b border-[#141517]/70'
+                  : 'border-b border-[#141517]/70 md:col-span-7 md:border-e md:border-b-0'
+            }`}
+          >
+            <Eyebrow ctx={ctx} style={{ color: props.accent }} />
+            <Headline ctx={ctx} className="text-4xl leading-[1.12] md:text-[52px]" />
+            <Subtitle ctx={ctx} className="max-w-md text-[#141517]/65" />
+            <Cta
+              ctx={ctx}
+              className="mt-1 rounded-none text-white"
+              style={{ backgroundColor: props.accent }}
+            />
+          </div>
+          <div
+            className={`relative ${
+              desktop
+                ? 'col-span-5'
+                : mobile
+                  ? 'h-64 shrink-0'
+                  : 'h-64 shrink-0 md:col-span-5 md:h-auto'
+            }`}
+          >
+            <div className="absolute inset-5 overflow-hidden rounded-t-[999px] rounded-b-[4px] border border-[#141517]/70 md:inset-8">
+              <Img
+                ctx={ctx}
+                src={props.heroImage}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+        <div className="grid shrink-0 grid-cols-12 border-t border-[#141517]/70 text-xs font-black">
+          <span dir="ltr" className="col-span-5 truncate px-4 py-3 tracking-[0.18em] uppercase">
+            {props.slug}
+          </span>
+          <span className="col-span-7 truncate border-s border-[#141517]/70 px-4 py-3">
+            {(props.categories ?? []).slice(0, 3).join(' · ') || ctx.copy.eyebrow || props.name}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// H — hyper-mart-pro
+// ---------------------------------------------------------------------------
+
+const HyperMart: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
+  const { props, layout, products } = ctx;
+  const mobile = layout === 'mobile';
+  const [query, setQuery] = useState('');
+  const chips = (props.categories ?? []).filter((c) => c !== 'الكل').slice(0, 6);
+  const row = products.slice(0, mobile ? 4 : 4);
+  const searchInner = (
     <>
-      <Scrim className="bg-black/35" />
-      <div aria-hidden="true" className={`pointer-events-none absolute z-10 border border-white/55 ${t.frameInset}`}>
-        <span dir="ltr" className={`absolute top-1.5 start-2 font-black tracking-widest text-white tabular-nums ${t.tag}`}>
-          01
-        </span>
-        <span dir="ltr" className={`absolute top-1.5 end-2 font-black tracking-widest text-white tabular-nums ${t.tag}`}>
-          2026
-        </span>
-        <span className="absolute bottom-2 start-2 h-2 w-2" style={{ backgroundColor: props.accent }} />
-        <span dir="ltr" className={`absolute end-2 bottom-1.5 font-black tracking-widest text-white/85 uppercase ${t.tag}`}>
-          {props.slug}
-        </span>
-      </div>
-      <div className={`relative z-10 flex flex-1 flex-col items-start justify-center gap-2 text-white ${props.surface === 'live' ? 'p-12 md:p-20' : 'p-6'}`}>
-        <HeroTagline ctx={ctx} className="tracking-wide" />
-        <HeroHeadline ctx={ctx} className="max-w-2xl" />
-        <HeroCta ctx={ctx} className="mt-1 rounded-none border border-white text-white" />
-      </div>
+      <Search className="h-5 w-5 shrink-0 opacity-50" aria-hidden="true" />
+      <span className="flex-1 truncate text-start text-sm font-bold opacity-50">
+        {ctx.lang === 'en' ? 'Search products…' : 'ابحث عن منتج…'}
+      </span>
+      <span
+        className="shrink-0 rounded-full px-4 py-1.5 text-xs font-black text-white"
+        style={{ backgroundColor: props.accent }}
+      >
+        {ctx.lang === 'en' ? 'Search' : 'بحث'}
+      </span>
     </>
+  );
+  return (
+    <div
+      className={`flex flex-1 flex-col gap-4 bg-[#F6F7F9] text-[#141517] ${
+        mobile ? 'p-4' : 'p-4 md:p-6'
+      }`}
+    >
+      {props.onSearch && !props.isCover ? (
+        <form
+          className="flex shrink-0 items-center gap-3 rounded-full border border-black/10 bg-white px-5 py-2.5 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            props.onSearch?.(query.trim());
+          }}
+        >
+          <Search className="h-5 w-5 shrink-0 opacity-50" aria-hidden="true" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={ctx.lang === 'en' ? 'Search products…' : 'ابحث عن منتج…'}
+            aria-label={ctx.lang === 'en' ? 'Search products' : 'ابحث عن منتج'}
+            className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:opacity-50"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-full px-4 py-1.5 text-xs font-black text-white"
+            style={{ backgroundColor: props.accent }}
+          >
+            {ctx.lang === 'en' ? 'Search' : 'بحث'}
+          </button>
+        </form>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="flex shrink-0 items-center gap-3 rounded-full border border-black/10 bg-white px-5 py-3 shadow-sm"
+        >
+          {searchInner}
+        </div>
+      )}
+      {chips.length > 0 && (
+        <div className="flex shrink-0 gap-2 overflow-hidden">
+          {chips.map((chip, i) =>
+            props.onCategory && !props.isCover ? (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => props.onCategory?.(chip)}
+                className="shrink-0 rounded-full border px-4 py-1.5 text-xs font-black whitespace-nowrap"
+                style={
+                  i === 0
+                    ? { backgroundColor: props.accent, borderColor: props.accent, color: '#FFFFFF' }
+                    : { backgroundColor: '#FFFFFF', borderColor: 'rgba(0,0,0,0.12)' }
+                }
+              >
+                {chip}
+              </button>
+            ) : (
+              <span
+                key={chip}
+                aria-hidden="true"
+                className="shrink-0 rounded-full border px-4 py-1.5 text-xs font-black whitespace-nowrap"
+                style={
+                  i === 0
+                    ? { backgroundColor: props.accent, borderColor: props.accent, color: '#FFFFFF' }
+                    : { backgroundColor: '#FFFFFF', borderColor: 'rgba(0,0,0,0.12)' }
+                }
+              >
+                {chip}
+              </span>
+            ),
+          )}
+        </div>
+      )}
+      <div
+        className={`relative shrink-0 overflow-hidden rounded-3xl ${
+          mobile ? 'h-44' : 'h-48 md:h-[300px]'
+        }`}
+      >
+        <Img
+          ctx={ctx}
+          src={props.heroImage}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent"
+        />
+        <div className="relative z-10 flex h-full flex-col items-start justify-end gap-2 p-6 text-white">
+          <Eyebrow ctx={ctx} className="text-white/85" />
+          <Headline ctx={ctx} className={`max-w-2xl text-3xl leading-[1.15] md:text-4xl ${HEADLINE_SHADOW}`} />
+          <Cta ctx={ctx} className="text-white" style={{ backgroundColor: props.accent }} />
+        </div>
+      </div>
+      {row.length > 0 && (
+        <div
+          className={`grid min-h-0 flex-1 gap-3 md:gap-4 ${
+            mobile ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-4'
+          }`}
+        >
+          {row.map((p, i) => (
+            <div
+              key={i}
+              className="flex min-h-0 flex-col gap-1.5 rounded-2xl border border-black/[0.06] bg-white p-3"
+            >
+              <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
+                <Img
+                  ctx={ctx}
+                  src={p.imageUrl}
+                  kind="product"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              </div>
+              <p className="line-clamp-1 shrink-0 text-sm font-black">{p.name}</p>
+              <p className="shrink-0 text-sm font-black tabular-nums" style={{ color: props.accent }}>
+                {formatPrice(p.price, ctx.lang)}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -544,48 +917,67 @@ const SwissFrame: React.FC<{ ctx: HeroContext }> = ({ ctx }) => {
 
 export const FullBleedHeroSystem: React.FC<FullBleedHeroSystemProps> = (props) => {
   const lang = props.lang ?? 'ar';
-  const ctx: HeroContext = {
+  const layout: HeroLayoutMode =
+    props.layout ??
+    (props.surface === 'live'
+      ? 'responsive'
+      : props.surface === 'desktop-cover'
+        ? 'desktop'
+        : 'mobile');
+  const products: HeroProductLite[] =
+    props.products ??
+    (props.featuredName
+      ? [
+          {
+            name: props.featuredName,
+            price: props.featuredPrice ?? 0,
+            imageUrl: props.heroImage,
+          },
+        ]
+      : []);
+  const ctx: Ctx = {
     props,
-    t: TOKENS[props.surface],
+    layout,
     lang,
-    headline: props.headline?.trim() || props.name,
-    ctaText: props.ctaLabel?.trim() || (lang === 'en' ? 'Shop now' : 'تسوق الآن'),
-    isInferno: props.slug === 'inferno' || props.slug.startsWith('inferno-'),
+    copy: resolveCopy(props, lang),
+    products,
+    featured: products[0],
   };
-  const attrs = heroImageAttrs(props.heroImage, props.surface);
-  const img = (
-    <img
-      {...attrs}
-      alt=""
-      draggable={false}
-      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover/hero:scale-[1.04] motion-reduce:transition-none motion-reduce:transform-none"
-    />
-  );
-
+  // Cover canvases are fixed-height (1280x800 / 390x844): hero fills.
+  // Forced-layout live surfaces (Studio phone/desktop frames, demo
+  // modal) keep the live contract: ~88vh desktop, auto stacked mobile.
+  const heightCls = props.isCover
+    ? 'h-full min-h-0 flex-1'
+    : layout === 'desktop'
+      ? 'min-h-[88vh]'
+      : layout === 'mobile'
+        ? props.variant === 'fullbleed-cinema-studio'
+          ? 'min-h-[78vh]'
+          : ''
+        : props.variant === 'fullbleed-cinema-studio'
+          ? 'min-h-[78vh] md:min-h-[88vh]'
+          : 'md:min-h-[88vh]';
   return (
     <section
       data-fullbleed-hero={props.variant}
       data-hero-surface={props.surface}
+      data-hero-layout={layout}
       dir={lang === 'en' ? 'ltr' : 'rtl'}
-      className={`group/hero relative flex w-full flex-col overflow-hidden bg-[#0E1014] ${
-        props.surface === 'live' ? 'min-h-[88vh]' : 'h-full'
-      } ${props.className ?? ''}`}
+      className={`group/hero relative flex w-full flex-col overflow-hidden ${heightCls} ${
+        props.className ?? ''
+      }`}
     >
-      {props.variant === 'duality-50-50-fullheight' ? (
-        <DualitySplit ctx={ctx} img={img} />
-      ) : (
-        <>
-          {img}
-          {props.variant === 'cinema-center-studio' && <CinemaCenter ctx={ctx} />}
-          {props.variant === 'runway-bottom-editorial' && <RunwayBottom ctx={ctx} />}
-          {props.variant === 'poster-masthead-top' && <PosterMasthead ctx={ctx} />}
-          {props.variant === 'kinetic-drop-spotlight' && <KineticDrop ctx={ctx} />}
-          {props.variant === 'spatial-glass-corner' && <SpatialGlass ctx={ctx} />}
-          {props.variant === 'organic-framed-canvas' && <OrganicCanvas ctx={ctx} />}
-          {props.variant === 'swiss-frame-overlay' && <SwissFrame ctx={ctx} />}
-        </>
+      {props.variant === 'fullbleed-cinema-studio' && <CinemaStudio ctx={ctx} />}
+      {props.variant === 'editorial-50-50-split' && <EditorialSplit ctx={ctx} />}
+      {props.variant === 'apple-bento-grid' && <BentoGrid ctx={ctx} />}
+      {props.variant === 'minimal-lookbook-trio' && <LookbookTrio ctx={ctx} />}
+      {props.variant === 'organic-archway-split' && <ArchwaySplit ctx={ctx} />}
+      {props.variant === 'street-vault-spotlight' && <StreetVault ctx={ctx} />}
+      {props.variant === 'swiss-arch-grid' && <SwissArchGrid ctx={ctx} />}
+      {props.variant === 'hyper-mart-pro' && <HyperMart ctx={ctx} />}
+      {!props.hideHeader && props.variant === 'fullbleed-cinema-studio' && (
+        <FloatingHeader ctx={ctx} />
       )}
-      {!props.hideHeader && <HeroHeader ctx={ctx} />}
     </section>
   );
 };

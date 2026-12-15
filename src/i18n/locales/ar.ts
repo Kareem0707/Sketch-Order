@@ -1994,7 +1994,7 @@ export const ar: LocaleDict = {
   "templates.shoplite-store.description": "متجر عام بسيط ونظيف: 9 صفحات (رئيسية، عن المتجر، تسوق، منتج، سلة، دفع، مدونة، تواصل) — لإلكترونيات وأدوات ومتجر صغير.",
   "templates.shoplite-store.name": "شوب لايت (ShopLite)",
   "templates.shoplite-store.tagline": "متجر عام — سماعات وموبايلات وشواحن ولابتوبات",
-  "templates.sitra-modest.description": "أزياء محتشمة أنيقة — عبايات وفساتين واسعة وحجاب بألوان هادية وخامات مريحة، بأسعار تبدأ من 450 ج.م.",
+  "templates.sitra-modest.description": "عبايات وفساتين بخامات فاخرة وقصّات عصرية لكل مناسبة، بأسعار تبدأ من 450 ج.م.",
   "templates.skate-store.badge": "سكيت بورد",
   "templates.skate-store.description": "متجر سكيت بورد بستايل شارع جريء: أسود وبرتقالي وتايبو ضخم — لسكيت بورد وأدوات التزلج والحماية.",
   "templates.skate-store.name": "سكيت ستور (Skate)",
