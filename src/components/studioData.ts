@@ -4580,6 +4580,65 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
   // -------------------------------------------------------------
   // Batch 8 (2026-12-03): +48 templates from 10 marketplaces (phase A: fashion/storefront first).
   // -------------------------------------------------------------
+  {
+    // Inferno (2026-12-15): flagship artisan-pizza dark studio
+    // (see storefront/InfernoPizza.tsx). English-first: default
+    // storeLanguage 'en' (buildInitialStoreConfig), header [EN/ع]
+    // pill + Studio setting switch to ar/RTL. Display name is the
+    // English one-word 'Inferno' everywhere.
+    id: 'inferno',
+    name: 'Inferno',
+    nameEn: 'Inferno — Artisan Pizza Dark Studio',
+    category: 'food',
+    categoryBadge: 'بيتزا حرفية',
+    accentColor: '#E63926',
+    mobileStageTintHex: '#1A0B09',
+    bgPage: '#080808',
+    cardBg: '#121214',
+    textColor: '#FFFFFF',
+    dark: true,
+    heroStyle: 'centered',
+    cardStyle: 'standard',
+    colorSchemeId: 'inferno',
+    figmaName: 'Inferno — Original Artisan Pizza Dark Studio',
+    figmaAuthor: 'Sketch Order',
+    figmaUrl: '',
+    description: 'بيتزا حرفية باستوديو داكن — عجينة مخمرة 72 ساعة من فرن الطوب وموزاريلا ذائبة، منيو سيجنتشر وكلاسيك بأسعار تبدأ من 140 ج.م.',
+    tag: 'بيتزا',
+    // Hero (HEAD 200 + viewed 2026-12-15): pepperoni pizza floating
+    // on pitch black (Pexels 35017348), no people/brand.
+    previewImage: 'https://images.pexels.com/photos/35017348/pexels-photo-35017348.jpeg?auto=compress&cs=tinysrgb&w=2048',
+    fontFamily: "'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif",
+    layout: 'easyOrders',
+    eo: {
+      announcement: 'none',
+      header: 'standard',
+      headerPhone: false,
+      navRow: true,
+      hero: 'slider',
+      heroLine: 'عجينة مخمرة 72 ساعة — من فرن الطوب مباشرة',
+      heroCollectionLabel: 'اطلب البيتزا',
+      categoryTiles: 'tiles',
+      detailSections: 'accordions',
+      specRows: [
+        { label: 'العجينة', value: 'تخمير بطيء 72 ساعة' },
+        { label: 'الفرن', value: 'فرن طوب 450 درجة' },
+        { label: 'الدفع', value: 'عند الاستلام أو إنستا باي (-5%)' },
+      ],
+      benefits: ['عجينة 72 ساعة', 'فرن طوب', 'الدفع عند الاستلام'],
+      galleryThumbs: false,
+      cardQuickAdd: 'bar',
+      similarStyle: 'grid',
+      countdown: false,
+      freeShippingThreshold: 1000,
+      stickyBuyBar: false,
+      buyCtaLabel: 'تأكيد الطلب السريع — الدفع عند الاستلام',
+      reviewsSection: true,
+      sortable: false,
+      wishlist: false,
+      footer: 'newsletter',
+    },
+  },
   // PAID style ref — original build, NOT a copy
   // PAID style ref — original build, NOT a copy
   {
@@ -5964,14 +6023,16 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
 ];
 
 // Module 2 (2026-12-13), top-8 showcase (2026-12-14, supersedes the
-// top-6 pin): the exported catalog is the flagship-pinned default
-// order — Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt
-// first (home showcase strip slices the first 8), Darb strictly last
-// (#143), the middle in raw catalog order. Maskan (maskan-furniture)
-// is NOT in the catalog — removed by the 2026-12-10 >70% dedup, keeper
-// 3legant-furniture — so its pin is skipped and the seven present
-// flagships occupy positions 1-7 in the specified relative order until
-// Kareem restores Maskan or names a substitute. The /templates default
+// top-6 pin); Inferno flagship added 2026-12-15 directly after Naseem
+// (catalog 144): the exported catalog is the flagship-pinned default
+// order — Naseem, Inferno, Maskan, Codebase, Kicks, Nabta, Sitra,
+// Sketch, Volt first (home showcase strip slices the first 8), Darb
+// strictly last (#144), the middle in raw catalog order. Maskan
+// (maskan-furniture) is NOT in the catalog — removed by the
+// 2026-12-10 >70% dedup, keeper 3legant-furniture — so its pin is
+// skipped and the eight present flagships occupy positions 1-8 in the
+// specified relative order until Kareem restores Maskan or names a
+// substitute. The /templates default
 // "الكل" view additionally interleaves the middle
 // (interleaveWithFlagshipPins). Filtered views (category / search /
 // favorites / most-used) sort by TEMPLATE_CATALOG_INDEX to keep the
@@ -6288,6 +6349,11 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   riwaq: 'market-7',
   // Sarh (Batch 16, 2026-12-10): light classic pin.
   sarh: 'classic-5',
+  // Inferno (2026-12-15): pinned to 'menu-6' (Night Menu: transparent
+  // header over dark hero, tabs, menu-list, floating cart, wordmark
+  // footer) — the closest fallback shape to the dark-studio paradigm
+  // and the cover's menu-family structure.
+  inferno: 'menu-6',
 };
 
 /**
@@ -12460,6 +12526,242 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
       features: ['600مل', 'زجاج حراري', 'فلتر ستيل'],
     },
   ],
+  // Inferno (2026-12-15): 20 EXPLICIT products — Kareem's exact
+  // 12-pizza menu (6 SIGNATURE + 6 CLASSIC, names/prices/descriptions
+  // verbatim from his spec) + 8 sides/desserts/drinks, so the food
+  // pool never tops it up. 6 offers (originalPrice > price) keep the
+  // catalog invariant. Every photo HEAD 200 + viewed 2026-12-15
+  // (dark-studio pizza/sides, no women, no brands, none reused
+  // anywhere in the catalog — verify-unique-images audited).
+  'inferno': [
+    {
+      id: 'inferno-1',
+      name: 'Smoked Sausage Inferno',
+      price: 230,
+      originalPrice: 270,
+      category: 'SIGNATURE',
+      description: 'Signature hot honey, fresh basil, double mozzarella, smoked sausage.',
+      imageUrl: U('photo-1628840042765-356cda07504e'),
+      rating: 4.9,
+      reviewsCount: 412,
+      badge: 'الأكثر طلباً',
+      features: ['Hot honey', 'Double mozzarella', 'Smoked sausage'],
+    },
+    {
+      id: 'inferno-2',
+      name: 'Truffle Wild Mushroom',
+      price: 270,
+      originalPrice: 310,
+      category: 'SIGNATURE',
+      description: 'White garlic base, fontina, crimini mushrooms, truffle oil.',
+      imageUrl: U('photo-1511689660979-10d2b1aada49'),
+      rating: 4.8,
+      reviewsCount: 214,
+      features: ['White garlic base', 'Fontina', 'Truffle oil'],
+    },
+    {
+      id: 'inferno-3',
+      name: 'Classic Margherita',
+      price: 140,
+      category: 'CLASSIC',
+      description: 'San Marzano tomatoes, buffalo mozzarella, olive oil.',
+      imageUrl: U('photo-1595854341625-f33ee10dbf94'),
+      rating: 4.9,
+      reviewsCount: 447,
+      features: ['San Marzano', 'Buffalo mozzarella', 'Olive oil'],
+    },
+    {
+      id: 'inferno-4',
+      name: 'Four Cheese Rustica',
+      price: 200,
+      category: 'CLASSIC',
+      description: 'Gorgonzola, parmigiano reggiano, mozzarella, ricotta.',
+      imageUrl: 'https://images.pexels.com/photos/6605214/pexels-photo-6605214.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.7,
+      reviewsCount: 176,
+      features: ['Gorgonzola', 'Parmigiano reggiano', 'Ricotta'],
+    },
+    {
+      id: 'inferno-5',
+      name: 'BBQ Chicken',
+      price: 210,
+      category: 'CLASSIC',
+      description: 'Grilled chicken, red onions, cilantro, BBQ sauce base.',
+      imageUrl: U('photo-1574126154517-d1e0d89ef734'),
+      rating: 4.8,
+      reviewsCount: 296,
+      features: ['Grilled chicken', 'Red onions', 'BBQ base'],
+    },
+    {
+      id: 'inferno-6',
+      name: 'Spicy Ranch',
+      price: 220,
+      originalPrice: 255,
+      category: 'SIGNATURE',
+      description: 'Chicken, jalapenos, mozzarella, creamy ranch drizzle.',
+      imageUrl: 'https://images.pexels.com/photos/825661/pexels-photo-825661.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 268,
+      features: ['Jalapenos', 'Mozzarella', 'Ranch drizzle'],
+    },
+    {
+      id: 'inferno-7',
+      name: 'Seafood Supreme',
+      price: 300,
+      originalPrice: 345,
+      category: 'SIGNATURE',
+      description: 'Shrimp, calamari, garlic butter, fresh parsley.',
+      imageUrl: U('photo-1593560708920-61dd98c46a4e'),
+      rating: 4.9,
+      reviewsCount: 189,
+      features: ['Shrimp', 'Calamari', 'Garlic butter'],
+    },
+    {
+      id: 'inferno-8',
+      name: 'Super Supreme',
+      price: 240,
+      category: 'CLASSIC',
+      description: 'Pepperoni, sausage, bell peppers, onions, olives.',
+      imageUrl: 'https://images.pexels.com/photos/2619970/pexels-photo-2619970.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 331,
+      features: ['Pepperoni', 'Sausage', 'Bell peppers'],
+    },
+    {
+      id: 'inferno-9',
+      name: 'Buffalo Chicken',
+      price: 220,
+      originalPrice: 255,
+      category: 'SIGNATURE',
+      description: 'Spicy buffalo sauce, crispy chicken, blue cheese.',
+      imageUrl: U('photo-1585238342024-78d387f4a707'),
+      rating: 4.8,
+      reviewsCount: 243,
+      features: ['Buffalo sauce', 'Crispy chicken', 'Blue cheese'],
+    },
+    {
+      id: 'inferno-10',
+      name: 'Spinach & Feta',
+      price: 170,
+      category: 'CLASSIC',
+      description: 'Fresh spinach, feta cheese, garlic, olive oil.',
+      imageUrl: U('photo-1590947132387-155cc02f3212'),
+      rating: 4.7,
+      reviewsCount: 141,
+      features: ['Fresh spinach', 'Feta cheese', 'Olive oil'],
+    },
+    {
+      id: 'inferno-11',
+      name: 'Classic Pepperoni',
+      price: 190,
+      category: 'CLASSIC',
+      description: 'Double pepperoni, tomato sauce, mozzarella.',
+      imageUrl: U('photo-1513104890138-7c749659a591'),
+      rating: 4.8,
+      reviewsCount: 389,
+      features: ['Double pepperoni', 'Tomato sauce', 'Mozzarella'],
+    },
+    {
+      id: 'inferno-12',
+      name: 'Diavola Hot Honey',
+      price: 235,
+      originalPrice: 275,
+      category: 'SIGNATURE',
+      description: 'Spicy calabrese salami, chili flakes, wildflower hot honey, aged provolone.',
+      imageUrl: 'https://images.pexels.com/photos/37417637/pexels-photo-37417637.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.9,
+      reviewsCount: 368,
+      features: ['Calabrese salami', 'Chili flakes', 'Hot honey'],
+    },
+    {
+      id: 'inferno-13',
+      name: 'Garlic Butter Knots',
+      price: 85,
+      category: 'SIDES',
+      description: 'Fermented dough knots brushed with garlic-herb butter, served warm.',
+      imageUrl: U('photo-1606491956689-2ea866880c84'),
+      rating: 4.8,
+      reviewsCount: 264,
+      features: ['Garlic butter', 'Served warm', 'Herb finish'],
+    },
+    {
+      id: 'inferno-14',
+      name: 'Crispy Fries',
+      price: 70,
+      category: 'SIDES',
+      description: 'Golden crispy fries with sea salt and smoked paprika.',
+      imageUrl: U('photo-1541592106381-b31e9677c0e5'),
+      rating: 4.7,
+      reviewsCount: 318,
+      features: ['Sea salt', 'Smoked paprika', 'Extra crispy'],
+    },
+    {
+      id: 'inferno-15',
+      name: 'Charred Chicken Wings',
+      price: 145,
+      category: 'SIDES',
+      description: 'Marinated wings flame-grilled with a mild chilli glaze.',
+      imageUrl: 'https://images.pexels.com/photos/106343/pexels-photo-106343.jpeg?auto=compress&cs=tinysrgb&w=800',
+      rating: 4.8,
+      reviewsCount: 187,
+      features: ['Flame-grilled', 'Chilli glaze', 'Marinated'],
+    },
+    {
+      id: 'inferno-16',
+      name: 'Burrata Garden Salad',
+      price: 130,
+      category: 'SIDES',
+      description: 'Burrata, mixed greens, cherry tomatoes and aged balsamic.',
+      imageUrl: U('photo-1512621776951-a57141f2eefd'),
+      rating: 4.7,
+      reviewsCount: 112,
+      features: ['Fresh burrata', 'Aged balsamic', 'Mixed greens'],
+    },
+    {
+      id: 'inferno-17',
+      name: 'Tiramisu Classico',
+      price: 110,
+      category: 'DESSERTS',
+      description: 'Mascarpone, espresso-soaked layers and cocoa, the Italian way.',
+      imageUrl: U('photo-1571877227200-a0d98ea607e9'),
+      rating: 4.9,
+      reviewsCount: 226,
+      features: ['Mascarpone', 'Espresso', 'Cocoa dust'],
+    },
+    {
+      id: 'inferno-18',
+      name: 'Basque Cheesecake',
+      price: 115,
+      category: 'DESSERTS',
+      description: 'Burnt-top cheesecake with a creamy centre and mixed berries.',
+      imageUrl: U('photo-1533134242443-d4fd215305ad'),
+      rating: 4.8,
+      reviewsCount: 164,
+      features: ['Burnt top', 'Creamy centre', 'Mixed berries'],
+    },
+    {
+      id: 'inferno-19',
+      name: 'Berry Basil Cooler',
+      price: 75,
+      category: 'DRINKS',
+      description: 'Mixed berries, fresh basil and sparkling soda over ice.',
+      imageUrl: U('photo-1536935338788-846bb9981813'),
+      rating: 4.7,
+      reviewsCount: 98,
+      features: ['Mixed berries', 'Fresh basil', 'Sparkling'],
+    },
+    {
+      id: 'inferno-20',
+      name: 'Mint Lemonade',
+      price: 65,
+      category: 'DRINKS',
+      description: 'Fresh lemon and green mint over crushed ice.',
+      imageUrl: U('photo-1513558161293-cdaf765ed2fd'),
+      rating: 4.8,
+      reviewsCount: 205,
+      features: ['Fresh lemon', 'Green mint', 'Crushed ice'],
+    },
+  ],
 };
 
 export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
@@ -12523,6 +12825,7 @@ export const DEFAULT_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'sushi-asian': 'سوشي وساشيمي ونودلز — طازج يومياً',
   'oriental-sweets': 'بسبوسة وكنافة وبقلاوة — حلويات شرقية أصيلة',
   'juice-smoothie': 'سموزي وعصائر طازجة — مانجو وأفوكادو وديتوكس',
+  'inferno': 'بيتزا حرفية من فرن الطوب — عجينة 72 ساعة وموزاريلا ذائبة',
 
 };
 
@@ -12588,6 +12891,7 @@ export const TEMPLATE_TAGLINES_MAP: Partial<Record<TemplateId, string>> = {
   'sushi-asian': 'سوشي وساشيمي ونودلز — طازج يومياً',
   'oriental-sweets': 'بسبوسة وكنافة وبقلاوة — حلويات شرقية أصيلة',
   'juice-smoothie': 'سموزي وعصائر طازجة — مانجو وأفوكادو وديتوكس',
+  'inferno': 'بيتزا حرفية من فرن الطوب — عجينة 72 ساعة وموزاريلا ذائبة',
 
 };
 
@@ -12798,6 +13102,9 @@ export const TEMPLATE_NICHES_MAP: Partial<Record<TemplateId, CustomStoreConfig['
   'riwaq': 'furniture',
   // Sarh (Batch 16, 2026-12-10): home-kitchen pool via NICHE_OVERRIDES (k).
   'sarh': 'home-kitchen',
+  // Inferno (2026-12-15): artisan pizza -> food niche / menu family.
+  // Ships 20 EXPLICIT products, so the food pool never tops it up.
+  'inferno': 'food',
 };
 
 export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
@@ -13012,6 +13319,9 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'riwaq': ['الكل', 'إضاءة', 'سيراميك', 'منسوجات', 'فن'],
   // Sarh (Batch 16, 2026-12-10): configurator filters.
   'sarh': ['الكل', 'ماكينات الإسبريسو', 'مطاحن وتامبر', 'أكواب', 'بن وأدوات تحضير'],
+  // Inferno (2026-12-15): English-first menu categories, matching the
+  // paradigm's ALL/SIGNATURE/CLASSIC pills + sides/desserts/drinks.
+  'inferno': ['الكل', 'SIGNATURE', 'CLASSIC', 'SIDES', 'DESSERTS', 'DRINKS'],
 };
 
 // Defensive fallback: if a template ever lacks its own products, build
@@ -13113,6 +13423,11 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // Colour mode defaults to the template's native tone; the Studio
     // toggle flips it (config.colorMode) and it travels with the order.
     colorMode: meta.dark ? 'dark' : 'light',
+    // Inferno (2026-12-15) is English-first: new stores start with
+    // storeLanguage 'en' (LTR); the Studio setting + header pill
+    // switch to ar/RTL and the choice travels with the order. Every
+    // other template keeps the absent-field Arabic default.
+    ...(tmplId === 'inferno' ? { storeLanguage: 'en' as const } : {}),
     storeName: templateDisplayName(meta.nameEn),
     tagline: cfg?.taglineAr || TEMPLATE_TAGLINES_MAP[tmplId] || meta.eo?.heroLine || meta.description,
     niche: (cfg?.nicheId as CustomStoreConfig['niche'] | undefined) ||

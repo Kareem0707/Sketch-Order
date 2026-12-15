@@ -34,6 +34,10 @@ import {
   X,
 } from 'lucide-react';
 import type { AdminSchemaHealth } from '../../lib/admin/schemaHealth';
+import type { AdminTheme } from './adminTheme';
+// Scoped admin light/dark stylesheet ([data-admin-theme] only —
+// never html.dark, so platform/storefront dark mode is untouched).
+import './adminTheme.css';
 import { ADMIN_SCHEMA_SQL } from '../../lib/admin/schemaHealth';
 import {
   ADMIN_SECTION_TITLES,
@@ -67,14 +71,17 @@ interface AdminShellProps {
   onOpenSync: () => void;
   /** Profile menu actions (each exactly once in the UI). */
   adminEmail: string | null;
+  /** Real Google profile photo of the signed-in admin, or null. */
+  adminAvatarUrl: string | null;
   copiedSecretUrl: boolean;
   onCopySecretUrl: () => void;
   onChangePassword: () => void;
   onSupabaseSignOut: (() => void) | null;
   onLogout: () => void;
   onBackToHome: () => void;
-  isDarkMode: boolean;
-  onToggleDarkMode: () => void;
+  /** Admin-only theme (independent of platform dark mode). */
+  adminTheme: AdminTheme;
+  onToggleAdminTheme: () => void;
   successMessage: string | null;
   errorMessage: string | null;
   onDismissSuccess: () => void;
@@ -136,14 +143,15 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
     onOpenSearch,
     onOpenSync,
     adminEmail,
+    adminAvatarUrl,
     copiedSecretUrl,
     onCopySecretUrl,
     onChangePassword,
     onSupabaseSignOut,
     onLogout,
     onBackToHome,
-    isDarkMode,
-    onToggleDarkMode,
+    adminTheme,
+    onToggleAdminTheme,
     successMessage,
     errorMessage,
     onDismissSuccess,
@@ -156,6 +164,11 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [schemaDismissed, setSchemaDismissed] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [adminAvatarUrl]);
+  const showAvatarPhoto = Boolean(adminAvatarUrl) && !avatarBroken;
   const profileRef = useRef<HTMLDivElement>(null);
 
   // ⌘K / Ctrl+K opens global search from anywhere in the admin.
@@ -307,12 +320,8 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
   return (
     <div
       dir="rtl"
-      className="min-h-screen text-[#141517] font-body antialiased tabular-nums"
-      style={{
-        backgroundColor: '#FAF9F6',
-        backgroundImage: 'radial-gradient(circle, rgba(20,21,23,0.35) 1px, transparent 1px)',
-        backgroundSize: '22px 22px',
-      }}
+      data-admin-theme={adminTheme}
+      className="min-h-screen font-body antialiased tabular-nums"
     >
       {/* Desktop sidebar */}
       <aside
@@ -408,12 +417,22 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
               </button>
               <button
                 type="button"
-                onClick={onToggleDarkMode}
-                aria-label="تبديل الوضع الليلي للموقع"
-                title="الوضع الليلي للموقع العام"
-                className={`${iconBtn} hidden sm:inline-flex`}
+                onClick={onToggleAdminTheme}
+                aria-label={
+                  adminTheme === 'dark'
+                    ? 'التبديل للوضع الفاتح للوحة التحكم'
+                    : 'التبديل للوضع الليلي للوحة التحكم'
+                }
+                aria-pressed={adminTheme === 'dark'}
+                title={
+                  adminTheme === 'dark'
+                    ? 'الوضع الفاتح للوحة التحكم'
+                    : 'الوضع الليلي للوحة التحكم'
+                }
+                data-admin-theme-toggle
+                className={iconBtn}
               >
-                {isDarkMode ? (
+                {adminTheme === 'dark' ? (
                   <Sun className="w-4.5 h-4.5" strokeWidth={1.75} />
                 ) : (
                   <Moon className="w-4.5 h-4.5" strokeWidth={1.75} />
@@ -428,9 +447,19 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                   aria-haspopup="menu"
                   aria-expanded={profileOpen}
                   aria-label="قائمة الحساب"
-                  className="w-9 h-9 rounded-xl bg-[#141517] text-white flex items-center justify-center font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_rgba(20,21,23,0.3)]"
+                  className="w-9 h-9 rounded-xl bg-[#141517] text-white flex items-center justify-center font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_rgba(20,21,23,0.3)] overflow-hidden shrink-0"
                 >
-                  {(adminEmail?.[0] ?? 'K').toUpperCase()}
+                  {showAvatarPhoto ? (
+                    <img
+                      src={adminAvatarUrl ?? undefined}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarBroken(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (adminEmail?.[0] ?? 'K').toUpperCase()
+                  )}
                 </button>
                 {profileOpen ? (
                   <div
@@ -438,9 +467,24 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                     className="absolute left-0 top-11 w-64 bg-white border-[1.5px] border-[#141517] rounded-2xl shadow-[3px_3px_0_#141517] p-1.5 z-50 animate-fadeIn"
                   >
                     {adminEmail ? (
-                      <p className="px-2.5 py-2 text-[11px] font-bold text-[#5A5E68] truncate" dir="ltr">
-                        {adminEmail}
-                      </p>
+                      <div className="flex items-center gap-2.5 px-2.5 py-2">
+                        <span className="w-8 h-8 rounded-lg bg-[#141517] text-white flex items-center justify-center font-black text-xs overflow-hidden shrink-0">
+                          {showAvatarPhoto ? (
+                            <img
+                              src={adminAvatarUrl ?? undefined}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              onError={() => setAvatarBroken(true)}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            (adminEmail[0] ?? 'K').toUpperCase()
+                          )}
+                        </span>
+                        <p className="text-[11px] font-bold text-[#5A5E68] truncate" dir="ltr">
+                          {adminEmail}
+                        </p>
+                      </div>
                     ) : null}
                     <button
                       type="button"

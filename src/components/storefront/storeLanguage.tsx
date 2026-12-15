@@ -351,6 +351,7 @@ export const STORE_EN: Record<string, string> = {
   'تسوق الحلويات': 'Shop sweets',
   'اطلب العصائر': 'Order juices',
   'اطلب البرجر': 'Order burgers',
+  'اطلب البيتزا': 'Order pizza',
   'تسوق المكملات': 'Shop supplements',
   'تسوق الباقات': 'Shop bouquets',
   'تسوق النباتات': 'Shop plants',

@@ -12,6 +12,7 @@ import {
   getActiveGoogleClientId,
   saveGoogleClientId,
   isGoogleSdkReady,
+  getStoredGoogleProfile,
 } from '../services/googleAuthService';
 import {
   adminLoginViaApi,
@@ -41,6 +42,7 @@ import { useLanguage } from '../i18n';
 // file keeps auth + every data handler (approve -> tenant_stores flow
 // unchanged) and passes them down as props.
 import { AdminShell } from './admin/AdminShell';
+import { useAdminTheme } from './admin/adminTheme';
 import { OrdersModule } from './admin/OrdersModule';
 import { AnalyticsModule } from './admin/AnalyticsModule';
 import { StoresModule } from './admin/StoresModule';
@@ -72,6 +74,9 @@ interface OwnerAdminPageProps {
   onLogoutAdmin?: () => void;
   onOpenStoreLive: (subdomain: string) => void;
   onOpenMerchantPortal: (subdomain: string) => void;
+  // Platform dark-mode props kept for App's call site: the admin
+  // panel now owns an independent persisted theme (adminTheme.ts),
+  // so these are intentionally not consumed here.
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
 }
@@ -84,10 +89,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   onLogoutAdmin,
   onOpenStoreLive,
   onOpenMerchantPortal,
-  isDarkMode,
-  onToggleDarkMode,
 }) => {
   const { t } = useLanguage();
+  // Admin-only light/dark theme, persisted in localStorage
+  // ('sketch_admin_theme', default light) — independent of the
+  // platform dark mode.
+  const { adminTheme, toggleAdminTheme } = useAdminTheme();
 
   const [orders, setOrders] = useState<ClientOrderRequest[]>([]);
   const [tenantStores, setTenantStores] = useState<Record<string, TenantStoreAccount>>({});
@@ -140,6 +147,85 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  // Admin avatar: the REAL Google profile photo of the signed-in
+  // admin — never a substitute image; the shell falls back to the
+  // email monogram only when no provider photo exists or it fails
+  // to load. Resolution order (all email-matched to the admin
+  // session, so another account's photo can never leak in):
+  //   1. Supabase user_metadata / identity_data (avatar_url|picture)
+  //      — present if the admin Auth user is Google-linked.
+  //   2. Stored Google profile ('sketch_customer_google_account')
+  //      when its email IS the admin email — the admin signs in to
+  //      the panel by password, so his Google photo normally
+  //      arrives through his customer/merchant Google sign-in.
+  //   3. user_profiles.avatar for the admin email (written by the
+  //      user-sync flow from the Google picture; RLS lets the
+  //      kelshafie session read/write its own row).
+  // A photo found via 1/2 is persisted back to user_profiles.avatar
+  // (existing column, no new table) when the stored value differs,
+  // so it survives a cleared local profile on the next device.
+  const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
+  const adminSessionEmail = sbSession?.user.email?.trim().toLowerCase() ?? null;
+  const adminSessionUser = sbSession?.user ?? null;
+  useEffect(() => {
+    if (!adminSessionEmail || !adminSessionUser) {
+      setAdminAvatarUrl(null);
+      return;
+    }
+    let cancelled = false;
+    const asHttpsUrl = (v: unknown): string | null =>
+      typeof v === 'string' && /^https:\/\//.test(v.trim()) ? v.trim() : null;
+    const meta = (adminSessionUser.user_metadata ?? {}) as Record<string, unknown>;
+    const identityData = (adminSessionUser.identities ?? [])
+      .map((i) => (i.identity_data ?? {}) as Record<string, unknown>)
+      .find((d) => asHttpsUrl(d.avatar_url) || asHttpsUrl(d.picture));
+    const fromSession =
+      asHttpsUrl(meta.avatar_url) ||
+      asHttpsUrl(meta.picture) ||
+      asHttpsUrl(identityData?.avatar_url) ||
+      asHttpsUrl(identityData?.picture);
+    const storedProfile = getStoredGoogleProfile();
+    const fromStoredProfile =
+      storedProfile &&
+      storedProfile.email.trim().toLowerCase() === adminSessionEmail
+        ? asHttpsUrl(storedProfile.picture)
+        : null;
+    const localPhoto = fromSession || fromStoredProfile;
+    if (localPhoto) setAdminAvatarUrl(localPhoto);
+
+    if (!supabase) return;
+    void (async () => {
+      try {
+        const { data } = await supabase
+          .from('user_profiles')
+          .select('avatar')
+          .eq('email', adminSessionEmail)
+          .maybeSingle();
+        if (cancelled) return;
+        const dbAvatar = asHttpsUrl(
+          (data as { avatar?: unknown } | null)?.avatar,
+        );
+        if (!localPhoto && dbAvatar) setAdminAvatarUrl(dbAvatar);
+        if (localPhoto && dbAvatar !== localPhoto) {
+          // Persist the provider photo into the existing avatar
+          // column. Fire-and-forget: a refusal (RLS/offline) only
+          // means the local sources above keep serving it.
+          await supabase
+            .from('user_profiles')
+            .upsert(
+              { email: adminSessionEmail, avatar: localPhoto },
+              { onConflict: 'email' },
+            );
+        }
+      } catch {
+        // Avatar is decoration: never block or error the panel.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [adminSessionEmail, adminSessionUser]);
 
   const handleSupabaseSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -499,9 +585,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  void load();
  }, [sbSession]);
 
- const saveOrders = (newOrders: ClientOrderRequest[]) => {
+ const saveOrders = (newOrders: ClientOrderRequest[], opts?: { allowEmpty?: boolean }) => {
  setOrders(newOrders);
- saveWebsiteOrdersLocal(newOrders);
+ saveWebsiteOrdersLocal(newOrders, opts);
  };
 
  // 1-Click Store Approval & Automatic Tenant Provisioning
@@ -616,6 +702,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // it in so the live store renders in the merchant's chosen language
  // (absent -> Arabic RTL, resolveStoreLanguage).
  storeLanguage: order.customStoreConfig?.storeLanguage,
+ // Inline word/phrase highlight rules (Studio word styler) travel the
+ // same way — stamp them in so the live store renders the merchant's
+ // coloured/fonted headline words (absent -> plain text).
+ textHighlights: order.customStoreConfig?.textHighlights,
  // The Studio accent (custom colour pick) travels; absent -> the
  // template's own accent.
  accentColor: order.customStoreConfig?.accentColor ?? templateMeta.accentColor,
@@ -738,9 +828,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       if (isSupabaseConfigured && sbSession) {
         const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o)));
         if (results.every(Boolean)) setOrders([]);
-        else saveOrders([]);
+        else saveOrders([], { allowEmpty: true });
       } else {
-        saveOrders([]);
+        saveOrders([], { allowEmpty: true });
       }
  }
  };
@@ -1359,12 +1449,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  return (
  <div
    dir="rtl"
-   className="min-h-screen flex items-center justify-center p-4 font-body text-[#141517]"
-   style={{
-     backgroundColor: '#FAF9F6',
-     backgroundImage: 'radial-gradient(circle, rgba(20,21,23,0.35) 1px, transparent 1px)',
-     backgroundSize: '22px 22px',
-   }}
+   data-admin-theme={adminTheme}
+   className="min-h-screen flex items-center justify-center p-4 font-body"
  >
  <form onSubmit={handleSupabaseSignIn} className="w-full max-w-sm bg-white border-[1.5px] border-[#141517] rounded-2xl p-6 space-y-4 shadow-[4px_4px_0_#141517]">
  <div className="text-center space-y-1.5">
@@ -1384,7 +1470,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }
 
  return (
- <>
+ <div data-admin-theme={adminTheme}>
  <AdminShell
    section={adminSection}
    onSectionChange={setAdminSection}
@@ -1397,6 +1483,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    onOpenSearch={() => setSearchOpen(true)}
    onOpenSync={() => setSyncOpen(true)}
    adminEmail={sbSession?.user.email ?? null}
+   adminAvatarUrl={adminAvatarUrl}
    copiedSecretUrl={copiedSecretUrl}
    onCopySecretUrl={handleCopySecretUrl}
    onChangePassword={() => setAdminSection('integrations')}
@@ -1406,10 +1493,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      playClick();
      onBackToHome();
    }}
-   isDarkMode={isDarkMode}
-   onToggleDarkMode={() => {
+   adminTheme={adminTheme}
+   onToggleAdminTheme={() => {
      playClick();
-     onToggleDarkMode();
+     toggleAdminTheme();
    }}
    successMessage={actionSuccessMessage}
    errorMessage={actionErrorMessage}
@@ -1594,6 +1681,6 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    }}
  />
 
- </>
+ </div>
  );
 };

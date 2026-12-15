@@ -59,6 +59,7 @@ const TRIGGER_TONES: Record<BackupEntry['triggerType'], PillTone> = {
   manual: 'accent',
   auto: 'amber',
   pre_sync: 'neutral',
+  auto_upgrade_guard: 'amber',
 };
 
 function downloadSnapshot(snapshot: AdminBackupSnapshot): void {

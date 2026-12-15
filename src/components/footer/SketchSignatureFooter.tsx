@@ -277,7 +277,7 @@ const STOREFRONT_TRUST: Array<{ icon: ComponentType; label: string }> = [
 ];
 const PLATFORM_TRUST: Array<{ icon: ComponentType; label: string }> = [
   { icon: ClockIcon, label: 'تسليم متجرك خلال 15 دقيقة' },
-  { icon: GridIcon, label: '143 قالب جاهز' },
+  { icon: GridIcon, label: '144 قالب جاهز' },
   { icon: ChatIcon, label: 'دعم واتساب مباشر' },
 ];
 

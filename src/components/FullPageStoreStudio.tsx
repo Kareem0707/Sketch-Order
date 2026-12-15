@@ -151,6 +151,8 @@ import { BentoHero } from './storefront/BentoHero';
 import { StudioLivePreviewShell, previewDeviceForViewport } from './PreviewTopBar'; // Worker C Module 3 wiring + M1 unified previewDevice
 import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
+import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
+import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage } from './storefront/storeLanguage';
@@ -178,6 +180,7 @@ import { SabkChapters } from './storefront/SabkChapters';
 import { FariqDuel } from './storefront/FariqDuel';
 import { RiwaqRibbons } from './storefront/RiwaqRibbons';
 import { SarhConfigurator } from './storefront/SarhConfigurator';
+import { InfernoPizza } from './storefront/InfernoPizza';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -793,6 +796,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // then the template's cover, then the first product photo — so the top
   // of the preview never renders a blank block.
   const previewHeroImg = config.images?.hero || meta.previewImage || config.products[0]?.imageUrl;
+  // Inline word styling (Module 4): merchant rules from
+  // config.textHighlights applied at every generic hero headline slot
+  // below — the same nodes TenantLiveStore builds from store_config,
+  // so preview == live. heroTitle rules style the store-name
+  // headline; tagline/heroSubtitle rules style the tagline (same
+  // string). No rules -> plain strings, rendering unchanged.
+  // Paradigm templates keep their own headlines and skip this.
+  const styledStoreName = (
+    <StyledRichHeadline text={config.storeName} rules={rulesForFields(config.textHighlights, ['heroTitle'])} />
+  );
+  const styledTagline = (
+    <StyledRichHeadline text={config.tagline} rules={rulesForFields(config.textHighlights, ['tagline', 'heroSubtitle'])} />
+  );
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
   // Size guide for the product detail (B11): the owner's stored guide,
@@ -1353,7 +1369,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     features?.luggageChapters ||
     features?.vsDuel ||
     features?.kineticRibbons ||
-    features?.monolithConfigurator
+    features?.monolithConfigurator ||
+    features?.infernoPizza
   ) {
     // Demo submit (preview only): same stub as the product-page COD —
     // adds the lines to the preview cart and returns a PREVIEW id.
@@ -1408,6 +1425,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     if (features?.vsDuel) paradigmEl = <FariqDuel {...paradigmProps} />;
     if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
     if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
+    if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={previewLang} />;
     return (
       <div {...storeLangAttrs(previewLang)} className="relative h-full w-full">
       <MotionEffectsRoot
@@ -2196,8 +2214,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <SmartHeroBanner
                   src={previewHeroImg}
                   alt={config.storeName}
-                  title={config.storeName}
-                  subtitle={eo.headerTagline ?? config.tagline}
+                  title={styledStoreName}
+                  subtitle={eo.headerTagline ?? styledTagline}
                   badge={smartHeroBadge}
                   ctaLabel={heroCtaLabelForTemplate(meta, previewLang)}
                   onCta={scrollToProducts}
@@ -2217,7 +2235,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <SmartStoreImage slot={heroSlot} src={previewHeroImg} alt={config.storeName} className="w-full aspect-[16/7] object-cover rounded-2xl [animation:none]" />
                 ) : null}
                 <p className={`hero-cascade-0 font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`} style={{ fontFamily: "'Playfair Display', serif" }}>
-                  {config.storeName}
+                  {styledStoreName}
                 </p>
                 {eo.headerTagline ? (
                   <p className={`hero-cascade-90 font-bold tracking-[0.3em] opacity-60 ${widePreview ? 'text-sm' : 'text-[9px]'}`}>{eo.headerTagline}</p>
@@ -2241,7 +2259,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <SmartHeroBanner
                   src={eoHeroSlide.imageUrl}
                   alt={eoHeroSlide.name}
-                  title={config.tagline}
+                  title={styledTagline}
                   subtitle={`${eoHeroSlide.name} — ${fmt(eoHeroSlide.price)}`}
                   badge={smartHeroBadge}
                   ctaLabel={eoBuyLabel}
@@ -2264,7 +2282,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                 {eoSliderControls}
                 <div className="absolute bottom-0 right-0 left-0 p-3 text-white space-y-1.5">
-                  <h2 className="font-black leading-tight text-lg">{config.tagline}</h2>
+                  <h2 className="font-black leading-tight text-lg">{styledTagline}</h2>
                   <p className="font-bold opacity-80 text-[11px]">{eoHeroSlide.name} — {fmt(eoHeroSlide.price)}</p>
                   <button
                     type="button"
@@ -2285,8 +2303,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               {nonEoHeroStyle === 'split' ? (
                 <div className={`reveal store-hero flex items-stretch ${widePreview ? 'min-h-[460px]' : ''}`} style={{ backgroundColor: meta.cardBg }}>
                   <div className={`flex-1 flex flex-col justify-center ${widePreview ? 'p-8' : 'p-4'}`}>
-                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`}>{config.storeName}</h2>
-                    <p className={`font-bold opacity-80 leading-relaxed mt-1 ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{config.tagline}</p>
+                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-xl'}`}>{styledStoreName}</h2>
+                    <p className={`font-bold opacity-80 leading-relaxed mt-1 ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
                     <button
                       type="button"
                       onClick={scrollToProducts}
@@ -2303,8 +2321,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 </div>
               ) : nonEoHeroStyle === 'centered' ? (
                 <div className={`reveal store-hero px-4 py-6 text-center ${widePreview ? 'min-h-[460px] flex flex-col items-center justify-center px-8' : ''}`} style={{ backgroundColor: meta.bgPage }}>
-                  <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`}>{config.storeName}</h2>
-                  <p className={`font-bold opacity-80 leading-relaxed mt-1 max-w-xs mx-auto ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{config.tagline}</p>
+                  <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`}>{styledStoreName}</h2>
+                  <p className={`font-bold opacity-80 leading-relaxed mt-1 max-w-xs mx-auto ${widePreview ? 'text-lg max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
                   <div className="flex justify-center">
                     <button
                       type="button"
@@ -2317,8 +2335,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               ) : nonEoHeroStyle === 'banner' ? (
                 <div>
                   <div className="reveal store-hero px-4 py-3 text-center text-[var(--on-acc,#FFFFFF)]" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
-                    <p className={`font-black ${widePreview ? 'text-xl' : 'text-sm'}`}><Flame className="w-4 h-4 inline text-[var(--on-acc,#FFFFFF)]" /> {config.tagline}</p>
-                    <p className={`font-bold opacity-90 ${widePreview ? 'text-sm mt-1' : 'text-xs'}`}>{config.storeName}</p>
+                    <p className={`font-black ${widePreview ? 'text-xl' : 'text-sm'}`}><Flame className="w-4 h-4 inline text-[var(--on-acc,#FFFFFF)]" /> {styledTagline}</p>
+                    <p className={`font-bold opacity-90 ${widePreview ? 'text-sm mt-1' : 'text-xs'}`}>{styledStoreName}</p>
                   </div>
                   <SmartStoreImage
                     slot={heroSlot}
@@ -2330,9 +2348,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               ) : nonEoHeroStyle === 'giant' ? (
                 <div className="reveal store-hero px-4 pt-5 pb-3" style={{ backgroundColor: meta.bgPage }}>
                   <h2 className="font-black leading-none tracking-tight" style={{ fontSize: widePreview ? '3rem' : '2.4rem' }}>
-                    {config.storeName}
+                    {styledStoreName}
                   </h2>
-                  <p className={`font-black mt-2 uppercase tracking-widest opacity-70 ${widePreview ? 'text-sm' : 'text-xs'}`}>{config.tagline}</p>
+                  <p className={`font-black mt-2 uppercase tracking-widest opacity-70 ${widePreview ? 'text-sm' : 'text-xs'}`}>{styledTagline}</p>
                   <SmartStoreImage
                     slot={heroSlot}
                     src={config.images?.hero || meta.previewImage}
@@ -2349,8 +2367,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               ) : nonEoHeroStyle === 'playful' ? (
                 <div className="px-4 pt-4 pb-3" style={{ backgroundColor: meta.bgPage }}>
                   <div className="reveal store-hero rounded-3xl p-4 text-center text-[var(--on-acc,#FFFFFF)]" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
-                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`} style={{ color: 'var(--on-acc, #FFFFFF)' }}>{config.storeName}</h2>
-                    <p className={`font-bold mt-1 ${widePreview ? 'text-lg' : 'text-xs'}`} style={{ color: 'var(--on-acc, #FFFFFF)', opacity: 0.9 }}>{config.tagline}</p>
+                    <h2 className={`font-black leading-tight ${widePreview ? 'text-5xl' : 'text-2xl'}`} style={{ color: 'var(--on-acc, #FFFFFF)' }}>{styledStoreName}</h2>
+                    <p className={`font-bold mt-1 ${widePreview ? 'text-lg' : 'text-xs'}`} style={{ color: 'var(--on-acc, #FFFFFF)', opacity: 0.9 }}>{styledTagline}</p>
                   </div>
                   <SmartStoreImage
                     slot={heroSlot}
@@ -2372,8 +2390,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <SmartHeroBanner
                     src={config.images?.hero || meta.previewImage}
                     alt={config.storeName}
-                    title={config.storeName}
-                    subtitle={config.tagline}
+                    title={styledStoreName}
+                    subtitle={styledTagline}
                     badge={smartHeroBadge}
                     ctaLabel={t('studio.128')}
                     onCta={scrollToProducts}
@@ -2397,8 +2415,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
                   <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{config.tagline}</p>
-                    <h2 className="font-black leading-tight mt-1 text-2xl">{config.storeName}</h2>
+                    <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{styledTagline}</p>
+                    <h2 className="font-black leading-tight mt-1 text-2xl">{styledStoreName}</h2>
                     <button
                       type="button"
                       onClick={scrollToProducts}
@@ -2413,8 +2431,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <SmartHeroBanner
                     src={config.images?.hero || meta.previewImage}
                     alt={config.storeName}
-                    title={config.storeName}
-                    subtitle={config.tagline}
+                    title={styledStoreName}
+                    subtitle={styledTagline}
                     badge={smartHeroBadge}
                     ctaLabel={t('studio.128')}
                     onCta={scrollToProducts}
@@ -2438,8 +2456,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                   <div className="absolute bottom-0 right-0 left-0 p-4 text-white">
-                    <h2 className="font-black leading-tight text-xl">{config.storeName}</h2>
-                    <p className="font-bold opacity-90 leading-relaxed text-xs">{config.tagline}</p>
+                    <h2 className="font-black leading-tight text-xl">{styledStoreName}</h2>
+                    <p className="font-bold opacity-90 leading-relaxed text-xs">{styledTagline}</p>
                     <button
                       type="button"
                       onClick={scrollToProducts}
@@ -2464,8 +2482,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <SmartHeroBanner
                   src={config.images?.hero || meta.previewImage}
                   alt={config.storeName}
-                  title={config.storeName}
-                  subtitle={config.tagline}
+                  title={styledStoreName}
+                  subtitle={styledTagline}
                   badge={smartHeroBadge}
                   ctaLabel={t('studio.128')}
                   onCta={scrollToProducts}
@@ -2490,8 +2508,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               />
               <div className="absolute inset-0 bg-black/55" />
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
-                <h2 className="font-black leading-tight text-xl">{config.storeName}</h2>
-                <p className="font-bold opacity-90 mt-0.5 text-xs">{config.tagline}</p>
+                <h2 className="font-black leading-tight text-xl">{styledStoreName}</h2>
+                <p className="font-bold opacity-90 mt-0.5 text-xs">{styledTagline}</p>
               </div>
             </div>
             )
@@ -2506,8 +2524,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <SmartHeroBanner
                   src={config.images?.hero || meta.previewImage}
                   alt={config.storeName}
-                  title={config.storeName}
-                  subtitle={config.tagline}
+                  title={styledStoreName}
+                  subtitle={styledTagline}
                   badge={smartHeroBadge}
                   ctaLabel={t('studio.128')}
                   onCta={scrollToProducts}
@@ -2532,8 +2550,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
               <div className="absolute bottom-0 right-0 left-0 p-5 text-white">
-                <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{config.tagline}</p>
-                <h2 className="font-black leading-tight mt-1 text-3xl">{config.storeName}</h2>
+                <p className="font-black uppercase tracking-widest opacity-80 text-[10px]">{styledTagline}</p>
+                <h2 className="font-black leading-tight mt-1 text-3xl">{styledStoreName}</h2>
                 <button
                   type="button"
                   onClick={scrollToProducts}
@@ -2555,8 +2573,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <SmartHeroBanner
                   src={previewHeroImg}
                   alt={config.storeName}
-                  title={config.storeName}
-                  subtitle={config.tagline}
+                  title={styledStoreName}
+                  subtitle={styledTagline}
                   badge={smartHeroBadge}
                   ctaLabel={t('studio.128')}
                   onCta={scrollToProducts}
@@ -2578,8 +2596,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               ) : null}
               <div className="absolute inset-0 bg-black/55" />
               <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-4">
-                <h2 className={`font-black leading-tight ${widePreview ? 'text-4xl lg:text-5xl' : 'text-xl'}`}>{config.storeName}</h2>
-                <p className={`font-bold opacity-90 mt-0.5 ${widePreview ? 'text-lg mt-2 max-w-xl' : 'text-xs'}`}>{config.tagline}</p>
+                <h2 className={`font-black leading-tight ${widePreview ? 'text-4xl lg:text-5xl' : 'text-xl'}`}>{styledStoreName}</h2>
+                <p className={`font-bold opacity-90 mt-0.5 ${widePreview ? 'text-lg mt-2 max-w-xl' : 'text-xs'}`}>{styledTagline}</p>
                 {widePreview && (
                   <button
                     type="button"
@@ -5501,6 +5519,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 }}
               />
             </div>
+            {/* Inline word/phrase styler (Module 4): rules live in
+                config.textHighlights and travel with the order;
+                applying one re-renders the preview in the same tick. */}
+            <RichTextHighlightEditor
+              storeName={storeConfig.storeName}
+              tagline={storeConfig.tagline}
+              rules={storeConfig.textHighlights}
+              onChange={(next) => setStoreConfig((p) => ({ ...p, textHighlights: next }))}
+            />
           </Panel>
 
           <Panel

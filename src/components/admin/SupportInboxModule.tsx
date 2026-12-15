@@ -69,10 +69,10 @@ const fullWhen = (iso: string): string => {
 const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
   const [broken, setBroken] = useState(false);
   if (url && !broken) {
-    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), border: '1.5px solid #141517', boxShadow: '3px 3px 0 #141517' }} />;
+    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
   }
   return (
-    <span className="shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), borderRadius: Math.round(size * 0.32), border: '1.5px solid #141517', boxShadow: '3px 3px 0 #141517' }}>
+    <span className="shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), borderRadius: Math.round(size * 0.32) }}>
       {(name.trim()[0] ?? '؟').toUpperCase()}
     </span>
   );

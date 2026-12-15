@@ -1,5 +1,5 @@
 // Design DNA Worlds (2026-12-14) — 8 named design worlds over the
-// existing 143-template catalog. This is a MAPPING + TOKENS layer, not a
+// catalog (143 templates then; 144 since Inferno, 2026-12-15). This is a MAPPING + TOKENS layer, not a
 // rewrite: every template keeps its own palette, products, layout preset
 // (42 presets + 12 paradigms in studioData.ts) and signature component;
 // its world names the design language those choices already speak and
@@ -17,7 +17,8 @@
 //      the same world, and a future template classifies itself.
 // Counts over the 143 catalog (verified 2026-12-14): spatial-glass 23,
 // editorial-serif 21, soft-organic 21, artisan-market 18, dark-cinema 17,
-// neo-brutalist-pop 16, swiss-grid 15, zen-minimal 12.
+// neo-brutalist-pop 16, swiss-grid 15, zen-minimal 12. Inferno
+// (2026-12-15) joins dark-cinema: 18 of 144.
 //
 // Exposure: StudioTemplateMeta.designWorld (stamped on the exported
 // STUDIO_TEMPLATES), CustomStoreConfig.designWorld (stamped by
@@ -284,6 +285,7 @@ export interface DesignWorldTraits {
 export const DESIGN_WORLD_PINS: Readonly<Record<string, DesignWorldId>> = {
   // Top-8 showcase flagships.
   'naseem-perfume': 'editorial-serif',
+  inferno: 'dark-cinema', // flagship artisan pizza, pitch-black studio
   'maskan-furniture': 'artisan-market',
   'codebase-dev': 'swiss-grid',
   kicks: 'neo-brutalist-pop',
@@ -323,7 +325,7 @@ export const DESIGN_WORLD_PINS: Readonly<Record<string, DesignWorldId>> = {
   kaset: 'neo-brutalist-pop', // vintage graphic pop
   kode: 'neo-brutalist-pop', // lime brutalist drop
   teko: 'neo-brutalist-pop', // funnel pop
-  'darb-bikes': 'dark-cinema', // strictly #143, dark trail stage
+  'darb-bikes': 'dark-cinema', // strictly #144, dark trail stage
 };
 
 /**

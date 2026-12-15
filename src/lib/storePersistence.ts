@@ -29,6 +29,7 @@ import type {
 } from '../types';
 import { effectiveSectionOrder } from '../types';
 import { formatDateArLatin } from '../utils/format-numbers';
+import { isEmptyOverwrite } from './dataLossGuards';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -559,6 +560,8 @@ export async function deleteWebsiteOrder(
   order: Pick<ClientOrderRequest, 'id' | 'uuid'>,
 ): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
+  // Zero-data-loss: never issue a delete without a concrete identity.
+  if (!order.uuid && !order.id?.trim()) return false;
   try {
     const query = supabase.from('website_orders').delete();
     const { error } = order.uuid
@@ -572,8 +575,23 @@ export async function deleteWebsiteOrder(
   }
 }
 
-/** Local-only order save (kept for the admin panel's local path). */
-export function saveWebsiteOrdersLocal(orders: ClientOrderRequest[]): void {
+/**
+ * Local-only order save (kept for the admin panel's local path).
+ * Zero-data-loss: an empty list never overwrites a non-empty local
+ * list — that shape is how a failed load / stale state would erase
+ * every local order. The one deliberate exact-replace caller (backup
+ * restore, pre-restore snapshot already taken) passes allowEmpty.
+ */
+export function saveWebsiteOrdersLocal(
+  orders: ClientOrderRequest[],
+  opts?: { allowEmpty?: boolean },
+): void {
+  if (!opts?.allowEmpty && isEmptyOverwrite(readLocalOrders().length, orders.length)) {
+    console.warn(
+      'saveWebsiteOrdersLocal: refused to overwrite non-empty local orders with an empty list',
+    );
+    return;
+  }
   writeLocalOrders(orders);
 }
 
@@ -803,6 +821,10 @@ export function mergeStoreConfigs(
     // Storefront language: same guard — a pre-toggle editor must not
     // wipe the other editor's ar/en pick.
     storeLanguage: incoming.storeLanguage ?? base.storeLanguage,
+    // Inline word styling (Module 4): same guard — a pre-module editor
+    // must not wipe the other editor's rules; an explicit empty array
+    // (merchant removed every rule) is a real choice and wins.
+    textHighlights: incoming.textHighlights ?? base.textHighlights,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()
@@ -842,6 +864,20 @@ export async function saveTenantStore(
     const toSave = live
       ? {
           ...stamped,
+          // Zero-data-loss: a writer carrying blank identity fields
+          // (partial/stale record) must not erase the live store's
+          // brand/owner/contact/domain. Non-blank incoming values win
+          // as before; products already merge by id + tombstones in
+          // mergeStoreConfigs, so an empty incoming product list
+          // keeps the live products unless explicitly tombstoned.
+          brandName: stamped.brandName?.trim() ? stamped.brandName : live.brandName,
+          ownerName: stamped.ownerName?.trim() ? stamped.ownerName : live.ownerName,
+          ownerPhone: stamped.ownerPhone?.trim() ? stamped.ownerPhone : live.ownerPhone,
+          ownerEmail: stamped.ownerEmail?.trim() ? stamped.ownerEmail : live.ownerEmail,
+          customDomain: stamped.customDomain?.trim()
+            ? stamped.customDomain
+            : live.customDomain,
+          createdAt: stamped.createdAt || live.createdAt,
           salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
           ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
           storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig),
@@ -869,6 +905,8 @@ export async function saveTenantStore(
 /** Delete a tenant store. Returns false when unconfigured or on error. */
 export async function deleteTenantStore(subdomain: string): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
+  // Zero-data-loss: never issue a delete without a concrete slug.
+  if (!subdomain?.trim()) return false;
   try {
     const { error } = await supabase
       .from('tenant_stores')
@@ -1046,10 +1084,24 @@ export async function updateTenantOrderStatus(
   }
 }
 
-/** Save a tenant order list locally (kept for the portal's local path). */
+/**
+ * Save a tenant order list locally (kept for the portal's local path).
+ * Zero-data-loss: same empty-over-non-empty refusal as
+ * saveWebsiteOrdersLocal.
+ */
 export function saveTenantOrdersLocal(
   subdomain: string,
   orders: TenantCustomerOrder[],
+  opts?: { allowEmpty?: boolean },
 ): void {
+  if (
+    !opts?.allowEmpty &&
+    isEmptyOverwrite(readLocalTenantOrders(subdomain).length, orders.length)
+  ) {
+    console.warn(
+      'saveTenantOrdersLocal: refused to overwrite non-empty local tenant orders with an empty list',
+    );
+    return;
+  }
   writeLocalTenantOrders(subdomain, orders);
 }

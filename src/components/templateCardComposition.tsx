@@ -119,6 +119,8 @@ import {
   type MotionEffectId,
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
+import { InfernoPizza } from './storefront/InfernoPizza';
+import type { CartItem } from '../types';
 
 // ---------------------------------------------------------------------------
 // Colour helpers — moved to src/utils/theme-contrast.ts (Module 3,
@@ -250,7 +252,7 @@ const HERO_CTA_BY_ID: Record<string, string> = {
   sarh: 'تسوق الماكينات', rashfa: 'تسوق القهوة والماتشا', 'roast-coffee': 'تسوق القهوة',
   'beanie-coffee': 'تسوق القهوة', 'wingtea-tea': 'تسوق الشاي', 'sushi-asian': 'اطلب السوشي',
   'shawarma-spot': 'اطلب الشاورما', 'oriental-sweets': 'تسوق الحلويات', 'juice-smoothie': 'اطلب العصائر',
-  'burger-house': 'اطلب البرجر', 'protein-mart': 'تسوق المكملات', voltlab: 'تسوق المكملات',
+  'burger-house': 'اطلب البرجر', inferno: 'اطلب البيتزا', 'protein-mart': 'تسوق المكملات', voltlab: 'تسوق المكملات',
   'flower-delivery': 'تسوق الباقات', 'nabta-plants': 'تسوق النباتات', 'plantly-plants': 'تسوق النباتات',
   kicks: 'تسوق السنيكرز', 'sneaker-soul': 'تسوق السنيكرز', 'stylish-shoes': 'تسوق الأحذية',
   'naseem-perfume': 'اكتشف العطور', athar: 'تسوق العطور', 'coldrose-perfume': 'تسوق العطور',
@@ -4402,13 +4404,69 @@ export const TemplateLiveStorefront: React.FC<{
   /** M6 admin draft preview: unpublished override to merge instead of
    *  the published registry entry. Public callers omit it. */
   override?: TemplateOverride;
-}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override }) => {
+  /** Inferno demo route: the route's store-language state, so the
+   *  paradigm mounts in it and its header pill stays in sync with the
+   *  preview top-bar toggle. The preview modal omits it (English
+   *  default — Inferno is English-first). */
+  storeLangHint?: StoreLanguage;
+  onStoreLangChange?: (lang: StoreLanguage) => void;
+}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override, storeLangHint, onStoreLangChange }) => {
   const { t } = useLanguage();
   const theme = templateCardTheme(template, override);
+  const demo = useDemoStore();
   const effectiveMotion =
     motionEffects ?? override?.layoutConfig?.motionEffects ??
     getTemplateOverride(template.id)?.layoutConfig?.motionEffects;
-  const body = (
+  // Inferno flagship paradigm (2026-12-15): interactive surfaces
+  // (demo route + preview modal) render the real InfernoPizza
+  // storefront wired to the demo cart; static covers keep the
+  // MiniStorefront (dark menu-6 axes + real products) exactly like
+  // every other paradigm template's card.
+  const infernoBody =
+    interactive && template.id === 'inferno' && demo ? (
+      <InfernoPizza
+        products={theme.products}
+        currency="ج.م"
+        accent={theme.accent}
+        onAccText={theme.onAccent}
+        formatPrice={(n) => `${n} ج.م`}
+        layout={fill || compact ? 'mobile' : 'desktop'}
+        cart={demo.lines.map(
+          (l): CartItem => ({
+            ...l.product,
+            quantity: l.qty,
+            selectedSize: l.size,
+            selectedColor: l.color ?? '',
+          }),
+        )}
+        onAddToCart={(prod, size, color) =>
+          demo.addItem(prod, { size: size || 'Regular', color: color || null })
+        }
+        onUpdateQty={(index, delta) => {
+          const line = demo.lines[index];
+          if (line) demo.updateQty(line.key, delta);
+        }}
+        onRemoveFromCart={(index) => {
+          const line = demo.lines[index];
+          if (line) demo.removeItem(line.key);
+        }}
+        bundleResult={{ lines: [], discount: 0, applied: false }}
+        cartSubtotal={demo.subtotal}
+        shippingFee={demo.subtotal === 0 || demo.subtotal >= 1000 ? 0 : 50}
+        grandTotal={demo.subtotal + (demo.subtotal === 0 || demo.subtotal >= 1000 ? 0 : 50)}
+        freeShipThreshold={1000}
+        onCodSubmit={async () => {
+          // Demo simulation only — never a real order (DemoStoreContext).
+          demo.clearCart();
+          demo.showToast('محاكاة طلب تجريبي ناجحة ✓');
+          return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` };
+        }}
+        storeName={theme.storeName}
+        initialLang={storeLangHint ?? 'en'}
+        onLangChange={onStoreLangChange}
+      />
+    ) : null;
+  const body = infernoBody ?? (
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} />
   );
   if (!interactive) {
@@ -4460,6 +4518,7 @@ export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'athar', 'diya', 'madar', 'nawah', 'port', 'meter', 'safo', 'rashfa',
   'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh', 'nada',
   'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
+  'inferno', // flagship artisan pizza (2026-12-15)
 ]);
 
 // ---------------------------------------------------------------------------
@@ -4469,7 +4528,8 @@ export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 // Fix 5 (2026-12-12): FEATURE_FLAGS.ENABLE_PRO_TIER=false hides Pro
 // everywhere (precedence becomes جديد > مجاني); data below unchanged.
 //
-// - جديد: NEW_TEMPLATE_IDS above (22).
+// - جديد: NEW_TEMPLATE_IDS above (22 + Inferno 2026-12-15 = 23;
+//   catalog 144 = جديد 23 + مجاني 121 while the Pro tier is off).
 // - Pro: the featured Batch 13–16 set — i.e. the TEMPLATE_FEATURES keys
 //   in templateFeatures.ts minus the 22 جديد ids. Verified FROM CODE by
 //   the Phase 3 probe (research/gallery-density-2026-12-11/worker-density/

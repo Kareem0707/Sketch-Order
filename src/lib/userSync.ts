@@ -49,6 +49,7 @@ import {
   wipeUserScopedStorage,
   type UnsyncedLocalOrder,
 } from './userScope';
+import { isEmptyOverwrite } from './dataLossGuards';
 
 export type { UnsyncedLocalOrder } from './userScope';
 
@@ -618,7 +619,15 @@ function localDrafts(): Record<string, Record<string, unknown>> {
 function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
   const email = (res.email ?? '').trim().toLowerCase();
   // Favorites: union already applied server-side; write + notify.
-  if (Array.isArray(res.favorites)) {
+  // Zero-data-loss: an empty cloud list never wipes non-empty local
+  // favorites. A deliberate un-heart-all writes the empty list
+  // locally first (favorites.ts) and sends favoritesAllowEmpty, so
+  // by the time its response lands local is already empty and this
+  // guard does not block it; account switch wipes local first too.
+  if (
+    Array.isArray(res.favorites) &&
+    !isEmptyOverwrite(localFavorites().length, res.favorites.length)
+  ) {
     writeJson(FAVORITES_KEY, res.favorites);
     dispatch('sketch-favorites-changed');
   }

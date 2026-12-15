@@ -1,0 +1,358 @@
+/* ============================================================
+   Admin OS theme — scoped to [data-admin-theme] ONLY.
+   Imported by AdminShell; never touches html.dark, so the
+   platform/storefront dark mode is unaffected in either
+   direction (admin light stays light under platform dark and
+   vice versa).
+
+   The admin modules use a fixed light palette as Tailwind
+   arbitrary-value utilities (#FAF9F6 ground, white cards,
+   #141517 ink, #5A5E68 muted, #E6E3DC lines, #F97316 accent,
+   pastel status pills). Dark mode remaps those exact utilities
+   under [data-admin-theme="dark"]. This file is unlayered
+   author CSS, so it wins over Tailwind's layered utilities
+   without !important.
+
+   Dark palette (spec): canvas #0B0D10 dot-grid, cards /
+   sidebar / top bar / modals #13161C, borders
+   rgba(255,255,255,.14), text #F4F5F7, muted #9CA3AF,
+   accent #F97316.
+
+   The template-editor live storefront preview + marketplace
+   card render inside the admin root and must keep their true
+   template colours: they are wrapped in [data-admin-preview]
+   and reverted at the bottom of this file.
+   ============================================================ */
+
+/* ---------- Root canvas (both themes) ---------- */
+
+[data-admin-theme] {
+  background-color: #faf9f6;
+  background-image: radial-gradient(circle, rgba(20, 21, 23, 0.35) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: #141517;
+  color-scheme: light;
+}
+
+[data-admin-theme="dark"] {
+  background-color: #0b0d10;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: #f4f5f7;
+  color-scheme: dark;
+}
+
+/* Platform dark (html.dark) forces pale heading/paragraph colours
+   site-wide; inside a LIGHT admin they would wash out on white
+   cards. Restore inheritance for headings/paragraphs that do not
+   carry their own text-colour utility. (Dark admin needs no such
+   guard: classed text is remapped below, unclassed text inherits
+   #F4F5F7 from the root.) */
+html.dark [data-admin-theme="light"] :is(h1, h2, h3, h4, h5, h6, p):not(
+    [class*="text-["],
+    [class*="text-white"],
+    [class*="text-rose-"],
+    [class*="text-amber-"],
+    [class*="text-emerald-"],
+    [class*="text-orange-"]
+  ) {
+  color: inherit;
+}
+
+/* ---------- Surfaces ---------- */
+
+[data-admin-theme="dark"] .bg-white {
+  background-color: #13161c;
+}
+[data-admin-theme="dark"] .bg-\[\#FAF9F6\] {
+  background-color: #191d25;
+}
+[data-admin-theme="dark"] .bg-\[\#FAF9F6\]\/85 {
+  background-color: rgba(11, 13, 16, 0.88);
+}
+[data-admin-theme="dark"] .bg-\[\#FAF9F6\]\/60 {
+  background-color: rgba(19, 22, 28, 0.6);
+}
+[data-admin-theme="dark"] .bg-\[\#E6E3DC\] {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+/* Ink blocks (active nav, brand tile, avatar fallback, tabs):
+   raised graphite instead of near-black-on-near-black. */
+[data-admin-theme="dark"] .bg-\[\#141517\] {
+  background-color: #262b36;
+}
+/* Modal / drawer scrims stay dark scrims. */
+[data-admin-theme="dark"] .bg-\[\#141517\]\/45,
+[data-admin-theme="dark"] .bg-\[\#141517\]\/60,
+[data-admin-theme="dark"] .bg-\[\#141517\]\/85,
+[data-admin-theme="dark"] .bg-black\/40 {
+  background-color: rgba(0, 0, 0, 0.66);
+}
+[data-admin-theme="dark"] .hover\:bg-\[\#FAF9F6\]:hover {
+  background-color: #1c2029;
+}
+[data-admin-theme="dark"] .hover\:bg-\[\#F97316\]:hover {
+  background-color: #f97316;
+}
+
+/* ---------- Text ---------- */
+
+[data-admin-theme="dark"] .text-\[\#141517\] {
+  color: #f4f5f7;
+}
+[data-admin-theme="dark"] .text-\[\#5A5E68\] {
+  color: #9ca3af;
+}
+[data-admin-theme="dark"] .text-\[\#5A5E68\]\/70 {
+  color: rgba(156, 163, 175, 0.78);
+}
+[data-admin-theme="dark"] .placeholder\:text-\[\#5A5E68\]\/70::placeholder {
+  color: rgba(156, 163, 175, 0.78);
+}
+[data-admin-theme="dark"] .text-\[\#FAF9F6\] {
+  color: #f4f5f7;
+}
+[data-admin-theme="dark"] .text-\[\#E6E3DC\] {
+  color: #9ca3af;
+}
+/* Accent text brightens one step for contrast on dark. */
+[data-admin-theme="dark"] .text-\[\#C2410C\] {
+  color: #fb923c;
+}
+[data-admin-theme="dark"] .hover\:text-\[\#141517\]:hover {
+  color: #ffffff;
+}
+
+/* ---------- Borders, dividers, hard shadows ---------- */
+
+[data-admin-theme="dark"] .border-\[\#E6E3DC\] {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+[data-admin-theme="dark"] .border-\[\#E6E3DC\]\/70 {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+[data-admin-theme="dark"] .divide-\[\#E6E3DC\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+[data-admin-theme="dark"] .divide-\[\#E6E3DC\]\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+/* The 1.5px ink border becomes a strong light edge. */
+[data-admin-theme="dark"] .border-\[\#141517\] {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+[data-admin-theme="dark"] .border-white {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+[data-admin-theme="dark"] .hover\:border-\[\#141517\]:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+[data-admin-theme="dark"] .hover\:border-\[\#E6E3DC\]:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+[data-admin-theme="dark"] .shadow-\[2px_2px_0_\#141517\] {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+}
+[data-admin-theme="dark"] .shadow-\[3px_3px_0_\#141517\] {
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.65);
+}
+[data-admin-theme="dark"] .shadow-\[4px_4px_0_\#141517\] {
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
+}
+[data-admin-theme="dark"] .shadow-\[-3px_0_0_\#141517\] {
+  box-shadow: -3px 0 0 rgba(0, 0, 0, 0.65);
+}
+[data-admin-theme="dark"] .shadow-\[2px_2px_0_rgba\(20\2c 21\2c 23\2c 0\.25\)\] {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+[data-admin-theme="dark"] .shadow-\[2px_2px_0_rgba\(20\2c 21\2c 23\2c 0\.3\)\] {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+[data-admin-theme="dark"] .shadow-\[4px_0_0_rgba\(20\2c 21\2c 23\2c 0\.15\)\] {
+  box-shadow: 4px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Status pastels (pills + banners) ---------- */
+
+[data-admin-theme="dark"] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+[data-admin-theme="dark"] .bg-emerald-100,
+[data-admin-theme="dark"] .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+[data-admin-theme="dark"] .text-emerald-600,
+[data-admin-theme="dark"] .text-emerald-700,
+[data-admin-theme="dark"] .text-emerald-700\/70 {
+  color: #34d399;
+}
+[data-admin-theme="dark"] .text-emerald-800,
+[data-admin-theme="dark"] .text-emerald-900 {
+  color: #6ee7b7;
+}
+[data-admin-theme="dark"] .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+[data-admin-theme="dark"] .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+[data-admin-theme="dark"] .bg-amber-100,
+[data-admin-theme="dark"] .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+[data-admin-theme="dark"] .bg-amber-200 {
+  background-color: rgba(245, 158, 11, 0.32);
+}
+[data-admin-theme="dark"] .text-amber-600,
+[data-admin-theme="dark"] .text-amber-700 {
+  color: #fbbf24;
+}
+[data-admin-theme="dark"] .text-amber-800,
+[data-admin-theme="dark"] .text-amber-900 {
+  color: #fcd34d;
+}
+[data-admin-theme="dark"] .border-amber-200,
+[data-admin-theme="dark"] .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+[data-admin-theme="dark"] .border-amber-400,
+[data-admin-theme="dark"] .hover\:border-amber-400:hover {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+[data-admin-theme="dark"] .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+[data-admin-theme="dark"] .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.2);
+}
+[data-admin-theme="dark"] .text-rose-600,
+[data-admin-theme="dark"] .text-rose-700 {
+  color: #fb7185;
+}
+[data-admin-theme="dark"] .text-rose-800,
+[data-admin-theme="dark"] .text-rose-900,
+[data-admin-theme="dark"] .hover\:text-rose-700:hover {
+  color: #fda4af;
+}
+[data-admin-theme="dark"] .border-rose-200,
+[data-admin-theme="dark"] .border-rose-300,
+[data-admin-theme="dark"] .hover\:border-rose-200:hover {
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+[data-admin-theme="dark"] .bg-orange-50 {
+  background-color: rgba(249, 115, 22, 0.16);
+}
+[data-admin-theme="dark"] .bg-orange-50\/70 {
+  background-color: rgba(249, 115, 22, 0.12);
+}
+[data-admin-theme="dark"] .bg-orange-100 {
+  background-color: rgba(249, 115, 22, 0.24);
+}
+[data-admin-theme="dark"] .border-orange-200 {
+  border-color: rgba(249, 115, 22, 0.45);
+}
+
+/* ---------- Form controls, tables, scrollbars ---------- */
+
+[data-admin-theme="dark"] :is(input, select, textarea) {
+  color-scheme: dark;
+}
+[data-admin-theme="dark"] select option {
+  background-color: #13161c;
+  color: #f4f5f7;
+}
+[data-admin-theme="dark"] {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+/* ---------- Template preview exemption ----------
+   The live storefront preview / marketplace card inside the
+   template editor keeps its true colours in both admin themes:
+   restore the light inheritance it had before admin theming and
+   undo the generic-utility remaps above within the preview. */
+
+[data-admin-theme] [data-admin-preview] {
+  color: #141517;
+  color-scheme: light;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-white {
+  background-color: #ffffff;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-\[\#FAF9F6\] {
+  background-color: #faf9f6;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-\[\#141517\] {
+  background-color: #141517;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-\[\#141517\] {
+  color: #141517;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-\[\#5A5E68\] {
+  color: #5a5e68;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-\[\#C2410C\] {
+  color: #c2410c;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-\[\#E6E3DC\] {
+  border-color: #e6e3dc;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-\[\#141517\] {
+  border-color: #141517;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-emerald-50 {
+  background-color: #ecfdf5;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-amber-50 {
+  background-color: #fffbeb;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-rose-50 {
+  background-color: #fff1f2;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-orange-50 {
+  background-color: #fff7ed;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-emerald-700 {
+  color: #047857;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-amber-700 {
+  color: #b45309;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-rose-700 {
+  color: #be123c;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-emerald-200 {
+  border-color: #a7f3d0;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-amber-200 {
+  border-color: #fde68a;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-rose-200 {
+  border-color: #fecdd3;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-orange-200 {
+  border-color: #fed7aa;
+}
+
+/* ---------- Analytics chart SVG (presentation attributes) ----------
+   CSS fill/stroke beat SVG presentation attributes, so the chart
+   ink/grid/labels remap without touching the module. Donut segment
+   colours are inline styles and stay as designed. */
+
+[data-admin-theme="dark"] svg [stroke="#141517"] {
+  stroke: #f4f5f7;
+}
+[data-admin-theme="dark"] svg [stroke="#E6E3DC"] {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+[data-admin-theme="dark"] svg [fill="#141517"] {
+  fill: #f4f5f7;
+}
+[data-admin-theme="dark"] svg [fill="#5A5E68"] {
+  fill: #9ca3af;
+}
+[data-admin-theme="dark"] svg [fill="#fff"] {
+  fill: #13161c;
+}

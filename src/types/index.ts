@@ -142,6 +142,7 @@ export type TemplateId =
   | 'fariq'                // Fariq — Smartwatch VS Duel Store (original, فَارق)
   | 'riwaq'                // Riwaq — Kinetic Architectural Ribbons Homeware (original, رِواق)
   | 'sarh'                 // Sarh — Luxury Espresso Machine Monolith Configurator (original, صَرْح)
+  | 'inferno'              // Inferno — Artisan Pizza Dark Studio (original, English-first)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 
@@ -506,6 +507,38 @@ export interface LayoutAxes {
   footer: FooterAxis;
 }
 
+/**
+ * Inline word/phrase styling rule (Module 4 — Studio «تلوين وتخصيص خط
+ * كلمات محددة»). One rule styles every exact occurrence of `phrase`
+ * inside the headline text its `targetField` maps to. The mapping is
+ * honest about what text actually exists in a store config — there is
+ * no separate hero-title/subtitle/story copy field; the merchant's
+ * real headline texts are `storeName` and `tagline`:
+ *  - 'heroTitle'    -> the storeName headline slots (SmartHeroBanner
+ *                      title + the generic hero <h1>/<h2> name lines);
+ *  - 'tagline'      -> the tagline slots (hero subtitle lines, and the
+ *                      branches where the tagline IS the hero title);
+ *  - 'heroSubtitle' -> alias of 'tagline' (same underlying string —
+ *                      the tagline is what renders as hero subtitle);
+ *  - 'storyTitle'   -> no generic-storefront story headline exists yet;
+ *                      the renderer supports it, the Studio editor does
+ *                      not offer it until such a section ships.
+ * Rendered by StyledRichHeadline (storefront/StyledRichHeadline.tsx):
+ * exact-phrase matching, longest phrase first, no overlapping wraps.
+ */
+export interface TextHighlightRule {
+  id: string;
+  targetField: 'heroTitle' | 'heroSubtitle' | 'storyTitle' | 'tagline';
+  /** Exact phrase to style (matched verbatim, case-sensitive). */
+  phrase: string;
+  /** CSS hex colour, e.g. '#E63926'. */
+  colorHex: string;
+  /** CSS font-family override; absent = inherit the store font. */
+  fontFamily?: string;
+  italic?: boolean;
+  weight?: 'normal' | 'bold' | 'black';
+}
+
 export interface CustomStoreConfig {
   storeName: string;
   tagline: string;
@@ -546,6 +579,13 @@ export interface CustomStoreConfig {
    *  -> live store inside store_config like layoutPreset. Merchant
    *  content (names, products, categories) is never translated. */
   storeLanguage?: 'ar' | 'en';
+  // Inline word/phrase styling rules (Module 4, TextHighlightRule
+  // above). Travels Studio -> order -> approval -> live store inside
+  // store_config like colorMode/storeLanguage. Absent/empty (old
+  // drafts/orders/stores) -> headlines render plain, unchanged.
+  // Applied by StyledRichHeadline at the generic hero headline slots
+  // in the Studio preview and TenantLiveStore alike.
+  textHighlights?: TextHighlightRule[];
   // Limited-offer countdown target (ISO date). Set by the template default
   // (5 days ahead) when the template's eo.countdown is on; the merchant
   // can change it in the Studio. Absent -> no countdown shown.

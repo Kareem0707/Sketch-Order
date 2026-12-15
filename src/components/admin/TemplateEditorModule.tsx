@@ -565,7 +565,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
   }, [draft, meta.id, overrides]);
 
   const nameValid = draft ? isValidEnglishDisplayName(draft.displayNameEn) : false;
-  const orderValid = draft ? draft.displayOrder >= 1 && draft.displayOrder <= 143 : false;
+  const orderValid = draft ? draft.displayOrder >= 1 && draft.displayOrder <= 144 : false;
   const previewOverride = useMemo(
     () => (draft ? draftPreviewOverride(meta, draft) : undefined),
     [meta, draft],
@@ -658,8 +658,8 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
   const saveOrder = async (slug: string) => {
     const raw = orderEdits[slug];
     const value = raw === undefined ? NaN : Number(raw);
-    if (!Number.isInteger(value) || value < 1 || value > 143) {
-      onToast('ترتيب العرض لازم يكون رقم صحيح من 1 لـ 143.', false);
+    if (!Number.isInteger(value) || value < 1 || value > 144) {
+      onToast('ترتيب العرض لازم يكون رقم صحيح من 1 لـ 144.', false);
       return;
     }
     const tmpl = STUDIO_TEMPLATES.find((t) => t.id === slug);
@@ -706,7 +706,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
         <Pill tone="accent">محرر القوالب العام</Pill>
         <p className="text-xs font-bold text-[#5A5E68] leading-relaxed flex-1 min-w-52">
           {sourceNote ?? 'بيحمّل التعديلات المنشورة…'} المخفي بيختفي من الموقع، والمميز بيطلع في
-          الشريط الرئيسي، وترتيب العرض بيتحترم في «الكل» (Darb افتراضياً #143 آخر واحد).
+          الشريط الرئيسي، وترتيب العرض بيتحترم في «الكل» (Darb افتراضياً #144 آخر واحد).
         </p>
         <Pill>{fmtNum(STUDIO_TEMPLATES.length)} قالب</Pill>
         <Pill tone={overrides.size > 0 ? 'amber' : 'neutral'}>
@@ -822,7 +822,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                     <input
                       type="number"
                       min={1}
-                      max={143}
+                      max={144}
                       value={orderEdits[tmpl.id] ?? String(order)}
                       onChange={(e) => setOrderEdits((prev) => ({ ...prev, [tmpl.id]: e.target.value }))}
                       className="w-20 px-2 py-1 text-xs font-black border border-[#E6E3DC] rounded-lg outline-none focus:border-[#F97316]"
@@ -880,7 +880,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
             ) : null}
             {!orderValid ? (
               <p className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-                ترتيب العرض لازم يكون من 1 لـ 143.
+                ترتيب العرض لازم يكون من 1 لـ 144.
               </p>
             ) : null}
             {duplicateImages.length > 0 ? (
@@ -909,11 +909,11 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                       className={`${inputCls} text-left ${nameValid ? '' : 'border-rose-300'}`}
                     />
                   </Field>
-                  <Field label="ترتيب العرض في «الكل» (1–143)">
+                  <Field label="ترتيب العرض في «الكل» (1–144)">
                     <input
                       type="number"
                       min={1}
-                      max={143}
+                      max={144}
                       value={draft.displayOrder}
                       onChange={(e) => patch({ displayOrder: Number(e.target.value) })}
                       className={inputCls}
@@ -1253,6 +1253,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                 <span className="text-[11px] font-bold text-[#5A5E68]">معاينة حية للمسودة قبل النشر</span>
               </div>
               {previewTab === 'mobile' ? (
+                <div data-admin-preview>
                 <ScaledCanvas width={390} height={844}>
                   <Realistic3DIPhoneFrame
                     variant="modal-hero"
@@ -1263,14 +1264,17 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                     <TemplateLiveStorefront template={meta} override={previewOverride} fill />
                   </Realistic3DIPhoneFrame>
                 </ScaledCanvas>
+                </div>
               ) : previewTab === 'desktop' ? (
                 <div className="rounded-2xl border border-[#E6E3DC] overflow-hidden bg-white">
+                  <div data-admin-preview>
                   <ScaledCanvas width={1280} height={800}>
                     <TemplateLiveStorefront template={meta} override={previewOverride} />
                   </ScaledCanvas>
+                  </div>
                 </div>
               ) : (
-                <div className="max-w-md mx-auto w-full">
+                <div className="max-w-md mx-auto w-full" data-admin-preview>
                   <TemplateMarketplaceCard
                     template={meta}
                     override={previewOverride}

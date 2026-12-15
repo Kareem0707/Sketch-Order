@@ -62,6 +62,11 @@ import {
   writeLocalNotificationSettings,
 } from '../adminOrderNotify';
 import { saveTenantStore, saveWebsiteOrdersLocal } from '../storePersistence';
+import {
+  BUILD_VERSION,
+  markBuildVersionSeen,
+  upgradeSnapshotState,
+} from '../dataLossGuards';
 
 export const BACKUP_SCHEMA_VERSION = '2.1';
 export const BACKUPS_STORAGE_KEY = 'sketch_admin_backups_v1';
@@ -120,6 +125,7 @@ export const BACKUP_TRIGGER_LABELS_AR: Record<AdminBackupTrigger, string> = {
   manual: 'يدوية',
   auto: 'تلقائية',
   pre_sync: 'قبل المزامنة',
+  auto_upgrade_guard: 'قبل الترقية (حماية تلقائية)',
 };
 
 export const BACKUP_DOMAIN_LABELS_AR: Record<keyof BackupCounts, string> = {
@@ -270,7 +276,11 @@ export function validateBackupSnapshot(raw: unknown): ValidateBackupResult {
       }),
     );
   const trigger: AdminBackupTrigger =
-    raw.trigger === 'auto' || raw.trigger === 'pre_sync' ? raw.trigger : 'manual';
+    raw.trigger === 'auto' ||
+    raw.trigger === 'pre_sync' ||
+    raw.trigger === 'auto_upgrade_guard'
+      ? raw.trigger
+      : 'manual';
   const snapshot = buildSnapshot({
     orders,
     customers,
@@ -496,7 +506,12 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
         .from('admin_backups')
         .insert({
           label: snapshot.label,
-          trigger_type: snapshot.trigger,
+          // admin_backups.trigger_type check predates
+          // 'auto_upgrade_guard' (see supabase/non-destructive-guard.sql);
+          // the row stores 'auto', the snapshot JSON keeps the precise
+          // trigger. Widening the check needs separate approval.
+          trigger_type:
+            snapshot.trigger === 'auto_upgrade_guard' ? 'auto' : snapshot.trigger,
           size_bytes: sizeBytes,
           tables_summary: snapshot.counts,
           snapshot_data: snapshot,
@@ -682,7 +697,10 @@ export async function restoreSnapshot(
   const counts = snapshotCounts(snapshot);
 
   // Orders: local exact replace + admin_orders cloud mirror upsert.
-  saveWebsiteOrdersLocal(snapshot.orders);
+  // allowEmpty: a deliberate restore (pre-restore backup already
+  // taken by the caller) is the one path allowed to replace a
+  // non-empty local list with an empty snapshot list.
+  saveWebsiteOrdersLocal(snapshot.orders, { allowEmpty: true });
   const orderRows = snapshot.orders.map((o) =>
     adminOrderToRow(
       mapLocalOrder({
@@ -864,6 +882,41 @@ export async function maybePreSyncBackup(): Promise<boolean> {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(LAST_PRESYNC_BACKUP_KEY, String(Date.now()));
     }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pre-upgrade automatic snapshot (Module 5 zero-data-loss; boot path)
+// ---------------------------------------------------------------------------
+
+/**
+ * On the first boot after BUILD_VERSION changes, take an automatic
+ * snapshot (trigger 'auto_upgrade_guard') BEFORE the new build's
+ * sync/migration code gets a chance to touch anything — but only
+ * when this device actually holds data worth protecting. First-ever
+ * boot and no-data upgrades just record the version. Non-blocking
+ * and never throws: main.tsx fire-and-forgets this. The version
+ * marker is only advanced after a successful snapshot, so a failed
+ * attempt retries on the next boot instead of being forgotten.
+ * Reuses createBackup, so the snapshot lands in admin_backups when
+ * reachable and in the local mirror otherwise.
+ */
+export async function maybePreUpgradeBackup(): Promise<boolean> {
+  try {
+    const { state, previousVersion } = upgradeSnapshotState();
+    if (state === 'current') return false;
+    if (state === 'first-boot' || state === 'upgrade-no-data') {
+      markBuildVersionSeen();
+      return false;
+    }
+    await createBackup({
+      trigger: 'auto_upgrade_guard',
+      label: `قبل الترقية (${previousVersion ?? '?'} ← ${BUILD_VERSION})`,
+    });
+    markBuildVersionSeen();
     return true;
   } catch {
     return false;

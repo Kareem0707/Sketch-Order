@@ -118,6 +118,7 @@ import { SabkChapters } from './storefront/SabkChapters';
 import { FariqDuel } from './storefront/FariqDuel';
 import { RiwaqRibbons } from './storefront/RiwaqRibbons';
 import { SarhConfigurator } from './storefront/SarhConfigurator';
+import { InfernoPizza } from './storefront/InfernoPizza';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
@@ -126,6 +127,7 @@ import {
   freezeOrderCogs, shippingFeeFor, enabledPaymentMethods, promoDiscountFor,
 } from '../lib/merchantOs';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
+import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
 
 // Easy-orders shared constants (data, not per-template copy):
 // Benefit-strip icons, paired with eo.benefits labels by index.
@@ -473,6 +475,22 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   storeConfig.tagline && storeConfig.tagline !== templateMeta?.description
   ? storeConfig.tagline
   : TEMPLATE_TAGLINES_MAP[store.templateId] ?? storeConfig.storeName;
+ // Inline word styling (Module 4): merchant rules from
+ // store_config.textHighlights applied at the generic hero headline
+ // slots below — heroTitle rules style the store-name headline,
+ // tagline/heroSubtitle rules style the tagline (same string; the
+ // tagline is what renders as hero subtitle). No rules -> plain
+ // strings, rendering unchanged. Paradigm templates keep their own
+ // headlines and skip this.
+ const styledStoreName = (
+  <StyledRichHeadline text={storeConfig.storeName} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle'])} />
+ );
+ const styledTagline = (
+  <StyledRichHeadline text={storeConfig.tagline} rules={rulesForFields(storeConfig.textHighlights, ['tagline', 'heroSubtitle'])} />
+ );
+ const styledHeroTitle = (
+  <StyledRichHeadline text={heroTitle} rules={rulesForFields(storeConfig.textHighlights, ['heroTitle', 'tagline', 'heroSubtitle'])} />
+ );
  // The merchant's uploaded logo (Studio -> order -> approval stamps it
  // into store_config.images) — shown in the header brand slot when
  // present; the store-name text is the fallback so stores without a
@@ -1184,7 +1202,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  features?.luggageChapters ||
  features?.vsDuel ||
  features?.kineticRibbons ||
- features?.monolithConfigurator
+ features?.monolithConfigurator ||
+ features?.infernoPizza
  ) {
  const paradigmAccent = liveAccent;
  const paradigmProps = {
@@ -1230,6 +1249,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (features?.vsDuel) paradigmEl = <FariqDuel {...paradigmProps} />;
  if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
  if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
+ if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={storeLang} />;
  if (!paradigmEl) paradigmEl = <RashfaDispenser {...paradigmProps} />;
  return (
  <StoreLanguageProvider lang={storeLang}>
@@ -1928,8 +1948,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartHeroBanner
  src={storeBannerImg}
  alt={storeConfig.storeName}
- title={storeConfig.storeName}
- subtitle={storeConfig.tagline}
+ title={styledStoreName}
+ subtitle={styledTagline}
  ctaLabel={st('تسوق المجموعة الآن')}
  ctaVisibility="desktop-viewport"
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
@@ -1953,8 +1973,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartHeroBanner
  src={storeConfig.products[0].imageUrl}
  alt={storeConfig.storeName}
- title={storeConfig.storeName}
- subtitle={storeConfig.tagline}
+ title={styledStoreName}
+ subtitle={styledTagline}
  ctaLabel={st('تسوق المجموعة الآن')}
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent="#FFFFFF"
@@ -2006,8 +2026,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartHeroBanner
  src={collectionHeroImg}
  alt={storeConfig.storeName}
- title={storeConfig.storeName}
- subtitle={storeConfig.tagline}
+ title={styledStoreName}
+ subtitle={styledTagline}
  ctaLabel={st('تسوق المجموعة الآن')}
  ctaVisibility="desktop-viewport"
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
@@ -2036,7 +2056,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <SmartStoreImage slot={isDesktopLayout ? 'hero-desktop' : 'hero-mobile'} src={collectionHeroImg} alt={storeConfig.storeName} className="w-full aspect-[16/7] sm:aspect-[21/9] lg:h-[480px] xl:h-[540px] object-cover rounded-2xl [animation:none]" />
  ) : null}
  <p className="font-black text-2xl sm:text-4xl lg:text-5xl leading-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
- <Bdi>{storeConfig.storeName}</Bdi>
+ {styledStoreName}
  </p>
  {eo.headerTagline ? (
  <p className="text-[10px] font-bold tracking-[0.3em] opacity-60">{eo.headerTagline}</p>
@@ -2083,7 +2103,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  <div className="absolute bottom-0 right-0 left-0 p-5 text-white space-y-2">
- <h1 className="text-2xl sm:text-3xl lg:text-5xl font-black leading-tight lg:leading-[1.15]">{heroTitle}</h1>
+ <h1 className="text-2xl sm:text-3xl lg:text-5xl font-black leading-tight lg:leading-[1.15]">{styledHeroTitle}</h1>
  <p className="text-xs lg:text-lg font-bold opacity-80">{eoHeroSlide.name} — {eoHeroSlide.price} {storeConfig.currency}</p>
  <button
  onClick={() => openProduct(eoHeroSlide)}
@@ -2115,7 +2135,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {templateMeta?.categoryBadge ?? storeConfig.niche}
  </span>
  <h1 className="text-2xl sm:text-5xl font-black font-heading leading-snug break-words">
- {heroTitle}
+ {styledHeroTitle}
  </h1>
  <p className="text-xs sm:text-sm lg:text-lg text-white/70 leading-relaxed font-bold break-words">
  {st('تصفّح')} {storeConfig.products.length} {st('منتج في')} {storeConfig.categories.length} {st('تصنيف — اطلب الآن واستلم خلال دقائق.')}

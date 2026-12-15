@@ -111,6 +111,9 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
       const q = new URLSearchParams(window.location.search).get('lang');
       if (q === 'en' || q === 'ar') return q;
     } catch {}
+    // Inferno is English-first: its demo opens in en/LTR unless the
+    // ?lang= deep link says otherwise.
+    if (template.id === 'inferno') return 'en';
     return lang === 'en' ? 'en' : 'ar';
   });
   useZeroDelayFirstRow([template.id, mode]);
@@ -240,14 +243,14 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
             contentDir={storeLang === 'ar' ? 'rtl' : 'ltr'}
             dataAttrs={{ 'data-demo-desktop': '' }}
           >
-            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} />
           </DesktopPreviewFrame>
         ) : (
           <PhonePreviewFrame
             statusBarTheme={theme.dark ? 'dark' : 'light'}
             onScreenBounds={handleBounds}
           >
-            <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} />
+            <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} />
           </PhonePreviewFrame>
         )}
 

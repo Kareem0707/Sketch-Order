@@ -418,28 +418,31 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 
 // ---------------------------------------------------------------------------
 // Flagship pins (Module 2, 2026-12-13; top-8 showcase 2026-12-14,
-// superseding the top-6 pin) — default "الكل" ordering only.
+// superseding the top-6 pin; Inferno flagship 2026-12-15) — default
+// "الكل" ordering only.
 //
 // The default gallery (home showcase strip + /templates "الكل") opens
-// with the top-8 showcase in this exact order — Naseem, Maskan,
+// with the showcase in this exact order — Naseem, Inferno, Maskan,
 // Codebase, Kicks, Nabta, Sitra, Sketch, Volt — and closes with Darb
-// strictly last (#143); everything between keeps the interleave above.
-// Maskan (maskan-furniture) is NOT in the 143 catalog: it was removed
-// by the 2026-12-10 >70% dedup (keeper 3legant-furniture), so its pin
-// is skipped by pinFlagshipTemplates and the seven present flagships
-// occupy positions 1-7 in the specified relative order. Restoring
-// Maskan (or Kareem naming a substitute for position 2) needs no code
-// change here — the id already sits at position 2. Volt is the
-// electronics template 'volt' (not Volta 'volt-sport', not VoltLab).
+// strictly last (#144 of 144); everything between keeps the
+// interleave above. Maskan (maskan-furniture) is NOT in the 144
+// catalog: it was removed by the 2026-12-10 >70% dedup (keeper
+// 3legant-furniture), so its pin is skipped by pinFlagshipTemplates
+// and the eight present flagships occupy positions 1-8 in the
+// specified relative order (Inferno at #2, directly after Naseem).
+// Restoring Maskan needs no code change here — the id already sits
+// after Inferno. Volt is the electronics template 'volt' (not Volta
+// 'volt-sport', not VoltLab).
 // Category-filtered views, search, favorites and "الأكثر استخداماً"
 // do NOT use these pins — they keep raw catalog order (see
 // TEMPLATE_CATALOG_INDEX in studioData.ts), so Darb is not forced last
 // inside its own category.
 // ---------------------------------------------------------------------------
 
-/** Top-8 showcase, in display order: Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt. */
+/** Showcase flagships, in display order: Naseem, Inferno, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt. */
 export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
   'naseem-perfume',
+  'inferno',
   'maskan-furniture',
   'codebase-dev',
   'kicks',
@@ -456,8 +459,8 @@ export const SHOWCASE_TOP_8_TEMPLATE_IDS = FLAGSHIP_TOP_TEMPLATE_IDS;
 export const FLAGSHIP_LAST_TEMPLATE_ID = 'darb-bikes';
 
 /**
- * Pin the top-8 showcase first (in FLAGSHIP_TOP_TEMPLATE_IDS order) and
- * Darb last; the middle keeps its input order untouched. Total and
+ * Pin the showcase flagships first (in FLAGSHIP_TOP_TEMPLATE_IDS
+ * order) and Darb last (#144); the middle keeps its input order untouched. Total and
  * permutation-preserving: ids missing from the input are skipped, every
  * input item appears exactly once.
  */
@@ -474,7 +477,7 @@ export function pinFlagshipTemplates<T extends { id: string }>(items: readonly T
 }
 
 /**
- * Default "الكل" gallery order: top-8 showcase pinned, the remaining
+ * Default "الكل" gallery order: showcase flagships pinned, the remaining
  * templates interleaved for grid diversity (unchanged algorithm), Darb
  * strictly last.
  */

@@ -3,6 +3,37 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { LanguageProvider } from './i18n'
+import {
+  markBuildVersionSeen,
+  migrateLegacyLocalStorage,
+  upgradeSnapshotState,
+} from './lib/dataLossGuards'
+
+// Module 5 zero-data-loss boot guards (never block or break boot):
+// 1. Union any legacy localStorage keys into the canonical keys
+//    (non-destructive; legacy keys are kept). Synchronous and tiny,
+//    so canonical data is complete before the app first reads it.
+try {
+  migrateLegacyLocalStorage()
+} catch {
+  // Migrator is internally guarded; boot must proceed regardless.
+}
+// 2. First boot after a BUILD_VERSION change with real data on this
+//    device: take an automatic pre-upgrade backup snapshot
+//    (trigger_type 'auto_upgrade_guard'). Fire-and-forget dynamic
+//    import so admin backup code stays out of the boot path.
+try {
+  const { state } = upgradeSnapshotState()
+  if (state === 'upgrade-with-data') {
+    void import('./lib/admin/backups')
+      .then((m) => m.maybePreUpgradeBackup())
+      .catch(() => undefined)
+  } else if (state === 'first-boot' || state === 'upgrade-no-data') {
+    markBuildVersionSeen()
+  }
+} catch {
+  // Snapshot guard must never break boot.
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -60,7 +60,8 @@ export type FeaturedTemplateId =
   | 'sabk'
   | 'fariq'
   | 'riwaq'
-  | 'sarh';
+  | 'sarh'
+  | 'inferno';
 
 // ---------------------------------------------------------------------------
 // (a) Size calculator
@@ -3469,7 +3470,25 @@ export interface TemplateFeatures {
    *  home: 4-angle studio stage, finish/trim/edition switches, Barista
    *  kit bundle + prepaid −5% checkout drawer). */
   monolithConfigurator?: SarhConfig;
+  /** Inferno artisan-pizza dark studio (replaces the whole home:
+   *  floating-pizza hero with dual-slide headlines, heritage collage,
+   *  ALL/SIGNATURE/CLASSIC menu grid, size/crust customizer modal +
+   *  cart drawer with 1-step COD checkout). English-first: default
+   *  storeLanguage 'en', header [EN/ع] pill flips to ar/RTL. */
+  infernoPizza?: InfernoConfig;
 }
+
+/** Inferno (2026-12-15): customizer upcharges in EGP, owned by the
+ *  component (storefront/InfernoPizza.tsx). */
+export interface InfernoConfig {
+  largeUpcharge: number;
+  stuffedCrustUpcharge: number;
+}
+
+export const INFERNO_CONFIG: InfernoConfig = {
+  largeUpcharge: 50,
+  stuffedCrustUpcharge: 45,
+};
 
 const SET_HOTSPOTS: HotspotDef[] = [
   { x: 50, y: 9, label: 'كاب' },
@@ -3987,6 +4006,18 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
       mode: 'scroll',
     },
     freeShippingThreshold: 2000,
+  },
+  inferno: {
+    infernoPizza: INFERNO_CONFIG,
+    // NO 'bundle' rule: size/crust upcharges are owned by the
+    // component's customizer; the shared cart carries the adjusted
+    // unit price per line.
+    bundleBanner: {
+      text: 'عجينة مخمرة 72 ساعة من فرن الطوب — اطلب بيتزاك دلوقتي',
+      cta: 'شوف المنيو',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1000,
   },
 };
 

@@ -45,6 +45,7 @@ import {
   type SyncProgressEvent,
 } from './adminTypes';
 import { applyCloudPlans } from '../pricingPlans';
+import { isEmptyOverwrite } from '../dataLossGuards';
 
 export const PRE_SYNC_SNAPSHOT_KEY = 'sketch_admin_presync_snapshot';
 export const LAST_SYNC_KEY = 'sketch_admin_last_sync_at';
@@ -155,6 +156,9 @@ async function upsertChunks(
   rows: Record<string, unknown>[],
   onConflict: string,
 ): Promise<number> {
+  // Zero-data-loss: an empty row set is a no-op, never a signal to
+  // clear or shrink the cloud table (Module 5 guard, explicit).
+  if (rows.length === 0) return 0;
   const client = requireSupabase(domain);
   let written = 0;
   for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
@@ -310,6 +314,19 @@ async function syncTemplateOverrides(): Promise<DomainOutcome> {
   const { data, error } = await client.from('admin_template_overrides').select('*');
   if (error) throw domainError('template_overrides', 'admin_template_overrides', error);
   const rows = data ?? [];
+  // Zero-data-loss (reverse direction): an empty cloud read must not
+  // wipe a non-empty local cache — a transient RLS/empty-table read
+  // would otherwise erase the admin's known overrides on this device.
+  const cachedOverrides = storageJson<{ overrides?: unknown[] }>(
+    TEMPLATE_OVERRIDES_CACHE_KEY,
+    {},
+  );
+  if (isEmptyOverwrite(cachedOverrides.overrides?.length ?? 0, rows.length)) {
+    throw new DomainSkip(
+      'skipped',
+      'مزامنة تعديلات القوالب اتخطّت: الجدول السحابي فاضي والكاش المحلي فيه تعديلات — الكاش اتساب زي ما هو ومش هيتمسح.',
+    );
+  }
   storageSet(
     TEMPLATE_OVERRIDES_CACHE_KEY,
     JSON.stringify({ fetchedAt: new Date().toISOString(), overrides: rows }),
@@ -323,6 +340,23 @@ async function syncSettings(): Promise<DomainOutcome> {
   const { data, error } = await client.from('admin_settings').select('key, value, updated_at');
   if (error) throw domainError('settings', 'admin_settings', error);
   const rows = (data ?? []) as { key: string; value: unknown }[];
+  // Zero-data-loss (reverse direction, same as template overrides):
+  // never replace a non-empty settings cache with an empty cloud read.
+  const cachedSettings = storageJson<{ settings?: Record<string, unknown> }>(
+    SETTINGS_CACHE_KEY,
+    {},
+  );
+  if (
+    isEmptyOverwrite(
+      Object.keys(cachedSettings.settings ?? {}).length,
+      rows.length,
+    )
+  ) {
+    throw new DomainSkip(
+      'skipped',
+      'مزامنة الإعدادات اتخطّت: جدول admin_settings فاضي والكاش المحلي فيه إعدادات — الكاش اتساب زي ما هو ومش هيتمسح.',
+    );
+  }
   const map: Record<string, unknown> = {};
   for (const row of rows) map[row.key] = row.value;
   storageSet(
@@ -412,6 +446,23 @@ function saveQueue(queue: QueuedMutation[]): void {
 
 async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { code?: string; message?: string } }> {
   if (!supabase) return { error: { message: 'Supabase not configured' } };
+  // Zero-data-loss: a queued update/delete with no (or an empty)
+  // match scope would hit EVERY row. Refuse to execute it — it stays
+  // in the queue, visible and unexecuted, instead of wiping a table.
+  // (queueMutation rejects these at enqueue time; this also covers
+  // queues persisted by older builds.)
+  if (
+    (mutation.op === 'update' || mutation.op === 'delete') &&
+    (!mutation.match || Object.keys(mutation.match).length === 0)
+  ) {
+    return { error: { message: 'Refused unscoped update/delete (no match)' } };
+  }
+  if (
+    (mutation.op === 'upsert' || mutation.op === 'insert' || mutation.op === 'update') &&
+    (!mutation.payload || Object.keys(mutation.payload).length === 0)
+  ) {
+    return { error: { message: 'Refused empty-payload mutation' } };
+  }
   const table = supabase.from(mutation.table);
   switch (mutation.op) {
     case 'upsert': {
@@ -488,8 +539,12 @@ export function queueMutation(
   ) {
     return null;
   }
-  if ((input.op === 'update' || input.op === 'delete') && !input.match) {
+  if (
+    (input.op === 'update' || input.op === 'delete') &&
+    (!input.match || Object.keys(input.match).length === 0)
+  ) {
     // An unscoped update/delete would hit every row — refuse it.
+    // (An empty match object is just as unscoped as a missing one.)
     return null;
   }
   const mutation: QueuedMutation = {

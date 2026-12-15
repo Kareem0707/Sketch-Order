@@ -1,0 +1,1329 @@
+// InfernoPizza — INFERNO (artisan pizza, dark studio aesthetic).
+// Flagship paradigm template (2026-12-15): the template owns its whole
+// viewport like the Batch 14–16 paradigms (Athar … Sarh) and is wired
+// through the same paradigmProps contract in TenantLiveStore (live
+// store), FullPageStoreStudio (Studio preview) and
+// templateCardComposition's interactive TemplateLiveStorefront (demo
+// route + preview modal, demo cart adapter).
+//
+// Language: English-first. Default storeLanguage 'en' (LTR) is stamped
+// by buildInitialStoreConfig; the header [EN/ع] pill flips this
+// component between en/LTR and ar/RTL locally, and the Studio
+// store-language setting (config.storeLanguage) still wins on mount /
+// when it changes (context sync below). Product names/descriptions for
+// the 20 seeded items carry Arabic translations keyed by product id;
+// merchant-edited products fall back to their own copy untouched.
+//
+// Cart: the REAL shared cart. The customizer adds a price-adjusted
+// copy of the product (same id, size = Regular/Large, colour slot =
+// crust choice) via onAddToCart, so size/crust combos are separate
+// cart lines in TenantLiveStore / Studio / demo alike. Checkout is a
+// bilingual 1-step COD form submitting through onCodSubmit (tenant
+// order flow live, preview stub in Studio, simulation in demo) —
+// CodQuickOrder is not reused because its copy is Arabic-only.
+//
+// Photos (HEAD 200 + viewed 2026-12-15, no women, no brands): hero
+// Pexels 35017348 (pepperoni on pitch black), heritage Pexels 1082343
+// (brick oven fire) + 3915857 (slice pull), footer map card Unsplash
+// photo-1555396273-367ea4eb4db5 (restaurant interior, static image +
+// Google Maps link only — no map library / CDN tiles).
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  Check,
+  ChevronDown,
+  Clock,
+  Flame,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import type { CartItem, CustomProduct } from '../../types';
+import type { BundleResult } from '../templateFeatures';
+import { INFERNO_CONFIG } from '../templateFeatures';
+import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
+import { SketchOrderSeal } from '../footer/SketchOrderSeal';
+
+export interface InfernoPizzaProps {
+  products: CustomProduct[];
+  currency: string;
+  accent: string;
+  onAccText: string;
+  formatPrice: (n: number) => string;
+  layout: 'desktop' | 'mobile';
+  cart: CartItem[];
+  onAddToCart: (p: CustomProduct, size?: string, color?: string) => void;
+  onUpdateQty: (index: number, delta: number) => void;
+  onRemoveFromCart: (index: number) => void;
+  bundleResult: BundleResult;
+  cartSubtotal: number;
+  shippingFee: number;
+  grandTotal: number;
+  freeShipThreshold?: number;
+  onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
+  storeName: string;
+  onBackToHome?: () => void;
+  /** Language the surface mounts in (config.storeLanguage resolved by
+   *  the parent; demo/modal pass 'en' — Inferno is English-first). */
+  initialLang?: StoreLanguage;
+  /** Demo route: keep the preview top-bar toggle in sync with the pill. */
+  onLangChange?: (lang: StoreLanguage) => void;
+}
+
+const CRIMSON = '#E63926';
+const BASIL = '#22A047';
+const MUTED = '#9CA3AF';
+
+const HERO_IMG =
+  'https://images.pexels.com/photos/35017348/pexels-photo-35017348.jpeg?auto=compress&cs=tinysrgb&w=1200';
+const OVEN_IMG =
+  'https://images.pexels.com/photos/1082343/pexels-photo-1082343.jpeg?auto=compress&cs=tinysrgb&w=1000';
+const SLICE_IMG =
+  'https://images.pexels.com/photos/3915857/pexels-photo-3915857.jpeg?auto=compress&cs=tinysrgb&w=1000';
+const MAP_IMG =
+  'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80';
+const MAPS_URL =
+  'https://www.google.com/maps/search/?api=1&query=Sheikh+Zayed+City%2C+Giza%2C+Egypt';
+
+// Brand icons as inline SVG (lucide-react has no brand icons —
+// same pattern as footer/SketchSignatureFooter.tsx).
+const InstagramIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const FacebookIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M13.5 21.5v-7.2h2.4l.4-2.9h-2.8V9.5c0-.8.3-1.4 1.5-1.4h1.4V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.2H8v2.9h2.5v7.2h3z" />
+  </svg>
+);
+const TikTokIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
+  </svg>
+);
+
+const FONT_SANS =
+  "'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif";
+const FONT_SERIF = "'Playfair Display', 'Amiri', serif";
+
+// Arabic copy for the 20 seeded products (keyed by id). Merchant
+// products / edited copy fall through to the product's own fields.
+const AR_PRODUCT_COPY: Record<string, { name: string; description: string }> = {
+  'inferno-1': { name: 'سجق مدخن إنفيرنو', description: 'عسل حار سيجنتشر، ريحان طازج، موزاريلا مضاعفة، سجق مدخن.' },
+  'inferno-2': { name: 'ترافل مشروم بري', description: 'قاعدة ثوم بيضاء، فونتينا، مشروم كريميني، زيت ترافل.' },
+  'inferno-3': { name: 'مارجريتا كلاسيك', description: 'طماطم سان مارزانو، موزاريلا جاموسي، زيت زيتون.' },
+  'inferno-4': { name: 'فور تشيز روستيكا', description: 'جورجونزولا، بارميجيانو ريجيانو، موزاريلا، ريكوتا.' },
+  'inferno-5': { name: 'تشيكن باربكيو', description: 'دجاج مشوي، بصل أحمر، كزبرة، قاعدة صوص باربكيو.' },
+  'inferno-6': { name: 'سبايسي رانش', description: 'دجاج، هالبينو، موزاريلا، صوص رانش كريمي.' },
+  'inferno-7': { name: 'سي فود سوبريم', description: 'جمبري، كالاماري، زبدة ثوم، بقدونس طازج.' },
+  'inferno-8': { name: 'سوبر سوبريم', description: 'بيبروني، سجق، فلفل ملون، بصل، زيتون.' },
+  'inferno-9': { name: 'بافلو تشيكن', description: 'صوص بافلو حار، دجاج مقرمش، جبن أزرق.' },
+  'inferno-10': { name: 'سبانخ وفيتا', description: 'سبانخ طازجة، جبن فيتا، ثوم، زيت زيتون.' },
+  'inferno-11': { name: 'بيبروني كلاسيك', description: 'بيبروني مضاعف، صوص طماطم، موزاريلا.' },
+  'inferno-12': { name: 'ديافولا عسل حار', description: 'سلامي كالابريزي حار، رقائق شطة، عسل زهور برية حار، بروفولوني معتق.' },
+  'inferno-13': { name: 'عقد ثوم بالزبدة', description: 'عقد عجينة مخمرة مدهونة بزبدة الثوم والأعشاب، تقدم دافئة.' },
+  'inferno-14': { name: 'بطاطس مقرمشة', description: 'بطاطس ذهبية مقرمشة بملح البحر والبابريكا المدخنة.' },
+  'inferno-15': { name: 'أجنحة دجاج متفحمة', description: 'أجنحة متبلة مشوية على اللهب مع صوص حار خفيف.' },
+  'inferno-16': { name: 'سلطة بوراتا الحديقة', description: 'بوراتا، خضرة مشكلة، طماطم كرزية وخل بلسميك معتق.' },
+  'inferno-17': { name: 'تيراميسو كلاسيكو', description: 'طبقات ماسكاربوني وإسبريسو وكاكاو على الطريقة الإيطالية.' },
+  'inferno-18': { name: 'تشيز كيك باسك', description: 'تشيز كيك محمصة الوجه بقوام كريمي وتوت مشكل.' },
+  'inferno-19': { name: 'كولر توت وريحان', description: 'توت مشكل، ريحان طازج وصودا مثلجة منعشة.' },
+  'inferno-20': { name: 'ليموناضة نعناع', description: 'ليمون طازج ونعناع أخضر على ثلج مجروش.' },
+};
+
+const COPY = {
+  en: {
+    home: 'HOME',
+    story: 'STORY',
+    menu: 'MENU',
+    explore: 'Explore Menu',
+    heritageEyebrow: 'OUR HERITAGE',
+    heritageTitleA: 'Born from',
+    heritageTitleFire: 'Fire',
+    heritageTitleB: 'Crafted by',
+    heritageTitleHand: 'Hand.',
+    heritage: [
+      'Our journey began in a small brick oven, fueled by a passion for authentic Italian traditions and the finest local ingredients.',
+      'Every pie is a testament to our obsession. We use premium Italian 00 flour, slow-fermenting our dough for a full 72 hours to achieve that impossibly light, airy, and crisp crust.',
+      "Paired with locally smoked sausages, hand-crushed San Marzano tomatoes, and artisan mozzarella, we don't just bake pizza—we craft an experience.",
+    ],
+    menuTitle: 'The Menu',
+    menuSub: '72-hour dough, brick-oven fired, made to order.',
+    all: 'ALL',
+    signature: 'SIGNATURE',
+    classic: 'CLASSIC',
+    from: 'From',
+    egp: 'EGP',
+    regular: 'Regular',
+    large: 'Large',
+    stuffed: 'Stuffed Crust',
+    classicCrust: 'Classic Crust',
+    addToCart: 'Add to Cart',
+    added: 'Added ✓',
+    yourCart: 'Your Cart',
+    cartEmpty: 'Your cart is empty — the oven is waiting.',
+    subtotal: 'Subtotal',
+    shipping: 'Delivery',
+    total: 'Total',
+    free: 'Free',
+    checkout: 'Checkout — Cash on Delivery',
+    fullName: 'Full name',
+    phone: 'Mobile number',
+    governorate: 'Governorate',
+    address: 'Detailed address',
+    confirmOrder: 'Confirm Order',
+    placing: 'Placing order…',
+    orderDone: 'Order received successfully',
+    orderNo: 'Order number:',
+    orderNote: 'We will call you to confirm. Payment is cash on delivery.',
+    continueShopping: 'Continue shopping',
+    orderError: 'Could not place the order — please try again.',
+    location: 'Location',
+    locationLine: 'Sheikh Zayed City, Giza, Egypt',
+    maps: 'Maps',
+    hours: 'Hours',
+    hoursRows: [
+      ['Mon – Thu', '11 AM – 10 PM'],
+      ['Fri – Sat', '11 AM – 12 AM'],
+      ['Sunday', '12 PM – 9 PM'],
+    ] as [string, string][],
+    stayUpdated: 'Stay Updated',
+    newsletterSub: 'New drops, secret menus and oven-side stories. No spam.',
+    emailPlaceholder: 'Your email address',
+    join: 'JOIN',
+    joined: 'You are in — welcome to the fire. ✓',
+    brandLine:
+      'Artisan pizza from a brick oven in Sheikh Zayed City. 72-hour dough, melting mozzarella, zero shortcuts.',
+    rights: '© 2026 Inferno Pizza. All rights reserved.',
+    qty: 'Qty',
+    close: 'Close',
+    remove: 'Remove',
+  },
+  ar: {
+    home: 'الرئيسية',
+    story: 'حكايتنا',
+    menu: 'المنيو',
+    explore: 'اكتشف المنيو',
+    heritageEyebrow: 'تراثنا',
+    heritageTitleA: 'وُلدت من',
+    heritageTitleFire: 'النار',
+    heritageTitleB: 'وصُنعت بـ',
+    heritageTitleHand: 'اليد.',
+    heritage: [
+      'بدأت رحلتنا في فرن طوب صغير، يقودها شغف بالتقاليد الإيطالية الأصيلة وأجود المكونات المحلية.',
+      'كل بيتزا شاهد على هوسنا. نستخدم دقيقاً إيطالياً فاخراً من نوع 00، ونخمّر عجينتنا ببطء لمدة 72 ساعة كاملة لنصل إلى تلك القشرة الخفيفة والهشة والمقرمشة بشكل لا يُصدق.',
+      'ومع سجق مدخن محلياً، وطماطم سان مارزانو مهروسة باليد، وموزاريلا حرفية، نحن لا نخبز البيتزا فقط — بل نصنع تجربة.',
+    ],
+    menuTitle: 'المنيو',
+    menuSub: 'عجينة 72 ساعة، تُخبز في فرن الطوب، وتُحضّر عند الطلب.',
+    all: 'الكل',
+    signature: 'سيجنتشر',
+    classic: 'كلاسيك',
+    from: 'ابتداءً من',
+    egp: 'ج.م',
+    regular: 'عادي',
+    large: 'كبير',
+    stuffed: 'أطراف محشية',
+    classicCrust: 'أطراف كلاسيك',
+    addToCart: 'أضف للسلة',
+    added: 'تمت الإضافة ✓',
+    yourCart: 'سلة مشترياتك',
+    cartEmpty: 'سلتك فارغة — الفرن في انتظارك.',
+    subtotal: 'المجموع الفرعي',
+    shipping: 'التوصيل',
+    total: 'الإجمالي',
+    free: 'مجاني',
+    checkout: 'إتمام الطلب — الدفع عند الاستلام',
+    fullName: 'الاسم بالكامل',
+    phone: 'رقم الموبايل',
+    governorate: 'المحافظة',
+    address: 'العنوان بالتفصيل',
+    confirmOrder: 'تأكيد الطلب',
+    placing: 'جاري إرسال الطلب…',
+    orderDone: 'تم استلام طلبك بنجاح',
+    orderNo: 'رقم الطلب:',
+    orderNote: 'هنتواصل معاك للتأكيد، والدفع عند الاستلام.',
+    continueShopping: 'متابعة التسوق',
+    orderError: 'تعذر إرسال الطلب — حاول مرة أخرى.',
+    location: 'الموقع',
+    locationLine: 'مدينة الشيخ زايد، الجيزة، مصر',
+    maps: 'الخرائط',
+    hours: 'مواعيد العمل',
+    hoursRows: [
+      ['الاثنين – الخميس', '11 ص – 10 م'],
+      ['الجمعة – السبت', '11 ص – 12 منتصف الليل'],
+      ['الأحد', '12 ظ – 9 م'],
+    ] as [string, string][],
+    stayUpdated: 'خليك على اطلاع',
+    newsletterSub: 'إصدارات جديدة ومنيوهات سرية وحكايات من جنب الفرن. بدون إزعاج.',
+    emailPlaceholder: 'بريدك الإلكتروني',
+    join: 'اشترك',
+    joined: 'تم — أهلاً بيك في النار. ✓',
+    brandLine:
+      'بيتزا حرفية من فرن طوب في مدينة الشيخ زايد. عجينة 72 ساعة وموزاريلا ذائبة وبدون أي اختصارات.',
+    rights: '© 2026 Inferno Pizza. جميع الحقوق محفوظة.',
+    qty: 'الكمية',
+    close: 'إغلاق',
+    remove: 'إزالة',
+  },
+} as const;
+
+const GOVERNORATES: { value: string; en: string }[] = [
+  { value: 'الجيزة', en: 'Giza' },
+  { value: 'القاهرة', en: 'Cairo' },
+  { value: 'الإسكندرية', en: 'Alexandria' },
+  { value: 'المنصورة', en: 'Mansoura' },
+  { value: 'طنطا', en: 'Tanta' },
+  { value: 'الشرقية', en: 'Sharqia' },
+  { value: 'أسيوط', en: 'Asyut' },
+];
+
+const INFERNO_CSS = `
+@keyframes inferno-float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-14px) rotate(1.2deg)}}
+@keyframes inferno-glow{0%,100%{opacity:.55}50%{opacity:.9}}
+@keyframes inferno-cue{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(6px);opacity:.45}}
+.inferno-hero-pizza{animation:inferno-float 6s ease-in-out infinite;mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%);-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%)}
+.inferno-glow{animation:inferno-glow 5s ease-in-out infinite}
+.inferno-cue{animation:inferno-cue 1.8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.inferno-hero-pizza,.inferno-glow,.inferno-cue{animation:none}}
+`;
+
+type MenuFilter = 'ALL' | 'SIGNATURE' | 'CLASSIC';
+
+export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
+  const {
+    products,
+    layout,
+    cart,
+    onAddToCart,
+    onUpdateQty,
+    onRemoveFromCart,
+    cartSubtotal,
+    shippingFee,
+    grandTotal,
+    onCodSubmit,
+    storeName,
+    initialLang,
+    onLangChange,
+  } = props;
+  const desktop = layout === 'desktop';
+  const ctx = useStoreLanguage();
+  const [lang, setLang] = useState<StoreLanguage>(initialLang ?? 'en');
+  const ctxLangRef = useRef(ctx.lang);
+  // Studio/live: when the merchant flips config.storeLanguage the
+  // provider lang changes — follow it. The first value is the mount
+  // default already resolved by the parent, so only later changes sync.
+  useEffect(() => {
+    if (ctxLangRef.current !== ctx.lang) {
+      ctxLangRef.current = ctx.lang;
+      setLang(ctx.lang);
+    }
+  }, [ctx.lang]);
+  const t = COPY[lang];
+  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollTo = (key: 'home' | 'story' | 'menu') => {
+    const el = rootRef.current?.querySelector(`[data-inferno-section="${key}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Hero dual-slide headlines, auto-cycle 4.5s.
+  const [slide, setSlide] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSlide((s) => (s + 1) % 2), 4500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const [filter, setFilter] = useState<MenuFilter>('ALL');
+  // Menu grid = pizzas only (6 SIGNATURE + 6 CLASSIC): ALL shows
+  // exactly those 12. Sides/desserts/drinks stay in the catalog
+  // products (Studio / merchant portal), never in the menu grid.
+  const visible = useMemo(() => {
+    const pizzas = products.filter((p) =>
+      ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase()),
+    );
+    return filter === 'ALL'
+      ? pizzas
+      : pizzas.filter((p) => p.category.toUpperCase() === filter);
+  }, [products, filter]);
+
+  const [active, setActive] = useState<CustomProduct | null>(null);
+  const [size, setSize] = useState<'Regular' | 'Large'>('Regular');
+  const [stuffed, setStuffed] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [justAdded, setJustAdded] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [newsletter, setNewsletter] = useState('');
+  const [joined, setJoined] = useState(false);
+
+  const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+  const isPizza = (p: CustomProduct) =>
+    ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase());
+  const productName = (p: CustomProduct) =>
+    lang === 'ar' ? (AR_PRODUCT_COPY[p.id]?.name ?? p.name) : p.name;
+  const productDesc = (p: CustomProduct) =>
+    lang === 'ar'
+      ? (AR_PRODUCT_COPY[p.id]?.description ?? p.description ?? '')
+      : (p.description ?? '');
+
+  const openCustomizer = (p: CustomProduct) => {
+    setActive(p);
+    setSize('Regular');
+    setStuffed(false);
+    setQty(1);
+    setJustAdded(false);
+  };
+
+  const unitPrice = active
+    ? active.price +
+      (isPizza(active) && size === 'Large' ? INFERNO_CONFIG.largeUpcharge : 0) +
+      (isPizza(active) && stuffed ? INFERNO_CONFIG.stuffedCrustUpcharge : 0)
+    : 0;
+
+  const addActiveToCart = () => {
+    if (!active) return;
+    const customized: CustomProduct = {
+      ...active,
+      price: unitPrice,
+      originalPrice: undefined,
+    };
+    const sizeLabel = isPizza(active) ? size : 'Regular';
+    const crustLabel = isPizza(active)
+      ? stuffed
+        ? 'Stuffed Crust'
+        : 'Classic Crust'
+      : '';
+    for (let i = 0; i < qty; i++) onAddToCart(customized, sizeLabel, crustLabel);
+    setJustAdded(true);
+    window.setTimeout(() => {
+      setActive(null);
+      setCartOpen(true);
+    }, 650);
+  };
+
+  // Checkout form state.
+  const [fields, setFields] = useState<CodFields>({
+    name: '',
+    phone: '',
+    governorate: GOVERNORATES[0].value,
+    address: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [doneId, setDoneId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const submitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting || cart.length === 0) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await onCodSubmit(
+        {
+          name: fields.name.trim(),
+          phone: fields.phone.trim(),
+          governorate: fields.governorate,
+          address: fields.address.trim(),
+        },
+        {
+          lines: cart.map((item) => ({
+            product: item,
+            size: item.selectedSize ?? '',
+            color: item.selectedColor ?? '',
+            qty: item.quantity,
+            unitPrice: item.price,
+          })),
+          total: grandTotal,
+        },
+      );
+      if (res.ok && res.orderId) setDoneId(res.orderId);
+      else setError(res.error ?? t.orderError);
+    } catch {
+      setError(t.orderError);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const switchLang = (next: StoreLanguage) => {
+    setLang(next);
+    onLangChange?.(next);
+  };
+
+  const money = (n: number) => `${n.toLocaleString('en-US')} ${t.egp}`;
+
+  const headline = (index: number) => {
+    if (lang === 'ar') {
+      return index === 0 ? (
+        <>
+          <span className="block text-white">عجينة مخمرة ببطء</span>
+          <span className="block" style={{ color: BASIL }}>72 ساعة</span>
+          <span className="block text-white">وموزاريلا حرفية ذائبة.</span>
+        </>
+      ) : (
+        <>
+          <span className="block text-white">
+            القضمة <span style={{ color: CRIMSON }}>المثالية.</span>
+          </span>
+          <span className="block text-white">طازجة من فرن الطوب.</span>
+        </>
+      );
+    }
+    return index === 0 ? (
+      <>
+        <span className="block text-white">Slow-fermented</span>
+        <span className="block" style={{ color: BASIL }}>72-hour Dough</span>
+        <span className="block text-white">&amp; Melting Artisan Mozzarella.</span>
+      </>
+    ) : (
+      <>
+        <span className="block text-white">
+          The Perfect <span style={{ color: CRIMSON }}>Bite.</span>
+        </span>
+        <span className="block text-white">Fresh Out of the Brick Oven.</span>
+      </>
+    );
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      dir={dir}
+      lang={lang}
+      data-inferno-root
+      data-store-language={lang}
+      className="relative w-full overflow-x-clip bg-[#080808] text-white"
+      style={{ fontFamily: FONT_SANS }}
+    >
+      <style>{INFERNO_CSS}</style>
+
+      {/* ---------- Sticky nav ---------- */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-black/85 backdrop-blur-md">
+        <div
+          className={`mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 ${
+            desktop ? 'px-8' : 'px-4'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => scrollTo('home')}
+            className={`flex shrink-0 items-baseline gap-1 font-extrabold text-white ${
+              desktop ? 'text-lg tracking-[0.18em]' : 'text-[15px] tracking-[0.12em]'
+            }`}
+            aria-label={storeName || 'Inferno'}
+          >
+            INFERNO
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: CRIMSON }}
+            />
+          </button>
+          <nav
+            className={`flex items-center font-bold tracking-[0.14em] text-white/85 ${
+              desktop ? 'gap-10 text-[13px]' : 'gap-3 text-[10px]'
+            }`}
+          >
+            {(
+              [
+                ['home', t.home],
+                ['story', t.story],
+                ['menu', t.menu],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => scrollTo(key)}
+                className="transition-colors hover:text-white"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              role="group"
+              aria-label="Language / اللغة"
+              data-inferno-lang-pill
+              className="flex items-center rounded-full border border-white/15 bg-white/[0.04] p-0.5 text-[11px] font-extrabold"
+            >
+              {(
+                [
+                  ['en', 'EN'],
+                  ['ar', 'ع'],
+                ] as [StoreLanguage, string][]
+              ).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={lang === code}
+                  onClick={() => switchLang(code)}
+                  className={`rounded-full px-2 py-1 leading-none transition-colors ${
+                    lang === code ? 'text-white' : 'text-white/55 hover:text-white'
+                  }`}
+                  style={lang === code ? { backgroundColor: CRIMSON } : undefined}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label={t.yourCart}
+              data-inferno-cart-button
+              className={`relative flex items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40 ${
+                desktop ? 'h-10 w-10' : 'h-9 w-9'
+              }`}
+            >
+              <ShoppingBag className="h-5 w-5" />
+              {cartCount > 0 && (
+                <span
+                  className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
+                  style={{ backgroundColor: CRIMSON }}
+                >
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ---------- Hero ---------- */}
+      <section
+        data-inferno-section="home"
+        className="relative flex min-h-[88vh] flex-col items-center justify-center overflow-hidden bg-[#080808] px-4 py-14 text-center"
+      >
+        <div
+          aria-hidden="true"
+          className="inferno-glow pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px]"
+          style={{ backgroundColor: 'rgba(230,57,38,0.16)' }}
+        />
+        <img
+          src={HERO_IMG}
+          alt="Inferno pepperoni pizza"
+          data-inferno-hero-img
+          className={`inferno-hero-pizza relative aspect-square rounded-full object-cover ${
+            desktop ? 'w-[min(440px,56vh,72vw)]' : 'w-[min(300px,48vh,82vw)]'
+          }`}
+          loading="eager"
+        />
+        <div
+          className={`relative -mt-6 w-full max-w-[880px] ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
+        >
+          {[0, 1].map((i) => (
+            <h1
+              key={i}
+              aria-hidden={slide !== i}
+              className={`absolute inset-x-0 top-0 font-extrabold leading-[1.08] tracking-tight transition-all duration-700 ${
+                desktop ? 'text-[50px]' : 'text-[32px]'
+              } ${
+                slide === i
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-4 opacity-0'
+              }`}
+            >
+              {headline(i)}
+            </h1>
+          ))}
+        </div>
+        <div className="relative mt-2 flex items-center gap-2" role="tablist" aria-label="Hero slides">
+          {[0, 1].map((i) => (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={slide === i}
+              aria-label={`Slide ${i + 1}`}
+              onClick={() => setSlide(i)}
+              className="h-2 rounded-full transition-all duration-300"
+              style={{
+                width: slide === i ? 26 : 8,
+                backgroundColor: slide === i ? CRIMSON : 'rgba(255,255,255,0.3)',
+              }}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => scrollTo('menu')}
+          className="group relative mt-8 flex flex-col items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white/80 transition-colors hover:text-white"
+        >
+          {t.explore}
+          <ChevronDown className="inferno-cue h-5 w-5" style={{ color: BASIL }} />
+        </button>
+      </section>
+
+      {/* ---------- Heritage ---------- */}
+      <section
+        data-inferno-section="story"
+        className="relative overflow-hidden bg-[#0A0A0A] px-4 py-20"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -start-24 top-16 h-72 w-72 rounded-full blur-[110px]"
+          style={{ backgroundColor: 'rgba(34,160,71,0.13)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-24 bottom-10 h-72 w-72 rounded-full blur-[110px]"
+          style={{ backgroundColor: 'rgba(230,57,38,0.13)' }}
+        />
+        <div
+          className={`relative mx-auto grid w-full max-w-[1180px] items-center gap-12 ${
+            desktop ? 'grid-cols-2 px-4' : 'grid-cols-1'
+          }`}
+        >
+          <div>
+            <p
+              className="text-[12px] font-extrabold uppercase tracking-[0.3em]"
+              style={{ color: BASIL }}
+            >
+              {t.heritageEyebrow}
+            </p>
+            <h2
+              className={`mt-4 font-extrabold leading-[1.12] tracking-tight ${
+                desktop ? 'text-[48px]' : 'text-[34px]'
+              }`}
+            >
+              {t.heritageTitleA}{' '}
+              <span
+                className="font-medium italic text-[#9CA3AF]"
+                style={{ fontFamily: FONT_SERIF }}
+              >
+                {t.heritageTitleFire}
+              </span>
+              <br />
+              {t.heritageTitleB}{' '}
+              <span
+                className="font-medium italic"
+                style={{ fontFamily: FONT_SERIF, color: CRIMSON }}
+              >
+                {t.heritageTitleHand}
+              </span>
+            </h2>
+            {t.heritage.map((para, i) => (
+              <p
+                key={i}
+                className="mt-5 max-w-[540px] text-[15px] leading-relaxed"
+                style={{ color: MUTED }}
+              >
+                {para}
+              </p>
+            ))}
+          </div>
+          <div className={`relative ${desktop ? 'h-[520px]' : 'h-[400px]'}`}>
+            <img
+              src={OVEN_IMG}
+              alt="Brick oven fire"
+              className="absolute start-0 top-0 h-[72%] w-[74%] rounded-3xl border border-white/[0.07] object-cover"
+              loading="lazy"
+            />
+            <img
+              src={SLICE_IMG}
+              alt="Sliced Inferno pizza"
+              className="absolute bottom-0 end-0 h-[64%] w-[66%] rounded-3xl border border-white/10 object-cover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
+              loading="lazy"
+            />
+            <span
+              className="absolute bottom-6 start-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white backdrop-blur"
+            >
+              <Flame className="h-3.5 w-3.5" style={{ color: CRIMSON }} />
+              450°C · 72H
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Menu ---------- */}
+      <section data-inferno-section="menu" className="bg-[#080808] px-4 py-20">
+        <div className="mx-auto w-full max-w-[1280px]">
+          <div className="text-center">
+            <h2 className={`font-extrabold tracking-tight ${desktop ? 'text-[44px]' : 'text-[32px]'}`}>
+              {t.menuTitle}
+            </h2>
+            <p className="mt-2 text-sm" style={{ color: MUTED }}>
+              {t.menuSub}
+            </p>
+          </div>
+          <div className="mt-8 flex items-center justify-center gap-2">
+            {(
+              [
+                ['ALL', t.all],
+                ['SIGNATURE', t.signature],
+                ['CLASSIC', t.classic],
+              ] as [MenuFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                data-inferno-filter={key}
+                onClick={() => setFilter(key)}
+                className={`rounded-full px-5 py-2 text-[12px] font-extrabold tracking-[0.14em] transition-colors ${
+                  filter === key
+                    ? 'text-white'
+                    : 'border border-white/15 text-white/65 hover:border-white/40 hover:text-white'
+                }`}
+                style={filter === key ? { backgroundColor: BASIL } : undefined}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div
+            className={`mt-10 grid ${desktop ? 'grid-cols-4 gap-5 px-4' : 'grid-cols-2 gap-3'}`}
+            data-inferno-menu-grid
+          >
+            {visible.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => openCustomizer(p)}
+                data-inferno-card={p.id}
+                className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#121214] text-start transition-colors hover:border-white/20"
+              >
+                <span className="relative block aspect-[4/3] overflow-hidden">
+                  <img
+                    src={p.imageUrl}
+                    alt={productName(p)}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  <span className="absolute bottom-2.5 end-2.5 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-md">
+                    {t.from} {p.price} {t.egp}
+                  </span>
+                </span>
+                <span className="block p-3.5">
+                  <span className={`block font-extrabold leading-snug text-white ${desktop ? 'text-[15px]' : 'text-[13px]'}`}>
+                    {productName(p)}
+                  </span>
+                  <span
+                    className="mt-1 line-clamp-2 block text-[12px] leading-relaxed"
+                    style={{ color: MUTED }}
+                  >
+                    {productDesc(p)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Footer ---------- */}
+      <footer className="border-t border-white/[0.07] bg-[#070708] px-4 pb-8 pt-16">
+        <div
+          className={`mx-auto grid w-full max-w-[1280px] gap-10 ${
+            desktop ? 'grid-cols-4 px-4' : 'grid-cols-1'
+          }`}
+        >
+          <div>
+            <p className="flex items-baseline gap-1 text-lg font-extrabold tracking-[0.18em]">
+              INFERNO
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: CRIMSON }}
+              />
+            </p>
+            <p className="mt-3 max-w-[280px] text-[13px] leading-relaxed" style={{ color: MUTED }}>
+              {t.brandLine}
+            </p>
+            <div className="mt-5 flex items-center gap-2">
+              {[
+                [InstagramIcon, 'Instagram'],
+                [FacebookIcon, 'Facebook'],
+                [TikTokIcon, 'TikTok'],
+              ].map(([Icon, label]) => {
+                const I = Icon as typeof InstagramIcon;
+                return (
+                  <span
+                    key={label as string}
+                    role="img"
+                    aria-label={label as string}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80"
+                  >
+                    <I className="h-4 w-4" />
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
+              <MapPin className="h-4 w-4" style={{ color: CRIMSON }} />
+              {t.location}
+            </p>
+            <p className="mt-3 text-[13px]" style={{ color: MUTED }}>
+              {t.locationLine}
+            </p>
+            <a
+              href={MAPS_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="group relative mt-4 block overflow-hidden rounded-2xl border border-white/[0.07]"
+            >
+              <img
+                src={MAP_IMG}
+                alt={t.locationLine}
+                className="aspect-[16/10] w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
+                loading="lazy"
+              />
+              <span className="absolute bottom-2.5 start-2.5 flex items-center gap-1 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur">
+                <MapPin className="h-3.5 w-3.5" style={{ color: BASIL }} />
+                {t.maps}
+              </span>
+            </a>
+          </div>
+          <div>
+            <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
+              <Clock className="h-4 w-4" style={{ color: BASIL }} />
+              {t.hours}
+            </p>
+            <ul className="mt-4 space-y-2.5 text-[13px]">
+              {t.hoursRows.map(([day, hours]) => (
+                <li key={day} className="flex items-center justify-between gap-3">
+                  <span style={{ color: MUTED }}>{day}</span>
+                  <span className="font-bold text-white">{hours}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
+              {t.stayUpdated}
+            </p>
+            <p className="mt-3 text-[13px] leading-relaxed" style={{ color: MUTED }}>
+              {t.newsletterSub}
+            </p>
+            {joined ? (
+              <p
+                className="mt-4 flex items-center gap-1.5 text-[13px] font-extrabold"
+                style={{ color: BASIL }}
+              >
+                <Check className="h-4 w-4" />
+                {t.joined}
+              </p>
+            ) : (
+              <form
+                className="mt-4 flex overflow-hidden rounded-full border border-white/15 bg-white/[0.04] focus-within:border-white/40"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (newsletter.trim()) setJoined(true);
+                }}
+              >
+                <input
+                  type="email"
+                  required
+                  value={newsletter}
+                  onChange={(e) => setNewsletter(e.target.value)}
+                  placeholder={t.emailPlaceholder}
+                  aria-label={t.emailPlaceholder}
+                  className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-[13px] text-white outline-none placeholder:text-white/40"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 px-5 text-[12px] font-extrabold tracking-[0.14em] text-white"
+                  style={{ backgroundColor: CRIMSON }}
+                >
+                  {t.join}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+        <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-6">
+          <p className="text-[12px]" style={{ color: MUTED }}>
+            {t.rights}
+          </p>
+          <SketchOrderSeal themeMode="dark" storeSlug="inferno" />
+        </div>
+      </footer>
+
+      {/* ---------- Customizer modal ---------- */}
+      {active && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={productName(active)}
+          onClick={() => setActive(null)}
+        >
+          <div
+            data-inferno-customizer
+            className="max-h-[92dvh] w-full max-w-[520px] overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121214] sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative aspect-[16/10] overflow-hidden">
+              <img
+                src={active.imageUrl}
+                alt={productName(active)}
+                className="h-full w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setActive(null)}
+                aria-label={t.close}
+                className="absolute end-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <span className="absolute bottom-3 end-3 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[12px] font-extrabold text-white backdrop-blur-md">
+                {t.from} {active.price} {t.egp}
+              </span>
+            </div>
+            <div className="p-5">
+              <h3 className="text-xl font-extrabold text-white">{productName(active)}</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: MUTED }}>
+                {productDesc(active)}
+              </p>
+
+              {isPizza(active) && (
+                <>
+                  <div className="mt-5 grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ['Regular', t.regular, active.price],
+                        [
+                          'Large',
+                          t.large,
+                          active.price + INFERNO_CONFIG.largeUpcharge,
+                        ],
+                      ] as const
+                    ).map(([key, label, price]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={size === key}
+                        data-inferno-size={key}
+                        onClick={() => setSize(key)}
+                        className={`rounded-2xl border px-4 py-3 text-start transition-colors ${
+                          size === key
+                            ? 'border-transparent text-white'
+                            : 'border-white/15 text-white/75 hover:border-white/40'
+                        }`}
+                        style={size === key ? { backgroundColor: BASIL } : undefined}
+                      >
+                        <span className="block text-sm font-extrabold">
+                          {label}
+                          {key === 'Large' && (
+                            <span className="opacity-80">
+                              {' '}
+                              +{INFERNO_CONFIG.largeUpcharge}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] font-bold opacity-80">
+                          {price} {t.egp}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={stuffed}
+                    data-inferno-stuffed
+                    onClick={() => setStuffed((s) => !s)}
+                    className={`mt-2 flex w-full items-center justify-between rounded-2xl border px-4 py-3 transition-colors ${
+                      stuffed
+                        ? 'border-transparent text-white'
+                        : 'border-white/15 text-white/75 hover:border-white/40'
+                    }`}
+                    style={stuffed ? { backgroundColor: CRIMSON } : undefined}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-extrabold">
+                      {stuffed && <Check className="h-4 w-4" />}
+                      {t.stuffed}
+                    </span>
+                    <span className="text-[12px] font-bold opacity-85">
+                      +{INFERNO_CONFIG.stuffedCrustUpcharge} {t.egp}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              <div className="mt-5 flex items-center justify-between">
+                <span className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-white/60">
+                  {t.qty}
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="-"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-6 text-center font-extrabold text-white">{qty}</span>
+                  <button
+                    type="button"
+                    aria-label="+"
+                    onClick={() => setQty((q) => Math.min(20, q + 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={addActiveToCart}
+                data-inferno-add
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98]"
+                style={{ backgroundColor: justAdded ? BASIL : CRIMSON }}
+              >
+                {justAdded ? (
+                  t.added
+                ) : (
+                  <>
+                    {t.addToCart} · {money(unitPrice * qty)}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Cart drawer + checkout ---------- */}
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.yourCart}
+          onClick={() => setCartOpen(false)}
+        >
+          <aside
+            data-inferno-cart-drawer
+            className="absolute end-0 top-0 flex h-full w-full max-w-[430px] flex-col border-s border-white/10 bg-[#0A0A0A]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
+              <h3 className="flex items-center gap-2 text-base font-extrabold text-white">
+                <ShoppingBag className="h-5 w-5" style={{ color: CRIMSON }} />
+                {t.yourCart}
+                {cartCount > 0 && <span style={{ color: MUTED }}>({cartCount})</span>}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                aria-label={t.close}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {doneId ? (
+                <div className="py-10 text-center">
+                  <span
+                    className="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
+                    style={{ backgroundColor: 'rgba(34,160,71,0.16)' }}
+                  >
+                    <Check className="h-7 w-7" style={{ color: BASIL }} />
+                  </span>
+                  <p className="mt-4 font-extrabold text-white">{t.orderDone}</p>
+                  <p className="mt-1 text-sm" style={{ color: MUTED }}>
+                    {t.orderNo} {doneId}
+                  </p>
+                  <p className="mt-1 text-sm" style={{ color: MUTED }}>
+                    {t.orderNote}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDoneId(null);
+                      setCartOpen(false);
+                    }}
+                    className="mt-6 rounded-full px-6 py-3 text-sm font-extrabold text-white"
+                    style={{ backgroundColor: CRIMSON }}
+                  >
+                    {t.continueShopping}
+                  </button>
+                </div>
+              ) : cart.length === 0 ? (
+                <div className="py-14 text-center">
+                  <Flame className="mx-auto h-9 w-9" style={{ color: CRIMSON }} />
+                  <p className="mt-3 text-sm font-bold" style={{ color: MUTED }}>
+                    {t.cartEmpty}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      scrollTo('menu');
+                    }}
+                    className="mt-5 rounded-full px-6 py-3 text-sm font-extrabold text-white"
+                    style={{ backgroundColor: BASIL }}
+                  >
+                    {t.explore}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <ul className="space-y-3">
+                    {cart.map((item, index) => (
+                      <li
+                        key={`${item.id}-${item.selectedSize ?? ''}-${item.selectedColor ?? ''}-${index}`}
+                        className="flex gap-3 rounded-2xl border border-white/[0.07] bg-[#121214] p-3"
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt={productName(item)}
+                          className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-extrabold text-white">
+                            {productName(item)}
+                          </p>
+                          <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
+                            {[item.selectedSize, item.selectedColor]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label="-"
+                                onClick={() => onUpdateQty(index, -1)}
+                                className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 text-white"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="min-w-5 text-center text-sm font-extrabold text-white">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="+"
+                                onClick={() => onUpdateQty(index, 1)}
+                                className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 text-white"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <span className="text-sm font-extrabold text-white">
+                              {money(item.price * item.quantity)}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={t.remove}
+                          onClick={() => onRemoveFromCart(index)}
+                          className="self-start text-white/45 transition-colors hover:text-white"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <dl className="mt-5 space-y-1.5 border-t border-white/[0.07] pt-4 text-sm">
+                    <div className="flex justify-between">
+                      <dt style={{ color: MUTED }}>{t.subtotal}</dt>
+                      <dd className="font-bold text-white">{money(cartSubtotal)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt style={{ color: MUTED }}>{t.shipping}</dt>
+                      <dd className="font-bold text-white">
+                        {shippingFee === 0 ? t.free : money(shippingFee)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between text-base">
+                      <dt className="font-extrabold text-white">{t.total}</dt>
+                      <dd className="font-extrabold" style={{ color: BASIL }}>
+                        {money(grandTotal)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <form onSubmit={submitOrder} className="mt-6 space-y-3">
+                    <p className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-white/70">
+                      {t.checkout}
+                    </p>
+                    <input
+                      required
+                      value={fields.name}
+                      onChange={(e) => setFields({ ...fields, name: e.target.value })}
+                      placeholder={t.fullName}
+                      aria-label={t.fullName}
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                    />
+                    <input
+                      required
+                      type="tel"
+                      dir="ltr"
+                      value={fields.phone}
+                      onChange={(e) => setFields({ ...fields, phone: e.target.value })}
+                      placeholder="01xxxxxxxxx"
+                      aria-label={t.phone}
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                    />
+                    <div className="relative">
+                      <select
+                        value={fields.governorate}
+                        onChange={(e) =>
+                          setFields({ ...fields, governorate: e.target.value })
+                        }
+                        aria-label={t.governorate}
+                        className="w-full appearance-none rounded-xl border border-white/15 bg-[#121214] px-4 py-3 text-sm text-white outline-none focus:border-white/40"
+                      >
+                        {GOVERNORATES.map((g) => (
+                          <option key={g.value} value={g.value}>
+                            {lang === 'ar' ? g.value : g.en}
+                          </option>
+                        ))}
+                      </select>
+                      <ArrowDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" />
+                    </div>
+                    <input
+                      required
+                      value={fields.address}
+                      onChange={(e) => setFields({ ...fields, address: e.target.value })}
+                      placeholder={t.address}
+                      aria-label={t.address}
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                    />
+                    {error && (
+                      <p className="text-[13px] font-bold" style={{ color: CRIMSON }}>
+                        {error}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      data-inferno-confirm
+                      className="w-full rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
+                      style={{ backgroundColor: CRIMSON }}
+                    >
+                      {submitting
+                        ? t.placing
+                        : `${t.confirmOrder} · ${money(grandTotal)}`}
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+};

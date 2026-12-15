@@ -44,7 +44,15 @@ export function toAdminPlanId(plan: string | null | undefined): AdminPlanId | nu
 export type AdminOrderStatus = 'pending' | 'approved' | 'rejected' | 'archived';
 export type AdminPaymentMethod = 'vodafone_cash' | 'instapay' | 'other';
 export type AdminCustomerStatus = 'active' | 'vip' | 'suspended';
-export type AdminBackupTrigger = 'manual' | 'auto' | 'pre_sync';
+export type AdminBackupTrigger =
+  | 'manual'
+  | 'auto'
+  | 'pre_sync'
+  // Module 5 zero-data-loss: automatic snapshot taken on the first
+  // boot after BUILD_VERSION changes (lib/dataLossGuards.ts). The
+  // admin_backups.trigger_type check constraint predates it, so the
+  // cloud row stores 'auto' while the snapshot JSON keeps this value.
+  | 'auto_upgrade_guard';
 
 /** website_orders.status vocabulary (existing flow). */
 export type WebsiteOrderStatus =

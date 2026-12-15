@@ -66,7 +66,8 @@ export type ColorSchemeId =
   | 'sabk'
   | 'fariq'
   | 'riwaq'
-  | 'sarh';
+  | 'sarh'
+  | 'inferno';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -580,6 +581,17 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#F5F1E8',
     cardBg: '#FFFFFF',
     textColor: '#1C1A16',
+  },
+  {
+    // Inferno (2026-12-15): artisan pizza dark studio.
+    id: 'inferno',
+    name: 'Inferno',
+    hint: 'بيتزا حرفية — قرمزي #E63926 وريحاني #22A047 على أسود استوديو #080808',
+    dark: true,
+    accent: '#E63926',
+    bgPage: '#080808',
+    cardBg: '#121214',
+    textColor: '#FFFFFF',
   },
 ];
 
