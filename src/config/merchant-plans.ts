@@ -48,7 +48,7 @@ export interface MerchantPlanCapabilities {
 
 // ⚠️ Provisional economy gating — see FLAG above. One line per plan.
 export const MERCHANT_PLAN_CAPABILITIES: Record<MerchantPlanId, MerchantPlanCapabilities> = {
-  economy: { maxCategories: 4, maxProducts: 40, variantStock: false, cogsProfit: false, peakHours: false, paymentsConfig: false, exportData: false, promoCodes: false, analytics: false },
+  economy: { maxCategories: 4, maxProducts: 40, variantStock: false, cogsProfit: false, peakHours: false, paymentsConfig: true, exportData: false, promoCodes: false, analytics: false },
   pro: { maxCategories: Infinity, maxProducts: Infinity, variantStock: true, cogsProfit: true, peakHours: true, paymentsConfig: true, exportData: true, promoCodes: true, analytics: true },
   custom: { maxCategories: Infinity, maxProducts: Infinity, variantStock: true, cogsProfit: true, peakHours: true, paymentsConfig: true, exportData: true, promoCodes: true, analytics: true },
 };
