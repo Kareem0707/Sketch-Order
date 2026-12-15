@@ -57,6 +57,7 @@ import { verifyAdminRequest } from '../auth-verify.ts';
 import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
+import { creditReferralForOrder } from '../referral.ts';
 
 const LIST_LIMIT = 200;
 
@@ -707,6 +708,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const purchased = await syncPurchasedOnApprove(cfg, orderCode);
     const warnings = [...outcome.warnings];
     if (!purchased.synced && purchased.warningAr) warnings.push(purchased.warningAr);
+    // Referral credit: approval = paid+approved, so the referrer's
+    // pending referral flips to credited (idempotent; the SQL
+    // trigger on website_orders does the same for non-API approvals,
+    // and status reads reconcile anything missed).
+    const referralCredit = await creditReferralForOrder(cfg, orderCode);
+    if (referralCredit.warningAr) warnings.push(referralCredit.warningAr);
     // Approve -> customer congrats email (live store + dashboard
     // links + order code), non-blocking, recorded email_notified.
     const customerEmail = await fireCustomerDecisionEmail(cfg, orderCode, 'approved');
@@ -721,6 +728,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // (OwnerAdminPage.handleApproveAndDeploy) — it must still run.
       stampingRequired: true,
       purchasedTemplateSynced: purchased.synced,
+      referralCredited: referralCredit.credited,
+      referrerSlug: referralCredit.referrerSlug || null,
       customerEmail,
       messageAr: 'الطلب اتعتمد والمتجر بقى لايف — كمّل خطوة تجهيز المتجر من لوحة الأدمن.',
       warnings,

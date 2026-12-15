@@ -36,6 +36,7 @@ import {
 import { SupportAttachments } from '../support/SupportAttachments';
 import { SupportComposer, type ComposerFile } from '../support/SupportComposer';
 import { cardSoft, fmtNum, inputCls } from './adminUi';
+import { SketchSelect } from '../ui/SketchSelect';
 
 const STATUS_LABEL: Record<SupportStatus, string> = {
   open: 'مفتوحة',
@@ -392,19 +393,22 @@ export const SupportInboxModule: React.FC<{
                     {profileLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserRound className="w-3.5 h-3.5" strokeWidth={2} />}
                     بروفايل العميل
                   </button>
-                  <label className="flex items-center gap-1.5 text-xs font-black text-[#5A5E68]">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-[#5A5E68]">
                     الحالة
-                    <select
+                    <SketchSelect
                       value={thread.status}
-                      onChange={(e) => void handleStatus(e.target.value as SupportStatus)}
+                      onChange={(v) => void handleStatus(v as SupportStatus)}
                       aria-label="حالة المحادثة"
+                      wrapperClassName="w-auto shrink-0"
+                      theme="light"
                       className="rounded-xl border border-[#E6E3DC] bg-white px-2.5 py-1.5 text-xs font-black text-[#141517] outline-none focus:border-[#F97316]"
-                    >
-                      <option value="open">مفتوحة</option>
-                      <option value="pending">بانتظار العميل</option>
-                      <option value="closed">مغلقة</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: 'open', label: 'مفتوحة' },
+                        { value: 'pending', label: 'بانتظار العميل' },
+                        { value: 'closed', label: 'مغلقة' },
+                      ]}
+                    />
+                  </div>
                 </div>
                 {thread.pageUrl ? (
                   <p className="mt-1 truncate text-[10px] font-bold text-[#5A5E68]" dir="ltr">
@@ -418,9 +422,10 @@ export const SupportInboxModule: React.FC<{
                 className="flex-1 min-h-0 overflow-y-auto bg-[#FAF9F6]/60 px-4 py-3 space-y-2.5 max-h-[520px] lg:max-h-none"
               >
                 {messages.map((m) => {
+                  {/* bubble text is <div>, not <p>: global html.dark p colour beats utilities (Module 1) */}
                   if (m.senderType === 'system') {
                     return (
-                      <p
+                      <div
                         key={m.id}
                         className="mx-auto w-fit max-w-[90%] rounded-2xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-xs font-bold text-emerald-900 leading-relaxed"
                       >
@@ -428,7 +433,7 @@ export const SupportInboxModule: React.FC<{
                         <span className="block text-[10px] text-emerald-700/70 mt-0.5">
                           {fullWhen(m.createdAt)}
                         </span>
-                      </p>
+                      </div>
                     );
                   }
                   if (m.senderType === 'admin') {
@@ -441,12 +446,12 @@ export const SupportInboxModule: React.FC<{
                         />
                         <div className="max-w-[78%] rounded-2xl rounded-ee-md bg-[#141517] text-white px-3 py-2.5 shadow-sm">
                           {m.body ? (
-                            <p className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
+                            <div className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
                               {m.body}
-                            </p>
+                            </div>
                           ) : null}
                           <SupportAttachments attachments={m.attachments} tone="customer" />
-                          <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/70">
+                          <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/70">
                             {fullWhen(m.createdAt)}
                             {m.isReadByCustomer ? (
                               <>
@@ -454,7 +459,7 @@ export const SupportInboxModule: React.FC<{
                                 اتشافت
                               </>
                             ) : null}
-                          </p>
+                          </div>
                         </div>
                       </div>
                     );
@@ -463,14 +468,14 @@ export const SupportInboxModule: React.FC<{
                     <div key={m.id} className="flex justify-start">
                       <div className="max-w-[78%] rounded-2xl rounded-ss-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
                         {m.body ? (
-                          <p className="text-[13px] font-bold leading-relaxed text-[#141517] whitespace-pre-wrap break-words">
+                          <div className="text-[13px] font-bold leading-relaxed text-[#141517] whitespace-pre-wrap break-words">
                             {m.body}
-                          </p>
+                          </div>
                         ) : null}
                         <SupportAttachments attachments={m.attachments} tone="admin" />
-                        <p className="mt-1 text-[10px] font-bold text-[#5A5E68]">
+                        <div className="mt-1 text-[10px] font-bold text-[#5A5E68]">
                           {fullWhen(m.createdAt)}
-                        </p>
+                        </div>
                       </div>
                     </div>
                   );

@@ -113,6 +113,7 @@ import {
 } from '../lib/templateOverrides';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { applyColorMode, deriveSafePalette, resolveColorMode, safePaletteVars, type ColorMode } from '../utils/theme-contrast';
+import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import { ButtonStylePicker } from './ButtonStylePicker';
@@ -150,12 +151,15 @@ import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
 import { StudioLivePreviewShell, previewDeviceForViewport } from './PreviewTopBar'; // Worker C Module 3 wiring + M1 unified previewDevice
 import { useDockOverlaySignal } from '../lib/dockOverlay';
+import { useReferralStatus } from '../lib/referral';
+import { ReferralLockNotice } from './referral/ReferralLockNotice';
+import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { resolveStoreLanguage, storeLangAttrs, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage } from './storefront/storeLanguage';
+import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
 // Paradigm storefronts (Batch 14): each template owns its whole viewport.
 import { AtharBlinds } from './storefront/AtharBlinds';
@@ -331,6 +335,7 @@ import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
 import { queueSaveStudioDraft } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
+import { SketchSelect } from './ui/SketchSelect';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
@@ -729,6 +734,8 @@ interface StorefrontPreviewProps {
   /** Desktop-width preview frame (B8): hero images use a wide desktop
    *  composition instead of the tall phone aspect. */
   widePreview?: boolean;
+  /** Mobile header language pill (Module 3): writes config.storeLanguage. */
+  onStoreLanguageChange?: (lang: StoreLanguage) => void;
   /** Variant signature (scheme+font+preset+overrides): the preview root is
    *  keyed by it so a variant switch remounts + crossfades (Task 7c). */
   variantTick?: string;
@@ -756,6 +763,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   idPrefix,
   variantTick,
   widePreview,
+  onStoreLanguageChange,
 }) => {
   const { t } = useLanguage();
   const { lang: previewLang, st } = useStoreLanguage();
@@ -809,6 +817,18 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const styledTagline = (
     <StyledRichHeadline text={config.tagline} rules={rulesForFields(config.textHighlights, ['tagline', 'heroSubtitle'])} />
   );
+  // Module 4: dynamically load the picked Studio font (and any
+  // TextHighlightRule fonts) so changing the font in the panel updates
+  // the preview even for families index.html does not preload.
+  // Idempotent — already-loaded families inject nothing.
+  const highlightFonts = (config.textHighlights ?? [])
+    .map((rule) => rule.fontFamily)
+    .filter(Boolean)
+    .join('|');
+  useEffect(() => {
+    ensureGoogleFontLoaded(fontFamily);
+    for (const stack of highlightFonts.split('|')) ensureGoogleFontLoaded(stack);
+  }, [fontFamily, highlightFonts]);
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
   // Size guide for the product detail (B11): the owner's stored guide,
@@ -1183,31 +1203,60 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     document.getElementById(`${idPrefix}-products`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Fix 4 header controls shared by the custom mobile header branches:
-  // search opens the live search bar below the header; menu opens the
-  // slide-over drawer. (Wide preview gets both via StorefrontHeader.)
-  const previewSearchBtn = (
-    <button
-      type="button"
-      onClick={() => { playClick(); onSearchOpenChange(true); }}
-      className="p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
-      aria-label={st('بحث')}
-      data-preview-search-btn
-    >
-      <Search className="w-4 h-4" />
-    </button>
-  );
+  // Module 3 header controls: menu opens the slide-over drawer (nav +
+  // search live there on mobile). Wide preview via StorefrontHeader.
   const previewMenuBtn = (
     <button
       type="button"
       onClick={() => { playClick(); setLayoutMenuOpen(true); }}
-      className="p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-black/60 hover:border-[#D9722B]"
       aria-label={t('storeLayout.menu')}
+      aria-haspopup="dialog"
       aria-expanded={layoutMenuOpen}
       data-preview-menu-btn
+      data-header-menu="mobile"
     >
-      <Menu className="w-4 h-4" />
+      <Menu className="h-5 w-5" strokeWidth={2} />
     </button>
+  );
+  // Module 3 mobile end cluster pieces (legacy header branches):
+  // 28px lang pill + 32px cart + 32px menu, brand capped at 140px.
+  const previewCartBtn = (
+    <button
+      type="button"
+      onClick={() => { playClick(); onScreenChange('cart'); }}
+      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-black/60 hover:border-[#D9722B]"
+      title={t('studio.027')}
+      aria-label={t('studio.027')}
+      data-header-cart="mobile"
+    >
+      <ShoppingBag className="h-4 w-4" />
+      {cartCount > 0 && (
+        <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9722B] px-0.5 text-[10px] font-black text-white">
+          {cartCount}
+        </span>
+      )}
+    </button>
+  );
+  const previewBrandMobile = (serif = false) => (
+    <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center gap-1.5 overflow-hidden">
+      {config.images?.logo ? (
+        <img src={config.images.logo} alt={t('studio.028')} className="h-7 w-7 shrink-0 rounded-full border-2 border-black/20 object-cover" />
+      ) : (
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-black text-white"
+          style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+        >
+          {config.storeName.trim().charAt(0) || t('studio.029')}
+        </span>
+      )}
+      <span
+        className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black"
+        style={serif ? { fontFamily: "'Playfair Display', serif" } : undefined}
+      >
+        <bdi>{config.storeName}</bdi>
+      </span>
+    </span>
   );
 
   // HD media gap fix (2026-12-12): the Studio preview hero was a raw
@@ -1427,13 +1476,16 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
     if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={previewLang} />;
     return (
-      <div {...storeLangAttrs(previewLang)} className="relative h-full w-full">
+      <div {...storeLangAttrs(previewLang)} data-store-theme className="relative h-full w-full">
       <MotionEffectsRoot
         effects={previewMotionEffects}
         accent={previewAccent}
         opts={{ paradigm: true }}
         className={`relative h-full w-full ${buttonStyleClass(config)}`}
-        style={{ '--acc': previewAccent } as React.CSSProperties}
+        // Module 4: paradigm templates (Inferno incl.) read the Studio
+        // font/accent from these root tokens — changing font or accent
+        // in the panel re-renders them with the new values.
+        style={{ '--acc': previewAccent, ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
       >
         {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
         {previewToastEl}
@@ -1451,7 +1503,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       {...storeLangAttrs(previewLang)}
       {...previewFxAttrs}
       data-design-world={resolveDesignWorld(config, meta.id)}
-      style={{ fontFamily, '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), '--fx-accent': previewAccent, color: meta.textColor } as unknown as React.CSSProperties}
+      data-store-theme
+      style={{ ...storeThemeVars({ fontFamily, accentColor: previewAccent }), '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), '--fx-accent': previewAccent, color: meta.textColor } as unknown as React.CSSProperties}
  className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
  <MotionEffectsOverlays effects={previewMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
@@ -1531,6 +1584,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  onOpenCart={() => { playClick(); onScreenChange('cart'); }}
  onSearch={() => { playClick(); onSearchOpenChange(true); }}
  onMenu={() => { playClick(); setLayoutMenuOpen(true); }}
+ onStoreLanguageChange={onStoreLanguageChange}
  cartCount={cartCount}
  cartTotal={cartTotal}
  currency={st('ج.م')}
@@ -1572,6 +1626,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  onOpenCart={() => { playClick(); onScreenChange('cart'); }}
  onSearch={() => { playClick(); onSearchOpenChange(true); }}
  onMenu={() => { playClick(); setLayoutMenuOpen(true); }}
+ onStoreLanguageChange={onStoreLanguageChange}
  cartCount={cartCount}
  cartTotal={cartTotal}
  currency={st('ج.م')}
@@ -1582,231 +1637,51 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  textColor={meta.textColor}
  />
  ) : null}
- {!widePreview && !isHeaderStyle(rawAxes.header) && ((axes.header === 'minimal' || axes.header === 'hamburger') ? (
- <div className="store-header sticky top-0 z-10 flex h-[46px] items-center px-3.5 py-0 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
- <div className="flex w-full items-center gap-2">
- {axes.header === 'hamburger' ? (
- <button
- type="button"
- onClick={() => { playClick(); setLayoutMenuOpen((v) => !v); }}
- className="p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
- aria-label={t('storeLayout.menu')}
- aria-expanded={layoutMenuOpen}
- >
- <Menu className="w-4 h-4" />
- </button>
- ) : (
- previewMenuBtn
- )}
- <span className="flex-1" />
- <p className="font-black text-[15px] leading-tight truncate text-center max-w-[160px]">{config.storeName}</p>
- <span className="flex-1" />
- {previewSearchBtn}
- <button
- type="button"
- onClick={() => { playClick(); onScreenChange('cart'); }}
- className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
- title={t('studio.027')}
- aria-label={t('studio.027')}
- >
- <ShoppingBag className="w-4 h-4" />
- {cartCount > 0 && (
- <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- </div>
- ) : axes.header === 'logo-only' ? (
- <div className="store-header sticky top-0 z-10 flex h-[46px] items-center gap-2 px-3.5 py-0 border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
- {previewMenuBtn}
- {config.images?.logo ? (
- <img src={config.images.logo} alt={t('studio.028')} className="w-8 h-8 rounded-full border-2 border-black/20 object-cover shrink-0" />
- ) : (
- <span
- className="w-8 h-8 rounded-full text-white text-sm font-black flex items-center justify-center shrink-0"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
- >
- {config.storeName.trim().charAt(0) || t('studio.029')}
- </span>
- )}
- <p className="font-black text-[15px] truncate leading-tight max-w-[160px]">{config.storeName}</p>
- <span className="flex-1" />
- {previewSearchBtn}
- </div>
- ) : axes.header === 'transparent' && screen === 'home' ? (
- <div className="store-header absolute top-0 inset-x-0 z-20 px-3.5 py-1.5">
- <div className="flex items-center gap-2 text-white bg-gradient-to-b from-black/60 via-black/25 to-transparent pb-1">
- {previewMenuBtn}
- <span className="flex-1" />
- <p className="font-black text-[15px] leading-tight truncate text-center max-w-[160px]" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.6)' }}>{config.storeName}</p>
- <span className="flex-1" />
- {previewSearchBtn}
- <button
- type="button"
- onClick={() => { playClick(); onScreenChange('cart'); }}
- className="relative p-1.5 rounded-full border-2 border-white/70 hover:border-white shrink-0"
- title={t('studio.027')}
- aria-label={t('studio.027')}
- >
- <ShoppingBag className="w-4 h-4" />
- {cartCount > 0 && (
- <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- </div>
- ) : isEasyOrders && eoHeaderKind === 'pill' ? (
- <div className={`sticky top-0 z-10 store-header px-3.5 py-1.5 border-b-2 border-black/10`} style={{ backgroundColor: meta.cardBg }}>
- <div className="flex items-center gap-2 rounded-full border-2 border-black/15 bg-white text-slate-900 shadow-sm px-3 py-1.5">
- {previewMenuBtn}
- <p className="font-black text-[15px] truncate" style={{ fontFamily: "'Playfair Display', serif" }}>
- {config.storeName}
- </p>
- <span className="flex-1" />
- {previewSearchBtn}
- <button
- type="button"
- onClick={() => { playClick(); onScreenChange('cart'); }}
- className="relative p-1.5 rounded-full hover:bg-slate-100 shrink-0"
- aria-label={t('studio.027')}
- >
- <ShoppingBag className="w-4 h-4" />
- {cartCount > 0 && (
- <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- </div>
- ) : isEasyOrders && eoHeaderKind === 'centered' ? (
-        <div
-          className={`sticky top-0 z-10 store-header px-3.5 py-1.5 border-b-2 border-black/10`}
-          style={{ backgroundColor: meta.cardBg }}
-        >
-          <div className="flex items-center gap-2">
-            {previewMenuBtn}
-            <span className="flex-1" />
-            <div className="text-center min-w-0">
-              <p className="font-black text-[15px] leading-tight truncate max-w-[160px]" style={{ fontFamily: "'Playfair Display', serif" }}>
-                {config.storeName}
-              </p>
- {eo.headerTagline ? (
- <p className="text-[9px] font-bold tracking-[0.3em] opacity-80">{eo.headerTagline}</p>
- ) : null}
- {(eo.headerPhone ?? false) && config.whatsappNumber ? (
- <p className="text-[11px] font-bold opacity-70" dir="ltr">{config.whatsappNumber}</p>
- ) : null}
- </div>
-            {previewSearchBtn}
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                onScreenChange('cart');
-              }}
-              className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
-              title={t('studio.027')}
-              aria-label={t('studio.027')}
-            >
-              <ShoppingBag className="w-4 h-4" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-            <span className="flex-1" />
-          </div>
-        </div>
-      ) : rawAxes.header === 'dark-bar' ? (
-        /* Phase 5 Module 3: 'dark-bar' gets its OWN branch (it used to
-           normalize to 'standard' and was painted dark only by the
-           .sv-header-dark-bar CSS class, while the mini had a dedicated
-           dark render — same axis value, different render paths). Dark
-           #111827 bar, white text, sticky 54px like the standard bar. */
-        <div
-          className="sticky top-0 z-10 store-header flex h-[46px] items-center gap-2 px-3.5 py-0 border-b border-white/10"
-          style={{ backgroundColor: '#111827', color: '#FFFFFF' }}
-        >
-          {previewMenuBtn}
-          {config.images?.logo ? (
-            <img src={config.images.logo} alt={t('studio.028')} className="w-8 h-8 rounded-full border-2 border-white/25 object-cover shrink-0" />
-          ) : (
-            <span
-              className="w-8 h-8 rounded-full text-white text-sm font-black flex items-center justify-center shrink-0"
-              style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-            >
-              {config.storeName.trim().charAt(0) || t('studio.029')}
-            </span>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="font-black text-[15px] truncate leading-tight max-w-[160px] text-white">{config.storeName}</p>
-            <p className="text-[11px] font-bold opacity-60 truncate leading-tight text-white">{config.tagline}</p>
-          </div>
-          {previewSearchBtn}
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              onScreenChange('cart');
-            }}
-            className="relative p-2 rounded-full border-2 border-white/40 hover:border-white shrink-0"
-            title={t('studio.027')}
-            aria-label={t('studio.027')}
-          >
-            <ShoppingBag className="w-4 h-4 text-white" />
-            {cartCount > 0 && (
-              <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
-                {cartCount}
-              </span>
-            )}
-          </button>
-        </div>
-      ) : (
-        <div
-          className={`sticky top-0 z-10 store-header flex h-[46px] items-center gap-2 px-3.5 py-0 border-b-2 border-black/10`}
-          style={{ backgroundColor: meta.cardBg }}
-        >
-        {previewMenuBtn}
-        {config.images?.logo ? (
-          <img src={config.images.logo} alt={t('studio.028')} className="w-8 h-8 rounded-full border-2 border-black/20 object-cover shrink-0" />
-        ) : (
-          <span
-            className="w-8 h-8 rounded-full text-white text-sm font-black flex items-center justify-center shrink-0"
-            style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-          >
-            {config.storeName.trim().charAt(0) || t('studio.029')}
-          </span>
-        )}
-        <div className="flex-1 min-w-0">
-          <p className="font-black text-[15px] truncate leading-tight max-w-[160px]">{config.storeName}</p>
-          <p className="text-[11px] font-bold opacity-60 truncate leading-tight">{config.tagline}</p>
-        </div>
-        {previewSearchBtn}
-        <button
-          type="button"
-          onClick={() => {
-            playClick();
-            onScreenChange('cart');
-          }}
-          className="relative p-2 rounded-full border-2 border-black/60 hover:border-[#D9722B] shrink-0"
-          title={t('studio.027')}
-          aria-label={t('studio.027')}
-        >
-          <ShoppingBag className="w-4 h-4" />
-          {cartCount > 0 && (
-            <span className="absolute -top-1.5 -left-1.5 min-w-5 h-5 px-1 rounded-full bg-[#D9722B] text-white text-[11px] font-black flex items-center justify-center">
-              {cartCount}
-            </span>
-          )}
-        </button>
-        </div>
-      ))}
+ {!widePreview && !isHeaderStyle(rawAxes.header) && (() => {
+   // Module 3 mobile contract for every legacy header value
+   // (minimal/hamburger/logo-only/transparent/eo pill/eo centered/
+   // dark-bar/standard): ONE row — w-full overflow-hidden px-3
+   // h-[52px] grid-cols-[auto_1fr_auto], brand max-w-[140px]
+   // truncate, end = 28px lang pill + 32px cart + 32px menu.
+   // No inline nav, no search icon, no tagline/phone crammed in
+   // (drawer owns nav+search; hero owns the tagline). Only the
+   // surface identity differs per legacy value.
+   const isDarkBar = rawAxes.header === 'dark-bar';
+   const isTransparent = axes.header === 'transparent' && screen === 'home';
+   const isEoPill = isEasyOrders && eoHeaderKind === 'pill';
+   const isEoCentered = isEasyOrders && eoHeaderKind === 'centered';
+   return (
+     <div
+       data-header-mobile=""
+       className={`store-header ${isTransparent ? 'absolute inset-x-0 top-0 z-20 text-white' : 'sticky top-0 z-10'} grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3 py-0 ${
+         isTransparent
+           ? 'bg-gradient-to-b from-black/60 via-black/25 to-transparent'
+           : isEoPill
+             ? 'rounded-full border-2 border-black/15 shadow-sm'
+             : 'border-b-2 border-black/10'
+       }`}
+       style={
+         isTransparent
+           ? undefined
+           : isDarkBar
+             ? { backgroundColor: '#111827', color: '#FFFFFF' }
+             : { backgroundColor: meta.cardBg }
+       }
+     >
+       {previewBrandMobile(isEoPill || isEoCentered)}
+       <span aria-hidden="true" className="min-w-0" />
+       <span className="flex shrink-0 items-center gap-1.5">
+         <StoreLanguagePill
+           value={previewLang}
+           onChange={onStoreLanguageChange}
+           dark={isDarkBar || isTransparent}
+         />
+         {previewCartBtn}
+         {previewMenuBtn}
+       </span>
+     </div>
+   );
+ })()}
 
       {/* Fix 4 search bar: live instant filter under the header,
           opened by the header search / bottom-bar بحث; the clear button clears the
@@ -1884,6 +1759,15 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <button
+              type="button"
+              data-preview-menu-search
+              onClick={() => { playClick(); setLayoutMenuOpen(false); onSearchOpenChange(true); }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-black/5"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              {st('بحث')}
+            </button>
             {([
               ['home', t('hero.003')],
               ['offers', t('studio.030')],
@@ -1944,47 +1828,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       )}
 
 
-      {/* Store pages tabs — same 4 pages as the bought live store.
-      The standard header keeps the pill tabs (and so does a logo-only
-      header when the cart is NOT the bottom nav, since then there is no
-      bottom nav to reach the pages); minimal/transparent/hamburger use
-      the header menu drawer (the under-hero pages row was purged);
-      a logo-only header with a bottom-nav cart uses the bottom nav.
-      Hidden in widePreview: the desktop navbar already carries the
-      pages + categories, so the tabs row would duplicate navigation. */}
-      {!widePreview && screen !== 'cart' && (axes.header === 'standard' || (axes.header === 'logo-only' && axes.cart !== 'bottom-nav')) && (
-        <div className="store-tabs flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
-          {([
-            ['home', t('hero.003')],
-            ['offers', t('studio.030')],
-            ['products', t('studio.031')],
-            ['about', t('studio.032')],
-          ] as const).map(([p, label]) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => {
-                playClick();
-                onScreenChange(p);
-              }}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black transition-colors ${
-                screen === p ? 'text-[var(--on-acc,#FFFFFF)]' : 'border-2 border-black/30 hover:border-black'
-              }`}
-              style={screen === p ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
-            >
-              {label}
-            </button>
-          ))}
- </div>
- )}
+      {/* Module 3: NO inline page-nav tabs on mobile — the ≡ drawer
+          above carries home/offers/products/about for every header
+          value; desktop navbar carries them horizontally. */}
 
  {screen !== 'cart' && axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
  <div className="store-tabs flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
- <button
- type="button"
- onClick={() => { playClick(); onScreenChange('home'); }}
- className="shrink-0 px-3 py-1.5 rounded-full text-xs font-black border-2 border-black/30 hover:border-black"
- >{t('hero.003')}</button>
  {config.categories.filter((c) => c !== t('studio.026')).map((c) => (
  <button
  key={c}
@@ -2673,7 +2522,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           {/* Categories: the categories AXIS decides the control. Pills are
           the chip row; text-links are underlined links; select renders
           the same theme-matched horizontal pills strip as the demo/live
-          renderers (HD-media fix 2026-12-12 — no native white <select>
+          renderers (HD-media fix 2026-12-12 — no native white select element
           under the hero); list is a vertical list of rows; tiles and
           tabs have their own blocks above, so this row hides for them. */}
           {(page === 'home' || page === 'products') && config.sections.categoriesBar && axes.categories !== 'tiles' && axes.categories !== 'tabs' && !(axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false)) && (
@@ -3754,6 +3603,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 }) => {
   const { t, lang } = useLanguage();
   const fmt = fmtWith(t);
+  // Referral lock (2026-12-15): structure/layout editing unlocks at
+  // 2 credited referrals (verified owner status; platform admin
+  // bypasses). Before that the الهيكل panel shows the explanation
+  // and its controls are disabled — the template's own default
+  // layout (or an already-chosen one) keeps rendering untouched.
+  const referral = useReferralStatus(getStoredGoogleProfile()?.email);
+  const layoutLocked = !referral.unlocked;
 
   // Draft restore: same rules as before — restore the saved draft when no
   // explicit template was requested, or when the requested template IS the
@@ -3774,7 +3630,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     draftMatchesRequest ? initialDraft!.templateId : initialId,
   );
   // Niche filter for the template picker (Task 5): narrows the template
-  // <select> to one of the 20 categories; the current template always
+  // SketchSelect to one of the 20 categories; the current template always
   // stays visible so the filter never loses the merchant's work.
   const [studioNicheFilter, setStudioNicheFilter] = useState<string>('all');
   const [storeConfig, setStoreConfig] = useState<CustomStoreConfig>(() => {
@@ -4202,8 +4058,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       colorSchemeId: tokens.colorSchemeId,
       colorMode: undefined,
       fontFamily: tokens.fontFamily,
-      layoutPreset: tokens.layoutPreset,
-      layoutOverrides: undefined,
+      // Referral lock: the style's layout preset only applies once
+      // structure editing is unlocked; colours/font always apply.
+      ...(layoutLocked
+        ? {}
+        : { layoutPreset: tokens.layoutPreset, layoutOverrides: undefined }),
     }));
   };
 
@@ -4550,6 +4409,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       onSearchOpenChange: setPreviewSearchOpen,
       onSearchQueryChange: setPreviewSearchQuery,
       onClearCart: clearCart,
+      onStoreLanguageChange: (next: StoreLanguage) => {
+        playClick();
+        setStoreConfig((p) => ({ ...p, storeLanguage: next }));
+      },
       widePreview: viewportMode === 'desktop',
       variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage]),
     }),
@@ -4598,11 +4461,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // layoutOverrides into storeConfig; the draft autosave persists them
   // wholesale and resolveStoreLayout applies them to the preview). ----
   const selectLayoutPreset = (id: string) => {
+    if (layoutLocked) return;
     playClick();
     setStoreConfig((p) => ({ ...p, layoutPreset: id, layoutOverrides: undefined }));
     focusPreview('top');
   };
   const setLayoutAxis = <K extends keyof LayoutAxes>(axis: K, value: LayoutAxes[K]) => {
+    if (layoutLocked) return;
     playClick();
     setStoreConfig((p) => {
       const base =
@@ -4614,6 +4479,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     });
   };
   const resetLayoutOverrides = () => {
+    if (layoutLocked) return;
     playClick();
     setStoreConfig((p) => ({ ...p, layoutOverrides: undefined }));
   };
@@ -4860,36 +4726,41 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <span>{t('hero.003')}</span>
           </button>
 
-          <select
+          <SketchSelect
             value={studioNicheFilter}
-            onChange={(e) => {
+            onChange={(v) => {
               playClick();
-              setStudioNicheFilter(e.target.value);
+              setStudioNicheFilter(v);
             }}
             className={`${topBtn} max-w-40 cursor-pointer`}
+            wrapperClassName="w-auto shrink-0"
+            theme="light"
             title={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
             aria-label={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
-          >
-            <option value="all">{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</option>
-            {STORE_CATEGORIES.filter((c) =>
-              STUDIO_TEMPLATES.some(
-                (tmpl) => storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === c.id,
-              ),
-            ).map((c) => (
-              <option key={c.id} value={c.id}>
-                {t(`categories.${c.id}`)}
-              </option>
-            ))}
-          </select>
+            options={[
+              {
+                value: 'all',
+                label: t('categories.all', {
+                  count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides),
+                }),
+              },
+              ...STORE_CATEGORIES.filter((c) =>
+                STUDIO_TEMPLATES.some(
+                  (tmpl) => storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === c.id,
+                ),
+              ).map((c) => ({ value: c.id, label: t(`categories.${c.id}`) })),
+            ]}
+          />
 
-          <select
+          <SketchSelect
             value={selectedTemplateId}
-            onChange={(e) => handleSelectTemplate(e.target.value as TemplateId)}
+            onChange={(v) => handleSelectTemplate(v as TemplateId)}
             className={`${topBtn} max-w-44 cursor-pointer`}
+            wrapperClassName="w-auto shrink-0"
+            theme="light"
             title={t('studio.081')}
             aria-label={t('studio.081')}
-          >
-            {(() => {
+            options={(() => {
               const filtered = STUDIO_TEMPLATES.filter(
                 (tmpl) =>
                   isTemplateVisible(tmpl.id, templateOverrides) &&
@@ -4903,14 +4774,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 filtered.some((tmpl) => tmpl.id === selectedTemplateId) || !current
                   ? filtered
                   : [current, ...filtered];
-              return visible.map((tmpl) => (
-                <option key={tmpl.id} value={tmpl.id}>
-                  {templateOverrides.get(tmpl.id)?.layoutConfig?.displayNameEn ??
-                    pickerTemplateName(tmpl.nameEn)}
-                </option>
-              ));
+              return visible.map((tmpl) => ({
+                value: tmpl.id,
+                label:
+                  templateOverrides.get(tmpl.id)?.layoutConfig?.displayNameEn ??
+                  pickerTemplateName(tmpl.nameEn),
+              }));
             })()}
-          </select>
+          />
 
           {onOpenTemplatesPage && (
             <button
@@ -5667,6 +5538,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             onToggle={() => toggleStudioSection('layout')}
           >
             <p className="text-xs font-bold opacity-70">{t('layoutChooser.hint')}</p>
+            {layoutLocked && (
+              <ReferralLockNotice
+                credited={referral.status?.creditedCount}
+                pending={referral.status?.pendingCount}
+                referralCode={referral.status?.stores[0]?.referralCode}
+                schemaMissing={referral.status?.schemaMissing}
+                lang={lang}
+                dark={dark}
+              />
+            )}
             {customLayout && activePreset && (
               <p className="text-xs font-black px-3 py-2 rounded-xl bg-[#D9722B]/10 border-2 border-[#D9722B]/40">
                 {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
@@ -5687,6 +5568,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         key={p.id}
                         type="button"
                         data-layout-preset={p.id}
+                        disabled={layoutLocked}
+                        aria-disabled={layoutLocked}
                         onClick={() => selectLayoutPreset(p.id)}
                         className={`w-full rounded-xl border-2 px-2 py-2 text-right transition-all ${
                           active
@@ -5725,6 +5608,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                             key={v}
                             type="button"
                             data-layout-axis={`${def.key}:${v}`}
+                            disabled={layoutLocked}
+                            aria-disabled={layoutLocked}
                             onClick={() => {
                               setLayoutAxis(def.key, v as LayoutAxes[typeof def.key]);
                               focusPreview(
@@ -5758,6 +5643,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {customLayout && (
                 <button
                   type="button"
+                  disabled={layoutLocked}
                   onClick={resetLayoutOverrides}
                   className="mt-2 w-full px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black hover:border-black"
                 >

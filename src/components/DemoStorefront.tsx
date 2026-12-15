@@ -60,7 +60,7 @@ import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
 import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
 import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
-import { storeLangAttrs, StoreLanguageProvider, StoreLanguageToggle, type StoreLanguage } from './storefront/storeLanguage';
+import { storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
 
 interface DemoStorefrontProps {
   template: StudioTemplateMeta;
@@ -171,7 +171,8 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           }
           end={
             <>
-              <StoreLanguageToggle dark value={storeLang} onChange={(next) => { playClick(); setStoreLang(next); }} />
+              {/* Module 3: single compact 28px pill (EN or ع), never the dual segmented toggle in a 390px bar. */}
+              <StoreLanguagePill dark value={storeLang} onChange={(next) => { playClick(); setStoreLang(next); }} />
               <TemplateLikeButton
                 slug={template.id}
                 isFavorite={isFavorite(template.id)}

@@ -27,6 +27,10 @@ import { useSyncExternalStore } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
 import type { PricingPlan } from '../types';
 import { formatCurrencyEGP } from '../utils/format-numbers';
+import {
+  isReferralCodeShape,
+  validateReferralCode as validateReferralCoupon,
+} from './referral';
 
 export type PricingPlanId = 'economy' | 'pro' | 'custom_3d';
 export type LegacyPricingPlanId = 'standard' | 'pro' | 'custom';
@@ -720,7 +724,14 @@ export interface PromoValidation {
   code: string;
   discountPct: number | null;
   /** Where the verdict came from. */
-  source: 'rpc' | 'cloud' | 'local' | 'none';
+  source: 'rpc' | 'cloud' | 'local' | 'none' | 'referral';
+  /** 'referral' when the code is a store's {SLUG}SK coupon (10%). */
+  kind?: 'promo' | 'referral';
+  /** Referrer store slug/name for referral codes (checkout copy). */
+  referrerSlug?: string;
+  referrerStoreName?: string;
+  /** Referral refusal detail (self_referral / store_not_active). */
+  referralReason?: string;
 }
 
 /**
@@ -728,7 +739,10 @@ export interface PromoValidation {
  * distinguishes inactive/expired/exhausted) → public SELECT (active +
  * unexpired only, pre-SQL) → local mirror (same-device codes).
  */
-export async function validatePromoCode(rawCode: string): Promise<PromoValidation> {
+export async function validatePromoCode(
+  rawCode: string,
+  buyer: { slug?: string; email?: string } = {},
+): Promise<PromoValidation> {
   const code = normalizePromoCode(rawCode);
   if (!code) return { status: 'not_found', code, discountPct: null, source: 'none' };
 
@@ -781,7 +795,38 @@ export async function validatePromoCode(rawCode: string): Promise<PromoValidatio
       code,
       discountPct: status === 'ok' ? local.discountPct : null,
       source: 'local',
+      kind: 'promo',
     };
+  }
+
+  // Referral coupon {SLUG}SK (10%): tried only after admin promos, so
+  // a created promo ending in SK keeps its own discount. The server
+  // re-validates authoritatively at order submit either way.
+  if (isReferralCodeShape(code)) {
+    const referral = await validateReferralCoupon(code, buyer);
+    if (referral.valid && referral.discountPct !== null) {
+      return {
+        status: 'ok',
+        code,
+        discountPct: referral.discountPct,
+        source: 'referral',
+        kind: 'referral',
+        referrerSlug: referral.referrerSlug,
+        referrerStoreName: referral.referrerStoreName,
+      };
+    }
+    if (referral.reason === 'self_referral' || referral.reason === 'store_not_active') {
+      return {
+        status: referral.reason === 'self_referral' ? 'not_found' : 'inactive',
+        code,
+        discountPct: null,
+        source: 'referral',
+        kind: 'referral',
+        referrerSlug: referral.referrerSlug,
+        referrerStoreName: referral.referrerStoreName,
+        referralReason: referral.reason,
+      };
+    }
   }
   return { status: 'not_found', code, discountPct: null, source: 'none' };
 }

@@ -41,6 +41,7 @@ import {
   waLink,
 } from './adminUi';
 import { CustomQuotesModule } from './CustomQuotesModule';
+import { PlanUpgradesModule } from './PlanUpgradesModule';
 
 export interface OrdersModuleProps {
   orders: AdminOrder[];
@@ -100,7 +101,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   onOpenPortal,
 }) => {
   // M4 sub-tabs: store orders | custom-plan quote requests.
-  const [subTab, setSubTab] = useState<'orders' | 'quotes'>('orders');
+  const [subTab, setSubTab] = useState<'orders' | 'quotes' | 'upgrades'>('orders');
   const [filter, setFilter] = useState<FilterId>('all');
   const [query, setQuery] = useState('');
   const [busyCode, setBusyCode] = useState<string | null>(null);
@@ -200,6 +201,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
         {(
           [
             { id: 'orders', label: 'طلبات المتاجر' },
+            { id: 'upgrades', label: 'طلبات الترقية' },
             { id: 'quotes', label: 'طلبات الباقة المخصصة' },
           ] as const
         ).map((tab) => (
@@ -223,6 +225,8 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
 
       {subTab === 'quotes' ? (
         <CustomQuotesModule />
+      ) : subTab === 'upgrades' ? (
+        <PlanUpgradesModule />
       ) : (
         <>
       {/* M5 cloud indicator + local-data banner */}

@@ -4605,9 +4605,13 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
     figmaUrl: '',
     description: 'بيتزا حرفية باستوديو داكن — عجينة مخمرة 72 ساعة من فرن الطوب وموزاريلا ذائبة، منيو سيجنتشر وكلاسيك بأسعار تبدأ من 140 ج.م.',
     tag: 'بيتزا',
-    // Hero (HEAD 200 + viewed 2026-12-15): pepperoni pizza floating
-    // on pitch black (Pexels 35017348), no people/brand.
-    previewImage: 'https://images.pexels.com/photos/35017348/pexels-photo-35017348.jpeg?auto=compress&cs=tinysrgb&w=2048',
+    // Hero/cover (HEAD 200 image/jpeg w=2048 + viewed 2026-12-15):
+    // pepperoni slice lifted/floating over the pie with a cheese
+    // drip on pitch black (Pexels 37417636, black-gloved hand only),
+    // no women/brand/text. Same image as InfernoPizza HERO_IMG;
+    // local fallback reference /templates/inferno/hero-pizza.jpg
+    // was not present, so this verified URL is the cover source.
+    previewImage: 'https://images.pexels.com/photos/37417636/pexels-photo-37417636.jpeg?auto=compress&cs=tinysrgb&w=2048',
     fontFamily: "'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif",
     layout: 'easyOrders',
     eo: {

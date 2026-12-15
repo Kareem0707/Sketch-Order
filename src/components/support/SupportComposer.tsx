@@ -84,13 +84,13 @@ export const SupportComposer: React.FC<{
   const canSend = !busy && !disabled && (text.trim().length > 0 || files.length > 0);
 
   return (
-    <div className="border-t border-[#E6E3DC] bg-white px-3 pt-2 pb-3">
+    <div className="border-t border-[#E6E3DC] dark:border-white/10 bg-white dark:bg-[#181B23] px-3 pt-2 pb-3">
       {files.length ? (
         <div className="flex flex-wrap gap-2 pb-2">
           {files.map((item, idx) => (
             <div
               key={`${item.file.name}-${item.file.size}-${idx}`}
-              className="relative flex items-center gap-2 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] pe-2 ps-1.5 py-1.5 max-w-full"
+              className="relative flex items-center gap-2 rounded-xl border border-[#E6E3DC] dark:border-white/10 bg-[#FAF9F6] dark:bg-[#1C2029] pe-2 ps-1.5 py-1.5 max-w-full"
             >
               {item.previewUrl ? (
                 <img
@@ -99,21 +99,21 @@ export const SupportComposer: React.FC<{
                   className="w-9 h-9 rounded-lg object-cover shrink-0"
                 />
               ) : (
-                <span className="w-9 h-9 rounded-lg bg-white border border-[#E6E3DC] flex items-center justify-center text-[#5A5E68] shrink-0">
+                <span className="w-9 h-9 rounded-lg bg-white dark:bg-[#111318] border border-[#E6E3DC] dark:border-white/10 flex items-center justify-center text-[#5A5E68] dark:text-[#9CA3AF] shrink-0">
                   <FileText className="w-4.5 h-4.5" strokeWidth={1.75} />
                 </span>
               )}
               <span className="min-w-0">
-                <span className="block max-w-[130px] truncate text-[11px] font-black text-[#141517]">
+                <span className="block max-w-[130px] truncate text-[11px] font-black text-[#141517] dark:text-[#F4F5F7]">
                   {item.file.name}
                 </span>
-                <span className="block text-[10px] font-bold text-[#5A5E68]" dir="ltr">
+                <span className="block text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]" dir="ltr">
                   {item.progress != null && item.progress < 100
                     ? `${item.progress}%`
                     : formatFileSize(item.file.size)}
                 </span>
                 {item.progress != null && item.progress < 100 ? (
-                  <span className="mt-0.5 block h-1 w-24 overflow-hidden rounded-full bg-[#E6E3DC]">
+                  <span className="mt-0.5 block h-1 w-24 overflow-hidden rounded-full bg-[#E6E3DC] dark:bg-white/15">
                     <span
                       className="block h-full rounded-full bg-[#F97316] transition-[width] duration-150"
                       style={{ width: `${item.progress}%` }}
@@ -126,7 +126,7 @@ export const SupportComposer: React.FC<{
                 aria-label={`حذف المرفق ${item.file.name}`}
                 disabled={busy}
                 onClick={() => onFilesChange(files.filter((_, i) => i !== idx))}
-                className="shrink-0 w-6 h-6 rounded-full bg-white border border-[#E6E3DC] text-[#5A5E68] hover:text-rose-600 hover:border-rose-300 flex items-center justify-center disabled:opacity-40"
+                className="shrink-0 w-6 h-6 rounded-full bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/15 text-[#5A5E68] dark:text-[#9CA3AF] hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-300 dark:hover:border-rose-400/50 flex items-center justify-center disabled:opacity-40"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
@@ -151,7 +151,7 @@ export const SupportComposer: React.FC<{
           title="إرفاق صورة أو ملف (حتى 4 ملفات، 10MB للملف)"
           disabled={busy || disabled || files.length >= MAX_ATTACHMENTS}
           onClick={() => fileInputRef.current?.click()}
-          className="shrink-0 w-10 h-10 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] text-[#5A5E68] hover:text-[#141517] hover:border-[#141517] flex items-center justify-center transition-colors disabled:opacity-40"
+          className="shrink-0 w-10 h-10 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#1C2029] text-[#5A5E68] dark:text-[#9CA3AF] hover:text-[#141517] dark:hover:text-white hover:border-[#141517] dark:hover:border-white/40 flex items-center justify-center transition-colors disabled:opacity-40"
         >
           <Paperclip className="w-5 h-5" strokeWidth={1.75} />
         </button>
@@ -170,14 +170,14 @@ export const SupportComposer: React.FC<{
           rows={1}
           maxLength={4000}
           aria-label={placeholder}
-          className="flex-1 min-w-0 max-h-24 resize-none rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2.5 text-sm font-bold text-[#141517] outline-none focus:border-[#F97316] focus:bg-white placeholder:text-[#5A5E68]/70 placeholder:font-normal disabled:opacity-50"
+          className="flex-1 min-w-0 max-h-24 resize-none rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2.5 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 placeholder:font-normal disabled:opacity-50"
         />
         <button
           type="button"
           aria-label="إرسال الرسالة"
           disabled={!canSend}
           onClick={submit}
-          className="shrink-0 w-10 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center transition-transform disabled:opacity-40 disabled:pointer-events-none"
+          className="shrink-0 w-10 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white border-[1.5px] border-[#141517] dark:border-black/40 shadow-[2px_2px_0_#141517] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center transition-transform disabled:opacity-40 disabled:pointer-events-none"
         >
           {busy ? (
             <Loader2 className="w-5 h-5 animate-spin" strokeWidth={2} />

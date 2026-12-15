@@ -243,6 +243,28 @@ export const STORE_EN: Record<string, string> = {
   'الإسكندرية': 'Alexandria',
   'المنصورة': 'Mansoura',
   'طنطا': 'Tanta',
+  'القليوبية': 'Qalyubia',
+  'البحيرة': 'Beheira',
+  'مطروح': 'Matrouh',
+  'الغربية': 'Gharbia',
+  'المنوفية': 'Monufia',
+  'الدقهلية': 'Dakahlia',
+  'كفر الشيخ': 'Kafr El Sheikh',
+  'دمياط': 'Damietta',
+  'بورسعيد': 'Port Said',
+  'الإسماعيلية': 'Ismailia',
+  'السويس': 'Suez',
+  'شمال سيناء': 'North Sinai',
+  'جنوب سيناء': 'South Sinai',
+  'الفيوم': 'Fayoum',
+  'بني سويف': 'Beni Suef',
+  'المنيا': 'Minya',
+  'سوهاج': 'Sohag',
+  'قنا': 'Qena',
+  'الأقصر': 'Luxor',
+  'أسوان': 'Aswan',
+  'البحر الأحمر': 'Red Sea',
+  'الوادي الجديد': 'New Valley',
   // Live-store shell states
   'تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.':
     'Notice: this store is temporarily disabled by the administration. Please contact Sketch Order support.',
@@ -450,6 +472,39 @@ export const Bdi: React.FC<{ children: React.ReactNode; className?: string }> = 
   children,
   className,
 }) => <bdi className={className}>{children}</bdi>;
+
+/**
+ * Single compact language pill (Module 3 mobile headers): one 28px
+ * button labelled with the OTHER language (EN while Arabic, ع while
+ * English) — tapping flips ar<->en. Replaces the dual segmented pill
+ * inside storefront headers / preview bars, where عربي|English ate
+ * ~110px of a 390px row and pushed brand/cart/menu into overflow.
+ */
+export const StoreLanguagePill: React.FC<{
+  value: StoreLanguage;
+  onChange?: (lang: StoreLanguage) => void;
+  dark?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}> = ({ value, onChange, dark, className = '', style }) => {
+  const next: StoreLanguage = value === 'ar' ? 'en' : 'ar';
+  return (
+    <button
+      type="button"
+      data-store-language-pill={value}
+      aria-label={next === 'en' ? 'Switch to English' : 'التبديل إلى العربية'}
+      onClick={() => onChange?.(next)}
+      className={`flex h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded-full border px-2 text-[11px] leading-none font-black whitespace-nowrap transition-colors ${
+        dark
+          ? 'border-white/25 bg-white/10 text-white hover:border-white/50'
+          : 'border-black/15 bg-black/5 hover:border-black/35'
+      } ${className}`}
+      style={style}
+    >
+      {next === 'en' ? 'EN' : 'ع'}
+    </button>
+  );
+};
 
 /**
  * Segmented عربي | English switcher. Used in the Studio settings panel

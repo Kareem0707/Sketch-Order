@@ -18,10 +18,16 @@
 // categories | search trigger 'ابحث في المتجر... ⌘K' + cart pill
 // 'السلة [2]' + optional WhatsApp icon). An optional slim announcement
 // bar (h-9) sits in normal flow ABOVE the navbar, zero overlap.
-// Mobile (<1024px / <64rem container): h-[46px] py-0, sticky top-0 z-40,
-// px-3.5, bg --store-nav-bg/92 blur-xl border-b; menu trigger 36px +
-// logo/name text-[15px] extrabold truncate max-w-[165px] on one side,
-// 36px search icon + compact cart pill (🛍 2, live badge) on the other.
+// Mobile (isMobileView / container <768px in a 390px frame; the bar
+// itself renders below the desktop breakpoint): ONE contract for all
+// 10 header styles + the 4 legacy presets — w-full overflow-hidden
+// px-3 h-[52px] grid grid-cols-[auto_1fr_auto], sticky top-0 z-40.
+// Start: brand max-w-[140px] truncate. End: single 28px language pill
+// (EN or ع) + 32px cart + 32px drawer menu (≡). NO inline nav links
+// and NO search field/icon on mobile — nav + search live in the
+// drawer (onMenu) / bottom bar; desktop keeps the horizontal nav.
+// Style identity survives via surface/border/radius/font tokens only,
+// never via extra mobile chrome that could overflow 390px.
 // The category pills strip lives BELOW the hero, never flush against
 // the status bar — see StorefrontCategoryStrip (used by the live store's
 // pills axis) and the tabs sticky contract in FullPageStoreStudio /
@@ -42,6 +48,7 @@ import { Menu, MessageCircle, Search, ShoppingBag } from 'lucide-react';
 import { useLanguage } from '../../i18n';
 import type { HeaderAxis } from '../../types';
 import { isHeaderStyle, type HeaderStyle } from '../sectionVariants';
+import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 
 /** #rrggbb -> rgba() with the given alpha (falls back to the raw value
  *  for non-hex colours). Local copy — do NOT import withAlpha from
@@ -106,6 +113,11 @@ export interface StorefrontHeaderProps {
   onOpenCart?: () => void;
   onSearch?: () => void;
   onMenu?: () => void;
+  /** Mobile 28px language pill. Value defaults to the surrounding
+   *  StoreLanguageProvider; onStoreLanguageChange flips ar<->en
+   *  (demo route / Studio config / live-store customer override). */
+  storeLanguage?: StoreLanguage;
+  onStoreLanguageChange?: (lang: StoreLanguage) => void;
   cartCount: number;
   cartTotal?: number;
   currency?: string;
@@ -148,6 +160,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   onOpenCart,
   onSearch,
   onMenu,
+  storeLanguage,
+  onStoreLanguageChange,
   cartCount,
   cartTotal,
   currency = 'ج.م',
@@ -162,6 +176,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   className = '',
 }) => {
   const { t } = useLanguage();
+  const storeLangCtx = useStoreLanguage();
+  const mobileLang = storeLanguage ?? storeLangCtx.lang;
   // 'viewport' mode ALSO carries the @[64rem] container equivalents:
   // Tailwind emits @container rules after @media rules, so when a
   // @container ancestor exists (Studio live-preview desktop miniature
@@ -172,8 +188,10 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   const desktopShow =
     forceBreakpoint === 'desktop' ? 'flex' : forceBreakpoint === 'mobile' ? 'hidden' : mode === 'viewport' ? 'hidden lg:flex @[64rem]:flex @max-[64rem]:hidden' : 'hidden @[64rem]:flex';
   const bandPad = mode === 'viewport' ? 'px-6 lg:px-8 @[64rem]:px-8' : 'px-6 @[64rem]:px-8';
-  const mobileShow =
-    forceBreakpoint === 'mobile' ? 'flex' : forceBreakpoint === 'desktop' ? 'hidden' : mode === 'viewport' ? 'flex lg:hidden @[64rem]:hidden @max-[64rem]:flex' : 'flex @[64rem]:hidden';
+  // Module 3 mobile contract row is a GRID (auto_1fr_auto) — display
+  // variant mirrors desktopShow's breakpoint logic, inverted.
+  const mobileGridShow =
+    forceBreakpoint === 'mobile' ? 'grid' : forceBreakpoint === 'desktop' ? 'hidden' : mode === 'viewport' ? 'grid lg:hidden @[64rem]:hidden @max-[64rem]:grid' : 'grid @[64rem]:hidden';
   const stickyCls = sticky ? 'sticky top-0 z-40' : 'relative z-40';
   const isDarkPreset = preset === 'luxury-transparent' || preset === 'obsidian-floating-bar';
   // transparent-overlay-hero: clear over the hero, frosted glass once
@@ -199,26 +217,28 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       ? { backgroundColor: 'rgba(17,17,17,0.92)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: '#FFFFFF' }
       : { backgroundColor: hexA(cardBg, 0.92), backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', color: textColor };
   const brand = (size: 'mobile' | 'desktop') => (
-    <span className={`flex min-w-0 items-center gap-2 ${size === 'desktop' ? 'max-w-[280px]' : ''}`}>
+    // Mobile: the WHOLE brand (logo + name) caps at 140px, name truncates
+    // inside it — a long merchant name can never push lang/cart/menu out.
+    <span data-header-brand={size} className={`flex min-w-0 items-center ${size === 'desktop' ? 'max-w-[280px] gap-2' : 'max-w-[140px] gap-1.5 overflow-hidden'}`}>
       {logoUrl ? (
         <img
           src={logoUrl}
           alt=""
-          className={`${size === 'mobile' ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 rounded-full border object-cover`}
+          className={`${size === 'mobile' ? 'h-7 w-7' : 'h-9 w-9'} shrink-0 rounded-full border object-cover`}
           style={{ borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)' }}
         />
       ) : (
         <span
-          className={`${size === 'mobile' ? 'h-8 w-8 text-[13px]' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-full font-black`}
+          className={`${size === 'mobile' ? 'h-7 w-7 text-[12px]' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-full font-black`}
           style={{ backgroundColor: accent, color: onAccent }}
         >
           {storeName.trim().charAt(0) || '•'}
         </span>
       )}
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span
           data-store-name=""
-          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[200px] text-[15px]' : 'max-w-[220px] text-xl'}`}
+          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[140px] text-[15px]' : 'max-w-[220px] text-xl'}`}
           style={{ color: barText }}
         >
           <bdi>{storeName}</bdi>
@@ -310,14 +330,22 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         onOpenCart?.();
       }}
       aria-label={t('studio.027')}
+      data-header-cart={size}
       className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full font-black ${
-        size === 'mobile' ? 'h-[34px] px-2.5 text-[12px]' : 'h-10 px-4 text-[13px]'
+        size === 'mobile' ? 'h-8 w-8 text-[12px]' : 'h-10 px-4 text-[13px]'
       }`}
       style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 4px 14px rgba(0,0,0,0.18)' }}
     >
       <ShoppingBag className={size === 'mobile' ? 'h-4 w-4' : 'h-5 w-5'} />
       {size === 'desktop' && <span>{t('studio.027')}</span>}
-      <span data-fx-badge className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
+      <span
+        data-fx-badge
+        className={
+          size === 'mobile'
+            ? 'absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-0.5 text-[10px] font-black text-zinc-900 ring-1 ring-black/10'
+            : 'flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black'
+        }
+      >
         <NumberFlow value={cartCount} />
       </span>
       {size === 'desktop' && cartTotal !== undefined && (
@@ -331,8 +359,8 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
 
   // ---------------------------------------------------------------------
   // Module 4 header styles (2026-12-13). Each style is structurally
-  // distinct on desktop AND mobile; heights stay in the established
-  // slots (desktop 68px, mobile 46px bar) so sticky/tab offsets hold.
+  // distinct on desktop; mobile shares the Module 3 52px contract row
+  // (identity via surface tokens) so no style can overflow 390px.
   // Only announcement-ticker-glass renders an announcement (the ticker);
   // every other style suppresses the strip — no duplicate شريط إعلان.
   // ---------------------------------------------------------------------
@@ -346,6 +374,35 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     >
       <Menu className="h-5 w-5" strokeWidth={2} />
     </button>
+  );
+  // Module 3 mobile end cluster: 28px lang pill + 32px cart + 32px menu.
+  const menuBtnMobile = (
+    <button
+      type="button"
+      onClick={() => { buzz(); onMenu?.(); }}
+      aria-label={t('storeLayout.menu')}
+      aria-haspopup="dialog"
+      data-header-menu="mobile"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+      style={{ color: barText }}
+    >
+      <Menu className="h-5 w-5" strokeWidth={2} />
+    </button>
+  );
+  const langPillMobile = (
+    <StoreLanguagePill
+      value={mobileLang}
+      onChange={onStoreLanguageChange}
+      dark={isDarkPreset}
+      style={{ color: barText }}
+    />
+  );
+  const mobileEnd = (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {langPillMobile}
+      {cartPill('mobile')}
+      {menuBtnMobile}
+    </span>
   );
   const waBtn = whatsappUrl ? (
     <a href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="WhatsApp"
@@ -478,66 +535,81 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
     }
   };
 
+  // Module 3 mobile contract (all 10 styles): ONE 52px grid row —
+  // brand (max-w-[140px] truncate) | 1fr | lang pill 28 + cart 32 +
+  // menu 32. No inline nav, no search field/icon (drawer/bottom bar
+  // own those). Each style keeps ONLY its surface identity (glass /
+  // obsidian / double rules / masthead font / transparent-until-
+  // scrolled) on that row, so structure can never overflow 390px.
+  const mobileRow = (
+    cls: string,
+    style: React.CSSProperties,
+    brandNode: React.ReactNode = brand('mobile'),
+    extraAttrs: Record<string, string | undefined> = {},
+  ) => (
+    <div
+      className={`${mobileGridShow} ${stickyCls} h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3 py-0 ${cls}`}
+      style={style}
+      data-header-mobile=""
+      data-header-mobile-grid=""
+      {...extraAttrs}
+    >
+      {brandNode}
+      <span aria-hidden="true" className="min-w-0" />
+      {mobileEnd}
+    </div>
+  );
+
   const styleMobile = (): React.ReactNode => {
-    const row = (inner: React.ReactNode, cls: string, style: React.CSSProperties) => (
-      <div className={`${mobileShow.replace(/^flex/, 'grid')} ${stickyCls} h-[46px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3.5 py-0 ${cls}`} style={style} data-header-mobile-grid="">{inner}</div>
-    );
-    const start = (<span className="flex min-w-0 items-center gap-1.5">{menuBtn}{brand('mobile')}</span>);
-    const end = (<span className="flex shrink-0 items-center gap-1.5">{searchTrigger('mobile')}{cartPill('mobile')}</span>);
     switch (preset) {
       case 'apple-liquid-glass':
-        return (
-          <div className={`${mobileShow} ${stickyCls} px-3 pt-2 pb-1`}>
-            <div className="flex h-[46px] w-full items-center justify-between gap-2 rounded-full border border-white/50 px-3 shadow-[0_16px_34px_-16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]" style={glassStyle}>{start}{end}</div>
-          </div>
+        return mobileRow(
+          'rounded-full border border-white/50 shadow-[0_16px_34px_-16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]',
+          glassStyle,
         );
       case 'split-dynamic-island':
-        return (
-          <div className={`${mobileShow} ${stickyCls} items-center justify-between gap-2 px-3 pt-2 pb-1`}>
-            <div className="flex h-[46px] min-w-0 items-center gap-1 rounded-full border border-black/10 px-2.5 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{start}</div>
-            <div className="flex h-[46px] shrink-0 items-center rounded-full border border-black/10 px-2 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{end}</div>
-          </div>
+        return mobileRow(
+          'rounded-full border border-black/10 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]',
+          glassStyle,
         );
       case 'obsidian-floating-bar':
-        return (
-          <div className={`${mobileShow} ${stickyCls} px-3 pt-2 pb-1`}>
-            <div className="flex h-[46px] w-full items-center justify-between gap-2 rounded-[18px] border border-white/10 px-3 shadow-[0_20px_38px_-16px_rgba(0,0,0,0.65)]" style={obsidianStyle}>{start}{end}</div>
-          </div>
+        return mobileRow(
+          'rounded-[18px] border border-white/10 shadow-[0_20px_38px_-16px_rgba(0,0,0,0.65)]',
+          obsidianStyle,
         );
       case 'minimal-corner-docks':
-        return (
-          <div className={`${mobileShow} ${stickyCls} items-center justify-between gap-2 px-3 pt-2 pb-1`} style={{ color: textColor }}>
-            <div className="flex h-[46px] min-w-0 items-center gap-1 rounded-2xl border border-black/10 px-2.5 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{start}</div>
-            <div className="flex h-[46px] shrink-0 items-center rounded-2xl border border-black/10 px-2 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{end}</div>
-          </div>
+        return mobileRow(
+          'rounded-2xl border border-black/10 shadow-[0_14px_28px_-16px_rgba(0,0,0,0.4)]',
+          glassStyle,
         );
       case 'luxury-centered-editorial':
-        return row(<>{menuBtn}<div className="flex min-w-0 flex-1 items-center justify-center tracking-[0.18em] uppercase">{brand('mobile')}</div>{end}</>,
-          'border-y border-double', { ...barStyle, borderColor: hexA(textColor, 0.35), borderTopWidth: 3, borderBottomWidth: 3 });
+        return mobileRow(
+          'border-y border-double',
+          { ...barStyle, borderColor: hexA(textColor, 0.35), borderTopWidth: 3, borderBottomWidth: 3 },
+          <span className="block max-w-[140px] min-w-0 overflow-hidden tracking-[0.18em] uppercase">{brand('mobile')}</span>,
+        );
       case 'broadsheet-ink-masthead':
-        return row(<>{menuBtn}<div className="flex min-w-0 flex-1 items-center justify-center" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{brand('mobile')}</div>{end}</>,
-          'border-b-[3px] border-t-[5px] border-double', { ...barStyle, borderColor: textColor });
+        return mobileRow(
+          'border-b-[3px] border-t-[5px] border-double',
+          { ...barStyle, borderColor: textColor },
+          <span className="block max-w-[140px] min-w-0 overflow-hidden" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+            {brand('mobile')}
+          </span>,
+        );
       case 'command-search-header':
-        return row(
-          <>{brand('mobile')}
-            <button type="button" onClick={() => { buzz(); onSearch?.(); }}
-              className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold"
-              style={{ borderColor: 'rgba(0,0,0,0.15)', color: barText, backgroundColor: 'rgba(0,0,0,0.04)' }}>
-              <Search className="h-4 w-4 shrink-0 opacity-60" />
-              <span className="flex-1 truncate text-start opacity-70">{t('storefrontHeader.search')}</span>
-            </button>
-            {cartPill('mobile')}</>,
-          'border-b', { ...barStyle, borderColor: 'rgba(0,0,0,0.08)' });
+        // Search moves to the drawer / bottom bar on mobile — the
+        // command field is a desktop-only affordance now.
+        return mobileRow('border-b-2', { ...barStyle, borderColor: accent });
       case 'transparent-overlay-hero':
-        return (
-          <div className={`${mobileShow} ${stickyCls} h-[46px] items-center justify-between gap-2 px-3.5 py-0 transition-all duration-300 ${scrolled ? 'border-b border-white/40 shadow-[0_12px_28px_-18px_rgba(0,0,0,0.45)]' : ''}`}
-            style={scrolled ? glassStyle : { backgroundColor: 'transparent', color: textColor }} data-header-scrolled={scrolled || undefined}>
-            {start}{end}
-          </div>
+        return mobileRow(
+          `transition-all duration-300 ${scrolled ? 'border-b border-white/40 shadow-[0_12px_28px_-18px_rgba(0,0,0,0.45)]' : ''}`,
+          scrolled ? glassStyle : { backgroundColor: 'transparent', color: textColor },
+          brand('mobile'),
+          { 'data-header-scrolled': scrolled ? 'true' : undefined },
         );
       case 'frosted-edge-glass':
       case 'announcement-ticker-glass':
-        return row(<>{start}{end}</>, 'border-b border-white/40 shadow-[0_10px_26px_-18px_rgba(0,0,0,0.35)]', glassStyle);
+        return mobileRow('border-b border-white/40 shadow-[0_10px_26px_-18px_rgba(0,0,0,0.35)]', glassStyle);
       default:
         return null;
     }
@@ -653,56 +725,13 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           </div>
         </div>
       ))}
-      {/* Mobile: 46px bar, py-0 px-3.5 — menu trigger + brand | search + cart pill. */}
-      {!isStyle && (
-      <div
-        data-header-mobile-grid=""
-        className={`${mobileShow.replace(/^flex/, 'grid')} ${stickyCls} h-[46px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b px-3.5 py-0`}
-        style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
-      >
-        {preset === 'editorial-centered' ? (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                buzz();
-                onMenu?.();
-              }}
-              aria-label={t('storeLayout.menu')}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-              style={{ color: barText }}
-            >
-              <Menu className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <div className="flex min-w-0 flex-1 items-center justify-center">{brand('mobile')}</div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {searchTrigger('mobile')}
-              {cartPill('mobile')}
-            </div>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                buzz();
-                onMenu?.();
-              }}
-              aria-label={t('storeLayout.menu')}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-              style={{ color: barText }}
-            >
-              <Menu className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <span className="flex min-w-0 items-center">{brand('mobile')}</span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              {searchTrigger('mobile')}
-              {cartPill('mobile')}
-            </span>
-          </>
-        )}
-      </div>
-      )}
+      {/* Mobile (legacy presets): same Module 3 52px contract row as
+          the 10 styles — brand | 1fr | lang 28 + cart 32 + menu 32. */}
+      {!isStyle &&
+        mobileRow('border-b', {
+          ...barStyle,
+          borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
+        })}
     </div>
   );
 };

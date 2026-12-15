@@ -22,6 +22,7 @@ import type {
   TenantCustomerOrder,
 } from '../types';
 import { formatCurrencyEGP, formatNum, toLatinDigits } from '../utils/format-numbers';
+import { defaultShippingFeeFor, normalizeGovernorate } from './governorates';
 
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -323,11 +324,14 @@ export function shippingFeeFor(
   if (subtotal <= 0) return 0;
   const threshold = settings?.freeShippingThreshold ?? freeThreshold;
   if (threshold && threshold > 0 && subtotal >= threshold) return 0;
-  const per = settings?.shippingFees?.[governorate];
+  const fees = settings?.shippingFees;
+  const per = fees?.[governorate] ?? fees?.[normalizeGovernorate(governorate)];
   if (typeof per === 'number' && Number.isFinite(per) && per >= 0) return per;
   const def = settings?.shippingFeeDefault;
   if (typeof def === 'number' && Number.isFinite(def) && def >= 0) return def;
-  return LEGACY_SHIPPING_FEE;
+  // No merchant override: sensible per-governorate default (Cairo 50 …
+  // الوادي الجديد 130) instead of one flat fee for the whole country.
+  return defaultShippingFeeFor(governorate) ?? LEGACY_SHIPPING_FEE;
 }
 
 export type MerchantPaymentMethod = 'cash_on_delivery' | 'instapay' | 'vodafone_cash';

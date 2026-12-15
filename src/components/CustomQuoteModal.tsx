@@ -25,6 +25,7 @@ import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
 import { SketchButton } from './ui/SketchButton';
+import { SketchSelect } from './ui/SketchSelect';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
 export interface CustomQuotePayload {
@@ -385,36 +386,33 @@ export const CustomQuoteModal: React.FC<{
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="cq-store-type">{t('quote.storeType')}</label>
-                  <select
+                  <SketchSelect
                     id="cq-store-type"
                     className={inputCls}
+                    theme={isDarkMode ? 'dark' : 'light'}
                     value={form.storeType}
-                    onChange={(e) => set('storeType', e.target.value)}
-                  >
-                    {STORE_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nameAr}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set('storeType', v)}
+                    options={STORE_CATEGORIES.map((c) => ({ value: c.id, label: c.nameAr }))}
+                  />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cq-template">
                     {t('quote.templateInspiration')}
                   </label>
-                  <select
+                  <SketchSelect
                     id="cq-template"
                     className={inputCls}
+                    theme={isDarkMode ? 'dark' : 'light'}
                     value={form.templateInspiration}
-                    onChange={(e) => set('templateInspiration', e.target.value)}
-                  >
-                    <option value="">{t('quote.templateNone')}</option>
-                    {STUDIO_TEMPLATES.map((tmpl) => (
-                      <option key={tmpl.id} value={templateDisplayName(tmpl.nameEn)}>
-                        {templateDisplayName(tmpl.nameEn)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => set('templateInspiration', v)}
+                    options={[
+                      { value: '', label: t('quote.templateNone') },
+                      ...STUDIO_TEMPLATES.map((tmpl) => ({
+                        value: templateDisplayName(tmpl.nameEn),
+                        label: templateDisplayName(tmpl.nameEn),
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
               <div>

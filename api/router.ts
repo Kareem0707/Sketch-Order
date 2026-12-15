@@ -7,6 +7,7 @@ import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
 import adminOrders from './_lib/handlers/admin-orders.ts';
+import adminPlanUpgrades from './_lib/handlers/admin-plan-upgrades.ts';
 import adminSettings from './_lib/handlers/admin-settings.ts';
 import adminTestEmail from './_lib/handlers/admin-test-email.ts';
 import adminSupportConversations from './_lib/handlers/admin-support-conversations.ts';
@@ -17,6 +18,8 @@ import notifyAdminOrder from './_lib/handlers/notify-admin-order.ts';
 import ordersResend from './_lib/handlers/orders-resend.ts';
 import ordersSubmit from './_lib/handlers/orders-submit.ts';
 import ordersTrack from './_lib/handlers/orders-track.ts';
+import planUpgradeSubmit from './_lib/handlers/plan-upgrade-submit.ts';
+import referral from './_lib/handlers/referral.ts';
 import supportMessages from './_lib/handlers/support-messages.ts';
 import supportSend from './_lib/handlers/support-send.ts';
 import supportUpload from './_lib/handlers/support-upload.ts';
@@ -29,6 +32,7 @@ export const ROUTES: Record<string, Handler> = {
   'admin/change-password': adminChangePassword,
   'admin/login': adminLogin,
   'admin/orders': adminOrders,
+  'admin/plan-upgrades': adminPlanUpgrades,
   'admin/settings': adminSettings,
   'admin/test-email': adminTestEmail,
   'admin/support/conversations': adminSupportConversations,
@@ -39,6 +43,8 @@ export const ROUTES: Record<string, Handler> = {
   'orders/resend': ordersResend,
   'orders/submit': ordersSubmit,
   'orders/track': ordersTrack,
+  'plan-upgrade/submit': planUpgradeSubmit,
+  referral,
   'support/messages': supportMessages,
   'support/send': supportSend,
   'support/upload': supportUpload,

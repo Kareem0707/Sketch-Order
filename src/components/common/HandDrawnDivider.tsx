@@ -18,7 +18,7 @@ export const HandDrawnDivider: React.FC<DividerProps> = ({
           viewBox="0 0 1200 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full text-[#0F0F0F]"
+          className="w-full text-[#0F0F0F] dark:text-[#FAF8F5]/60"
           style={{ height: `${height}px` }}
           preserveAspectRatio="none"
         >
@@ -41,7 +41,7 @@ export const HandDrawnDivider: React.FC<DividerProps> = ({
           viewBox="0 0 1000 12"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full text-[#0F0F0F]"
+          className="w-full text-[#0F0F0F] dark:text-[#FAF8F5]/60"
           style={{ height: `${height}px` }}
           preserveAspectRatio="none"
         >
@@ -70,7 +70,7 @@ export const HandDrawnDivider: React.FC<DividerProps> = ({
           viewBox="0 0 1200 20"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full text-[#0F0F0F]"
+          className="w-full text-[#0F0F0F] dark:text-[#FAF8F5]/60"
           style={{ height: `${height}px` }}
           preserveAspectRatio="none"
         >
@@ -93,7 +93,7 @@ export const HandDrawnDivider: React.FC<DividerProps> = ({
           viewBox="0 0 1000 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full text-[#0F0F0F]"
+          className="w-full text-[#0F0F0F] dark:text-[#FAF8F5]/60"
           style={{ height: `${height}px` }}
           preserveAspectRatio="none"
         >
@@ -116,7 +116,7 @@ export const HandDrawnDivider: React.FC<DividerProps> = ({
         viewBox="0 0 1000 10"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="w-full text-[#0F0F0F]"
+        className="w-full text-[#0F0F0F] dark:text-[#FAF8F5]/60"
         style={{ height: `${height}px` }}
         preserveAspectRatio="none"
       >

@@ -52,7 +52,7 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB, matches bucket li
 export const MAX_BODY_CHARS = 4000;
 export const SIGNED_URL_TTL_SECONDS = 3600;
 export const SUPPORT_AUTO_ACK_AR =
-  'وصلتنا رسالتك يا بطل ✅ فريق Sketch Order هيرد عليك هنا في أقرب وقت — خليك قريب من الصفحة أو ارجع في أي وقت هتلاقي الرد مستنيك.';
+  'وصلتنا رسالتك! فريق Sketch Order هيرد عليك هنا في أقرب وقت — تقدر تتابع الرد من نفس النافذة في أي وقت.';
 
 export type SupportStatus = 'open' | 'pending' | 'closed';
 export type SenderType = 'customer' | 'admin' | 'system';

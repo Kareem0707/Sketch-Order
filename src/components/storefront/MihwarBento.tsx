@@ -461,7 +461,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
       style={{
         backgroundColor: '#101216',
         color: '#F2F3F5',
-        fontFamily: "'Cairo', sans-serif",
+        fontFamily: "var(--store-font-family, 'Cairo', sans-serif)",
       }}
     >
       <style>{`

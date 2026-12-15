@@ -1200,7 +1200,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
     <div
       dir="rtl"
       className="@container athar-root w-full overflow-x-clip"
-      style={{ backgroundColor: OBSIDIAN, color: IVORY, fontFamily: "'Noto Naskh Arabic', 'Amiri', serif" }}
+      style={{ backgroundColor: OBSIDIAN, color: IVORY, fontFamily: "var(--store-font-family, 'Noto Naskh Arabic', 'Amiri', serif)" }}
     >
       <style>{`
         .athar-blind:hover .athar-plus { transform: rotate(90deg); }

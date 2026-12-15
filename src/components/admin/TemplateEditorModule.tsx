@@ -47,6 +47,7 @@ import { COLOR_SCHEMES } from '../studioColorSchemes';
 import { TemplateMarketplaceCard, TemplateLiveStorefront } from '../templateCardComposition';
 import { Realistic3DIPhoneFrame } from '../hardware/Realistic3DIPhoneFrame';
 import { ProProductEditor } from '../ProProductEditor';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   BALANCED_MOTION_EFFECTS,
   MOTION_EFFECTS,
@@ -739,29 +740,31 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <select
+            <SketchSelect
               value={nicheFilter}
-              onChange={(e) => setNicheFilter(e.target.value)}
+              onChange={setNicheFilter}
               className={inputCls}
+              theme="light"
               aria-label="فلترة بالمجال"
-            >
-              <option value="all">كل المجالات</option>
-              {STORE_CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>{c.nameAr}</option>
-              ))}
-            </select>
-            <select
+              options={[
+                { value: 'all', label: 'كل المجالات' },
+                ...STORE_CATEGORIES.map((c) => ({ value: c.id, label: c.nameAr })),
+              ]}
+            />
+            <SketchSelect
               value={visibilityFilter}
-              onChange={(e) => setVisibilityFilter(e.target.value as typeof visibilityFilter)}
+              onChange={(v) => setVisibilityFilter(v as typeof visibilityFilter)}
               className={inputCls}
+              theme="light"
               aria-label="فلترة بالحالة"
-            >
-              <option value="all">كل الحالات</option>
-              <option value="visible">ظاهر</option>
-              <option value="hidden">مخفي</option>
-              <option value="featured">مميز</option>
-              <option value="overridden">عليه تعديل</option>
-            </select>
+              options={[
+                { value: 'all', label: 'كل الحالات' },
+                { value: 'visible', label: 'ظاهر' },
+                { value: 'hidden', label: 'مخفي' },
+                { value: 'featured', label: 'مميز' },
+                { value: 'overridden', label: 'عليه تعديل' },
+              ]}
+            />
           </div>
           <p className="text-[11px] font-bold text-[#5A5E68]">
             {fmtNum(managerRows.length)} قالب مطابق — مرتب بترتيب العرض الفعلي.
@@ -920,11 +923,13 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                     />
                   </Field>
                   <Field label="المجال (فلترة المعرض)">
-                    <select value={draft.nicheId} onChange={(e) => patch({ nicheId: e.target.value })} className={inputCls}>
-                      {STORE_CATEGORIES.map((c) => (
-                        <option key={c.id} value={c.id}>{c.nameAr}</option>
-                      ))}
-                    </select>
+                    <SketchSelect
+                      value={draft.nicheId}
+                      onChange={(v) => patch({ nicheId: v })}
+                      className={inputCls}
+                      theme="light"
+                      options={STORE_CATEGORIES.map((c) => ({ value: c.id, label: c.nameAr }))}
+                    />
                   </Field>
                   <Field label="اسم المجال المعروض (عربي — اختياري)" hint="بيحل محل شارة التصنيف على الكارت.">
                     <input
@@ -983,64 +988,70 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
               <div className={`${cardSoft} p-4 space-y-3`}>
                 <h3 className="font-black text-sm">الهيكل والتخطيط</h3>
                 <Field label="بريسيت الهيكل (42 بريسيت + 12 بنية إبداعية)" hint="اختيار بريسيت بيظبط المحاور الستة؛ عدّل أي محور بعدها براحتك.">
-                  <select
+                  <SketchSelect
                     value={draft.layoutPreset}
-                    onChange={(e) => {
-                      const preset = layoutPresetById(e.target.value);
+                    onChange={(v) => {
+                      const preset = layoutPresetById(v);
                       patch({
-                        layoutPreset: e.target.value,
+                        layoutPreset: v,
                         axes: preset ? { ...preset.axes } : draft.axes,
                       });
                     }}
                     className={inputCls}
-                  >
-                    <optgroup label="البريسيتات الـ42">
-                      {LAYOUT_PRESETS.map((p) => (
-                        <option key={p.id} value={p.id}>{p.name} — {p.nameEn}</option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="البنى الإبداعية الـ12">
-                      {PARADIGM_PRESETS.map((p) => (
-                        <option key={p.id} value={p.id}>{p.name} — {p.nameEn}</option>
-                      ))}
-                    </optgroup>
-                  </select>
+                    theme="light"
+                    options={[
+                      ...LAYOUT_PRESETS.map((p) => ({
+                        value: p.id,
+                        label: `${p.name} — ${p.nameEn}`,
+                        group: 'البريسيتات الـ42',
+                      })),
+                      ...PARADIGM_PRESETS.map((p) => ({
+                        value: p.id,
+                        label: `${p.name} — ${p.nameEn}`,
+                        group: 'البنى الإبداعية الـ12',
+                      })),
+                    ]}
+                  />
                 </Field>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {(Object.keys(AXIS_LABELS) as (keyof LayoutAxes)[]).map((axis) => (
                     <Field key={axis} label={AXIS_LABELS[axis].label}>
-                      <select
+                      <SketchSelect
                         value={draft.axes[axis]}
-                        onChange={(e) => patch({ axes: { ...draft.axes, [axis]: e.target.value } })}
+                        onChange={(v) => patch({ axes: { ...draft.axes, [axis]: v } })}
                         className={inputCls}
-                      >
-                        {Object.entries(AXIS_LABELS[axis].values).map(([value, label]) => (
-                          <option key={value} value={value}>{label}</option>
-                        ))}
-                      </select>
+                        theme="light"
+                        aria-label={AXIS_LABELS[axis].label}
+                        options={Object.entries(AXIS_LABELS[axis].values).map(([value, label]) => ({
+                          value,
+                          label,
+                        }))}
+                      />
                     </Field>
                   ))}
                   <Field label="نمط الهيرو (الكارت والمتجر)">
-                    <select
+                    <SketchSelect
                       value={draft.heroStyle}
-                      onChange={(e) => patch({ heroStyle: e.target.value as Draft['heroStyle'] })}
+                      onChange={(v) => patch({ heroStyle: v as Draft['heroStyle'] })}
                       className={inputCls}
-                    >
-                      {Object.entries(HERO_STYLE_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
+                      theme="light"
+                      options={Object.entries(HERO_STYLE_LABELS).map(([value, label]) => ({
+                        value,
+                        label,
+                      }))}
+                    />
                   </Field>
                   <Field label="نمط الكارت">
-                    <select
+                    <SketchSelect
                       value={draft.cardStyle}
-                      onChange={(e) => patch({ cardStyle: e.target.value as Draft['cardStyle'] })}
+                      onChange={(v) => patch({ cardStyle: v as Draft['cardStyle'] })}
                       className={inputCls}
-                    >
-                      {Object.entries(CARD_STYLE_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
+                      theme="light"
+                      options={Object.entries(CARD_STYLE_LABELS).map(([value, label]) => ({
+                        value,
+                        label,
+                      }))}
+                    />
                   </Field>
                 </div>
               </div>
@@ -1053,10 +1064,10 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                   <ColorField label="خلفية الكروت" value={draft.cardBg} onChange={(v) => patch({ cardBg: v })} />
                   <ColorField label="لون النص" value={draft.textColor} onChange={(v) => patch({ textColor: v })} />
                   <Field label="نظام الألوان الجاهز">
-                    <select
+                    <SketchSelect
                       value={draft.colorSchemeId}
-                      onChange={(e) => {
-                        const scheme = COLOR_SCHEMES.find((s) => s.id === e.target.value);
+                      onChange={(v) => {
+                        const scheme = COLOR_SCHEMES.find((s) => s.id === v);
                         patch(
                           scheme
                             ? {
@@ -1071,22 +1082,26 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                         );
                       }}
                       className={inputCls}
-                    >
-                      <option value="">ألوان القالب نفسه</option>
-                      {COLOR_SCHEMES.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </select>
+                      theme="light"
+                      options={[
+                        { value: '', label: 'ألوان القالب نفسه' },
+                        ...COLOR_SCHEMES.map((s) => ({ value: s.id, label: s.name })),
+                      ]}
+                    />
                   </Field>
                   <Field label="الخط الافتراضي">
-                    <select value={draft.fontFamily} onChange={(e) => patch({ fontFamily: e.target.value })} className={inputCls}>
-                      {!FONT_OPTIONS.some((f) => f.value === draft.fontFamily) ? (
-                        <option value={draft.fontFamily}>خط القالب الحالي</option>
-                      ) : null}
-                      {FONT_OPTIONS.map((f) => (
-                        <option key={f.value} value={f.value}>{f.label}</option>
-                      ))}
-                    </select>
+                    <SketchSelect
+                      value={draft.fontFamily}
+                      onChange={(v) => patch({ fontFamily: v })}
+                      className={inputCls}
+                      theme="light"
+                      options={[
+                        ...(!FONT_OPTIONS.some((f) => f.value === draft.fontFamily)
+                          ? [{ value: draft.fontFamily, label: 'خط القالب الحالي' }]
+                          : []),
+                        ...FONT_OPTIONS.map((f) => ({ value: f.value, label: f.label })),
+                      ]}
+                    />
                   </Field>
                 </div>
                 <Field

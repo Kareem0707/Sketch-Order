@@ -53,6 +53,7 @@ import {
   variantsOf,
 } from './storefront/productVariants';
 import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
+import { SketchSelect } from './ui/SketchSelect';
 
 const inputCls =
   'w-full rounded-xl border-2 border-black/60 bg-white px-3 py-2 text-sm font-bold text-[#0F0F0F] placeholder:text-zinc-400 focus:outline-none focus:border-[#D9722B]';
@@ -479,21 +480,21 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
       <div>
         <span className={labelCls}>{t('editor.category')}</span>
         <div className="flex gap-1.5">
-          <select
+          <SketchSelect
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className={`${inputCls} flex-1`}
-            data-editor-category
-          >
-            {assignable.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-            {category && !assignable.includes(category) && (
-              <option value={category}>{category}</option>
-            )}
-          </select>
+            onChange={setCategory}
+            className={inputCls}
+            wrapperClassName="flex-1"
+            theme="light"
+            aria-label={t('editor.category')}
+            dataAttributes={{ 'data-editor-category': '' }}
+            options={[
+              ...assignable.map((c) => ({ value: c, label: c })),
+              ...(category && !assignable.includes(category)
+                ? [{ value: category, label: category }]
+                : []),
+            ]}
+          />
           <button
             type="button"
             onClick={() => setCreatingCategory((v) => !v)}

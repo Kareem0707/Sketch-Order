@@ -13,7 +13,6 @@ import {
  Sparkles,
  Phone,
  Store,
- MapPin,
  AlertCircle,
  Mail,
  ExternalLink,
@@ -65,6 +64,8 @@ import {
   compressReceiptImage,
 } from '../utils/compress-receipt';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
+import { SketchSelect } from './ui/SketchSelect';
+import { generateStoreSlug } from '../utils/auto-slugify';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 import { useLanguage, type TFunction } from '../i18n';
@@ -432,6 +433,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [notifyWarning, setNotifyWarning] = useState<string>('');
  const orderIdRef = useRef<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
+ // Module 5 auto-slug: the link auto-populates from the brand name
+ // (generateStoreSlug) until the client edits it by hand. Clearing
+ // the field (or tapping «توليد تلقائي من الاسم») resets to auto.
+ const [slugManual, setSlugManual] = useState<boolean>(false);
  const [generatedOrderId, setGeneratedOrderId] = useState<string>('');
  const [copiedField, setCopiedField] = useState<'instapay' | 'vodafone_cash' | null>(null);
  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'instapay' | 'vodafone_cash'>('instapay');
@@ -441,7 +446,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // incremented only after a real order saves (never in demo checkout,
  // which is a different component and never touches promo codes).
  const [promoInput, setPromoInput] = useState('');
- const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPct: number } | null>(null);
+ const [appliedPromo, setAppliedPromo] = useState<{
+   code: string;
+   discountPct: number;
+   // Referral coupon ({SLUG}SK): referrer credited on approval;
+   // never counted as an admin-promo redemption.
+   kind?: 'promo' | 'referral';
+   referrerSlug?: string;
+   referrerStoreName?: string;
+ } | null>(null);
  const [promoError, setPromoError] = useState('');
  const [promoChecking, setPromoChecking] = useState(false);
 
@@ -485,7 +498,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setAppliedPromo(null);
    setPromoError('');
    setSelectedTemplateId(cfg ? cfg.templateId : null);
-   setDesiredSubdomain(cfg ? explicitStudioSlug(cfg) : '');
+   const studioSlug = cfg ? explicitStudioSlug(cfg) : '';
+   setSlugManual(Boolean(studioSlug));
+   setDesiredSubdomain(
+     studioSlug || generateStoreSlug(cfg ? explicitStudioStoreName(cfg) : ''),
+   );
    setQuoteFromInitialPlan(plan === 'custom');
    setCustomQuoteOpen(plan === 'custom');
    setFormData((prev) => ({
@@ -536,30 +553,48 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
    setPromoChecking(true);
    setPromoError('');
-   const result = await validatePromoCode(promoInput);
+   const result = await validatePromoCode(promoInput, {
+     slug: desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''),
+     email: formData.customerEmail?.trim() ?? '',
+   });
    setPromoChecking(false);
    if (result.status === 'ok' && result.discountPct !== null) {
-     setAppliedPromo({ code: result.code, discountPct: result.discountPct });
+     setAppliedPromo({
+       code: result.code,
+       discountPct: result.discountPct,
+       kind: result.kind ?? 'promo',
+       referrerSlug: result.referrerSlug,
+       referrerStoreName: result.referrerStoreName,
+     });
      playCashSound();
      return;
    }
    setAppliedPromo(null);
    setPromoError(
-     t(
-       result.status === 'inactive'
-         ? 'promo.inactive'
-         : result.status === 'expired'
-           ? 'promo.expired'
-           : result.status === 'exhausted'
-             ? 'promo.exhausted'
-             : 'promo.invalid',
-     ),
+     result.referralReason === 'self_referral'
+       ? lang === 'ar'
+         ? 'ما ينفعش تستخدم كود إحالة متجرك على طلبك نفسه.'
+         : "You can't use your own store's referral code on your own order."
+       : result.referralReason === 'store_not_active'
+         ? lang === 'ar'
+           ? 'كود الإحالة ده لمتجر مش مفعّل حالياً.'
+           : 'This referral code belongs to a store that is not active yet.'
+         : t(
+             result.status === 'inactive'
+               ? 'promo.inactive'
+               : result.status === 'expired'
+                 ? 'promo.expired'
+                 : result.status === 'exhausted'
+                   ? 'promo.exhausted'
+                   : 'promo.invalid',
+           ),
    );
  };
 
- // Slug is a structured field the client types (M1): no derivation
- // from the store name and no 'mybrand' fallback — empty stays empty
- // until the client writes their link.
+ // Slug is a structured field (M1) that now auto-populates from the
+ // brand name (Module 5, utils/auto-slugify) until the client edits
+ // it manually; there is still no 'mybrand' fallback — a name that
+ // slugs to '' leaves the field empty for the client to write.
  const cleanSubdomain = desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
  const selectedTemplate =
    STUDIO_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? null;
@@ -622,6 +657,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    const file = e.target.files?.[0];
    e.target.value = '';
    if (!file) return;
+   await handleReceiptFile(file);
+ };
+
+ const handleReceiptFile = async (file: File) => {
    if (!file.type.startsWith('image/')) { setReceiptError(t('order.034')); return; }
    if (file.size > RECEIPT_MAX_BYTES) {
      setReceiptError('حجم صورة التحويل أكبر من 15MB — اختر سكرين شوت أصغر وحاول تاني.');
@@ -802,6 +841,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        planName: currentPlan.name,
        amount: promoTotals ? promoTotals.totalEgp : currentPlan.price,
        promoCode: promoTotals && appliedPromo ? appliedPromo.code : undefined,
+       referralCode:
+         promoTotals && appliedPromo?.kind === 'referral' ? appliedPromo.code : undefined,
+       referrerSlug:
+         promoTotals && appliedPromo?.kind === 'referral'
+           ? appliedPromo.referrerSlug
+           : undefined,
        originalAmount: promoTotals ? promoTotals.originalEgp : undefined,
        discountPct: promoTotals && appliedPromo ? appliedPromo.discountPct : undefined,
        templateId: selectedTemplate.id,
@@ -890,8 +935,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        }
      }
 
-     // Real cloud-saved order only: count the promo use.
-     if (promoTotals && appliedPromo) {
+     // Real cloud-saved order only: count the promo use. Referral
+     // codes have no used_count — the server recorded the pending
+     // referral at submit and credits it on approval.
+     if (promoTotals && appliedPromo && appliedPromo.kind !== 'referral') {
        void redeemPromoCode(appliedPromo.code);
      }
      window.dispatchEvent(new Event('sketch_order_new_request'));
@@ -1190,6 +1237,12 @@ ${t('order.155')}`;
  value={formData.storeName}
  onChange={(e) => {
  setFormData({ ...formData, storeName: e.target.value });
+ // Auto-slug (Module 5): follow the brand name until the client
+ // edits the link by hand; the availability badge below keys off
+ // cleanSubdomain, so it re-checks on every auto change too.
+ if (!slugManual) {
+ setDesiredSubdomain(generateStoreSlug(e.target.value));
+ }
  if (stepErrors.storeName) {
  setStepErrors((prev) => ({ ...prev, storeName: '' }));
  }
@@ -1221,8 +1274,17 @@ ${t('order.155')}`;
  type="text"
  placeholder="مثال: sitra-store"
  value={desiredSubdomain}
+ maxLength={32}
  onChange={(e) => {
- setDesiredSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
+ const next = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
+ if (!next) {
+ // Clearing the field resets auto-generation from the name.
+ setSlugManual(false);
+ setDesiredSubdomain(generateStoreSlug(formData.storeName));
+ } else {
+ setSlugManual(true);
+ setDesiredSubdomain(next);
+ }
  if (stepErrors.subdomain) {
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
@@ -1236,13 +1298,32 @@ ${t('order.155')}`;
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.subdomain}
  </p>
  )}
- {/* Slug availability badge (existing checker) — only once the
-     client has actually typed a slug. */}
+ {slugManual ? (
+ <button
+ type="button"
+ onClick={() => {
+ playClick();
+ setSlugManual(false);
+ setDesiredSubdomain(generateStoreSlug(formData.storeName));
+ }}
+ className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[#D9722B] dark:text-[#E88B4D] hover:underline"
+ >
+ <Sparkles className="w-3.5 h-3.5" />
+ توليد تلقائي من الاسم
+ </button>
+ ) : cleanSubdomain ? (
+ <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+ يُولّد تلقائياً من اسم البراند — عدّله يدوياً لو حابب لينك مختلف.
+ </p>
+ ) : null}
+ {/* Slug availability badge (existing checker) — keyed off
+     cleanSubdomain, so auto-generated and manual slugs both
+     trigger it the moment they exist. */}
  {cleanSubdomain ? (
  <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold text-zinc-900 dark:text-zinc-300">
  <div className="flex items-center gap-1.5 min-w-0 shrink-0">
  <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
- <span className="inline-flex items-center gap-1">{t('order.075')}<Check className="w-3.5 h-3.5 text-emerald-500" /></span>
+ <span className="inline-flex items-center gap-1">{t('order.075')}<Check className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" /></span>
  </div>
  <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
  sketchorder.vercel.app/#/store/{cleanSubdomain}
@@ -1250,7 +1331,7 @@ ${t('order.155')}`;
  </div>
  ) : (
  <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-   اكتب اسم اللينك اللي هيظهر لعملائك — حروف إنجليزية وشرطات فقط.
+   هيتولّد تلقائياً من اسم البراند، أو اكتبه بنفسك — حروف إنجليزية وشرطات فقط.
  </p>
  )}
  </div>
@@ -1281,24 +1362,24 @@ ${t('order.155')}`;
  
  {/* Google Sign-In Identity Card */}
  <div className="p-3.5 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-50 dark:bg-[#1C1C1C]/80 sketch-border-1 sketch-shadow-sm space-y-2.5">
-   <div className="flex items-center justify-between">
-     <div className="flex items-center gap-2">
+   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+     <div className="flex min-w-0 items-center gap-2">
        <GoogleGIcon />
-       <span className="font-heading font-black text-xs sm:text-sm text-[#0F0F0F] dark:text-white">{t('order.077')}</span>
+       <span className="min-w-0 font-heading font-black text-xs sm:text-sm leading-snug text-[#0F0F0F] dark:text-white">{t('order.077')}</span>
      </div>
      {formData.isGoogleVerified ? (
-       <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
-         <CheckCircle2 className="w-3 h-3" />
+       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/[0.07] px-2 py-0.5 rounded-full border border-[#D9722B]/40 flex items-center gap-1">
+         <CheckCircle2 className="w-3 h-3 shrink-0" />
          <span>{t('order.078')}</span>
        </span>
      ) : (
-       <span className="text-[10px] font-mono font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-full border border-red-500/20">{t('order.079')}</span>
+       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 rounded-full border border-black/15 dark:border-white/20">{t('order.079')}</span>
      )}
    </div>
 
    {formData.isGoogleVerified ? (
-     <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] shadow-xs">
-       <div className="flex items-center gap-2.5">
+     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 p-2.5 rounded-2xl bg-white dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] shadow-xs">
+       <div className="flex min-w-0 flex-1 items-center gap-2.5">
          {formData.googleProfile?.picture ? (
            <img
              src={formData.googleProfile.picture}
@@ -1311,12 +1392,12 @@ ${t('order.155')}`;
              {formData.fullName?.charAt(0) || 'G'}
            </div>
          )}
-         <div>
-           <div className="text-xs font-black text-zinc-900 dark:text-white leading-tight flex items-center gap-1.5">
-             <span>{formData.fullName}</span>
-             <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded-full font-bold inline-flex items-center gap-0.5">{t('order.080')}<Check className="w-3 h-3" /></span>
+         <div className="min-w-0 flex-1">
+           <div className="text-xs font-black text-zinc-900 dark:text-white leading-tight flex flex-wrap items-center gap-x-1.5 gap-y-1">
+             <span className="min-w-0 break-words">{formData.fullName}</span>
+             <span className="shrink-0 whitespace-nowrap text-[9px] bg-[#D9722B]/[0.07] text-[#D9722B] dark:text-[#E88B4D] px-1.5 py-0.5 rounded-full font-bold inline-flex items-center gap-0.5">{t('order.080')}<Check className="w-3 h-3" /></span>
            </div>
-           <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">{formData.customerEmail}</div>
+           <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 break-all" dir="ltr">{formData.customerEmail}</div>
          </div>
        </div>
        <button
@@ -1324,7 +1405,7 @@ ${t('order.155')}`;
          onClick={handleGoogleSwitchAccount}
          disabled={switchingGoogleAccount}
          aria-busy={switchingGoogleAccount}
-         className="text-[11px] font-bold text-red-500 hover:underline px-2.5 py-1 rounded-lg border border-red-500/20 hover:bg-red-500/10 transition-colors disabled:opacity-70 disabled:cursor-wait flex items-center gap-1.5 shrink-0"
+         className="text-[11px] font-bold text-[#0F0F0F] dark:text-white hover:underline px-2.5 py-1 rounded-lg border border-black/20 dark:border-white/25 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors disabled:opacity-70 disabled:cursor-wait flex items-center gap-1.5 shrink-0 whitespace-nowrap"
        >
          {switchingGoogleAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
          {switchingGoogleAccount ? t('auth.005') : t('order.081')}
@@ -1341,7 +1422,7 @@ ${t('order.155')}`;
          className="w-full py-2.5 px-3.5 rounded-xl border-2 border-zinc-300 dark:border-[#333333] bg-white dark:bg-[#262626] hover:bg-neutral-100 dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white font-heading font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-transform active:scale-98"
        >
          <GoogleGIcon />
-         <span>{t('order.082')}</span>
+         <span className="min-w-0 leading-snug">{t('order.082')}</span>
        </button>
        <p className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold text-center">{t('order.083')}</p>
      </div>
@@ -1453,21 +1534,23 @@ ${t('order.155')}`;
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
  <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.088')}</label>
- <select
+ <SketchSelect
  value={formData.storeType}
- onChange={(e) => setFormData({ ...formData, storeType: e.target.value })}
+ onChange={(v) => setFormData({ ...formData, storeType: v })}
+ aria-label={t('order.088')}
  className="w-full p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden"
- >
- <option value={t('order.023')}>{t('order.023')}</option>
- <option value={t('order.025')}>{t('order.025')}</option>
- <option value={t('order.024')}>{t('order.024')}</option>
- <option value={t('order.028')}>{t('order.028')}</option>
- <option value={t('order.027')}>{t('order.027')}</option>
- <option value={t('order.026')}>{t('order.026')}</option>
- <option value={t('order.022')}>{t('order.022')}</option>
- <option value={t('order.029')}>{t('order.029')}</option>
- <option value={t('order.030')}>{t('order.030')}</option>
- </select>
+ options={[
+ 'order.023',
+ 'order.025',
+ 'order.024',
+ 'order.028',
+ 'order.027',
+ 'order.026',
+ 'order.022',
+ 'order.029',
+ 'order.030',
+ ].map((key) => ({ value: t(key), label: t(key) }))}
+ />
  {formData.storeType === t('order.030') && (
  <input
  type="text"
@@ -1481,22 +1564,21 @@ ${t('order.155')}`;
 
  <div>
  <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.089')}</label>
- <div className="relative">
- <MapPin className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
- <select
+ <SketchSelect
  value={formData.governorate}
- onChange={(e) => setFormData({ ...formData, governorate: e.target.value })}
+ onChange={(v) => setFormData({ ...formData, governorate: v })}
+ aria-label={t('order.089')}
  className="w-full p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden"
- >
- <option value={t('order.031')}>{t('order.031')}</option>
- <option value={t('order.050')}>{t('order.050')}</option>
- <option value={t('order.051')}>{t('order.051')}</option>
- <option value={t('order.052')}>{t('order.052')}</option>
- <option value={t('order.053')}>{t('order.053')}</option>
- <option value={t('order.054')}>{t('order.054')}</option>
- <option value={t('order.055')}>{t('order.055')}</option>
- </select>
- </div>
+ options={[
+ 'order.031',
+ 'order.050',
+ 'order.051',
+ 'order.052',
+ 'order.053',
+ 'order.054',
+ 'order.055',
+ ].map((key) => ({ value: t(key), label: t(key) }))}
+ />
  </div>
  </div>
 
@@ -1532,87 +1614,132 @@ ${t('order.155')}`;
  {/* ---------------------------------------------------- */}
  {currentStep === 3 && (
  <div className="space-y-4 animate-in fade-in duration-200">
-       {/* Selected Package & Price Summary Box (Requested by User) */}
-       <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-amber-500/10 dark:bg-amber-500/15 sketch-border-1 sketch-shadow-sm space-y-2.5">
-         <div className="flex items-center justify-between">
-           <span className="text-[10px] sm:text-[11px] font-mono font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-500/30">{t('order.092')}</span>
-           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 font-mono">{t('order.093')}</span>
-         </div>
+       {/* Module 7 — checkout 3-token system: ink (#0F0F0F / white),
+          neutral surface (white / #1C1C1C + hairline borders) and
+          ONE accent (orange #D9722B). No amber/green/red/purple
+          boxes anywhere in the steps; red stays for errors only. */}
+      {/* Selected package — clean summary card, price in orange */}
+      <div className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] sketch-border-1 sketch-shadow-sm space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 rounded-full border border-black/15 dark:border-white/20">{t('order.092')}</span>
+          <span className="text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60 font-mono">{t('order.093')}</span>
+        </div>
 
-         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-b border-amber-500/20 pb-2.5">
-           <div>
-             <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white leading-tight">
-               {currentPlan.name}
-             </h3>
-             <p className="text-[11px] text-zinc-600 dark:text-zinc-300 font-bold mt-0.5">
-               {currentPlan.badge}
-             </p>
-           </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-b border-black/10 dark:border-white/10 pb-2.5">
+          <div className="min-w-0">
+            <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white leading-tight">
+              {currentPlan.name}
+            </h3>
+            <p className="text-[11px] text-zinc-600 dark:text-zinc-300 font-bold mt-0.5">
+              {currentPlan.badge}
+            </p>
+          </div>
 
-           <div className="text-right sm:text-left shrink-0">
-             <span className="text-xl sm:text-2xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
-               {totalPriceDisplay}
-             </span>
-             {promoTotals ? (
-               <span className="text-xs font-black font-mono text-zinc-500 dark:text-zinc-400 line-through block">
-                 {formatCurrencyEGP(promoTotals.originalEgp)}
-               </span>
-             ) : null}
-             <span className="text-[10px] block font-bold text-zinc-500 dark:text-zinc-400">{t('order.094')}</span>
-           </div>
-         </div>
+          <div className="text-right sm:text-left shrink-0">
+            <span className="text-xl sm:text-2xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+              {totalPriceDisplay}
+            </span>
+            {promoTotals ? (
+              <span className="text-xs font-black font-mono text-zinc-500 dark:text-zinc-400 line-through block">
+                {formatCurrencyEGP(promoTotals.originalEgp)}
+              </span>
+            ) : null}
+            <span className="text-[10px] block font-bold text-zinc-500 dark:text-zinc-400">{t('order.094')}</span>
+          </div>
+        </div>
 
-         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
-           <span className="font-bold">{t('order.095')}{' '}<strong>{formData.storeName || t('order.056')}</strong>
-           </span>
-           <span className="font-mono text-[11px] text-[#D9722B] font-bold break-all min-w-0" dir="ltr">
-             https://sketchorder.vercel.app/#/store/{cleanSubdomain}
-           </span>
-         </div>
-       </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
+          <span className="font-bold min-w-0">{t('order.095')}{' '}<strong className="break-words">{formData.storeName || t('order.056')}</strong>
+          </span>
+          <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
+            https://sketchorder.vercel.app/#/store/{cleanSubdomain}
+          </span>
+        </div>
+      </div>
 
- 
- {/* Payment Methods — InstaPay + Vodafone Cash, each with its logo */}
+ {/* Payment methods — two IDENTICAL cards; selection is the orange
+     border + 7% orange wash + filled radio, nothing else changes.
+     Full labels, never truncated. Numbers/logic unchanged. */}
  <div>
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">{t('order.096')}</label>
- <div className="space-y-2">
- <button type="button" onClick={() => setSelectedPaymentMethod('instapay')} aria-pressed={selectedPaymentMethod === 'instapay'} className={`w-full p-3 text-sm font-black border-2 sketch-border-2 bg-emerald-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between gap-2 cursor-pointer ${selectedPaymentMethod === 'instapay' ? 'border-emerald-600 ring-2 ring-emerald-600 dark:border-emerald-500 dark:ring-emerald-500' : 'border-[#0F0F0F] dark:border-[#333333]'}`}>
- <span className="flex items-center gap-2 min-w-0"><InstaPayLogo className="w-6 h-6 shrink-0" /><span className="truncate">{t('order.097')}</span></span>
- <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">{t('order.098')}</span>
+ <div className="space-y-2" role="radiogroup" aria-label={t('order.096')}>
+ {([
+ {
+ id: 'instapay' as const,
+ Logo: InstaPayLogo,
+ title: 'إنستاباي — InstaPay',
+ subtitle: 'تحويل فوري لحظي',
+ },
+ {
+ id: 'vodafone_cash' as const,
+ Logo: VodafoneCashLogo,
+ title: 'فودافون كاش — Vodafone Cash',
+ subtitle: 'محفظة إلكترونية',
+ },
+ ]).map(({ id, Logo, title, subtitle }) => {
+ const isSelected = selectedPaymentMethod === id;
+ return (
+ <button
+ key={id}
+ type="button"
+ role="radio"
+ aria-checked={isSelected}
+ onClick={() => setSelectedPaymentMethod(id)}
+ className={`w-full p-3.5 border-2 sketch-border-2 text-[#0F0F0F] dark:text-white flex items-center gap-3 text-start cursor-pointer transition-colors ${
+ isSelected
+ ? 'border-[#D9722B] bg-[#D9722B]/[0.07]'
+ : 'border-[#0F0F0F]/25 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] hover:border-[#0F0F0F]/60 dark:hover:border-white/40'
+ }`}
+ >
+ <span
+ aria-hidden="true"
+ className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+ isSelected ? 'border-[#D9722B]' : 'border-[#0F0F0F]/40 dark:border-white/40'
+ }`}
+ >
+ {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-[#D9722B]" />}
+ </span>
+ <Logo className="w-7 h-7 shrink-0" />
+ <span className="min-w-0 flex-1">
+ <span className="block text-sm font-black leading-snug">{title}</span>
+ <span className="block text-[11px] font-bold leading-snug text-[#0F0F0F]/60 dark:text-white/60">{subtitle}</span>
+ </span>
  </button>
- <button type="button" onClick={() => setSelectedPaymentMethod('vodafone_cash')} aria-pressed={selectedPaymentMethod === 'vodafone_cash'} className={`w-full p-3 text-sm font-black border-2 sketch-border-2 bg-red-500/10 text-[#0F0F0F] dark:text-white flex items-center justify-between gap-2 cursor-pointer ${selectedPaymentMethod === 'vodafone_cash' ? 'border-red-600 ring-2 ring-red-600 dark:border-red-500 dark:ring-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'}`}>
- <span className="flex items-center gap-2 min-w-0"><VodafoneCashLogo className="w-6 h-6 shrink-0" /><span className="truncate">{t('order.163')}</span></span>
- <span className="text-[11px] font-bold text-red-600 dark:text-red-400 shrink-0">{t('order.164')}</span>
- </button>
+ );
+ })}
  </div>
  </div>
 
- {/* 1-Click Copy Accounts Box */}
- <div className="p-3.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-zinc-100/60 dark:bg-[#D9722B]/10 space-y-2.5">
+ {/* Transfer box — ONLY the selected method's number, monochrome.
+     Copy + (InstaPay) open-app link; no brand-coloured boxes. */}
+ <div className="p-3.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] space-y-3">
  <span className="text-xs font-black text-[#0F0F0F] dark:text-zinc-200 block">{t('order.099')}</span>
 
- {/* InstaPay Copy Row */}
- <div className="flex items-center justify-between p-2.5 bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F]/30 dark:border-[#333333] rounded-xl">
- <div className="text-right flex items-center gap-2 min-w-0">
- <InstaPayLogo className="w-6 h-6 shrink-0" />
+ <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
  <div className="min-w-0">
- <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{t('order.100')}</div>
- <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
- {INSTAPAY_NUMBER}
+ <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+ {t(selectedPaymentMethod === 'vodafone_cash' ? 'order.165' : 'order.100')}
  </div>
+ <div className="font-mono font-black text-lg tracking-wider text-[#0F0F0F] dark:text-white" dir="ltr">
+ {selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER}
  </div>
  </div>
 
  <button
  type="button"
- onClick={() => handleCopyText(INSTAPAY_NUMBER, 'instapay')}
- className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
- copiedField === 'instapay'
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white'
- : 'bg-zinc-100 dark:bg-zinc-800/60 text-[#D9722B] dark:text-[#E88B4D] border border-zinc-200 dark:border-[#D9722B] hover:bg-zinc-200 dark:hover:bg-zinc-700'
+ onClick={() =>
+ handleCopyText(
+ selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER,
+ selectedPaymentMethod,
+ )
+ }
+ className={`px-3.5 py-2 rounded-lg text-xs font-black flex items-center gap-1.5 shrink-0 transition-colors ${
+ copiedField === selectedPaymentMethod
+ ? 'bg-[#0F0F0F] text-white dark:bg-white dark:text-[#0F0F0F]'
+ : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white border-2 border-[#0F0F0F] dark:border-white/40 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
  }`}
  >
- {copiedField === 'instapay' ? (
+ {copiedField === selectedPaymentMethod ? (
  <>
  <Check className="w-3.5 h-3.5" />
  <span>{t('order.101')}</span>
@@ -1620,59 +1747,26 @@ ${t('order.155')}`;
  ) : (
  <>
  <Copy className="w-3.5 h-3.5" />
- <span>{t('order.102')}</span>
+ <span>نسخ الرقم</span>
  </>
  )}
  </button>
  </div>
 
- {/* Vodafone Cash Copy Row */}
- <div className="flex items-center justify-between p-2.5 bg-white dark:bg-[#1C1C1C] border border-[#0F0F0F]/30 dark:border-[#333333] rounded-xl">
- <div className="text-right flex items-center gap-2 min-w-0">
- <VodafoneCashLogo className="w-6 h-6 shrink-0" />
- <div className="min-w-0">
- <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{t('order.165')}</div>
- <div className="font-mono font-black text-sm text-[#E60000] dark:text-[#FF5C5C]" dir="ltr">
- {VODAFONE_CASH_NUMBER}
- </div>
- </div>
- </div>
-
- <button
- type="button"
- onClick={() => handleCopyText(VODAFONE_CASH_NUMBER, 'vodafone_cash')}
- className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all shrink-0 ${
- copiedField === 'vodafone_cash'
- ? 'bg-[#E60000] text-white'
- : 'bg-zinc-100 dark:bg-zinc-800/60 text-[#E60000] dark:text-[#FF5C5C] border border-zinc-200 dark:border-[#E60000] hover:bg-zinc-200 dark:hover:bg-zinc-700'
- }`}
+ {selectedPaymentMethod === 'instapay' ? (
+ <a
+ href={INSTAPAY_LINK}
+ target="_blank"
+ rel="noreferrer"
+ className="flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-white/40 bg-[#0F0F0F] dark:bg-white text-white dark:text-[#0F0F0F] text-xs font-black hover:opacity-90 transition-opacity"
  >
- {copiedField === 'vodafone_cash' ? (
- <>
- <Check className="w-3.5 h-3.5" />
- <span>{t('order.101')}</span>
- </>
- ) : (
- <>
- <Copy className="w-3.5 h-3.5" />
- <span>{t('order.102')}</span>
- </>
- )}
- </button>
- </div>
-
- {selectedPaymentMethod === 'vodafone_cash' ? (
- <div className="flex items-center justify-center gap-2 p-2.5 bg-[#E60000] text-white rounded-xl text-xs font-black">
- <ExternalLink className="w-4 h-4" />
- <span>{t('order.168')}</span>
- </div>
- ) : (
- <a href={INSTAPAY_LINK} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 p-2.5 bg-[#6C2BD9] text-white rounded-xl text-xs font-black hover:opacity-90">
- <ExternalLink className="w-4 h-4" />
- <span>{t('order.103')}</span>
+ فتح إنستاباي ↗
  </a>
+ ) : (
+ <p className="text-center text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
+ {t('order.168')}
+ </p>
  )}
-
  </div>
 
  {/* Receipt Upload Box */}
@@ -1681,8 +1775,8 @@ ${t('order.155')}`;
  {receiptError ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{receiptError}</div>) : null}
  {stepErrors.receipt ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{stepErrors.receipt}</div>) : null}
  {receiptBase64 ? (
- <div className="flex items-center justify-between p-2.5 bg-white dark:bg-[#1C1C1C] border-2 border-[#D9722B] dark:border-[#D9722B]/60 dark:border-[#D9722B] rounded-xl shadow-xs">
- <div className="flex items-center gap-2.5">
+ <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 p-2.5 bg-white dark:bg-[#1C1C1C] border-2 border-[#D9722B] rounded-xl shadow-xs">
+ <div className="flex min-w-0 items-center gap-2.5">
  <img src={receiptBase64} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-slate-300 dark:border-[#333333]" />
  <div>
  <span className="text-xs font-black text-[#D9722B] dark:text-[#E88B4D] flex items-center gap-1">
@@ -1702,17 +1796,32 @@ ${t('order.155')}`;
    setReceiptCompressed(false);
    setReceiptError('');
  }}
- className="text-xs text-red-600 dark:text-red-400 font-bold hover:underline px-2 py-1 disabled:opacity-40"
+ className="text-xs text-[#0F0F0F] dark:text-white font-bold hover:underline px-2 py-1 disabled:opacity-40 shrink-0"
  >{t('order.107')}</button>
  </div>
  ) : (
- <label className={`flex items-center justify-center gap-2 p-3 border-2 border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-white dark:bg-[#1C1C1C] hover:bg-neutral-50 dark:hover:bg-[#262626] text-xs font-black transition-colors ${receiptCompressing ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}>
+ <label
+ onDragOver={(e) => e.preventDefault()}
+ onDrop={(e) => {
+ e.preventDefault();
+ const file = e.dataTransfer.files?.[0];
+ if (file && !receiptCompressing) void handleReceiptFile(file);
+ }}
+ className={`flex flex-col items-center justify-center gap-2 px-4 py-6 text-center border-2 border-dashed border-[#0F0F0F]/50 dark:border-white/30 sketch-border-tag bg-white dark:bg-[#1C1C1C] hover:border-[#D9722B] hover:bg-[#D9722B]/[0.07] transition-colors ${receiptCompressing ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}
+ >
+ <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F0F0F]/25 dark:border-white/25 text-[#0F0F0F] dark:text-white">
  {receiptCompressing ? (
-   <Loader2 className="w-4 h-4 animate-spin text-[#D9722B]" />
+   <Loader2 className="w-5 h-5 animate-spin text-[#D9722B]" />
  ) : (
-   <Upload className="w-4 h-4 text-[#0F0F0F] dark:text-slate-200" />
+   <Upload className="w-5 h-5" />
  )}
- <span>{receiptCompressing ? 'جاري ضغط صورة التحويل…' : t('order.108')}</span>
+ </span>
+ <span className="text-xs font-black leading-snug text-[#0F0F0F] dark:text-white">
+ {receiptCompressing ? 'جاري ضغط صورة التحويل…' : t('order.108')}
+ </span>
+ <span className="text-[11px] font-bold text-[#0F0F0F]/55 dark:text-white/55" dir="ltr">
+ JPG / PNG — 2MB
+ </span>
  <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" disabled={receiptCompressing} />
  </label>
  )}
@@ -1736,11 +1845,18 @@ ${t('order.155')}`;
  <span className="inline-flex items-center gap-1.5"><BadgePercent className="w-4 h-4 text-[#D9722B]" />{t('promo.label')}</span>
  </label>
  {appliedPromo && promoTotals ? (
- <div className="flex items-center justify-between gap-2 p-3 border-2 border-emerald-600 bg-emerald-500/10 sketch-border-2">
- <span className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400">
+ <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-2 border-[#D9722B] bg-[#D9722B]/[0.07] sketch-border-2">
+ <span className="text-xs sm:text-sm font-black text-[#0F0F0F] dark:text-white">
  {t('promo.applied', { pct: appliedPromo.discountPct, code: appliedPromo.code })}
+ {appliedPromo.kind === 'referral' ? (
+   <span className="block text-[11px] font-bold opacity-70 mt-0.5">
+     {lang === 'ar'
+       ? `كود إحالة من متجر ${appliedPromo.referrerStoreName || appliedPromo.referrerSlug || ''} — شكراً لترشيحه ليك!`
+       : `Referral code from ${appliedPromo.referrerStoreName || appliedPromo.referrerSlug || 'a Sketch Order store'}.`}
+   </span>
+ ) : null}
  </span>
- <button type="button" onClick={() => { setAppliedPromo(null); setPromoInput(''); setPromoError(''); }} className="text-xs font-black text-red-600 dark:text-red-400 hover:underline shrink-0">
+ <button type="button" onClick={() => { setAppliedPromo(null); setPromoInput(''); setPromoError(''); }} className="text-xs font-black text-[#0F0F0F] dark:text-white hover:underline shrink-0">
  {t('promo.remove')}
  </button>
  </div>
@@ -1767,14 +1883,14 @@ ${t('order.155')}`;
  </div>
 
  {/* Price Summary Box */}
- <div className="p-3 border-2 border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] sketch-border-1">
+ <div className="p-3.5 border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] sketch-border-1">
  {promoTotals && appliedPromo ? (
  <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
  <div className="flex items-center justify-between">
  <span>{t('promo.originalPrice')}</span>
  <span className="font-mono line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
  </div>
- <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+ <div className="flex items-center justify-between text-[#D9722B] dark:text-[#E88B4D]">
  <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
  <span className="font-mono tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
  </div>
@@ -1783,12 +1899,12 @@ ${t('order.155')}`;
  <div className="flex items-center justify-between">
  <div>
  <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">{promoTotals ? t('promo.totalAfter') : t('order.110')}</span>
- <div className="text-xl font-black font-heading text-[#0F0F0F] dark:text-white">
+ <div className="text-xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">
  {totalPriceDisplay}
  </div>
  </div>
  <div className="text-right">
- <span className="text-xs font-black text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-[#D9722B]">{t('order.111')}</span>
+ <span className="text-xs font-black text-[#0F0F0F]/70 dark:text-white/70 bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 rounded-sm border border-black/15 dark:border-white/20">{t('order.111')}</span>
  </div>
  </div>
  </div>
@@ -1797,7 +1913,7 @@ ${t('order.155')}`;
  {isSubmitting && (
  <div
    aria-live="polite"
-   className="flex items-center justify-center gap-2 p-3 border-2 border-[#D9722B] sketch-border-2 bg-orange-500/10 text-sm font-black text-[#0F0F0F] dark:text-white"
+   className="flex items-center justify-center gap-2 p-3 border-2 border-[#D9722B] sketch-border-2 bg-[#D9722B]/[0.07] text-sm font-black text-[#0F0F0F] dark:text-white"
  >
  <Loader2 className="w-5 h-5 animate-spin text-[#D9722B] shrink-0" />
  <span>{submitStageLabel}</span>

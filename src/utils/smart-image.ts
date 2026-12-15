@@ -21,7 +21,8 @@ export type ImageSlot =
   | 'hero-mobile'
   | 'product-card'
   | 'gallery-zoom'
-  | 'thumbnail';
+  | 'thumbnail'
+  | 'cover-mini';
 
 export interface OptimizedImageAttrs {
   src: string;
@@ -94,6 +95,19 @@ const SLOT_SPECS: Record<ImageSlot, SlotSpec> = {
   thumbnail: {
     width: 400,
     quality: 80,
+    sizes: '200px',
+    loading: 'lazy',
+  },
+  // Dual-phone cover mini screens (Module 2 blur fix, 2026-12-15):
+  // the phones render natively at ~130-180px CSS, so a fixed w=600
+  // candidate is >3x retina there and the browser never upscales a
+  // 400w pick on a DPR-3 phone. Single candidate on purpose — sizes
+  // cannot talk the browser down to a softer file. Desktop 16:10
+  // stage / modal / live store never use this slot.
+  'cover-mini': {
+    width: 600,
+    quality: 85,
+    srcSetWidths: [600],
     sizes: '200px',
     loading: 'lazy',
   },

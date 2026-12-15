@@ -338,7 +338,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
         color: '#FFFFFF',
         overflowX: 'clip',
         boxSizing: 'border-box',
-        fontFamily: "'Cairo', system-ui, sans-serif",
+        fontFamily: "var(--store-font-family, 'Cairo', system-ui, sans-serif)",
       }}
     >
       <style>{`

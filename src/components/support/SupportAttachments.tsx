@@ -76,7 +76,7 @@ export const SupportAttachments: React.FC<{
           className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${
             tone === 'customer'
               ? 'bg-white/15 text-white'
-              : 'bg-[#FAF9F6] text-[#141517] border border-[#E6E3DC]'
+              : 'bg-[#FAF9F6] dark:bg-[#111318] text-[#141517] dark:text-[#F4F5F7] border border-[#E6E3DC] dark:border-white/10'
           }`}
         >
           <span className="shrink-0 opacity-80">{fileIcon(a.name)}</span>
@@ -98,7 +98,7 @@ export const SupportAttachments: React.FC<{
               className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-black transition-colors ${
                 tone === 'customer'
                   ? 'bg-white/20 hover:bg-white/30 text-white'
-                  : 'bg-[#141517] hover:bg-[#2a2c30] text-white'
+                  : 'bg-[#141517] dark:bg-[#F97316] hover:bg-[#2a2c30] dark:hover:bg-[#EA580C] text-white'
               }`}
             >
               <Download className="w-3.5 h-3.5" strokeWidth={2} />

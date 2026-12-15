@@ -116,12 +116,13 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
   const isCustom = plan.id === 'custom';
   return (
  <div
+ data-pricing-card={plan.id}
  className={`relative h-full overflow-visible p-6 sm:p-7 flex flex-col justify-between transition-all ${
  isPro
- ? 'border-2 border-[#141517] dark:border-[#D9722B]/60 rounded-[24px] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white sketch-shadow-xl scale-100 lg:-translate-y-2'
+ ? 'border-2 border-[#141517] dark:border-[#D9722B]/60 rounded-[24px] bg-white dark:bg-[#161920] text-[#0F0F0F] dark:text-white sketch-shadow-xl scale-100 lg:-translate-y-2'
  : isCustom
- ? 'border-3 border-[#0F0F0F] dark:border-[#333333] bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
- : 'border-3 border-[#0F0F0F]/70 dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-[#4A4A4A]'
+ ? 'border-3 border-[#0F0F0F] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#161920] text-[#0F0F0F] dark:text-white sketch-border-2 sketch-shadow-lg'
+ : 'border-3 border-[#0F0F0F]/70 dark:border-white/15 bg-white dark:bg-[#161920] text-[#0F0F0F] dark:text-white sketch-border-3 sketch-shadow-sm hover:border-[#0F0F0F] dark:hover:border-white/30'
  }`}
  >
  {/* Popular / VIP Badge: centered wrapper straddles the card's top
@@ -130,7 +131,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  and can never leak into a strip across the card. */}
  {plan.badge && (
  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
- <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#D9722B] text-white dark:text-slate-950 text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
+ <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#D9722B] text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
  {plan.badge}
  </span>
  </div>
@@ -138,8 +139,8 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
 
  <div>
  {/* Plan Title & En label */}
- <div className="border-b-2 border-[#0F0F0F] dark:border-[#333333] pb-4 mb-4">
- <div className="text-xs font-mono font-bold text-[#0F0F0F]/60 dark:text-slate-400">
+ <div className="border-b-2 border-[#0F0F0F] dark:border-white/15 pb-4 mb-4">
+ <div className="text-xs font-mono font-bold text-[#0F0F0F]/60 dark:text-[#9CA3AF]">
  {plan.nameEn}
  </div>
  <h3 className="text-2xl font-black font-heading text-[#0F0F0F] dark:text-white mt-0.5">
@@ -153,10 +154,10 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <span className={`text-4xl font-black font-mono tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
  {formatNum(plan.price)}
  </span>
- <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-slate-400">{t('pricing.009')}</span>
+ <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-[#E5E7EB]">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-[#9CA3AF]">{t('pricing.009')}</span>
  </span>
  {plan.showDiscountBadge && plan.compareAtPrice ? (
- <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/45 dark:text-slate-500 line-through decoration-2">
+ <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/45 dark:text-[#9CA3AF] line-through decoration-2">
  {formatNum(plan.compareAtPrice)}
  </span>
  ) : null}
@@ -164,36 +165,37 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  ) : (
  <div className="space-y-0.5">
  <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{plan.customPriceLabel ?? t('order.016')}</span>
- <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-slate-400">{plan.customNote ?? t('pricing.customNote')}</span>
+ <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-[#9CA3AF]">{plan.customNote ?? t('pricing.customNote')}</span>
  </div>
  )}
  </div>
  {plan.showDiscountBadge && plan.discountPct ? (
  <div className="mt-2 flex flex-wrap items-center gap-1.5">
- <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-[#333333]">
+ <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-white/20">
  {t('pricing.savePct', { pct: formatNum(plan.discountPct) })}
  </span>
  {plan.saveAmountEgp ? (
- <span className="px-2.5 py-1 rounded-full tabular-nums bg-orange-50 dark:bg-[#262626] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black border border-orange-200 dark:border-[#333333]">
+ <span className="px-2.5 py-1 rounded-full tabular-nums bg-orange-50 dark:bg-[#1C2029] text-[#C2410C] dark:text-[#FB923C] text-[11px] font-black border border-orange-200 dark:border-[#F97316]/40">
  {t('pricing.saveAmount', { amount: formatNum(plan.saveAmountEgp) })}
  </span>
  ) : null}
  </div>
  ) : null}
 
- <p className="text-xs font-bold text-[#0F0F0F]/75 dark:text-slate-300 mt-2 leading-relaxed">
+ {/* div, not p: global html.dark p colour would override the muted spec colour */}
+ <div className="text-xs font-bold text-[#0F0F0F]/75 dark:text-[#9CA3AF] mt-2 leading-relaxed">
  {plan.description}
- </p>
+ </div>
  </div>
 
  {/* Feature Icons Highlights */}
- <div className="py-2 mb-3 grid grid-cols-2 gap-2 text-[11px] font-bold text-[#0F0F0F]/80 dark:text-slate-300">
- <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
+ <div className="py-2 mb-3 grid grid-cols-2 gap-2 text-[11px] font-bold text-[#0F0F0F]/80 dark:text-[#E5E7EB]">
+ <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-white/15 sketch-border-tag bg-neutral-50 dark:bg-[#1C2029]">
  <Database className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
  <span>{plan.highlightPills?.[0] ?? t('pricing.011')}</span>
  </div>
 
- <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-[#333333] sketch-border-tag bg-neutral-50 dark:bg-[#1C1C1C]/60">
+ <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-white/15 sketch-border-tag bg-neutral-50 dark:bg-[#1C2029]">
  {isCustom ? (
  <>
  <Box className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
@@ -209,10 +211,10 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  </div>
 
  {/* Features List */}
- <ul className="space-y-2.5 my-4 text-xs font-bold text-[#0F0F0F]/90 dark:text-slate-200">
+ <ul className="space-y-2.5 my-4 text-xs font-bold text-[#0F0F0F]/90 dark:text-[#E5E7EB]">
  {plan.features.map((feat, i) => (
  <li key={i} className="flex items-start gap-2">
- <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
+ <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#F97316] bg-[#0F0F0F] dark:bg-[#F97316] text-white flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
  <Check className="w-2.5 h-2.5" />
  </span>
  <span className="leading-snug">{feat}</span>
@@ -222,14 +224,14 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
 
  {/* Limitation warning if any */}
  {plan.limitations && (
- <div className="p-2 border border-[#0F0F0F] dark:border-[#333333] bg-neutral-100 dark:bg-[#1C1C1C] sketch-border-tag text-[11px] font-bold text-[#0F0F0F]/70 dark:text-slate-300 text-center my-2">
+ <div className="p-2 border border-[#0F0F0F] dark:border-white/15 bg-neutral-100 dark:bg-[#1C2029] sketch-border-tag text-[11px] font-bold text-[#0F0F0F]/70 dark:text-[#9CA3AF] text-center my-2">
  {t('pricing.030')}: {plan.limitations}
  </div>
  )}
  </div>
 
  {/* Plan Action CTA Button */}
- <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-[#333333] mt-4">
+ <div className="pt-4 border-t-2 border-[#0F0F0F] dark:border-white/15 mt-4">
  <SketchButton
  data-pricing-cta={plan.id}
  onClick={() => {
@@ -239,7 +241,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  }}
  variant={isCustom || isPro ? 'primary' : 'secondary'}
  size="md"
- className="w-full"
+ className="w-full dark:bg-[#F97316] dark:text-white dark:hover:bg-[#EA580C]"
  >
  {plan.ctaText ? (
  <>

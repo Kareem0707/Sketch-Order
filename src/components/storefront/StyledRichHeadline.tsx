@@ -24,7 +24,8 @@
 // pass the rules for the slot they render. `rulesForFields` below is
 // the shared filter so Studio preview and the live store select the
 // exact same rules for the same slot.
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
 import type { TextHighlightRule } from '../../types';
 
 /** Rules from a config that apply to any of the given target fields. */
@@ -63,6 +64,16 @@ export function StyledRichHeadline({
   text: string;
   rules?: TextHighlightRule[];
 }): ReactNode {
+  // Module 4: a rule's own fontFamily is the one deliberate override
+  // of the inherited store font — make sure that family is actually
+  // loaded (idempotent; no-op for families index.html preloads).
+  const ruleFonts = (rules ?? [])
+    .map((r) => r.fontFamily)
+    .filter(Boolean)
+    .join('|');
+  useEffect(() => {
+    for (const stack of ruleFonts.split('|')) ensureGoogleFontLoaded(stack);
+  }, [ruleFonts]);
   const active = (rules ?? []).filter((r) => r.phrase.trim().length > 0);
   if (!text || active.length === 0) return text;
 

@@ -327,7 +327,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       {mySitesOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMySitesOpen(false)} aria-hidden="true" />
-          <div className={`${panel} start-0 w-[340px] max-w-[92vw] max-h-[80vh] overflow-y-auto space-y-1.5`}>
+          {/* Mobile: fixed inset-x-3 sheet under the 54px bar — contained
+              within the viewport at any width/RTL, never anchored to the
+              مواقعي button (start-0 + 340px overflowed small phones).
+              Desktop (lg): the original anchored 340px dropdown. */}
+          <div data-my-stores-dropdown="" className={`${panel} !fixed !mt-0 inset-x-3 !top-[62px] !z-[70] w-auto max-w-none max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain space-y-1.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:start-0 lg:w-[340px] lg:max-w-[92vw] lg:max-h-[80vh]`}>
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
               {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
             </p>

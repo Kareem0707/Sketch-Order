@@ -40,7 +40,7 @@ import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp } from 'lucide-react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
-import { SketchOrderSeal } from './SketchOrderSeal';
+import { SketchBadge } from './SketchBadge';
 import type { SketchOrderSealMode } from './SketchOrderSeal';
 
 export type SignatureFooterVariant = 'storefront' | 'platform';
@@ -679,7 +679,7 @@ export function SketchSignatureFooter({
         data-legal-row="b"
         className={`ft-sealrow mt-3 flex w-full justify-center border-t ${BORDER} pt-3`}
       >
-        <SketchOrderSeal storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} themeMode={resolvedTheme} />
+        <SketchBadge storeSlug={isPlatform ? undefined : storeSlug} mode={signatureMode} themeMode={resolvedTheme} />
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   const [src, setSrc] = useState(MASCOT_SRC);
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center rounded-full bg-white border border-[#E6E3DC] overflow-hidden"
+      className="relative flex shrink-0 items-center justify-center rounded-full bg-white border border-[#E6E3DC] dark:border-white/20 overflow-hidden"
       style={{ width: size, height: size }}
     >
       <img
@@ -353,23 +353,28 @@ export const SupportChatWidget: React.FC = () => {
         </>
       ) : null}
 
-      {/* ---------- Panel 360x510 ---------- */}
+      {/* ---------- Panel 360x510 ----------
+          Module 1 contrast: panel text uses <div>, never <p> — the
+          global unlayered `html.dark p` rule (#D4D4D8) beats Tailwind
+          text utilities, which washed bubble text (white-on-orange
+          customer bubbles included) in dark mode. Divs let the exact
+          light/dark spec colours below apply. */}
       {open ? (
         <section
           aria-label="محادثة الدعم"
-          className="fixed z-[80] bottom-[146px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-162px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
+          className="fixed z-[80] bottom-[146px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-162px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] text-[#141517] dark:text-[#F4F5F7] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
         >
           {/* Header */}
-          <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] text-white px-3.5 py-3">
+          <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] dark:bg-[#181B23] text-white px-3.5 py-3">
             <span className="relative shrink-0">
               <MascotAvatar size={48} />
-              <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#141517]" />
+              <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[#141517] dark:border-[#181B23]" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-black text-sm leading-tight">دعم Sketch Order</p>
-              <p className="text-[11px] font-bold text-white/70 leading-tight">
+              <div className="font-black text-sm leading-tight">دعم Sketch Order</div>
+              <div className="text-[11px] font-bold text-white/70 leading-tight">
                 متاح دلوقتي — بنرد عادة خلال دقائق
-              </p>
+              </div>
             </div>
             <button
               type="button"
@@ -394,10 +399,10 @@ export const SupportChatWidget: React.FC = () => {
             {/* Greeting */}
             <div className="flex items-end gap-2">
               <MascotAvatar size={32} />
-              <div className="max-w-[82%] rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
-                <p className="text-[13px] font-bold leading-relaxed text-[#141517]">
+              <div className="max-w-[82%] rounded-2xl rounded-es-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3 py-2.5 shadow-sm">
+                <div className="text-[13px] font-bold leading-relaxed text-[#141517] dark:text-[#F4F5F7]">
                   {GREETING}
-                </p>
+                </div>
               </div>
             </div>
 
@@ -415,7 +420,7 @@ export const SupportChatWidget: React.FC = () => {
                       }
                       void handleSend(chip);
                     }}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#F97316]/50 bg-orange-50 px-2.5 py-1.5 text-[11px] font-black text-[#9A3412] hover:bg-orange-100 transition-colors disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#F97316]/50 dark:border-[#F97316]/40 bg-orange-50 dark:bg-[#2A1D12] px-2.5 py-1.5 text-[11px] font-black text-[#9A3412] dark:text-[#FDBA74] hover:bg-orange-100 dark:hover:bg-[#3A2716] transition-colors disabled:opacity-50"
                   >
                     <Sparkles className="w-3 h-3" strokeWidth={2} />
                     {chip}
@@ -425,15 +430,15 @@ export const SupportChatWidget: React.FC = () => {
             ) : null}
 
             {identity.fromGoogle && !conversation ? (
-              <p className="mx-auto w-fit max-w-full truncate rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-black text-emerald-800">
+              <div className="mx-auto w-fit max-w-full truncate rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3 py-1 text-[11px] font-black text-emerald-800 dark:text-emerald-200">
                 هتتكلم باسم {identity.name || identity.email} (حساب Google)
-              </p>
+              </div>
             ) : null}
 
             {conversation?.status === 'closed' ? (
-              <p className="mx-auto w-fit rounded-full bg-[#141517]/5 border border-[#E6E3DC] px-3 py-1 text-[11px] font-black text-[#5A5E68]">
+              <div className="mx-auto w-fit rounded-full bg-[#141517]/5 dark:bg-white/5 border border-[#E6E3DC] dark:border-white/10 px-3 py-1 text-[11px] font-black text-[#5A5E68] dark:text-[#9CA3AF]">
                 المحادثة دي مقفولة — ابعت رسالة جديدة وهتتفتح تاني
-              </p>
+              </div>
             ) : null}
 
             {messages.map((m) => {
@@ -441,13 +446,13 @@ export const SupportChatWidget: React.FC = () => {
                 return (
                   <div key={m.id} className="flex items-end gap-2">
                     <MascotAvatar size={32} />
-                    <div className="max-w-[82%] rounded-2xl rounded-es-md bg-emerald-50 border border-emerald-200 px-3 py-2.5">
-                      <p className="text-[13px] font-bold leading-relaxed text-emerald-900 whitespace-pre-wrap break-words">
+                    <div className="max-w-[82%] rounded-2xl rounded-es-md bg-[#FFF7ED] dark:bg-[#1B241E] border border-[#FDBA74] dark:border-emerald-500/30 px-3 py-2.5">
+                      <div className="text-[13px] font-bold leading-relaxed text-[#141517] dark:text-[#E6F4EA] whitespace-pre-wrap break-words">
                         {m.body}
-                      </p>
-                      <p className="mt-1 text-[10px] font-bold text-emerald-700/70">
+                      </div>
+                      <div className="mt-1 text-[10px] font-bold text-[#C2410C]/80 dark:text-emerald-300/70">
                         {timeLabel(m.createdAt)}
-                      </p>
+                      </div>
                     </div>
                   </div>
                 );
@@ -457,15 +462,15 @@ export const SupportChatWidget: React.FC = () => {
                   <div key={m.id} className="flex justify-start">
                     <div className="max-w-[82%] rounded-2xl rounded-ss-md bg-[#F97316] text-white px-3 py-2.5 shadow-sm">
                       {m.body ? (
-                        <p className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
+                        <div className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
                           {m.body}
-                        </p>
+                        </div>
                       ) : null}
                       <SupportAttachments attachments={m.attachments} tone="customer" />
-                      <p className="mt-1 text-[10px] font-bold text-white/75">
+                      <div className="mt-1 text-[10px] font-bold text-white/75">
                         {timeLabel(m.createdAt)}
                         {m.isReadByAdmin ? ' • اتشافت' : ''}
-                      </p>
+                      </div>
                     </div>
                   </div>
                 );
@@ -473,19 +478,19 @@ export const SupportChatWidget: React.FC = () => {
               return (
                 <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
                   <MascotAvatar size={32} />
-                  <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white border border-[#E6E3DC] px-3 py-2.5 shadow-sm">
-                    <p className="text-[10px] font-black text-[#F97316] mb-0.5">
+                  <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3 py-2.5 shadow-sm">
+                    <div className="text-[10px] font-black text-[#F97316] dark:text-[#FB923C] mb-0.5">
                       فريق Sketch Order
-                    </p>
+                    </div>
                     {m.body ? (
-                      <p className="text-[13px] font-bold leading-relaxed text-[#141517] whitespace-pre-wrap break-words">
+                      <div className="text-[13px] font-bold leading-relaxed text-[#141517] dark:text-[#F4F5F7] whitespace-pre-wrap break-words">
                         {m.body}
-                      </p>
+                      </div>
                     ) : null}
                     <SupportAttachments attachments={m.attachments} tone="admin" />
-                    <p className="mt-1 text-[10px] font-bold text-[#5A5E68]">
+                    <div className="mt-1 text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF]">
                       {timeLabel(m.createdAt)}
-                    </p>
+                    </div>
                   </div>
                 </div>
               );
@@ -494,11 +499,11 @@ export const SupportChatWidget: React.FC = () => {
             {typing ? (
               <div className="flex items-end gap-2" aria-label="الدعم بيكتب">
                 <MascotAvatar size={32} />
-                <div className="rounded-2xl rounded-es-md bg-white border border-[#E6E3DC] px-3.5 py-3 shadow-sm flex items-center gap-1">
+                <div className="rounded-2xl rounded-es-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3.5 py-3 shadow-sm flex items-center gap-1">
                   {[0, 1, 2].map((i) => (
                     <span
                       key={i}
-                      className="w-1.5 h-1.5 rounded-full bg-[#5A5E68] animate-bounce"
+                      className="w-1.5 h-1.5 rounded-full bg-[#5A5E68] dark:bg-[#9CA3AF] animate-bounce"
                       style={{ animationDelay: `${i * 160}ms` }}
                     />
                   ))}
@@ -508,24 +513,24 @@ export const SupportChatWidget: React.FC = () => {
           </div>
 
           {error ? (
-            <p className="shrink-0 mx-3 mb-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[12px] font-black text-rose-800 leading-relaxed">
+            <div className="shrink-0 mx-3 mb-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-[12px] font-black text-rose-800 dark:text-rose-200 leading-relaxed">
               {error}
-            </p>
+            </div>
           ) : null}
 
           {/* Identity capture (guest) */}
           {showIdentityForm ? (
-            <div className="shrink-0 border-t border-[#E6E3DC] bg-white px-3 py-3 space-y-2">
-              <p className="flex items-center gap-1.5 text-xs font-black text-[#141517]">
+            <div className="shrink-0 border-t border-[#E6E3DC] dark:border-white/10 bg-white dark:bg-[#181B23] px-3 py-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#141517] dark:text-[#F4F5F7]">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" strokeWidth={2} />
                 قبل ما نبدأ، عرّفنا بنفسك
-              </p>
+              </div>
               <input
                 value={identityDraft.name}
                 onChange={(e) => setIdentityDraft((d) => ({ ...d, name: e.target.value }))}
                 placeholder="اسمك"
                 aria-label="اسمك"
-                className="w-full rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white"
+                className="w-full rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029]"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -534,7 +539,7 @@ export const SupportChatWidget: React.FC = () => {
                   placeholder="الإيميل"
                   aria-label="الإيميل"
                   dir="ltr"
-                  className="min-w-0 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white text-left"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
                 />
                 <input
                   value={identityDraft.phone}
@@ -542,19 +547,19 @@ export const SupportChatWidget: React.FC = () => {
                   placeholder="رقم الموبايل"
                   aria-label="رقم الموبايل"
                   dir="ltr"
-                  className="min-w-0 rounded-xl border border-[#E6E3DC] bg-[#FAF9F6] px-3 py-2 text-sm font-bold outline-none focus:border-[#F97316] focus:bg-white text-left"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
                 />
               </div>
               <button
                 type="button"
                 onClick={saveIdentity}
-                className="w-full rounded-xl bg-[#141517] text-white py-2.5 text-sm font-black hover:bg-[#2a2c30] transition-colors"
+                className="w-full rounded-xl bg-[#141517] dark:bg-[#F97316] text-white py-2.5 text-sm font-black hover:bg-[#2a2c30] dark:hover:bg-[#EA580C] transition-colors"
               >
                 حفظ وبدء المحادثة
               </button>
-              <p className="text-[10px] font-bold text-[#5A5E68] leading-relaxed">
+              <div className="text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF] leading-relaxed">
                 بياناتك بتستخدم للرد عليك بس، والمرفقات بتتخزن بشكل خاص ومش بتتفتح غير من فريق الدعم.
-              </p>
+              </div>
             </div>
           ) : (
             <SupportComposer

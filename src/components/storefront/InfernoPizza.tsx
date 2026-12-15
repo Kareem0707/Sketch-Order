@@ -7,7 +7,7 @@
 // route + preview modal, demo cart adapter).
 //
 // Language: English-first. Default storeLanguage 'en' (LTR) is stamped
-// by buildInitialStoreConfig; the header [EN/ع] pill flips this
+// by buildInitialStoreConfig; the header single 28px pill (EN or ع) flips this
 // component between en/LTR and ar/RTL locally, and the Studio
 // store-language setting (config.storeLanguage) still wins on mount /
 // when it changes (context sync below). Product names/descriptions for
@@ -23,7 +23,9 @@
 // CodQuickOrder is not reused because its copy is Arabic-only.
 //
 // Photos (HEAD 200 + viewed 2026-12-15, no women, no brands): hero
-// Pexels 35017348 (pepperoni on pitch black), heritage Pexels 1082343
+// Pexels 37417636 (pepperoni slice lifted/floating over the pie with
+// a cheese-drip strand, pitch-black studio, black-gloved hand only),
+// heritage Pexels 1082343
 // (brick oven fire) + 3915857 (slice pull), footer map card Unsplash
 // photo-1555396273-367ea4eb4db5 (restaurant interior, static image +
 // Google Maps link only — no map library / CDN tiles).
@@ -36,6 +38,7 @@ import {
   Clock,
   Flame,
   MapPin,
+  Menu,
   Minus,
   Plus,
   ShoppingBag,
@@ -45,8 +48,8 @@ import type { CartItem, CustomProduct } from '../../types';
 import type { BundleResult } from '../templateFeatures';
 import { INFERNO_CONFIG } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
-import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
-import { SketchOrderSeal } from '../footer/SketchOrderSeal';
+import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
+import { SketchBadge } from '../footer/SketchBadge';
 
 export interface InfernoPizzaProps {
   products: CustomProduct[];
@@ -74,12 +77,27 @@ export interface InfernoPizzaProps {
   onLangChange?: (lang: StoreLanguage) => void;
 }
 
-const CRIMSON = '#E63926';
-const BASIL = '#22A047';
+// Module 4: primary/secondary follow the Studio accent bound on the
+// storefront root (--store-accent from config.accentColor). Defaults
+// keep the designed crimson/basil when no root binding exists (demo
+// route); a merchant accent recolours both, unless a secondary accent
+// is bound (--store-accent-secondary), which then wins for basil slots.
+const CRIMSON = 'var(--store-accent, #E63926)';
+const BASIL = 'var(--store-accent-secondary, var(--store-accent, #22A047))';
 const MUTED = '#9CA3AF';
 
+// Verified 2026-12-15 (HEAD 200 image/jpeg at w=1200 + w=2048,
+// viewed): floating/lifted pepperoni slice with cheese drip over a
+// whole pepperoni pizza on a pitch-black studio background; no
+// women, no brands/text. The local asset is only a fallback
+// reference — public/templates/inferno/hero-pizza.jpg was NOT
+// present on 2026-12-15, so the verified Pexels URL is primary and
+// the local path is tried once if the remote ever fails (drop the
+// file in later and it takes over on remote failure; swap the two
+// constants to make it primary).
 const HERO_IMG =
-  'https://images.pexels.com/photos/35017348/pexels-photo-35017348.jpeg?auto=compress&cs=tinysrgb&w=1200';
+  'https://images.pexels.com/photos/37417636/pexels-photo-37417636.jpeg?auto=compress&cs=tinysrgb&w=1200';
+const HERO_IMG_LOCAL_FALLBACK = '/templates/inferno/hero-pizza.jpg';
 const OVEN_IMG =
   'https://images.pexels.com/photos/1082343/pexels-photo-1082343.jpeg?auto=compress&cs=tinysrgb&w=1000';
 const SLICE_IMG =
@@ -109,8 +127,12 @@ const TikTokIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const FONT_SANS =
-  "'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif";
+// No FONT_SANS root override (Module 4): the root inherits
+// var(--store-font-family) bound by the Studio preview / live store
+// (Inferno's meta font is Plus Jakarta Sans, so the default look is
+// unchanged; a merchant font pick now applies here too). FONT_SERIF
+// stays as the heritage display accent, like TextHighlightRule
+// per-phrase fonts elsewhere.
 const FONT_SERIF = "'Playfair Display', 'Amiri', serif";
 
 // Arabic copy for the 20 seeded products (keyed by id). Merchant
@@ -289,7 +311,7 @@ const INFERNO_CSS = `
 @keyframes inferno-float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-14px) rotate(1.2deg)}}
 @keyframes inferno-glow{0%,100%{opacity:.55}50%{opacity:.9}}
 @keyframes inferno-cue{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(6px);opacity:.45}}
-.inferno-hero-pizza{animation:inferno-float 6s ease-in-out infinite;mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%);-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%)}
+.inferno-hero-pizza{animation:inferno-float 6s ease-in-out infinite}
 .inferno-glow{animation:inferno-glow 5s ease-in-out infinite}
 .inferno-cue{animation:inferno-cue 1.8s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.inferno-hero-pizza,.inferno-glow,.inferno-cue{animation:none}}
@@ -361,6 +383,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [newsletter, setNewsletter] = useState('');
   const [joined, setJoined] = useState(false);
 
@@ -501,37 +524,146 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       data-inferno-root
       data-store-language={lang}
       className="relative w-full overflow-x-clip bg-[#080808] text-white"
-      style={{ fontFamily: FONT_SANS }}
+      style={{
+        fontFamily:
+          "var(--store-font-family, 'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif)",
+      }}
     >
       <style>{INFERNO_CSS}</style>
 
-      {/* ---------- Sticky nav ---------- */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-black/85 backdrop-blur-md">
-        <div
-          className={`mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 ${
-            desktop ? 'px-8' : 'px-4'
-          }`}
-        >
+      {/* ---------- Sticky nav ----------
+          Desktop: brand | horizontal nav | lang pill + cart.
+          Mobile (Module 3): w-full overflow-hidden px-3 h-[52px]
+          grid-cols-[auto_1fr_auto]; brand max-w-[140px] truncate;
+          end = single 28px lang pill + 32px cart + 32px menu (≡
+          drawer holds HOME/STORY/MENU — no inline nav at 390px). */}
+      <header
+        data-inferno-header={desktop ? 'desktop' : 'mobile'}
+        className="sticky top-0 z-40 w-full overflow-hidden border-b border-white/[0.07] bg-black/85 backdrop-blur-md"
+      >
+        {desktop ? (
+          <div className="mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 px-8">
+            <button
+              type="button"
+              onClick={() => scrollTo('home')}
+              className="flex shrink-0 items-baseline gap-1 text-lg font-extrabold tracking-[0.18em] text-white"
+              aria-label={storeName || 'Inferno'}
+            >
+              INFERNO
+              <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: CRIMSON }} />
+            </button>
+            <nav className="flex items-center gap-10 text-[13px] font-bold tracking-[0.14em] text-white/85">
+              {(
+                [
+                  ['home', t.home],
+                  ['story', t.story],
+                  ['menu', t.menu],
+                ] as const
+              ).map(([key, label]) => (
+                <button key={key} type="button" onClick={() => scrollTo(key)} className="transition-colors hover:text-white">
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="flex shrink-0 items-center gap-2">
+              <span data-inferno-lang-pill>
+                <StoreLanguagePill dark value={lang} onChange={switchLang} />
+              </span>
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                aria-label={t.yourCart}
+                data-inferno-cart-button
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40"
+              >
+                <ShoppingBag className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span
+                    className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
+                    style={{ backgroundColor: CRIMSON }}
+                  >
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-header-mobile=""
+            className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3"
+          >
+            <button
+              type="button"
+              onClick={() => scrollTo('home')}
+              data-header-brand="mobile"
+              className="flex max-w-[140px] min-w-0 items-baseline gap-1 overflow-hidden text-[15px] font-extrabold tracking-[0.12em] text-white"
+              aria-label={storeName || 'Inferno'}
+            >
+              <span className="truncate">INFERNO</span>
+              <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: CRIMSON }} />
+            </button>
+            <span aria-hidden="true" className="min-w-0" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span data-inferno-lang-pill>
+                <StoreLanguagePill dark value={lang} onChange={switchLang} />
+              </span>
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                aria-label={t.yourCart}
+                data-inferno-cart-button
+                data-header-cart="mobile"
+                className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                {cartCount > 0 && (
+                  <span
+                    className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[10px] font-extrabold text-white"
+                    style={{ backgroundColor: CRIMSON }}
+                  >
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label={lang === 'ar' ? 'القائمة' : 'Menu'}
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
+                data-header-menu="mobile"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40"
+              >
+                <Menu className="h-5 w-5" strokeWidth={2} />
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Mobile nav drawer (≡): HOME / STORY / MENU live here, never
+          inline in the 390px header row. */}
+      {!desktop && menuOpen && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'قائمة المتجر' : 'Store menu'} data-inferno-menu-drawer>
           <button
             type="button"
-            onClick={() => scrollTo('home')}
-            className={`flex shrink-0 items-baseline gap-1 font-extrabold text-white ${
-              desktop ? 'text-lg tracking-[0.18em]' : 'text-[15px] tracking-[0.12em]'
-            }`}
-            aria-label={storeName || 'Inferno'}
-          >
-            INFERNO
-            <span
-              aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-full"
-              style={{ backgroundColor: CRIMSON }}
-            />
-          </button>
-          <nav
-            className={`flex items-center font-bold tracking-[0.14em] text-white/85 ${
-              desktop ? 'gap-10 text-[13px]' : 'gap-3 text-[10px]'
-            }`}
-          >
+            aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close menu'}
+            onClick={() => setMenuOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default bg-black/60 backdrop-blur-[2px]"
+          />
+          <aside className="absolute inset-y-0 start-0 flex w-[300px] max-w-[85vw] flex-col gap-1 overflow-y-auto border-e border-white/10 bg-[#0A0A0A] p-4 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="max-w-[140px] truncate text-[15px] font-extrabold tracking-[0.12em] text-white">INFERNO</span>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             {(
               [
                 ['home', t.home],
@@ -542,62 +674,18 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               <button
                 key={key}
                 type="button"
-                onClick={() => scrollTo(key)}
-                className="transition-colors hover:text-white"
+                onClick={() => {
+                  setMenuOpen(false);
+                  scrollTo(key);
+                }}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-start text-sm font-extrabold tracking-[0.14em] text-white/85 transition-colors hover:bg-white/5 hover:text-white"
               >
                 {label}
               </button>
             ))}
-          </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <div
-              role="group"
-              aria-label="Language / اللغة"
-              data-inferno-lang-pill
-              className="flex items-center rounded-full border border-white/15 bg-white/[0.04] p-0.5 text-[11px] font-extrabold"
-            >
-              {(
-                [
-                  ['en', 'EN'],
-                  ['ar', 'ع'],
-                ] as [StoreLanguage, string][]
-              ).map(([code, label]) => (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={lang === code}
-                  onClick={() => switchLang(code)}
-                  className={`rounded-full px-2 py-1 leading-none transition-colors ${
-                    lang === code ? 'text-white' : 'text-white/55 hover:text-white'
-                  }`}
-                  style={lang === code ? { backgroundColor: CRIMSON } : undefined}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label={t.yourCart}
-              data-inferno-cart-button
-              className={`relative flex items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-colors hover:border-white/40 ${
-                desktop ? 'h-10 w-10' : 'h-9 w-9'
-              }`}
-            >
-              <ShoppingBag className="h-5 w-5" />
-              {cartCount > 0 && (
-                <span
-                  className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
-                  style={{ backgroundColor: CRIMSON }}
-                >
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          </div>
+          </aside>
         </div>
-      </header>
+      )}
 
       {/* ---------- Hero ---------- */}
       <section
@@ -611,21 +699,31 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         />
         <img
           src={HERO_IMG}
-          alt="Inferno pepperoni pizza"
+          alt="Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background"
           data-inferno-hero-img
-          className={`inferno-hero-pizza relative aspect-square rounded-full object-cover ${
-            desktop ? 'w-[min(440px,56vh,72vw)]' : 'w-[min(300px,48vh,82vw)]'
+          data-inferno-hero-local-fallback={HERO_IMG_LOCAL_FALLBACK}
+          onError={(e) => {
+            const el = e.currentTarget;
+            if (!el.src.endsWith(HERO_IMG_LOCAL_FALLBACK)) {
+              el.src = HERO_IMG_LOCAL_FALLBACK;
+            }
+          }}
+          className={`inferno-hero-pizza relative aspect-[3/4] rounded-[28px] border border-white/10 object-cover object-center shadow-[0_36px_80px_-24px_rgba(230,57,38,0.45)] ${
+            desktop ? 'w-[min(380px,46vh,72vw)]' : 'w-[min(264px,68vw,42vh)]'
           }`}
           loading="eager"
         />
+        {/* Headline sits fully below the photo on the #080808 ground
+            (no overlap with the tray/cheese), with a soft shadow so
+            white/basil/crimson stay readable on mobile + desktop. */}
         <div
-          className={`relative -mt-6 w-full max-w-[880px] ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
+          className={`relative mt-7 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
         >
           {[0, 1].map((i) => (
             <h1
               key={i}
               aria-hidden={slide !== i}
-              className={`absolute inset-x-0 top-0 font-extrabold leading-[1.08] tracking-tight transition-all duration-700 ${
+              className={`absolute inset-x-0 top-0 font-extrabold leading-[1.08] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
                 desktop ? 'text-[50px]' : 'text-[32px]'
               } ${
                 slide === i
@@ -947,7 +1045,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           <p className="text-[12px]" style={{ color: MUTED }}>
             {t.rights}
           </p>
-          <SketchOrderSeal themeMode="dark" storeSlug="inferno" />
+          <SketchBadge themeMode="dark" storeSlug="inferno" />
         </div>
       </footer>
 
@@ -1133,7 +1231,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 <div className="py-10 text-center">
                   <span
                     className="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
-                    style={{ backgroundColor: 'rgba(34,160,71,0.16)' }}
+                    style={{ backgroundColor: 'var(--store-accent-secondary-soft, var(--store-accent-soft, rgba(34,160,71,0.16)))' }}
                   >
                     <Check className="h-7 w-7" style={{ color: BASIL }} />
                   </span>

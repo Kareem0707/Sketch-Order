@@ -42,7 +42,7 @@ import { flyToCart } from '../utils/flyToCart';
 import { useRevealOnScroll } from '../utils/reveal';
 import { formatDateArLatin, formatNum } from '../utils/format-numbers';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
-import { Bdi, resolveStoreLanguage, storeLangAttrs, storeT, StoreLanguageProvider } from './storefront/storeLanguage';
+import { Bdi, resolveStoreLanguage, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
 import {
   MotionEffectsOverlays,
   MotionEffectsRoot,
@@ -70,6 +70,7 @@ import {
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { applyColorMode, deriveSafePalette, safePaletteVars } from '../utils/theme-contrast';
+import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import { StoreProductPage } from './StoreProductPage';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import {
@@ -126,6 +127,7 @@ import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
   freezeOrderCogs, shippingFeeFor, enabledPaymentMethods, promoDiscountFor,
 } from '../lib/merchantOs';
+import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
 
@@ -149,7 +151,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Storefront language (ar default / en LTR) from the merchant's config;
  // st() translates hardcoded UI strings, the provider below pins nested
  // t()/st() consumers (header, product page, footer) to the same language.
- const storeLang = resolveStoreLanguage(store?.storeConfig);
+ // Module 3: the mobile header's single 28px pill lets the CUSTOMER flip
+ // ar<->en locally (like Inferno); merchant config stays the default.
+ const [customerLang, setCustomerLang] = useState<StoreLanguage | null>(null);
+ const storeLang = customerLang ?? resolveStoreLanguage(store?.storeConfig);
  const st = storeT(storeLang);
  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
  // M4 holding page: set when this slug belongs to a store still
@@ -371,6 +376,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // "Rendered more hooks than during the previous render" and unmounts
  // the whole page — that was the b858ae1 blank-black-store regression.
  // `store` is null while loading, so both read it defensively.
+ // Module 4: load the merchant/template font (+ TextHighlightRule
+ // fonts) dynamically; idempotent, no-ops while loading. Above the
+ // early returns like the hooks around it.
+ const liveFontStack =
+   store?.storeConfig.fontFamily ??
+   STUDIO_TEMPLATES.find((t) => t.id === store?.templateId)?.fontFamily;
+ const liveHighlightFonts = (store?.storeConfig.textHighlights ?? [])
+   .map((rule) => rule.fontFamily)
+   .filter(Boolean)
+   .join('|');
+ useEffect(() => {
+   ensureGoogleFontLoaded(liveFontStack);
+   for (const stack of liveHighlightFonts.split('|')) ensureGoogleFontLoaded(stack);
+ }, [liveFontStack, liveHighlightFonts]);
  const soundsEnabledFlag = store?.storeConfig.soundsEnabled;
  useEffect(() => {
  const enabled = soundsEnabledFlag !== false;
@@ -610,10 +629,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // products as full-width look cards; all other branches key off axes.
  const isLookbookFamily = layoutFamily === 'lookbook';
  const isHeaderStandard = axes.header === 'standard';
- const isHeaderMinimal = axes.header === 'minimal';
  const isHeaderTransparent = axes.header === 'transparent';
- const isHeaderLogoOnly = axes.header === 'logo-only';
- const isHeaderHamburger = axes.header === 'hamburger';
  // Transparent header overlays the hero only on the dark hero (the
  // lookbook pattern: white text needs the dark image behind it). With
  // any other hero it renders as a plain bar above the hero.
@@ -641,6 +657,66 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   ? 'grid grid-cols-2 gap-3 px-3.5 md:gap-6 flex-1 min-w-0'
   : `grid ${templateMeta?.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'} md:grid-cols-3 lg:grid-cols-4 gap-3 px-3.5 md:gap-6 flex-1 min-w-0`;
  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+ // Module 3 mobile header contract (every header axis / 10 styles via
+ // their normalized bases): w-full overflow-hidden px-3 h-[52px]
+ // grid-cols-[auto_1fr_auto]; brand max-w-[140px] truncate; end =
+ // 28px lang pill + 32px cart + 32px menu. No inline nav/search/
+ // sound/dark toggles on mobile — the ≡ drawer carries them.
+ // Desktop rows below keep the horizontal nav exactly as before.
+ const mobileHeaderDark = isDarkTemplate || eoHeaderAccent;
+ const mobileBrand = (
+   <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center gap-1.5 overflow-hidden">
+     {storeLogoImg ? (
+       <SmartStoreImage slot="thumbnail" src={storeLogoImg} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+     ) : (
+       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--acc,#D9722B)] text-[12px] font-black text-[var(--on-acc,#FFFFFF)]">
+         {storeConfig.storeName.trim().charAt(0) || '•'}
+       </span>
+     )}
+     <span className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black">
+       <Bdi>{storeConfig.storeName}</Bdi>
+     </span>
+   </span>
+ );
+ const mobileHeaderEnd = (
+   <span className="flex shrink-0 items-center gap-1.5">
+     <StoreLanguagePill dark={mobileHeaderDark} value={storeLang} onChange={setCustomerLang} />
+     <button
+       type="button"
+       onClick={() => { playClick(); setIsCartOpen(true); }}
+       className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] shadow-sm transition-transform active:scale-95"
+       aria-label={st('السلة')}
+       data-header-cart="mobile"
+     >
+       <ShoppingBag className="h-4 w-4" />
+       {cartCount > 0 && (
+         <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-950 px-0.5 text-[10px] font-black text-white ring-1 ring-white/40">
+           {cartCount}
+         </span>
+       )}
+     </button>
+     <button
+       type="button"
+       onClick={() => { playClick(); setEoMenuOpen(true); }}
+       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-slate-500/10 transition-colors"
+       aria-label={st('القائمة')}
+       aria-haspopup="dialog"
+       data-header-menu="mobile"
+     >
+       <Menu className="h-5 w-5" strokeWidth={2} />
+     </button>
+   </span>
+ );
+ const mobileHeaderRow = (
+   <div
+     data-header-mobile=""
+     className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3 lg:hidden"
+   >
+     {mobileBrand}
+     <span aria-hidden="true" className="min-w-0" />
+     {mobileHeaderEnd}
+   </div>
+ );
  const eoBuyLabel = eo.buyCtaLabel ?? st('إتمام الطلب');
  const eoHeroSlides = storeConfig.products.slice(0, 3);
  const eoHeroSlide = eoHeroSlides[Math.min(eoHeroIdx, Math.max(0, eoHeroSlides.length - 1))];
@@ -1249,12 +1325,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (features?.vsDuel) paradigmEl = <FariqDuel {...paradigmProps} />;
  if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
  if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
- if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={storeLang} />;
+ if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={storeLang} onLangChange={setCustomerLang} />;
  if (!paradigmEl) paradigmEl = <RashfaDispenser {...paradigmProps} />;
  return (
  <StoreLanguageProvider lang={storeLang}>
- <div {...storeLangAttrs(storeLang)}>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent } as React.CSSProperties}>
+ <div {...storeLangAttrs(storeLang)} data-store-theme>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}
  </MotionEffectsRoot>
  </div>
@@ -1269,8 +1345,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (activeProduct) {
  return (
  <StoreLanguageProvider lang={storeLang}>
- <div {...storeLangAttrs(storeLang)}>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk } as React.CSSProperties}>
+ <div {...storeLangAttrs(storeLang)} data-store-theme>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
  <StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
@@ -1344,6 +1420,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // switching the site to en/fr/de/es never flips a client's store.
  {...storeLangAttrs(storeLang)}
  data-design-world={resolveDesignWorld(storeConfig, store.templateId)}
+ data-store-theme
  className={`tenant-store fx-ambient-bg relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-[var(--on-acc,#FFFFFF)] ${variantCls} ${designWorldClassFor(storeConfig, store.templateId)} ${paradigmClassFor(storeConfig)} ${buttonStyleClass(storeConfig)} ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
@@ -1367,10 +1444,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // tokens in index.css still override these where both apply.
  ...designWorldVarsFor(storeConfig, store.templateId),
  ...(liveTone ? { backgroundColor: liveTone.bgPage, color: liveTone.textColor } : {}),
- // The font the merchant picked in the Studio (storeConfig.fontFamily)
- // wins over the template's own font; headings pick it up via the
- // .tenant-store rule in index.css, body text inherits it here.
- ...((storeConfig.fontFamily ?? templateMeta?.fontFamily) ? { fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, '--store-font': storeConfig.fontFamily ?? templateMeta?.fontFamily } : {}),
+ // Module 4: the font the merchant picked in the Studio
+ // (storeConfig.fontFamily) wins over the template's own font, and
+ // config.accentColor (via liveAccent) binds --store-accent{,-ink,
+ // -soft}; headings pick the font up via the [data-store-theme] rule
+ // in index.css, body text inherits var(--store-font-family) here.
+ ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }),
  } as React.CSSProperties}
  >
  <MotionEffectsOverlays effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
@@ -1409,12 +1488,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* ======================================================== */}
  {/* Announcement Strip */}
  {eoAnnouncement === 'shipping' && !showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
- <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-4 text-center" style={{ order: -20 }}>
+ <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
  {st('شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي')}
  </div>
  )}
  {eoAnnouncement === 'returns' && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
- <div className="bg-black text-white text-[11px] font-black py-1.5 px-4 text-center" style={{ order: -20 }}>
+ <div className="bg-black text-white text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
  {st('استلام ✅ | استبدال أو استرجاع خلال 14 يوم')}
  </div>
  )}
@@ -1430,7 +1509,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  showing the store tagline. Cart variant 'top-bar': a slim bar above
  the header with the live cart summary + a button to the cart. */}
 {rawAxes.header === 'announcement' && !showMarquee && eoAnnouncement !== 'shipping' && eoAnnouncement !== 'returns' && isSectionOn(storeConfig, 'announcementBar') && (
-<div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-4 text-center" style={{ order: -20 }}>
+<div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
 {storeConfig.tagline}
 </div>
 )}
@@ -1448,7 +1527,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 </div>
 )}
  {rawAxes.cart === 'top-bar' && (
- <div className="flex items-center gap-2 px-4 py-1.5 text-xs font-black border-b border-slate-200 bg-white text-slate-900" style={{ order: -20 }}>
+ <div className="flex w-full items-center gap-2 overflow-hidden px-3 py-1.5 text-xs font-black border-b border-slate-200 bg-white text-slate-900" style={{ order: -20 }}>
  <ShoppingBag className="w-4 h-4 shrink-0" />
  <span className="flex-1 truncate">{cartCount} {st('منتج —')} {grandTotal} {storeConfig.currency}</span>
  <button
@@ -1463,7 +1542,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {showOverlayHeader ? null : (
  <header
  ref={liveHeaderRef}
- className={`store-header sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
+ className={`store-header sticky top-0 z-30 w-full max-w-full overflow-hidden border-b backdrop-blur-md transition-colors ${
  eoHeaderAccent
  ? 'border-transparent text-[var(--on-acc,#FFFFFF)]'
  : isDarkTemplate
@@ -1472,9 +1551,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }`}
  style={{ ...(eoHeaderAccent ? { backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' } : liveCardBg ? { backgroundColor: liveCardBg } : {}), order: -10 }}
  >
+ {mobileHeaderRow}
  {isHeaderStandard && eoHeaderCentered && (
  <>
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 hidden lg:flex items-center gap-3">
  <button
  onClick={() => { playClick(); setEoMenuOpen(true); }}
  className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
@@ -1524,7 +1604,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </>
  )}
  {isHeaderStandard && isEasyOrders && eoHeaderKind === 'pill' && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 hidden lg:block">
  <div className="flex items-center gap-2 rounded-full border border-black/10 bg-white text-slate-900 shadow-sm px-3 py-2">
  {storeBrand('font-black text-base truncate', 'h-8 w-8 rounded-full object-cover shrink-0')}
  {/* No category chips here: the categories axis already renders the
@@ -1569,7 +1649,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {isHeaderStandard && eoHeaderKind === 'standard' && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 hidden lg:flex items-center justify-between gap-4">
  {/* Brand */}
  <div className="flex items-center gap-2">
  {storeBrand('font-heading font-black text-xl sm:text-2xl tracking-tight', 'h-10 w-10 rounded-full object-cover shrink-0', true)}
@@ -1629,7 +1709,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {isHeaderStandard && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-2 flex gap-2 overflow-x-auto">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-2 hidden lg:flex gap-2 overflow-x-auto">
  <button
  onClick={() => { playClick(); setActivePage('home'); }}
  className="shrink-0 px-3 py-1.5 rounded-full text-xs font-black border border-black/15 hover:border-black"
@@ -1653,108 +1733,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {/* Header axis 'minimal' (editorial) and 'transparent' on non-hero
-     pages (lookbook plain header): centred store name + cart button.
-     The pages nav for these lives in the underline row above <main>. */}
- {(isHeaderMinimal || isHeaderTransparent) && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex h-[46px] py-0 px-3.5 items-center gap-3 lg:hidden">
-  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
- <Menu className="w-5 h-5" />
- </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
- <Search className="w-5 h-5" />
- </button>
- <div className="flex-1 min-w-0 text-center">
- {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
- </div>
- {soundToggleBtn}
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label={st('السلة')}
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </div>
- )}
- {/* Header axis 'logo-only' (market): centred store name, no nav links.
-     The cart button shows unless the bottom nav already holds it. */}
- {isHeaderLogoOnly && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex h-[46px] py-0 px-3.5 items-center gap-3 lg:hidden">
-  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
- <Menu className="w-5 h-5" />
- </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
- <Search className="w-5 h-5" />
- </button>
- <div className="flex-1 min-w-0 text-center">
- {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
- </div>
- {axes.cart !== 'bottom-nav' && (
- <>
- {soundToggleBtn}
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label={st('السلة')}
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </>
- )}
- </div>
- )}
- {/* Header axis 'hamburger' (gallery): menu button holds the page
-     links (dropdown below); cart button unless the bottom nav holds it. */}
- {isHeaderHamburger && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex h-[46px] py-0 px-3.5 items-center gap-3 lg:hidden">
- <button
- onClick={() => { playClick(); setEoMenuOpen(true); }}
- className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label={st('القائمة')}
- >
- <Menu className="w-5 h-5" />
- </button>
- <button onClick={openStoreSearch} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0" aria-label={st('بحث')}>
- <Search className="w-5 h-5" />
- </button>
- <div className="flex-1 min-w-0 text-center">
- {storeBrand('font-black text-lg sm:text-xl tracking-wide truncate', 'h-10 w-10 rounded-full object-cover mx-auto')}
- </div>
- {axes.cart !== 'bottom-nav' && (
- <>
- {soundToggleBtn}
- <button
- onClick={() => { playClick(); setIsCartOpen(true); }}
- className="relative p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
- aria-label={st('السلة')}
- >
- <ShoppingBag className="w-5 h-5" />
- {cart.length > 0 && (
- <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-950 text-white text-[11px] font-bold flex items-center justify-center">
- {cartCount}
- </span>
- )}
- </button>
- </>
- )}
- </div>
- )}
+ {/* Module 3: minimal/transparent/logo-only/hamburger mobile rows are
+     the shared mobileHeaderRow above (52px contract); their desktop
+     navbar is the !isHeaderStandard block below. */}
+
 
  {/* Store pages nav — the bought store is a complete website:
      home / offers / products / about. */}
  {isHeaderStandard && (
- <nav className="border-t border-inherit/20">
+ <nav className="hidden border-t border-inherit/20 lg:block">
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
  {([
  ['home', st('الرئيسية')],
@@ -1905,6 +1892,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <X className="h-5 w-5" />
  </button>
  </div>
+ <button type="button" data-store-menu-search onClick={() => { setEoMenuOpen(false); openStoreSearch(); }} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-slate-500/10">
+ <Search className="h-4 w-4 shrink-0" />{st('بحث')}
+ </button>
+ <button type="button" data-store-menu-sound onClick={toggleSounds} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-slate-500/10">
+ {soundsOn ? <Volume2 className="h-4 w-4 shrink-0" /> : <VolumeX className="h-4 w-4 shrink-0" />}{soundsOn ? st('كتم الصوت') : st('تشغيل الصوت')}
+ </button>
+ {(eo.darkToggle ?? false) && (
+ <button type="button" data-store-menu-dark onClick={() => { playClick(); setEoDarkOverride((v) => (v === null ? !isDarkTemplate : !v)); }} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-slate-500/10">
+ {isDarkTemplate ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}{st('تبديل المظهر')}
+ </button>
+ )}
  {STORE_PAGES.map(([page, label]) => (
  <button
  key={page}
@@ -1987,8 +1985,23 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  mobileClassName="h-[420px] sm:h-[520px]"
  >
  {showOverlayHeader && (
- <header className="absolute inset-x-0 top-0 z-10 text-white">
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-3">
+ <header className="absolute inset-x-0 top-0 z-10 w-full overflow-hidden text-white">
+ {/* Module 3 mobile overlay header: same 52px contract row. */}
+ <div data-header-mobile="" className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3 lg:hidden">
+ {mobileBrand}
+ <span aria-hidden="true" className="min-w-0" />
+ <span className="flex shrink-0 items-center gap-1.5">
+ <StoreLanguagePill dark value={storeLang} onChange={setCustomerLang} />
+ <button type="button" onClick={() => { playClick(); setIsCartOpen(true); }} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/25 backdrop-blur-sm" aria-label={st('السلة')} data-header-cart="mobile">
+ <ShoppingBag className="h-4 w-4" />
+ {cartCount > 0 && <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-0.5 text-[10px] font-black text-slate-900">{cartCount}</span>}
+ </button>
+ <button type="button" onClick={() => { playClick(); setEoMenuOpen(true); }} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/25 backdrop-blur-sm" aria-label={st('القائمة')} aria-haspopup="dialog" data-header-menu="mobile">
+ <Menu className="h-5 w-5" strokeWidth={2} />
+ </button>
+ </span>
+ </div>
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 hidden lg:flex items-center gap-3">
  <button onClick={() => { playClick(); setEoMenuOpen(true); }} className="p-2 rounded-full hover:bg-white/10 transition-colors shrink-0" aria-label={st('القائمة')}>
  <Menu className="w-5 h-5" />
  </button>
@@ -3165,18 +3178,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <div>
  <label className="block font-bold mb-1">{st('المحافظة:')}</label>
- <div data-checkout-governorate className="flex flex-wrap gap-1.5" role="group" aria-label={st('المحافظة')}>
- {['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'الشرقية', 'أسيوط'].map((g) => (
- <button
- key={g}
- type="button"
- onClick={() => { playClick(); setCustomerGov(g); }}
- className={`rounded-full px-3 py-1.5 text-xs font-black ${customerGov === g ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'border border-black/20 dark:border-white/20'}`}
- >
- {st(g)}
- </button>
- ))}
- </div>
+ <select
+data-checkout-governorate
+value={customerGov}
+onChange={(e) => { playClick(); setCustomerGov(e.target.value); }}
+className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+aria-label={st('المحافظة')}
+>
+{EGYPT_GOVERNORATES.map((g) => {
+const fee = merchantSettings?.shippingFees?.[g] ?? merchantSettings?.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[g];
+return (
+<option key={g} value={g}>{st(g)} — {st('الشحن')} {fee} {storeConfig.currency}</option>
+);
+})}
+</select>
+
  </div>
 
  <div>

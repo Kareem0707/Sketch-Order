@@ -1,15 +1,42 @@
 // M5 Merchant OS — plan preview switcher, economy lock, quota meter.
-// Every lock carries a working upgrade CTA (WhatsApp + pricing order
-// link) — never a dead button.
+// Every lock carries ONE upgrade CTA — «ترقية للباقة الاحترافية» —
+// opening PlanUpgradeModal (pay the Pro−Economy difference, upload
+// the receipt, admin approves). The old WhatsApp + «شوف الباقات»
+// buttons are gone from the portal (2026-12-15). Outside the portal
+// (demo preview, no store to upgrade) the same single button links
+// to the pricing section instead of opening a modal it cannot submit.
 import React from 'react';
-import { Lock, MessageCircle } from 'lucide-react';
+import { Crown, Lock } from 'lucide-react';
 import {
   MERCHANT_PLAN_LABEL_AR,
   UPGRADE_ORDER_LINK,
-  upgradeWhatsAppUrl,
   type MerchantPlanId,
   type QuotaState,
 } from '../../config/merchant-plans';
+
+/** The single upgrade button used by every economy lock/quota. */
+export const PlanUpgradeButton: React.FC<{
+  onUpgrade?: () => void;
+  className?: string;
+}> = ({ onUpgrade, className }) => {
+  const cls =
+    className ??
+    'inline-flex items-center gap-1.5 rounded-xl bg-[#D9722B] px-4 py-2 text-xs font-black text-white shadow-sm transition-transform active:scale-95';
+  if (!onUpgrade) {
+    return (
+      <a href={UPGRADE_ORDER_LINK} data-upgrade-cta="plan-upgrade" className={cls}>
+        <Crown className="h-4 w-4" />
+        ترقية للباقة الاحترافية
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onUpgrade} data-upgrade-cta="plan-upgrade" className={cls}>
+      <Crown className="h-4 w-4" />
+      ترقية للباقة الاحترافية
+    </button>
+  );
+};
 
 const PLANS: MerchantPlanId[] = ['economy', 'pro', 'custom'];
 
@@ -57,8 +84,10 @@ export const LockedFeature: React.FC<{
   featureAr: string;
   storeName: string;
   dark?: boolean;
+  /** Opens PlanUpgradeModal in the merchant portal. */
+  onUpgrade?: () => void;
   children?: React.ReactNode;
-}> = ({ featureAr, storeName, dark, children }) => (
+}> = ({ featureAr, dark, onUpgrade, children }) => (
   <div
     data-locked-feature={featureAr}
     className={`relative overflow-hidden rounded-2xl border-2 border-dashed ${
@@ -76,29 +105,10 @@ export const LockedFeature: React.FC<{
       </span>
       <p className="text-sm font-black">{featureAr} — متاحة في الباقة الاحترافية Pro</p>
       <p className="max-w-sm text-[11px] font-bold opacity-70">
-        رقّي متجرك للاحترافية (2,400 ج.م) وفعّل الميزة دي وكل أدوات Merchant OS.
+        رقّي متجرك للاحترافية وادفع فرق الباقة بس (1,150 ج.م) عشان تفعّل
+        الميزة دي وكل أدوات Merchant OS.
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <a
-          href={upgradeWhatsAppUrl(storeName, featureAr)}
-          target="_blank"
-          rel="noreferrer"
-          data-upgrade-cta="whatsapp"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D9722B] px-4 py-2 text-xs font-black text-white shadow-sm transition-transform active:scale-95"
-        >
-          <MessageCircle className="h-4 w-4" />
-          رقّي عبر واتساب
-        </a>
-        <a
-          href={UPGRADE_ORDER_LINK}
-          data-upgrade-cta="order"
-          className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-4 py-2 text-xs font-black ${
-            dark ? 'border-[#333333]' : 'border-[#0F0F0F]/25'
-          }`}
-        >
-          شوف الباقات واطلب
-        </a>
-      </div>
+      <PlanUpgradeButton onUpgrade={onUpgrade} />
     </div>
   </div>
 );
@@ -109,7 +119,9 @@ export const QuotaMeter: React.FC<{
   quota: QuotaState;
   storeName: string;
   featureAr: string;
-}> = ({ labelAr, quota, storeName, featureAr }) => (
+  /** Opens PlanUpgradeModal in the merchant portal. */
+  onUpgrade?: () => void;
+}> = ({ labelAr, quota, onUpgrade }) => (
   <div data-quota-meter={labelAr} className="space-y-1.5">
     <div className="flex items-center justify-between text-xs font-black">
       <span>{labelAr}</span>
@@ -128,18 +140,15 @@ export const QuotaMeter: React.FC<{
       </div>
     )}
     {quota.atLimit && (
-      <p className="text-[11px] font-bold text-red-500">
-        وصلت للحد الأقصى في باقتك.{' '}
-        <a
-          href={upgradeWhatsAppUrl(storeName, featureAr)}
-          target="_blank"
-          rel="noreferrer"
-          data-upgrade-cta="whatsapp"
-          className="underline"
-        >
-          رقّي لـ Pro لعدد غير محدود
-        </a>
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-[11px] font-bold text-red-500">
+          وصلت للحد الأقصى في باقتك — الاحترافية بعدد غير محدود.
+        </p>
+        <PlanUpgradeButton
+          onUpgrade={onUpgrade}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#D9722B] px-3 py-1.5 text-[11px] font-black text-white shadow-sm transition-transform active:scale-95"
+        />
+      </div>
     )}
   </div>
 );

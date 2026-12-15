@@ -11,6 +11,7 @@ import { Mail, MessageCircle, RefreshCcw, Sparkles } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { CUSTOM_QUOTE_LOCAL_KEY } from '../CustomQuoteModal';
 import { EmptyState, Pill, btnGhost, cardPrimary, fmtOrderDate, waLink, type PillTone } from './adminUi';
+import { SketchSelect } from '../ui/SketchSelect';
 
 export type CustomQuoteStatus =
   | 'pending'
@@ -212,22 +213,22 @@ export const CustomQuotesModule: React.FC = () => {
                     <Mail className="h-3.5 w-3.5" />
                     إيميل العميل
                   </a>
-                  <label className="mr-auto flex items-center gap-2 text-xs font-black text-[#5A5E68]">
+                  <div className="mr-auto flex items-center gap-2 text-xs font-black text-[#5A5E68]">
                     الحالة
-                    <select
+                    <SketchSelect
                       value={q.status}
                       disabled={busyCode === q.quote_code}
-                      onChange={(e) => void setStatus(q, e.target.value as CustomQuoteStatus)}
+                      onChange={(v) => void setStatus(q, v as CustomQuoteStatus)}
                       className="rounded-xl border border-[#E6E3DC] bg-white px-2.5 py-2 text-xs font-black text-[#141517] outline-none focus:border-[#F97316]"
+                      wrapperClassName="w-auto shrink-0"
+                      theme="light"
                       aria-label="حالة طلب عرض السعر"
-                    >
-                      {(Object.keys(STATUS_META) as CustomQuoteStatus[]).map((id) => (
-                        <option key={id} value={id}>
-                          {STATUS_META[id].label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      options={(Object.keys(STATUS_META) as CustomQuoteStatus[]).map((id) => ({
+                        value: id,
+                        label: STATUS_META[id].label,
+                      }))}
+                    />
+                  </div>
                 </div>
               </article>
             );

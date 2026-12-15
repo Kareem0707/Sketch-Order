@@ -446,7 +446,9 @@ export interface MerchantPromoCode {
 export interface MerchantStoreSettings {
   /** Default shipping fee (EGP). Absent = 50 (legacy flat fee). */
   shippingFeeDefault?: number;
-  /** Per-governorate shipping fee overrides (EGP). */
+  /** Per-governorate shipping fee overrides (EGP), keyed by any of
+   *  Egypt's 27 governorates (lib/governorates.ts). Missing key =
+   *  that governorate's sensible default fee. */
   shippingFees?: Record<string, number>;
   /** Free-shipping threshold override (EGP subtotal). */
   freeShippingThreshold?: number;
@@ -770,6 +772,10 @@ export interface ClientOrderRequest {
   promoCode?: string;
   originalAmount?: number;
   discountPct?: number;
+  // Referral coupon ({SLUG}SK, 10%) when promoCode is one: the
+  // referrer store credited once this order is approved/paid.
+  referralCode?: string;
+  referrerSlug?: string;
   status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
   approvedAt?: string;
   // The Studio draft config the client ordered with (template, products,

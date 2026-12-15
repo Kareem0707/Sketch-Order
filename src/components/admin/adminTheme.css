@@ -356,3 +356,287 @@ html.dark [data-admin-theme="light"] :is(h1, h2, h3, h4, h5, h6, p):not(
 [data-admin-theme="dark"] svg [fill="#fff"] {
   fill: #13161c;
 }
+
+/* ---------- Ink #0F0F0F family + neutral/zinc (Module 1 audit) ----------
+   Shared platform components rendered inside the admin (PricingCard
+   live preview, ProProductEditor) use the platform ink #0F0F0F and
+   neutral/zinc surfaces. The generic remaps above darkened their
+   white/cream backgrounds but never remapped this ink, leaving
+   dark-on-dark text (admin Pricing preview, product-editor inputs).
+   Remap the whole family; [data-admin-preview] restores below keep
+   template previews at true colours (higher specificity). */
+
+[data-admin-theme="dark"] .text-\[\#0F0F0F\] {
+  color: #f4f5f7;
+}
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/45,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/60,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/65,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/70,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/75 {
+  color: #9ca3af;
+}
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/80,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/85,
+[data-admin-theme="dark"] .text-\[\#0F0F0F\]\/90 {
+  color: #e5e7eb;
+}
+[data-admin-theme="dark"] .bg-\[\#0F0F0F\] {
+  background-color: #262b36;
+}
+[data-admin-theme="dark"] .border-\[\#0F0F0F\],
+[data-admin-theme="dark"] .border-\[\#0F0F0F\]\/60,
+[data-admin-theme="dark"] .border-\[\#0F0F0F\]\/70 {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+[data-admin-theme="dark"] .bg-neutral-50,
+[data-admin-theme="dark"] .bg-neutral-100,
+[data-admin-theme="dark"] .bg-zinc-100 {
+  background-color: #1c2029;
+}
+[data-admin-theme="dark"] .text-zinc-400,
+[data-admin-theme="dark"] .text-zinc-500 {
+  color: #9ca3af;
+}
+[data-admin-theme="dark"] .placeholder\:text-zinc-400::placeholder {
+  color: rgba(156, 163, 175, 0.75);
+}
+[data-admin-theme="dark"] .text-red-500 {
+  color: #f87171;
+}
+[data-admin-theme="dark"] .hover\:bg-red-50:hover {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+[data-admin-theme="dark"] .border-black\/10,
+[data-admin-theme="dark"] .border-black\/20,
+[data-admin-theme="dark"] .border-black\/30,
+[data-admin-theme="dark"] .border-black\/40,
+[data-admin-theme="dark"] .border-black\/50,
+[data-admin-theme="dark"] .border-black\/60 {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+/* Product editor (admin overlay) has no surface of its own: give it
+   the admin card surface in dark so its labels/inputs sit on a
+   readable ground instead of the scrim. */
+[data-admin-theme="dark"] [data-pro-product-editor] {
+  background-color: #13161c;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f4f5f7;
+}
+
+/* Template-preview restores for the family above. */
+[data-admin-theme="dark"] [data-admin-preview] .text-\[\#0F0F0F\] {
+  color: #0f0f0f;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-\[\#0F0F0F\] {
+  background-color: #0f0f0f;
+}
+[data-admin-theme="dark"] [data-admin-preview] .border-\[\#0F0F0F\] {
+  border-color: #0f0f0f;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-neutral-50 {
+  background-color: #fafafa;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-neutral-100 {
+  background-color: #f5f5f5;
+}
+[data-admin-theme="dark"] [data-admin-preview] .bg-zinc-100 {
+  background-color: #f4f4f5;
+}
+[data-admin-theme="dark"] [data-admin-preview] .text-zinc-500 {
+  color: #71717a;
+}
+
+/* ---------- PricingCard live preview (Module 1 spec) ----------
+   The exact production card inside Admin Pricing: in admin dark it
+   takes the platform dark spec — surface #161920, title white,
+   features #E5E7EB, muted #9CA3AF, pills dark (never white),
+   CTA orange. Homepage platform dark gets the same via the card's
+   dark: utilities; this block covers the admin's own theme, which
+   html.dark utilities cannot see. */
+
+[data-admin-theme="dark"] [data-pricing-card] {
+  background-color: #161920;
+  color: #e5e7eb;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);
+}
+[data-admin-theme="dark"] [data-pricing-card] h3 {
+  color: #ffffff;
+}
+[data-admin-theme="dark"] [data-pricing-card] ul {
+  color: #e5e7eb;
+}
+/* Badge pill + feature check circles + price accents stay orange. */
+[data-admin-theme="dark"] [data-pricing-card] .bg-\[\#141517\] {
+  background-color: #d9722b;
+}
+[data-admin-theme="dark"] [data-pricing-card] .bg-\[\#0F0F0F\] {
+  background-color: #f97316;
+}
+[data-admin-theme="dark"] [data-pricing-card] .text-\[\#D9722B\] {
+  color: #e88b4d;
+}
+[data-admin-theme="dark"] [data-pricing-card] .text-\[\#EA580C\] {
+  color: #fb923c;
+}
+/* CTA orange in admin dark (light admin keeps the production
+   black/white CTA exactly as visitors see it). */
+[data-admin-theme="dark"] [data-pricing-card] .sketch-btn {
+  --sketch-btn-ink: #0b0d10;
+  background-color: #f97316;
+  color: #ffffff;
+}
+[data-admin-theme="dark"] [data-pricing-card] .sketch-btn:hover:not(:disabled) {
+  background-color: #ea580c;
+}
+
+/* ---------- Light-admin contrast audit (Worker F, 2026-12-15) ----------
+   Light surfaces (#FAF9F6 ground / white cards) must stay readable
+   with NO faint text, including when the PLATFORM is dark
+   (html.dark): the site-wide `html.dark p` (#D4D4D8, 1.4:1 on cream)
+   and `html.dark h1..h6` (#FAFAFA, 1.0:1) rules are unlayered author
+   CSS, so they beat Tailwind's layered text-* utilities — a muted
+   <p class="text-[#5A5E68]"> in a light admin under platform-dark
+   rendered pale zinc on white. The inherit guard at the top of this
+   file only covered UNCLASSED headings/paragraphs. The explicit
+   rules below (attr+class specificity, unlayered) beat the leak for
+   every text colour the admin actually uses, and darken the few
+   that were under WCAG AA (4.5:1) on light surfaces even without
+   the leak:
+     #F97316 text 2.7:1 -> #C2410C 4.9:1 (links/icons on light only;
+       the bright orange stays on ink surfaces — active nav/filter
+       icons carry it on a span over bg-[#141517], untouched here)
+     amber-600 3.0:1 -> amber-700 #B45309 4.8:1
+     emerald-600 3.6:1 -> emerald-700 #047857 5.2:1
+     rose-600 4.5:1 -> rose-700 #BE123C (margin on cream/pastels)
+     zinc-400 2.4:1 / zinc-500 -> zinc-600 #52525B (shared editor /
+       select components rendered inside the admin)
+     #5A5E68 muted 6.2:1 -> #4B4F59 7.8:1 (small 11px labels)
+     #5A5E68/70 + placeholder -> solid-enough muted, never washed
+     #E6E3DC empty-state icon (1.2:1, invisible) -> #A79E8B
+   Already-AA colours are restated at their exact value purely to
+   outrank the html.dark leak. text-white / white-on-ink / white-on-
+   orange are deliberately NOT touched. [data-admin-preview] true
+   template colours are restored at the end of the block. */
+
+[data-admin-theme="light"] .text-\[\#141517\] {
+  color: #141517;
+}
+[data-admin-theme="light"] .text-\[\#5A5E68\] {
+  color: #4b4f59;
+}
+[data-admin-theme="light"] .text-\[\#5A5E68\]\/70 {
+  color: rgba(75, 79, 89, 0.88);
+}
+[data-admin-theme="light"] .placeholder\:text-\[\#5A5E68\]\/70::placeholder {
+  color: rgba(75, 79, 89, 0.82);
+}
+[data-admin-theme="light"] .text-\[\#C2410C\] {
+  color: #c2410c;
+}
+/* Orange as TEXT/icon on a light surface only (link + bare svg);
+   span-carried orange on ink (active nav/filter) keeps #F97316. */
+[data-admin-theme="light"] a.text-\[\#F97316\],
+[data-admin-theme="light"] svg.text-\[\#F97316\] {
+  color: #c2410c;
+}
+[data-admin-theme="light"] .hover\:text-\[\#F97316\]:hover {
+  color: #c2410c;
+}
+[data-admin-theme="light"] .text-\[\#E6E3DC\] {
+  color: #a79e8b;
+}
+[data-admin-theme="light"] .text-amber-600 {
+  color: #b45309;
+}
+[data-admin-theme="light"] .text-amber-700 {
+  color: #b45309;
+}
+[data-admin-theme="light"] .text-amber-800 {
+  color: #92400e;
+}
+[data-admin-theme="light"] .text-amber-900 {
+  color: #78350f;
+}
+[data-admin-theme="light"] .text-emerald-600,
+[data-admin-theme="light"] .text-emerald-700 {
+  color: #047857;
+}
+[data-admin-theme="light"] .text-emerald-700\/70 {
+  color: rgba(4, 120, 87, 0.9);
+}
+[data-admin-theme="light"] .text-emerald-800 {
+  color: #065f46;
+}
+[data-admin-theme="light"] .text-emerald-900 {
+  color: #064e3b;
+}
+[data-admin-theme="light"] .text-rose-600,
+[data-admin-theme="light"] .text-rose-700 {
+  color: #be123c;
+}
+[data-admin-theme="light"] .text-rose-800 {
+  color: #9f1239;
+}
+[data-admin-theme="light"] .text-rose-900 {
+  color: #881337;
+}
+[data-admin-theme="light"] .text-red-500 {
+  color: #b91c1c;
+}
+[data-admin-theme="light"] .text-zinc-400,
+[data-admin-theme="light"] .text-zinc-500 {
+  color: #52525b;
+}
+[data-admin-theme="light"] .placeholder\:text-zinc-400::placeholder {
+  color: #71717a;
+}
+[data-admin-theme="light"] .text-zinc-600 {
+  color: #52525b;
+}
+[data-admin-theme="light"] .text-zinc-700 {
+  color: #3f3f46;
+}
+[data-admin-theme="light"] .text-zinc-800 {
+  color: #27272a;
+}
+[data-admin-theme="light"] .text-zinc-900,
+[data-admin-theme="light"] .text-slate-900 {
+  color: #18181b;
+}
+/* Platform-dark also forces .border-[#0F0F0F] to #3F3F46 !important
+   site-wide; inside a light admin the ink border stays ink. */
+html.dark [data-admin-theme="light"] .border-\[\#0F0F0F\] {
+  border-color: #141517 !important;
+}
+/* Form controls in light admin: ink text on white, light scheme,
+   even under platform dark (shared editor/select inputs). */
+[data-admin-theme="light"] :is(input, select, textarea) {
+  color-scheme: light;
+}
+[data-admin-theme="light"] select option {
+  background-color: #ffffff;
+  color: #141517;
+}
+
+/* Template-preview restores for the light block above: the preview
+   keeps its true template colours in light admin too. */
+[data-admin-theme="light"] [data-admin-preview] .text-\[\#5A5E68\] {
+  color: #5a5e68;
+}
+[data-admin-theme="light"] [data-admin-preview] .text-amber-600 {
+  color: #d97706;
+}
+[data-admin-theme="light"] [data-admin-preview] .text-emerald-600 {
+  color: #059669;
+}
+[data-admin-theme="light"] [data-admin-preview] .text-rose-600 {
+  color: #e11d48;
+}
+[data-admin-theme="light"] [data-admin-preview] .text-zinc-400 {
+  color: #a1a1aa;
+}
+[data-admin-theme="light"] [data-admin-preview] .text-zinc-500 {
+  color: #71717a;
+}

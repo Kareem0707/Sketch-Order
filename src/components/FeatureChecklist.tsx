@@ -235,7 +235,7 @@ export const FeatureChecklist: React.FC<FeatureChecklistProps> = ({
  <div className="space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2 border border-[#0F0F0F] p-2 bg-white sketch-border-pill">
  <span className="text-[11px] font-mono font-bold break-all min-w-0">
- {selectedIds.includes('f-core-domain') ? ' sketchorder.vercel.app/#/store/your-brand [SECURE SSL]' : ' sketchorder.vercel.app/#/store/your-brand'}
+ {' sketchorder.vercel.app/#/store/your-brand'}
  </span>
  <span className="text-[10px] font-bold shrink-0">
  {selectedIds.includes('f-brand-sound') ? t('checklist.006') : t('checklist.007')}

@@ -122,7 +122,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
   const cartTotal = activeCart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
-    <div className={`min-h-screen bg-[#0B0E14] text-slate-100 font-sans selection:bg-[#38BDF8] selection:text-black relative ${isMockup ? 'pb-24' : 'pb-32'}`}>
+    <div className={`min-h-screen bg-[#0B0E14] text-slate-100 selection:bg-[#38BDF8] selection:text-black relative ${isMockup ? 'pb-24' : 'pb-32'}`}>
       
       {/* ======================================================== */}
       {/* 1. TOP NAVBAR (Identical to User Screenshot 2) */}
@@ -284,7 +284,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
       <section id="collection" className={`${isMockup ? 'py-8 px-3' : 'py-16 sm:py-20 px-4 sm:px-6 max-w-7xl mx-auto'}`}>
         {/* Giant Centered Title */}
         <div className={`text-center space-y-1.5 ${isMockup ? 'mb-6' : 'mb-12'}`}>
-          <h2 className={`${isMockup ? 'text-3xl font-black' : 'text-5xl sm:text-7xl font-black'} font-sans uppercase tracking-wider text-white`}>
+          <h2 className={`${isMockup ? 'text-3xl font-black' : 'text-5xl sm:text-7xl font-black'} uppercase tracking-wider text-white`}>
             OUR COLLECTION
           </h2>
           <p className="text-xs text-slate-400 font-medium">

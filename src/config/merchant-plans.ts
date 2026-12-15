@@ -121,18 +121,10 @@ export const productQuota = (plan: MerchantPlanId, productCount: number): QuotaS
 export const categoryQuota = (plan: MerchantPlanId, categoryCount: number): QuotaState =>
   quotaState(categoryCount, MERCHANT_PLAN_CAPABILITIES[plan].maxCategories);
 
-// Platform WhatsApp for upgrade requests (Kareem's number — same value as
-// ADMIN_WHATSAPP_NUMBER in src/lib/supabase.ts; duplicated as a literal so
-// this config stays import-free and unit-testable in plain Node).
-export const UPGRADE_WHATSAPP_NUMBER = '201090678070';
-
-/** Upgrade CTA target: WhatsApp to the platform with a prefilled upgrade
- *  request. Every economy lock links here (or the pricing order link) —
- *  never a dead button. */
-export function upgradeWhatsAppUrl(storeName: string, featureAr: string): string {
-  const text = `أهلاً، أنا صاحب متجر «${storeName}» على Sketch Order وعايز أرقّي للباقة الاحترافية Pro عشان أفعّل: ${featureAr}.`;
-  return `https://wa.me/${UPGRADE_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
-}
-
-/** In-app order/pricing link (hash route to the pricing section). */
+// Upgrade path (2026-12-15): ONE «ترقية للباقة الاحترافية» button
+// in the merchant portal opens PlanUpgradeModal — pay the
+// Pro − Economy difference (MERCHANT_PLAN_PRICE_EGP above, published
+// admin_pricing_plans prices win in the modal/API), upload the
+// receipt, admin approves. The old WhatsApp upgrade CTA is gone.
+/** Demo-preview fallback target (no store to upgrade there). */
 export const UPGRADE_ORDER_LINK = '#pricing-plans';

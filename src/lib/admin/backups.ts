@@ -346,6 +346,7 @@ export const BACKUP_RAW_TABLES = [
   'website_orders','tenant_stores','tenant_orders','admin_orders',
   'admin_customers','admin_pricing_plans','admin_promo_codes',
   'admin_template_overrides','admin_settings','admin_custom_quotes',
+  'plan_upgrade_requests',
   'admin_audit_logs','support_conversations','support_messages',
   'user_profiles','user_state','template_likes_stats',
   'template_like_events','store_products','store_categories',
@@ -357,6 +358,7 @@ const RAW_CONFLICT_KEYS: Record<string, string> = {
   admin_template_overrides: 'template_slug', user_profiles: 'email',
   user_state: 'email', template_likes_stats: 'template_slug',
   tenant_stores: 'subdomain', admin_orders: 'order_code',
+  plan_upgrade_requests: 'request_code',
   admin_customers: 'email',
 };
 

@@ -59,6 +59,7 @@ import {
   waLink,
   type PillTone,
 } from './adminUi';
+import { SketchSelect } from '../ui/SketchSelect';
 
 interface CustomersModuleProps {
   orders: AdminOrder[];
@@ -588,23 +589,25 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
                   <label className="block text-xs font-black text-[#141517] mb-1.5" htmlFor="customer-status">
                     حالة العميل
                   </label>
-                  <select
+                  <SketchSelect
                     id="customer-status"
                     value={selected.status}
                     disabled={saving}
-                    onChange={(e) =>
+                    onChange={(v) =>
                       void persist(
-                        { ...selected, status: e.target.value as AdminCustomerStatus },
+                        { ...selected, status: v as AdminCustomerStatus },
                         false,
-                        `تغيير حالة العميل ${selected.fullName} إلى ${STATUS_META_CUSTOMER[e.target.value as AdminCustomerStatus].label}`,
+                        `تغيير حالة العميل ${selected.fullName} إلى ${STATUS_META_CUSTOMER[v as AdminCustomerStatus].label}`,
                       )
                     }
                     className={inputCls}
-                  >
-                    <option value="active">نشط</option>
-                    <option value="vip">VIP</option>
-                    <option value="suspended">موقوف</option>
-                  </select>
+                    theme="light"
+                    options={[
+                        { value: 'active', label: 'نشط' },
+                        { value: 'vip', label: 'VIP' },
+                        { value: 'suspended', label: 'موقوف' },
+                      ]}
+                  />
                 </div>
               </section>
 
@@ -854,11 +857,18 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-black mb-1.5" htmlFor="cust-status">الحالة</label>
-                <select id="cust-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as AdminCustomerStatus })} className={inputCls}>
-                  <option value="active">نشط</option>
-                  <option value="vip">VIP</option>
-                  <option value="suspended">موقوف</option>
-                </select>
+                <SketchSelect
+                  id="cust-status"
+                  value={form.status}
+                  onChange={(v) => setForm({ ...form, status: v as AdminCustomerStatus })}
+                  className={inputCls}
+                  theme="light"
+                  options={[
+                    { value: 'active', label: 'نشط' },
+                    { value: 'vip', label: 'VIP' },
+                    { value: 'suspended', label: 'موقوف' },
+                  ]}
+                />
               </div>
             </div>
             <div>

@@ -65,7 +65,10 @@
 // (data: URL) or receiptPath/receiptUrl (already uploaded),
 // receiptName/receiptImageName, notes?, governorate?,
 // customStoreConfig/storeConfig?, promoCode?, originalAmount?,
-// discountPct?, isGoogleVerified? }
+// discountPct?, isGoogleVerified? } — a promoCode shaped {SLUG}SK
+// that is not an admin promo is validated as a referral coupon
+// (10%, active referrer store, no self-referral) and tracked in
+// store_referrals pending -> credited on approval.
 // -> 200 { ok:true, savedToCloud:true, orderCode, duplicate?,
 //          sync:{websiteOrders,adminOrders,merchantStore,customer},
 //          email:{notified,provider,deliveredTo}, warnings[] }
@@ -98,6 +101,12 @@ import {
   normalizePhoneEg,
   normalizeSlug,
 } from '../normalize.ts';
+import {
+  REFERRAL_DISCOUNT_PCT,
+  recordReferralForOrder,
+  validateReferralCode as validateReferral,
+} from '../referral.ts';
+import { isReferralCodeShape } from '../../../config/referral.ts';
 
 // Known live pricing (admin_pricing_plans seed): used only when the
 // client omits amount for a fixed-price plan. Custom = null amount.
@@ -138,6 +147,11 @@ interface OrderInput {
   governorate: string;
   storeConfig: Record<string, unknown> | null;
   promoCode: string;
+  /** Referral coupon ({SLUG}SK) when the promo code is one; filled
+   *  by the handler's authoritative validation, never trusted raw. */
+  referralCode: string;
+  referrerSlug: string;
+  referrerOwnerEmail: string;
   originalAmount: number | null;
   discountPct: number | null;
   isGoogleVerified: boolean;
@@ -284,6 +298,9 @@ export function validate(body: Record<string, unknown>): {
       governorate,
       storeConfig,
       promoCode: plan === 'custom' ? '' : promoCode,
+      referralCode: '',
+      referrerSlug: '',
+      referrerOwnerEmail: '',
       originalAmount,
       discountPct: promoCode && plan !== 'custom' ? discountPct : null,
       isGoogleVerified: body.isGoogleVerified === true || body.is_google_verified === true,
@@ -476,7 +493,44 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         const pct = promo ? numOrNull(promo.discount_pct) : null;
         const expired = promo?.expires_at ? new Date(String(promo.expires_at)).getTime() <= Date.now() : false;
         const exhausted = promo?.max_uses != null && Number(promo.used_count ?? 0) >= Number(promo.max_uses);
-        if (!promo || promo.is_active === false || expired || exhausted || !pct || pct !== order.discountPct) {
+        const adminPromoOk = Boolean(
+          promo && promo.is_active !== false && !expired && !exhausted && pct && pct === order.discountPct,
+        );
+        if (adminPromoOk && pct) {
+          order.originalAmount = basePrice;
+          order.amount = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
+        } else if (isReferralCodeShape(order.promoCode)) {
+          // Referral coupon {SLUG}SK: 10% when the referrer store is
+          // active and it is not a self-referral (api/_lib/referral).
+          // Admin promos win first (above) so a created code ending
+          // in SK keeps its own discount.
+          const referral = await validateReferral(cfg, order.promoCode, {
+            slug: order.subdomain,
+            email: order.customerEmail,
+          });
+          if (!referral.valid || order.discountPct !== REFERRAL_DISCOUNT_PCT) {
+            res.status(400).json({
+              ok: false, savedToCloud: false, stage: 'validation', code: 'referral_invalid',
+              errorCode: 'referral_invalid',
+              messageAr:
+                referral.reason === 'self_referral'
+                  ? 'ما ينفعش تستخدم كود إحالة متجرك على طلبك نفسه — شيله وحاول تاني.'
+                  : referral.reason === 'store_not_active'
+                    ? 'كود الإحالة ده لمتجر مش مفعّل حالياً — شيله وحاول تاني.'
+                    : 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+              orderCode: order.orderCode,
+            });
+            return;
+          }
+          order.referralCode = referral.code;
+          order.referrerSlug = referral.referrerSlug;
+          order.referrerOwnerEmail = referral.referrerOwnerEmail;
+          order.originalAmount = basePrice;
+          order.amount = Math.max(
+            0,
+            Math.round(basePrice * (1 - REFERRAL_DISCOUNT_PCT / 100)),
+          );
+        } else {
           res.status(400).json({
             ok: false, savedToCloud: false, stage: 'validation', code: 'promo_invalid',
             errorCode: 'promo_invalid',
@@ -485,8 +539,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           });
           return;
         }
-        order.originalAmount = basePrice;
-        order.amount = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
       } else {
         order.amount = basePrice;
         order.originalAmount = null;
@@ -596,6 +648,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       receipt_uploaded_at: order.receiptDataUrl || order.receiptPath ? new Date().toISOString() : null,
       notes: order.notes || null,
       promo_code: order.promoCode || null,
+      referral_code: order.referralCode || null,
+      referrer_slug: order.referrerSlug || null,
       original_amount: order.originalAmount,
       discount_pct: order.discountPct,
       status: 'pending_review',
@@ -684,6 +738,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const sync = {
       websiteOrders: false, adminOrders: false, merchantStore: false,
       customer: false, userProfile: false, purchasedTemplate: false,
+      referral: false,
     };
     let atomic = false;
     const rpcWrite = await supabaseRest(
@@ -886,6 +941,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     sync.purchasedTemplate = customerSync.purchasedTemplate;
     warnings.push(...customerSync.warnings);
 
+    // Referral tracking: pending row now, credited on approval
+    // (admin approve hook + SQL trigger). Best-effort — pre-SQL the
+    // code still sits in promo_code for later reconciliation.
+    if (order.referralCode && order.referrerSlug) {
+      const recorded = await recordReferralForOrder(cfg, {
+        orderCode: order.orderCode,
+        referredSlug: order.subdomain,
+        referredOwnerEmail: order.customerEmail,
+        referrerSlug: order.referrerSlug,
+        referrerOwnerEmail: order.referrerOwnerEmail,
+        couponCode: order.referralCode,
+      });
+      sync.referral = recorded.recorded;
+      if (recorded.warningAr) warnings.push(recorded.warningAr);
+    }
+
     // Email (shared M3 builder: CID receipt, top admin CTA,
     // WhatsApp button, reply_to customer) — AWAITED with a hard 6s
     // cap (M5): the response never hangs on a slow provider, and
@@ -954,6 +1025,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       atomic,
       verified: true,
       sync,
+      ...(order.referralCode
+        ? {
+            referral: {
+              code: order.referralCode,
+              referrerSlug: order.referrerSlug,
+              discountPct: REFERRAL_DISCOUNT_PCT,
+              tracked: sync.referral,
+            },
+          }
+        : {}),
       email: {
         notified: email.ok,
         provider: email.provider,

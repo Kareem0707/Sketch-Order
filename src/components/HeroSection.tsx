@@ -74,9 +74,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
   };
 
-  // Home grid: the first 8 templates only (top-8 showcase). The full catalogue lives on
-  // the templates page — "تصفح كل القوالب" (hero.015) is the single entry
-  // point (Item 9: the old show-all toggle is gone).
+  // Home grid: exactly the first 6 templates only (Module 2,
+  // 2026-12-15 — supersedes the top-8 showcase; 3x2 on lg). The full
+  // 144-template catalogue lives on the templates page — "تصفح كل
+  // القوالب الـ 144" (hero.015) is the single entry point (Item 9: the
+  // old show-all toggle is gone).
   // Module 5 — mascot micro-interaction: hovering/focusing either hero
   // CTA makes the mascot happy + speech bubble; clicking the mascot
   // cycles a spark burst (3 variants) and the bubble line.
@@ -86,12 +88,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const sparkColors = ['#F97316', '#D9722B', '#141517'];
 
   // M6: featured overrides boost into the home strip, hidden templates
-  // drop out; with no overrides this is exactly the top-8 showcase
-  // (Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt —
-  // Maskan absent from the catalog, so the 8th card is the next
-  // catalog template until it is restored/substituted).
+  // drop out; with no overrides this is exactly slice(0, 6) of the
+  // flagship-pinned catalog — Naseem, Inferno, Codebase, Kicks, Nabta,
+  // Sitra (Maskan's pin is skipped: it is absent from the catalog).
+  // The count pill / metrics / CTA below still report all 144.
   const templateOverrides = useTemplateOverrides();
-  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 8);
+  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6).slice(0, 6);
   const publicTemplateCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
 
   return (
