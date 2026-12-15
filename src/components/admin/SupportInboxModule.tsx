@@ -69,6 +69,7 @@ const fullWhen = (iso: string): string => {
 
 const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
   const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [url]);
   if (url && !broken) {
     return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
   }
@@ -85,6 +86,7 @@ export const SupportInboxModule: React.FC<{
   onToast: (message: string, ok: boolean) => void;
 }> = ({ initialConversationId, onUnreadChange, onToast }) => {
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | SupportStatus>('all');
   const [conversations, setConversations] = useState<SupportConversationView[]>([]);
   const [counts, setCounts] = useState({ all: 0, open: 0, pending: 0, closed: 0, unread: 0 });
   const [selectedId, setSelectedId] = useState<string>(initialConversationId ?? '');
@@ -175,6 +177,13 @@ export const SupportInboxModule: React.FC<{
   }, [refreshList, refreshThread]);
 
   useEffect(() => {
+    if (!profile) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setProfile(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [profile]);
+
+  useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, selectedId]);
@@ -193,8 +202,9 @@ export const SupportInboxModule: React.FC<{
     void refreshThread(id, true).then(() => void refreshList());
   };
 
-  const handleReply = async (text: string) => {
-    if (!thread || busy) return;
+  const handleReply = async (text: string): Promise<boolean> => {
+    if (!thread || busy) return false;
+    const replyThreadId = thread.id;
     setBusy(true);
     setError(null);
     try {
@@ -220,16 +230,22 @@ export const SupportInboxModule: React.FC<{
         body: text,
         attachments,
       });
-      setFiles([]);
-      setThread(result.conversation);
-      setMessages((prev) =>
-        prev.some((m) => m.id === result.message.id) ? prev : [...prev, result.message],
-      );
+      // Only repaint the thread if it is still the selected one —
+      // switching conversations mid-upload must not swap the view.
+      if (selectedRef.current === replyThreadId) {
+        setFiles([]);
+        setThread(result.conversation);
+        setMessages((prev) =>
+          prev.some((m) => m.id === result.message.id) ? prev : [...prev, result.message],
+        );
+      }
       onToast('الرد اتبعت للعميل.', true);
       void refreshList();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'الرد ما اتبعتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -296,6 +312,28 @@ export const SupportInboxModule: React.FC<{
                 className={`${inputCls} ps-9`}
               />
             </label>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="فلترة حسب الحالة">
+              {([
+                ['all', `الكل (${fmtNum(counts.all)})`],
+                ['open', `مفتوحة (${fmtNum(counts.open)})`],
+                ['pending', `بانتظار العميل (${fmtNum(counts.pending)})`],
+                ['closed', `مغلقة (${fmtNum(counts.closed)})`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={statusFilter === id}
+                  onClick={() => setStatusFilter(id)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    statusFilter === id
+                      ? 'border-[#141517] bg-[#141517] text-white'
+                      : 'border-[#E6E3DC] bg-white text-[#5A5E68] hover:border-[#141517] hover:text-[#141517]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto max-h-[640px] lg:max-h-none">
@@ -304,7 +342,7 @@ export const SupportInboxModule: React.FC<{
                 <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
                 جارٍ تحميل المحادثات…
               </p>
-            ) : conversations.length === 0 ? (
+            ) : conversations.filter((c) => statusFilter === 'all' || c.status === statusFilter).length === 0 ? (
               <div className="py-12 px-4 text-center">
                 <MessageCircle className="mx-auto w-8 h-8 text-[#E6E3DC]" strokeWidth={1.5} />
                 <p className="mt-2 text-sm font-black text-[#141517]">مفيش محادثات هنا</p>
@@ -314,7 +352,7 @@ export const SupportInboxModule: React.FC<{
               </div>
             ) : (
               <ul className="divide-y divide-[#E6E3DC]/70">
-                {conversations.map((c) => {
+                {conversations.filter((c) => statusFilter === 'all' || c.status === statusFilter).map((c) => {
                   const active = c.id === selectedId;
                   return (
                     <li key={c.id}>
@@ -488,11 +526,12 @@ export const SupportInboxModule: React.FC<{
               </div>
 
               <SupportComposer
+                key={thread.id}
                 placeholder="اكتب ردك للعميل…"
                 busy={busy}
                 files={files}
                 onFilesChange={setFiles}
-                onSend={(text) => void handleReply(text)}
+                onSend={(text) => handleReply(text)}
                 onError={setError}
               />
             </>

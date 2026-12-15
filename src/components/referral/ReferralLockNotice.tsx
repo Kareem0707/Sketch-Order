@@ -76,7 +76,7 @@ export const ReferralLockNotice: React.FC<ReferralLockNoticeProps> = ({
                 </span>
               </>
             ) : (
-              ' (your store slug in capitals + SK)'
+              ' (your store link name in capitals + SK)'
             )}{' '}
             — they get 10% off their plan, and each approved/paid referred
             store credits you one referral. {REFERRAL_UNLOCK_THRESHOLD}{' '}
@@ -106,8 +106,8 @@ export const ReferralLockNotice: React.FC<ReferralLockNoticeProps> = ({
       {schemaMissing ? (
         <p className="mt-1 opacity-70">
           {ar
-            ? 'نظام الإحالة لسه بيتم تفعيله على السيرفر — الإحالات اللي اتسجلت على الطلبات هتتحسب أول ما يشتغل.'
-            : 'The referral system is still being activated on the server — referrals recorded on orders will count once it is live.'}
+            ? 'نظام الإحالة لسه بيتم تفعيله — الإحالات اللي اتسجلت على الطلبات هتتحسب أول ما يشتغل.'
+            : 'The referral system is still being activated — referrals recorded on orders will count once it is live.'}
         </p>
       ) : null}
     </div>

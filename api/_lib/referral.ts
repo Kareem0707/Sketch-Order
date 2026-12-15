@@ -29,9 +29,9 @@ import {
 import { isPlatformAdminEmail } from '../../config/admin-auth.ts';
 import {
   fetchRowsByEmail,
-  isSchemaError,
   str,
   supabaseRest,
+  type RestResult,
   type SupabaseConfig,
 } from './server.ts';
 import { normalizeEmail, normalizeSlug } from './normalize.ts';
@@ -40,6 +40,16 @@ import { appendPurchasedTemplate } from './purchased-templates.ts';
 export { REFERRAL_DISCOUNT_PCT, REFERRAL_UNLOCK_THRESHOLD };
 
 type Row = Record<string, unknown>;
+
+/** Missing table/column/function — broader than server isSchemaError
+ *  (missing column only), so a not-yet-applied migration is reported
+ *  as such instead of a generic failure. */
+function isMissingSchema(res: RestResult): boolean {
+  const d = res.data && typeof res.data === 'object' ? (res.data as Row) : {};
+  return ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883'].includes(
+    str(d.code, 40),
+  );
+}
 
 export interface ReferrerStore {
   slug: string;
@@ -160,16 +170,35 @@ export async function recordReferralForOrder(
     discount_pct: REFERRAL_DISCOUNT_PCT,
     status: 'pending',
   };
-  const insert = await supabaseRest(
+  // A referred store has ONE tracking row ever. If an earlier order
+  // for it was rejected/never approved, that row is still pending and
+  // points at the old order — re-point it at this newest order so
+  // approving THIS order credits the referrer. A credited row is
+  // never touched (no double credit).
+  const repoint = await supabaseRest(
     cfg,
-    'store_referrals?on_conflict=referred_slug',
+    `store_referrals?referred_slug=eq.${encodeURIComponent(input.referredSlug)}&status=neq.credited`,
     {
-      method: 'POST',
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(row),
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ ...row, credited_at: null }),
     },
     8000,
   );
+  const repointed =
+    repoint.ok && Array.isArray(repoint.data) && repoint.data.length > 0;
+  const insert = repointed
+    ? repoint
+    : await supabaseRest(
+        cfg,
+        'store_referrals?on_conflict=referred_slug',
+        {
+          method: 'POST',
+          headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+          body: JSON.stringify(row),
+        },
+        8000,
+      );
   // Stamp the order row too (columns land with the same SQL file;
   // promo_code already carries the code either way).
   await supabaseRest(
@@ -186,13 +215,13 @@ export async function recordReferralForOrder(
     8000,
   ).catch(() => null);
   if (insert.ok) return { recorded: true, schemaMissing: false, warningAr: '' };
-  const schemaMissing = isSchemaError(insert);
+  const schemaMissing = isMissingSchema(insert);
   return {
     recorded: false,
     schemaMissing,
     warningAr: schemaMissing
-      ? 'نظام الإحالة لسه مش مهيأ على السيرفر (supabase/referral-system.sql) — الكود اتسجل على الطلب وهيتتتبع بعد تشغيل المايجريشن.'
-      : 'تسجيل الإحالة على السيرفر فشل المرة دي — الكود والخصم اتسجلوا على الطلب نفسه.',
+      ? 'كود الإحالة والخصم اتسجلوا على طلبك — تتبع الإحالة هيكمل تلقائياً.'
+      : 'كود الإحالة والخصم اتسجلوا على طلبك نفسه.',
   };
 }
 
@@ -225,12 +254,12 @@ export async function creditReferralForOrder(
       warningAr: '',
     };
   }
-  if (!patch.ok && isSchemaError(patch)) {
+  if (!patch.ok && isMissingSchema(patch)) {
     return {
       credited: false,
       referrerSlug: '',
       warningAr:
-        'جدول تتبع الإحالات لسه مش موجود (supabase/referral-system.sql) — الاعتماد تم، والإحالة هتتحسب بعد تشغيل المايجريشن.',
+        'الاعتماد تم — الإحالة هتتحسب لصاحبها تلقائياً.',
     };
   }
   // No pending row flipped: either already credited, no referral on
@@ -254,6 +283,30 @@ export async function creditReferralForOrder(
   const referredSlug = str(order.subdomain, 80).toLowerCase();
   if (!referrerSlug || !referredSlug || referrerSlug === referredSlug) {
     return { credited: false, referrerSlug: '', warningAr: '' };
+  }
+  // Pending row exists but points at an older order code for the same
+  // referred store: credit that row instead of colliding with the
+  // unique referred_slug on insert.
+  const bySlug = await supabaseRest(
+    cfg,
+    `store_referrals?referred_slug=eq.${encodeURIComponent(referredSlug)}&status=neq.credited`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        status: 'credited',
+        credited_at: now,
+        referred_order_code: orderCode,
+      }),
+    },
+    8000,
+  );
+  if (bySlug.ok && Array.isArray(bySlug.data) && bySlug.data.length) {
+    return {
+      credited: true,
+      referrerSlug: str((bySlug.data[0] as Row).referrer_slug, 80) || referrerSlug,
+      warningAr: '',
+    };
   }
   const referrer = await lookupReferrerStore(cfg, referrerSlug);
   const insert = await supabaseRest(
@@ -365,7 +418,7 @@ export async function referralStatusForOwner(
   for (const path of queries) {
     const res = await supabaseRest(cfg, path, {}, 8000);
     if (!res.ok) {
-      if (isSchemaError(res)) schemaMissing = true;
+      if (isMissingSchema(res)) schemaMissing = true;
       continue;
     }
     if (Array.isArray(res.data)) {
@@ -422,7 +475,7 @@ export async function referralStatusForOwner(
       {},
       8000,
     );
-    if (!claimRes.ok && isSchemaError(claimRes)) schemaMissing = true;
+    if (!claimRes.ok && isMissingSchema(claimRes)) schemaMissing = true;
     if (claimRes.ok && Array.isArray(claimRes.data) && claimRes.data.length) {
       const row = claimRes.data[0] as Row;
       claim = {
@@ -457,7 +510,8 @@ export async function referralStatusForOwner(
     unlocked,
     isAdmin,
     claim,
-    claimAvailable: unlocked && !claim && !schemaMissing,
+    claimAvailable:
+      creditedCount >= REFERRAL_UNLOCK_THRESHOLD && !claim && !schemaMissing,
     schemaMissing,
     referrals: referrals.map((r) => ({
       referredSlug: str(r.referred_slug, 80),
@@ -492,7 +546,7 @@ export async function claimFreeTemplate(
 ): Promise<ClaimResult> {
   const email = normalizeEmail(rawEmail);
   const storeSlug = normalizeSlug(rawStoreSlug);
-  const templateSlug = str(rawTemplateSlug, 80);
+  const templateSlug = str(rawTemplateSlug, 80).toLowerCase();
   const fail = (errorCode: string, messageAr: string): ClaimResult => ({
     ok: false,
     errorCode,
@@ -507,17 +561,26 @@ export async function claimFreeTemplate(
   if (!store || store.ownerEmail !== email) {
     return fail('not_owner', 'المتجر ده مش بتاع حسابك — الاستلام لصاحب المتجر بس.');
   }
+  if (store.status !== 'active') {
+    return fail('store_not_active', 'متجرك لسه مش مفعّل — الاستلام بعد تفعيل المتجر.');
+  }
+  if (!/^[a-z0-9][a-z0-9-]{1,78}$/.test(templateSlug)) {
+    return fail('validation', 'القالب المختار مش صحيح — اختار قالب من القائمة وحاول تاني.');
+  }
+  if (templateSlug === store.templateId) {
+    return fail('same_template', 'ده قالب متجرك الحالي أصلاً — اختار قالب تاني عشان تستفيد بالاستلام المجاني.');
+  }
   const status = await referralStatusForOwner(cfg, email);
   if (status.schemaMissing) {
     return fail(
       'schema_missing',
-      'نظام الإحالة لسه بيتم تفعيله على السيرفر — جرّب بعد شوية أو كلّمنا واتساب.',
+      'استلام القالب المجاني لسه بيتم تفعيله — جرّب بعد شوية أو كلّمنا واتساب.',
     );
   }
   if (status.claim) {
     return fail('already_claimed', 'استلمت قالبك المجاني قبل كده — الاستلام مرة واحدة.');
   }
-  if (!status.unlocked) {
+  if (status.creditedCount < REFERRAL_UNLOCK_THRESHOLD) {
     return fail(
       'locked',
       `لسه ما فتحتش الاستلام — محتاج ${REFERRAL_UNLOCK_THRESHOLD} إحالة مؤكدة (عندك ${status.creditedCount}).`,
@@ -537,7 +600,7 @@ export async function claimFreeTemplate(
     if (insert.status === 409) {
       return fail('already_claimed', 'استلمت قالبك المجاني قبل كده — الاستلام مرة واحدة.');
     }
-    return fail('claim_failed', 'حفظ الاستلام فشل على السيرفر — حاول تاني.');
+    return fail('claim_failed', 'حفظ الاستلام فشل — حاول تاني.');
   }
   const warnings: string[] = [];
   const apply = await supabaseRest(
@@ -551,7 +614,18 @@ export async function claimFreeTemplate(
     8000,
   );
   if (!apply.ok) {
-    warnings.push('الاستلام اتسجل، بس تطبيق القالب على المتجر فشل — كلّمنا واتساب وهنطبقهولك.');
+    // Roll the claim back so the owner can retry — a failed apply
+    // must never burn the once-only free template.
+    await supabaseRest(
+      cfg,
+      `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}`,
+      { method: 'DELETE', headers: { Prefer: 'return=minimal' } },
+      8000,
+    ).catch(() => null);
+    return fail(
+      'apply_failed',
+      'تطبيق القالب على متجرك فشل المرة دي — استلامك المجاني لسه محفوظ، حاول تاني.',
+    );
   }
   const purchased = await appendPurchasedTemplate(cfg, email, {
     orderCode: `REFERRAL-${storeSlug.toUpperCase()}`,

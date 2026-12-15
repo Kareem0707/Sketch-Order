@@ -110,6 +110,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [notesOpenCode, setNotesOpenCode] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState('');
   const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
@@ -187,15 +188,23 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   };
 
   const openReceipt = async (order: AdminOrder) => {
-    const url = await onResolveReceipt(order);
+    setReceiptError('');
+    const url = await onResolveReceipt(order).catch(() => null);
     if (url) {
       setZoomed(false);
       setLightboxUrl(url);
+    } else {
+      setReceiptError(`إيصال الطلب ${order.orderCode} ما اتفتحش — الرابط المؤقت فشل، اتأكد من النت وحاول تاني.`);
     }
   };
 
   return (
     <div className="space-y-4">
+      {receiptError && (
+        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-black text-rose-800">
+          {receiptError}
+        </p>
+      )}
       {/* M4 sub-tabs */}
       <div className="flex items-center gap-1.5" role="tablist" aria-label="أقسام الطلبات">
         {(

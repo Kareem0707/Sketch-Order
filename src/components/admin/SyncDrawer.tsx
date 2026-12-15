@@ -52,13 +52,13 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
   const [domains, setDomains] = useState<Record<SyncDomain, DomainUi>>(initialDomains);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<CloudSyncResult | null>(null);
-  const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedSql, setCopiedSql] = useState<'idle' | 'copied' | 'failed'>('idle');
   const startedForOpenRef = useRef(false);
 
   const startSync = useCallback(async () => {
     setDomains(initialDomains());
     setResult(null);
-    setCopiedSql(false);
+    setCopiedSql('idle');
     setRunning(true);
     const onProgress = (event: SyncProgressEvent) => {
       setDomains((prev) => ({
@@ -111,10 +111,11 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
   const copySql = async () => {
     try {
       await navigator.clipboard.writeText(ADMIN_SCHEMA_SQL);
-      setCopiedSql(true);
-      window.setTimeout(() => setCopiedSql(false), 3000);
+      setCopiedSql('copied');
+      window.setTimeout(() => setCopiedSql('idle'), 3000);
     } catch {
-      setCopiedSql(false);
+      setCopiedSql('failed');
+      window.setTimeout(() => setCopiedSql('idle'), 3000);
     }
   };
 
@@ -209,8 +210,8 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
               <p className="font-black text-sm text-amber-900">جداول Admin OS لسه مش مهيأة في قاعدة البيانات</p>
               <p className="text-xs font-bold text-amber-800 leading-relaxed">{ADMIN_SCHEMA_INSTRUCTIONS_AR}</p>
               <button type="button" onClick={() => void copySql()} className={btnAccent}>
-                {copiedSql ? <Check className="w-3.5 h-3.5" strokeWidth={2} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                {copiedSql ? 'اتنسخ كود SQL' : 'نسخ كود SQL'}
+                {copiedSql === 'copied' ? <Check className="w-3.5 h-3.5" strokeWidth={2} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
+                {copiedSql === 'copied' ? 'اتنسخ كود SQL' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ كود SQL'}
               </button>
             </div>
           ) : null}

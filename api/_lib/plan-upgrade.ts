@@ -22,10 +22,10 @@
 import {
   dbError,
   formatDbError,
-  isSchemaError,
   str,
   supabaseRest,
   supabaseStorageUploadDetailed,
+  type RestResult,
   type SupabaseConfig,
 } from './server.ts';
 import { normalizeSlug } from './normalize.ts';
@@ -33,7 +33,19 @@ import { appendPurchasedTemplate } from './purchased-templates.ts';
 
 export const UPGRADE_TABLE = 'plan_upgrade_requests';
 export const UPGRADE_SQL_HINT =
-  'جدول طلبات الترقية لسه مش موجود في قاعدة البيانات — شغّل supabase/plan-upgrade-requests.sql من SQL Editor وبعدين حاول تاني.';
+  'طلبات الترقية لسه بيتم تفعيلها — حاول بعد شوية أو كلّمنا واتساب.';
+
+/** Missing table/column/function — broader than server isSchemaError
+ *  (missing column only). */
+function isMissingSchema(res: RestResult): boolean {
+  const d =
+    res.data && typeof res.data === 'object'
+      ? (res.data as Record<string, unknown>)
+      : {};
+  return ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883'].includes(
+    str(d.code, 40),
+  );
+}
 
 // Live seed fallbacks (admin_pricing_plans) — published prices win.
 const FALLBACK_ECONOMY_EGP = 1250;
@@ -120,7 +132,7 @@ export async function loadStoreForUpgrade(
     {},
     10000,
   );
-  if (!res.ok) return { store: null, schemaMissing: isSchemaError(res) };
+  if (!res.ok) return { store: null, schemaMissing: isMissingSchema(res) };
   const row = Array.isArray(res.data) && res.data.length ? (res.data[0] as Row) : null;
   if (!row) return { store: null, schemaMissing: false };
   return {
@@ -209,7 +221,7 @@ export async function latestUpgradeForStore(
     {},
     10000,
   );
-  if (!res.ok) return { view: null, tableMissing: isSchemaError(res) };
+  if (!res.ok) return { view: null, tableMissing: isMissingSchema(res) };
   const row = Array.isArray(res.data) && res.data.length ? (res.data[0] as Row) : null;
   return { view: row ? upgradeRequestView(row) : null, tableMissing: false };
 }
@@ -237,7 +249,7 @@ export function validateUpgradeReceipt(body: Row): ReceiptValidation {
   if (!RECEIPT_DATA_URL_RE.test(dataUrl)) {
     return {
       ok: false,
-      errorAr: 'صورة الإيصال لازم تكون صورة أو PDF بصيغة base64.',
+      errorAr: 'الإيصال لازم يكون صورة أو ملف PDF.',
       dataUrl,
       name,
     };
@@ -274,7 +286,8 @@ export async function storeUpgradeReceipt(
   if (upload.ok) return { receiptUrl: path };
   return {
     receiptUrl: receipt.dataUrl,
-    warning: `رفع الإيصال للتخزين الخاص (order-receipts) فشل [${upload.code}]: ${upload.message} — اتحفظت نسخة مضغوطة مع طلب الترقية في لوحة الأدمن.`,
+    warning:
+      'إيصالك اتحفظ مع طلب الترقية وهيتراجع من الإدارة — مفيش حاجة مطلوبة منك.',
   };
 }
 
@@ -325,13 +338,13 @@ export async function approveUpgrade(
     if (verdict.error === 'store_not_found') {
       return {
         ok: false, atomic: true, already: false,
-        storeSlug: str(verdict.store_slug, 80), warnings: ['المتجر مش موجود في tenant_stores.'],
+        storeSlug: str(verdict.store_slug, 80), warnings: ['المتجر مش موجود.'],
       };
     }
   }
 
   // Sequential fallback (RPC not migrated yet).
-  const warnings = ['دالة الاعتماد الذرّي لسه مش مهيأة — الترقية اتعملت بخطوات متتابعة.'];
+  const warnings: string[] = [];
   const found = await supabaseRest(
     cfg,
     `${UPGRADE_TABLE}?request_code=eq.${encodeURIComponent(requestCode)}&select=*&limit=1`,
@@ -339,7 +352,7 @@ export async function approveUpgrade(
   if (!found.ok) {
     return {
       ok: false, atomic: false, already: false, storeSlug: '',
-      tableMissing: isSchemaError(found),
+      tableMissing: isMissingSchema(found),
       warnings: [...warnings, formatDbError(dbError('plan_upgrade_lookup', found))],
     };
   }
@@ -358,7 +371,7 @@ export async function approveUpgrade(
 
   const { store } = await loadStoreForUpgrade(cfg, storeSlug);
   if (!store) {
-    return { ok: false, atomic: false, already: false, storeSlug, warnings: [...warnings, 'المتجر مش موجود في tenant_stores.'] };
+    return { ok: false, atomic: false, already: false, storeSlug, warnings: [...warnings, 'المتجر مش موجود.'] };
   }
   const configPatch =
     store.storeConfig && 'planTier' in store.storeConfig
@@ -383,7 +396,7 @@ export async function approveUpgrade(
   // Readback: the plan we claim upgraded must read back as pro.
   const { store: after } = await loadStoreForUpgrade(cfg, storeSlug);
   if (!after || after.planTier !== 'pro') {
-    return { ok: false, atomic: false, already: false, storeSlug, warnings: [...warnings, 'التحقق بعد الترقية ما لقاش الباقة pro — حاول الاعتماد تاني.'] };
+    return { ok: false, atomic: false, already: false, storeSlug, warnings: [...warnings, 'التحقق بعد الترقية ما أكدش الباقة الاحترافية — حاول الاعتماد تاني.'] };
   }
   const reqPatch = await supabaseRest(
     cfg,

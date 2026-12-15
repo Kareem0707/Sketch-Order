@@ -17,6 +17,7 @@
 // URLs, no women's photos — supplement tubs / gear only).
 
 import React, { useMemo, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   Check,
   Copy,
@@ -66,21 +67,15 @@ export interface VoltLabStackProps {
 }
 
 // Governorates copied verbatim from CodQuickOrder (not exported there).
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
 const WHATSAPP_NUMBER = '201090678070';
 
-const VOLT = '#B4FF00';
+// VOLT (the world accent) is bound per-render from the accent prop
+// inside the component, so a merchant accent change recolours the
+// whole stack; the template default is #B4FF00.
 const AMBER = '#F59E0B';
 const CARBON = '#111317';
 const SURFACE = '#171A21';
@@ -115,6 +110,7 @@ const FALLBACK_NAMES: Record<string, string> = {
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export const VoltLabStack: React.FC<VoltLabStackProps> = ({
+  accent,
   products,
   formatPrice,
   layout,
@@ -123,6 +119,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
   onBackToHome,
 }) => {
   const isMobile = layout === 'mobile';
+  const VOLT = accent;
   const goals = VOLTLAB_CONFIG.goals;
 
   // --- State (all hooks at the top) ---
@@ -593,7 +590,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                     style={{
                       height: '100%',
                       width: '100%',
-                      background: `linear-gradient(90deg, ${VOLT}, #7ddb00)`,
+                      background: `linear-gradient(90deg, ${VOLT}, color-mix(in srgb, ${VOLT} 70%, black))`,
                       transform: `scaleX(${effPct / 100})`,
                       borderRadius: 99,
                     }}
@@ -1325,17 +1322,16 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                   </label>
                   <label>
                     <span style={labelStyle}>المحافظة</span>
-                    <select
+                    <SketchSelect
                       value={governorate}
-                      onChange={(e) => setGovernorate(e.target.value)}
-                      style={{ ...inputStyle, background: SURFACE }}
-                    >
-                      {GOVERNORATES.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v) => setGovernorate(v)}
+                      options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                      theme="dark"
+                      aria-label="المحافظة"
+                      menuFontFamily="var(--store-font-family, inherit)"
+                      accentColor={accent}
+                      triggerStyle={{ ...inputStyle, background: SURFACE }}
+                    />
                   </label>
                   <label>
                     <span style={labelStyle}>العنوان بالتفصيل</span>

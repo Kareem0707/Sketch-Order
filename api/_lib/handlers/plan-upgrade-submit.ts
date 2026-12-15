@@ -122,6 +122,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     // ---- POST submit ----
+    if (store.status !== 'active') {
+      res.status(409).json({
+        ok: false, errorCode: 'store_not_active',
+        messageAr: 'متجرك لسه مش مفعّل — الترقية بعد تفعيل المتجر.',
+        storePlan: store.planTier,
+      });
+      return;
+    }
     if (isAlreadyPro(store.planTier)) {
       res.status(409).json({
         ok: false, errorCode: 'already_pro',
@@ -145,7 +153,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (latest?.status === 'pending') {
       res.status(409).json({
         ok: false, errorCode: 'upgrade_pending',
-        messageAr: `في طلب ترقية ${latest.requestCode} بانتظار مراجعة الأدمن أصلاً — مش محتاج تبعت تاني.`,
+        messageAr: `في طلب ترقية ${latest.requestCode} بانتظار مراجعة الإدارة أصلاً — مش محتاج تبعت تاني.`,
         latest,
       });
       return;
@@ -200,7 +208,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }),
     }, 15000);
     if (!insert.ok) {
-      if (isSchemaError(insert)) {
+      if (isSchemaError(insert) || ['PGRST205','42P01'].includes(String((insert.data as Record<string,unknown>|null)?.code ?? ''))) {
         res.status(503).json({ ok: false, errorCode: 'upgrade_table_missing', messageAr: UPGRADE_SQL_HINT });
         return;
       }
@@ -254,7 +262,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       null,
     );
     if (!email?.ok) {
-      warnings.push('إشعار الإيميل للأدمن ما اتأكدش — طلب الترقية محفوظ وهيظهر في لوحة الأدمن.');
+      warnings.push('طلب الترقية محفوظ وهيظهر للإدارة للمراجعة.');
     }
 
     res.status(200).json({
@@ -264,7 +272,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       pricing,
       latest: view,
       email: { notified: Boolean(email?.ok), provider: email?.provider ?? 'none' },
-      messageAr: `طلب الترقية ${requestCode} اتبعت للأدمن — أول ما الإيصال يتراجع ويتعتمد، باقتك هتبقى الاحترافية Pro.`,
+      messageAr: `طلب الترقية ${requestCode} اتبعت للإدارة — أول ما الإيصال يتراجع ويتعتمد، باقتك هتبقى الاحترافية Pro.`,
       warnings,
     });
   } catch (err) {

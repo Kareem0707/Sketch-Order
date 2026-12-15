@@ -92,7 +92,7 @@ html.dark [data-admin-theme="light"] :is(h1, h2, h3, h4, h5, h6, p):not(
   background-color: #1c2029;
 }
 [data-admin-theme="dark"] .hover\:bg-\[\#F97316\]:hover {
-  background-color: #f97316;
+  background-color: #c2410c;
 }
 
 /* ---------- Text ---------- */
@@ -469,10 +469,11 @@ html.dark [data-admin-theme="light"] :is(h1, h2, h3, h4, h5, h6, p):not(
 }
 /* Badge pill + feature check circles + price accents stay orange. */
 [data-admin-theme="dark"] [data-pricing-card] .bg-\[\#141517\] {
-  background-color: #d9722b;
+  background-color: #c2410c;
 }
 [data-admin-theme="dark"] [data-pricing-card] .bg-\[\#0F0F0F\] {
   background-color: #f97316;
+  color: #141517;
 }
 [data-admin-theme="dark"] [data-pricing-card] .text-\[\#D9722B\] {
   color: #e88b4d;
@@ -484,11 +485,11 @@ html.dark [data-admin-theme="light"] :is(h1, h2, h3, h4, h5, h6, p):not(
    black/white CTA exactly as visitors see it). */
 [data-admin-theme="dark"] [data-pricing-card] .sketch-btn {
   --sketch-btn-ink: #0b0d10;
-  background-color: #f97316;
+  background-color: #c2410c;
   color: #ffffff;
 }
 [data-admin-theme="dark"] [data-pricing-card] .sketch-btn:hover:not(:disabled) {
-  background-color: #ea580c;
+  background-color: #9a3412;
 }
 
 /* ---------- Light-admin contrast audit (Worker F, 2026-12-15) ----------
@@ -639,4 +640,49 @@ html.dark [data-admin-theme="light"] .border-\[\#0F0F0F\] {
 }
 [data-admin-theme="light"] [data-admin-preview] .text-zinc-500 {
   color: #71717a;
+}
+
+/* ---------- White-on-orange AA (Area A audit, 2026-12-15) ----------
+   White text on brand orange fails WCAG AA at every step used in
+   the admin: #F97316 2.80:1, #D9722B 3.29:1, #EA580C 3.56:1.
+   Where a text-bearing surface pairs an orange bg utility with
+   text-white (primary buttons adminUi, active badge AdminShell,
+   orders sub-tab, support unread pills), darken the BG to
+   #C2410C (white 5.18:1; hover #9A3412, 7.31:1) in BOTH admin
+   themes. Brand #F97316 stays untouched as a non-text accent
+   (icons on ink, borders, dots, chart fills, focus rings) and
+   inside [data-admin-preview] true template colours. */
+[data-admin-theme] .bg-\[\#F97316\].text-white,
+[data-admin-theme] .bg-\[\#D9722B\].text-white,
+[data-admin-theme] .bg-\[\#EA580C\].text-white {
+  background-color: #c2410c;
+}
+[data-admin-theme] .hover\:bg-\[\#F97316\]:hover,
+[data-admin-theme] .hover\:bg-\[\#EA580C\]:hover {
+  background-color: #9a3412;
+}
+/* Orange as small TEXT in shared components rendered in admin:
+   light #D9722B/#EA580C (3.29/3.56 on white) -> #C2410C 5.18;
+   dark -> #E88B4D (6.89 on #161920). Preview keeps true colours. */
+[data-admin-theme="light"] .text-\[\#D9722B\],
+[data-admin-theme="light"] .text-\[\#EA580C\] {
+  color: #c2410c;
+}
+[data-admin-theme="dark"] .text-\[\#D9722B\] {
+  color: #e88b4d;
+}
+[data-admin-theme] [data-admin-preview] .text-\[\#D9722B\] {
+  color: #d9722b;
+}
+[data-admin-theme] [data-admin-preview] .bg-\[\#F97316\].text-white {
+  background-color: #f97316;
+}
+/* SupportComposer is shared with the admin inbox: its solid
+   placeholder muted must remap with the admin theme (html.dark
+   utilities cannot see admin-dark). */
+[data-admin-theme="dark"] .placeholder\:text-\[\#5A5E68\]::placeholder {
+  color: #9ca3af;
+}
+[data-admin-theme="light"] .placeholder\:text-\[\#5A5E68\]::placeholder {
+  color: #4b4f59;
 }

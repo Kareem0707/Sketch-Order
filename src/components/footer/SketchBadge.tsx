@@ -11,11 +11,12 @@
 //   - InfernoPizza's own bespoke footer — the one paradigm template
 //     that does not use SketchSignatureFooter interactively, so it
 //     mounts SketchBadge directly (still exactly one).
-// Static gallery covers (MiniFooter in templateCardComposition)
-// deliberately do NOT mount it: the badge is a link and the cover
-// card is itself a button — a nested interactive would be invalid
-// and would double-fire the card click. "Where applicable" = every
-// real/interactive store footer.
+// Static gallery covers mount the `variant="static"` form (Area B,
+// 2026-12-15): the marketplace card is an <article> (not a button), and
+// the static form is a pointer-events-none, aria-hidden span — no link,
+// no button — so there is no nested interactive and no double-fire.
+// TemplateMarketplaceCard overlays exactly one on its 16:10 stage
+// (home strip + gallery, desktop + mobile modes).
 //
 // This is a thin canonical wrapper over SketchOrderSeal (mascot
 // medallion + «مبني بـ Sketch Order» capsule, modes
@@ -34,11 +35,52 @@ export interface SketchBadgeProps {
   signatureMode?: SketchBadgeMode;
   themeMode?: SketchBadgeThemeMode;
   className?: string;
+  /** 'link' (default) = the real seal link for store footers.
+   *  'static' = cover-safe miniature: same mascot + «مبني بـ Sketch
+   *  Order» capsule as a non-interactive span (no <a>/<button>), sized
+   *  for the template-card stage. Decorative (aria-hidden): the card
+   *  itself carries the accessible name/actions. */
+  variant?: 'link' | 'static';
 }
 
-export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, className }: SketchBadgeProps) {
+export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, className, variant = 'link' }: SketchBadgeProps) {
   // Whitelabel = no badge at all (and no wrapper box left behind).
   if ((signatureMode ?? mode ?? 'standard') === 'whitelabel') return null;
+  if (variant === 'static') {
+    const dark = themeMode === 'dark';
+    return (
+      <span
+        data-sketch-badge="static"
+        aria-hidden="true"
+        className={`pointer-events-none inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 rounded-full border ps-[3px] pe-2.5 ${
+          dark
+            ? 'border-white/[0.16] bg-black/55 text-white shadow-[0_6px_16px_-8px_rgba(0,0,0,0.7)]'
+            : 'border-[#141517]/[0.12] bg-white/90 text-[#141517] shadow-[0_6px_16px_-10px_rgba(20,21,23,0.45)]'
+        } ${className ?? ''}`}
+      >
+        <span
+          className={`flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full ${
+            dark ? 'bg-[#FAF9F6] ring-1 ring-[#F97316]/65' : 'bg-[#FFF7ED] ring-1 ring-[#141517]/15'
+          }`}
+        >
+          <img
+            src="/brand/sketch-order-mascot-seal.png"
+            alt=""
+            width={16}
+            height={16}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-[16px] w-[16px] shrink-0 object-contain"
+          />
+        </span>
+        <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">مبني بـ</span>
+        <span dir="ltr" className="shrink-0 text-[8.5px] font-extrabold leading-none">
+          Sketch Order
+        </span>
+      </span>
+    );
+  }
   return (
     <span data-sketch-badge="" className="inline-flex shrink-0">
       <SketchOrderSeal

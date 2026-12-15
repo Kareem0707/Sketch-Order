@@ -415,6 +415,30 @@ export const STORE_EN: Record<string, string> = {
   'تم إرسال تفاصيل الفاتورة ومتابعة الشحن تلقائياً لخدمة عملاء المتجر عبر واتساب.':
     'Invoice details and shipping updates were sent automatically to the store customer service on WhatsApp.',
   '، والشحن مجاني للطلبات فوق': ', with free shipping on orders over',
+  // eo.heroCollectionLabel values (studioData) — heroCtaLabelForTemplate
+  // routes them through st() in EN; without these the English store
+  // showed the Arabic CTA verbatim.
+  'تصفح المطبوعات': 'Browse prints',
+  'تصفح الأطقم': 'Browse sets',
+  'تصفح المجموعة الشتوية': 'Browse the winter collection',
+  'تشكيلة البيزك': 'Shop basics',
+  'تسوق الأزياء': 'Shop fashion',
+  'تسوق التشكيلة': 'Shop the collection',
+  'تشكيلة الحلويات': 'Shop sweets',
+  'تشكيلة المجوهرات': 'Shop jewellery',
+  'تصفح الكتالوج': 'Browse the catalogue',
+  'شوف الباقات': 'See the bouquets',
+  'اطلب عرض سعر': 'Request a quote',
+  'مشاريعنا': 'Our projects',
+  'ابدأ مشروعك': 'Start your project',
+  // Interactive demo chrome (templateCardComposition drawer/search/
+  // newsletter/empty states) that bypassed st().
+  'اشترك': 'Subscribe',
+  'البريد الإلكتروني للنشرة — خصم 10%': 'Newsletter email — 10% off',
+  'البريد الإلكتروني للنشرة': 'Newsletter email',
+  'لا توجد منتجات مطابقة': 'No matching products',
+  'جرّب تصنيفاً آخر أو امسح البحث.': 'Try another category or clear the search.',
+  'عرض كل المنتجات': 'Show all products',
 };
 
 export type StoreTFunction = (arabicSource: string) => string;
@@ -488,17 +512,27 @@ export const StoreLanguagePill: React.FC<{
   style?: React.CSSProperties;
 }> = ({ value, onChange, dark, className = '', style }) => {
   const next: StoreLanguage = value === 'ar' ? 'en' : 'ar';
+  const cls = `flex h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded-full border px-2 text-[11px] leading-none font-black whitespace-nowrap transition-colors ${
+    dark
+      ? 'border-white/25 bg-white/10 text-white hover:border-white/50'
+      : 'border-black/15 bg-black/5 hover:border-black/35'
+  } ${className}`;
+  // No onChange (static cover / scaled desktop stage): decorative span,
+  // never a dead button a visitor can tap with nothing happening.
+  if (!onChange) {
+    return (
+      <span aria-hidden="true" data-store-language-pill={value} className={cls} style={style}>
+        {next === 'en' ? 'EN' : 'ع'}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
       data-store-language-pill={value}
       aria-label={next === 'en' ? 'Switch to English' : 'التبديل إلى العربية'}
-      onClick={() => onChange?.(next)}
-      className={`flex h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded-full border px-2 text-[11px] leading-none font-black whitespace-nowrap transition-colors ${
-        dark
-          ? 'border-white/25 bg-white/10 text-white hover:border-white/50'
-          : 'border-black/15 bg-black/5 hover:border-black/35'
-      } ${className}`}
+      onClick={() => onChange(next)}
+      className={cls}
       style={style}
     >
       {next === 'en' ? 'EN' : 'ع'}

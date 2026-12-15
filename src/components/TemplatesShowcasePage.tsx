@@ -11,13 +11,14 @@
 //     موبايل] switcher + search toggle (search bar expands below the
 //     row). No امتلك متجرك / امتلك موقعك الآن CTA in this header.
 //     M toggles modes globally (ignored while typing).
-//  2. Category pills (real niches from the catalog + الأكثر استخداماً)
+//  2. Category pills (real niches from the catalog + الأقسام الأكبر)
 //     with a sliding orange pill + instant search.
 //  3. 3-column grid, locked 16:10 stage per card. Desktop mode: full-bleed
 //     live desktop render that gently auto-scrolls on hover + a
 //     liquid-glass action capsule. Mobile mode: palette-tinted stage with
-//     TWO upright iPhone 13 frames (home + checkout sheet). Footer below
-//     the stage: bilingual title, niche • paradigm, tier pill, heart.
+//     TWO upright iPhone frames, staggered (right/home higher, left/
+//     spotlight lower — never single/tilted/bento). Footer below the
+//     stage: English one-word title, niche • paradigm, tier pill, heart.
 //  4. Live Preview Modal (TemplateLivePreviewModal) — mounted only when
 //     opened, never per card in the grid.
 //  5. Bottom dock: FloatingBottomNav (Split 2026 liquid-glass dock —
@@ -28,26 +29,24 @@
 //
 // TIER DATA — there is NO tier/isPro field in StudioTemplateMeta (verified
 // by grep: the meta has no tier at all). What exists: every template ships
-// free with the package (the old card's showcase.023 "مجاني" badge;
-// showcase.017 "شامل مجاناً بالباقة"), so the tier pill is مجاني for all
-// templates, and جديد for the most recently added ones. "New" is the 22
-// ids from the two 2026-12-10 pushes (Batch 14 + the 14-template push) —
-// the only recency signal in the data; ids that no longer exist (dedup)
-// simply never match. The set itself lives in templateCardComposition.tsx
-// (NEW_TEMPLATE_IDS, next to the shared TemplateMarketplaceCard). No Pro
-// pill is rendered: no template carries Pro data, and inventing one would
-// be fake.
+// free with the package, so the tier pill is مجاني for all templates
+// except جديد for the most recently added ones (23 ids: the two
+// 2026-12-10 pushes + Inferno 2026-12-15; catalog 144 = 23 جديد +
+// 121 مجاني while ENABLE_PRO_TIER=false). The set lives in
+// templateCardComposition.tsx (NEW_TEMPLATE_IDS / templateTierFor,
+// next to the shared TemplateMarketplaceCard); Pro data stays intact
+// behind the flag and no Pro pill renders while it is off.
 //
-// "الأكثر استخداماً" — no usage telemetry exists anywhere in the codebase
-// (no order counts per template are read client-side), so the pill is a
-// catalog-derived proxy: templates in the three largest niches by real
-// catalog count, largest niche first. Flagged here so it can be wired to
-// real order counts when telemetry lands — it is NOT real usage data.
+// "الأقسام الأكبر" (gallery.mostUsed) — no usage telemetry exists
+// anywhere in the codebase (no order counts per template are read
+// client-side), so the pill is honestly labelled for what it is:
+// templates in the three largest niches by real catalog count,
+// largest niche first. It must never be relabelled "الأكثر استخداماً"
+// until real order counts back it.
 //
-// FOOTER TITLE — bilingual "زمان — Zaman" per the spec, which deviates
-// from the #12 rule (English one-word display names only). The deviation
-// is scoped to this catalog label; the storefront header inside the live
-// renders still shows the English display name only.
+// FOOTER TITLE — English one-word display name only (#12, Kareem
+// 2026-12-12, no exceptions); the Arabic meta.name is a hidden search
+// keyword only and is never rendered as a template name.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -92,6 +91,19 @@ interface TemplatesShowcasePageProps {
   favoritesOnly?: boolean;
   onFavoritesOnlyChange?: (showFavorites: boolean) => void;
 }
+
+/** Arabic-aware search folding: ة/ه, ي/ى, إ/أ/آ/ا, ؤ/و, ئ/ي and
+ *  diacritics/tatweel all match, so "عبايه" finds "عباية" and a query
+ *  typed without hamza still hits. Applied to BOTH haystack and query. */
+const normalizeSearchText = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[إأآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي');
 
 export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onBackToHome,
@@ -194,6 +206,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         const theme = templateCardTheme(tmpl);
         const family = theme.family;
         const haystack = [
+          tmpl.id,
           tmpl.name,
           tmpl.nameEn,
           tplName(tmpl, t),
@@ -208,7 +221,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         ]
           .join(' ')
           .toLowerCase();
-        return { tmpl, niche, family, dark: theme.dark, haystack };
+        const normalizedHaystack = normalizeSearchText(haystack);
+        return { tmpl, niche, family, dark: theme.dark, haystack: normalizedHaystack };
       }),
     // nicheOf reads templateOverrides; t changes with the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,7 +237,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     return counts;
   }, [searchIndex]);
 
-  // "الأكثر استخداماً" proxy (see the header note): the three largest
+  // "الأقسام الأكبر" (see the header note): the three largest
   // niches by real catalog count; ties break by catalog order so the
   // set is stable across renders and languages.
   const mostUsedNiches = useMemo(() => {
@@ -233,6 +247,15 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     });
     return new Set(ranked.slice(0, 3).map((c) => c.id));
   }, [nicheCounts]);
+
+  // Favorites chip count = favorites that are actually visible in the
+  // catalog right now. favorites.length also counts stale ids (deduped
+  // templates from an old visit, admin-hidden ones), which made the
+  // chip promise more cards than the favorites grid could show.
+  const visibleFavoritesCount = useMemo(
+    () => searchIndex.filter(({ tmpl }) => favorites.includes(tmpl.id)).length,
+    [searchIndex, favorites],
+  );
 
   const mostUsedCount = useMemo(() => {
     let n = 0;
@@ -247,7 +270,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       label: `${t(`categories.${c.id}`)} (${nicheCounts.get(c.id) ?? 0})`,
     })),
   ];
-  // The pills row is الكل + niches + الأكثر استخداماً (last).
+  // The pills row is الكل + niches + الأقسام الأكبر (last).
   const pillItems = [
     ...categories,
     { id: 'most-used', label: `${t('gallery.mostUsed')} (${mostUsedCount})` },
@@ -273,7 +296,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   };
 
   const filteredTemplates = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(searchQuery.trim());
     const out = searchIndex
       .filter(({ tmpl, niche, haystack }) => {
         if (favoritesOnly && !favorites.includes(tmpl.id)) return false;
@@ -287,15 +310,16 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       })
       .map(({ tmpl, niche, family, dark }) => ({ tmpl, niche, family, dark }));
     // Default "الكل" ONLY (Module 2, 2026-12-13; top-8 showcase
-    // 2026-12-14): Naseem, Maskan, Codebase, Kicks, Nabta, Sitra,
-    // Sketch, Volt pinned (Maskan is absent from the catalog — deduped
-    // 2026-12-10 — so its pin is skipped; see interleave-templates.ts),
-    // the rest interleaved for grid diversity (no two horizontally
-    // adjacent cards share an archetype or a stage theme), Darb
-    // strictly last (#143).
+    // 2026-12-14; Inferno 2026-12-15): Naseem, Inferno, Maskan,
+    // Codebase, Kicks, Nabta, Sitra, Sketch, Volt pinned (Maskan is
+    // absent from the catalog — deduped 2026-12-10 — so its pin is
+    // skipped and the eight present flagships take positions 1-8; see
+    // interleave-templates.ts), the rest interleaved for grid
+    // diversity (no two horizontally adjacent cards share an
+    // archetype or a stage theme), Darb strictly last (#144).
     if (selectedCategoryFilter === 'all' && !favoritesOnly && q === '') {
       // M6: once Kareem publishes any override, الكل respects the
-      // effective display_order (Darb defaults to 143, last) instead
+      // effective display_order (Darb defaults to 144, last) instead
       // of the diversity interleave.
       if (templateOverrides.size > 0) {
         const defaultIndex = new Map(STUDIO_TEMPLATES.map((tmpl, i) => [tmpl.id, i] as const));
@@ -322,7 +346,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         })),
       ).map((entry) => entry.tmpl);
     }
-    // Filtered views, search, favorites and "الأكثر استخداماً" keep the
+    // Filtered views, search, favorites and "الأقسام الأكبر" keep the
     // raw catalog order (STUDIO_TEMPLATES itself is flagship-pinned, so
     // restore catalog position explicitly — Darb is not forced last
     // inside its own category).
@@ -416,7 +440,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             aria-label={t('hero.003')}
             className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
           >
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4 ltr:rotate-180" />
           </button>
 
           {/* Dot-grid mark + bold heading + live counter capsule. */}
@@ -537,7 +561,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               }`}
             >
               <Heart className={`h-4 w-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#F97316]'}`} />
-              {t('favorites.001')} ({favorites.length})
+              {t('favorites.001')} ({visibleFavoritesCount})
             </button>
             <SlidingPillRow
               activeIndex={pillActiveIndex}

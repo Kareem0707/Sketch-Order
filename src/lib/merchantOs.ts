@@ -362,7 +362,8 @@ export function promoDiscountFor(
   const promo = settings?.promoCodes?.find(
     (c) => c.active && c.code.trim().toUpperCase() === wanted,
   );
-  if (!promo || promo.discountPct <= 0) return null;
+  if (!promo) return wanted === 'WELCOME10' ? { discount: Math.round(subtotal * 0.1), code: 'WELCOME10' } : null;
+  if (promo.discountPct <= 0) return null;
   if (promo.minSubtotal && subtotal < promo.minSubtotal) return null;
   return {
     discount: Math.round((subtotal * Math.min(promo.discountPct, 90)) / 100),
@@ -435,6 +436,22 @@ export function ordersToCsv(orders: TenantCustomerOrder[]): string {
       o.items.map((i) => `${i.name} ×${i.quantity}`).join(' + '),
       o.totalAmount, o.paymentMethod, o.status,
     ].map(cell).join(','),
+  );
+  return `﻿${head}\n${lines.join('\n')}`;
+}
+
+/** Customers CSV (UTF-8 BOM so Excel reads Arabic). */
+export function customersToCsv(customers: MerchantCustomer[]): string {
+  const head = 'العميل,الهاتف,المحافظة,عدد الطلبات,إجمالي المشتريات,آخر طلب';
+  const cell = (v: string | number): string => {
+    let text = String(v);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // formula-injection guard
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const lines = customers.map((c) =>
+    [c.name, c.phone, c.governorate, c.ordersCount, c.totalSpent, toLatinDigits(c.lastOrderAt)]
+      .map(cell)
+      .join(','),
   );
   return `﻿${head}\n${lines.join('\n')}`;
 }

@@ -15,8 +15,6 @@ import {
  Store,
  AlertCircle,
  Mail,
- ExternalLink,
- Settings,
  BadgePercent,
  Loader2,
 } from 'lucide-react';
@@ -27,12 +25,12 @@ import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format-numbers';
 import {
   getActiveGoogleClientId,
-  saveGoogleClientId,
   initGoogleIdentity,
   renderGoogleOfficialButton,
   getStoredGoogleProfile,
 } from '../services/googleAuthService';
-import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { EGYPT_GOVERNORATES, normalizeGovernorate } from '../lib/governorates';
 import {
   CLIENT_GOOGLE_CHANGE_EVENT,
   switchGoogleAccount,
@@ -175,6 +173,18 @@ const VODAFONE_CASH_NUMBER = '01090678070';
 // base64 inside the POST /api/orders/submit payload. The original
 // pick may be a multi-MB phone screenshot; 15MB is the sanity cap.
 const RECEIPT_MAX_BYTES = 15 * 1024 * 1024;
+// Server cap is 3,000,000 base64 chars (~2.2MB binary); a receipt that
+// still exceeds it after compression (undecodable HEIC kept raw) is
+// rejected on pick instead of failing the whole submit with a 400.
+const RECEIPT_PAYLOAD_MAX_BYTES = 2_100_000;
+// Slugs that would collide with platform routes/names if a store took
+// them (the server only checks uniqueness, so checkout blocks these).
+const RESERVED_SLUGS = new Set([
+  'admin', 'secret-admin', 'studio', 'templates', 'template', 'store',
+  'stores', 'api', 'www', 'sketchorder', 'sketch-order', 'support',
+  'track', 'privacy', 'login', 'dashboard', 'portal', 'my-sites',
+  'mysites', 'checkout', 'order', 'orders', 'home', 'index',
+]);
 
 // ---------------------------------------------------------------------
 // Checkout M1 (2026-12-13) — explicit-only prefill.
@@ -236,30 +246,34 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // Business field: one short word per option (the user asked for no long
  // phrases). The niche of a Studio draft maps onto the same words; anything
  // without a matching word falls back to 'أخرى' so the client types it.
+ // Values are stable i18n KEYS, never translated strings: storing the
+ // translated label broke the select + the 'other' check the moment the
+ // platform language changed mid-checkout, and stamped a language-
+ // dependent storeType/governorate into the order.
  const NICHE_TO_FIELD: Record<string, string> = {
- sneakers: t('order.022'),
- streetwear: t('order.023'),
- fashion: t('order.023'),
- modest: t('order.023'),
- shoes: t('order.023'),
- coffee: t('order.024'),
- food: t('order.024'),
- tech: t('order.025'),
- electronics: t('order.025'),
- furniture: t('order.026'),
- decor: t('order.026'),
- beauty: t('order.027'),
- watches: t('order.028'),
- kids: t('order.029'),
- perfume: t('order.028'),
- bakery: t('order.024'),
- skincare: t('order.027'),
- skate: t('order.022'),
- bikes: t('order.022'),
- tea: t('order.024'),
- denim: t('order.023'),
- handmade: t('order.030'),
- pets: t('order.030'),
+ sneakers: 'order.022',
+ streetwear: 'order.023',
+ fashion: 'order.023',
+ modest: 'order.023',
+ shoes: 'order.023',
+ coffee: 'order.024',
+ food: 'order.024',
+ tech: 'order.025',
+ electronics: 'order.025',
+ furniture: 'order.026',
+ decor: 'order.026',
+ beauty: 'order.027',
+ watches: 'order.028',
+ kids: 'order.029',
+ perfume: 'order.028',
+ bakery: 'order.024',
+ skincare: 'order.027',
+ skate: 'order.022',
+ bikes: 'order.022',
+ tea: 'order.024',
+ denim: 'order.023',
+ handmade: 'order.030',
+ pets: 'order.030',
  };
  const [customStoreType, setCustomStoreType] = useState('');
 
@@ -273,9 +287,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  isGoogleVerified: !!storedGoogle,
  googleProfile: storedGoogle || undefined,
  storeName: '',
- storeType: t('order.023'),
+ storeType: 'order.023',
  whatsapp: '',
- governorate: t('order.031'),
+ governorate: 'القاهرة',
  paymentMethod: t('order.032'),
  // The custom plan never enters checkout — it opens CustomQuoteModal.
  selectedPlan: initialPlan === 'custom' ? 'pro' : initialPlan,
@@ -291,15 +305,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // picked. This is what flows into the order (WhatsApp message) exactly
  // as the old long value did.
  const effectiveStoreType =
- formData.storeType === t('order.030') ? customStoreType.trim() || t('order.030') : formData.storeType;
+ formData.storeType === 'order.030'
+   ? customStoreType.trim() || t('order.030')
+   : t(formData.storeType);
 
  // Google Sign-In state & Modal
  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState<boolean>(false);
- const [googleModalTab, setGoogleModalTab] = useState<'signin' | 'credentials'>('signin');
  const [googleEmailInput, setGoogleEmailInput] = useState<string>(storedGoogle?.email || '');
  const [googleNameInput, setGoogleNameInput] = useState<string>(storedGoogle?.name || '');
- const [googleClientIdInput, setGoogleClientIdInput] = useState<string>(getActiveGoogleClientId());
- const [googleConfigSaved, setGoogleConfigSaved] = useState<boolean>(false);
+ const [googleManualError, setGoogleManualError] = useState<string>('');
  // «تبديل الحساب» loading/error (full-page Google chooser redirect).
  const [switchingGoogleAccount, setSwitchingGoogleAccount] = useState<boolean>(false);
  const [switchGoogleError, setSwitchGoogleError] = useState<string | null>(null);
@@ -310,6 +324,34 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    picture?: string,
    credential?: string,
  ) => {
+   // SECURITY: only a real Google credential (official GIS button)
+   // may mark the buyer verified / write the stored Google account.
+   // The manual email+name form is an UNVERIFIED fill — the old code
+   // let anyone type any email (or a sample account) and be stamped
+   // "Google verified", binding the order to someone else's identity.
+   if (!credential) {
+     const emailNorm = email.trim().toLowerCase();
+     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+       setGoogleManualError(
+         lang === 'ar' ? 'اكتب بريد إلكتروني صحيح.' : 'Enter a valid email address.',
+       );
+       return;
+     }
+     playClick();
+     setGoogleManualError('');
+     setFormData((prev) => ({
+       ...prev,
+       customerEmail: emailNorm,
+       fullName: prev.fullName.trim() ? prev.fullName : name.trim(),
+       isGoogleVerified: false,
+       googleProfile: undefined,
+     }));
+     setIsGoogleModalOpen(false);
+     if (stepErrors.customerEmail) {
+       setStepErrors((prev) => ({ ...prev, customerEmail: '' }));
+     }
+     return;
+   }
    playCashSound();
    const profile = {
      name: name.trim() || t('order.033'),
@@ -379,14 +421,16 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          theme: 'outline',
          size: 'large',
          text: 'signin_with',
-         width: 280,
+         // Fit the card on narrow phones: Google's iframe is fixed
+         // width, so cap it at the slot's real width (280 max).
+         width: Math.max(200, Math.min(280, modalBtnSlot.clientWidth || 280)),
          locale: lang,
        });
      }
    }, 350);
 
    return () => clearTimeout(timer);
- }, [isGoogleModalOpen, currentStep, googleConfigSaved, lang]);
+ }, [isGoogleModalOpen, currentStep, lang]);
 
  // «تبديل الحساب»: wipe + full-page redirect to Google's real
  // account chooser (prompt=select_account). The form's verified
@@ -454,9 +498,26 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    kind?: 'promo' | 'referral';
    referrerSlug?: string;
    referrerStoreName?: string;
+   // Snapshot the code was validated against. Editing the slug, the
+   // email or the plan afterwards invalidates it (see effect below):
+   // a referral code validated for one slug must not ride along when
+   // the buyer renames the store to the referrer's own slug.
+   validatedSlug: string;
+   validatedEmail: string;
+   validatedPlan: string;
  } | null>(null);
  const [promoError, setPromoError] = useState('');
  const [promoChecking, setPromoChecking] = useState(false);
+ const promoSeqRef = useRef(0);
+ const receiptSeqRef = useRef(0);
+ // Real slug availability (the old badge claimed "available" for every
+ // slug with no check behind it). 'free' = no live store uses it;
+ // final reservation is still the server's slug_taken check at submit
+ // (pending orders are not anon-readable).
+ const [slugCheck, setSlugCheck] = useState<{
+   slug: string;
+   status: 'checking' | 'free' | 'taken' | 'unknown';
+ }>({ slug: '', status: 'unknown' });
 
  // Launch props are read through a ref so the open-reset below runs
  // exactly when the modal opens (not whenever App re-renders with a
@@ -497,6 +558,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setPromoInput('');
    setAppliedPromo(null);
    setPromoError('');
+   setPromoChecking(false);
+   promoSeqRef.current += 1;
+   receiptSeqRef.current += 1;
+   setReceiptCompressing(false);
+   setSelectedPaymentMethod('instapay');
+   setCopiedField(null);
+   setCustomStoreType('');
+   setSlugCheck({ slug: '', status: 'unknown' });
+   setIsGoogleModalOpen(false);
    setSelectedTemplateId(cfg ? cfg.templateId : null);
    const studioSlug = cfg ? explicitStudioSlug(cfg) : '';
    setSlugManual(Boolean(studioSlug));
@@ -511,15 +581,84 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      whatsapp: cfg ? explicitStudioPhone(cfg) : '',
      notes: '',
      storeType: cfg
-       ? NICHE_TO_FIELD[cfg.niche] || t('order.030')
-       : t('order.023'),
-     governorate: cfg?.governorate || t('order.031'),
+       ? NICHE_TO_FIELD[cfg.niche] || 'order.030'
+       : 'order.023',
+     governorate: (EGYPT_GOVERNORATES as readonly string[]).includes(
+       normalizeGovernorate(cfg?.governorate ?? ''),
+     )
+       ? normalizeGovernorate(cfg?.governorate ?? '')
+       : 'القاهرة',
      selectedPlan: plan === 'custom' ? 'pro' : plan,
      selectedFeatures: feats,
      customStoreConfig: cfg || undefined,
    }));
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [isOpen]);
+
+ const cleanSubdomain = desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+
+ // Promo/referral revalidation on edit: any change to the slug, email
+ // or plan after a code was applied clears it (the code stays in the
+ // input for one-tap re-apply against the new data).
+ useEffect(() => {
+   if (!appliedPromo) return;
+   const email = (formData.customerEmail ?? '').trim().toLowerCase();
+   if (
+     appliedPromo.validatedSlug !== cleanSubdomain ||
+     appliedPromo.validatedEmail !== email ||
+     appliedPromo.validatedPlan !== formData.selectedPlan
+   ) {
+     setAppliedPromo(null);
+     setPromoError(
+       lang === 'ar'
+         ? 'اتغيّرت بيانات الطلب بعد تطبيق الكود — طبّقه تاني عشان نتأكد إنه لسه صالح.'
+         : 'Order details changed after the code was applied — apply it again to re-check it.',
+     );
+   }
+ }, [appliedPromo, cleanSubdomain, formData.customerEmail, formData.selectedPlan, lang]);
+
+ // Slug availability: debounced live-store lookup + local records.
+ useEffect(() => {
+   if (!isOpen || !cleanSubdomain || cleanSubdomain.length < 3 || RESERVED_SLUGS.has(cleanSubdomain)) {
+     return;
+   }
+   let cancelled = false;
+   setSlugCheck({ slug: cleanSubdomain, status: 'checking' });
+   const timer = setTimeout(() => {
+     void (async () => {
+       // Local records first (offline / pre-cloud stores + orders).
+       try {
+         const localStores = JSON.parse(localStorage.getItem('sketch_tenant_stores') || '{}');
+         const localOrders = JSON.parse(localStorage.getItem('sketch_order_client_requests') || '[]');
+         if (
+           (localStores && typeof localStores === 'object' && cleanSubdomain in localStores) ||
+           (Array.isArray(localOrders) && localOrders.some((o) => o?.subdomain === cleanSubdomain))
+         ) {
+           if (!cancelled) setSlugCheck({ slug: cleanSubdomain, status: 'taken' });
+           return;
+         }
+       } catch {}
+       if (!isSupabaseConfigured || !supabase) {
+         if (!cancelled) setSlugCheck({ slug: cleanSubdomain, status: 'unknown' });
+         return;
+       }
+       const { data, error } = await supabase
+         .from('tenant_stores')
+         .select('subdomain')
+         .eq('subdomain', cleanSubdomain)
+         .maybeSingle();
+       if (cancelled) return;
+       setSlugCheck({
+         slug: cleanSubdomain,
+         status: error ? 'unknown' : data ? 'taken' : 'free',
+       });
+     })();
+   }, 450);
+   return () => {
+     cancelled = true;
+     clearTimeout(timer);
+   };
+ }, [isOpen, cleanSubdomain]);
 
  // Lock scrolling only while the modal is actually open. The component
  // stays mounted (it returns null when closed), so locking
@@ -551,12 +690,20 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setPromoError(t('promo.customPlan'));
      return;
    }
+   const seq = ++promoSeqRef.current;
+   const snapshot = {
+     slug: cleanSubdomain,
+     email: (formData.customerEmail ?? '').trim().toLowerCase(),
+     plan: formData.selectedPlan,
+   };
    setPromoChecking(true);
    setPromoError('');
    const result = await validatePromoCode(promoInput, {
-     slug: desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''),
-     email: formData.customerEmail?.trim() ?? '',
+     slug: snapshot.slug,
+     email: snapshot.email,
    });
+   // A newer apply (or a modal reopen) superseded this verdict.
+   if (seq !== promoSeqRef.current) return;
    setPromoChecking(false);
    if (result.status === 'ok' && result.discountPct !== null) {
      setAppliedPromo({
@@ -565,6 +712,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        kind: result.kind ?? 'promo',
        referrerSlug: result.referrerSlug,
        referrerStoreName: result.referrerStoreName,
+       validatedSlug: snapshot.slug,
+       validatedEmail: snapshot.email,
+       validatedPlan: snapshot.plan,
      });
      playCashSound();
      return;
@@ -591,11 +741,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    );
  };
 
- // Slug is a structured field (M1) that now auto-populates from the
- // brand name (Module 5, utils/auto-slugify) until the client edits
- // it manually; there is still no 'mybrand' fallback — a name that
- // slugs to '' leaves the field empty for the client to write.
- const cleanSubdomain = desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+ // Slug is a structured field (M1) that auto-populates from the brand
+ // name until edited by hand; cleanSubdomain is derived above (the
+ // promo/slug effects need it before the early return).
  const selectedTemplate =
    STUDIO_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? null;
  const isSubmitting =
@@ -639,10 +787,39 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    window.dispatchEvent(new Event('sketch_open_my_sites'));
  };
 
- // Copy helper with feedback
- const handleCopyText = (text: string, type: 'instapay' | 'vodafone_cash') => {
- setSelectedPaymentMethod(type); // Copying a number picks that payment method.
- navigator.clipboard.writeText(text);
+ // Switching payment method after uploading a receipt invalidates
+ // that receipt: it proves a transfer to the OTHER method's number,
+ // and stamping it under the new method misleads the admin review.
+ const handleSelectPaymentMethod = (method: 'instapay' | 'vodafone_cash') => {
+   if (method === selectedPaymentMethod) return;
+   setSelectedPaymentMethod(method);
+   if (receiptBase64 || receiptFile) {
+     receiptSeqRef.current += 1;
+     setReceiptBase64(null);
+     setReceiptFile(null);
+     setReceiptFileName('');
+     setReceiptCompressed(false);
+     setReceiptError(
+       lang === 'ar'
+         ? 'غيّرت طريقة الدفع — ارفع إيصال التحويل الخاص بالطريقة الجديدة.'
+         : 'Payment method changed — upload the receipt for the new method.',
+     );
+   }
+ };
+
+ // Copy helper with feedback (only claims "copied" when it copied)
+ const handleCopyText = async (text: string, type: 'instapay' | 'vodafone_cash') => {
+ handleSelectPaymentMethod(type); // Copying a number picks that payment method.
+ try {
+   await navigator.clipboard.writeText(text);
+ } catch {
+   setReceiptError(
+     lang === 'ar'
+       ? 'النسخ التلقائي مش متاح في المتصفح ده — انسخ الرقم يدوياً.'
+       : 'Automatic copy is unavailable in this browser — copy the number manually.',
+   );
+   return;
+ }
  playCashSound();
  setCopiedField(type);
  setTimeout(() => {
@@ -661,6 +838,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  };
 
  const handleReceiptFile = async (file: File) => {
+   const seq = ++receiptSeqRef.current;
    if (!file.type.startsWith('image/')) { setReceiptError(t('order.034')); return; }
    if (file.size > RECEIPT_MAX_BYTES) {
      setReceiptError('حجم صورة التحويل أكبر من 15MB — اختر سكرين شوت أصغر وحاول تاني.');
@@ -670,6 +848,16 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setReceiptCompressing(true);
    try {
      const compressed = await compressReceiptImage(file);
+     // A newer pick (or a payment-method switch) superseded this one.
+     if (seq !== receiptSeqRef.current) return;
+     if (compressed.file.size > RECEIPT_PAYLOAD_MAX_BYTES) {
+       setReceiptError(
+         lang === 'ar'
+           ? 'صورة التحويل لسه كبيرة بعد الضغط — ابعت سكرين شوت JPG/PNG أصغر وحاول تاني.'
+           : 'The receipt is still too large after compression — send a smaller JPG/PNG screenshot.',
+       );
+       return;
+     }
      setReceiptFile(compressed.file);
      setReceiptFileName(compressed.file.name);
      setReceiptBase64(compressed.dataUrl);
@@ -679,11 +867,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      }
      playClick();
    } catch (err) {
-     setReceiptError(
-       err instanceof Error ? err.message : 'تعذّر تجهيز صورة التحويل — حاول تاني.',
-     );
+     if (seq === receiptSeqRef.current) {
+       setReceiptError(
+         err instanceof Error ? err.message : 'تعذّر تجهيز صورة التحويل — حاول تاني.',
+       );
+     }
    } finally {
-     setReceiptCompressing(false);
+     if (seq === receiptSeqRef.current) setReceiptCompressing(false);
    }
  };
 
@@ -693,13 +883,23 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    if (!selectedTemplateId || !selectedTemplate) {
      errors.template = 'اختر قالب متجرك أولاً للمتابعة.';
    }
-   if (!formData.storeName.trim()) {
+   if (formData.storeName.trim().length < 2) {
      errors.storeName = t('order.036');
    }
    if (!cleanSubdomain) {
      errors.subdomain = t('order.037');
    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSubdomain) || cleanSubdomain.length < 3) {
      errors.subdomain = 'اسم اللينك: حروف إنجليزية صغيرة وأرقام وشرطات فقط (3 حروف على الأقل)، مثال: sitra-store';
+   } else if (RESERVED_SLUGS.has(cleanSubdomain)) {
+     errors.subdomain =
+       lang === 'ar'
+         ? 'اللينك ده محجوز لصفحات المنصة — اختار اسم مختلف لمتجرك.'
+         : 'This link is reserved for platform pages — choose a different store link.';
+   } else if (slugCheck.slug === cleanSubdomain && slugCheck.status === 'taken') {
+     errors.subdomain =
+       lang === 'ar'
+         ? 'اللينك ده مستخدم لمتجر تاني — اختار لينك مختلف.'
+         : 'This link is already used by another store — choose a different one.';
    }
    setStepErrors(errors);
    return Object.keys(errors).length === 0;
@@ -710,7 +910,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // numbers rejected) + email.
  const validateStep2 = () => {
    const errors: { [key: string]: string } = {};
-   if (!formData.fullName.trim()) {
+   if (formData.fullName.trim().length < 2) {
      errors.fullName = t('order.038');
    }
    const phone = validateEgyptianPhone(formData.whatsapp);
@@ -822,6 +1022,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        whatsappNumber: phone.normalized,
        customDomain: `https://sketchorder.vercel.app/#/store/${cleanSubdomain}`,
        governorate: formData.governorate,
+       // Cleared image slots travel as '' from Studio; strip them so
+       // live `images.hero ?? fallback` never renders an empty src.
+       images: baseConfig.images
+         ? Object.fromEntries(
+             Object.entries(baseConfig.images).filter(
+               ([, v]) => typeof v === 'string' && v.trim(),
+             ),
+           )
+         : undefined,
      };
      const templateNameEn = templateDisplayName(selectedTemplate.nameEn);
 
@@ -829,7 +1038,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        id: orderId,
        createdAt: formatDateArLatin(new Date()),
        clientName: formData.fullName.trim(),
-       customerEmail: formData.customerEmail?.trim(),
+       customerEmail: formData.customerEmail?.trim().toLowerCase(),
        isGoogleVerified: formData.isGoogleVerified,
        whatsappNumber: phone.normalized,
        ownerPhone: phone.normalized,
@@ -948,7 +1157,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      // the order itself lives in the cloud, never in localStorage.
      try {
        if (formData.customerEmail?.trim()) {
-         localStorage.setItem('sketch_client_email', formData.customerEmail.trim());
+         localStorage.setItem('sketch_client_email', formData.customerEmail.trim().toLowerCase());
        }
        if (!localStorage.getItem('sketch_logged_merchant')) {
          localStorage.setItem('sketch_logged_merchant', cleanSubdomain);
@@ -1035,25 +1244,25 @@ ${t('order.155')}`;
 
  {/* 3 Guarantees */}
  <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs font-bold text-slate-700 dark:text-slate-300">
- <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
- <CheckCircle2 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
+ <CheckCircle2 className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.065')}</span>
  </span>
  <span className="text-slate-400 dark:text-slate-600">•</span>
- <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
- <ShieldCheck className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
+ <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.066')}</span>
  </span>
  <span className="text-slate-400 dark:text-slate-600">•</span>
- <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
- <Zap className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
+ <Zap className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.067')}</span>
  </span>
  </div>
 
  {selectedTemplate && formData.customStoreConfig?.templateId === selectedTemplate.id && (
  <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B]/60 sketch-border-tag bg-zinc-100 dark:bg-zinc-800/60 text-xs font-bold text-zinc-900 dark:text-zinc-300 flex items-center justify-center gap-1.5">
- <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>
    قالبك المخصص من الاستوديو:{' '}
    <span dir="ltr" className="font-heading font-black">
@@ -1093,15 +1302,15 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 1
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
  : currentStep > 1
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
  : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
  }`}
  >
  {currentStep > 1 ? <Check className="w-4 h-4" /> : '1'}
  </div>
- <span className={`text-[11px] font-black ${currentStep === 1 ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.068')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 1 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.068')}</span>
  </button>
 
  {/* Step 2 Pill */}
@@ -1120,25 +1329,31 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 2
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
  : currentStep > 2
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400'
  : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
  }`}
  >
  {currentStep > 2 ? <Check className="w-4 h-4" /> : '2'}
  </div>
- <span className={`text-[11px] font-black ${currentStep === 2 ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.069')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 2 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.069')}</span>
  </button>
 
  {/* Step 3 Pill */}
  <button
  type="button"
  onClick={() => {
- if (validateStep1() && validateStep2()) {
+ if (!validateStep1()) {
+ setCurrentStep(1);
+ return;
+ }
+ if (!validateStep2()) {
+ setCurrentStep(2);
+ return;
+ }
  playClick();
  setCurrentStep(3);
- }
  }}
  className={`relative z-10 flex flex-col items-center gap-1 group transition-all ${
  currentStep === 3 ? 'opacity-100' : 'opacity-60'
@@ -1147,13 +1362,13 @@ ${t('order.155')}`;
  <div
  className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 transition-all ${
  currentStep === 3
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#0F0F0F] dark:border-zinc-400 scale-110 shadow-md'
  : 'bg-white dark:bg-[#262626] text-slate-500 border-slate-300 dark:border-[#333333]'
  }`}
  >
  3
  </div>
- <span className={`text-[11px] font-black ${currentStep === 3 ? 'text-[#D9722B] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.070')}</span>
+ <span className={`text-[11px] font-black ${currentStep === 3 ? 'text-[#C2410C] dark:text-[#E88B4D]' : 'text-slate-600 dark:text-slate-400'}`}>{t('order.070')}</span>
  </button>
 
  </div>
@@ -1184,6 +1399,15 @@ ${t('order.155')}`;
    onOpenStudio={handleOpenStudio}
    error={stepErrors.template}
  />
+ {formData.customStoreConfig &&
+   selectedTemplateId &&
+   formData.customStoreConfig.templateId !== selectedTemplateId && (
+     <p className="text-xs font-bold leading-relaxed p-2.5 border-2 border-dashed border-[#D9722B]/70 bg-[#D9722B]/10 rounded-xl">
+       {lang === 'ar'
+         ? 'غيّرت القالب عن قالب الاستوديو — تخصيصات الاستوديو (المنتجات والصور والألوان والهيكل) مش هتتنقل للقالب الجديد، وهيبدأ بإعداداته الافتراضية. اسم المتجر واللينك ورقمك زي ما هم.'
+         : 'You changed the template from your Studio one — Studio customizations (products, images, colours, layout) will not carry over; the new template starts from its defaults. Store name, link and phone stay as entered.'}
+     </p>
+   )}
 
  {/* Plan Selection (prices from the pricing store) */}
  <div>
@@ -1233,6 +1457,7 @@ ${t('order.155')}`;
  <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
  <input
  type="text"
+ maxLength={120}
  placeholder="مثال: متجر سترة للأزياء"
  value={formData.storeName}
  onChange={(e) => {
@@ -1249,7 +1474,7 @@ ${t('order.155')}`;
  }}
  className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold border-2 ${
  stepErrors.storeName ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 focus:outline-hidden`}
+ } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 focus:outline-hidden`}
  />
  </div>
  {stepErrors.storeName && (
@@ -1262,7 +1487,7 @@ ${t('order.155')}`;
  <div>
  <div className="flex items-center justify-between mb-1">
  <label className="text-xs font-black text-[#0F0F0F] dark:text-slate-200">{t('order.073')}</label>
- <span className="text-[10px] text-[#D9722B] dark:text-[#E88B4D] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
+ <span className="text-[10px] text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
  <Sparkles className="w-3 h-3" />{t('order.074')}</span>
  </div>
 
@@ -1289,7 +1514,7 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className={`min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 text-left focus:outline-hidden`}
+ className={`min-w-0 flex-1 p-2.5 text-xs font-bold font-mono border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 text-left focus:outline-hidden`}
  />
  </div>
 
@@ -1306,7 +1531,7 @@ ${t('order.155')}`;
  setSlugManual(false);
  setDesiredSubdomain(generateStoreSlug(formData.storeName));
  }}
- className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[#D9722B] dark:text-[#E88B4D] hover:underline"
+ className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline"
  >
  <Sparkles className="w-3.5 h-3.5" />
  توليد تلقائي من الاسم
@@ -1314,18 +1539,37 @@ ${t('order.155')}`;
  ) : cleanSubdomain ? (
  <p className="mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
  يُولّد تلقائياً من اسم البراند — عدّله يدوياً لو حابب لينك مختلف.
+ {cleanSubdomain.length < 3 && (
+ <span className="block text-red-500">اللينك قصير — لازم 3 حروف على الأقل، زوّد عليه يدوياً.</span>
+ )}
  </p>
  ) : null}
- {/* Slug availability badge (existing checker) — keyed off
-     cleanSubdomain, so auto-generated and manual slugs both
-     trigger it the moment they exist. */}
+ {/* Slug availability badge — real debounced check (slugCheck):
+     checking / taken / no live store uses it / could not verify.
+     It never claims "available" without the lookup behind it. */}
  {cleanSubdomain ? (
- <div className="mt-2 p-2 bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-300 dark:border-[#D9722B] rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold text-zinc-900 dark:text-zinc-300">
+ <div className={`mt-2 p-2 border rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-bold ${slugCheck.slug === cleanSubdomain && slugCheck.status === 'taken' ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-700 dark:text-red-300' : 'bg-zinc-100 dark:bg-zinc-800/60 border-zinc-300 dark:border-[#D9722B] text-zinc-900 dark:text-zinc-300'}`}>
  <div className="flex items-center gap-1.5 min-w-0 shrink-0">
- <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
- <span className="inline-flex items-center gap-1">{t('order.075')}<Check className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" /></span>
+ {slugCheck.slug === cleanSubdomain && slugCheck.status === 'checking' ? (
+ <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+ ) : slugCheck.slug === cleanSubdomain && slugCheck.status === 'taken' ? (
+ <AlertCircle className="w-4 h-4 shrink-0" />
+ ) : (
+ <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D] shrink-0" />
+ )}
+ <span className="inline-flex items-center gap-1">
+ {RESERVED_SLUGS.has(cleanSubdomain)
+   ? lang === 'ar' ? 'اللينك ده محجوز لصفحات المنصة' : 'This link is reserved for platform pages'
+   : slugCheck.slug !== cleanSubdomain || slugCheck.status === 'checking'
+     ? lang === 'ar' ? 'بنأكد إن اللينك مش مستخدم…' : 'Checking this link is not taken…'
+     : slugCheck.status === 'taken'
+       ? lang === 'ar' ? 'اللينك ده مستخدم لمتجر تاني' : 'This link is already used by another store'
+       : slugCheck.status === 'free'
+         ? lang === 'ar' ? 'مفيش متجر شغال باللينك ده — الحجز النهائي عند إرسال الطلب' : 'No live store uses this link — final reservation happens when you submit'
+         : lang === 'ar' ? 'هنأكد حجز اللينك عند إرسال الطلب' : 'We will confirm this link when you submit'}
+ </span>
  </div>
- <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
+ <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
  sketchorder.vercel.app/#/store/{cleanSubdomain}
  </span>
  </div>
@@ -1344,7 +1588,7 @@ ${t('order.155')}`;
  onClick={handleGoToStep2}
  disabled={!selectedTemplateId}
  title={!selectedTemplateId ? 'اختر قالب متجرك أولاً للمتابعة' : undefined}
- className="btn-sketch btn-sketch-primary w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 disabled:opacity-40 disabled:pointer-events-none"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 disabled:opacity-40 disabled:pointer-events-none"
  >
  <span>{t('order.076')}</span>
  <ArrowLeft className="w-4 h-4" />
@@ -1368,7 +1612,7 @@ ${t('order.155')}`;
        <span className="min-w-0 font-heading font-black text-xs sm:text-sm leading-snug text-[#0F0F0F] dark:text-white">{t('order.077')}</span>
      </div>
      {formData.isGoogleVerified ? (
-       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/[0.07] px-2 py-0.5 rounded-full border border-[#D9722B]/40 flex items-center gap-1">
+       <span className="shrink-0 whitespace-nowrap text-[10px] font-mono font-bold text-[#C2410C] dark:text-[#E88B4D] bg-[#D9722B]/[0.07] px-2 py-0.5 rounded-full border border-[#D9722B]/40 flex items-center gap-1">
          <CheckCircle2 className="w-3 h-3 shrink-0" />
          <span>{t('order.078')}</span>
        </span>
@@ -1388,14 +1632,14 @@ ${t('order.155')}`;
              className="w-10 h-10 rounded-full object-cover border-2 border-[#D9722B] shadow-xs shrink-0"
            />
          ) : (
-           <div className="w-10 h-10 rounded-full bg-[#D9722B] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+           <div className="w-10 h-10 rounded-full bg-[#C2410C] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
              {formData.fullName?.charAt(0) || 'G'}
            </div>
          )}
          <div className="min-w-0 flex-1">
            <div className="text-xs font-black text-zinc-900 dark:text-white leading-tight flex flex-wrap items-center gap-x-1.5 gap-y-1">
              <span className="min-w-0 break-words">{formData.fullName}</span>
-             <span className="shrink-0 whitespace-nowrap text-[9px] bg-[#D9722B]/[0.07] text-[#D9722B] dark:text-[#E88B4D] px-1.5 py-0.5 rounded-full font-bold inline-flex items-center gap-0.5">{t('order.080')}<Check className="w-3 h-3" /></span>
+             <span className="shrink-0 whitespace-nowrap text-[9px] bg-[#D9722B]/[0.07] text-[#C2410C] dark:text-[#E88B4D] px-1.5 py-0.5 rounded-full font-bold inline-flex items-center gap-0.5">{t('order.080')}<Check className="w-3 h-3" /></span>
            </div>
            <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 break-all" dir="ltr">{formData.customerEmail}</div>
          </div>
@@ -1513,7 +1757,7 @@ ${t('order.155')}`;
  }}
  className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold font-mono border-2 ${
  stepErrors.whatsapp ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 text-right focus:outline-hidden`}
+ } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 text-right focus:outline-hidden`}
  />
  </div>
  {stepErrors.whatsapp ? (
@@ -1521,7 +1765,7 @@ ${t('order.155')}`;
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.whatsapp}
  </p>
  ) : validateEgyptianPhone(formData.whatsapp).ok ? (
- <p className="text-[11px] text-[#D9722B] dark:text-[#E88B4D] font-bold mt-1 flex items-center gap-1">
+ <p className="text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold mt-1 flex items-center gap-1">
  <CheckCircle2 className="w-3.5 h-3.5" />{t('order.087')}</p>
  ) : (
  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mt-1">
@@ -1549,9 +1793,9 @@ ${t('order.155')}`;
  'order.022',
  'order.029',
  'order.030',
- ].map((key) => ({ value: t(key), label: t(key) }))}
+ ].map((key) => ({ value: key, label: t(key) }))}
  />
- {formData.storeType === t('order.030') && (
+ {formData.storeType === 'order.030' && (
  <input
  type="text"
  value={customStoreType}
@@ -1569,15 +1813,7 @@ ${t('order.155')}`;
  onChange={(v) => setFormData({ ...formData, governorate: v })}
  aria-label={t('order.089')}
  className="w-full p-2.5 text-xs sm:text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden"
- options={[
- 'order.031',
- 'order.050',
- 'order.051',
- 'order.052',
- 'order.053',
- 'order.054',
- 'order.055',
- ].map((key) => ({ value: t(key), label: t(key) }))}
+ options={EGYPT_GOVERNORATES.map((g) => ({ value: g, label: g }))}
  />
  </div>
  </div>
@@ -1599,7 +1835,7 @@ ${t('order.155')}`;
  <button
  type="button"
  onClick={handleGoToStep3}
- className="btn-sketch btn-sketch-primary w-2/3 text-sm sm:text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1"
  >
  <span>{t('order.091')}</span>
  <ArrowLeft className="w-4 h-4" />
@@ -1627,7 +1863,7 @@ ${t('order.155')}`;
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-b border-black/10 dark:border-white/10 pb-2.5">
           <div className="min-w-0">
-            <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white leading-tight">
+            <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white leading-tight break-words">
               {currentPlan.name}
             </h3>
             <p className="text-[11px] text-zinc-600 dark:text-zinc-300 font-bold mt-0.5">
@@ -1636,7 +1872,7 @@ ${t('order.155')}`;
           </div>
 
           <div className="text-right sm:text-left shrink-0">
-            <span className="text-xl sm:text-2xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+            <span className="text-xl sm:text-2xl font-black font-mono text-[#C2410C] dark:text-[#E88B4D]">
               {totalPriceDisplay}
             </span>
             {promoTotals ? (
@@ -1651,7 +1887,7 @@ ${t('order.155')}`;
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pt-0.5 text-zinc-700 dark:text-zinc-300">
           <span className="font-bold min-w-0">{t('order.095')}{' '}<strong className="break-words">{formData.storeName || t('order.056')}</strong>
           </span>
-          <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
+          <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
             https://sketchorder.vercel.app/#/store/{cleanSubdomain}
           </span>
         </div>
@@ -1684,7 +1920,7 @@ ${t('order.155')}`;
  type="button"
  role="radio"
  aria-checked={isSelected}
- onClick={() => setSelectedPaymentMethod(id)}
+ onClick={() => handleSelectPaymentMethod(id)}
  className={`w-full p-3.5 border-2 sketch-border-2 text-[#0F0F0F] dark:text-white flex items-center gap-3 text-start cursor-pointer transition-colors ${
  isSelected
  ? 'border-[#D9722B] bg-[#D9722B]/[0.07]'
@@ -1779,8 +2015,8 @@ ${t('order.155')}`;
  <div className="flex min-w-0 items-center gap-2.5">
  <img src={receiptBase64} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-slate-300 dark:border-[#333333]" />
  <div>
- <span className="text-xs font-black text-[#D9722B] dark:text-[#E88B4D] flex items-center gap-1">
- <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />{t('order.105')}</span>
+ <span className="text-xs font-black text-[#C2410C] dark:text-[#E88B4D] flex items-center gap-1">
+ <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />{t('order.105')}</span>
  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
  {receiptFile ? `${Math.max(1, Math.round(receiptFile.size / 1024))}KB — ` : ''}{t('order.106')}
  </span>
@@ -1790,6 +2026,7 @@ ${t('order.155')}`;
  type="button"
  disabled={isSubmitting}
  onClick={() => {
+   receiptSeqRef.current += 1;
    setReceiptBase64(null);
    setReceiptFile(null);
    setReceiptFileName('');
@@ -1811,7 +2048,7 @@ ${t('order.155')}`;
  >
  <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F0F0F]/25 dark:border-white/25 text-[#0F0F0F] dark:text-white">
  {receiptCompressing ? (
-   <Loader2 className="w-5 h-5 animate-spin text-[#D9722B]" />
+   <Loader2 className="w-5 h-5 animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
  ) : (
    <Upload className="w-5 h-5" />
  )}
@@ -1820,7 +2057,7 @@ ${t('order.155')}`;
  {receiptCompressing ? 'جاري ضغط صورة التحويل…' : t('order.108')}
  </span>
  <span className="text-[11px] font-bold text-[#0F0F0F]/55 dark:text-white/55" dir="ltr">
- JPG / PNG — 2MB
+ JPG / PNG / WebP — 15MB
  </span>
  <input type="file" accept="image/*" onChange={handleReceiptUpload} className="hidden" disabled={receiptCompressing} />
  </label>
@@ -1832,17 +2069,18 @@ ${t('order.155')}`;
  <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-slate-200">{t('order.109')}</label>
  <textarea
  rows={2}
+ maxLength={1000}
  placeholder={t('order.058')}
  value={formData.notes}
  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
- className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 focus:outline-hidden resize-none"
+ className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
  ></textarea>
  </div>
 
  {/* Promo Code (Admin OS M8) */}
  <div>
  <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white" htmlFor="order-promo-code">
- <span className="inline-flex items-center gap-1.5"><BadgePercent className="w-4 h-4 text-[#D9722B]" />{t('promo.label')}</span>
+ <span className="inline-flex items-center gap-1.5"><BadgePercent className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />{t('promo.label')}</span>
  </label>
  {appliedPromo && promoTotals ? (
  <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-2 border-[#D9722B] bg-[#D9722B]/[0.07] sketch-border-2">
@@ -1870,7 +2108,7 @@ ${t('order.155')}`;
  placeholder={t('promo.placeholder')}
  className="flex-1 min-w-0 p-2.5 text-sm font-mono font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
  />
- <button type="button" disabled={promoChecking || !promoInput.trim()} onClick={() => void handleApplyPromo()} className="btn-sketch btn-sketch-primary px-4 text-sm font-heading disabled:opacity-50 shrink-0">
+ <button type="button" disabled={promoChecking || !promoInput.trim()} onClick={() => void handleApplyPromo()} className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! px-4 text-sm font-heading disabled:opacity-50 shrink-0">
  {promoChecking ? t('promo.checking') : t('promo.apply')}
  </button>
  </div>
@@ -1890,7 +2128,7 @@ ${t('order.155')}`;
  <span>{t('promo.originalPrice')}</span>
  <span className="font-mono line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
  </div>
- <div className="flex items-center justify-between text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="flex items-center justify-between text-[#C2410C] dark:text-[#E88B4D]">
  <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
  <span className="font-mono tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
  </div>
@@ -1899,7 +2137,7 @@ ${t('order.155')}`;
  <div className="flex items-center justify-between">
  <div>
  <span className="text-xs font-bold text-[#0F0F0F]/70 dark:text-slate-400">{promoTotals ? t('promo.totalAfter') : t('order.110')}</span>
- <div className="text-xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-xl font-black font-heading text-[#C2410C] dark:text-[#E88B4D]">
  {totalPriceDisplay}
  </div>
  </div>
@@ -1915,7 +2153,7 @@ ${t('order.155')}`;
    aria-live="polite"
    className="flex items-center justify-center gap-2 p-3 border-2 border-[#D9722B] sketch-border-2 bg-[#D9722B]/[0.07] text-sm font-black text-[#0F0F0F] dark:text-white"
  >
- <Loader2 className="w-5 h-5 animate-spin text-[#D9722B] shrink-0" />
+ <Loader2 className="w-5 h-5 animate-spin text-[#C2410C] dark:text-[#E88B4D] shrink-0" />
  <span>{submitStageLabel}</span>
  </div>
  )}
@@ -1937,7 +2175,7 @@ ${t('order.155')}`;
  <button
  type="button"
  onClick={() => void handleSubmit()}
- className="btn-sketch btn-sketch-primary flex-1 text-sm py-2.5 font-heading"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! flex-1 text-sm py-2.5 font-heading"
  >
  ↻ إعادة المحاولة الآن
  </button>
@@ -1972,14 +2210,14 @@ ${t('order.155')}`;
  <button
  type="submit"
  disabled={isSubmitting || receiptCompressing}
- className="btn-sketch btn-sketch-primary w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
  >
  {isSubmitting ? (
    <Loader2 className="w-4 h-4 animate-spin" />
  ) : (
    <Send className="w-4 h-4" />
  )}
- <span>{isSubmitting ? submitStageLabel : t('order.112')}</span>
+ <span className="min-w-0 break-words text-center">{isSubmitting ? submitStageLabel : t('order.112')}</span>
  </button>
  </div>
 
@@ -1996,7 +2234,7 @@ ${t('order.155')}`;
  <div className="text-center py-3 space-y-4 animate-in zoom-in-95 duration-300">
  <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white leading-relaxed">
  تم إرسال طلبك بنجاح — قيد المراجعة{' '}
- <span className="font-mono text-[#D9722B] dark:text-[#E88B4D]" dir="ltr">
+ <span className="font-mono text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
    #{generatedOrderId}
  </span>
  </h3>
@@ -2013,11 +2251,11 @@ ${t('order.155')}`;
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-slate-300">
  {t('order.158', { date: stampDate, plan: currentPlan.name, price: totalPriceDisplay })}
  </div>
- <div className="text-xs font-mono font-bold mt-2 text-[#D9722B] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B] break-all" dir="ltr">
+ <div className="text-xs font-mono font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-zinc-100 dark:bg-zinc-800/60/50 py-1 px-3 rounded-md border border-zinc-200 dark:border-[#D9722B] break-all" dir="ltr">
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (
-   <div className="text-[11px] font-bold mt-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
+   <div className="text-[11px] font-bold mt-2 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 py-1 px-3 rounded-md border border-emerald-500/30 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">
      <span className="break-all min-w-0">{formData.customerEmail}</span>
      {formData.isGoogleVerified ? (
        <span className="text-[10px] inline-flex items-center gap-1 shrink-0 whitespace-nowrap"><Check className="w-3 h-3" />{t('order.115')}</span>
@@ -2036,13 +2274,13 @@ ${t('order.155')}`;
 
  <div className="space-y-1.5 px-2">
  <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
- {t('order.160', { store: formData.storeName })} <strong className="text-[#D9722B] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
+ {t('order.160', { store: formData.storeName })} <strong className="text-[#C2410C] dark:text-[#E88B4D] font-mono">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
  <button
  onClick={handleOpenMySites}
- className="btn-sketch btn-sketch-primary w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
  >
  <span>متابعة حالة متجري في «مواقعي» ←</span>
  </button>
@@ -2079,7 +2317,7 @@ ${t('order.155')}`;
          <div className="flex items-center gap-2">
            <GoogleGIcon />
            <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white">
-             {googleModalTab === 'signin' ? t('order.059') : t('order.060')}
+             {t('order.059')}
            </h3>
          </div>
          <button
@@ -2090,50 +2328,26 @@ ${t('order.155')}`;
          </button>
        </div>
 
-       {/* Tabs: Sign-In vs Google Cloud Setup */}
-       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-[#262626] text-xs font-bold">
-         <button
-           type="button"
-           onClick={() => setGoogleModalTab('signin')}
-           className={`py-1.5 px-3 rounded-lg transition-all ${
-             googleModalTab === 'signin'
-               ? 'bg-white dark:bg-[#1C1C1C] text-[#4285F4] shadow-2xs font-black'
-               : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-           }`}
-         >{t('order.120')}</button>
-         <button
-           type="button"
-           onClick={() => setGoogleModalTab('credentials')}
-           className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1 ${
-             googleModalTab === 'credentials'
-               ? 'bg-white dark:bg-[#1C1C1C] text-[#4285F4] shadow-2xs font-black'
-               : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-           }`}
-         >
-           <Settings className="w-3.5 h-3.5" />
-           <span>{t('order.121')}</span>
-         </button>
-       </div>
-
-       {/* TAB 1: Sign-In Screen */}
-       {googleModalTab === 'signin' && (
+       {/* Sign-in: official GIS button, or unverified manual email */}
          <div className="space-y-4 text-center">
            {/* Official Google Button Render Slot */}
            <div className="space-y-2">
-             <div id="google-official-btn-slot" className="flex justify-center min-h-[44px] items-center">
+             <div id="google-official-btn-slot" className="flex w-full max-w-full justify-center min-h-[44px] items-center overflow-hidden">
                {!getActiveGoogleClientId() && (
                  <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-300 text-right space-y-1.5">
                    <div className="font-black flex items-center gap-1.5 text-[#4285F4]">
                      <GoogleGIcon />
                      <span>{t('order.122')}</span>
                    </div>
-                   <p className="text-[11px] leading-relaxed opacity-90">{t('order.123')}{' '}<strong>{t('order.124')}</strong>{t('order.125')}</p>
+                   <p className="text-[11px] leading-relaxed opacity-90">{lang === 'ar'
+                       ? 'تسجيل الدخول بجوجل مش متاح دلوقتي — اكتب بريدك تحت وهنبعتلك عليه رابط متجرك بعد الموافقة.'
+                       : 'Google sign-in is unavailable right now — enter your email below and we will send your store link there after approval.'}</p>
                  </div>
                )}
              </div>
 
              {getActiveGoogleClientId() && (
-               <div className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 py-1 px-2.5 rounded-full inline-flex items-center gap-1">
+               <div className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 py-1 px-2.5 rounded-full inline-flex items-center gap-1">
                  <CheckCircle2 className="w-3 h-3" />
                  <span>{t('order.126')}</span>
                </div>
@@ -2146,6 +2360,7 @@ ${t('order.155')}`;
 
            <div className="space-y-2.5 text-right">
              <div>
+               <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 leading-relaxed mb-2">{lang === 'ar' ? 'أو اكتب بريدك يدوياً (من غير تسجيل دخول جوجل) — هنستخدمه لإرسال رابط متجرك.' : 'Or enter your email manually (without Google sign-in) — we will use it to send your store link.'}</p>
                <label className="block text-[11px] font-black text-zinc-700 dark:text-zinc-300 mb-1">{t('order.128')}</label>
                <input
                  type="email"
@@ -2168,34 +2383,7 @@ ${t('order.155')}`;
                />
              </div>
 
-             {/* Quick 1-Click sample accounts for convenient testing */}
-             <div className="pt-1">
-               <span className="text-[10px] text-zinc-400 font-mono block mb-1">{t('order.130')}</span>
-               <div className="flex flex-col gap-1.5">
-                 <button
-                   type="button"
-                   onClick={() => {
-                     setGoogleEmailInput('kareem.store.owner@gmail.com');
-                     setGoogleNameInput(t('order.062'));
-                   }}
-                   className="text-[11px] font-bold p-1.5 rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-blue-50 dark:hover:bg-[#1C1C1C]/40 text-left px-2.5 border border-zinc-200 dark:border-[#333333] flex items-center justify-between"
-                 >
-                   <span>{t('order.062')}</span>
-                   <span className="font-mono text-zinc-500">kareem.store.owner@gmail.com</span>
-                 </button>
-                 <button
-                   type="button"
-                   onClick={() => {
-                     setGoogleEmailInput('ahmed.merchant@gmail.com');
-                     setGoogleNameInput(t('order.063'));
-                   }}
-                   className="text-[11px] font-bold p-1.5 rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-blue-50 dark:hover:bg-[#1C1C1C]/40 text-left px-2.5 border border-zinc-200 dark:border-[#333333] flex items-center justify-between"
-                 >
-                   <span>{t('order.063')}</span>
-                   <span className="font-mono text-zinc-500">ahmed.merchant@gmail.com</span>
-                 </button>
-               </div>
-             </div>
+             {googleManualError && (<p className="text-[11px] font-bold text-red-500">{googleManualError}</p>)}
            </div>
 
            <div className="pt-3 border-t border-zinc-200 dark:border-[#333333] flex items-center justify-end gap-2">
@@ -2207,9 +2395,7 @@ ${t('order.155')}`;
              <button
                type="button"
                onClick={() => {
-                 const email = googleEmailInput.trim() || 'merchant@gmail.com';
-                 const name = googleNameInput.trim() || t('order.033');
-                 handleGoogleSignInConfirm(email, name);
+                 handleGoogleSignInConfirm(googleEmailInput, googleNameInput);
                }}
                className="px-4 py-2 rounded-xl bg-[#4285F4] hover:bg-[#3367D6] text-white text-xs font-black shadow-md flex items-center gap-1.5"
              >
@@ -2218,61 +2404,7 @@ ${t('order.155')}`;
              </button>
            </div>
          </div>
-       )}
 
-       {/* TAB 2: Google Cloud Credentials Setup */}
-       {googleModalTab === 'credentials' && (
-         <div className="space-y-3 text-right">
-           <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-blue-950 dark:text-blue-200 space-y-1.5">
-             <div className="font-black flex items-center justify-between">
-               <span>{t('order.132')}</span>
-               <a
-                 href="https://console.cloud.google.com/apis/credentials"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 className="text-[#4285F4] hover:underline flex items-center gap-1 text-[11px]"
-               >
-                 <span>{t('order.133')}</span>
-                 <ExternalLink className="w-3 h-3" />
-               </a>
-             </div>
-             <p className="text-[11px] leading-relaxed">{t('order.134')}<br />{t('order.135')}{' '}<strong>Web application</strong>.<br />{t('order.136')}{' '}<code className="font-mono text-[10px]" dir="ltr">http://localhost:5173</code> {t('order.162')}<br />
-               {t('order.161')}
-             </p>
-           </div>
-
-           <div>
-             <label className="block text-xs font-black mb-1">Google OAuth Client ID:</label>
-             <input
-               type="text"
-               dir="ltr"
-               placeholder="xxxxxx.apps.googleusercontent.com"
-               value={googleClientIdInput}
-               onChange={(e) => setGoogleClientIdInput(e.target.value)}
-               className="w-full px-3 py-2 text-xs font-mono rounded-xl border bg-neutral-50 dark:bg-[#1C1C1C] border-zinc-300 dark:border-[#333333]"
-             />
-           </div>
-
-           <div className="pt-2 flex items-center justify-end gap-2">
-             <button
-               type="button"
-               onClick={() => setGoogleModalTab('signin')}
-               className="px-3.5 py-2 rounded-xl border text-xs font-bold"
-             >{t('order.090')}</button>
-             <button
-               type="button"
-               onClick={() => {
-                 if (googleClientIdInput.trim()) {
-                   saveGoogleClientId(googleClientIdInput.trim());
-                   setGoogleConfigSaved(true);
-                   setGoogleModalTab('signin');
-                 }
-               }}
-               className="btn-sketch bg-[#4285F4] text-white text-xs py-2 px-4 font-black shadow-md"
-             >{t('order.138')}</button>
-           </div>
-         </div>
-       )}
      </div>
    </div>
  )}

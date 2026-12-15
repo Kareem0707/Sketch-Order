@@ -24,6 +24,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -81,15 +82,7 @@ export interface HalProofStageProps {
   onBackToHome?: () => void;
 }
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
@@ -1347,17 +1340,16 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
           </label>
           <label className="block text-xs font-bold">
             المحافظة
-            <select
+            <SketchSelect
               value={governorate}
-              onChange={(e) => setGovernorate(e.target.value)}
+              onChange={(v) => setGovernorate(v)}
+              options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+              theme="light"
+              aria-label="المحافظة"
+              menuFontFamily="var(--store-font-family, inherit)"
+              accentColor={accent}
               className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
-            >
-              {GOVERNORATES.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
         <label className="block text-xs font-bold">

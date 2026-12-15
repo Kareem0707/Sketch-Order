@@ -27,6 +27,7 @@
 // with no readable logo); no women's photos; no branded products.
 
 import React, { useMemo, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeftRight,
   BadgeCheck,
@@ -87,15 +88,7 @@ export interface FariqDuelProps {
   onBackToHome?: () => void;
 }
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
@@ -1182,18 +1175,17 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block text-xs font-bold">
                       المحافظة
-                      <select
+                      <SketchSelect
                         value={governorate}
-                        onChange={(e) => setGovernorate(e.target.value)}
+                        onChange={(v) => setGovernorate(v)}
+                        options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                        theme="dark"
+                        aria-label="المحافظة"
+                        menuFontFamily="var(--store-font-family, inherit)"
+                        accentColor={accent}
                         className="mt-1 w-full rounded-xl border border-white/20 bg-white/5 p-2.5 font-bold"
-                        style={{ color: IVORY }}
-                      >
-                        {GOVERNORATES.map((g) => (
-                          <option key={g} value={g} style={{ color: '#111111' }}>
-                            {g}
-                          </option>
-                        ))}
-                      </select>
+                        triggerStyle={{ color: IVORY }}
+                      />
                     </label>
                     <label className="block text-xs font-bold">
                       العنوان بالتفصيل

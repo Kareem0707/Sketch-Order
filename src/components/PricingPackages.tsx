@@ -131,7 +131,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  and can never leak into a strip across the card. */}
  {plan.badge && (
  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
- <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#D9722B] text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
+ <span className="pro-badge-sheen relative overflow-hidden h-7 px-4 rounded-full bg-[#141517] dark:bg-[#C2410C] text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap">
  {plan.badge}
  </span>
  </div>
@@ -151,27 +151,27 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
  {typeof plan.price === 'number' ? (
  <>
- <span className={`text-4xl font-black font-mono tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#EA580C]'}`}>
+ <span className={`text-4xl font-black font-mono tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#C2410C] dark:text-[#FB923C]'}`}>
  {formatNum(plan.price)}
  </span>
  <span className="text-sm font-bold text-[#0F0F0F]/80 dark:text-[#E5E7EB]">{t('pricing.008')}{' '}<span className="text-xs text-[#0F0F0F]/60 dark:text-[#9CA3AF]">{t('pricing.009')}</span>
  </span>
  {plan.showDiscountBadge && plan.compareAtPrice ? (
- <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/45 dark:text-[#9CA3AF] line-through decoration-2">
+ <span className="text-base font-black font-mono tabular-nums text-[#0F0F0F]/60 dark:text-[#9CA3AF] line-through decoration-2">
  {formatNum(plan.compareAtPrice)}
  </span>
  ) : null}
  </>
  ) : (
  <div className="space-y-0.5">
- <span className="text-2xl font-black font-heading text-[#D9722B] dark:text-[#E88B4D]">{plan.customPriceLabel ?? t('order.016')}</span>
+ <span className="text-2xl font-black font-heading text-[#C2410C] dark:text-[#E88B4D]">{plan.customPriceLabel ?? t('order.016')}</span>
  <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-[#9CA3AF]">{plan.customNote ?? t('pricing.customNote')}</span>
  </div>
  )}
  </div>
  {plan.showDiscountBadge && plan.discountPct ? (
  <div className="mt-2 flex flex-wrap items-center gap-1.5">
- <span className="px-2.5 py-1 rounded-full bg-[#EA580C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-white/20">
+ <span className="px-2.5 py-1 rounded-full bg-[#C2410C] text-white text-[11px] font-black tabular-nums border border-[#0F0F0F] dark:border-white/20">
  {t('pricing.savePct', { pct: formatNum(plan.discountPct) })}
  </span>
  {plan.saveAmountEgp ? (
@@ -191,19 +191,19 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  {/* Feature Icons Highlights */}
  <div className="py-2 mb-3 grid grid-cols-2 gap-2 text-[11px] font-bold text-[#0F0F0F]/80 dark:text-[#E5E7EB]">
  <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-white/15 sketch-border-tag bg-neutral-50 dark:bg-[#1C2029]">
- <Database className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <Database className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{plan.highlightPills?.[0] ?? t('pricing.011')}</span>
  </div>
 
  <div className="flex items-center gap-1.5 p-1.5 border border-dashed border-[#0F0F0F] dark:border-white/15 sketch-border-tag bg-neutral-50 dark:bg-[#1C2029]">
  {isCustom ? (
  <>
- <Box className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <Box className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{plan.highlightPills?.[1] ?? t('pricing.012')}</span>
  </>
  ) : (
  <>
- <BarChart3 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <BarChart3 className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{plan.highlightPills?.[1] ?? (isPro ? t('pricing.001') : t('pricing.002'))}</span>
  </>
  )}
@@ -214,7 +214,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  <ul className="space-y-2.5 my-4 text-xs font-bold text-[#0F0F0F]/90 dark:text-[#E5E7EB]">
  {plan.features.map((feat, i) => (
  <li key={i} className="flex items-start gap-2">
- <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#F97316] bg-[#0F0F0F] dark:bg-[#F97316] text-white flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
+ <span className="w-4 h-4 rounded-full border border-[#0F0F0F] dark:border-[#F97316] bg-[#0F0F0F] dark:bg-[#F97316] text-white dark:text-[#141517] flex items-center justify-center shrink-0 mt-0.5 text-[10px] font-black">
  <Check className="w-2.5 h-2.5" />
  </span>
  <span className="leading-snug">{feat}</span>
@@ -241,7 +241,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  }}
  variant={isCustom || isPro ? 'primary' : 'secondary'}
  size="md"
- className="w-full dark:bg-[#F97316] dark:text-white dark:hover:bg-[#EA580C]"
+ className="w-full dark:bg-[#C2410C] dark:text-white dark:hover:bg-[#9A3412]"
  >
  {plan.ctaText ? (
  <>
@@ -282,17 +282,17 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  {/* Guarantees Tag */}
  <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-pill text-xs font-black mb-4 bg-[#FAF9F6] dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-slate-100 -rotate-1">
  <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
- <CheckCircle2 className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <CheckCircle2 className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('pricing.003')}</span>
  </span>
- <span className="text-slate-300 dark:text-slate-600">•</span>
+ <span className="text-slate-500 dark:text-slate-400">•</span>
  <span className="flex items-center gap-1 text-[#0F0F0F] dark:text-slate-100">
- <ShieldCheck className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.066')}</span>
  </span>
- <span className="text-slate-300 dark:text-slate-600">•</span>
- <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
- <Zap className="w-3.5 h-3.5 text-[#D9722B] dark:text-[#E88B4D]" />
+ <span className="text-slate-500 dark:text-slate-400">•</span>
+ <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
+ <Zap className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('pricing.004')}</span>
  </span>
  </div>

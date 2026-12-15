@@ -135,7 +135,11 @@ grant execute on function public.toggle_template_like(text, text, boolean)
 
 -- ============================================================
 -- ⚠️ SEED (OPTIONAL, NOT REAL — see warning at the top) ⚠️
--- Deterministic 24–186 base_likes for the current 143 templates.
+-- Deterministic 24–186 base_likes for the current 144 templates
+-- (Inferno added 2026-12-15; re-running this file seeds only the
+-- missing row — ON CONFLICT DO NOTHING never touches real counts.
+-- Without it Inferno's first real like created a base_likes=0 row
+-- and its displayed count collapsed from the local seed to ~1).
 -- Delete this whole block to launch with honest zeros, or zero it
 -- later with: update public.template_likes_stats set base_likes = 0;
 -- ============================================================
@@ -143,6 +147,7 @@ insert into public.template_likes_stats (slug, base_likes, real_likes)
 select slug, 24 + (abs(hashtext(slug)) % 163), 0
   from (values
     ('naseem-perfume'),
+    ('inferno'),
     ('sitra-modest'),
     ('kicks'),
     ('codebase-dev'),
@@ -294,7 +299,7 @@ on conflict (slug) do nothing;
 --        min(base_likes) as min_base, max(base_likes) as max_base,
 --        sum(real_likes) as real_total
 --   from public.template_likes_stats;
--- -- EXPECTED (seeded): 143 rows, min_base >= 24, max_base <= 186,
+-- -- EXPECTED (seeded): 144 rows, min_base >= 24, max_base <= 186,
 -- -- real_total = 0 until real visitors like something.
 -- select * from public.toggle_template_like('naseem-perfume', 'verify-visitor-1', true);
 -- select * from public.toggle_template_like('naseem-perfume', 'verify-visitor-1', false);

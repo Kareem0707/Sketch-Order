@@ -130,6 +130,7 @@ import {
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 import { SmartHeroBanner } from './storefront/SmartHeroBanner';
 import { StyledRichHeadline, rulesForFields } from './storefront/StyledRichHeadline';
+import { SketchSelect } from './ui/SketchSelect';
 
 // Easy-orders shared constants (data, not per-template copy):
 // Benefit-strip icons, paired with eo.benefits labels by index.
@@ -386,10 +387,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    .map((rule) => rule.fontFamily)
    .filter(Boolean)
    .join('|');
+ const liveDisplayFont = store
+   ? designWorldVarsFor(store.storeConfig, store.templateId)['--dw-display-font']
+   : undefined;
  useEffect(() => {
    ensureGoogleFontLoaded(liveFontStack);
+   ensureGoogleFontLoaded(liveDisplayFont);
    for (const stack of liveHighlightFonts.split('|')) ensureGoogleFontLoaded(stack);
- }, [liveFontStack, liveHighlightFonts]);
+ }, [liveFontStack, liveHighlightFonts, liveDisplayFont]);
  const soundsEnabledFlag = store?.storeConfig.soundsEnabled;
  useEffect(() => {
  const enabled = soundsEnabledFlag !== false;
@@ -1330,7 +1335,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <StoreLanguageProvider lang={storeLang}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsFor(storeConfig, store.templateId), ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}
  </MotionEffectsRoot>
  </div>
@@ -1350,7 +1355,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
- products={storeConfig.products}
+ products={storeConfig.products.filter((p) => p.visible !== false)}
  currency={storeConfig.currency}
  accent={liveAccent}
  onAccText={livePalette.accentInk}
@@ -2339,7 +2344,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {activePage === 'home' && features?.reels && (
  <ReelsFeed
- products={storeConfig.products}
+ products={storeConfig.products.filter((p) => p.visible !== false)}
  currency={storeConfig.currency}
  accent={liveAccent}
  onAccText={liveOnAcc}
@@ -2351,7 +2356,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {activePage === 'home' && features?.lookbook && (
  <LookbookStrip
- products={storeConfig.products}
+ products={storeConfig.products.filter((p) => p.visible !== false)}
  currency={storeConfig.currency}
  accent={liveAccent}
  onAccText={liveOnAcc}
@@ -3069,7 +3074,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="border-t pt-4 border-inherit/20 space-y-3">
  {features?.upsell && (
  <CartUpsell
- products={storeConfig.products}
+ products={storeConfig.products.filter((p) => p.visible !== false)}
  cart={cart}
  keywords={features.upsell.keywords}
  maxPrice={features.upsell.maxPrice}
@@ -3178,20 +3183,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <div>
  <label className="block font-bold mb-1">{st('المحافظة:')}</label>
- <select
-data-checkout-governorate
+ <SketchSelect
 value={customerGov}
-onChange={(e) => { playClick(); setCustomerGov(e.target.value); }}
-className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
-aria-label={st('المحافظة')}
->
-{EGYPT_GOVERNORATES.map((g) => {
+onChange={(v) => { playClick(); setCustomerGov(v); }}
+options={EGYPT_GOVERNORATES.map((g) => {
 const fee = merchantSettings?.shippingFees?.[g] ?? merchantSettings?.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[g];
-return (
-<option key={g} value={g}>{st(g)} — {st('الشحن')} {fee} {storeConfig.currency}</option>
-);
+return { value: g, label: `${st(g)} — ${st('الشحن')} ${fee} ${storeConfig.currency}` };
 })}
-</select>
+theme={isDarkTemplate ? 'dark' : 'light'}
+aria-label={st('المحافظة')}
+menuFontFamily="var(--store-font-family, inherit)"
+accentColor={liveAccent}
+className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
+dataAttributes={{ 'data-checkout-governorate': '' }}
+/>
 
  </div>
 

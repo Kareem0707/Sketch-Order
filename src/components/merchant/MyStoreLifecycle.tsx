@@ -211,7 +211,7 @@ export const ResendOrderButton: React.FC<{
         const failure = new Error(
           body?.messageAr ||
             body?.errorAr ||
-            `تعذّرت إعادة إرسال الطلب (HTTP ${res.status}) — جرّب تاني أو كلّمنا واتساب.`,
+            'تعذّرت إعادة إرسال الطلب — جرّب تاني أو كلّمنا واتساب.',
         ) as Error & { detail?: string };
         failure.detail = resendTechnicalDetail(body, res.status);
         throw failure;
@@ -230,12 +230,12 @@ export const ResendOrderButton: React.FC<{
           ok: false,
           text:
             body.messageAr ||
-            `تمت إعادة مزامنة الطلب${countText}، بس إيميل الأدمن ما اتبعتش — جرّب تاني بعد شوية أو كلّمنا واتساب.`,
+            `طلبك اتسجل${countText}، بس إشعار الإدارة ما وصلش — جرّب تاني بعد شوية أو كلّمنا واتساب.`,
         });
       } else {
         setNote({
           ok: true,
-          text: `تمت إعادة إرسال الطلب للأدمن بنجاح ✓${countText}`,
+          text: `تمت إعادة إرسال الطلب للإدارة بنجاح ✓${countText}`,
           ...(body.warnings?.length
             ? { detail: resendTechnicalDetail(body, res.status) }
             : {}),
@@ -307,20 +307,20 @@ export const ResendOrderButton: React.FC<{
         className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black transition-colors ${
           note?.ok
             ? 'bg-emerald-500 text-white'
-            : 'bg-[#D9722B] hover:bg-[#C25E1D] text-white'
+            : 'bg-[#C2410C] hover:bg-[#9A3412] text-white'
         } disabled:opacity-70 ${busy || cooling ? 'cursor-not-allowed' : 'cursor-pointer'}`}
       >
         {busy ? (
           <>
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            جاري إعادة إرسال الطلب للأدمن…
+            جاري إعادة إرسال الطلب للإدارة…
           </>
         ) : cooling ? (
           <>إعادة الإرسال متاحة بعد {cooldownSec} ثانية</>
         ) : (
           <>
             <RefreshCw className="w-3.5 h-3.5" />
-            إعادة إرسال الطلب للأدمن
+            إعادة إرسال الطلب للإدارة
           </>
         )}
       </button>
@@ -346,25 +346,12 @@ export const ResendOrderButton: React.FC<{
           <p
             className={`text-[11px] font-bold leading-relaxed ${
               note.ok
-                ? 'text-emerald-600 dark:text-emerald-400'
+                ? 'text-emerald-700 dark:text-emerald-400'
                 : 'text-red-600 dark:text-red-400'
             }`}
           >
             {note.text}
           </p>
-          {note.detail && (
-            <details className="text-[11px] font-bold text-red-600/90 dark:text-red-400/90">
-              <summary className="cursor-pointer select-none font-black">
-                التفاصيل التقنية
-              </summary>
-              <pre
-                dir="ltr"
-                className="mt-1 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left font-mono text-[10px] leading-relaxed max-h-40 overflow-y-auto"
-              >
-                {note.detail}
-              </pre>
-            </details>
-          )}
         </div>
       )}
     </div>
@@ -396,12 +383,11 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
   const link = liveStoreLink(entry.slug);
 
   const handleCopy = () => {
-    try {
-      void navigator.clipboard.writeText(link);
-    } catch {}
     playClick();
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2500);
+    void navigator.clipboard.writeText(link).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    }).catch(() => setCopied(false));
   };
 
   const handleReceiptFile = async (file: File | undefined) => {
@@ -428,7 +414,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
       ? 'border-zinc-700 text-zinc-200 hover:bg-zinc-800'
       : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
   }`;
-  const btnPrimary = `${btn} bg-[#D9722B] hover:bg-[#C25E1D] text-white`;
+  const btnPrimary = `${btn} bg-[#C2410C] hover:bg-[#9A3412] text-white`;
 
   return (
     <div
@@ -596,7 +582,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
             <p
               className={`text-[11px] font-bold leading-relaxed ${
                 receiptNote.ok
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-red-600 dark:text-red-400'
               }`}
               role="status"
@@ -668,7 +654,7 @@ export const PendingStatusScreen: React.FC<PendingStatusScreenProps> = ({
         onRefresh();
       }}
       disabled={refreshing}
-      className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+      className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
     >
       <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
       تحديث الحالة الآن ↻

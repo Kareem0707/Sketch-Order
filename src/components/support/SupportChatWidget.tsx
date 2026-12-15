@@ -16,7 +16,7 @@
 // no Realtime events by design (RLS gives anon nothing, so another
 // visitor's thread can never leak), polling is the reliable path.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ShieldCheck, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import {
   MASCOT_FALLBACK_SRC,
@@ -202,6 +202,13 @@ export const SupportChatWidget: React.FC = () => {
   }, [open, scrollToBottom]);
 
   useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  useEffect(() => {
     if (open) scrollToBottom();
   }, [messages.length, typing, open, scrollToBottom]);
 
@@ -236,17 +243,21 @@ export const SupportChatWidget: React.FC = () => {
       setError('الإيميل ده مش صالح — راجعه وحاول تاني.');
       return;
     }
+    if (phone && phone.replace(/\D/g, '').length < 10) {
+      setError('رقم الموبايل ناقص — اكتبه كامل عشان نعرف نوصلك.');
+      return;
+    }
     const saved: SupportIdentity = { name, email, phone, fromGoogle: false };
     saveGuestIdentity(saved);
     setIdentity(saved);
     setError(null);
   };
 
-  const handleSend = async (text: string) => {
-    if (busy) return;
+  const handleSend = async (text: string): Promise<boolean> => {
+    if (busy) return false;
     if (!identityComplete && !conversation) {
       setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول عشان نعرف نرد عليك.');
-      return;
+      return false;
     }
     setBusy(true);
     setError(null);
@@ -298,9 +309,11 @@ export const SupportChatWidget: React.FC = () => {
             .catch(() => undefined);
         }, 1200);
       }
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -326,7 +339,7 @@ export const SupportChatWidget: React.FC = () => {
             </span>
             <span className="text-sm font-black text-[#141517] dark:text-white">الدعم</span>
             {unread > 0 ? (
-              <span className="min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center">
+              <span className="min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-[#141517] text-[11px] font-black flex items-center justify-center">
                 {unread > 9 ? '9+' : unread}
               </span>
             ) : null}
@@ -345,7 +358,7 @@ export const SupportChatWidget: React.FC = () => {
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
             {unread > 0 ? (
-              <span className="absolute -top-1 -start-1 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center border-2 border-white">
+              <span className="absolute -top-1 -start-1 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-[#141517] text-[11px] font-black flex items-center justify-center border-2 border-white">
                 {unread > 9 ? '9+' : unread}
               </span>
             ) : null}
@@ -376,14 +389,6 @@ export const SupportChatWidget: React.FC = () => {
                 متاح دلوقتي — بنرد عادة خلال دقائق
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="تصغير المحادثة"
-              onClick={() => setOpen(false)}
-              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
-            >
-              <ChevronDown className="w-4.5 h-4.5" strokeWidth={2} />
-            </button>
             <button
               type="button"
               aria-label="إغلاق المحادثة"
@@ -450,7 +455,7 @@ export const SupportChatWidget: React.FC = () => {
                       <div className="text-[13px] font-bold leading-relaxed text-[#141517] dark:text-[#E6F4EA] whitespace-pre-wrap break-words">
                         {m.body}
                       </div>
-                      <div className="mt-1 text-[10px] font-bold text-[#C2410C]/80 dark:text-emerald-300/70">
+                      <div className="mt-1 text-[10px] font-bold text-[#C2410C] dark:text-emerald-300">
                         {timeLabel(m.createdAt)}
                       </div>
                     </div>
@@ -460,14 +465,14 @@ export const SupportChatWidget: React.FC = () => {
               if (m.senderType === 'customer') {
                 return (
                   <div key={m.id} className="flex justify-start">
-                    <div className="max-w-[82%] rounded-2xl rounded-ss-md bg-[#F97316] text-white px-3 py-2.5 shadow-sm">
+                    <div className="max-w-[82%] rounded-2xl rounded-ss-md bg-[#C2410C] text-white px-3 py-2.5 shadow-sm">
                       {m.body ? (
                         <div className="text-[13px] font-bold leading-relaxed whitespace-pre-wrap break-words">
                           {m.body}
                         </div>
                       ) : null}
                       <SupportAttachments attachments={m.attachments} tone="customer" />
-                      <div className="mt-1 text-[10px] font-bold text-white/75">
+                      <div className="mt-1 text-[10px] font-bold text-white">
                         {timeLabel(m.createdAt)}
                         {m.isReadByAdmin ? ' • اتشافت' : ''}
                       </div>
@@ -479,7 +484,7 @@ export const SupportChatWidget: React.FC = () => {
                 <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
                   <MascotAvatar size={32} />
                   <div className="max-w-[82%] rounded-2xl rounded-ee-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3 py-2.5 shadow-sm">
-                    <div className="text-[10px] font-black text-[#F97316] dark:text-[#FB923C] mb-0.5">
+                    <div className="text-[10px] font-black text-[#C2410C] dark:text-[#FB923C] mb-0.5">
                       فريق Sketch Order
                     </div>
                     {m.body ? (
@@ -520,54 +525,63 @@ export const SupportChatWidget: React.FC = () => {
 
           {/* Identity capture (guest) */}
           {showIdentityForm ? (
-            <div className="shrink-0 border-t border-[#E6E3DC] dark:border-white/10 bg-white dark:bg-[#181B23] px-3 py-3 space-y-2">
+            <form
+              className="shrink-0 border-t border-[#E6E3DC] dark:border-white/10 bg-white dark:bg-[#181B23] px-3 py-3 space-y-2"
+              onSubmit={(e) => { e.preventDefault(); saveIdentity(); }}
+            >
               <div className="flex items-center gap-1.5 text-xs font-black text-[#141517] dark:text-[#F4F5F7]">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" strokeWidth={2} />
+                <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" strokeWidth={2} />
                 قبل ما نبدأ، عرّفنا بنفسك
               </div>
               <input
                 value={identityDraft.name}
+                autoComplete="name"
                 onChange={(e) => setIdentityDraft((d) => ({ ...d, name: e.target.value }))}
                 placeholder="اسمك"
                 aria-label="اسمك"
-                className="w-full rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029]"
+                className="w-full rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68] dark:placeholder:text-[#9CA3AF] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029]"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
+                  type="email"
+                  autoComplete="email"
+                  inputMode="email"
                   value={identityDraft.email}
                   onChange={(e) => setIdentityDraft((d) => ({ ...d, email: e.target.value }))}
                   placeholder="الإيميل"
                   aria-label="الإيميل"
                   dir="ltr"
-                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68] dark:placeholder:text-[#9CA3AF] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
                 />
                 <input
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
                   value={identityDraft.phone}
                   onChange={(e) => setIdentityDraft((d) => ({ ...d, phone: e.target.value }))}
                   placeholder="رقم الموبايل"
                   aria-label="رقم الموبايل"
                   dir="ltr"
-                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
+                  className="min-w-0 rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] placeholder:text-[#5A5E68] dark:placeholder:text-[#9CA3AF] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] text-left"
                 />
               </div>
               <button
-                type="button"
-                onClick={saveIdentity}
-                className="w-full rounded-xl bg-[#141517] dark:bg-[#F97316] text-white py-2.5 text-sm font-black hover:bg-[#2a2c30] dark:hover:bg-[#EA580C] transition-colors"
+                type="submit"
+                className="w-full rounded-xl bg-[#141517] dark:bg-[#C2410C] text-white py-2.5 text-sm font-black hover:bg-[#2a2c30] dark:hover:bg-[#9A3412] transition-colors"
               >
                 حفظ وبدء المحادثة
               </button>
               <div className="text-[10px] font-bold text-[#5A5E68] dark:text-[#9CA3AF] leading-relaxed">
                 بياناتك بتستخدم للرد عليك بس، والمرفقات بتتخزن بشكل خاص ومش بتتفتح غير من فريق الدعم.
               </div>
-            </div>
+            </form>
           ) : (
             <SupportComposer
               placeholder="اكتب رسالتك هنا…"
               busy={busy}
               files={files}
               onFilesChange={setFiles}
-              onSend={(text) => void handleSend(text)}
+              onSend={(text) => handleSend(text)}
               onError={setError}
               autoFocus
             />

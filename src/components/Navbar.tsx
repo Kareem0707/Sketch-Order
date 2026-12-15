@@ -268,7 +268,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-white border-[#E6E3DC] text-[#141517]'
   }`;
   const countPill = `min-w-[18px] h-[18px] px-1 rounded-full bg-[#F97316]/15 text-[11px] font-bold tabular-nums flex items-center justify-center ${
-    isDarkMode ? 'text-[#FB923C]' : 'text-[#EA580C]'
+    isDarkMode ? 'text-[#FB923C]' : 'text-[#9A3412]'
   }`;
 
   // ---- Header controls (Module 1 zones) ----
@@ -331,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               within the viewport at any width/RTL, never anchored to the
               مواقعي button (start-0 + 340px overflowed small phones).
               Desktop (lg): the original anchored 340px dropdown. */}
-          <div data-my-stores-dropdown="" className={`${panel} !fixed !mt-0 inset-x-3 !top-[62px] !z-[70] w-auto max-w-none max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain space-y-1.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:start-0 lg:w-[340px] lg:max-w-[92vw] lg:max-h-[80vh]`}>
+          <div data-my-stores-dropdown="" className={`${panel} !fixed !mt-0 inset-x-3 !top-[62px] !z-[70] w-auto max-w-none! max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain space-y-1.5 lg:!absolute lg:!mt-2 lg:inset-x-auto lg:!top-full lg:start-0 lg:w-[340px] lg:max-w-[92vw]! lg:max-h-[80vh]`}>
             <p className="px-2 pt-1 pb-0.5 text-[11px] font-black opacity-60">
               {clientProfile ? t('nav.042', { count: myStores.length }) : t('nav.005')}
             </p>
@@ -348,10 +348,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
             {myStoresError && (
               <div className="px-2 py-2 text-center space-y-2">
-                <p className="text-xs font-bold text-red-500 leading-relaxed">{myStoresError}</p>
+                <p className="text-xs font-bold text-red-700 dark:text-red-400 leading-relaxed">{myStoresError}</p>
                 <button
                   onClick={() => { playClick(); void refreshMyStores(); }}
-                  className="px-3 py-1.5 rounded-xl border-2 border-[#D9722B] text-[#D9722B] text-[11px] font-black"
+                  className="px-3 py-1.5 rounded-xl border-2 border-[#C2410C] dark:border-[#E88B4D] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black"
                 >تحديث الحالة الآن ↻</button>
               </div>
             )}
@@ -364,7 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setMySitesOpen(false);
                     onOpenOrderModal();
                   }}
-                  className="w-full py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black transition-colors"
+                  className="w-full py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-black transition-colors"
                 >{t('nav.031')}</button>
               </div>
             )}
@@ -385,7 +385,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <a
               href="#/track"
               onClick={() => { playClick(); setMySitesOpen(false); }}
-              className="block px-2 py-2.5 text-center text-xs font-black text-[#D9722B] hover:underline border-t border-zinc-200 dark:border-zinc-700"
+              className="block px-2 py-2.5 text-center text-xs font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline border-t border-zinc-200 dark:border-zinc-700"
             >تتبع طلب برقم الطلب أو الرابط</a>
           </div>
         </>
@@ -435,7 +435,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className={`w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
                   l.code === lang
-                    ? 'bg-[#D9722B]/15 text-[#D9722B] dark:text-[#E88B4D]'
+                    ? 'bg-[#D9722B]/15 text-[#9A3412] dark:text-[#E88B4D]'
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -482,7 +482,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         onOpenOwnerAdmin();
       }}
       className={`${navCtrlIcon} hidden lg:flex ${
-        isDarkMode ? 'text-amber-400' : 'text-[#D9722B]'
+        isDarkMode ? 'text-amber-400' : 'text-[#C2410C]'
       }`}
       title={t('nav.010')}
       aria-label={t('nav.010')}
@@ -522,7 +522,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <span className="w-full h-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center [border-radius:inherit]">
+            <span className="w-full h-full bg-[#C2410C] text-white text-xs font-black flex items-center justify-center [border-radius:inherit]">
               {clientProfile.name.charAt(0)}
             </span>
           )
@@ -539,7 +539,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               // The wipe already cleared the profile, so the loading
               // state owns the panel until Google's chooser loads.
               <div className="px-2 py-4 text-center space-y-2" aria-busy="true">
-                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#D9722B]" />
+                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
                 <p className="text-xs font-black">{t('auth.005')}</p>
               </div>
             ) : clientProfile ? (
@@ -557,7 +557,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="px-2 py-2 text-center space-y-2">
                 <p className="text-[11px] font-black opacity-60">{t('nav.018')}</p>
                 {switchAccountError && (
-                  <p className="text-[11px] font-bold text-red-500 leading-relaxed">{switchAccountError}</p>
+                  <p className="text-[11px] font-bold text-red-700 dark:text-red-400 leading-relaxed">{switchAccountError}</p>
                 )}
                 <div className="flex justify-center py-1">
                   <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />

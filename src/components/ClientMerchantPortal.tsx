@@ -92,20 +92,20 @@ import {
 import {
   applyOrderToProducts, freezeOrderCogs, inventoryHealth, customersFromOrders,
   peakHours, whatsappTemplateAr, whatsappLinkFor, invoiceHtml, ordersToCsv,
-  variantKey, type InventoryLogEntry, type WhatsAppTemplateKind,
+  variantKey, customersToCsv, type InventoryLogEntry, type WhatsAppTemplateKind,
 } from '../lib/merchantOs';
 import {
   loadInventoryLogs, appendInventoryLogs, loadExpenses, saveExpenses,
   syncStockMovement, type StoreExpense,
 } from '../lib/merchantOsSync';
-import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton } from './merchant/MerchantPlanUi';
+import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton, useUpgradeDiffEgp } from './merchant/MerchantPlanUi';
 import { PlanUpgradeModal } from './merchant/PlanUpgradeModal';
 import { useMyStores } from '../hooks/useMyStores';
 import { clearUserCache, hydrateUserState, wipeForAccountSwitch } from '../lib/userSync';
 import { PendingStatusScreen } from './merchant/MyStoreLifecycle';
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import type { MerchantStoreSettings } from '../types';
-import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
+import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES, sanitizeShippingFees } from '../lib/governorates';
 
 /** Plan preview may only ever show a LOWER plan's locks — it must
  *  never grant features/quotas above the bought plan (QA Stage2:
@@ -164,6 +164,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const sessionEmailRef = useRef('');
  const allStoresRef = useRef<Record<string, TenantStoreAccount>>({});
  allStoresRef.current = allStores;
+ // Which store is on screen right now — async loads/saves for a
+ // store the owner has since swapped away from must never overwrite
+ // the store now showing.
+ const activeSubdomainRef = useRef<string | null>(null);
 
  // STRICT MERCHANT AUTH (2026-12-02): the portal signs in with Google
  // THROUGH Supabase Auth — the Supabase session is the authoritative
@@ -214,7 +218,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // 2nd-template claim; before that the layout chooser is locked with
  // the explanation (platform admin bypasses for support).
  const referral = useReferralStatus(gateEmail || profileEmail);
- const layoutLocked = !referral.unlocked;
+ const upgradeDiffEgp = useUpgradeDiffEgp();
+ const layoutLocked = !referral.unlocked && !isAdminEntry; // admin support bypass
  const [claimTemplateId, setClaimTemplateId] = useState('');
  const [claimBusy, setClaimBusy] = useState(false);
  const [claimNote, setClaimNote] = useState('');
@@ -423,6 +428,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [newCategoryName, setNewCategoryName] = useState('');
  const [settingsDraft, setSettingsDraft] = useState<MerchantStoreSettings>({});
  const [settingsSavedNote, setSettingsSavedNote] = useState(false);
+ const [settingsError, setSettingsError] = useState('');
+ const [categoryNote, setCategoryNote] = useState('');
+ const [variantStockExpanded, setVariantStockExpanded] = useState(false);
  const [promoDraft, setPromoDraft] = useState({ code: '', discountPct: '10' });
  const [expenseDraft, setExpenseDraft] = useState({ label: '', amount: '' });
 
@@ -474,7 +482,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [formReviewsCount, setFormReviewsCount] = useState<string>('');
  const [formSoldCount, setFormSoldCount] = useState<string>('');
  const [formError, setFormError] = useState<string>('');
- const [copiedLink, setCopiedLink] = useState<boolean>(false);
 
  // Size guide (B11) — clothing stores only. Draft edits stay local
  // until the merchant saves, so there is no Supabase write per keystroke.
@@ -509,7 +516,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // everywhere (plan bar, locks, quotas, CSV) opens this modal.
  const [isPlanUpgradeOpen, setIsPlanUpgradeOpen] = useState<boolean>(false);
 
- useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen);
+ useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen || drawerOrderId !== null);
+ useEffect(() => {
+   if (!drawerOrderId) return;
+   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOrderId(null); };
+   window.addEventListener('keydown', onKey);
+   return () => window.removeEventListener('keydown', onKey);
+ }, [drawerOrderId]);
  const [newCustomDomainInput, setNewCustomDomainInput] = useState<string>('');
 
  const [copiedDnsIp, setCopiedDnsIp] = useState<boolean>(false);
@@ -594,9 +607,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const loadOrders = async (subdomain: string) => {
  if (isSupabaseConfigured) {
  try {
- setOrders(await loadTenantOrdersFromDb(subdomain));
+ const loaded = await loadTenantOrdersFromDb(subdomain);
+ if (activeSubdomainRef.current !== subdomain) return;
+ setOrders(loaded);
  setOrdersError(null);
  } catch {
+ if (activeSubdomainRef.current !== subdomain) return;
  // An authenticated read that fails (expired session / RLS deny)
  // must NOT look like "no orders" — surface it and ask to sign
  // in again instead of silently showing an empty list.
@@ -626,8 +642,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // not even with the subdomain — gets in, and no store data is loaded
  // before the check passes.
  const openStore = (store: TenantStoreAccount, asAdmin = false) => {
+ activeSubdomainRef.current = store.subdomain;
  setActiveSubdomain(store.subdomain);
  setCurrentStore(store);
+ setOrders([]);
+ setOrdersError(null);
  setIsAdminEntry(asAdmin);
  try {
  localStorage.setItem('sketch_logged_merchant', store.subdomain);
@@ -640,6 +659,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  const closePortalSession = () => {
+ activeSubdomainRef.current = null;
  setActiveSubdomain(null);
  setCurrentStore(null);
  setIsAdminEntry(false);
@@ -933,7 +953,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          onClick={handleSwitchAccount}
          disabled={switchingAccount}
          aria-busy={switchingAccount}
-         className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm disabled:opacity-70 flex items-center justify-center gap-2"
+         className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm disabled:opacity-70 flex items-center justify-center gap-2"
        >
          {switchingAccount && <RefreshCw className="w-4 h-4 animate-spin" />}
          {switchingAccount ? t('auth.005') : t('portal.077')}
@@ -948,7 +968,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (switchingAccount) {
  return (
  <div className="flex items-center gap-2 text-xs font-black" aria-busy="true">
- <RefreshCw className="w-4 h-4 animate-spin text-[#D9722B]" />
+ <RefreshCw className="w-4 h-4 animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
  {t('auth.005')}
  </div>
  );
@@ -974,7 +994,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      : t('portal.013')}
  </button>
  {sbAuthError && (
- <p className="text-[11px] font-bold text-red-500 leading-relaxed max-w-xs">{sbAuthError}</p>
+ <p className="text-[11px] font-bold text-red-700 dark:text-red-400 leading-relaxed max-w-xs">{sbAuthError}</p>
  )}
  </div>
  );
@@ -1002,9 +1022,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // so after a successful save the portal re-reads the store to show
  // what is really stored (e.g. products added in the Studio elsewhere).
  const persistStores = async (updatedStores: Record<string, TenantStoreAccount>) => {
+ const savingSlug = activeSubdomain;
  setAllStores(updatedStores);
- if (isSupabaseConfigured && activeSubdomain) {
- const saved = await saveTenantStore(updatedStores[activeSubdomain], { cloudOnly: Boolean(gateEmail) });
+ if (isSupabaseConfigured && savingSlug) {
+ const saved = await saveTenantStore(updatedStores[savingSlug], { cloudOnly: Boolean(gateEmail) });
  if (!saved && !gateEmail) {
  // Anonymous/local fallback only. FIX1: an authenticated dashboard
  // never writes local store records (they would be pruned as stale
@@ -1013,10 +1034,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
  } else if (saved) {
  try {
- const fresh = await loadTenantStoreFromDb(activeSubdomain, { cloudOnly: isSupabaseConfigured });
+ const fresh = await loadTenantStoreFromDb(savingSlug, { cloudOnly: isSupabaseConfigured });
  if (fresh) {
- setCurrentStore(fresh);
- setAllStores((prev) => ({ ...prev, [activeSubdomain]: fresh }));
+ setAllStores((prev) => ({ ...prev, [savingSlug]: fresh }));
+ // Only repaint the dashboard when the saved store is still the
+ // one on screen (owner may have swapped stores mid-save).
+ if (activeSubdomainRef.current === savingSlug) setCurrentStore(fresh);
  }
  } catch {}
  }
@@ -1058,15 +1081,71 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (!currentStore || !activeSubdomain || !claimTemplateId || claimBusy) return;
  setClaimBusy(true);
  setClaimNote('');
- const result = await claimFreeTemplate(activeSubdomain, claimTemplateId);
+ const claimingSlug = activeSubdomain;
+ const claimedTemplate = claimTemplateId;
+ const result = await claimFreeTemplate(claimingSlug, claimedTemplate);
  setClaimBusy(false);
- setClaimNote(result.messageAr);
+ if (activeSubdomainRef.current === claimingSlug) setClaimNote(result.messageAr);
  if (result.ok) {
  playCashSound();
- setCurrentStore({ ...currentStore, templateId: claimTemplateId as TenantStoreAccount['templateId'] });
+ const applyClaim = (store: TenantStoreAccount): TenantStoreAccount => ({
+ ...store,
+ templateId: claimedTemplate as TenantStoreAccount['templateId'],
+ storeConfig: { ...store.storeConfig, templateId: claimedTemplate as TenantStoreAccount['templateId'] },
+ });
+ setAllStores((prev) => (prev[claimingSlug] ? { ...prev, [claimingSlug]: applyClaim(prev[claimingSlug]) } : prev));
+ if (activeSubdomainRef.current === claimingSlug) {
+ setCurrentStore((prev) => (prev && prev.subdomain === claimingSlug ? applyClaim(prev) : prev));
+ }
  referral.refresh();
  }
  };
+
+ // Dual-store swap: every per-store transient resets when the store
+ // on screen changes, so store A's claim/upgrade/settings drafts can
+ // never act on store B.
+ useEffect(() => {
+ setClaimTemplateId('');
+ setClaimNote('');
+ setClaimBusy(false);
+ setReferralCopied(false);
+ setIsPlanUpgradeOpen(false);
+ setPreviewPlan(null);
+ setActiveTab('overview');
+ setPromoDraft({ code: '', discountPct: '10' });
+ setExpenseDraft({ label: '', amount: '' });
+ setDrawerOrderId(null);
+ setIsProductFormOpen(false);
+ setSettingsSavedNote(false);
+ setSettingsError('');
+ setCategoryNote('');
+ setVariantStockExpanded(false);
+ setLayoutSavedNote(false);
+ setCopiedActualDomain(false);
+ setNewCategoryName('');
+ }, [activeSubdomain]);
+
+ // Owner's full store list for the in-portal swap switcher (the gate
+ // only fills myStores on the choose surface; a direct open of one
+ // store must still offer swapping to the owner's other store).
+ useEffect(() => {
+ if (gate !== 'open' || !gateEmail) return;
+ let cancelled = false;
+ void (async () => {
+ const mine = isPlatformAdminEmail(gateEmail)
+ ? Object.values(allStoresRef.current)
+ : Object.values(await loadTenantStoresByOwnerEmail(gateEmail));
+ if (cancelled || mine.length === 0) return;
+ setMyStores(mine);
+ setAllStores((prev) => {
+ const next = { ...prev };
+ for (const store of mine) if (!next[store.subdomain]) next[store.subdomain] = store;
+ return next;
+ });
+ })();
+ return () => { cancelled = true; };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [gate, gateEmail]);
 
  // Change Customer Order Status
  const handleUpdateOrderStatus = async (
@@ -1152,7 +1231,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (!ok) {
  setOrders(previous);
  rollbackStock?.();
- alert(t('portal.014'));
+ alert(lang === 'ar' ? 'تعذّر حفظ حالة الطلب — اتأكد من النت وحاول تاني.' : 'Could not save the order status — check your connection and try again.');
  }
  } else {
  try {
@@ -1450,35 +1529,38 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
   // Guaranteed 100% Working Live Store URL (No DNS wait required, live on deployed domain immediately)
-  const guaranteedLiveStoreUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/#/store/${currentStore?.subdomain || activeSubdomain || 'kaira'}`
-    : `https://sketchorder.vercel.app/#/store/${currentStore?.subdomain || activeSubdomain || 'kaira'}`;
-
-  // Copy Store Link (Copies the guaranteed functional live URL)
-  const handleCopyStoreLink = () => {
-    if (!activeSubdomain) return;
-    playClick();
-    navigator.clipboard.writeText(guaranteedLiveStoreUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
-  };
+  const storeSlugForLink = currentStore?.subdomain || activeSubdomain || '';
+  const guaranteedLiveStoreUrl = storeSlugForLink
+    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#/store/${storeSlugForLink}`
+    : '';
 
   const actualLiveDomain = currentStore?.storeConfig?.customDomain && !currentStore.storeConfig.customDomain.includes('sketchorder.')
     ? currentStore.storeConfig.customDomain
-    : `https://sketchorder.vercel.app/#/store/${currentStore?.subdomain || 'kaira'}`;
+    : guaranteedLiveStoreUrl;
 
-  const handleCopyActualDomain = () => {
+  const handleCopyActualDomain = async () => {
     playClick();
-    navigator.clipboard.writeText(guaranteedLiveStoreUrl);
-    setCopiedActualDomain(true);
-    setTimeout(() => setCopiedActualDomain(false), 2500);
+    try {
+      await navigator.clipboard.writeText(guaranteedLiveStoreUrl);
+      setCopiedActualDomain(true);
+      setTimeout(() => setCopiedActualDomain(false), 2500);
+    } catch {
+      setCopiedActualDomain(false);
+    }
   };
 
   const handleSaveCustomDomain = async (newDomain: string) => {
     if (!currentStore || !activeSubdomain) return;
-    playCashSound();
     const clean = newDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-    if (!clean) return;
+    // Never save the platform's own link (the modal used to prefill
+    // the guaranteed sketchorder URL, so a bare Save overwrote
+    // customDomain with sketchorder.vercel.app) or a non-domain.
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(clean)
+      || clean === 'sketchorder.vercel.app' || clean.endsWith('.vercel.app')) {
+      setVercelAddNote('اكتب دومينك الخاص بس (مثال: mystore.com) — رابط Sketch Order نفسه مش محتاج حفظ.');
+      return;
+    }
+    playCashSound();
 
     if (isVercelConfigured()) {
       setVercelAddNote(t('portal.016'));
@@ -1486,7 +1568,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
       if (vRes.success) {
         setVercelAddNote(t('portal.017'));
       } else {
-        setVercelAddNote(t('portal.151', { error: vRes.error }));
+        setVercelAddNote('الرابط اتحفظ — لو ما اشتغلش خلال شوية كلّمنا واتساب وهنراجعه معاك.');
       }
     }
 
@@ -1501,8 +1583,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     setCurrentStore(updatedStore);
     const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
     void persistStores(updatedStores);
-    setIsEditDomainModalOpen(false);
-
+    // Keep the modal open when there is a Vercel/DNS note to read —
+    // closing immediately meant the note was never seen.
+    if (!isVercelConfigured()) setIsEditDomainModalOpen(false);
+    else setVercelAddNote((prev) => prev ?? 'اتحفظ الدومين — كمّل سجلات DNS اللي تحت وبعدين اقفل.');
   };
 
  // ---- M5 Merchant OS helpers ----
@@ -1519,9 +1603,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    const name = newCategoryName.trim();
    if (!name || !currentStore) return;
    const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
-   if (currentStore.storeConfig.categories.includes(name)) { setNewCategoryName(''); return; }
-   if (categoryQuota(plan, currentStore.storeConfig.categories.length).atLimit) return;
+   if (currentStore.storeConfig.categories.includes(name)) {
+     setCategoryNote(`تصنيف «${name}» موجود أصلاً.`);
+     return;
+   }
+   if (categoryQuota(plan, currentStore.storeConfig.categories.length).atLimit) {
+     setCategoryNote('وصلت للحد الأقصى للتصنيفات في باقتك — رقّي للاحترافية Pro لعدد غير محدود.');
+     return;
+   }
    playClick();
+   setCategoryNote('');
    saveStoreConfig({ categories: [...currentStore.storeConfig.categories, name] });
    setNewCategoryName('');
  };
@@ -1533,19 +1624,48 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    saveStoreConfig({ categories: currentStore.storeConfig.categories.filter((c) => c !== name) });
  };
  const handleSaveMerchantSettings = () => {
+   if (!currentStore) return;
+   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   const planCaps = capabilitiesFor(plan);
+   if (planCaps.paymentsConfig) {
+     const payments = settingsDraft.payments ?? { cod: true, instapay: true, vodafoneCash: true };
+     if (!payments.cod && !payments.instapay && !payments.vodafoneCash) {
+       setSettingsError('فعّل طريقة دفع واحدة على الأقل — العميل لازم يلاقي طريقة يدفع بيها.');
+       return;
+     }
+     if (payments.instapay && !(payments.instapayNumber ?? '').trim()) {
+       setSettingsError('إنستاباي مفعّلة من غير رقم — اكتب رقمك أو اقفلها قبل الحفظ.');
+       return;
+     }
+     if (payments.vodafoneCash && !(payments.vodafoneNumber ?? '').trim()) {
+       setSettingsError('فودافون كاش مفعّلة من غير رقم — اكتب رقمك أو اقفلها قبل الحفظ.');
+       return;
+     }
+   }
    playClick();
-   const shippingFees = Object.fromEntries(
-     Object.entries(settingsDraft.shippingFees ?? {}).filter(
-       ([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 0,
-     ),
-   );
-   const next = { ...settingsDraft, shippingFees };
+   setSettingsError('');
+   const shippingFees = sanitizeShippingFees(settingsDraft.shippingFees);
+   const saneFee = (v: number | undefined) =>
+     typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined;
+   const next = {
+     ...settingsDraft,
+     // Economy: payments/promo config is Pro-only — a settings save
+     // must never persist locked fields edited behind the lock.
+     ...(planCaps.paymentsConfig ? {} : { payments: currentStore.storeConfig.merchantSettings?.payments }),
+     ...(planCaps.promoCodes ? {} : { promoCodes: currentStore.storeConfig.merchantSettings?.promoCodes }),
+     shippingFees,
+     shippingFeeDefault: saneFee(settingsDraft.shippingFeeDefault),
+     freeShippingThreshold: saneFee(settingsDraft.freeShippingThreshold),
+   };
    setSettingsDraft(next);
    saveStoreConfig({ merchantSettings: next });
    setSettingsSavedNote(true);
    window.setTimeout(() => setSettingsSavedNote(false), 3000);
  };
  const handleExportOrders = () => {
+   if (!currentStore) return;
+   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   if (!capabilitiesFor(plan).exportData) return;
    const blob = new Blob([ordersToCsv(orders)], { type: 'text/csv;charset=utf-8' });
    const url = URL.createObjectURL(blob);
    const a = document.createElement('a');
@@ -1556,12 +1676,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  const handlePrintInvoice = (order: TenantCustomerOrder) => {
    const win = window.open('', '_blank', 'width=800,height=900');
-   if (!win || !currentStore) return;
+   if (!win) {
+     alert(lang === 'ar' ? 'المتصفح منع نافذة الفاتورة — اسمح بالنوافذ المنبثقة وحاول تاني.' : 'The browser blocked the invoice window — allow pop-ups and try again.');
+     return;
+   }
+   if (!currentStore) { win.close(); return; }
    win.document.write(invoiceHtml(order, currentStore.brandName));
    win.document.close();
  };
  const handleVariantStockChange = (productId: string, key: string, raw: string) => {
    if (!currentStore) return;
+   const plan = gatedPlanOf(isAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
+   if (!capabilitiesFor(plan).variantStock) return;
    const qty = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
    const products = currentStore.storeConfig.products.map((prod) => {
      if (prod.id !== productId) return prod;
@@ -1656,7 +1782,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div
  className={`min-h-screen flex flex-col justify-between transition-colors ${
  isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F]'
- } font-body antialiased selection:bg-[#D9722B] selection:text-white p-4`}
+ } font-body antialiased selection:bg-[#C2410C] selection:text-white p-4`}
  >
  {/* Top Navbar */}
  <header className="max-w-7xl mx-auto w-full py-4 flex items-center justify-between">
@@ -1704,7 +1830,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
  }`}
  >
- <RefreshCw className="w-8 h-8 mx-auto text-[#D9722B] animate-spin" />
+ <RefreshCw className="w-8 h-8 mx-auto text-[#C2410C] dark:text-[#E88B4D] animate-spin" />
  <p className="font-black text-sm">{t('portal.071')}</p>
  </div>
  ) : portalSurface === 'denied' ? (
@@ -1715,7 +1841,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
  }`}
  >
- <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/10 border-2 border-red-500 text-red-500 flex items-center justify-center -rotate-3">
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-red-500/10 border-2 border-red-500 text-red-700 dark:text-red-400 flex items-center justify-center -rotate-3">
  <ShieldAlert className="w-8 h-8" />
  </div>
  <div>
@@ -1744,7 +1870,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
  }`}
  >
- <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] text-[#D9722B] flex items-center justify-center -rotate-3">
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-[#C2410C]/10 border-2 border-[#D9722B] text-[#C2410C] dark:text-[#E88B4D] flex items-center justify-center -rotate-3">
  <Store className="w-8 h-8" />
  </div>
  <div>
@@ -1755,7 +1881,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <p className="text-xs font-bold opacity-70 mt-1">{t('portal.075')}</p>
  )}
  {gateNote && (
- <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
+ <p className="text-xs font-bold text-[#C2410C] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
  )}
  </div>
  <UnsyncedLocalOrderNotices
@@ -1772,7 +1898,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  playClick();
  window.location.hash = '#/templates';
  }}
- className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm transition-colors"
+ className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm transition-colors"
  >{t('portal.173')}</button>
  </>
  ) : myStores.length === 0 ? (
@@ -1794,7 +1920,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="w-2 h-2 rounded-full bg-[#D9722B]"></span>
  <span>{st.brandName}</span>
  </div>
- <span className="font-mono text-[11px] text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="font-mono text-[11px] text-[#C2410C] dark:text-[#E88B4D]">
  @{st.subdomain}
  </span>
  </button>
@@ -1822,14 +1948,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
  }`}
  >
- <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] text-[#D9722B] flex items-center justify-center -rotate-3">
+ <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D9722B]/10 border-2 border-[#D9722B] text-[#C2410C] dark:text-[#E88B4D] flex items-center justify-center -rotate-3">
  <Store className="w-8 h-8" />
  </div>
  <div>
  <h2 className="font-heading font-black text-2xl">{t('portal.078')}</h2>
  <p className="text-xs font-bold opacity-70 mt-1 leading-relaxed">{t('portal.079')}</p>
  {gateNote && (
- <p className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
+ <p className="text-xs font-bold text-[#C2410C] dark:text-[#E88B4D] mt-2 leading-relaxed">{gateNote}</p>
  )}
  </div>
  <div className="flex justify-center">
@@ -1847,7 +1973,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
 
- <footer className="py-4 text-center text-xs opacity-50 font-bold">{t('portal.081')}</footer>
+ <footer className="py-4 text-center text-xs opacity-50 font-bold">كل متجر مستقل بطلباته ومنتجاته</footer>
  </div>
  );
  }
@@ -1879,6 +2005,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  custom: t('order.015'),
  };
  const isPreviewingOtherPlan = isAdminEntry && previewPlan !== null && previewPlan !== realPlan;
+ const upgradeAction = isAdminEntry ? null : () => setIsPlanUpgradeOpen(true);
  const prodQuota = productQuota(effectivePlan, currentStore.storeConfig.products.length);
  const catQuota = categoryQuota(effectivePlan, currentStore.storeConfig.categories.length);
  const customers = customersFromOrders(orders);
@@ -1939,7 +2066,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div
  className={`min-h-screen tabular-nums transition-colors ${
  isDarkMode ? 'bg-[#111111] text-white' : 'bg-[#FAF8F5] text-[#0F0F0F]'
- } font-body antialiased selection:bg-[#D9722B] selection:text-white pb-20`}
+ } font-body antialiased selection:bg-[#C2410C] selection:text-white pb-20`}
  >
  {/* ======================================================== */}
  {/* 1. TOP HEADER & MERCHANT IDENTITY */}
@@ -1966,7 +2093,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </button>
 
  <div className="flex items-center gap-3 border-r-2 border-inherit/20 pr-3">
- <div className="w-10 h-10 rounded-2xl bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white font-black flex items-center justify-center font-heading text-lg shadow-sm">
+ <div className="w-10 h-10 rounded-2xl bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white font-black flex items-center justify-center font-heading text-lg shadow-sm">
  {currentStore.brandName.charAt(0)}
  </div>
             <div>
@@ -1974,22 +2101,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
                 <h1 className="font-heading font-black text-lg sm:text-xl leading-none">
                   {currentStore.brandName}
                 </h1>
-                <span className="text-[10px] font-mono font-black bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-2 py-0.5 rounded-full">{t('portal.082')}</span>
+                <span className="text-[10px] font-mono font-black bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white px-2 py-0.5 rounded-full">{t('portal.082')}</span>
                 {isAdminEntry && (
                   <span className="text-[10px] font-black bg-amber-500 text-white px-2 py-0.5 rounded-full whitespace-nowrap">{t('portal.083')}</span>
                 )}
-              </div>
-              <div className="flex items-center gap-2 mt-1">
-                <span className="font-mono text-xs text-[#D9722B] dark:text-[#E88B4D] font-bold truncate max-w-[280px] sm:max-w-md" dir="ltr">
-                  {guaranteedLiveStoreUrl}
-                </span>
-                <button
-                  onClick={handleCopyStoreLink}
-                  className="p-1 hover:text-[#D9722B] dark:text-[#E88B4D] transition-colors"
-                  title={t('portal.030')}
-                >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
               </div>
             </div>
           </div>
@@ -2002,7 +2117,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  playClick();
  onOpenLiveStore(currentStore.subdomain);
  }}
- className="px-4 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+ className="px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <ExternalLink className="w-4 h-4" />
  <span>{t('portal.084')}</span>
@@ -2014,7 +2129,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Logout */}
  <button
  onClick={handleLogout}
- className="p-2 rounded-xl text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/30 transition-colors"
+ className="p-2 rounded-xl text-red-700 dark:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/30 transition-colors"
  title={t('portal.031')}
  >
  <LogOut className="w-4 h-4" />
@@ -2035,7 +2150,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <section data-store-link-card className="rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-5 sm:p-6 sketch-shadow-lg">
    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
      <div className="flex-1 min-w-0 space-y-1.5">
-       <p className="flex items-center gap-2 text-xs font-black text-emerald-600 dark:text-emerald-400">
+       <p className="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-400">
          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
          {t('portal.085')}
        </p>
@@ -2044,8 +2159,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      </div>
      <div className="flex sm:flex-col gap-2 shrink-0">
        <button
-         onClick={handleCopyActualDomain}
-         className="px-4 py-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-100 dark:bg-[#262626] hover:bg-[#D9722B] hover:text-white text-xs font-black transition-colors flex items-center justify-center gap-2"
+         onClick={() => void handleCopyActualDomain()}
+         className="px-4 py-2.5 rounded-xl border-2 border-[#0F0F0F] dark:border-[#333333] bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white text-xs font-black transition-colors flex items-center justify-center gap-2"
        >
          {copiedActualDomain ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
          <span>{copiedActualDomain ? t('portal.033') : t('portal.034')}</span>
@@ -2060,8 +2175,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      </div>
    </div>
    <button
-     onClick={() => { setNewCustomDomainInput(actualLiveDomain); setIsEditDomainModalOpen(true); }}
-     className="mt-3 text-[11px] font-black text-[#D9722B] hover:underline"
+     onClick={() => { setNewCustomDomainInput(actualLiveDomain === guaranteedLiveStoreUrl ? '' : actualLiveDomain); setVercelAddNote(null); setCopiedDnsIp(false); setCopiedCname(false); setIsEditDomainModalOpen(true); }}
+     className="mt-3 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline"
    >
      {t('portal.088')}
    </button>
@@ -2070,7 +2185,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* ======================================================== */}
  {/* 2. MERCHANT KPI STATS CARDS */}
  {/* ======================================================== */}
- <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+ <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
  {/* Sales */}
  <div
  className={`p-5 rounded-2xl border-2 ${
@@ -2081,9 +2196,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.091')}</span>
- <DollarSign className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <DollarSign className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(totalSales)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.092')}</p>
@@ -2099,9 +2214,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.093')}</span>
- <Clock className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <Clock className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {newOrdersCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.095')}</p>
@@ -2117,41 +2232,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.096')}</span>
- <Package className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <Package className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {currentStore.storeConfig.products.length} <span className="text-sm font-heading">{t('portal.097')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.098')}</p>
  </div>
 
- {/* Store link (tidy): link + copy + open */}
- <div
- className={`p-5 rounded-2xl border-2 ${
- isDarkMode
- ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
- : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
- } sketch-border-1`}
- >
- <div className="flex items-center justify-between mb-2">
- <span className="text-xs font-black opacity-75">{t('portal.099')}</span>
- <Globe className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
- </div>
- <div className="text-sm font-black font-mono text-[#D9722B] dark:text-[#E88B4D] truncate" dir="ltr">
- sketchorder.vercel.app/#/store/{currentStore.subdomain}
- </div>
- <div className="flex items-center gap-2 mt-2.5">
- <button onClick={handleCopyActualDomain} className="px-3 py-1.5 rounded-lg border border-inherit/30 text-[11px] font-black flex items-center gap-1.5 hover:bg-[#D9722B] hover:text-white transition-colors">
- {copiedActualDomain ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
- {copiedActualDomain ? t('portal.033') : t('portal.034')}
- </button>
- <button onClick={() => { playClick(); onOpenLiveStore(currentStore.subdomain); }} className="px-3 py-1.5 rounded-lg border border-inherit/30 text-[11px] font-black flex items-center gap-1.5 hover:bg-[#D9722B] hover:text-white transition-colors">
- <ExternalLink className="w-3.5 h-3.5" />
- {t('portal.087')}
- </button>
- <span className="text-[11px] font-bold text-zinc-400"><Check className="w-3 h-3 inline text-emerald-500" /> {t('portal.100')}</span>
- </div>
- </div>
  </section>
 
  {/* ======================================================== */}
@@ -2176,7 +2264,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  onClick={() => { playClick(); setActiveTab(tab); }}
  className={`px-4 py-2.5 rounded-xl font-heading font-black text-xs sm:text-sm transition-all border flex items-center gap-1.5 ${
  activeTab === tab
- ? 'bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white border-[#D9722B] shadow-sm'
+ ? 'bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white border-[#D9722B] shadow-sm'
  : 'bg-inherit border-inherit/30 opacity-70 hover:opacity-100'
  }`}
  >
@@ -2196,7 +2284,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {activeTab === 'products' && (
  <button
  onClick={openAddProduct}
- className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+ className="px-3.5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
  >
  <Plus className="w-4 h-4" />
  <span>{t('portal.045')}</span>
@@ -2207,12 +2295,29 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Plan preview switcher: demo/admin only - a real owner just sees
      his own plan, never a switcher for plans he did not buy. */}
  <div className="flex flex-wrap items-center gap-3">
+ {myStores.length > 1 && (
+ <div className="flex flex-wrap items-center gap-1.5" data-store-switcher role="group" aria-label="تبديل المتجر">
+   <span className="text-[11px] font-black opacity-70">متاجرك:</span>
+   {myStores.map((st) => (
+     <button
+       key={st.subdomain}
+       type="button"
+       data-store-switch={st.subdomain}
+       aria-pressed={st.subdomain === currentStore.subdomain}
+       onClick={() => { if (st.subdomain !== currentStore.subdomain) handleChooseStore(st.subdomain); }}
+       className={`rounded-full px-3 py-1.5 text-[11px] font-black border-2 transition-colors ${st.subdomain === currentStore.subdomain ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70 hover:opacity-100'}`}
+     >
+       {st.brandName}
+     </button>
+   ))}
+ </div>
+ )}
  {isAdminEntry && (
  <PlanPreviewSwitcher
    value={previewPlan ?? realPlan}
    realPlan={realPlan}
    dark={isDarkMode}
-   onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan ? null : plan); }}
+   onChange={(plan) => { playClick(); setPreviewPlan(plan === realPlan || PLAN_RANK[plan] > PLAN_RANK[realPlan] ? null : plan); }}
  />
  )}
  <span className="text-[11px] font-black opacity-70">
@@ -2220,19 +2325,22 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </span>
  {isPreviewingOtherPlan && (
  <span data-plan-preview-banner className="rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-700 dark:text-amber-300 px-3 py-1 text-[11px] font-black">
-   دي معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} بس — باقتك الحقيقية ما اتغيرتش والأقفال والحدود على باقتك الحقيقية
+   معاينة لباقة {MERCHANT_PLAN_LABEL_AR[previewPlan ?? realPlan]} — الأقفال والحدود المعروضة للمعاينة بس، وباقة المتجر الحقيقية ما اتغيرتش
  </span>
  )}
  </div>
 
  {/* Plan upgrade: the single CTA + modal (economy stores only) */}
- {realPlan === 'economy' && (
+ {realPlan === 'economy' && !isAdminEntry && (
    <div className="flex flex-wrap items-center gap-3">
-     <PlanUpgradeButton onUpgrade={() => setIsPlanUpgradeOpen(true)} />
+     <PlanUpgradeButton onUpgrade={upgradeAction} />
      <span className="text-[11px] font-black opacity-70">
-       ادفع فرق الباقة بس (1,150 ج.م) وفعّل كل أدوات الاحترافية Pro
+       ادفع فرق الباقة بس ({formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro
      </span>
    </div>
+ )}
+ {realPlan === 'economy' && isAdminEntry && (
+   <p className="text-[11px] font-black opacity-70">الترقية للاحترافية بيطلبها صاحب المتجر من حسابه — فرق الباقة {formatNum(upgradeDiffEgp)} ج.م.</p>
  )}
  <PlanUpgradeModal
    open={isPlanUpgradeOpen}
@@ -2250,8 +2358,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">حدود باقتك</h3>
- <QuotaMeter labelAr="المنتجات" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" onUpgrade={() => setIsPlanUpgradeOpen(true)} />
- <QuotaMeter labelAr="التصنيفات" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" onUpgrade={() => setIsPlanUpgradeOpen(true)} />
+ <QuotaMeter labelAr="المنتجات" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" onUpgrade={upgradeAction} />
+ <QuotaMeter labelAr="التصنيفات" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" onUpgrade={upgradeAction} />
  <p className="text-[11px] font-bold opacity-60">طلبات جديدة: {newOrdersCount} — إجمالي المبيعات: {formatNum(totalSales)} {t('pricing.008')}</p>
  </div>
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
@@ -2263,7 +2371,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return (
  <div key={prod.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
  <span className="line-clamp-1">{prod.name}</span>
- <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'}`}>{h.labelAr}</span>
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}`}>{h.labelAr}</span>
  </div>
  );
  })}
@@ -2273,14 +2381,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-cogs-panel>
  <h3 className="font-heading font-black text-base">صافي الربح (بعد تكلفة المنتجات)</h3>
  {hasFrozenProfit ? (
- <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#D9722B]">{formatNum(frozenProfit)} {t('pricing.008')}</span>
+ <p className="text-sm font-bold">ربح الطلبات: <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(frozenProfit)} {t('pricing.008')}</span>
  {expensesTotal > 0 && <> — مصروفات: {formatNum(expensesTotal)} — الصافي: <span className="font-mono font-black">{formatNum(frozenProfit - expensesTotal)} {t('pricing.008')}</span></>}</p>
  ) : (
  <p className="text-xs font-bold opacity-70">لسه مفيش طلبات بسعر تكلفة معروف — ضيف سعر التكلفة لمنتجاتك وهيتحسب الربح تلقائياً مع تأكيد كل طلب.</p>
  )}
  </div>
  ) : (
- <LockedFeature featureAr="حساب التكلفة وصافي الربح" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="حساب التكلفة وصافي الربح" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5 space-y-2"><h3 className="font-heading font-black">صافي الربح</h3><p className="font-mono text-2xl font-black">12,480 ج.م</p><p className="text-xs">تكلفة المنتجات — هامش الربح — المصروفات</p></div>
  </LockedFeature>
  )}
@@ -2301,7 +2409,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
  ) : (
- <LockedFeature featureAr="تحليل ساعات الذروة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="تحليل ساعات الذروة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5"><h3 className="font-heading font-black">ساعات الذروة</h3><div className="flex items-end gap-1 h-16 mt-2">{[20,45,80,60,95,40].map((h,i)=>(<div key={i} className="flex-1 bg-[#D9722B] rounded-t" style={{height:`${h}%`}} />))}</div></div>
  </LockedFeature>
  )}
@@ -2317,9 +2425,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="flex flex-wrap items-center justify-between gap-2">
  <p className="text-xs font-bold opacity-70">تأكيد الطلب بيخصم من المخزون، والإلغاء بيرجّعه تلقائياً.</p>
  {caps.exportData ? (
- <button type="button" onClick={handleExportOrders} data-export-orders className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تصدير الطلبات CSV</button>
+ <button type="button" onClick={handleExportOrders} data-export-orders className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تنزيل قائمة الطلبات</button>
  ) : (
- <PlanUpgradeButton onUpgrade={() => setIsPlanUpgradeOpen(true)} />
+ <PlanUpgradeButton onUpgrade={upgradeAction} />
  )}
  </div>
  {orders.length === 0 ? (
@@ -2343,7 +2451,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Order Header */}
  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-inherit/20">
  <div className="flex items-center gap-3">
- <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] border border-[#D9722B]/30">
+ <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/30">
  #{order.id}
  </span>
  <div className="font-heading font-black text-base">
@@ -2354,7 +2462,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  {/* Status Selector */}
  <div className="flex items-center gap-2">
- <button type="button" data-order-details={order.id} onClick={() => { playClick(); setDrawerOrderId(order.id); }} className="px-3 py-2 rounded-xl bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] border border-[#D9722B]/40 font-black text-xs">التفاصيل</button>
+ <button type="button" data-order-details={order.id} onClick={() => { playClick(); setDrawerOrderId(order.id); }} className="px-3 py-2 rounded-xl bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/40 font-black text-xs">التفاصيل</button>
  <span className="text-xs font-bold opacity-70">{t('portal.107')}</span>
  <SketchSelect
  value={order.status}
@@ -2368,10 +2476,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  wrapperClassName="w-auto shrink-0"
  className={`p-2 rounded-xl text-xs font-black border-2 outline-none ${
  order.status === 'delivered'
- ? 'bg-[#D9722B]/10 text-zinc-400 border-[#D9722B] dark:border-[#D9722B]/60'
+ ? 'bg-[#D9722B]/10 text-[#7C2D12] dark:text-[#FDBA74] border-[#D9722B] dark:border-[#D9722B]/60'
  : order.status === 'shipped'
- ? 'bg-[#262626] text-zinc-400 border-[#333333]'
- : 'bg-[#D9722B]/10 text-zinc-400 border-[#D9722B] dark:border-[#D9722B]/60'
+ ? 'bg-[#262626] text-zinc-100 border-[#333333]'
+ : 'bg-[#D9722B]/10 text-[#7C2D12] dark:text-[#FDBA74] border-[#D9722B] dark:border-[#D9722B]/60'
  }`}
  options={[
  { value: 'new', label: t('portal.024') },
@@ -2392,12 +2500,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="font-bold">{order.customerGovernorate}</div>
  <div className="opacity-80">{order.customerAddress}</div>
  <a
- href={`https://wa.me/20${order.customerPhone.replace(/^0/, '')}?text=${encodeURIComponent(
- t('portal.158', { name: order.customerName, id: order.id, store: currentStore.brandName })
- )}`}
+ href={whatsappLinkFor(order.customerPhone, t('portal.158', { name: order.customerName, id: order.id, store: currentStore.brandName }))}
  target="_blank"
  rel="noreferrer"
- className="text-[#D9722B] dark:text-[#E88B4D] font-bold flex items-center gap-1 pt-1 hover:underline"
+ className="text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 pt-1 hover:underline"
  >
  <MessageCircle className="w-3.5 h-3.5" />
  <span className="font-mono">{order.customerPhone} {t('portal.159')}</span>
@@ -2427,18 +2533,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Total & Payment Method */}
  <div className="space-y-1 md:text-left">
  <span className="font-bold opacity-60 block">{t('portal.112')}</span>
- <div className="text-xl font-black font-mono text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-xl font-black font-mono text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: order.totalAmount })}
  </div>
  <span className="text-[11px] font-bold opacity-80 block">
  {order.paymentMethod === 'cash_on_delivery'
- ? t('portal.041')
+ ? (lang === 'ar' ? 'الدفع عند الاستلام' : 'Cash on delivery')
  : order.paymentMethod === 'instapay'
  ? t('portal.042')
  : t('portal.166')}
  </span>
  {order.notes && (
- <p className="text-[11px] text-zinc-400 italic">"{order.notes}"</p>
+ <p className="text-[11px] text-zinc-600 dark:text-zinc-400 italic">"{order.notes}"</p>
  )}
  </div>
  </div>
@@ -2471,30 +2577,30 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="line-clamp-1">{item.name}</div>
  <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
  {caps.cogsProfit && typeof item.netProfit === 'number' && (
- <div className="text-emerald-600 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
+ <div className="text-emerald-700 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
  )}
  </div>
  <span className="font-mono font-black">{formatNum(item.price * item.quantity)}</span>
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#C2410C] dark:text-[#E88B4D]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
- <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (تكلفة المنتجات {formatNum(drawerOrder.cogsTotal)})</p>
+ <p className="text-xs font-black text-emerald-700 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (تكلفة المنتجات {formatNum(drawerOrder.cogsTotal)})</p>
  )}
  <div className="space-y-2">
  <label className="block text-xs font-black">رسالة واتساب للعميل</label>
  <div className="flex flex-wrap gap-1.5">
  {([['confirmed', 'تأكيد'], ['shipped', 'تم الشحن'], ['delivered', 'تم التسليم'], ['reminder', 'تذكير']] as const).map(([kind, label]) => (
- <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
+ <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
  ))}
  </div>
  <p className="text-[11px] font-bold opacity-70 leading-relaxed rounded-xl border border-inherit/20 p-3">{whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName)}</p>
- <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#16A34A] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
+ <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#15803D] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
  <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
  <div className="flex flex-wrap gap-1.5 pt-1">
  {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
- <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
+ <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
  ))}
  </div>
  </div>
@@ -2508,10 +2614,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {activeTab === 'products' && (
  <div className="space-y-4 animate-fadeIn">
  <div className={`p-4 rounded-2xl border-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
- <QuotaMeter labelAr="منتجات المتجر" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" onUpgrade={() => setIsPlanUpgradeOpen(true)} />
+ <QuotaMeter labelAr="منتجات المتجر" quota={prodQuota} storeName={currentStore.brandName} featureAr="منتجات غير محدودة" onUpgrade={upgradeAction} />
  </div>
  {prodQuota.atLimit && (
- <LockedFeature featureAr="منتجات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="منتجات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5"><p className="font-heading font-black">ضيف منتجات بلا حدود</p><p className="text-xs mt-1">كتالوج كامل + مخزون لكل مقاس ولون + أكواد خصم</p></div>
  </LockedFeature>
  )}
@@ -2545,7 +2651,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  openSizeGuideEditor();
  }
  }}
- className="px-3.5 py-2 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
+ className="px-3.5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
  >
  {isSizeGuideOpen ? 'إغلاق' : 'تعديل الجدول'}
  </button>
@@ -2556,7 +2662,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="flex gap-2">
  <button
  onClick={handleSaveSizeGuide}
- className="flex-1 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
+ className="flex-1 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95"
  >
  حفظ دليل المقاسات
  </button>
@@ -2592,7 +2698,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="w-full h-full object-cover"
  />
  {prod.badge && (
- <span className="absolute top-2 right-2 text-[10px] font-black bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white px-2 py-0.5 rounded-full">
+ <span className="absolute top-2 right-2 text-[10px] font-black bg-[#C2410C] text-white dark:bg-[#C2410C] dark:text-white px-2 py-0.5 rounded-full">
  {prod.badge}
  </span>
  )}
@@ -2604,7 +2710,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-[10px] font-bold opacity-60 uppercase">{prod.category}</span>
  <h4 className="font-heading font-black text-sm line-clamp-1">{prod.name}</h4>
  {(() => { const h = inventoryHealth(prod); return (
- <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-500' : h.health === 'low' ? 'bg-amber-500/15 text-amber-600' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
+ <span data-inventory-health={h.health} className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black ${h.health === 'out' ? 'bg-red-500/15 text-red-800 dark:text-red-300' : h.health === 'low' ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : h.health === 'ok' ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300' : 'bg-black/5 dark:bg-white/10 opacity-70'}`}>{h.labelAr}</span>
  ); })()}
  {caps.cogsProfit && typeof prod.costPrice === 'number' && (
  <span className="block text-[10px] font-bold opacity-60 mt-1">تكلفة {formatNum(prod.costPrice)} — ربح القطعة {formatNum(prod.price - prod.costPrice)}</span>
@@ -2612,21 +2718,21 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  <div className="flex items-baseline justify-between pt-2 border-t border-inherit/20">
- <div className="font-mono font-black text-base text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="font-mono font-black text-base text-[#C2410C] dark:text-[#E88B4D]">
  {prod.price} {currentStore.storeConfig.currency}
  </div>
 
  <div className="flex items-center gap-1">
  <button
  onClick={() => openEditProduct(prod)}
- className="p-1.5 rounded-lg text-[#D9722B] hover:bg-[#D9722B]/10 transition-colors"
+ className="p-1.5 rounded-lg text-[#C2410C] dark:text-[#E88B4D] hover:bg-[#D9722B]/10 transition-colors"
  title={t('portal.043')}
  >
  <Pencil className="w-4 h-4" />
  </button>
  <button
  onClick={() => handleDeleteProduct(prod.id)}
- className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors"
+ className="p-1.5 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-500/10 transition-colors"
  title={t('portal.044')}
  >
  <Trash2 className="w-4 h-4" />
@@ -2641,7 +2747,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {caps.variantStock ? (
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-variant-stock-grid>
  <h3 className="font-heading font-black text-base">مخزون المقاسات والألوان</h3>
- {currentStore.storeConfig.products.filter((prod) => (prod.sizes?.length ?? 0) > 0 || (prod.colorVariants?.length ?? 0) > 0 || (prod.colors?.length ?? 0) > 0).slice(0, 8).map((prod) => {
+ {currentStore.storeConfig.products.filter((prod) => (prod.sizes?.length ?? 0) > 0 || (prod.colorVariants?.length ?? 0) > 0 || (prod.colors?.length ?? 0) > 0).slice(0, variantStockExpanded ? undefined : 8).map((prod) => {
  const sizes = prod.sizes?.length ? prod.sizes : [''];
  const colors = prod.colorVariants?.length ? prod.colorVariants.map((v) => v.nameAr) : (prod.colors?.map((c) => c.name) ?? ['']);
  const colorList = colors.length ? colors : [''];
@@ -2663,9 +2769,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  );
  })}
  <p className="text-[11px] font-bold opacity-60">سيب الخانة فاضية = مخزون غير متتبّع للمتغير ده. الحفظ عند الخروج من الخانة.</p>
+ {(() => { const total = currentStore.storeConfig.products.filter((prod) => (prod.sizes?.length ?? 0) > 0 || (prod.colorVariants?.length ?? 0) > 0 || (prod.colors?.length ?? 0) > 0).length; return total > 8 ? (
+   <button type="button" onClick={() => setVariantStockExpanded((v) => !v)} className="text-xs font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline">
+     {variantStockExpanded ? 'عرض أقل' : `عرض كل المنتجات (${total}) — المعروض دلوقتي أول 8 بس`}
+   </button>
+ ) : null; })()}
  </div>
  ) : (
- <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="مخزون لكل مقاس ولون" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5"><p className="font-heading font-black">مخزون المقاسات والألوان</p><div className="flex gap-2 mt-2">{['S','M','L','XL'].map((z)=>(<span key={z} className="px-3 py-2 rounded-lg border font-mono text-xs">{z}: 12</span>))}</div></div>
  </LockedFeature>
  )}
@@ -2676,7 +2787,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) : inventoryLogs.slice(0, 12).map((log) => (
  <div key={log.id} className="flex items-center justify-between text-[11px] font-bold border-b border-inherit/10 pb-1.5 last:border-0">
  <span className="line-clamp-1">{log.productName}{log.variantKey && log.variantKey !== '|' ? ` (${log.variantKey.replace('|', ' / ')})` : ''} — {log.reason === 'order_deduct' ? 'خصم طلب' : log.reason === 'order_restore' ? 'استرجاع إلغاء' : 'تعديل يدوي'}{log.orderId ? ` #${log.orderId}` : ''}</span>
- <span className={`font-mono font-black ${log.delta < 0 ? 'text-red-500' : 'text-emerald-600'}`}>{log.delta > 0 ? '+' : ''}{log.delta}{log.balanceAfter !== null ? ` → ${log.balanceAfter}` : ''}</span>
+ <span className={`font-mono font-black ${log.delta < 0 ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{log.delta > 0 ? '+' : ''}{log.delta}{log.balanceAfter !== null ? ` → ${log.balanceAfter}` : ''}</span>
  </div>
  ))}
  </div>
@@ -2687,13 +2798,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {activeTab === 'categories' && (
  <div className="space-y-4 animate-fadeIn" data-categories>
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
- <QuotaMeter labelAr="تصنيفات المتجر" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" onUpgrade={() => setIsPlanUpgradeOpen(true)} />
+ <QuotaMeter labelAr="تصنيفات المتجر" quota={catQuota} storeName={currentStore.brandName} featureAr="تصنيفات غير محدودة" onUpgrade={upgradeAction} />
  <div className="flex gap-2">
- <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} placeholder="اسم تصنيف جديد" data-new-category className="flex-1 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold text-xs" />
- <button type="button" onClick={handleAddCategory} disabled={catQuota.atLimit} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black text-xs disabled:opacity-40">إضافة</button>
+ <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleAddCategory(); }} placeholder="اسم تصنيف جديد" data-new-category className="flex-1 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold text-xs" />
+ <button type="button" onClick={handleAddCategory} disabled={catQuota.atLimit} className="px-4 py-2.5 rounded-xl bg-[#C2410C] text-white font-black text-xs disabled:opacity-40">إضافة</button>
  </div>
+ {categoryNote && <p role="alert" className="text-xs font-black text-red-700 dark:text-red-400">{categoryNote}</p>}
  {catQuota.atLimit && (
- <LockedFeature featureAr="تصنيفات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="تصنيفات غير محدودة" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5"><p className="font-heading font-black">تصنيفات بلا حدود في Pro</p></div>
  </LockedFeature>
  )}
@@ -2703,7 +2815,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return (
  <div key={cat} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
  <span>{cat} <span className="opacity-60">({count} منتج)</span></span>
- <button type="button" onClick={() => handleDeleteCategory(cat)} className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10" aria-label={`حذف ${cat}`}><Trash2 className="w-4 h-4" /></button>
+ <button type="button" onClick={() => handleDeleteCategory(cat)} className="p-1.5 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-500/10" aria-label={`حذف ${cat}`}><Trash2 className="w-4 h-4" /></button>
  </div>
  );
  })}
@@ -2715,6 +2827,24 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* TAB: CUSTOMERS (M5 — from real orders) */}
  {activeTab === 'customers' && (
  <div className="space-y-4 animate-fadeIn" data-customers>
+ {customers.length > 0 && (
+   <div className="flex flex-wrap items-center justify-between gap-2">
+     <p className="text-xs font-bold opacity-70">عملاؤك من طلبات متجرك الحقيقية (من غير الملغية).</p>
+     {caps.exportData ? (
+       <button type="button" data-export-customers onClick={() => {
+         const blob = new Blob([customersToCsv(customers)], { type: 'text/csv;charset=utf-8' });
+         const url = URL.createObjectURL(blob);
+         const a = document.createElement('a');
+         a.href = url;
+         a.download = `customers-${activeSubdomain ?? 'store'}.csv`;
+         a.click();
+         URL.revokeObjectURL(url);
+       }} className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تنزيل قائمة العملاء</button>
+     ) : (
+       <PlanUpgradeButton onUpgrade={upgradeAction} />
+     )}
+   </div>
+ )}
  {customers.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
@@ -2730,8 +2860,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب</span>
  </div>
  <div className="flex items-center gap-3">
- <span className="font-mono font-black text-[#D9722B]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
- <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#16A34A] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
+ <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
+ <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#15803D] dark:text-[#4ADE80] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
  </div>
  </div>
  ))}
@@ -2747,7 +2877,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
  {!hasAnalytics ? (
- <LockedFeature featureAr="تحليلات المبيعات" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="تحليلات المبيعات" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-6 space-y-3">
  <h3 className="font-heading font-black text-lg">{t('portal.113')}</h3>
  <p className="text-xs font-bold opacity-70">{t('portal.161', { plan: PLAN_AR_NAME[planTier] })}</p>
@@ -2772,9 +2902,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.117')}</span>
- <DollarSign className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <DollarSign className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(analyticsRevenue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.118')}</p>
@@ -2789,9 +2919,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.119')}</span>
- <ShoppingBag className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <ShoppingBag className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {analyticsBillableOrders.length} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.162', { count: deliveredCount })}</p>
@@ -2806,9 +2936,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.120')}</span>
- <TrendingUp className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <TrendingUp className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {formatNum(avgOrderValue)} <span className="text-sm font-heading">{t('pricing.008')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.121')}</p>
@@ -2823,9 +2953,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-mono font-black opacity-75">{t('portal.122')}</span>
- <CheckCircle2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D]" />
+ <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
- <div className="text-3xl font-black font-mono tabular-nums text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="text-3xl font-black font-mono tabular-nums text-[#C2410C] dark:text-[#E88B4D]">
  {deliveredCount} <span className="text-sm font-heading">{t('portal.094')}</span>
  </div>
  <p className="text-[11px] font-bold opacity-60 mt-1">{t('portal.163', { count: orders.length })}</p>
@@ -2852,7 +2982,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }`}
  >
  <h4 className="font-heading font-black text-sm flex items-center gap-2">
- <TrendingUp className="w-4 h-4 text-[#D9722B]" />{t('portal.123')}</h4>
+ <TrendingUp className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />{t('portal.123')}</h4>
  {topProducts.length === 0 ? (
  <p className="text-xs font-bold opacity-60">{t('portal.124')}</p>
  ) : (
@@ -2861,7 +2991,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  key={p.name}
  className="flex items-center gap-3 border-b border-inherit/10 pb-2 last:border-0 last:pb-0"
  >
- <span className="font-mono font-black text-[#D9722B]">{i + 1}</span>
+ <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">{i + 1}</span>
  {p.imageUrl ? (
  <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border" />
  ) : null}
@@ -2869,7 +2999,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="font-bold text-xs line-clamp-1">{p.name}</div>
  <div className="text-[11px] opacity-60">{t('portal.164', { count: p.units })}</div>
  </div>
- <div className="font-mono font-black text-sm text-[#D9722B] dark:text-[#E88B4D]">
+ <div className="font-mono font-black text-sm text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: formatNum(p.revenue) })}
  </div>
  </div>
@@ -2896,7 +3026,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  <div className="flex items-center gap-2 shrink-0">
  <span className="font-bold opacity-70">{STATUS_LABELS[o.status]}</span>
- <span className="font-mono font-black text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]">
  {t('common.currency', { amount: formatNum(o.totalAmount) })}
  </span>
  </div>
@@ -2918,6 +3048,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">الشحن وطرق الدفع</h3>
  {settingsSavedNote && <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">اتحفظت الإعدادات — هتظهر في متجرك فوراً.</p>}
+ {settingsError && <p role="alert" className="text-xs font-black px-3 py-2 rounded-xl bg-red-500/10 border-2 border-red-500/40 text-red-700 dark:text-red-400">{settingsError}</p>}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
  <label className="font-bold space-y-1"><span className="block">رسوم الشحن الافتراضية (ج.م)</span>
  <input type="number" min="0" data-shipping-default value={settingsDraft.shippingFeeDefault ?? ''} placeholder="50" onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFeeDefault: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
@@ -2926,13 +3057,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 </div>
 <div className="space-y-2">
 <div className="flex flex-wrap items-center justify-between gap-2">
-<p className="text-xs font-black">رسوم الشحن لكل محافظة (ج.م) — سيب الخانة فاضية وهيتطبق السعر الافتراضي المكتوب فيها</p>
-<button type="button" data-shipping-reset onClick={() => setSettingsDraft((d) => ({ ...d, shippingFees: {} }))} className="text-[11px] font-black text-[#D9722B] hover:underline">رجوع للأسعار الافتراضية</button>
+<p className="text-xs font-black">رسوم الشحن لكل محافظة (ج.م) — الخانة الفاضية بتاخد السعر المكتوب فيها بخط خفيف، وهو اللي العميل هيدفعه</p>
+<button type="button" data-shipping-reset onClick={() => setSettingsDraft((d) => ({ ...d, shippingFees: {} }))} className="text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline">رجوع للأسعار الافتراضية</button>
 </div>
 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs" data-shipping-governorates>
 {EGYPT_GOVERNORATES.map((gov) => (
 <label key={gov} className="font-bold space-y-1"><span className="block">{gov}</span>
-<input type="number" min="0" inputMode="numeric" data-shipping-gov={gov} value={settingsDraft.shippingFees?.[gov] ?? ''} placeholder={String(DEFAULT_GOVERNORATE_SHIPPING_FEES[gov])} onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFees: { ...(d.shippingFees ?? {}), [gov]: e.target.value === '' ? undefined as unknown as number : Math.max(0, Number(e.target.value) || 0) } }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
+<input type="number" min="0" inputMode="numeric" data-shipping-gov={gov} value={settingsDraft.shippingFees?.[gov] ?? ''} placeholder={String(settingsDraft.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[gov])} onChange={(e) => setSettingsDraft((d) => ({ ...d, shippingFees: { ...(d.shippingFees ?? {}), [gov]: e.target.value === '' ? undefined as unknown as number : Math.max(0, Number(e.target.value) || 0) } }))} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" /></label>
 ))}
 </div>
 </div>
@@ -2955,18 +3086,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <p className="text-[11px] font-bold opacity-60">الأرقام دي أرقامك أنت كتاجر — العميل هيحوّل عليها مباشرة.</p>
  </div>
  ) : (
- <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="إعداد طرق الدفع وأرقامك" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5 space-y-2 text-xs font-black"><p>الدفع عند الاستلام ✓</p><p>إنستاباي — 0100•••0000</p><p>فودافون كاش — 0100•••0000</p></div>
  </LockedFeature>
  )}
- <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
+ <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
  </div>
 
  {caps.promoCodes ? (
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>
  <h3 className="font-heading font-black text-base">أكواد الخصم</h3>
  <div className="flex flex-wrap gap-2 text-xs">
- <input dir="ltr" value={promoDraft.code} onChange={(e) => setPromoDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))} placeholder="CODE10" data-promo-code className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <input dir="ltr" value={promoDraft.code} onChange={(e) => setPromoDraft((d) => ({ ...d, code: e.target.value.toUpperCase() }))} onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget.closest('div')?.querySelector('button') as HTMLButtonElement | null)?.click(); }} placeholder="CODE10" data-promo-code className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
  <input type="number" min="1" max="90" value={promoDraft.discountPct} onChange={(e) => setPromoDraft((d) => ({ ...d, discountPct: e.target.value }))} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" aria-label="نسبة الخصم %" />
  <button type="button" onClick={() => {
    const code = promoDraft.code.trim().toUpperCase();
@@ -2976,17 +3107,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    setSettingsDraft(next);
    saveStoreConfig({ merchantSettings: next });
    setPromoDraft({ code: '', discountPct: '10' });
- }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black">إضافة كود</button>
+ }} className="px-4 py-2.5 rounded-xl bg-[#C2410C] text-white font-black">إضافة كود</button>
  </div>
  {(settingsDraft.promoCodes ?? []).map((c) => (
  <div key={c.code} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
  <span className="font-mono font-black" dir="ltr">{c.code}</span><span>خصم {c.discountPct}%</span>
- <button type="button" onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).filter((x) => x.code !== c.code) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10" aria-label={`حذف ${c.code}`}><Trash2 className="w-4 h-4" /></button>
+ <button type="button" aria-pressed={c.active} onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).map((x) => x.code === c.code ? { ...x, active: !x.active } : x) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${c.active ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40' : 'opacity-60 border-inherit/30'}`}>{c.active ? 'شغال' : 'موقوف'}</button>
+ <button type="button" onClick={() => { const next = { ...settingsDraft, promoCodes: (settingsDraft.promoCodes ?? []).filter((x) => x.code !== c.code) }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className="p-1.5 rounded-lg text-red-700 dark:text-red-400 hover:bg-red-500/10" aria-label={`حذف ${c.code}`}><Trash2 className="w-4 h-4" /></button>
  </div>
  ))}
  </div>
  ) : (
- <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={() => setIsPlanUpgradeOpen(true)}>
+ <LockedFeature featureAr="أكواد الخصم" storeName={currentStore.brandName} dark={isDarkMode} onUpgrade={upgradeAction}>
  <div className="p-5"><p className="font-heading font-black">أكواد الخصم</p><p className="font-mono text-sm mt-1" dir="ltr">WELCOME10 — 10%</p></div>
  </LockedFeature>
  )}
@@ -3003,13 +3135,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    const next = [{ id: `exp-${Date.now()}`, at: new Date().toISOString(), label: expenseDraft.label.trim(), amount }, ...expenses];
    setExpenses(next); saveExpenses(activeSubdomain, next);
    setExpenseDraft({ label: '', amount: '' });
- }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white font-black">تسجيل</button>
+ }} className="px-4 py-2.5 rounded-xl bg-[#C2410C] text-white font-black">تسجيل</button>
  </div>
  {expenses.slice(0, 8).map((e) => (
- <div key={e.id} className="flex items-center justify-between text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
- <span>{e.label}</span><span className="font-mono font-black">{formatNum(e.amount)} {t('pricing.008')}</span>
+ <div key={e.id} className="flex items-center justify-between gap-2 text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
+ <span className="flex-1 min-w-0 truncate">{e.label}</span><span className="font-mono font-black">{formatNum(e.amount)} {t('pricing.008')}</span>
+ <button type="button" aria-label={`حذف مصروف ${e.label}`} onClick={() => { if (!activeSubdomain || !confirm(`حذف مصروف «${e.label}»؟ هيتعدّل صافي الربح.`)) return; const next = expenses.filter((x) => x.id !== e.id); setExpenses(next); saveExpenses(activeSubdomain, next); }} className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10"><Trash2 className="w-4 h-4" /></button>
  </div>
  ))}
+ {expenses.length > 8 && <p className="text-[11px] font-bold opacity-60">المعروض أحدث 8 مصروفات من {expenses.length} — الإجمالي بيتحسب من الكل.</p>}
  </div>
  )}
  {/* Referral system: {SLUG}SK code (10% for the buyer), credited
@@ -3025,7 +3159,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <div>
  <h3 className="font-heading font-black text-base flex items-center gap-2">
- <Gift className="w-5 h-5 text-[#D9722B]" />
+ <Gift className="w-5 h-5 text-[#C2410C] dark:text-[#E88B4D]" />
  {lang === 'ar' ? 'نظام الإحالة — قالب تاني مجاناً' : 'Referrals — a free second template'}
  </h3>
  <p className="text-xs opacity-70 mt-0.5 leading-relaxed">
@@ -3035,18 +3169,19 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </p>
  </div>
  <div className="flex flex-wrap items-center gap-2">
- <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#D9722B]/[0.07] font-mono font-black text-sm" data-referral-code>
+ <span dir="ltr" className="px-3 py-2 rounded-xl border-2 border-dashed border-[#D9722B] bg-[#C2410C]/[0.07] font-mono font-black text-sm" data-referral-code>
  {referralCodeForSlug(activeSubdomain ?? '')}
  </span>
  <button
  type="button"
  onClick={() => {
  const code = referralCodeForSlug(activeSubdomain ?? '');
- void navigator.clipboard?.writeText(code).catch(() => {});
- setReferralCopied(true);
- window.setTimeout(() => setReferralCopied(false), 2000);
+ void navigator.clipboard?.writeText(code).then(() => {
+   setReferralCopied(true);
+   window.setTimeout(() => setReferralCopied(false), 2000);
+ }).catch(() => setReferralCopied(false));
  }}
- className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D9722B] text-white text-xs font-black"
+ className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C2410C] text-white text-xs font-black"
  >
  {referralCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
  {referralCopied ? (lang === 'ar' ? 'اتنسخ!' : 'Copied!') : (lang === 'ar' ? 'انسخ الكود' : 'Copy code')}
@@ -3067,7 +3202,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {referral.status?.referrals.slice(0, 6).map((r) => (
  <li key={r.referredSlug} className="flex items-center justify-between gap-2 border-b border-inherit/10 pb-1 last:border-0">
  <span dir="ltr" className="font-mono">{r.referredSlug}</span>
- <span className={r.status === 'credited' ? 'text-emerald-600 dark:text-emerald-400 font-black' : 'opacity-60'}>
+ <span className={r.status === 'credited' ? 'text-emerald-700 dark:text-emerald-400 font-black' : 'opacity-60'}>
  {r.status === 'credited'
  ? lang === 'ar' ? 'مؤكدة ✓' : 'Credited ✓'
  : lang === 'ar' ? 'مستنية الاعتماد' : 'Pending approval'}
@@ -3079,8 +3214,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {referral.status?.schemaMissing && (
  <p className="text-[11px] font-bold opacity-70">
  {lang === 'ar'
- ? 'نظام الإحالة لسه بيتم تفعيله على السيرفر — الكود شغال في الشراء، والإحالات هتظهر هنا أول ما التفعيل يكمل.'
- : 'The referral system is still being activated on the server — the code already works at checkout, and referrals will appear here once activation completes.'}
+ ? 'نظام الإحالة لسه بيتم تفعيله — الكود شغال في الشراء، والإحالات هتظهر هنا أول ما التفعيل يكمل.'
+ : 'The referral system is still being activated — the code already works at checkout, and referrals will appear here once activation completes.'}
  </p>
  )}
  {claimNote && (
@@ -3095,9 +3230,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {templateDisplayName(STUDIO_TEMPLATES.find((tpl) => tpl.id === referral.status?.claim?.templateSlug)?.nameEn ?? referral.status.claim.templateSlug)}
  </span>
  </p>
+ ) : referral.loading ? (
+ <p className="text-xs font-bold opacity-70" data-referral-loading>
+ {lang === 'ar' ? 'بنشوف إحالاتك…' : 'Checking your referrals…'}
+ </p>
+ ) : isAdminEntry ? (
+ <p className="text-xs font-bold opacity-70">
+ {lang === 'ar' ? 'استلام القالب المجاني بيتم من حساب صاحب المتجر نفسه.' : 'The free template is claimed from the store owner account.'}
+ </p>
  ) : referral.status?.claimAvailable ? (
  <div className="space-y-2">
- <p className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+ <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
  {lang === 'ar'
  ? 'مبروك! كملت الإحالتين — اختار قالبك التاني واستلمه مجاناً (هيتطبق على متجرك فوراً).'
  : 'You reached two credited referrals — pick your free second template (it applies to your store immediately).'}
@@ -3122,7 +3265,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  disabled={!claimTemplateId || claimBusy}
  onClick={() => void handleClaimFreeTemplate()}
  data-referral-claim-button
- className="px-4 py-2.5 rounded-xl bg-[#D9722B] text-white text-xs font-black disabled:opacity-50"
+ className="px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
  >
  {claimBusy
  ? lang === 'ar' ? 'بنستلم…' : 'Claiming…'
@@ -3154,7 +3297,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {t('portal.170')}
  </p>
  )}
- {layoutLocked && (
+ {layoutLocked && referral.loading && !isAdminEntry ? (
+ <p className="text-xs font-black opacity-70" data-layout-loading>بنشوف إحالاتك عشان نعرف تعديل الهيكل مفتوح ولا لأ…</p>
+ ) : layoutLocked && (
  <ReferralLockNotice
  credited={referral.status?.creditedCount}
  pending={referral.status?.pendingCount}
@@ -3182,14 +3327,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  aria-disabled={layoutLocked}
  data-layout-preset={p.id}
  onClick={() => handleSelectLayoutPreset(p.id)}
- className={`w-full rounded-xl border-2 px-2.5 py-2.5 text-right transition-all ${
+ className={`w-full rounded-xl border-2 px-2.5 py-2.5 text-right transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
  active
  ? 'border-[#D9722B] bg-[#D9722B]/10 ring-2 ring-[#D9722B]'
  : 'border-inherit/30 hover:border-[#D9722B]'
  }`}
  >
  <span className="flex items-center gap-1.5 text-xs font-black">
- {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+ {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C] dark:text-[#E88B4D]" />}
  <span className="truncate">{lang === 'ar' ? p.name : p.nameEn}</span>
  </span>
  <span className="block text-[10px] opacity-60 mt-1 leading-relaxed">{p.desc}</span>
@@ -3216,6 +3361,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
  <h3 className="font-heading font-black text-base">{editingProductId ? t('portal.043') : t('portal.045')}</h3>
  <button
+ type="button"
+ aria-label="إغلاق"
  onClick={() => setIsProductFormOpen(false)}
  className="p-1 rounded-full opacity-60 hover:opacity-100"
  >
@@ -3308,14 +3455,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }} />
  </label>
  <input
- type="url"
+ type="text"
+ inputMode="url"
  value={formImageUrl}
  onChange={(e) => setFormImageUrl(e.target.value)}
  placeholder={t('portal.051')}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono text-[11px]"
  dir="ltr"
  />
- <p className="text-[10px] opacity-60 mt-1 font-bold">{t('portal.134')}</p>
+ <p className="text-[10px] opacity-60 mt-1 font-bold">{lang === 'ar' ? 'الصورة هتظهر في متجرك فور حفظها.' : 'The image appears in your store as soon as you save.'}</p>
  </div>
 
  <div>
@@ -3379,7 +3527,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1">{t('portal.140')}</label>
+ <label className="block font-bold mb-1">{lang === 'ar' ? 'الألوان — اكتب كود كل لون وافصل بفاصلة (اختياري):' : 'Colors — one color code per color, comma-separated (optional):'}</label>
  <input
  type="text"
  placeholder={t('portal.057')}
@@ -3430,13 +3578,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
 
  {formError && (
- <p className="text-red-500 font-black text-xs">{formError}</p>
+ <p className="text-red-700 dark:text-red-400 font-black text-xs">{formError}</p>
  )}
 
  <button
  type="submit"
  disabled={formImageBusy}
- className="w-full py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] text-white dark:bg-[#D9722B] dark:hover:bg-[#C25E1D] dark:text-white font-black text-xs shadow-md mt-2 disabled:opacity-50"
+ className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white dark:bg-[#C2410C] dark:hover:bg-[#9A3412] dark:text-white font-black text-xs shadow-md mt-2 disabled:opacity-50"
  >
  {editingProductId ? t('portal.060') : t('portal.061')}
  </button>
@@ -3451,12 +3599,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      <div className="relative max-w-md w-full m-auto bg-white dark:bg-[#111111] text-[#0F0F0F] dark:text-white rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] p-6 sketch-shadow-xl space-y-4">
        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#333333] pb-3">
          <div className="flex items-center gap-2">
-           <Globe className="w-5 h-5 text-[#D9722B]" />
+           <Globe className="w-5 h-5 text-[#C2410C] dark:text-[#E88B4D]" />
            <h3 className="font-heading font-black text-lg">{t('portal.144')}</h3>
          </div>
          <button
+           type="button"
+           aria-label="إغلاق"
            onClick={() => setIsEditDomainModalOpen(false)}
-           className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-400 hover:text-zinc-700 dark:hover:text-white"
+           className="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
          >
            <X className="w-5 h-5" />
          </button>
@@ -3466,7 +3616,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
        <div className="space-y-2">
          <div className="relative">
-           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-zinc-400 pointer-events-none">
+           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-zinc-600 dark:text-zinc-400 pointer-events-none">
              https://
            </span>
            <input
@@ -3481,50 +3631,46 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
          {/* DNS Help & Real Records Cards */}
          <div className="p-3.5 rounded-2xl bg-neutral-100 dark:bg-[#262626]/80 border border-zinc-200 dark:border-[#333333] text-xs font-mono font-bold space-y-2.5 text-zinc-600 dark:text-zinc-300">
-           <div className="text-[#D9722B] font-heading font-black text-xs flex items-center justify-between">
+           <div className="text-[#C2410C] dark:text-[#E88B4D] font-heading font-black text-xs flex items-center justify-between">
              <span>{t('portal.146')}</span>
             </div>
 
            {/* Record 1: A Record */}
            <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
              <div>
-               <span className="text-[10px] font-bold text-zinc-400 block">{t('portal.147')}</span>
+               <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.147')}</span>
                <span className="font-mono text-xs">@ <ArrowLeft className="w-3 h-3 inline" /> 76.76.21.21</span>
              </div>
              <button
                type="button"
                onClick={() => {
-                 navigator.clipboard.writeText('76.76.21.21');
-                 setCopiedDnsIp(true);
-                 setTimeout(() => setCopiedDnsIp(false), 2000);
+                 void navigator.clipboard.writeText('76.76.21.21').then(() => { setCopiedDnsIp(true); setTimeout(() => setCopiedDnsIp(false), 2000); }).catch(() => setCopiedDnsIp(false));
                }}
-               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#D9722B] hover:text-white font-bold"
+               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white font-bold"
              >
-               {copiedDnsIp ? t('portal.063') : t('portal.064')}
+               {copiedDnsIp ? t('portal.063') : 'نسخ القيمة'}
              </button>
            </div>
 
            {/* Record 2: CNAME Record */}
            <div className="p-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-zinc-200 dark:border-[#333333] flex items-center justify-between">
              <div>
-               <span className="text-[10px] font-bold text-zinc-400 block">{t('portal.148')}</span>
+               <span className="text-[10px] font-bold text-zinc-600 dark:text-zinc-400 block">{t('portal.148')}</span>
                <span className="font-mono text-xs">www <ArrowLeft className="w-3 h-3 inline" /> cname.vercel-dns.com</span>
              </div>
              <button
                type="button"
                onClick={() => {
-                 navigator.clipboard.writeText('cname.vercel-dns.com');
-                 setCopiedCname(true);
-                 setTimeout(() => setCopiedCname(false), 2000);
+                 void navigator.clipboard.writeText('cname.vercel-dns.com').then(() => { setCopiedCname(true); setTimeout(() => setCopiedCname(false), 2000); }).catch(() => setCopiedCname(false));
                }}
-               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#D9722B] hover:text-white font-bold"
+               className="px-2.5 py-1 text-[11px] rounded-lg bg-neutral-100 dark:bg-[#262626] hover:bg-[#C2410C] hover:text-white font-bold"
              >
-               {copiedCname ? t('portal.063') : t('portal.065')}
+               {copiedCname ? t('portal.063') : 'نسخ القيمة'}
              </button>
            </div>
 
            {vercelAddNote && (
-             <div className="text-[11px] font-bold text-emerald-500 pt-1">
+             <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 pt-1">
                {vercelAddNote}
              </div>
            )}

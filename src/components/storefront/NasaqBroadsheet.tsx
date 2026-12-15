@@ -30,6 +30,7 @@
 // PHOTOS: only product.imageUrl from props.products — no external URLs.
 
 import React, { useMemo, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   BadgeCheck,
   Check,
@@ -82,15 +83,7 @@ export interface NasaqBroadsheetProps {
   onBackToHome?: () => void;
 }
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
@@ -1095,17 +1088,16 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block text-xs font-bold">
                       المحافظة
-                      <select
+                      <SketchSelect
                         value={governorate}
-                        onChange={(e) => setGovernorate(e.target.value)}
+                        onChange={(v) => setGovernorate(v)}
+                        options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                        theme="light"
+                        aria-label="المحافظة"
+                        menuFontFamily="var(--store-font-family, inherit)"
+                        accentColor={accent}
                         className="mt-1 w-full rounded-sm border border-black/20 bg-white p-2.5 font-bold"
-                      >
-                        {GOVERNORATES.map((g) => (
-                          <option key={g} value={g}>
-                            {g}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </label>
                     <label className="block text-xs font-bold">
                       العنوان بالتفصيل

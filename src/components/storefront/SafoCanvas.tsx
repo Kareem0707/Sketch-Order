@@ -17,6 +17,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -76,15 +77,7 @@ type Lod = 'macro' | 'overview' | 'focus';
 type PanelTab = 'detail' | 'cart';
 type BundleChoice = 'single' | 'routine';
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const WORLD_W = SAFO_CONFIG.worldWidth; // 2400
 const WORLD_H = SAFO_CONFIG.worldHeight; // 1500
@@ -241,13 +234,15 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
         </label>
         <label className="safo-field">
           المحافظة
-          <select value={governorate} onChange={(e) => setGovernorate(e.target.value)}>
-            {GOVERNORATES.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+          <SketchSelect
+            value={governorate}
+            onChange={(v) => setGovernorate(v)}
+            options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+            theme="light"
+            aria-label="المحافظة"
+            menuFontFamily="var(--store-font-family, inherit)"
+            accentColor={accent}
+          />
         </label>
         <label className="safo-field">
           العنوان بالتفصيل
@@ -1324,7 +1319,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
         .safo-cod-title{font-weight:900;font-size:14px;margin:0}
         .safo-cod-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
         .safo-field{display:block;font-size:11px;font-weight:800;color:${SECONDARY}}
-        .safo-field input,.safo-field select{margin-top:4px;width:100%;padding:10px;border-radius:10px;border:1px solid ${STONE};background:${CHALK};font:inherit;font-weight:800;color:${INK};box-sizing:border-box}
+        .safo-field input,.safo-field select,.safo-field .sketch-select-trigger{margin-top:4px;width:100%;padding:10px;border-radius:10px;border:1px solid ${STONE};background:${CHALK};font:inherit;font-weight:800;color:${INK};box-sizing:border-box}
         .safo-cod-total{display:flex;justify-content:space-between;font-size:13px;font-weight:800}
         .safo-cod-total-num{font-size:16px;font-weight:900}
         .safo-cta{width:100%;padding:13px;border:0;border-radius:999px;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 10px 22px rgba(28,107,76,.28)}

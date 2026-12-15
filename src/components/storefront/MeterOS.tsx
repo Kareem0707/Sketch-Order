@@ -26,6 +26,7 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
   Check,
@@ -101,7 +102,7 @@ export const METER_THEME: StudioOSTheme = {
 
 /* GOVERNORATES — same list as CodQuickOrder (its GOVERNORATES is not
  *  exported, so the list is copied here verbatim). */
-const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'الشرقية', 'أسيوط'];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const PHONE_RE = /^01[0-9]{9}$/;
 const WAIT = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -910,11 +911,15 @@ function OrderBody({
             </label>
             <label className="meter-field">
               المحافظة
-              <select value={core.cod.governorate} onChange={(e) => core.setCodField('governorate', e.target.value)}>
-                {GOVERNORATES.map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
+              <SketchSelect
+                value={core.cod.governorate}
+                onChange={(v) => core.setCodField('governorate', v)}
+                options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                theme="light"
+                aria-label="المحافظة"
+                menuFontFamily="var(--store-font-family, inherit)"
+                accentColor="#254BFF"
+              />
               {fieldError('governorate') ? <span className="meter-field-error">{fieldError('governorate')}</span> : null}
             </label>
             <label className="meter-field">
@@ -1856,8 +1861,8 @@ const METER_CSS = `
 .meter-cod-form { display: flex; flex-direction: column; gap: 10px; }
 .meter-cod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .meter-field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 700; color: #5B6270; }
-.meter-field input, .meter-field select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #CFD5DF; background: #FFFFFF; color: #111318; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
-.meter-field input:focus, .meter-field select:focus { border-color: #254BFF; }
+.meter-field input, .meter-field select, .meter-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #CFD5DF; background: #FFFFFF; color: #111318; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
+.meter-field input:focus, .meter-field select:focus, .meter-field .sketch-select-trigger:focus { border-color: #254BFF; }
 .meter-field-error { font-size: 10.5px; color: #D92D20; font-weight: 700; }
 .meter-form-error { margin: 0; font-size: 12px; font-weight: 800; color: #D92D20; }
 .meter-cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; border: 0; border-radius: 999px; background: #254BFF; color: #FFFFFF; font-family: inherit; font-size: 13.5px; font-weight: 900; cursor: pointer; box-sizing: border-box; }

@@ -23,6 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   Check,
   Copy,
@@ -65,15 +66,7 @@ export interface ArdLookbookProps {
 }
 
 // Governorates copied verbatim from CodQuickOrder (not exported there).
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
@@ -682,17 +675,16 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
         </label>
         <label className="ard-field">
           المحافظة
-          <select
-            className="ard-input"
+          <SketchSelect
             value={governorate}
-            onChange={(e) => setGovernorate(e.target.value)}
-          >
-            {GOVERNORATES.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setGovernorate(v)}
+            options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+            theme="light"
+            aria-label="المحافظة"
+            menuFontFamily="var(--store-font-family, inherit)"
+            accentColor={accent}
+            className="ard-input"
+          />
         </label>
         <label className="ard-field">
           العنوان بالتفصيل

@@ -84,14 +84,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   // cycles a spark burst (3 variants) and the bubble line.
   const [ctaHover, setCtaHover] = useState(false);
   const [spark, setSpark] = useState(-1);
-  const sparkLines = ['يلا بينا!', 'متجرك قرب يخلص', 'بجرّة قلم واحدة!'];
+  const sparkLines = [t('hero.spark1'), t('hero.spark2'), t('hero.spark3')];
   const sparkColors = ['#F97316', '#D9722B', '#141517'];
 
   // M6: featured overrides boost into the home strip, hidden templates
   // drop out; with no overrides this is exactly slice(0, 6) of the
   // flagship-pinned catalog — Naseem, Inferno, Codebase, Kicks, Nabta,
   // Sitra (Maskan's pin is skipped: it is absent from the catalog).
-  // The count pill / metrics / CTA below still report all 144.
+  // The count pill / metrics / CTA below report the LIVE visible
+  // count (publicTemplateCount), so a hidden-template override can
+  // never leave a stale hardcoded 144 on screen.
   const templateOverrides = useTemplateOverrides();
   const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6).slice(0, 6);
   const publicTemplateCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
@@ -268,10 +270,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               />
             </div>
             {/* Item 2 — count pill in the brand orange, not generic green. */}
-            <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036')}</span>
+            <span className="text-[10px] font-mono font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 border border-[#D9722B]/30 px-2 py-0.5 rounded-full">{t('nav.036', { count: publicTemplateCount })}</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
+          <div data-home-templates={visibleTemplates.length} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
             {visibleTemplates.map((template, coverIdx) => (
               <DraftingSheetReveal
                 key={template.id}
@@ -316,8 +318,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               className="w-full"
             >
               <Grid className="w-4 h-4 shrink-0" />
-              <span>{t('hero.015')}</span>
-              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>{t('hero.015', { count: publicTemplateCount })}</span>
+              <ArrowLeft className="w-4 h-4 shrink-0 ltr:rotate-180" />
             </SketchButton>
             {/* The hero.016 promo line ("دفع لمرة واحدة • 0% عمولة •
                 لينكك الخاص") that sat under this button was removed

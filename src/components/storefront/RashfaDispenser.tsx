@@ -36,6 +36,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowRight,
   Check,
@@ -82,15 +83,7 @@ export interface RashfaDispenserProps {
 }
 
 // Governorates copied verbatim from CodQuickOrder (not exported there).
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const CATEGORIES = ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'سناكس'];
 
@@ -323,8 +316,8 @@ const RASHFA_CSS = `
 .rashfa-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rashfa-form-stack{grid-template-columns:1fr}
 .rashfa-form label{display:block;font-size:12px;font-weight:800;color:#2B1810}
-.rashfa-form input,.rashfa-form select{width:100%;margin-top:5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(43,24,16,.2);background:#fff;font-weight:700;font-size:13px;color:#2B1810;font-family:inherit;outline:none;box-sizing:border-box}
-.rashfa-form input:focus,.rashfa-form select:focus{border-color:#2E7D32}
+.rashfa-form input,.rashfa-form select,.rashfa-form .sketch-select-trigger{width:100%;margin-top:5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(43,24,16,.2);background:#fff;font-weight:700;font-size:13px;color:#2B1810;font-family:inherit;outline:none;box-sizing:border-box}
+.rashfa-form input:focus,.rashfa-form select:focus,.rashfa-form .sketch-select-trigger:focus{border-color:#2E7D32}
 .rashfa-err{display:block;font-size:11px;font-weight:800;color:#B3261E;margin-top:4px}
 .rashfa-err-center{text-align:center}
 .rashfa-cta-big{width:100%;padding:15px;font-size:15px}
@@ -1477,18 +1470,15 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
           </label>
           <label>
             المحافظة
-            <select
+            <SketchSelect
               value={fields.governorate}
-              onChange={(e) =>
-                setFields((f) => ({ ...f, governorate: e.target.value }))
-              }
-            >
-              {GOVERNORATES.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setFields((f) => ({ ...f, governorate: v }))}
+              options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+              theme="light"
+              aria-label="المحافظة"
+              menuFontFamily="var(--store-font-family, inherit)"
+              accentColor={accent}
+            />
           </label>
           <label>
             العنوان بالتفصيل

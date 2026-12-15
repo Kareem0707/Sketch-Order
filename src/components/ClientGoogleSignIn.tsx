@@ -246,8 +246,8 @@ export const ClientGoogleSignIn: React.FC<{
   if (!getActiveGoogleClientId()) return null;
 
   return (
-    <div className="shrink-0 flex items-center" title={t('auth.002')}>
-      <div ref={buttonRef} className="flex items-center" />
+    <div className="flex min-w-0 max-w-full items-center overflow-hidden" title={t('auth.002')}>
+      <div ref={buttonRef} className="flex max-w-full items-center overflow-hidden" />
       {!ready && (
         <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 px-2">{t('auth.003')}</span>
       )}

@@ -96,12 +96,31 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
   const diffEgp = serverPricing?.diffEgp ?? proEgp - economyEgp;
 
   const authHeaders = useCallback((): Record<string, string> => {
-    return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+    if (accessToken) return { Authorization: `Bearer ${accessToken}` };
+    try {
+      const credential = sessionStorage.getItem('sketch_google_credential') ?? '';
+      if (credential) return { 'x-google-credential': credential };
+    } catch {
+      // No stored credential — submit will ask for sign-in.
+    }
+    return {};
   }, [accessToken]);
 
   // On open: real server pricing + pending/rejected state for THIS
   // store (owner-only endpoint). Failure keeps the published-price
   // display; submit still surfaces the exact server error.
+  useEffect(() => {
+    if (!open) return;
+    setSuccessCode(null);
+    setLatest(null);
+    setServerPricing(null);
+    setAlreadyPro(false);
+    setReceiptDataUrl(null);
+    setReceiptName('');
+    setTransactionRef('');
+    setErrorAr('');
+  }, [open, storeSlug]);
+
   useEffect(() => {
     if (!open || !storeSlug) return;
     let cancelled = false;
@@ -194,12 +213,12 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
   const submit = async () => {
     if (submitting || pending || alreadyPro) return;
-    if (!accessToken) {
+    if (Object.keys(authHeaders()).length === 0) {
       setErrorAr('سجّل دخول بحساب جوجل صاحب المتجر عشان تبعت طلب الترقية.');
       return;
     }
     if (!receiptDataUrl) {
-      setErrorAr('ارفع صورة إيصال التحويل الأول — الأدمن بيتحقق منها قبل التفعيل.');
+      setErrorAr('ارفع صورة إيصال التحويل الأول — بنتحقق منها قبل التفعيل.');
       return;
     }
     setSubmitting(true);
@@ -267,7 +286,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D9722B]/15 text-[#D9722B]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
               <Crown className="h-6 w-6" />
             </span>
             <div>
@@ -291,10 +310,10 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
         {successCode ? (
           <div className="space-y-4 py-2 text-center" data-upgrade-success>
             <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
-            <h3 className="font-heading text-base font-black">طلب الترقية اتبعت للأدمن ✓</h3>
+            <h3 className="font-heading text-base font-black">طلب الترقية اتبعت للإدارة ✓</h3>
             <p className={`text-sm font-bold leading-relaxed ${muted}`}>
               رقم طلبك{' '}
-              <span className="font-mono font-black text-[#D9722B]" dir="ltr">
+              <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
                 {successCode}
               </span>
               . أول ما إيصال التحويل يتراجع ويتعتمد، متجرك هيبقى على الباقة
@@ -303,21 +322,36 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-2xl bg-[#D9722B] py-3 text-sm font-black text-white transition-transform active:scale-95"
+              className="w-full rounded-2xl bg-[#C2410C] py-3 text-sm font-black text-white transition-transform active:scale-95"
             >
               تمام، فهمت
             </button>
           </div>
         ) : alreadyPro ? (
           <div className="space-y-4 py-2 text-center" data-upgrade-already-pro>
-            <Crown className="mx-auto h-12 w-12 text-[#D9722B]" />
+            <Crown className="mx-auto h-12 w-12 text-[#C2410C] dark:text-[#E88B4D]" />
             <p className="text-sm font-black leading-relaxed">
               متجرك على الباقة الاحترافية أصلاً — كل الأدوات مفعّلة، مفيش ترقية مطلوبة.
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-2xl bg-[#D9722B] py-3 text-sm font-black text-white transition-transform active:scale-95"
+              className="w-full rounded-2xl bg-[#C2410C] py-3 text-sm font-black text-white transition-transform active:scale-95"
+            >
+              إغلاق
+            </button>
+          </div>
+        ) : diffEgp <= 0 ? (
+          <div className="space-y-4 py-2 text-center" data-upgrade-no-diff>
+            <Crown className="mx-auto h-12 w-12 text-[#C2410C] dark:text-[#E88B4D]" />
+            <p className="text-sm font-black leading-relaxed">
+              أسعار الباقات الحالية مفيهاش فرق ترقية — كلّمنا واتساب وهنفعّل لك
+              الباقة الاحترافية.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-2xl bg-[#C2410C] py-3 text-sm font-black text-white transition-transform active:scale-95"
             >
               إغلاق
             </button>
@@ -328,16 +362,16 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
             <h3 className="font-heading text-base font-black">طلب ترقيتك بانتظار المراجعة</h3>
             <p className={`text-sm font-bold leading-relaxed ${muted}`}>
               طلب{' '}
-              <span className="font-mono font-black text-[#D9722B]" dir="ltr">
+              <span className="font-mono font-black text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
                 {latest?.requestCode}
               </span>{' '}
-              ({formatNum(latest?.amountEgp ?? diffEgp)} ج.م) وصل للأدمن وبيتراجع.
+              ({formatNum(latest?.amountEgp ?? diffEgp)} ج.م) وصل للإدارة وبيتراجع.
               أول ما يتعتمد، باقتك هتبقى الاحترافية Pro تلقائياً — مش محتاج تبعت تاني.
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-2xl bg-[#D9722B] py-3 text-sm font-black text-white transition-transform active:scale-95"
+              className="w-full rounded-2xl bg-[#C2410C] py-3 text-sm font-black text-white transition-transform active:scale-95"
             >
               تمام
             </button>
@@ -363,7 +397,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
               </div>
               <div className="mt-1.5 flex items-center justify-between text-sm font-bold">
                 <span className={muted}>باقتك الاقتصادية الحالية (مدفوعة)</span>
-                <span className="font-mono font-black text-emerald-600">
+                <span className="font-mono font-black text-emerald-700 dark:text-emerald-400">
                   − {formatNum(economyEgp)} ج.م
                 </span>
               </div>
@@ -371,7 +405,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                 className={`mt-3 flex items-center justify-between border-t pt-3 ${dark ? 'border-[#333333]' : 'border-[#E6E3DC]'}`}
               >
                 <span className="text-sm font-black">فرق الترقية اللي هتدفعه</span>
-                <span className="font-mono text-2xl font-black text-[#D9722B]" data-upgrade-diff>
+                <span className="font-mono text-2xl font-black text-[#C2410C] dark:text-[#E88B4D]" data-upgrade-diff>
                   {formatNum(diffEgp)} ج.م
                 </span>
               </div>
@@ -384,7 +418,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
             {/* Payment method + number */}
             <div className="space-y-2">
-              <p className="text-xs font-black">١ — حوّل {formatNum(diffEgp)} ج.م على:</p>
+              <p className="text-xs font-black">1 — حوّل {formatNum(diffEgp)} ج.م على:</p>
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="طريقة الدفع">
                 {(
                   [
@@ -423,7 +457,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                 <span className="font-mono text-base font-black tracking-wider" dir="ltr">
                   {payNumber}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#D9722B]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#C2410C] dark:text-[#E88B4D]">
                   {copied === payNumber ? (
                     <>
                       <Check className="h-4 w-4" /> اتنسخ
@@ -439,7 +473,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
             {/* Receipt upload */}
             <div className="space-y-2">
-              <p className="text-xs font-black">٢ — ارفع صورة إيصال التحويل:</p>
+              <p className="text-xs font-black">2 — ارفع صورة إيصال التحويل:</p>
               <input
                 ref={fileRef}
                 type="file"
@@ -461,14 +495,14 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                       className="h-14 w-14 shrink-0 rounded-xl border object-cover"
                     />
                   ) : (
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-white text-[#D9722B]">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-white text-[#C2410C] dark:text-[#E88B4D]">
                       <ReceiptText className="h-6 w-6" />
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-black">{receiptName || 'إيصال التحويل'}</p>
                     <p className={`text-[11px] font-bold ${muted}`}>
-                      جاهز — هيوصل للأدمن بشكل خاص للتحقق من التحويل.
+                      جاهز — هيوصل للإدارة بشكل خاص للتحقق من التحويل.
                     </p>
                   </div>
                   <button
@@ -492,15 +526,15 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                   className={`flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-4 py-5 text-center disabled:opacity-60 ${inner}`}
                 >
                   {receiptBusy ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-[#D9722B]" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
                   ) : (
-                    <Upload className="h-6 w-6 text-[#D9722B]" />
+                    <Upload className="h-6 w-6 text-[#C2410C] dark:text-[#E88B4D]" />
                   )}
                   <span className="text-xs font-black">
                     {receiptBusy ? 'جاري تجهيز الصورة…' : 'اضغط لرفع سكرين شوت التحويل'}
                   </span>
                   <span className={`text-[11px] font-bold ${muted}`}>
-                    الإيصال مطلوب — من غيره الأدمن مش هيقدر يتحقق من الدفع.
+                    الإيصال مطلوب — من غيره مش هنقدر نتحقق من الدفع.
                   </span>
                 </button>
               )}
@@ -529,7 +563,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
               disabled={submitting || receiptBusy}
               onClick={() => void submit()}
               data-upgrade-submit
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D9722B] py-3.5 text-sm font-black text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C2410C] py-3.5 text-sm font-black text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -537,12 +571,12 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                 </>
               ) : (
                 <>
-                  <Crown className="h-4 w-4" /> إرسال طلب الترقية للأدمن
+                  <Crown className="h-4 w-4" /> إرسال طلب الترقية
                 </>
               )}
             </button>
             <p className={`text-center text-[11px] font-bold leading-relaxed ${muted}`}>
-              التفعيل بيتم بعد مراجعة الإيصال واعتماد الأدمن — باقتك وبيانات متجرك
+              التفعيل بيتم بعد مراجعة الإيصال واعتماد الإدارة — باقتك وبيانات متجرك
               زي ما هي، الترقية بتفتح الأدوات بس.
             </p>
           </div>

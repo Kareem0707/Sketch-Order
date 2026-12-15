@@ -23,8 +23,11 @@
 // CodQuickOrder is not reused because its copy is Arabic-only.
 //
 // Photos (HEAD 200 + viewed 2026-12-15, no women, no brands): hero
-// Pexels 37417636 (pepperoni slice lifted/floating over the pie with
-// a cheese-drip strand, pitch-black studio, black-gloved hand only),
+// Pexels 37417636 (pepperoni slice lifted over the pie with a
+// cheese-drip strand, pitch-black studio, black-gloved hand — kept
+// 2026-12-15 after a hands-free search found no Unsplash/Pexels match:
+// viewed+HEAD-checked 31587838/35390418/365459/3762069 all show hands,
+// 37417637 is top-down with no drip; see Area B report),
 // heritage Pexels 1082343
 // (brick oven fire) + 3915857 (slice pull), footer map card Unsplash
 // photo-1555396273-367ea4eb4db5 (restaurant interior, static image +
@@ -77,14 +80,67 @@ export interface InfernoPizzaProps {
   onLangChange?: (lang: StoreLanguage) => void;
 }
 
-// Module 4: primary/secondary follow the Studio accent bound on the
-// storefront root (--store-accent from config.accentColor). Defaults
-// keep the designed crimson/basil when no root binding exists (demo
-// route); a merchant accent recolours both, unless a secondary accent
-// is bound (--store-accent-secondary), which then wins for basil slots.
-const CRIMSON = 'var(--store-accent, #E63926)';
-const BASIL = 'var(--store-accent-secondary, var(--store-accent, #22A047))';
+// Area B audit fix (2026-12-15): basil green is PRESERVED by default.
+// The old BASIL fell back to var(--store-accent), but every Studio/live
+// root binds --store-accent (to the default crimson when untouched), so
+// basil slots rendered crimson and #22A047 never showed. Now the pair is
+// derived from the accent prop: untouched/default accent (#E63926, or
+// absent/invalid) -> crimson primary + basil secondary #22A047 exactly;
+// a merchant-changed accent recolours BOTH sensibly — primary is the
+// picked accent, secondary is its hue rotated +132deg (the crimson->basil
+// relationship) with saturation/lightness clamped for the dark ground.
+// An explicitly bound --store-accent-secondary still wins for basil.
+const INFERNO_DEFAULT_ACCENT = '#E63926';
+const INFERNO_DEFAULT_SECONDARY = '#22A047';
 const MUTED = '#9CA3AF';
+
+const normalizeHex = (raw: string | null | undefined): string | null => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((raw ?? '').trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+  return `#${h.toUpperCase()}`;
+};
+
+const hexToHsl = (hex: string): [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const hue = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, sat, l];
+};
+
+const hslToHex = (h: number, s: number, l: number): string => {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+    : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const part = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0').toUpperCase();
+  return `#${part(r)}${part(g)}${part(b)}`;
+};
+
+/** Primary/secondary pair for an accent prop (see note above). */
+export function infernoPalette(accent: string | null | undefined): { primary: string; secondary: string; merchantChanged: boolean } {
+  const picked = normalizeHex(accent);
+  if (!picked || picked === INFERNO_DEFAULT_ACCENT) {
+    return { primary: INFERNO_DEFAULT_ACCENT, secondary: INFERNO_DEFAULT_SECONDARY, merchantChanged: false };
+  }
+  const [h, s, l] = hexToHsl(picked);
+  const secondary = hslToHex(
+    (h + 132) % 360,
+    Math.min(0.75, Math.max(0.45, s)),
+    Math.min(0.48, Math.max(0.34, l)),
+  );
+  return { primary: picked, secondary, merchantChanged: true };
+}
+
+const withAlphaHex = (hex: string, alpha: number): string => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+};
 
 // Verified 2026-12-15 (HEAD 200 image/jpeg at w=1200 + w=2048,
 // viewed): floating/lifted pepperoni slice with cheese drip over a
@@ -336,6 +392,12 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     onLangChange,
   } = props;
   const desktop = layout === 'desktop';
+  const palette = infernoPalette(props.accent);
+  // Primary is the derived value directly (not var(--store-accent)) so
+  // the pair can never split if a root binds a stale accent var.
+  const CRIMSON = palette.primary;
+  const BASIL = `var(--store-accent-secondary, ${palette.secondary})`;
+  const BASIL_SOFT = `var(--store-accent-secondary-soft, ${withAlphaHex(palette.secondary, 0.16)})`;
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? 'en');
   const ctxLangRef = useRef(ctx.lang);
@@ -522,6 +584,9 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       dir={dir}
       lang={lang}
       data-inferno-root
+      data-inferno-accent={palette.primary}
+      data-inferno-secondary={palette.secondary}
+      data-inferno-accent-changed={palette.merchantChanged || undefined}
       data-store-language={lang}
       className="relative w-full overflow-x-clip bg-[#080808] text-white"
       style={{
@@ -695,7 +760,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         <div
           aria-hidden="true"
           className="inferno-glow pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px]"
-          style={{ backgroundColor: 'rgba(230,57,38,0.16)' }}
+          style={{ backgroundColor: withAlphaHex(palette.primary, 0.16) }}
         />
         <img
           src={HERO_IMG}
@@ -770,12 +835,12 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -start-24 top-16 h-72 w-72 rounded-full blur-[110px]"
-          style={{ backgroundColor: 'rgba(34,160,71,0.13)' }}
+          style={{ backgroundColor: withAlphaHex(palette.secondary, 0.13) }}
         />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -end-24 bottom-10 h-72 w-72 rounded-full blur-[110px]"
-          style={{ backgroundColor: 'rgba(230,57,38,0.13)' }}
+          style={{ backgroundColor: withAlphaHex(palette.primary, 0.13) }}
         />
         <div
           className={`relative mx-auto grid w-full max-w-[1180px] items-center gap-12 ${
@@ -1231,7 +1296,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 <div className="py-10 text-center">
                   <span
                     className="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
-                    style={{ backgroundColor: 'var(--store-accent-secondary-soft, var(--store-accent-soft, rgba(34,160,71,0.16)))' }}
+                    style={{ backgroundColor: BASIL_SOFT }}
                   >
                     <Check className="h-7 w-7" style={{ color: BASIL }} />
                   </span>

@@ -48,6 +48,7 @@
 // under prefers-reduced-motion.
 
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import {
   ArrowLeft,
   ArrowUpLeft,
@@ -119,6 +120,7 @@ import {
   type MotionEffectId,
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
+import { SketchBadge } from './footer/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
 import type { CartItem } from '../types';
 
@@ -287,8 +289,15 @@ const HERO_CTA_BY_ID: Record<string, string> = {
 };
 export function heroCtaLabelForTemplate(template: StudioTemplateMeta, lang: StoreLanguage = 'ar'): string {
   const eo = template.eo?.heroCollectionLabel;
-  if (eo && !/شتوي|الكولكشن/.test(eo)) return eo;
   const label = HERO_CTA_BY_ID[template.id];
+  if (eo && !/شتوي|الكولكشن/.test(eo)) {
+    // EN store: translate the eo label via the dictionary; an eo label
+    // with no EN entry falls through to the per-template/generic English
+    // CTA below instead of leaking Arabic chrome into an English store.
+    if (lang !== 'en') return eo;
+    const translated = storeT('en')(eo);
+    if (translated !== eo) return translated;
+  }
   // EN storefront: dictionary label when known, else a generic English
   // CTA (never Arabic UI chrome in an English store; the category badge
   // is Arabic template content).
@@ -575,11 +584,13 @@ const ProductMiniCard: React.FC<{
       <div className="line-clamp-1 text-[7px] font-bold @[22rem]:line-clamp-2 @[22rem]:text-[13px] @[22rem]:leading-snug @[40rem]:text-[13px] @[64rem]:text-[15px] @[64rem]:font-black" style={{ color: theme.textColor }}>
         {product.name}
       </div>
-      <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
-        <span style={{ color: '#F59E0B' }}>★</span>
-        {(product.rating ?? 4.9).toFixed(1)}
-        <span style={{ color: theme.muted }}>({product.reviewsCount ?? 120})</span>
-      </span>
+      {product.rating != null && (
+        <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
+          <span style={{ color: '#F59E0B' }}>★</span>
+          {product.rating.toFixed(1)}
+          {product.reviewsCount != null && <span style={{ color: theme.muted }}>{`(${product.reviewsCount})`}</span>}
+        </span>
+      )}
       <div className="flex items-center justify-between gap-1">
         <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
           <StorePrice product={product} />
@@ -707,6 +718,7 @@ interface MiniProps {
  * Interactive (Module 4): a real button with the LIVE demo count that
  * opens the cart sheet; the badge hides on an empty demo cart. */
 const MiniBag: React.FC<{ theme: TemplateCardTheme; compact: boolean; interactive?: boolean }> = ({ theme, compact, interactive }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   const live = interactive && demo;
   const cls = `relative flex shrink-0 items-center justify-center rounded-full ${compact ? 'h-5 w-5 @[22rem]:h-8 @[22rem]:w-8 @[40rem]:h-5 @[40rem]:w-5' : 'h-6 w-6 @[22rem]:h-8 @[22rem]:w-8 @[40rem]:h-6 @[40rem]:w-6'}`;
@@ -724,7 +736,7 @@ const MiniBag: React.FC<{ theme: TemplateCardTheme; compact: boolean; interactiv
     return (
       <button
         type="button"
-        aria-label="السلة"
+        aria-label={st('السلة')}
         data-header-cart="mobile"
         onClick={() => demo.setCartOpen(true)}
         className={cls}
@@ -790,6 +802,7 @@ const BouncePulse: React.FC<{ trigger: number; className?: string; children: Rea
 
 /** In-flow in-store search row (rendered under the header while open). */
 const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   if (!demo) return null;
   return (
@@ -807,14 +820,14 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
         onKeyDown={(e) => {
           if (e.key === 'Escape') demo.setSearchOpen(false);
         }}
-        placeholder="ابحث في المتجر..."
-        aria-label="ابحث في المتجر"
+        placeholder={st('ابحث في المتجر...')}
+        aria-label={st('ابحث في المتجر')}
         className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:opacity-40"
         style={{ color: theme.textColor }}
         data-demo-search-input
       />
       <span className="shrink-0 text-[11px] font-black whitespace-nowrap opacity-50" data-demo-search-count>
-        {demo.visibleProducts.length} منتج
+        {demo.visibleProducts.length} {st('منتج')}
       </span>
       <button
         type="button"
@@ -824,7 +837,7 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           if (demo.searchQuery) demo.setSearchQuery('');
           else demo.setSearchOpen(false);
         }}
-        aria-label={demo.searchQuery ? 'مسح البحث' : 'إغلاق البحث'}
+        aria-label={demo.searchQuery ? st('مسح البحث') : st('إغلاق البحث')}
         data-demo-search-clear
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/5"
       >
@@ -867,11 +880,11 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
       data-demo-menu-drawer
       role="dialog"
       aria-modal="true"
-      aria-label="قائمة المتجر"
+      aria-label={st('قائمة المتجر')}
     >
       <button
         type="button"
-        aria-label="إغلاق القائمة"
+        aria-label={st('إغلاق القائمة')}
         onClick={close}
         className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
       />
@@ -884,7 +897,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           <button
             type="button"
             onClick={close}
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5"
           >
             <X className="h-5 w-5" />
@@ -913,9 +926,9 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           onClick={() => { close(); demo.setOffersOnly(true); scrollDemoTo('products'); }}
         >
           <Zap className="h-4 w-4 shrink-0" style={{ color: theme.priceColor }} />
-          العروض
+          {st('العروض')}
         </button>
-        <p className="mt-2 px-3 text-[11px] font-black opacity-50">التصنيفات</p>
+        <p className="mt-2 px-3 text-[11px] font-black opacity-50">{st('التصنيفات')}</p>
         {demo.filterableCategories.map((c) => (
           <button
             key={c}
@@ -936,7 +949,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           onClick={() => { close(); scrollDemoTo('about'); }}
         >
           <User className="h-4 w-4 shrink-0" style={{ color: theme.priceColor }} />
-          عن المتجر
+          {st('عن المتجر')}
         </button>
         <a
           href="https://wa.me/201090678070"
@@ -947,7 +960,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           data-demo-menu-whatsapp
         >
           <MessageCircle className="h-4 w-4 shrink-0" />
-          تواصل واتساب
+          {st('تواصل واتساب')}
         </a>
       </div>
     </div>
@@ -960,6 +973,7 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
  *  MiniFooter; the others get this strip above the footer, mirroring
  *  the Studio/live signature footer's in-footer strip). */
 const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> = ({ theme, compact }) => {
+  const { st } = useStoreLanguage();
   const [subscribed, setSubscribed] = useState(false);
   if (subscribed) {
     return (
@@ -969,7 +983,7 @@ const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> 
         data-newsletter-confirmation
         role="status"
       >
-        ✓ تم الاشتراك بنجاح — كود الخصم: <span dir="ltr" className="ms-1">WELCOME10</span>
+        {st('✓ تم الاشتراك بنجاح — كود الخصم:')} <span dir="ltr" className="ms-1">WELCOME10</span>
       </div>
     );
   }
@@ -986,8 +1000,8 @@ const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> 
       <input
         type="email"
         required
-        placeholder="البريد الإلكتروني للنشرة — خصم 10%"
-        aria-label="البريد الإلكتروني للنشرة"
+        placeholder={st('البريد الإلكتروني للنشرة — خصم 10%')}
+        aria-label={st('البريد الإلكتروني للنشرة')}
         className="h-10 min-w-0 flex-1 rounded-full border bg-transparent px-3.5 text-[12px] font-bold outline-none placeholder:opacity-50 @[64rem]:h-12 @[64rem]:text-sm"
         style={{ borderColor: withAlpha(theme.textColor, 0.25), color: theme.textColor }}
       />
@@ -996,7 +1010,7 @@ const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> 
         className="h-10 shrink-0 rounded-full px-4 text-[12px] font-black whitespace-nowrap @[64rem]:h-12 @[64rem]:px-6 @[64rem]:text-sm"
         style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
       >
-        اشترك
+        {st('اشترك')}
       </button>
     </form>
   );
@@ -1106,7 +1120,7 @@ const InteractiveProductCard: React.FC<{
           }}
           className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex disabled:cursor-not-allowed"
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
-          aria-label={soldOut ? `نفذت الكمية — ${product.name}` : `أضف ${product.name} للسلة`}
+          aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف')} ${product.name} ${st('للسلة')}`}
         >
           {soldOut ? st('نفذت الكمية') : added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
         </button>
@@ -1125,11 +1139,13 @@ const InteractiveProductCard: React.FC<{
             className="mt-1"
           />
         )}
-        <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
-          <span style={{ color: '#F59E0B' }}>★</span>
-          {(product.rating ?? 4.9).toFixed(1)}
-          <span style={{ color: theme.muted }}>({product.reviewsCount ?? 120})</span>
-        </span>
+        {product.rating != null && (
+          <span className="mt-0.5 hidden items-center gap-1 text-[12px] font-bold @[64rem]:flex" style={{ color: theme.textColor }}>
+            <span style={{ color: '#F59E0B' }}>★</span>
+            {product.rating.toFixed(1)}
+            {product.reviewsCount != null && <span style={{ color: theme.muted }}>{`(${product.reviewsCount})`}</span>}
+          </span>
+        )}
         <div className="flex items-center justify-between gap-1">
           <div className="min-w-0 truncate font-mono text-[7px] font-extrabold tabular-nums @[22rem]:text-[13.5px] @[40rem]:text-[13.5px] @[64rem]:text-[16px]" style={{ color: theme.priceColor }}>
             <StorePrice product={product} />
@@ -1425,6 +1441,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
  *  the static 4–8 peek), per the template's own products axis, with
  *  auto-animate on the container so filtering transitions smoothly. */
 const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill }) => {
+  const { st } = useStoreLanguage();
   const demo = useDemoStore();
   const [animParent] = useAutoAnimate();
   const { axes } = theme;
@@ -1436,9 +1453,9 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
     return (
       <div className="flex flex-col items-center gap-2 py-10 text-center">
         <span className="text-sm font-black" style={{ color: theme.textColor }}>
-          لا توجد منتجات مطابقة
+          {st('لا توجد منتجات مطابقة')}
         </span>
-        <span className="text-xs font-bold opacity-60">جرّب تصنيفاً آخر أو امسح البحث.</span>
+        <span className="text-xs font-bold opacity-60">{st('جرّب تصنيفاً آخر أو امسح البحث.')}</span>
         <button
           type="button"
           onClick={() => {
@@ -1449,7 +1466,7 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
           className="mt-1 h-10 rounded-full px-4 text-xs font-black"
           style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
         >
-          عرض كل المنتجات
+          {st('عرض كل المنتجات')}
         </button>
       </div>
     );
@@ -1788,42 +1805,62 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
     return headerEl;
   }
   const cartInHeader = axes.cart === 'header-only' || axes.cart === 'top-bar' || axes.cart === 'drawer';
+  // Area B (2026-12-15): compact (cover phone + modal phone) headers
+  // follow the same mobile contract as StorefrontHeader — brand
+  // truncates inside a min-w-0 flex-1 slot, ONE language pill at the
+  // end, NO inline nav links (split-nav previously rendered a category
+  // link inline even at cover width; nav lives in the drawer/bottom
+  // bar). The pill is cover-scaled below 22rem container and the real
+  // 28px pill at phone width; it is a live button only when the surface
+  // owns language state, otherwise a decorative span (static covers
+  // must not carry dead/nested interactives).
+  const { lang: compactLang } = useStoreLanguage();
+  const pillLang: StoreLanguage = theme.template.id === 'inferno' && !onStoreLangChange ? 'en' : compactLang;
+  const langPill = (dark: boolean) => {
+    const cls = `flex h-[18px] min-w-[22px] shrink-0 items-center justify-center rounded-full border px-1.5 text-[8px] leading-none font-black whitespace-nowrap @[22rem]:h-[28px] @[22rem]:min-w-[28px] @[22rem]:px-2 @[22rem]:text-[11px] ${
+      dark ? 'border-white/25 bg-white/10 text-white' : 'border-black/15 bg-black/5'
+    }`;
+    const label = pillLang === 'ar' ? 'EN' : 'ع';
+    return onStoreLangChange ? (
+      <button
+        type="button"
+        data-store-language-pill={pillLang}
+        aria-label={pillLang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+        onClick={() => onStoreLangChange(pillLang === 'ar' ? 'en' : 'ar')}
+        className={cls}
+        style={dark ? undefined : { color: theme.textColor }}
+      >
+        {label}
+      </button>
+    ) : (
+      <span aria-hidden="true" data-store-language-pill={pillLang} className={cls} style={dark ? undefined : { color: theme.textColor }}>
+        {label}
+      </span>
+    );
+  };
   const name = (
     <span
-      className={`truncate font-heading font-black tracking-wide ${compact ? 'text-[10px] @[22rem]:max-w-[160px] @[22rem]:text-[15px]' : 'text-[12px] @[22rem]:max-w-[160px] @[22rem]:text-[15px] @[40rem]:text-sm'}`}
+      data-header-brand="mobile"
+      className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide @[22rem]:max-w-[140px] @[22rem]:text-[15px]"
       style={{ color: theme.textColor }}
     >
       {theme.storeName}
     </span>
   );
-  // Balance spacer (centres the name when the cart is not in the header).
-  // In compact mode the phone is ~74px wide — the spacer would crush the
-  // store name to ~0px (CineHome rendered as "…Home"); the name takes the
-  // full row instead and the bag (when present) is the only other item.
-  const bagOrSpacer = cartInHeader ? (
-    <MiniBag theme={theme} compact={compact} />
-  ) : compact ? null : (
-    <span className="w-6 shrink-0" />
-  );
-  const navLinks = (count: number) => (
-    <span className="flex min-w-0 items-center gap-2.5">
-      {[0, 1, 2].slice(0, count).map((i) => (
-        <span
-          key={i}
-          className="truncate text-[8px] font-bold"
-          style={{ color: i === 0 ? theme.accentText : theme.muted }}
-        >
-          {theme.categories[i % theme.categories.length]}
-        </span>
-      ))}
+  const endCluster = (dark = false) => (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {langPill(dark)}
+      {cartInHeader ? <MiniBag theme={theme} compact={compact} interactive={interactive} /> : null}
     </span>
   );
+  // (bagOrSpacer/navLinks removed Area B: end cluster = pill + bag,
+  // no inline nav at any compact width.)
   // Phase 3 density: the header bar is h-12 max at full phone width
   // (≥22rem container), px-3.5, justify-between, gap-2, shrink-0. The
   // @[40rem] restores keep the desktop modal's original bar.
   const bar = (children: React.ReactNode) => (
     <div
-      className="flex shrink-0 items-center justify-between gap-2 px-[clamp(10px,4cqw,16px)] py-2 @[22rem]:h-12 @[22rem]:px-3.5 @[22rem]:py-0 @[40rem]:h-auto @[40rem]:py-2"
+      className="flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden px-[clamp(10px,4cqw,16px)] py-2 @[22rem]:h-12 @[22rem]:px-3.5 @[22rem]:py-0 @[40rem]:h-auto @[40rem]:py-2"
       style={{ backgroundColor: theme.cardBg }}
     >
       {children}
@@ -1842,20 +1879,19 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
     case 'minimal-corner-docks':
       return bar(
         <>
-          {compact ? null : <span className="w-6 shrink-0" />}
           {name}
-          {bagOrSpacer}
+          {endCluster()}
         </>,
       );
     case 'hamburger':
     case 'split-dynamic-island':
       return bar(
         <>
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
             <Menu className="h-3.5 w-3.5 shrink-0 @[22rem]:h-5 @[22rem]:w-5" strokeWidth={1.75} style={{ color: theme.textColor }} />
             {name}
           </span>
-          {bagOrSpacer}
+          {endCluster()}
         </>,
       );
     case 'minimal':
@@ -1867,9 +1903,9 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
           className="flex shrink-0 flex-col px-[clamp(10px,4cqw,16px)] pt-2"
           style={{ backgroundColor: theme.cardBg }}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex w-full items-center justify-between gap-2 overflow-hidden">
             {name}
-            {bagOrSpacer}
+            {endCluster()}
           </div>
           <span className="mt-1.5 h-0.5 w-8 rounded-full" style={{ backgroundColor: theme.accent }} />
         </div>
@@ -1878,13 +1914,13 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
     case 'obsidian-floating-bar':
       return (
         <div
-          className="flex shrink-0 items-center justify-between gap-2 px-[clamp(10px,4cqw,16px)] py-2 @[22rem]:h-12 @[22rem]:px-3.5 @[22rem]:py-0 @[40rem]:h-auto @[40rem]:py-2"
+          className="flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden px-[clamp(10px,4cqw,16px)] py-2 @[22rem]:h-12 @[22rem]:px-3.5 @[22rem]:py-0 @[40rem]:h-auto @[40rem]:py-2"
           style={{ backgroundColor: '#111111' }}
         >
-          <span className="truncate font-heading text-[12px] font-black tracking-wide text-white @[22rem]:max-w-[160px] @[22rem]:text-[15px] @[40rem]:text-[12px]">
+          <span data-header-brand="mobile" className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:max-w-[140px] @[22rem]:text-[15px]">
             {theme.storeName}
           </span>
-          {bagOrSpacer}
+          {endCluster(true)}
         </div>
       );
     case 'announcement':
@@ -1892,24 +1928,24 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
       return (
         <div className="flex shrink-0 flex-col" style={{ backgroundColor: theme.cardBg }}>
           <div
-            className="flex items-center justify-center py-0.5 text-[7px] font-black"
+            className="flex items-center justify-center truncate px-2 py-0.5 text-[7px] font-black"
             style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
           >
             {theme.template.tag}
           </div>
-          <div className="flex items-center justify-between gap-2 px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:px-3.5 @[22rem]:py-1 @[40rem]:py-1.5">
+          <div className="flex w-full items-center justify-between gap-2 overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[22rem]:px-3.5 @[22rem]:py-1 @[40rem]:py-1.5">
             {name}
-            {navLinks(compact ? 0 : 2)}
-            {bagOrSpacer}
+            {endCluster()}
           </div>
         </div>
       );
     case 'split-nav':
+      // No inline nav on mobile (Area B) — split-nav identity is a
+      // desktop structure; compact keeps brand + pill/bag end cluster.
       return bar(
         <>
-          {navLinks(compact ? 1 : 2)}
           {name}
-          {bagOrSpacer}
+          {endCluster()}
         </>,
       );
     case 'standard':
@@ -1918,8 +1954,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
       return bar(
         <>
           {name}
-          {navLinks(compact ? 0 : 2)}
-          {bagOrSpacer}
+          {endCluster()}
         </>,
       );
   }
@@ -1938,7 +1973,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
  * survives the scaled canvas's pan window. */
 const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onStoreLangChange }) => {
   const { axes } = theme;
-  const { lang: storeLang } = useStoreLanguage();
+  const { lang: storeLang, st } = useStoreLanguage();
   const demo = useDemoStore();
   // HD media (2026-12-12): `interactive` is the ONLY full-scale context
   // (preview modal / demo route) — image-led variants there render
@@ -1983,7 +2018,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
           {interactive && demo && (
             <button
               type="button"
-              aria-label="القائمة"
+              aria-label={st('القائمة')}
               aria-haspopup="dialog"
               data-header-menu="mobile"
               onClick={() => demo.setMenuOpen(true)}
@@ -2087,14 +2122,26 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
   const coverHead =
     !full && (axes.header === 'transparent' || axes.header === 'transparent-overlay-hero') && axes.hero !== 'none' ? (
       <div
-        className="flex shrink-0 items-center justify-between gap-2 px-2.5 py-1.5 @[64rem]:hidden"
+        data-header-mobile=""
+        className="flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden px-2.5 py-1.5 @[64rem]:hidden"
         style={{ backgroundColor: theme.bgPage }}
       >
         <span
-          className="truncate font-heading text-[11px] font-black tracking-wide"
+          data-header-brand="mobile"
+          className="min-w-0 flex-1 truncate font-heading text-[11px] font-black tracking-wide"
           style={{ color: theme.coverTextOnPage }}
         >
           {theme.storeName}
+        </span>
+        {/* Single language pill (Area B) — decorative span on static
+            covers, same contract as compact MiniHeader. */}
+        <span
+          aria-hidden="true"
+          data-store-language-pill={theme.template.id === 'inferno' ? 'en' : storeLang}
+          className="flex h-[18px] min-w-[22px] shrink-0 items-center justify-center rounded-full border border-black/15 bg-black/5 px-1.5 text-[8px] leading-none font-black whitespace-nowrap"
+          style={{ color: theme.coverTextOnPage }}
+        >
+          {(theme.template.id === 'inferno' ? 'en' : storeLang) === 'ar' ? 'EN' : 'ع'}
         </span>
         <MiniBag theme={theme} compact={compact} />
       </div>
@@ -4347,7 +4394,17 @@ export const TemplateMobileStage: React.FC<{
   const clearWillChange = (el: HTMLDivElement | null) => {
     if (!el) return;
     el.style.willChange = 'auto';
+    // Clear every descendant motion/CSS may have promoted (3D pose
+    // wrapper, sheen, frame) — a surviving GPU layer keeps the native
+    // 1:1 mini screen on a soft cached raster (cover blur).
+    el.querySelectorAll<HTMLElement>('*').forEach((node) => {
+      if (node.style.willChange) node.style.willChange = 'auto';
+    });
     el.querySelector<HTMLElement>('.mk-phone3d')?.style.setProperty('will-change', 'auto');
+  };
+  const clearStageWillChange = () => {
+    clearWillChange(homePhoneRef.current);
+    clearWillChange(sheetPhoneRef.current);
   };
   // Module 3 palette-tinted radial stage: flagship templates carry a
   // hand-derived mobileStageTintHex (accent washed into bgPage, see
@@ -4385,6 +4442,8 @@ export const TemplateMobileStage: React.FC<{
           ? { animate: 'show' }
           : { whileInView: 'show', viewport: { once: true, amount: 0.15 } })}
         whileHover={reduceMotion ? undefined : 'hover'}
+        onHoverEnd={clearStageWillChange}
+        onAnimationComplete={clearStageWillChange}
       >
         <CoverMiniContext.Provider value={true}>
         <motion.div
@@ -4548,12 +4607,26 @@ export const TemplateLiveStorefront: React.FC<{
   const body = infernoBody ?? (
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} onStoreLangChange={onStoreLangChange} />
   );
+  // Audit C: the demo/preview root binds the template's OWN font +
+  // accent tokens (it previously inherited the platform font and set
+  // no --acc, so demo != Studio preview != bought store for every
+  // template whose meta font is not Cairo). Gallery card covers use
+  // MiniStorefront directly and are untouched.
+  const demoFontFamily = theme.template.fontFamily;
+  useEffect(() => {
+    ensureGoogleFontLoaded(demoFontFamily);
+  }, [demoFontFamily]);
+  const rootThemeStyle = {
+    backgroundColor: theme.bgPage,
+    '--acc': theme.accentStrong,
+    '--on-acc': theme.onAccent,
+    '--acc-text': theme.accentText,
+    '--acc-raw': theme.accent,
+    ...storeThemeVars({ fontFamily: demoFontFamily, accentColor: theme.accent }),
+  } as React.CSSProperties;
   if (!interactive) {
     return (
-      <div
-        className="flex min-h-full flex-col"
-        style={{ backgroundColor: theme.bgPage }}
-      >
+      <div className="flex min-h-full flex-col" style={rootThemeStyle}>
         {body}
       </div>
     );
@@ -4563,7 +4636,7 @@ export const TemplateLiveStorefront: React.FC<{
       effects={effectiveMotion ?? BALANCED_MOTION_EFFECTS}
       accent={theme.accent}
       className="relative flex min-h-full flex-col"
-      style={{ backgroundColor: theme.bgPage }}
+      style={rootThemeStyle}
     >
       {body}
     </MotionEffectsRoot>
@@ -4741,7 +4814,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
     <article
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
-      // content-visibility: the gallery mounts 143 cards, each desktop
+      // content-visibility: the gallery mounts 144 cards, each desktop
       // stage a scaled 1280px canvas — skipping offscreen card rendering
       // is what keeps gallery scroll at the pre-scaler frame rate
       // (measured: median frame 100ms → 16.7ms with this + no
@@ -4758,6 +4831,12 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
         ) : (
           <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} />
         )}
+        {/* SketchBadge on covers (Area B): exactly one static,
+            pointer-events-none miniature per card stage — no nested
+            interactive (card is an <article>; badge is a span). */}
+        <span className="absolute bottom-2 start-2 z-20">
+          <SketchBadge variant="static" themeMode={theme.dark ? 'dark' : 'light'} storeSlug={template.id} />
+        </span>
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}
         <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
@@ -4778,7 +4857,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
               className="sketch-btn-sm fx-btn flex !min-h-[34px] items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
             >
               <span>{t('gallery.useTemplate')}</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5 ltr:rotate-180" />
             </button>
           </div>
         </div>
@@ -4851,7 +4930,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
             className="sketch-btn-sm fx-btn flex !min-h-[40px] items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
           >
             <span>{t('gallery.useTemplate')}</span>
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
           </button>
         </div>
     </article>

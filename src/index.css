@@ -270,7 +270,7 @@
 }
 
 .dark .btn-sketch-primary:hover {
-  background-color: #C25E1D;
+  background-color: #9A3412;
   color: #FFFFFF;
   box-shadow: -6px 6px 0px #FAF8F5;
 }
@@ -532,7 +532,7 @@ html.dark .btn-sketch:active {
 }
 
 html.dark .btn-sketch-primary {
-  background-color: #D9722B !important;
+  background-color: #C2410C !important;
   border-color: #EA580C !important;
   color: #FFFFFF !important;
   font-weight: 900 !important;
@@ -540,7 +540,7 @@ html.dark .btn-sketch-primary {
 }
 
 html.dark .btn-sketch-primary:hover {
-  background-color: #EA580C !important;
+  background-color: #9A3412 !important;
   border-color: #F59E0B !important;
   color: #FFFFFF !important;
   box-shadow: -6px 6px 0px #FAF8F5 !important;
@@ -1461,25 +1461,38 @@ html.dark .marketplace-liquid-glass {
 
 /* --- Hover action capsule (desktop) --------------------------------------
    Hidden until the card is hovered / focused-within (fine pointers
-   only); touch gets the always-visible thumb-action row instead. */
+   only); touch gets the always-visible thumb-action row instead.
+   NOT visibility:hidden — that removes the preview/use buttons from
+   the tab order, so a keyboard user on desktop could never reach
+   them (the thumb row is lg:hidden). Opacity + pointer-events keep
+   it invisible/unclickable while Tab can still land on a button,
+   which reveals the capsule via :focus-within below. */
 .mk-action-capsule {
   opacity: 0;
-  visibility: hidden;
   transform: translateY(10px);
   transition:
     opacity 0.3s var(--fx-ease-out),
-    transform 0.3s var(--fx-spring),
-    visibility 0.3s;
+    transform 0.3s var(--fx-spring);
   pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .group:hover .mk-action-capsule,
   .group:focus-within .mk-action-capsule {
     opacity: 1;
-    visibility: visible;
     transform: translateY(0);
     pointer-events: auto;
   }
+}
+/* Touch: thumb row owns the actions — capsule fully out of tab/AT order
+   instead of duplicating preview/use invisibly. */
+@media (hover: none) {
+  .mk-action-capsule { display: none; }
+}
+/* Keyboard focus reveals it even where hover media does not apply. */
+.group:focus-within .mk-action-capsule {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 /* --- Touch devices ≥1024px ------------------------------------------------
@@ -2619,11 +2632,11 @@ html.dark .sketch-nav-ctrl {
     background-color: #fff7ed;
   }
   .sketch-btn--accent {
-    background-color: #f97316;
+    background-color: #c2410c;
     color: #fff;
   }
   .sketch-btn--accent:hover:not(:disabled):not([aria-disabled='true']) {
-    background-color: #ea580c;
+    background-color: #9a3412;
   }
   html.dark .sketch-btn,
   html.dark .sketch-btn-sm,

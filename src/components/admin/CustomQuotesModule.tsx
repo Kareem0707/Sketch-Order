@@ -63,6 +63,7 @@ export const CustomQuotesModule: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [tableMissing, setTableMissing] = useState(false);
   const [busyCode, setBusyCode] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,16 +101,36 @@ export const CustomQuotesModule: React.FC = () => {
   }, [load]);
 
   const setStatus = async (quote: AdminCustomQuote, status: CustomQuoteStatus) => {
+    const previous = quote.status;
+    setStatusError('');
     setQuotes((prev) =>
       prev.map((q) => (q.quote_code === quote.quote_code && q.created_at === quote.created_at ? { ...q, status } : q)),
     );
-    if (quote.local || !supabase) return;
+    if (quote.local || !supabase) {
+      // Local-only quote: persist the status in the local mirror,
+      // otherwise it silently reverted on the next load.
+      try {
+        const local = loadLocalQuotes().map((q) =>
+          q.quote_code === quote.quote_code && q.created_at === quote.created_at ? { ...q, status } : q,
+        );
+        localStorage.setItem(CUSTOM_QUOTE_LOCAL_KEY, JSON.stringify(local));
+      } catch {
+        setStatusError('حفظ حالة الطلب المحلي فشل — الحالة هترجع لما تحدّث الصفحة.');
+      }
+      return;
+    }
     setBusyCode(quote.quote_code);
     try {
-      await supabase
+      const { error } = await supabase
         .from('admin_custom_quotes')
         .update({ status })
         .eq('quote_code', quote.quote_code);
+      if (error) throw error;
+    } catch {
+      setQuotes((prev) =>
+        prev.map((q) => (q.quote_code === quote.quote_code && q.created_at === quote.created_at ? { ...q, status: previous } : q)),
+      );
+      setStatusError('حفظ حالة طلب عرض السعر فشل — رجعنا الحالة زي ما كانت، حاول تاني.');
     } finally {
       setBusyCode(null);
     }
@@ -128,6 +149,12 @@ export const CustomQuotesModule: React.FC = () => {
           تحديث
         </button>
       </div>
+
+      {statusError && (
+        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed font-black text-rose-800">
+          {statusError}
+        </p>
+      )}
 
       {tableMissing && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed font-bold text-amber-800">
@@ -200,7 +227,7 @@ export const CustomQuotesModule: React.FC = () => {
                       href={wa}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-black text-white transition-colors hover:bg-[#15803D]"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#15803D] px-3.5 py-2 text-xs font-black text-white transition-colors hover:bg-[#166534]"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       واتساب العميل

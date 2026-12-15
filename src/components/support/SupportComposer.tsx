@@ -27,7 +27,8 @@ export const SupportComposer: React.FC<{
   disabled?: boolean;
   files: ComposerFile[];
   onFilesChange: (files: ComposerFile[]) => void;
-  onSend: (text: string) => void;
+  /** Resolve false on failure — the draft text is kept for retry. */
+  onSend: (text: string) => boolean | Promise<boolean>;
   onError: (message: string) => void;
   autoFocus?: boolean;
 }> = ({ placeholder, busy, disabled, files, onFilesChange, onSend, onError, autoFocus }) => {
@@ -38,6 +39,14 @@ export const SupportComposer: React.FC<{
   useEffect(() => {
     if (autoFocus) textareaRef.current?.focus();
   }, [autoFocus]);
+
+  // Auto-grow with content (rows=1 + max-h-24 was a 1-line scrollbox).
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  }, [text]);
 
   // Revoke object URLs for removed previews.
   const filesRef = useRef<ComposerFile[]>([]);
@@ -77,8 +86,12 @@ export const SupportComposer: React.FC<{
   const submit = () => {
     if (busy || disabled) return;
     if (!text.trim() && !files.length) return;
-    onSend(text.trim());
-    setText('');
+    const sent = text.trim();
+    // Clear only after the parent confirms the send — a failed
+    // send used to eat the customer's typed message.
+    void Promise.resolve(onSend(sent)).then((ok) => {
+      if (ok) setText((cur) => (cur.trim() === sent ? '' : cur));
+    });
   };
 
   const canSend = !busy && !disabled && (text.trim().length > 0 || files.length > 0);
@@ -161,7 +174,7 @@ export const SupportComposer: React.FC<{
           disabled={disabled}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             }
@@ -170,14 +183,14 @@ export const SupportComposer: React.FC<{
           rows={1}
           maxLength={4000}
           aria-label={placeholder}
-          className="flex-1 min-w-0 max-h-24 resize-none rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2.5 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] placeholder:text-[#5A5E68]/70 dark:placeholder:text-[#9CA3AF]/70 placeholder:font-normal disabled:opacity-50"
+          className="flex-1 min-w-0 max-h-24 resize-none rounded-xl border border-[#E6E3DC] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] px-3 py-2.5 text-sm font-bold text-[#141517] dark:text-[#F4F5F7] outline-none focus:border-[#F97316] focus:bg-white dark:focus:bg-[#1C2029] placeholder:text-[#5A5E68] dark:placeholder:text-[#9CA3AF] placeholder:font-normal disabled:opacity-50"
         />
         <button
           type="button"
           aria-label="إرسال الرسالة"
           disabled={!canSend}
           onClick={submit}
-          className="shrink-0 w-10 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white border-[1.5px] border-[#141517] dark:border-black/40 shadow-[2px_2px_0_#141517] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center transition-transform disabled:opacity-40 disabled:pointer-events-none"
+          className="shrink-0 w-10 h-10 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-[#141517] border-[1.5px] border-[#141517] dark:border-black/40 shadow-[2px_2px_0_#141517] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center transition-transform disabled:opacity-40 disabled:pointer-events-none"
         >
           {busy ? (
             <Loader2 className="w-5 h-5 animate-spin" strokeWidth={2} />

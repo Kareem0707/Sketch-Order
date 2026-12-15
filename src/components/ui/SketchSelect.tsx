@@ -2,11 +2,17 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
-// SketchSelect — the ONE platform dropdown (Module 6). Replaces every
-// native select element on platform surfaces (checkout, quote modal, Studio,
-// merchant dashboard, secret-admin) so light/dark rendering is ours,
-// not the OS picker. Tenant storefront selects keep their own themes
-// and must NOT use this component.
+// SketchSelect — the ONE dropdown (Module 6; storefront audit C
+// 2026-12-15). Replaces every native select element on platform
+// surfaces (checkout, quote modal, Studio, merchant dashboard,
+// secret-admin) AND tenant-storefront paradigm COD forms, so
+// light/dark rendering is ours, not the OS picker. Storefront hosts
+// pin `theme` to their world (light/dark), pass `accentColor` (the
+// store accent) so the selected row/check/focus ring match the
+// store instead of platform orange, style the trigger through
+// `className`/`triggerStyle` (or their scoped `.x-field
+// .sketch-select-trigger` CSS), and pass `menuFontFamily` because
+// the portalled menu leaves the store root that carries the font.
 //
 // Behaviour contract:
 // - Mobile (<640px): bottom sheet — fixed inset-x-3 bottom-3,
@@ -45,6 +51,15 @@ export interface SketchSelectProps {
   theme?: 'auto' | 'light' | 'dark';
   dir?: 'rtl' | 'ltr' | 'auto';
   dataAttributes?: Record<string, string>;
+  /** Selected-row wash / check / focus-ring colour. Default platform
+   *  orange; storefront hosts pass the store accent. */
+  accentColor?: string;
+  /** Font stack for the portalled menu (it renders under <body>,
+   *  outside any store root carrying --store-font-family). */
+  menuFontFamily?: string;
+  /** Inline style for the trigger (hosts whose field styling is an
+   *  inline style object, e.g. VoltLab/Numo COD forms). */
+  triggerStyle?: React.CSSProperties;
 }
 
 type MenuPlacement =
@@ -68,6 +83,9 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
   theme = 'auto',
   dir,
   dataAttributes,
+  accentColor,
+  menuFontFamily,
+  triggerStyle,
 }) => {
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<MenuPlacement>({ mode: 'below', left: 0, width: 0, top: 0 });
@@ -210,7 +228,17 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
             openMenu();
           }
         }}
-        className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-start font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B]/60 disabled:cursor-not-allowed disabled:opacity-50 ${triggerTheme} ${className}`}
+        style={
+          accentColor || triggerStyle
+            ? {
+                ...triggerStyle,
+                ...(accentColor
+                  ? ({ '--sketch-select-accent': accentColor } as React.CSSProperties)
+                  : null),
+              }
+            : undefined
+        }
+        className={`sketch-select-trigger flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 text-start font-bold outline-none focus-visible:ring-2 focus-visible:ring-[var(--sketch-select-accent,#D9722B)]/60 disabled:cursor-not-allowed disabled:opacity-50 ${triggerTheme} ${className}`}
         {...dataAttributes}
       >
         <span className={`min-w-0 flex-1 truncate ${selected || value ? '' : 'opacity-50'}`}>
@@ -237,16 +265,17 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
               aria-label={ariaLabel}
               dir={dir}
               onKeyDown={handleMenuKeyDown}
-              style={
-                placement.mode === 'sheet'
-                  ? undefined
+              style={{
+                ...(placement.mode === 'sheet'
+                  ? null
                   : {
                       left: placement.left,
                       width: placement.width,
                       top: placement.top,
                       bottom: placement.bottom,
-                    }
-              }
+                    }),
+                ...(menuFontFamily ? { fontFamily: menuFontFamily } : null),
+              }}
               className={
                 placement.mode === 'sheet'
                   ? `fixed inset-x-3 bottom-3 z-[100] max-h-[55dvh] overflow-y-auto overscroll-contain rounded-2xl border-2 p-1.5 shadow-2xl ${menuTheme}`
@@ -278,14 +307,27 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
                       disabled={option.disabled}
                       data-sketch-option-value={option.value}
                       onClick={() => pick(option)}
+                      style={
+                        isSelected && accentColor
+                          ? {
+                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+                            }
+                          : undefined
+                      }
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:py-2 ${
                         isSelected
-                          ? 'bg-[#D9722B]/[0.07] font-black'
+                          ? `${accentColor ? '' : 'bg-[#D9722B]/[0.07]'} font-black`
                           : `font-bold ${optionHover}`
                       }`}
                     >
                       <span className="min-w-0 flex-1 leading-snug">{option.label}</span>
-                      {isSelected && <Check className="h-4 w-4 shrink-0 text-[#D9722B]" aria-hidden="true" />}
+                      {isSelected && (
+                        <Check
+                          className={`h-4 w-4 shrink-0 ${accentColor ? '' : 'text-[#D9722B]'}`}
+                          style={accentColor ? { color: accentColor } : undefined}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   </React.Fragment>
                 );

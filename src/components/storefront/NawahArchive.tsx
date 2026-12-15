@@ -19,6 +19,7 @@
 // read to gate the cursor-following preview card).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowDown,
   ArrowLeft,
@@ -69,15 +70,7 @@ const ERROR_RED = '#B91C1C';
 
 // Same governorate list as CodQuickOrder (kept in sync by hand:
 // CodQuickOrder does not export it).
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const ADMIN_WHATSAPP = '201090678070';
 
@@ -766,17 +759,16 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
         </label>
         <label className="nawah-cod-group" style={{ animationDelay: '200ms' }}>
           <span className="nawah-field-label">المحافظة</span>
-          <select
+          <SketchSelect
             value={fields.governorate}
-            onChange={(e) => setFields({ ...fields, governorate: e.target.value })}
+            onChange={(v) => setFields({ ...fields, governorate: v })}
+            options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+            theme="light"
+            aria-label="المحافظة"
+            menuFontFamily="var(--store-font-family, inherit)"
+            accentColor={accent}
             className="nawah-input"
-          >
-            {GOVERNORATES.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+          />
           {showErr('governorate') && <span className="nawah-field-error">{errors.governorate}</span>}
         </label>
         <label className="nawah-cod-group" style={{ animationDelay: '240ms' }}>

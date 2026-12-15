@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { ClientOrderRequest, TenantStoreAccount, VercelDomainRecord, LiveDnsCheckResult } from '../types';
+import {
+  normalizeStoreSections,
+  type ClientOrderRequest,
+  type CustomStoreConfig,
+  type TenantStoreAccount,
+  type VercelDomainRecord,
+  type LiveDnsCheckResult,
+} from '../types';
 import {
   getActiveVercelConfig,
   saveVercelConfig,
@@ -35,8 +42,8 @@ import {
   saveTenantStore,
   deleteTenantStore,
 } from '../lib/storePersistence';
-import { STUDIO_TEMPLATES, DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP } from './FullPageStoreStudio';
-import { TEMPLATE_TAGLINES_MAP, templateDisplayName } from './studioData';
+import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
+import { buildInitialStoreConfig, templateDisplayName } from './studioData';
 import { useLanguage } from '../i18n';
 // Admin OS Stage A (Worker 2): presentation lives in ./admin/*; this
 // file keeps auth + every data handler (approve -> tenant_stores flow
@@ -312,9 +319,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const handleCopySecretUrl = () => {
     playClick();
     const url = `${window.location.origin}${window.location.pathname}#secret-admin`;
-    navigator.clipboard.writeText(url);
-    setCopiedSecretUrl(true);
-    setTimeout(() => setCopiedSecretUrl(false), 3000);
+    void navigator.clipboard.writeText(url).then(() => {
+      setCopiedSecretUrl(true);
+      setTimeout(() => setCopiedSecretUrl(false), 3000);
+    }).catch(() => {
+      setCopiedSecretUrl(false);
+      showError('النسخ فشل — انسخ رابط الأدمن يدوياً من شريط العنوان.');
+    });
   };
 
   const handleLogoutAll = async () => {
@@ -510,6 +521,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     playClick();
     const current = tenantStores[subdomain];
     if (!current) return;
+    if (current.status === 'pending') {
+      showError('المتجر ده لسه بانتظار الموافقة — فعّله من اعتماد طلبه في قسم الطلبات، مش من هنا.');
+      return;
+    }
     const newStatus: 'active' | 'suspended' = current.status === 'active' ? 'suspended' : 'active';
     const updated: Record<string, TenantStoreAccount> = {
       ...tenantStores,
@@ -521,7 +536,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     setTenantStores(updated);
     if (isSupabaseConfigured && sbSession) {
       const saved = await saveTenantStore(updated[subdomain]);
-      if (!saved) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+      if (!saved) {
+        // Cloud is the truth when signed in: revert instead of a
+        // local-only write + false success message.
+        setTenantStores(tenantStores);
+        showError('حفظ حالة المتجر في السحابة فشل — الحالة ما اتغيرتش، حاول تاني.');
+        return;
+      }
     } else {
       localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
     }
@@ -548,7 +569,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       setTenantStores(updated);
       if (isSupabaseConfigured && sbSession) {
         const deleted = await deleteTenantStore(subdomain);
-        if (!deleted) localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+        if (!deleted) {
+          setTenantStores(tenantStores);
+          showError('مسح المتجر من السحابة فشل — المتجر لسه موجود، حاول تاني.');
+          return;
+        }
       } else {
         localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
       }
@@ -590,14 +615,21 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  saveWebsiteOrdersLocal(newOrders, opts);
  };
 
- // 1-Click Store Approval & Automatic Tenant Provisioning
- const handleApproveAndDeploy = async (order: ClientOrderRequest) => {
+ // 1-Click Store Approval & Automatic Tenant Provisioning.
+ // Returns true only when the store actually deployed; the adapter
+ // must not log ORDER_APPROVED / sync on a failed deploy.
+ const approvingRef = useRef<Set<string>>(new Set());
+ const handleApproveAndDeploy = async (order: ClientOrderRequest): Promise<boolean> => {
+ const approveKey = order.uuid || order.id;
+ if (approvingRef.current.has(approveKey)) return false;
+ approvingRef.current.add(approveKey);
+ try {
  playCashSound();
  
  // 1. Update order status
  const approvedAtDisplay = formatDateArLatin(new Date());
  const updated = orders.map((o) =>
- o.id === order.id
+ (order.uuid ? o.uuid === order.uuid : o.id === order.id)
  ? {
  ...o,
  status: 'deployed_live' as const,
@@ -627,12 +659,48 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  }
  };
 
- const templateMeta =
- STUDIO_TEMPLATES.find((t) => t.id === order.templateId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
- const prods =
- DEFAULT_PRODUCTS_MAP[order.templateId] || DEFAULT_PRODUCTS_MAP['kaira-fashion'] || [];
- const cats =
- DEFAULT_CATEGORIES_MAP[order.templateId] || [t('studio.026'), t('admin.014')];
+ // Approval stamping is a WHOLESALE overlay, never a field-by-field
+ // rebuild: template defaults (buildInitialStoreConfig — the same
+ // config Studio starts from: niche, tagline, layout preset, motion,
+ // button style, font, design world, offer date, 20 products) under
+ // the merchant's ordered config exactly as submitted. The old manual
+ // stamp dropped deletedProductIds (deleted template products
+ // resurrected via the load-time top-up), designWorld and
+ // merchantSettings, hardcoded currency, resurrected a template
+ // tagline/categories/products over explicitly emptied ones, and
+ // defaulted niche to 'fashion' for non-fashion templates.
+ const baseConfig = buildInitialStoreConfig(order.templateId);
+ const customConfig = order.customStoreConfig;
+ const customDefined = customConfig
+   ? Object.fromEntries(
+       Object.entries(customConfig).filter(([, v]) => v !== undefined),
+     )
+   : {};
+ const cleanSlug = order.subdomain
+   .replace(/\.sketchorder\.(com|store)$/, '')
+   .replace(/\.store$/, '');
+ const stampedConfig: CustomStoreConfig = normalizeStoreSections({
+   ...baseConfig,
+   ...customDefined,
+   // Identity/order facts always win over the submitted config.
+   storeName: order.brandName,
+   templateId: order.templateId,
+   planTier: order.selectedPlan,
+   whatsappNumber: order.whatsappNumber,
+   customDomain: `https://sketchorder.vercel.app/#/store/${cleanSlug}`,
+   governorate:
+     order.governorate || customConfig?.governorate || baseConfig.governorate,
+   currency: customConfig?.currency || baseConfig.currency,
+   // Cleared image slots ('') must not shadow live fallbacks.
+   images: customConfig?.images
+     ? Object.fromEntries(
+         Object.entries(customConfig.images).filter(
+           ([, v]) => typeof v === 'string' && v.trim(),
+         ),
+       )
+     : baseConfig.images,
+   // normalizeStoreSections fills section defaults + validates order.
+ });
 
  const newTenant: TenantStoreAccount = {
  tenantId: `tenant_${order.subdomain}`,
@@ -647,121 +715,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  createdAt: new Date().toISOString(),
  salesTotal: 0,
  ordersCount: 0,
- storeConfig: {
- storeName: order.brandName,
- // The Studio tagline the client wrote travels too — the old code
- // rebuilt it from the template description and silently dropped the
- // merchant's own tagline (same B6-approval-bug class as products).
- tagline: order.customStoreConfig?.tagline || TEMPLATE_TAGLINES_MAP[order.templateId] || order.brandName,
- // The Studio draft's niche travels too — the old hardcoded
- // 'fashion' broke clothing detection (size guide, etc.) for every
- // non-fashion store.
- niche: order.customStoreConfig?.niche ?? 'fashion',
- templateId: order.templateId,
- // The bought plan travels inside store_config too (no schema migration)
- // so the merchant portal can gate its tabs from it.
- planTier: order.selectedPlan,
- // The Studio color-scheme choice the client picked travels with the
- // order (website_orders.store_config) — stamp it into the deployed
- // store so the live storefront renders with the same tone.
- colorSchemeId: order.customStoreConfig?.colorSchemeId,
- // The Studio dark/light pick travels the same way — stamp it so the
- // live store opens in the mode the client previewed. Absent (old
- // orders) -> the template's native tone in TenantLiveStore.
- colorMode: order.customStoreConfig?.colorMode,
- // The Studio layout choice the client picked (preset + any custom
- // axis overrides) travels with the order — stamp it into the
- // deployed store so the live storefront renders the chosen layout.
- // Absent values fall back to the template default inside
- // resolveStoreLayout.
- layoutPreset: order.customStoreConfig?.layoutPreset,
- layoutOverrides: order.customStoreConfig?.layoutOverrides,
- // The Studio motion-effects picks (Module 2) travel the same way —
- // stamp them into the deployed store. Absent (order placed before the
- // module) -> undefined, and the live store renders balanced defaults.
- motionEffects: order.customStoreConfig?.motionEffects,
- // The Studio 3D button style pick travels the same way — stamp it
- // into the deployed store. Absent (order placed before the module)
- // -> undefined, and the live store keeps legacy flat buttons.
- buttonStyle: order.customStoreConfig?.buttonStyle,
- // The Studio font the client picked travels the same way — stamp
- // it in so the live store uses it instead of the template font.
- fontFamily: order.customStoreConfig?.fontFamily,
- // The owner's size-guide table (B11) travels the same way — stamp
- // it in so the live store shows the merchant's table, not the
- // template default. Absent -> the live store falls back to the
- // template guide / shared default (see effectiveSizeGuide).
- sizeGuide: order.customStoreConfig?.sizeGuide,
- // The limited-offer countdown target travels the same way; absent
- // -> no countdown on the live store.
- offerEndsAt: order.customStoreConfig?.offerEndsAt,
- // The button-sounds toggle (Task 7) travels the same way — stamp it
- // in so the live store respects the merchant's choice (default on).
- soundsEnabled: order.customStoreConfig?.soundsEnabled,
- // The Studio storefront language (ar|en) travels the same way — stamp
- // it in so the live store renders in the merchant's chosen language
- // (absent -> Arabic RTL, resolveStoreLanguage).
- storeLanguage: order.customStoreConfig?.storeLanguage,
- // Inline word/phrase highlight rules (Studio word styler) travel the
- // same way — stamp them in so the live store renders the merchant's
- // coloured/fonted headline words (absent -> plain text).
- textHighlights: order.customStoreConfig?.textHighlights,
- // The Studio accent (custom colour pick) travels; absent -> the
- // template's own accent.
- accentColor: order.customStoreConfig?.accentColor ?? templateMeta.accentColor,
- // The Studio images the client uploaded (logo / hero / banner) travel
- // the same way — the live store reads hero for its heroes and logo
- // for the header brand slot, so without this stamp the merchant's
- // images never reach the deployed store.
- images: order.customStoreConfig?.images,
- customDomain: `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`,
- currency: t('pricing.008'),
- whatsappNumber: order.whatsappNumber,
- // The governorate the client picked in the order form — never the
- // hardcoded default. Falls back to the Studio config's value, then
- // to Cairo, for orders placed before the field was recorded.
- governorate: order.governorate || order.customStoreConfig?.governorate || t('order.031'),
- // The Studio section toggles travel too — the old code forced every
- // section on and silently dropped a section the merchant had switched
- // off in the Studio. The live store gates on `sections` (and renders
- // the home flow in `sectionOrder`), so a toggle/off or a reorder the
- // merchant made in the Studio reaches the deployed store.
- sections: order.customStoreConfig?.sections ?? {
- announcementBar: true,
- heroBanner: true,
- categoriesBar: true,
- sizeGuide: true,
- bestSellers: true,
- flashSale: true,
- countdown: true,
- benefits: true,
- newsletter: true,
- footer: true,
- floatingCart: true,
- badges: true,
- reviewsSection: true,
- instantWhatsappCart: true,
- analyticsDashboard: true,
- },
- // The merchant's section order travels the same way; orders placed
- // before the Studio had reordering fall back to the default order.
- sectionOrder: order.customStoreConfig?.sectionOrder ?? ['heroBanner', 'categoriesBar', 'countdown', 'bestSellers', 'flashSale', 'benefits'],
- categories: order.customStoreConfig?.categories?.length
- ? order.customStoreConfig.categories
- : cats,
- // The Studio draft's products travel (B6): they carry the colours /
- // sizes the merchant set in the Studio. The old code rebuilt from
- // template defaults here and silently dropped every Studio product
- // edit. Empty draft -> template defaults, never an empty store.
- // Products are stamped WHOLESALE (no field-by-field rebuild), so the
- // Module 7 pro-editor fields (gallery, colorVariants, stockStatus,
- // stockQuantity, promoBadge, visible, sku) reach the live store
- // untouched — keep it that way when adding product fields.
- products: order.customStoreConfig?.products?.length
- ? order.customStoreConfig.products
- : prods,
- },
+ storeConfig: stampedConfig,
  };
+
 
  if (isSupabaseConfigured && sbSession) {
  const statusSaved = await updateWebsiteOrderStatus(
@@ -785,13 +741,21 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // order claims to be live. Roll the order back to pending_review
  // and do NOT mark it deployed anywhere, so the admin can retry
  // the approval instead of shipping a half-live store.
- await updateWebsiteOrderStatus(order, 'pending_review');
- showError(t('admin.174', { name: order.brandName }));
- return;
+ const rolledBack = await updateWebsiteOrderStatus(order, 'pending_review');
+ showError(
+   rolledBack
+     ? t('admin.174', { name: order.brandName })
+     : `حفظ متجر ${order.brandName} فشل، وكمان الرجوع بحالة الطلب فشل — الطلب ظاهر "منشور" سحابياً من غير متجر. حدّث الصفحة وحاول الاعتماد تاني.`,
+ );
+ return false;
  } else {
- // Supabase failed mid-way: fall back to the local save so nothing is lost.
- saveOrders(updated);
- provisionTenantLocally(newTenant);
+ // Status write failed in Supabase mode: do NOT fake a deployed
+ // store locally (the old fallback showed success while the cloud
+ // order stayed pending and no live store existed for anyone else).
+ showError(
+   `اعتماد طلب ${order.brandName} فشل سحابياً — الطلب لسه قيد المراجعة، حاول تاني.`,
+ );
+ return false;
  }
  } else {
  saveOrders(updated);
@@ -804,6 +768,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // sketchorder.eg@gmail.com + live/dashboard links) — the old
  // client-side EmailJS send was removed to avoid a duplicate.
  showSuccess(t('admin.151', { name: order.brandName, link: storeLink }));
+ return true;
+ } finally {
+ approvingRef.current.delete(approveKey);
+ }
  };
 
  const handleDeleteOrder = async (id: string) => {
@@ -1152,7 +1120,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      showError(apiResult.messageAr || `اعتماد طلب ${adminOrder.orderCode} فشل على السيرفر — حاول تاني.`);
      return;
    }
-   await handleApproveAndDeploy(raw);
+   const deployed = await handleApproveAndDeploy(raw);
+   if (!deployed) return;
    const customer = loadCustomersDerived(adminOrders).find(
      (c) =>
        (adminOrder.customerEmail && c.email === adminOrder.customerEmail.toLowerCase()) ||
@@ -1461,7 +1430,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
  <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
  {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 leading-relaxed">{sbAuthError}</div>) : null}
- <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50">
+ <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50">
  {sbAuthBusy ? t('admin.024') : t('admin.025')}
  </button>
  </form>

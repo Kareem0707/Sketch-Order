@@ -118,6 +118,11 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       مفعّل ويستقبل طلبات
                     </Pill>
+                  ) : store.status === 'pending' ? (
+                    <Pill tone="amber">
+                      <Power className="w-3 h-3" strokeWidth={1.75} />
+                      بانتظار موافقة الطلب
+                    </Pill>
                   ) : (
                     <Pill tone="rose">
                       <Power className="w-3 h-3" strokeWidth={1.75} />
@@ -158,6 +163,9 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
+                    {/* Pending stores activate only by approving their
+                        order (payment check) — never from here. */}
+                    {store.status !== 'pending' && (
                     <button
                       type="button"
                       onClick={() => onToggleStatus(subdomain)}
@@ -170,6 +178,7 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                       <Power className="w-4 h-4" strokeWidth={1.75} />
                       {isActive ? 'إيقاف المتجر' : 'إعادة تفعيل'}
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onDelete(subdomain)}

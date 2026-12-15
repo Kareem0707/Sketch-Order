@@ -21,6 +21,7 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
   Check,
@@ -95,7 +96,7 @@ export const PORT_THEME: StudioOSTheme = {
 
 /** Governorates — same list as CodQuickOrder (its GOVERNORATES is not
  *  exported, so the list is copied here verbatim). */
-const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'الشرقية', 'أسيوط'];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const STANDARD_MOUSE_GRAMS = 88;
 const PHONE_RE = /^01[0-9]{9}$/;
@@ -866,11 +867,15 @@ function CheckoutBody({
             </label>
             <label className="port-field">
               المحافظة
-              <select value={core.cod.governorate} onChange={(e) => core.setCodField('governorate', e.target.value)}>
-                {GOVERNORATES.map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
+              <SketchSelect
+                value={core.cod.governorate}
+                onChange={(v) => core.setCodField('governorate', v)}
+                options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                theme="dark"
+                aria-label="المحافظة"
+                menuFontFamily="var(--store-font-family, inherit)"
+                accentColor="#00E599"
+              />
               {fieldError('governorate') ? <span className="port-field-error">{fieldError('governorate')}</span> : null}
             </label>
             <label className="port-field">
@@ -960,18 +965,16 @@ function CompareBody({
         </div>
         <span className="port-compare-vs" style={mono}>VS</span>
         <div className="port-compare-side">
-          <select
-            className="port-compare-select"
+          <SketchSelect
             value={core.compareId}
+            onChange={(v) => core.setCompareId(v)}
+            options={PORT_CONFIG.skus.filter((s) => s.productId !== core.activeId).map((s) => ({ value: s.productId, label: s.nameAr }))}
+            theme="dark"
             aria-label="قارن مع"
-            onChange={(e) => core.setCompareId(e.target.value)}
-          >
-            {PORT_CONFIG.skus
-              .filter((s) => s.productId !== core.activeId)
-              .map((s) => (
-                <option key={s.productId} value={s.productId}>{s.nameAr}</option>
-              ))}
-          </select>
+            menuFontFamily="var(--store-font-family, inherit)"
+                accentColor="#00E599"
+            className="port-compare-select"
+          />
           {bProduct ? <img src={bProduct.imageUrl} alt={b?.nameAr ?? ''} /> : null}
           <span className="port-compare-name">{b?.nameAr ?? ''}</span>
           <span className="port-compare-price" style={mono}>{bProduct ? formatPrice(bProduct.price) : ''}</span>
@@ -1726,8 +1729,8 @@ const PORT_CSS = `
 .port-cod-form { display: flex; flex-direction: column; gap: 10px; }
 .port-cod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .port-field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 700; color: #98A0B0; }
-.port-field input, .port-field select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #262A35; background: #0E1015; color: #F3F5F7; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
-.port-field input:focus, .port-field select:focus { border-color: #00E599; }
+.port-field input, .port-field select, .port-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #262A35; background: #0E1015; color: #F3F5F7; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
+.port-field input:focus, .port-field select:focus, .port-field .sketch-select-trigger:focus { border-color: #00E599; }
 .port-field-error { font-size: 10.5px; color: #FF6B6B; font-weight: 700; }
 .port-form-error { margin: 0; font-size: 12px; font-weight: 800; color: #FF6B6B; }
 .port-cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; border: 0; border-radius: 999px; background: #00E599; color: #090A0D; font-family: inherit; font-size: 13.5px; font-weight: 900; cursor: pointer; box-sizing: border-box; }

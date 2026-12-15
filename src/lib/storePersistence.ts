@@ -27,7 +27,7 @@ import type {
   CustomProduct,
   CartItem,
 } from '../types';
-import { effectiveSectionOrder } from '../types';
+import { effectiveSectionOrder, normalizeStoreSections } from '../types';
 import { formatDateArLatin } from '../utils/format-numbers';
 import { isEmptyOverwrite } from './dataLossGuards';
 
@@ -71,6 +71,11 @@ export interface WebsiteOrderRow {
   promo_code?: string | null;
   original_amount?: number | null;
   discount_pct?: number | null;
+  // Referral coupon columns (supabase/referral-system.sql). The server
+  // submit path writes them; this mapper must read them back or the
+  // admin/approval flow loses which referrer to credit.
+  referral_code?: string | null;
+  referrer_slug?: string | null;
 }
 
 export interface TenantStoreRow {
@@ -157,6 +162,8 @@ export function websiteOrderRowToClientOrder(
     promoCode: row.promo_code ?? undefined,
     originalAmount: row.original_amount ?? undefined,
     discountPct: row.discount_pct ?? undefined,
+    referralCode: row.referral_code ?? undefined,
+    referrerSlug: row.referrer_slug ?? undefined,
     status: row.status as ClientOrderRequest['status'],
     approvedAt: row.approved_at ? formatStoredTimestamp(row.approved_at) : undefined,
     customStoreConfig: row.store_config ?? undefined,
@@ -195,6 +202,8 @@ function clientOrderToWebsiteOrderRow(
     promo_code: order.promoCode ?? null,
     original_amount: order.originalAmount ?? null,
     discount_pct: order.discountPct ?? null,
+    referral_code: order.referralCode ?? null,
+    referrer_slug: order.referrerSlug ?? null,
     status: order.status,
     // The ordered Studio config — approval reads colorSchemeId out of it
     // and stamps it into the deployed store's store_config.
@@ -347,7 +356,13 @@ export type SaveResult = { savedTo: 'supabase' | 'local'; error?: string };
 
 function saveWebsiteOrderLocal(order: ClientOrderRequest): void {
   const existing = readLocalOrders();
-  writeLocalOrders([order, ...existing]);
+  // Idempotent local fallback: a retry of the same order (same display
+  // id / row uuid) replaces its previous local copy instead of stacking
+  // duplicates the admin would approve twice.
+  const rest = existing.filter(
+    (o) => o.id !== order.id && !(order.uuid && o.uuid === order.uuid),
+  );
+  writeLocalOrders([order, ...rest]);
 }
 
 /**
@@ -408,6 +423,8 @@ export async function submitWebsiteOrder(
         promo_code: _droppedPromoCode,
         original_amount: _droppedOriginalAmount,
         discount_pct: _droppedDiscountPct,
+        referral_code: _droppedReferralCode,
+        referrer_slug: _droppedReferrerSlug,
         ...rowWithoutOptional
       } = orderRow;
       ({ error } = await supabase.from('website_orders').insert(rowWithoutOptional));
@@ -614,7 +631,9 @@ export async function loadTenantStores(
     if (error) throw error;
     const rows = (data ?? []) as unknown as TenantStoreRow[];
     const stores: Record<string, TenantStoreAccount> = {};
-    for (const row of rows) stores[row.subdomain] = tenantStoreRowToAccount(row);
+    // Same runtime product top-up as loadTenantStore, so list/portal
+    // counts never disagree with the live storefront.
+    for (const row of rows) stores[row.subdomain] = topUpStoreProducts(tenantStoreRowToAccount(row));
     return stores;
   } catch (err) {
     if (opts?.cloudOnly) {
@@ -647,7 +666,7 @@ export async function loadTenantStoresByOwnerEmail(
       if (error) throw error;
       const rows = (data ?? []) as unknown as TenantStoreRow[];
       const stores: Record<string, TenantStoreAccount> = {};
-      for (const row of rows) stores[row.subdomain] = tenantStoreRowToAccount(row);
+      for (const row of rows) stores[row.subdomain] = topUpStoreProducts(tenantStoreRowToAccount(row));
       return stores;
     } catch (err) {
       console.error('Supabase stores-by-owner load failed:', err);
@@ -754,15 +773,31 @@ function topUpStoreProducts(store: TenantStoreAccount): TenantStoreAccount {
  * would silently clobber the other editor's product work. The writer's
  * non-product fields win (store name, tagline, accent, colour scheme,
  * sections, images, custom domain...), but products merge by id:
+ *  - merged order is the INCOMING writer's order first (a product the
+ *    merchant just added/duplicated in Studio keeps the slot the
+ *    preview showed), then base-only products appended;
  *  - a product present in both -> the incoming version wins (latest edit);
  *  - a product only in the base -> kept, unless the incoming writer
  *    deleted it (its id is in incoming.deletedProductIds);
  *  - a product only in the incoming -> kept, unless the base writer
  *    deleted it (its id is in base.deletedProductIds — a stale draft
  *    still holding a portal-deleted product must not resurrect it);
- *  - categories union (neither editor may drop the other's category);
+ *  - categories are the incoming writer's list verbatim: the portal
+ *    has a real category-delete button, and the old union merge
+ *    resurrected every deleted category on the very save that deleted
+ *    it. (A category created inline with a product is already in the
+ *    writer's list — see saveProduct in the Studio / portal.)
  *  - tombstones are the union of both sides', minus ids that are back
  *    in the merged product list.
+ * Studio-managed optional fields (scheme/mode/font/size-guide/sounds/
+ * language/highlights/layout/motion/button/offer) are authoritative
+ * from the incoming config, INCLUDING absence: clearing a scheme,
+ * resetting the size guide or removing every word rule in Studio must
+ * stick after the draft JSON round-trip (which drops explicit
+ * `undefined` keys) instead of resurrecting the live store's old value
+ * on the next autosave. The two fields Studio does not manage —
+ * merchantSettings (portal shipping/payments/promos) and planTier —
+ * are preserved from the base when the incoming config lacks them.
  * configUpdatedAt is informational (max of both); merge decisions never
  * depend on it — they depend on product ids + tombstones.
  */
@@ -770,22 +805,22 @@ export function mergeStoreConfigs(
   base: CustomStoreConfig,
   incoming: CustomStoreConfig,
 ): CustomStoreConfig {
-  const incomingById = new Map(incoming.products.map((p) => [p.id, p]));
   const mergedProducts: CustomProduct[] = [];
-  for (const p of base.products) {
-    if (incoming.deletedProductIds?.includes(p.id)) continue;
-    const updated = incomingById.get(p.id);
-    if (updated) {
-      mergedProducts.push(updated);
-      incomingById.delete(p.id);
-    } else if (base.deletedProductIds?.includes(p.id)) {
-      continue;
-    } else {
-      mergedProducts.push(p);
-    }
-  }
-  for (const p of incomingById.values()) {
+  const seen = new Set<string>();
+  for (const p of incoming.products ?? []) {
+    if (seen.has(p.id)) continue;
+    // Base tombstone always wins over an incoming copy: there is no
+    // un-delete UI, so a product carrying a tombstone in the live
+    // config was deleted by the other editor and this writer is stale.
     if (base.deletedProductIds?.includes(p.id)) continue;
+    seen.add(p.id);
+    mergedProducts.push(p);
+  }
+  for (const p of base.products ?? []) {
+    if (seen.has(p.id)) continue;
+    if (incoming.deletedProductIds?.includes(p.id)) continue;
+    if (base.deletedProductIds?.includes(p.id)) continue;
+    seen.add(p.id);
     mergedProducts.push(p);
   }
   const tombstones = new Set([
@@ -793,42 +828,85 @@ export function mergeStoreConfigs(
     ...(incoming.deletedProductIds ?? []),
   ]);
   for (const p of mergedProducts) tombstones.delete(p.id);
-  const categories = [
-    ...base.categories,
-    ...incoming.categories.filter((c) => !base.categories.includes(c)),
-  ];
-  return {
+  // Images: an incoming images object is authoritative (a cleared
+  // slot is '' or absent after JSON); strip empty slots so live
+  // `?? fallback` reads never render a broken empty-src image. No
+  // images object at all (pre-module config) preserves the base's.
+  const rawImages = incoming.images ?? base.images;
+  const images = rawImages
+    ? Object.fromEntries(
+        Object.entries(rawImages).filter(([, v]) => typeof v === 'string' && v.trim()),
+      )
+    : undefined;
+  return normalizeStoreSections({
     ...base,
     ...incoming,
     products: mergedProducts,
-    categories,
+    categories: Array.isArray(incoming.categories)
+      ? [...incoming.categories]
+      : [...(base.categories ?? [])],
     deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
-    // Section order travels like any other non-product field (the
-    // spread above already lets the incoming writer win), but an old
-    // config without the field must not wipe the other editor's order,
-    // and a stale/partial order must never drop a block: validate it.
+    // Sections merge key-by-key (a partial/old incoming object must
+    // not flip newer toggles off by omission), then normalize fills
+    // any key neither side knew about.
+    sections: { ...(base.sections ?? {}), ...(incoming.sections ?? {}) } as CustomStoreConfig['sections'],
     sectionOrder: effectiveSectionOrder(incoming.sectionOrder ?? base.sectionOrder),
-    // Motion effects (Module 2): an editor whose config predates the
-    // field must not wipe the other editor's picks; an explicit empty
-    // array (إيقاف الكل) is a real choice and wins.
-    motionEffects: incoming.motionEffects ?? base.motionEffects,
-    // 3D button style: same guard — a pre-module editor must not wipe
-    // the other editor's pick.
-    buttonStyle: incoming.buttonStyle ?? base.buttonStyle,
-    // Colour mode: same guard — a pre-toggle editor must not wipe the
-    // other editor's dark/light pick.
-    colorMode: incoming.colorMode ?? base.colorMode,
-    // Storefront language: same guard — a pre-toggle editor must not
-    // wipe the other editor's ar/en pick.
-    storeLanguage: incoming.storeLanguage ?? base.storeLanguage,
-    // Inline word styling (Module 4): same guard — a pre-module editor
-    // must not wipe the other editor's rules; an explicit empty array
-    // (merchant removed every rule) is a real choice and wins.
-    textHighlights: incoming.textHighlights ?? base.textHighlights,
+    images: images && Object.keys(images).length > 0 ? images : undefined,
+    // Authoritative Studio-managed optionals (absence = cleared).
+    themeId: incoming.themeId,
+    colorSchemeId: incoming.colorSchemeId,
+    colorMode: incoming.colorMode,
+    fontFamily: incoming.fontFamily,
+    sizeGuide: incoming.sizeGuide,
+    soundsEnabled: incoming.soundsEnabled,
+    storeLanguage: incoming.storeLanguage,
+    textHighlights: incoming.textHighlights,
+    offerEndsAt: incoming.offerEndsAt,
+    layoutPreset: incoming.layoutPreset,
+    layoutOverrides: incoming.layoutOverrides,
+    designWorld: incoming.designWorld,
+    motionEffects: incoming.motionEffects,
+    buttonStyle: incoming.buttonStyle,
+    // Not Studio-managed: never let a Studio draft wipe portal
+    // shipping/payment/promo settings or the bought plan.
+    merchantSettings: incoming.merchantSettings ?? base.merchantSettings,
+    planTier: incoming.planTier ?? base.planTier,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()
       .pop(),
+  });
+}
+
+/**
+ * Merge an incoming store record over the existing one (shared by the
+ * Supabase path and the localStorage paths, which used to blindly
+ * overwrite — a local-mode category/product delete or a stale Studio
+ * draft could clobber the other editor's work with no merge at all).
+ */
+function mergeTenantStoreRecord(
+  live: TenantStoreAccount,
+  stamped: TenantStoreAccount,
+): TenantStoreAccount {
+  return {
+    ...stamped,
+    // Zero-data-loss: a writer carrying blank identity fields
+    // (partial/stale record) must not erase the live store's
+    // brand/owner/contact/domain. Non-blank incoming values win
+    // as before; products already merge by id + tombstones in
+    // mergeStoreConfigs, so an empty incoming product list
+    // keeps the live products unless explicitly tombstoned.
+    brandName: stamped.brandName?.trim() ? stamped.brandName : live.brandName,
+    ownerName: stamped.ownerName?.trim() ? stamped.ownerName : live.ownerName,
+    ownerPhone: stamped.ownerPhone?.trim() ? stamped.ownerPhone : live.ownerPhone,
+    ownerEmail: stamped.ownerEmail?.trim() ? stamped.ownerEmail : live.ownerEmail,
+    customDomain: stamped.customDomain?.trim()
+      ? stamped.customDomain
+      : live.customDomain,
+    createdAt: stamped.createdAt || live.createdAt,
+    salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
+    ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
+    storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig),
   };
 }
 
@@ -849,7 +927,10 @@ export async function saveTenantStore(
   };
   if (!isSupabaseConfigured || !supabase) {
     const stores = readLocalStores();
-    stores[store.subdomain] = stamped;
+    const existing = stores[store.subdomain];
+    stores[store.subdomain] = existing
+      ? mergeTenantStoreRecord(existing, stamped)
+      : stamped;
     writeLocalStores(stores);
     return true;
   }
@@ -861,28 +942,7 @@ export async function saveTenantStore(
     // the max() on the counters). No live row (new store / not readable
     // for anon) -> plain upsert, as before.
     const live = await loadTenantStore(store.subdomain, { cloudOnly: opts?.cloudOnly });
-    const toSave = live
-      ? {
-          ...stamped,
-          // Zero-data-loss: a writer carrying blank identity fields
-          // (partial/stale record) must not erase the live store's
-          // brand/owner/contact/domain. Non-blank incoming values win
-          // as before; products already merge by id + tombstones in
-          // mergeStoreConfigs, so an empty incoming product list
-          // keeps the live products unless explicitly tombstoned.
-          brandName: stamped.brandName?.trim() ? stamped.brandName : live.brandName,
-          ownerName: stamped.ownerName?.trim() ? stamped.ownerName : live.ownerName,
-          ownerPhone: stamped.ownerPhone?.trim() ? stamped.ownerPhone : live.ownerPhone,
-          ownerEmail: stamped.ownerEmail?.trim() ? stamped.ownerEmail : live.ownerEmail,
-          customDomain: stamped.customDomain?.trim()
-            ? stamped.customDomain
-            : live.customDomain,
-          createdAt: stamped.createdAt || live.createdAt,
-          salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
-          ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
-          storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig),
-        }
-      : stamped;
+    const toSave = live ? mergeTenantStoreRecord(live, stamped) : stamped;
     const { error } = await supabase
       .from('tenant_stores')
       .upsert(tenantStoreAccountToRow(toSave), { onConflict: 'subdomain' });
@@ -896,7 +956,10 @@ export async function saveTenantStore(
     }
     console.error('Supabase store save failed, falling back to localStorage:', err);
     const stores = readLocalStores();
-    stores[store.subdomain] = stamped;
+    const existing = stores[store.subdomain];
+    stores[store.subdomain] = existing
+      ? mergeTenantStoreRecord(existing, stamped)
+      : stamped;
     writeLocalStores(stores);
     return false;
   }

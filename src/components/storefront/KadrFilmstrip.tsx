@@ -22,6 +22,7 @@
 // viewed first-hand 2026-12-10 (see /tmp/b16/kadr-data.txt).
 
 import React, { useMemo, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   Aperture,
   BadgeCheck,
@@ -72,15 +73,7 @@ export interface KadrFilmstripProps {
   onBackToHome?: () => void;
 }
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
@@ -1123,17 +1116,16 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block text-xs font-bold">
                       المحافظة
-                      <select
+                      <SketchSelect
                         value={governorate}
-                        onChange={(e) => setGovernorate(e.target.value)}
+                        onChange={(v) => setGovernorate(v)}
+                        options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                        theme="dark"
+                        aria-label="المحافظة"
+                        menuFontFamily="var(--store-font-family, inherit)"
+                        accentColor={accent}
                         className="mt-1 w-full rounded-xl border border-white/20 bg-white/10 p-2.5 font-bold text-white"
-                      >
-                        {GOVERNORATES.map((g) => (
-                          <option key={g} value={g} className="text-black">
-                            {g}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </label>
                     <label className="block text-xs font-bold">
                       العنوان بالتفصيل

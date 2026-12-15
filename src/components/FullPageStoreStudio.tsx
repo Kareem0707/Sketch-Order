@@ -204,14 +204,14 @@ export const SizeGuideTable = ({ guide }: { guide: SizeGuide }) => (
     <table className="w-full text-[11px] font-bold text-center min-w-60">
       <thead>
         <tr style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}>
-          {guide.columns.map((c) => (
-            <th key={c} className="px-2 py-2 whitespace-nowrap">{c}</th>
+          {guide.columns.map((c, i) => (
+            <th key={i} className="px-2 py-2 whitespace-nowrap">{c}</th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {guide.rows.map((r) => (
-          <tr key={r.size} className="border-t border-black/10">
+        {guide.rows.map((r, ri) => (
+          <tr key={ri} className="border-t border-black/10">
             <td className="px-2 py-2 font-black whitespace-nowrap">{r.size}</td>
             {r.values.map((v, i) => (
               <td key={i} className="px-2 py-2 whitespace-nowrap">{v}</td>
@@ -228,13 +228,17 @@ export const SizeGuideTable = ({ guide }: { guide: SizeGuide }) => (
  *  add/remove rows, and the footnote line. Exported for the merchant
  *  portal, which uses the same editor. */
 export const SizeGuideEditor = ({ guide, onChange }: { guide: SizeGuide; onChange: (next: SizeGuide) => void }) => {
+  // Keep empty segments while typing: filtering them out made the
+  // controlled input swallow every comma the merchant typed (the
+  // re-joined value never contained it), so a new column/value could
+  // never be started. Empty cells render as empty cells in the table.
   const setColumns = (raw: string) =>
-    onChange({ ...guide, columns: raw.split(/[,،]/).map((s) => s.trim()).filter(Boolean) });
+    onChange({ ...guide, columns: raw.split(/[,،]/).map((s) => s.trim()) });
   const setRow = (idx: number, size: string, valuesRaw: string) =>
     onChange({
       ...guide,
       rows: guide.rows.map((r, i) =>
-        i === idx ? { size, values: valuesRaw.split(/[,،]/).map((s) => s.trim()).filter(Boolean) } : r,
+        i === idx ? { size, values: valuesRaw.split(/[,،]/).map((s) => s.trim()) } : r,
       ),
     });
   return (
@@ -298,6 +302,7 @@ import {
   COLOR_SCHEMES,
   getColorScheme,
   readSchemeIdFromDraft,
+  resolveColorSchemeId,
 } from './studioColorSchemes';
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
@@ -336,6 +341,7 @@ import { queueSaveStudioDraft } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 import { SketchSelect } from './ui/SketchSelect';
+import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
@@ -586,6 +592,10 @@ const ImageUpload: React.FC<{
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // Generation guard: clearing (or picking again) while a previous
+  // file is still processing must not let the stale async result
+  // resurrect the cleared image when it lands.
+  const uploadGenRef = useRef(0);
   // Natural dimensions of the current hero image, for the quality badge.
   // Set from the processed file on pick; derived from the stored value
   // (restored config / template default) by the effect below.
@@ -614,6 +624,7 @@ const ImageUpload: React.FC<{
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    const gen = ++uploadGenRef.current;
     if (!file.type.startsWith('image/')) {
       onError(t('studio.023'));
       return;
@@ -627,15 +638,16 @@ const ImageUpload: React.FC<{
     try {
       const processed = await processImageForSlot(file, slot);
       const dataUrl = await blobToDataUrl(processed.blob);
+      if (gen !== uploadGenRef.current) return;
       onError('');
       if (showQualityBadge && processed.width > 0) {
         setHeroDims({ width: processed.width, height: processed.height });
       }
       onChange(dataUrl);
     } catch {
-      onError(t('studio.233'));
+      if (gen === uploadGenRef.current) onError(t('studio.233'));
     } finally {
-      setBusy(false);
+      if (gen === uploadGenRef.current) setBusy(false);
     }
   };
 
@@ -668,7 +680,11 @@ const ImageUpload: React.FC<{
             >{busy ? t('studio.234') : t('studio.122')}</button>
             <button
               type="button"
-              onClick={onClear}
+              onClick={() => {
+                uploadGenRef.current += 1;
+                setBusy(false);
+                onClear();
+              }}
               className="px-3 py-1.5 rounded-lg border-2 border-red-300 text-red-500 text-xs font-black hover:bg-red-50 flex items-center justify-center gap-1"
             >
               <X className="w-3.5 h-3.5" />{t('studio.118')}</button>
@@ -803,7 +819,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // and the 'none' fallback): the merchant's uploaded hero image wins,
   // then the template's cover, then the first product photo — so the top
   // of the preview never renders a blank block.
-  const previewHeroImg = config.images?.hero || meta.previewImage || config.products[0]?.imageUrl;
+  const previewHeroImg = config.images?.hero || meta.previewImage || config.products.find((p) => !isHiddenProduct(p))?.imageUrl;
   // Inline word styling (Module 4): merchant rules from
   // config.textHighlights applied at every generic hero headline slot
   // below — the same nodes TenantLiveStore builds from store_config,
@@ -825,10 +841,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     .map((rule) => rule.fontFamily)
     .filter(Boolean)
     .join('|');
+  const designWorldDisplayFont = designWorldVarsFor(config, meta.id)['--dw-display-font'];
   useEffect(() => {
     ensureGoogleFontLoaded(fontFamily);
+    ensureGoogleFontLoaded(designWorldDisplayFont);
     for (const stack of highlightFonts.split('|')) ensureGoogleFontLoaded(stack);
-  }, [fontFamily, highlightFonts]);
+  }, [fontFamily, highlightFonts, designWorldDisplayFont]);
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
   // Size guide for the product detail (B11): the owner's stored guide,
@@ -1074,7 +1092,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // Dedicated product page (#4): tapping any product opens the shared
   // product page as a full-frame overlay (see the end of this return).
   // `expandedId` is the open product's id; null = storefront.
-  const expandedProduct = expandedId ? config.products.find((p) => p.id === expandedId) ?? null : null;
+  const expandedProduct = expandedId ? config.products.find((p) => p.id === expandedId && !isHiddenProduct(p)) ?? null : null;
  // Countdown ticker (only while a countdown template is previewed).
   useEffect(() => {
     if (!showCountdown) return;
@@ -1370,7 +1388,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // resolve — otherwise the normal buy block.
   const previewOutfit = expandedProduct && features?.outfitBuilder && bundleRule?.kind === 'allPiecesPercent'
     ? (() => {
-      const pieces = resolveOutfitPieces(config.products, bundleRule.groups);
+      const pieces = resolveOutfitPieces(visibleProducts, bundleRule.groups);
       return pieces.length >= 2
         ? { pieces, hotspots: features?.hotspots, bundlePercent: bundleRule.percent }
         : undefined;
@@ -1432,7 +1450,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       (bundleResult.freeShipping ?? false);
     const previewShippingFee = cartTotal > 0 ? (previewShipFree ? 0 : 50) : 0;
     const paradigmProps = {
-      products: config.products,
+      products: visibleProducts,
       currency: config.currency,
       accent: previewAccent,
       onAccText: previewOnAcc,
@@ -1485,7 +1503,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         // Module 4: paradigm templates (Inferno incl.) read the Studio
         // font/accent from these root tokens — changing font or accent
         // in the panel re-renders them with the new values.
-        style={{ '--acc': previewAccent, ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
+        style={{ '--acc': previewAccent, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, '--fx-accent': previewAccent, ...designWorldVarsFor(config, meta.id), ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
       >
         {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
         {previewToastEl}
@@ -1844,7 +1862,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  >
  <bdi>{st(c)}</bdi>
  {features?.filterPills && (
- <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? config.products.length : config.products.filter((p) => p.category === c).length})</span>
+ <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? visibleProducts.length : visibleProducts.filter((p) => p.category === c).length})</span>
  )}
  </button>
  ))}
@@ -1932,7 +1950,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               </div>
               {features?.upsell && (
                 <CartUpsell
-                  products={config.products}
+                  products={visibleProducts}
                   cart={cart}
                   keywords={features.upsell.keywords}
                   maxPrice={features.upsell.maxPrice}
@@ -2500,7 +2518,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             <div className={`store-categories pt-3 ${widePreview ? 'px-8 pt-6' : 'px-3'}`} style={{ order: previewOrderOf('categoriesBar') }}>
               <div className={`grid gap-3 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-2'}`}>
                 {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
-                  const img = config.products.find((p) => p.category === c)?.imageUrl;
+                  const img = visibleProducts.find((p) => p.category === c)?.imageUrl;
                   return (
                     <button
                       key={c}
@@ -2592,8 +2610,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     <span><bdi>{st(c)}</bdi></span>
                     <span className="text-[11px] font-bold opacity-60">
                       {c === allLabel
-                        ? config.products.length
-                        : config.products.filter((p) => p.category === c).length}
+                        ? visibleProducts.length
+                        : visibleProducts.filter((p) => p.category === c).length}
                     </span>
                   </button>
                 ))}
@@ -2622,7 +2640,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 >
                   <bdi>{st(c)}</bdi>
                   {features?.filterPills && (
-                    <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? config.products.length : config.products.filter((p) => p.category === c).length})</span>
+                    <span className="ms-1 text-[10px] font-bold opacity-70">({c === allLabel ? visibleProducts.length : visibleProducts.filter((p) => p.category === c).length})</span>
                   )}
                 </button>
               ))}
@@ -2636,7 +2654,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  <div className="store-categories px-3 pt-3" style={{ order: previewOrderOf('categoriesBar') }}>
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : `grid gap-2 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-3'}`}>
  {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
- const img = config.products.find((p) => p.category === c)?.imageUrl;
+ const img = visibleProducts.find((p) => p.category === c)?.imageUrl;
  return eo.categoryTiles === 'circles' ? (
  <button
  key={c}
@@ -2706,9 +2724,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               between the countdown and the grid. They are template
               identity, not reorderable sections. */}
           <div style={{ order: 35 }}>
-          {page === 'home' && features?.bentoHero && config.products[0] && (
+          {page === 'home' && features?.bentoHero && visibleProducts[0] && (
             <BentoHero
-              product={config.products[0]}
+              product={visibleProducts[0]}
               currency={config.currency}
               accent={previewAccent}
               onAccText={previewOnAcc}
@@ -2719,7 +2737,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           )}
           {page === 'home' && features?.storyRings && (
             <StoryRings
-              rings={resolveStoryRings(config.products, config.categories)}
+              rings={resolveStoryRings(visibleProducts, config.categories)}
               selected={selectedCategory}
               onSelect={(c) => { onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
               accent={previewAccent}
@@ -2727,7 +2745,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           )}
           {page === 'home' && features?.reels && (
             <ReelsFeed
-              products={config.products}
+              products={visibleProducts}
               currency={config.currency}
               accent={previewAccent}
               onAccText={previewOnAcc}
@@ -2740,7 +2758,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           )}
           {page === 'home' && features?.lookbook && (
             <LookbookStrip
-              products={config.products}
+              products={visibleProducts}
               currency={config.currency}
               accent={previewAccent}
               onAccText={previewOnAcc}
@@ -2749,10 +2767,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               onAddToCart={addWithQty}
             />
           )}
-          {page === 'home' && features?.colorwaySwitcher && config.products[0] && (
+          {page === 'home' && features?.colorwaySwitcher && visibleProducts[0] && (
             <ColorwaySwitcher
-              product={config.products[0]}
-              sizes={features.quickSizes ?? config.products[0].sizes ?? []}
+              product={visibleProducts[0]}
+              sizes={features.quickSizes ?? visibleProducts[0].sizes ?? []}
               currency={config.currency}
               accent={previewAccent}
               onAccText={previewOnAcc}
@@ -2760,10 +2778,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               onAddToCart={addWithQty}
             />
           )}
-          {page === 'home' && features?.dealCalculator && config.products[0] && (
+          {page === 'home' && features?.dealCalculator && visibleProducts[0] && (
             <BundleCalculator
-              product={config.products[0]}
-              sizes={features.quickSizes ?? config.products[0].sizes ?? []}
+              product={visibleProducts[0]}
+              sizes={features.quickSizes ?? visibleProducts[0].sizes ?? []}
               currency={config.currency}
               accent={previewAccent}
               onAccText={previewOnAcc}
@@ -2778,7 +2796,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               accent={previewAccent}
               onCta={() => {
                 if (features.bundleBanner?.mode === 'add' && bundleRule?.kind === 'fixedCombo') {
-                  const combo = resolveComboProducts(config.products, bundleRule);
+                  const combo = resolveComboProducts(visibleProducts, bundleRule);
                   if (combo.a) onAddToCart(combo.a);
                   if (combo.b) onAddToCart(combo.b);
                   onScreenChange('cart');
@@ -3207,7 +3225,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             <div className="px-3 pt-3" style={{ order: 55 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.139')}</h3>
               <div className="grid grid-cols-2 gap-2">
-                {config.products.slice(0, 4).map((p) => (
+                {visibleProducts.slice(0, 4).map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -3238,13 +3256,13 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               </div>
             </div>
           )}
-          {page === 'home' && isEasyOrders && (eo.beforeAfter ?? false) && config.products[0] && (
+          {page === 'home' && isEasyOrders && (eo.beforeAfter ?? false) && visibleProducts[0] && (
             <div className="px-3 pt-3" style={{ order: 65 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.140')}</h3>
               <div className="relative rounded-2xl overflow-hidden aspect-[4/3] select-none">
-                <img src={config.products[0].imageUrl} alt={config.products[0].name} className="absolute inset-0 w-full h-full object-cover" />
+                <img src={visibleProducts[0].imageUrl} alt={visibleProducts[0].name} className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${eoBeforeAfter}%` }}>
-                  <img src={config.products[0].imageUrl} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
+                  <img src={visibleProducts[0].imageUrl} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
                 </div>
                 <div className="absolute inset-y-0 bg-white w-1 shadow" style={{ left: `${eoBeforeAfter}%` }} />
                 <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-black">{t('studio.141')}</span>
@@ -3414,7 +3432,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           <StoreProductPage
             key={expandedProduct.id}
             product={expandedProduct}
-            products={config.products}
+            products={visibleProducts}
             currency={config.currency}
             accent={config.accentColor ?? meta.accentColor ?? '#D9722B'}
             onAccText={contrastTextOn(config.accentColor ?? meta.accentColor ?? '#D9722B')}
@@ -3614,16 +3632,29 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Draft restore: same rules as before — restore the saved draft when no
   // explicit template was requested, or when the requested template IS the
   // draft's template. A different requested template starts fresh.
-  const initialDraft = !initialConfig ? loadStudioDraft() : null;
+  const rawDraft = !initialConfig ? loadStudioDraft() : null;
+  // A draft whose config lost its product/category arrays (quota-
+  // truncated or hand-edited localStorage) would crash the preview on
+  // first render — discard it and start from the template defaults.
+  const initialDraft =
+    rawDraft &&
+    Array.isArray(rawDraft.storeConfig?.products) &&
+    Array.isArray(rawDraft.storeConfig?.categories)
+      ? rawDraft
+      : null;
   const draftMatchesRequest =
     !!initialDraft && (!initialTemplateId || initialTemplateId === initialDraft.templateId);
   // Old drafts / deep links may reference a removed template id — fall
   // back to Kaira (the first Figma template) instead of breaking.
   const isValidTemplate = (id: unknown): id is TemplateId =>
     typeof id === 'string' && STUDIO_TEMPLATES.some((t) => t.id === id);
+  // An explicit config wins over a requested template id: App keeps a
+  // stale activeStudioTemplateId after the merchant switches templates
+  // inside Studio and buys, and preferring it here silently discarded
+  // the whole customized config on the next Studio mount.
   const initialId: TemplateId =
-    (initialTemplateId && isValidTemplate(initialTemplateId) ? initialTemplateId : undefined) ||
     (initialConfig && isValidTemplate(initialConfig.templateId) ? initialConfig.templateId : undefined) ||
+    (initialTemplateId && isValidTemplate(initialTemplateId) ? initialTemplateId : undefined) ||
     (initialDraft && isValidTemplate(initialDraft.templateId) ? initialDraft.templateId : undefined) ||
     'kaira-fashion';
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateId>(
@@ -3659,22 +3690,39 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }
     return base;
   });
-  const [selectedFont, setSelectedFont] = useState<FontId>(
-    draftMatchesRequest && initialDraft?.selectedFont
-      ? (initialDraft.selectedFont as FontId)
-      : 'marhey',
-  );
+  const [selectedFont, setSelectedFont] = useState<FontId>(() => {
+    if (draftMatchesRequest && initialDraft?.selectedFont) {
+      return initialDraft.selectedFont as FontId;
+    }
+    // A config that already carries a stamped font (portal edit, Sketch
+    // style, template override) must show that font selected — and in
+    // the preview — not the picker default.
+    const entry = (Object.entries(FONT_FAMILIES) as [FontId, string][]).find(
+      ([, family]) => family === storeConfig.fontFamily,
+    );
+    return entry ? entry[0] : 'marhey';
+  });
   // The template's own display font applies until the merchant picks a font
-  // manually; switching templates resets to the new template's font.
+  // manually; switching templates resets to the new template's font. A
+  // font already stamped into the config counts as picked.
   const [fontTouched, setFontTouched] = useState<boolean>(
-    !!(draftMatchesRequest && initialDraft?.selectedFont),
+    !!(
+      (draftMatchesRequest && initialDraft?.selectedFont) ||
+      storeConfig.fontFamily
+    ),
   );
 
   // Modern color-scheme preset: one-click restyle for any template
   // (accent + light/dark tone). Restored from the draft; old drafts
   // without the field fall back to the template's own colours.
-  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(() =>
-    draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null,
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(
+    () =>
+      (draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null) ??
+      // The config's own stamped scheme (initialConfig, a template's
+      // native scheme, or a draft whose top-level id was lost) drives
+      // the preview tone — without this the preview rendered template
+      // colours while the order/live store rendered the scheme.
+      resolveColorSchemeId(storeConfig.colorSchemeId),
   );
 
   // The initializers above already apply the draft / requested template on
@@ -3934,18 +3982,35 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         setSaveFlash(true);
         setTimeout(() => setSaveFlash(false), 2000);
       }
-    } catch {}
+    } catch {
+      // Quota (large data-URL images) must not look like a successful
+      // manual save: no flash, and say so where upload errors show.
+      if (showFlash) {
+        setUploadError('المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
+      }
+    }
     // M4: cloud save-state for the draft (signed-in only, debounced
     // in userSync; oversized drafts stay device-local).
     queueSaveStudioDraft(draft as unknown as Record<string, unknown>);
-    // Supabase: push the draft into the merchant's live store record when
-    // one already exists (never creates a store by itself).
+    // Supabase: push the draft into the merchant's live store record
+    // ONLY when this draft IS that store (its customDomain slug is the
+    // logged merchant's slug). The old unconditional push meant merely
+    // browsing Studio with another template while logged in overwrote
+    // the live store's identity/products with the draft being viewed.
     try {
       if (isSupabaseConfigured) {
         const loggedSub = localStorage.getItem('sketch_logged_merchant');
-        if (loggedSub) {
+        const draftSlug = (storeConfig.customDomain || '')
+          .split('#/store/')
+          .pop()
+          ?.split(/[/?#]/)[0]
+          .replace(/\..+$/, '')
+          .toLowerCase();
+        if (loggedSub && draftSlug === loggedSub.toLowerCase()) {
           void loadTenantStore(loggedSub).then((store) => {
-            if (store) void saveTenantStore({ ...store, storeConfig });
+            if (store && store.subdomain === loggedSub) {
+              void saveTenantStore({ ...store, storeConfig });
+            }
           });
         }
       }
@@ -4021,9 +4086,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ...p,
       accentColor: scheme ? scheme.accent : meta.accentColor,
       colorSchemeId: scheme ? scheme.id : undefined,
-      // Picking a scheme resets the dark/light flip: the scheme's own
-      // tone shows first, the toggle can flip it again afterwards.
-      colorMode: undefined,
+      // Picking a scheme resets the dark/light flip to the scheme's
+      // (or template's) native tone, stamped EXPLICITLY: `undefined`
+      // is dropped by the draft JSON round-trip and the merge guard
+      // then resurrects the live store's old flipped mode.
+      colorMode: (scheme ? scheme.dark : meta.dark) ? 'dark' : 'light',
     }));
   };
 
@@ -4056,7 +4123,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ...p,
       accentColor: tokens.accentColor,
       colorSchemeId: tokens.colorSchemeId,
-      colorMode: undefined,
+      colorMode: getColorScheme(tokens.colorSchemeId)?.dark ? 'dark' : 'light',
       fontFamily: tokens.fontFamily,
       // Referral lock: the style's layout preset only applies once
       // structure editing is unlocked; colours/font always apply.
@@ -4067,6 +4134,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   };
 
   const handleSelectTemplate = (tmplId: TemplateId) => {
+    // Re-picking the current template must not wipe every edit.
+    if (tmplId === selectedTemplateId) return;
     playPaperFlip();
     setSelectedTemplateId(tmplId);
     const next = buildInitialStoreConfig(tmplId);
@@ -4076,11 +4145,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     if (scheme) {
       next.accentColor = scheme.accent;
       next.colorSchemeId = scheme.id;
-      // Scheme tone wins over the new template's stamped native mode.
-      next.colorMode = undefined;
+      // Scheme tone wins over the new template's stamped native mode
+      // (explicit, like applyColorScheme — never `undefined`).
+      next.colorMode = scheme.dark ? 'dark' : 'light';
     }
     setStoreConfig(next);
-    setFontTouched(false);
+    // The new template's stamped font (override) or its own display
+    // font applies; a previously picked font does not carry over.
+    setFontTouched(!!next.fontFamily);
     setCart([]);
     setSelectedCategory(t('studio.026'));
     setScreen('home');
@@ -4093,7 +4165,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     const turningOn = !isSectionOn(storeConfig, key);
     setStoreConfig((prev) => ({
       ...prev,
-      sections: { ...prev.sections, [key]: !prev.sections[key] },
+      // isSectionOn treats a missing key as ON; negating the raw
+      // undefined made the first click on an old config a no-op.
+      sections: { ...prev.sections, [key]: !isSectionOn(prev, key) },
     }));
     if (turningOn) {
       const target =
@@ -4279,7 +4353,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     playClick();
     const copy: CustomProduct = {
       ...JSON.parse(JSON.stringify(source)),
-      id: `prod-${Date.now()}`,
+      id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: `${source.name} ${t('editor.copySuffix')}`,
     };
     setStoreConfig((prev) => {
@@ -4393,7 +4467,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     () => ({
       config: storeConfig,
       meta: previewMeta,
-      fontFamily: fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily,
+      // Live parity: TenantLiveStore renders config.fontFamily ??
+      // template font, so the preview must too — a stamped font the
+      // picker state doesn't know about (override/portal/Sketch style)
+      // still previews exactly as it will ship.
+      fontFamily: storeConfig.fontFamily ?? (fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily),
       cart,
       onAddToCart: addToCart,
       onUpdateQty: updateQty,
@@ -4431,11 +4509,37 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       ? storeConfig.layoutPreset
       : storeLayoutFor(selectedTemplateId);
   const activePreset = layoutPresetById(activePresetId);
+  // Paradigm templates own their whole viewport (see StorefrontPreview):
+  // section toggles / layout axes / hero-banner images do not reshape
+  // them, in preview or live. The panels say so instead of offering
+  // controls that silently do nothing on these templates.
+  const paradigmFeatures = getTemplateFeatures(selectedTemplateId);
+  const isParadigmTemplate = !!(
+    paradigmFeatures?.accordionBlinds || paradigmFeatures?.dualTrack ||
+    paradigmFeatures?.galleryDock || paradigmFeatures?.archiveTable ||
+    paradigmFeatures?.studioOS || paradigmFeatures?.studioOSLight ||
+    paradigmFeatures?.spatialCanvas || paradigmFeatures?.dispenserBox ||
+    paradigmFeatures?.ritualConcierge || paradigmFeatures?.proofStage ||
+    paradigmFeatures?.runwayRail || paradigmFeatures?.cardDeck ||
+    paradigmFeatures?.lookbookSpread || paradigmFeatures?.milestoneTrack ||
+    paradigmFeatures?.stackTimeline || paradigmFeatures?.bentoGrid ||
+    paradigmFeatures?.broadsheet || paradigmFeatures?.filmstrip ||
+    paradigmFeatures?.luggageChapters || paradigmFeatures?.vsDuel ||
+    paradigmFeatures?.kineticRibbons || paradigmFeatures?.monolithConfigurator ||
+    paradigmFeatures?.infernoPizza
+  );
+  const paradigmNotice = isParadigmTemplate ? (
+    <p className="text-[11px] font-bold leading-relaxed rounded-xl border-2 border-dashed border-[#D9722B]/60 bg-[#D9722B]/10 px-3 py-2">
+      {lang === 'ar'
+        ? 'القالب ده له هيكل خاص ثابت — الأقسام والهيكل وصور الهيرو/البانر مش هتغيّر شكله. الألوان والخط والمنتجات والاسم بتتطبق عادي.'
+        : 'This template has a fixed signature structure — sections, layout and hero/banner images will not reshape it. Colours, font, products and name still apply.'}
+    </p>
+  ) : null;
   // Item 7 — is the draft already wearing the Sketch Order style?
   // (Used for the preset button's active ring.)
   const sketchStyleActive = !!sketchTokens &&
     storeConfig.accentColor === sketchTokens.accentColor &&
-    (fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily) === sketchTokens.fontFamily &&
+    (storeConfig.fontFamily ?? (fontTouched ? FONT_FAMILIES[selectedFont] : meta.fontFamily)) === sketchTokens.fontFamily &&
     activePresetId === sketchTokens.layoutPreset &&
     (sketchTokens.colorSchemeId === undefined || storeConfig.colorSchemeId === sketchTokens.colorSchemeId);
   const customLayout = isCustomLayout(storeConfig);
@@ -5154,6 +5258,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 placeholder="01xxxxxxxxx"
               />
             </Field>
+            {!validateEgyptianPhone(storeConfig.whatsappNumber).ok && (
+              <p className="text-[11px] font-bold text-red-500 leading-relaxed">
+                {lang === 'ar'
+                  ? 'اكتب رقم واتساب حقيقي (01xxxxxxxxx) — الرقم التجريبي مش هيوصل لمتجرك، وهنطلبه منك تاني عند الشراء.'
+                  : 'Enter a real WhatsApp number (01xxxxxxxxx) — the placeholder will not reach your store and checkout will ask again.'}
+              </p>
+            )}
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.153')}</span>
               <ImageUpload
@@ -5161,7 +5272,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 slot="logo"
                 value={storeConfig.images?.logo}
                 onChange={(v) => setImages({ logo: v })}
-                onClear={() => setImages({ logo: undefined })}
+                onClear={() => setImages({ logo: '' })}
                 onError={setUploadError}
               />
             </div>
@@ -5310,7 +5421,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       setStoreConfig((p) => ({ ...p, fontFamily: FONT_FAMILIES[f.id] }));
                     }}
                     className={`px-3 py-2 rounded-xl border-2 text-xs font-black ${
-                      selectedFont === f.id
+                      // Active only when this font is actually in
+                      // effect — not the picker default on a template
+                      // wearing its own display font.
+                      (storeConfig.fontFamily
+                        ? storeConfig.fontFamily === FONT_FAMILIES[f.id]
+                        : fontTouched && selectedFont === f.id)
                         ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
                         : 'border-black/40 hover:border-black'
                     }`}
@@ -5411,6 +5527,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <p className="text-xs font-bold opacity-70">
               {t('studio.192', { count: activeSectionsCount })}
             </p>
+            {paradigmNotice}
             {/* Reorder strip: the six flow sections as draggable chips, in
                 live order. Horizontally scrollable when the panel is
                 narrow; chips drag left/right to reorder (pointer events,
@@ -5538,6 +5655,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             onToggle={() => toggleStudioSection('layout')}
           >
             <p className="text-xs font-bold opacity-70">{t('layoutChooser.hint')}</p>
+            {paradigmNotice}
             {layoutLocked && (
               <ReferralLockNotice
                 credited={referral.status?.creditedCount}
@@ -5900,7 +6018,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 showQualityBadge
                 value={storeConfig.images?.hero}
                 onChange={(v) => setImages({ hero: v })}
-                onClear={() => setImages({ hero: undefined })}
+                onClear={() => setImages({ hero: '' })}
                 onError={setUploadError}
               />
             </div>
@@ -5911,11 +6029,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 slot="hero"
                 value={storeConfig.images?.banner}
                 onChange={(v) => setImages({ banner: v })}
-                onClear={() => setImages({ banner: undefined })}
+                onClear={() => setImages({ banner: '' })}
                 onError={setUploadError}
               />
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
+            {paradigmNotice}
             <p className="text-[11px] font-bold opacity-60 leading-relaxed">{t('studio.163')}</p>
           </Panel>
 
@@ -5990,7 +6109,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {[
                 ['المنتجات', String(storeConfig.products.length)],
                 ['التصنيفات', String(storeConfig.categories.length)],
-                ['الأقسام المفعّلة', `${activeSectionsCount} من 4`],
+                ['الأقسام المفعّلة', `${activeSectionsCount} من ${sectionDefs.length}`],
                 ['في السلة', previewCartCount > 0 ? `${previewCartCount} • ${fmt(previewCartTotal)}` : 'فارغة'],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-2 text-xs">

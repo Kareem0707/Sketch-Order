@@ -86,3 +86,51 @@ export function defaultShippingFeeFor(governorate: string): number | undefined {
   const key = normalizeGovernorate(governorate) as EgyptGovernorate;
   return DEFAULT_GOVERNORATE_SHIPPING_FEES[key];
 }
+
+/** Keep only real governorates with a sane fee. Legacy city keys
+ *  (المنصورة / طنطا / القاهرة والجيزة) fold into their governorate;
+ *  an explicit governorate fee always wins over a folded alias. */
+export function sanitizeShippingFees(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const known = new Set<string>(EGYPT_GOVERNORATES);
+  // Aliases first so a canonical entry overwrites them below.
+  const entries = Object.entries(raw).sort(([a], [b]) =>
+    Number(known.has(a)) - Number(known.has(b)),
+  );
+  for (const [key, value] of entries) {
+    const gov = normalizeGovernorate(key);
+    if (!known.has(gov)) continue;
+    const fee = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(fee) || fee < 0) continue;
+    out[gov] = Math.round(fee);
+  }
+  return out;
+}
+
+export interface ShippingFeeSettings {
+  shippingFees?: Record<string, number>;
+  shippingFeeDefault?: number;
+  freeShippingThreshold?: number;
+}
+
+/** The one checkout-fee rule: free-shipping threshold, then the
+ *  merchant's per-governorate fee, then their flat default, then
+ *  the governorate default. Empty subtotal ships for 0. */
+export function resolveShippingFee(
+  settings: ShippingFeeSettings | null | undefined,
+  governorate: string,
+  subtotal = 1,
+): number {
+  if (subtotal <= 0) return 0;
+  const threshold = settings?.freeShippingThreshold;
+  if (typeof threshold === 'number' && threshold > 0 && subtotal >= threshold) return 0;
+  const fees = sanitizeShippingFees(settings?.shippingFees);
+  const per = fees[normalizeGovernorate(governorate)];
+  if (typeof per === 'number') return per;
+  const def = settings?.shippingFeeDefault;
+  if (typeof def === 'number' && Number.isFinite(def) && def >= 0) return Math.round(def);
+  return defaultShippingFeeFor(governorate) ?? 50;
+}

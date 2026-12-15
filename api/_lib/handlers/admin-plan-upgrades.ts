@@ -101,7 +101,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (!cfg) {
     res.status(503).json({
       ok: false, errorCode: 'missing_service_role',
-      messageAr: 'واجهة طلبات الترقية مش مهيأة لسه (SUPABASE_SERVICE_ROLE_KEY ناقص في Vercel).',
+      messageAr: 'طلبات الترقية مش مهيأة لسه — راجع إعدادات الموقع.',
     });
     return;
   }
@@ -138,14 +138,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!['approve', 'reject', 'receipt'].includes(action)) {
       res.status(400).json({
         ok: false, errorCode: 'unknown_action',
-        messageAr: 'الإجراء ده مش مدعوم — المتاح: approve / reject / receipt.',
+        messageAr: 'الإجراء ده مش مدعوم.',
       });
       return;
     }
     if (!requestCode) {
       res.status(400).json({
         ok: false, errorCode: 'validation',
-        messageAr: 'رقم طلب الترقية لازم يكون بصيغة UP-XXXXXX.',
+        messageAr: 'رقم طلب الترقية مش صحيح.',
       });
       return;
     }
@@ -173,7 +173,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (!signed) {
         res.status(502).json({
           ok: false, errorCode: 'receipt_sign_failed',
-          messageAr: 'توليد رابط الإيصال الخاص فشل — حاول تاني.',
+          messageAr: 'فتح الإيصال فشل — حاول تاني.',
           requestCode,
         });
         return;

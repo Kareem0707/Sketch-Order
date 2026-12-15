@@ -43,7 +43,8 @@ interface AnalyticsModuleProps {
   activeStoresCount: number;
 }
 
-const DONUT_COLORS = ['#F97316', '#141517', '#5A5E68', '#E6E3DC'];
+// Visible on white AND dark cards (ink/cream segments vanished).
+const DONUT_COLORS = ['#F97316', '#14B8A6', '#F59E0B', '#94A3B8'];
 
 function downloadCsv(orders: AdminOrder[], range: AnalyticsRange) {
   const csv = buildOrdersCsv(orders);

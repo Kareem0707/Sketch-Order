@@ -60,6 +60,20 @@ export const DYNAMIC_FONT_CSS2: Record<string, string> = {
     'ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700',
   ),
   'Plus Jakarta Sans': css2('Plus Jakarta Sans', 'wght@400;500;600;700;800'),
+  // Latin display families template metas + design worlds name as the
+  // FIRST stack entry (Archivo/Inter/Poppins/Jost/Anton/Cormorant/
+  // Quicksand) and the platform heading fallbacks (Caveat/Lalezar,
+  // index.css). Audit C (2026-12-15): these nine were missing, so a
+  // bought store depended solely on index.html's combined link.
+  Archivo: css2('Archivo', 'wght@400;500;600;700;800;900'),
+  Inter: css2('Inter', 'wght@400;500;600;700;800'),
+  Poppins: css2('Poppins', 'wght@400;500;600;700;800'),
+  Jost: css2('Jost', 'wght@400;500;600;700'),
+  Anton: css2('Anton', 'wght@400'),
+  'Cormorant Garamond': css2('Cormorant Garamond', 'wght@500;600;700'),
+  Quicksand: css2('Quicksand', 'wght@400;500;600;700'),
+  Caveat: css2('Caveat', 'wght@600;700'),
+  Lalezar: css2('Lalezar', 'wght@400'),
 };
 
 /** Lower-cased lookup incl. the short names specs/copy use. */
@@ -71,6 +85,7 @@ const CANONICAL_BY_LOWER: Record<string, string> = {
   'noto kufi': 'Noto Kufi Arabic',
   baloo: 'Baloo Bhaijaan 2',
   'baloo bhaijaan': 'Baloo Bhaijaan 2',
+  cormorant: 'Cormorant Garamond',
 };
 
 /** Canonical Google Fonts family for a stack entry, or null when the

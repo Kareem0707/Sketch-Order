@@ -21,6 +21,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
   ArrowLeft,
@@ -81,15 +82,7 @@ export interface DiyaDualTrackProps {
 type TrackMode = 'showcase' | 'cod' | 'cart';
 type RailTab = 'explore' | 'light' | 'search' | 'dims';
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 const FILTERS = ['الكل', 'الأباجورات', 'النجف المعلق', 'أباليك الحائط', 'قطع منزلية'];
 
@@ -1558,16 +1551,15 @@ const CodPanel: React.FC<{
         </label>
         <label className="diya-field">
           المحافظة
-          <select
+          <SketchSelect
             value={governorate}
-            onChange={(e) => setGovernorate(e.target.value)}
-          >
-            {GOVERNORATES.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setGovernorate(v)}
+            options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+            theme="light"
+            aria-label="المحافظة"
+            menuFontFamily="var(--store-font-family, inherit)"
+            accentColor={accent}
+          />
         </label>
         <label className="diya-field">
           المنطقة / الحي
@@ -1650,7 +1642,7 @@ const DIYASTYLE = `
 .diya-root *{box-sizing:border-box}
 .diya-root img{display:block;max-width:100%}
 .diya-root button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
-.diya-root input,.diya-root select{font-family:inherit}
+.diya-root input,.diya-root select,.diya-root .sketch-select-trigger{font-family:inherit}
 .diya-ic{width:20px;height:20px}
 .diya-ic-sm{width:15px;height:15px;flex-shrink:0}
 .diya-star{fill:currentColor}
@@ -1781,8 +1773,8 @@ const DIYASTYLE = `
 .diya-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .diya-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:800}
 .diya-field-wide{grid-column:1/-1}
-.diya-field input,.diya-field select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--diya-hair);background:var(--diya-card);font-size:13px;font-weight:700;color:var(--diya-ink)}
-.diya-field input:focus,.diya-field select:focus{outline:2px solid var(--diya-terra);outline-offset:1px;border-color:transparent}
+.diya-field input,.diya-field select,.diya-field .sketch-select-trigger{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--diya-hair);background:var(--diya-card);font-size:13px;font-weight:700;color:var(--diya-ink)}
+.diya-field input:focus,.diya-field select:focus,.diya-field .sketch-select-trigger:focus{outline:2px solid var(--diya-terra);outline-offset:1px;border-color:transparent}
 .diya-field-err{font-size:11px;font-weight:800;color:#B3261E}
 .diya-trust{display:flex;flex-wrap:wrap;gap:8px}
 .diya-trust span{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:rgba(217,107,39,.09);color:var(--diya-terra);font-size:11px;font-weight:900}

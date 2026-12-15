@@ -9,19 +9,34 @@ import React from 'react';
 import { Crown, Lock } from 'lucide-react';
 import {
   MERCHANT_PLAN_LABEL_AR,
+  MERCHANT_PLAN_PRICE_EGP,
   UPGRADE_ORDER_LINK,
   type MerchantPlanId,
   type QuotaState,
 } from '../../config/merchant-plans';
+import { effectivePlan, usePricingState } from '../../lib/pricingPlans';
+import { formatNum } from '../../utils/format-numbers';
+
+/** Live upgrade difference (published Pro − Economy), never a
+ *  hard-coded figure that drifts when prices change. */
+export function useUpgradeDiffEgp(): number {
+  usePricingState();
+  const economy =
+    effectivePlan('economy').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.economy ?? 1250;
+  const pro = effectivePlan('pro').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.pro ?? 2400;
+  return pro - economy;
+}
 
 /** The single upgrade button used by every economy lock/quota. */
 export const PlanUpgradeButton: React.FC<{
-  onUpgrade?: () => void;
+  /** null = render nothing (admin support view). */
+  onUpgrade?: (() => void) | null;
   className?: string;
 }> = ({ onUpgrade, className }) => {
+  if (onUpgrade === null) return null;
   const cls =
     className ??
-    'inline-flex items-center gap-1.5 rounded-xl bg-[#D9722B] px-4 py-2 text-xs font-black text-white shadow-sm transition-transform active:scale-95';
+    'inline-flex items-center gap-1.5 rounded-xl bg-[#C2410C] px-4 py-2 text-xs font-black text-white shadow-sm transition-transform active:scale-95';
   if (!onUpgrade) {
     return (
       <a href={UPGRADE_ORDER_LINK} data-upgrade-cta="plan-upgrade" className={cls}>
@@ -67,7 +82,7 @@ export const PlanPreviewSwitcher: React.FC<{
         onClick={() => onChange(plan)}
         className={`rounded-full px-3 py-1.5 text-[11px] font-black whitespace-nowrap transition-colors ${
           value === plan
-            ? 'bg-[#D9722B] text-white'
+            ? 'bg-[#C2410C] text-white'
             : 'opacity-70 hover:opacity-100'
         }`}
       >
@@ -84,34 +99,42 @@ export const LockedFeature: React.FC<{
   featureAr: string;
   storeName: string;
   dark?: boolean;
-  /** Opens PlanUpgradeModal in the merchant portal. */
-  onUpgrade?: () => void;
+  /** Opens PlanUpgradeModal in the merchant portal. null = no button
+   *  (admin support view — only the owner can submit an upgrade). */
+  onUpgrade?: (() => void) | null;
   children?: React.ReactNode;
-}> = ({ featureAr, dark, onUpgrade, children }) => (
+}> = ({ featureAr, dark, onUpgrade, children }) => {
+  const diffEgp = useUpgradeDiffEgp();
+  return (
   <div
     data-locked-feature={featureAr}
     className={`relative overflow-hidden rounded-2xl border-2 border-dashed ${
       dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-[#0F0F0F]/25 bg-white'
     }`}
   >
+    {/* inert: blurred preview must not be keyboard-focusable or
+        activatable behind the lock (pointer-events-none alone left
+        Tab/Enter able to reach locked controls). */}
     {children ? (
-      <div aria-hidden className="pointer-events-none select-none blur-[6px] opacity-60">
+      <div aria-hidden inert className="pointer-events-none select-none blur-[6px] opacity-60">
         {children}
       </div>
     ) : null}
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-5 text-center">
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D9722B]/15 text-[#D9722B]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
         <Lock className="h-5 w-5" />
       </span>
       <p className="text-sm font-black">{featureAr} — متاحة في الباقة الاحترافية Pro</p>
       <p className="max-w-sm text-[11px] font-bold opacity-70">
-        رقّي متجرك للاحترافية وادفع فرق الباقة بس (1,150 ج.م) عشان تفعّل
-        الميزة دي وكل أدوات Merchant OS.
+        {onUpgrade === null
+          ? 'الميزة دي بتتفعّل لما صاحب المتجر يرقّي باقته للاحترافية.'
+          : `رقّي متجرك للاحترافية وادفع فرق الباقة بس (${formatNum(diffEgp)} ج.م) عشان تفعّل الميزة دي وكل أدوات الباقة الاحترافية.`}
       </p>
-      <PlanUpgradeButton onUpgrade={onUpgrade} />
+      {onUpgrade !== null && <PlanUpgradeButton onUpgrade={onUpgrade} />}
     </div>
   </div>
-);
+  );
+};
 
 /** Quota meter (categories/products). Unlimited plans show ∞. */
 export const QuotaMeter: React.FC<{
@@ -119,8 +142,8 @@ export const QuotaMeter: React.FC<{
   quota: QuotaState;
   storeName: string;
   featureAr: string;
-  /** Opens PlanUpgradeModal in the merchant portal. */
-  onUpgrade?: () => void;
+  /** Opens PlanUpgradeModal in the merchant portal. null = no button. */
+  onUpgrade?: (() => void) | null;
 }> = ({ labelAr, quota, onUpgrade }) => (
   <div data-quota-meter={labelAr} className="space-y-1.5">
     <div className="flex items-center justify-between text-xs font-black">
@@ -141,13 +164,15 @@ export const QuotaMeter: React.FC<{
     )}
     {quota.atLimit && (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-[11px] font-bold text-red-500">
+        <p className="text-[11px] font-bold text-red-700 dark:text-red-400">
           وصلت للحد الأقصى في باقتك — الاحترافية بعدد غير محدود.
         </p>
-        <PlanUpgradeButton
-          onUpgrade={onUpgrade}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#D9722B] px-3 py-1.5 text-[11px] font-black text-white shadow-sm transition-transform active:scale-95"
-        />
+        {onUpgrade !== null && (
+          <PlanUpgradeButton
+            onUpgrade={onUpgrade}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C2410C] px-3 py-1.5 text-[11px] font-black text-white shadow-sm transition-transform active:scale-95"
+          />
+        )}
       </div>
     )}
   </div>

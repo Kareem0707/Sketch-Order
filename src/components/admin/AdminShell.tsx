@@ -163,7 +163,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [schemaDismissed, setSchemaDismissed] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedSql, setCopiedSql] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [avatarBroken, setAvatarBroken] = useState(false);
   useEffect(() => {
     setAvatarBroken(false);
@@ -201,10 +201,11 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
   const copySql = async () => {
     try {
       await navigator.clipboard.writeText(ADMIN_SCHEMA_SQL);
-      setCopiedSql(true);
-      window.setTimeout(() => setCopiedSql(false), 3000);
+      setCopiedSql('copied');
+      window.setTimeout(() => setCopiedSql('idle'), 3000);
     } catch {
-      setCopiedSql(false);
+      setCopiedSql('failed');
+      window.setTimeout(() => setCopiedSql('idle'), 3000);
     }
   };
 
@@ -582,12 +583,12 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-2.5">
                       <button type="button" onClick={() => void copySql()} className={btnAccent}>
-                        {copiedSql ? (
+                        {copiedSql === 'copied' ? (
                           <Check className="w-3.5 h-3.5" strokeWidth={2} />
                         ) : (
                           <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
                         )}
-                        {copiedSql ? 'اتنسخ كود SQL' : 'نسخ كود SQL'}
+                        {copiedSql === 'copied' ? 'اتنسخ كود SQL' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ كود SQL'}
                       </button>
                       <button
                         type="button"

@@ -75,7 +75,7 @@ export const SupportAttachments: React.FC<{
           key={a.path}
           className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${
             tone === 'customer'
-              ? 'bg-white/15 text-white'
+              ? 'bg-black/20 text-white'
               : 'bg-[#FAF9F6] dark:bg-[#111318] text-[#141517] dark:text-[#F4F5F7] border border-[#E6E3DC] dark:border-white/10'
           }`}
         >
@@ -84,7 +84,7 @@ export const SupportAttachments: React.FC<{
             <span className="block truncate text-xs font-black" dir="auto">
               {a.name}
             </span>
-            <span className="block text-[10px] font-bold opacity-70" dir="ltr">
+            <span className="block text-[10px] font-bold opacity-90" dir="ltr">
               {formatFileSize(a.size)}
             </span>
           </span>
@@ -97,8 +97,8 @@ export const SupportAttachments: React.FC<{
               aria-label={`تنزيل ${a.name}`}
               className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-black transition-colors ${
                 tone === 'customer'
-                  ? 'bg-white/20 hover:bg-white/30 text-white'
-                  : 'bg-[#141517] dark:bg-[#F97316] hover:bg-[#2a2c30] dark:hover:bg-[#EA580C] text-white'
+                  ? 'bg-white hover:bg-[#FFF7ED] text-[#9A3412]'
+                  : 'bg-[#141517] dark:bg-[#C2410C] hover:bg-[#2a2c30] dark:hover:bg-[#9A3412] text-white'
               }`}
             >
               <Download className="w-3.5 h-3.5" strokeWidth={2} />

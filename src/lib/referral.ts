@@ -347,6 +347,9 @@ export function useReferralStatus(emailHint?: string | null): {
 
   useEffect(() => {
     let cancelled = false;
+    // Never carry the previous account's credited count / unlock
+    // into a new identity while the fresh status loads.
+    setStatus(null);
     setLoading(true);
     void fetchReferralStatus().then((next) => {
       if (cancelled) return;

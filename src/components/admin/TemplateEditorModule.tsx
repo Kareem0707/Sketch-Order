@@ -587,7 +587,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
         result.source === 'cloud'
           ? `${summaryAr} — اتنشر على الموقع.`
           : `${summaryAr} — ${result.warningAr ?? 'اتحفظ محلياً.'}`,
-        true,
+        result.source === 'cloud',
       );
       return result;
     } finally {
@@ -621,7 +621,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
         result.source === 'cloud'
           ? 'اتحذف التعديل — القالب رجع للافتراضي على الموقع.'
           : `اتحذف محلياً. ${result.warningAr ?? ''}`,
-        true,
+        result.source === 'cloud',
       );
     } finally {
       setBusy(false);

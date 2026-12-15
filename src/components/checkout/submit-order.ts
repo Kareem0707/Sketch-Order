@@ -297,6 +297,10 @@ export async function fallbackDirectOrderSubmit(
       receipt_uploaded_at: order.receiptUploadedAt ?? new Date().toISOString(),
       notes: order.notes ?? null,
       promo_code: order.promoCode ?? null,
+      // Referral attribution must survive the fallback path too —
+      // approval credits the referrer from these columns.
+      referral_code: order.referralCode ?? null,
+      referrer_slug: order.referrerSlug ?? null,
       original_amount: order.originalAmount ?? null,
       discount_pct: order.discountPct ?? null,
       status: 'pending_review',
@@ -314,6 +318,8 @@ export async function fallbackDirectOrderSubmit(
       const {
         store_config: _sc,
         promo_code: _pc,
+        referral_code: _rc,
+        referrer_slug: _rs,
         original_amount: _oa,
         discount_pct: _dp,
         ...core

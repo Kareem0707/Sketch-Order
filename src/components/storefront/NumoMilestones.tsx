@@ -18,6 +18,7 @@
 // no photos of girls, no women's photos.
 
 import React, { useMemo, useRef, useState } from 'react';
+import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
   Baby,
@@ -65,15 +66,7 @@ const VODAFONE_CASH_NUMBER = '01090678070';
 const INSTAPAY_NUMBER = '01116610361';
 const WHATSAPP_NUMBER = '201090678070';
 
-const GOVERNORATES = [
-  'القاهرة',
-  'الجيزة',
-  'الإسكندرية',
-  'المنصورة',
-  'طنطا',
-  'الشرقية',
-  'أسيوط',
-];
+const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
 // Compare-at prices for the milestone boxes (fallback when the
 // product carries no originalPrice).
@@ -1296,15 +1289,16 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                   </label>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
                     المحافظة
-                    <select
+                    <SketchSelect
                       value={governorate}
-                      onChange={(e) => setGovernorate(e.target.value)}
-                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
-                    >
-                      {GOVERNORATES.map((g) => (
-                        <option key={g} value={g}>{g}</option>
-                      ))}
-                    </select>
+                      onChange={(v) => setGovernorate(v)}
+                      options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+                      theme="light"
+                      aria-label="المحافظة"
+                      menuFontFamily="var(--store-font-family, inherit)"
+                      accentColor={accent}
+                      triggerStyle={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                    />
                   </label>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
                     العنوان بالتفصيل

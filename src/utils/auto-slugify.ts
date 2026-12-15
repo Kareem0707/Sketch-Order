@@ -1,8 +1,10 @@
 // Sketch Order — auto store slug from the brand name (Module 5).
 //
-// generateStoreSlug('متجر سترة للأزياء') -> 'sitra-lazyaa' style output:
+// generateStoreSlug('متجر سترة للأزياء') -> 'sitra-azia' style output:
 // filler words (متجر / محل / شركة / براند, with or without ال) are
-// stripped, curated brand words use their hand-picked Latin spelling,
+// stripped, the definite article ال (and the ل+ال contraction لل in
+// للأزياء / للتجارة) is dropped so النور -> 'nor' not 'alnor',
+// curated brand words use their hand-picked Latin spelling,
 // every other Arabic letter goes through the transliteration map
 // below, Latin text is lowercased, anything that is not [a-z0-9]
 // becomes a hyphen, repeats collapse, and the result is capped at
@@ -40,6 +42,8 @@ const CURATED_WORDS: Record<string, string> = {
   'نبته': 'nabta',
   'درب': 'darb',
   'بيتزا': 'pizza',
+  // ال is part of the word here, never strip it to 'lah'.
+  'الله': 'allah',
 };
 
 // Arabic -> Latin transliteration, Egyptian-leaning (ج = g is NOT
@@ -83,6 +87,12 @@ const LETTER_MAP: Record<string, string> = {
   'ؤ': 'w',
   'ئ': 'y',
   'ء': '',
+  // Loanword letters Egyptian brands write with (ڤيولا / چيلي):
+  // without these they vanished into hyphens ('iola' / 'ili').
+  'ڤ': 'v',
+  'چ': 'j',
+  'پ': 'p',
+  'گ': 'g',
 };
 
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
@@ -124,10 +134,16 @@ export function generateStoreSlug(brandName: string): string {
     .filter((w) => !FILLER_WORDS.has(w));
 
   const parts = words.map((word) => {
-    const bare = word.startsWith('ال') && word.length > 3 ? word.slice(2) : word;
-    const curated = CURATED_WORDS[word] ?? CURATED_WORDS[bare];
+    const curated = CURATED_WORDS[word];
     if (curated) return curated;
-    return transliterateWord(word);
+    // Drop the article: للX is ل+ال+X (للأزياء -> أزياء), الX is
+    // article + noun (النور -> نور). Only when a real stem remains
+    // (>= 2 chars), so short words like الاسم -> 'asm' still work
+    // but a bare ال/لل never empties the part.
+    let stem = word;
+    if (stem.startsWith('لل') && stem.length > 4) stem = stem.slice(2);
+    else if (stem.startsWith('ال') && stem.length > 3) stem = stem.slice(2);
+    return CURATED_WORDS[stem] ?? transliterateWord(stem);
   });
 
   const slug = parts

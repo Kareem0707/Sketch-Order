@@ -45,6 +45,8 @@ export const UnsyncedLocalOrderNotice: React.FC<{
 
   const handleDelete = () => {
     if (busy) return;
+    // This local record may be the only copy of the order.
+    if (!window.confirm('حذف الطلب المحلي ده نهائياً؟ لو ما اتبعتش للإدارة قبل كده، مش هيبقى له نسخة تانية.')) return;
     playClick();
     setBusy('delete');
     deleteUnsyncedLocalOrder(order.orderCode);
@@ -72,8 +74,8 @@ export const UnsyncedLocalOrderNotice: React.FC<{
         className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-black cursor-pointer"
       >
         <span>
-          يوجد طلب محلي قديم (<span dir="ltr" className="font-mono">#{order.orderCode}</span>)
-          لم يُرفع للسحابة بعد
+          يوجد طلب قديم على الجهاز ده (<span dir="ltr" className="font-mono">#{order.orderCode}</span>)
+          لسه ما وصلش للإدارة
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -83,28 +85,28 @@ export const UnsyncedLocalOrderNotice: React.FC<{
       {open && (
         <div className="px-3 pb-3 space-y-2">
           <p className="text-[11px] font-bold leading-relaxed opacity-80">
-            الطلب ده محفوظ على الجهاز ده بس ومش ظاهر في حسابك السحابي
+            الطلب ده محفوظ على الجهاز ده بس ومش ظاهر في حسابك
             {order.brandName ? <> — متجر «{order.brandName}»</> : null}
             {order.slug ? (
               <>
                 {' '}(<span dir="ltr" className="font-mono">/store/{order.slug}</span>)
               </>
             ) : null}
-            . ارفعه للسحابة عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
+            . ابعته عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
           </p>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               disabled={busy !== null}
               onClick={() => void handleUpload()}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black bg-[#D9722B] hover:bg-[#C25E1D] text-white disabled:opacity-60 cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black bg-[#C2410C] hover:bg-[#9A3412] text-white disabled:opacity-60 cursor-pointer"
             >
               {busy === 'upload' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <CloudUpload className="w-3.5 h-3.5" />
               )}
-              {busy === 'upload' ? 'جاري الرفع...' : 'رفع للسحابة الآن'}
+              {busy === 'upload' ? 'جاري الإرسال...' : 'إرسال الطلب للإدارة'}
             </button>
             <button
               type="button"
@@ -125,7 +127,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
               role="status"
               className={`text-[11px] font-bold leading-relaxed ${
                 note.ok
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-red-600 dark:text-red-400'
               }`}
             >
