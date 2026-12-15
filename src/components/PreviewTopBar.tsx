@@ -168,7 +168,6 @@ export const DesktopPreviewFrame: React.FC<{
   dataAttrs?: Record<string, string>;
   children: React.ReactNode;
 }> = ({ browserLabel, nativeChrome, contentDir = 'rtl', overlay, dataAttrs, children }) => {
-  const { t } = useLanguage();
   const bodyRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
@@ -253,17 +252,8 @@ export const DesktopPreviewFrame: React.FC<{
       data-preview-device="desktop"
       data-desktop-miniature=""
       data-is-mobile-view={String(device.isMobileView)}
-      className="flex min-h-0 flex-1 flex-col bg-[#ECE8E1]"
+      className="flex min-h-0 flex-1 flex-col bg-[#ECE8E1] pt-2"
     >
-      <div className="flex shrink-0 items-center justify-center px-2 pt-2.5 pb-2">
-        <span
-          data-desktop-miniature-pill
-          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 text-[11px] font-black whitespace-nowrap text-[#141517] shadow-sm"
-        >
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
-          {t('preview.desktopMiniature')}
-        </span>
-      </div>
       <div
         ref={frameRef}
         className="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-2xl border border-black/20 bg-white shadow-[0_18px_40px_-18px_rgba(20,21,23,0.45)]"
@@ -275,6 +265,8 @@ export const DesktopPreviewFrame: React.FC<{
             direction is restored on the canvas itself. */}
         <div dir="ltr" className="relative" style={{ width: 1280 * scale, height: frameH || undefined }}>
           <div
+            className="scaled-desktop-stage"
+            data-scaled-preview="true"
             style={{
               width: 1280,
               height: innerH,

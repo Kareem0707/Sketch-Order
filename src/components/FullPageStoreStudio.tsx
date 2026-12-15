@@ -21,6 +21,7 @@
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
+import { usePlatformTheme } from '../lib/platformTheme';
 import {
   ArrowRight,
   Check,
@@ -3745,7 +3746,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   }, [initialTemplateId]);
 
   // Studio chrome theme: LIGHT by default to match the website.
-  const [studioDark, setStudioDark] = useState<boolean>(false);
+  const { isDarkMode: studioDark } = usePlatformTheme();
   const [viewportMode, setViewportMode] = useState<ViewportMode>('mobile');
   // Fix 7: finish/3D toggles removed — graphite-titanium, tilt off,
   // hardcoded at the frame call site below.
@@ -4807,18 +4808,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <Rocket className="w-4 h-4" />
               <span>امتلكه</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                setStudioDark(!studioDark);
-              }}
-              className={`${topBtn} h-9 px-2.5`}
-              title={dark ? t('studio.087') : t('studio.088')}
-              aria-label={dark ? t('studio.087') : t('studio.088')}
-            >
-              {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
-            </button>
           </div>
         </div>
         <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:hidden lg:flex-nowrap lg:py-0">
@@ -4937,17 +4926,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playClick();
-              setStudioDark(!studioDark);
-            }}
-            className={topBtn}
-            title={dark ? t('studio.087') : t('studio.088')}
-          >
-            {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-800" />}
-          </button>
 
           <button
             type="button"

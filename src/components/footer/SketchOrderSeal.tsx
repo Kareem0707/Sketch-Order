@@ -102,7 +102,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       {/* Mascot medallion — 30px disc, 32px mascot popping out of it. */}
       <span
         aria-hidden="true"
-        className={`relative flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full ${
+        className={`relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#141517]/20 bg-[#FAF9F6] ${
           dark
             ? 'bg-[#FAF9F6] shadow-[0_4px_14px_-4px_rgba(249,115,22,0.65)] ring-[1.5px] ring-[#F97316]/65'
             : 'bg-[#FFF7ED] ring-1 ring-[#141517]/15 group-hover:ring-[#F97316]/70'
@@ -116,7 +116,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="so-seal-mascot h-[32px] w-[32px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(20,21,23,0.28)]"
+          className="so-seal-mascot h-full w-full shrink-0 select-none rounded-full object-cover"
         />
       </span>
 

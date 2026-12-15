@@ -59,7 +59,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
         } ${className ?? ''}`}
       >
         <span
-          className={`flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full ${
+          className={`flex h-[15px] w-[15px] shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#141517]/20 bg-[#FAF9F6] ${
             dark ? 'bg-[#FAF9F6] ring-1 ring-[#F97316]/65' : 'bg-[#FFF7ED] ring-1 ring-[#141517]/15'
           }`}
         >
@@ -71,7 +71,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="h-[16px] w-[16px] shrink-0 object-contain"
+            className="h-full w-full shrink-0 rounded-full object-cover"
           />
         </span>
         <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">مبني بـ</span>

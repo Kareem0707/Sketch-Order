@@ -3178,3 +3178,9 @@ header.sticky.top-0 {
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .pl-safe { padding-left: env(safe-area-inset-left, 0px); }
 .pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+
+/* Desktop-on-mobile miniature: isolate scaled subtree from GPU artifacts */
+.scaled-desktop-stage{isolation:isolate;contain:layout paint;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.scaled-desktop-stage *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;mix-blend-mode:normal!important}
+.scaled-desktop-stage [class*="fixed"]{position:absolute!important}
+.scaled-desktop-stage [class*="aurora"], .scaled-desktop-stage [class*="particle"], .scaled-desktop-stage [class*="animate-pulse"], .scaled-desktop-stage [class*="blur-3xl"]{animation:none!important}

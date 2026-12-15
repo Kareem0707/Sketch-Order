@@ -19,7 +19,6 @@ import {
   Mail,
   Menu,
   MessageCircle,
-  Moon,
   PanelRightClose,
   PanelRightOpen,
   ScrollText,
@@ -27,7 +26,6 @@ import {
   Settings2,
   ShoppingBag,
   Store,
-  Sun,
   Tags,
   TriangleAlert,
   UserRound,
@@ -151,7 +149,6 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
     onLogout,
     onBackToHome,
     adminTheme,
-    onToggleAdminTheme,
     successMessage,
     errorMessage,
     onDismissSuccess,
@@ -415,29 +412,6 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                 <CloudUpload className="w-4 h-4" strokeWidth={1.75} />
                 <span className="hidden sm:inline">مزامنة سحابية شاملة</span>
                 <span className="sm:hidden">مزامنة</span>
-              </button>
-              <button
-                type="button"
-                onClick={onToggleAdminTheme}
-                aria-label={
-                  adminTheme === 'dark'
-                    ? 'التبديل للوضع الفاتح للوحة التحكم'
-                    : 'التبديل للوضع الليلي للوحة التحكم'
-                }
-                aria-pressed={adminTheme === 'dark'}
-                title={
-                  adminTheme === 'dark'
-                    ? 'الوضع الفاتح للوحة التحكم'
-                    : 'الوضع الليلي للوحة التحكم'
-                }
-                data-admin-theme-toggle
-                className={iconBtn}
-              >
-                {adminTheme === 'dark' ? (
-                  <Sun className="w-4.5 h-4.5" strokeWidth={1.75} />
-                ) : (
-                  <Moon className="w-4.5 h-4.5" strokeWidth={1.75} />
-                )}
               </button>
 
               {/* Profile menu — secret link / password / logout, once. */}

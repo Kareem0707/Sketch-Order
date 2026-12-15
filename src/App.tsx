@@ -34,6 +34,7 @@ import { supabase } from './lib/supabase';
 import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useNativeMobileLock } from './hooks/useNativeMobileLock';
 import { useLanguage } from './i18n';
+import { usePlatformTheme } from './lib/platformTheme';
 import { SketchButton } from './components/ui/SketchButton';
 import { SketchBadge } from './components/ui/SketchBadge';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
@@ -415,33 +416,8 @@ export const App: React.FC = () => {
     window.location.hash = '#secret-admin';
   };
 
-  // Dark Theme Management
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('sketch_order_theme');
-      return saved === 'dark';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      if (isDarkMode) {
-        document.documentElement.classList.add('dark');
-        localStorage.setItem('sketch_order_theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        localStorage.setItem('sketch_order_theme', 'light');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [isDarkMode]);
-
-  const toggleDarkMode = () => {
-    setIsDarkMode((prev) => !prev);
-  };
+  // Single global platform theme (main-header toggle only).
+  const { isDarkMode, toggleTheme: toggleDarkMode } = usePlatformTheme();
 
   const handleOpenOrderWithPlan = (plan: 'standard' | 'pro' | 'custom') => {
     setSelectedPlan(plan);

@@ -251,11 +251,11 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             ↗ + ✕ (end). The finish/3D toggles are gone — the phone
             is hardcoded graphite-titanium, tilt off. */}
         <div
-          className={`grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4 ${
+          className={`grid h-[52px] shrink-0 grid-cols-[minmax(0,92px)_auto_minmax(0,1fr)] items-center gap-2 overflow-hidden border-b px-3 sm:h-auto sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3 sm:px-4 sm:py-2.5 ${
             isDarkMode ? 'border-[#2A2A2A]' : 'border-[var(--mk-hairline)]'
           }`}
         >
-          <p className="min-w-0 truncate text-sm font-black sm:text-base" dir="auto">
+          <p className="min-w-0 max-w-[92px] truncate text-[14px] font-extrabold sm:max-w-none sm:text-base sm:font-black" dir="auto">
             {formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
           </p>
           <ModeSwitcher
@@ -264,14 +264,16 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             desktopLabel={t('gallery.modeDesktop')}
             mobileLabel={t('gallery.modeMobile')}
             isDarkMode={isDarkMode}
+            compact
           />
-          <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+          <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 sm:gap-3">
           <TemplateLikeButton
             slug={template.id}
             isFavorite={isFavorite(template.id)}
             onToggleFavorite={toggleFavorite}
             isDarkMode={isDarkMode}
             variant="bar"
+            className="!h-[30px] !px-2"
           />
           <button
             type="button"
@@ -293,7 +295,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             }}
             title={t('showcase.019')}
             aria-label={t('showcase.019')}
-            className={`fx-btn shrink-0 rounded-full border p-2 transition-colors ${
+            className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
               isDarkMode
                 ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#F97316]'
                 : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#F97316]'
@@ -310,7 +312,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             }}
             title={t('gallery.modalClose')}
             aria-label={t('gallery.modalClose')}
-            className={`fx-btn shrink-0 rounded-full border p-2 transition-colors ${
+            className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
               isDarkMode
                 ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#F97316]'
                 : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#F97316]'

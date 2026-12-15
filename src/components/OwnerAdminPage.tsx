@@ -98,9 +98,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   onOpenMerchantPortal,
 }) => {
   const { t } = useLanguage();
-  // Admin-only light/dark theme, persisted in localStorage
-  // ('sketch_admin_theme', default light) — independent of the
-  // platform dark mode.
+  // Admin theme = single global platform theme (main-header toggle).
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
 
   const [orders, setOrders] = useState<ClientOrderRequest[]>([]);

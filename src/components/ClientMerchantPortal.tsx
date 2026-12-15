@@ -15,8 +15,6 @@ import {
  Clock,
  LogOut,
  X,
- Sun,
- Moon,
  Globe,
  RefreshCw,
  CheckCircle2,
@@ -151,7 +149,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  onOpenLiveStore,
  initialSubdomain,
  isDarkMode,
- onToggleDarkMode,
 }) => {
   const { t, lang } = useLanguage();
 
@@ -210,6 +207,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // Monotonic runGate id: a slow owner-store lookup from an earlier
  // identity/state must never overwrite a newer gate resolution.
  const gateRunRef = useRef(0);
+ const chosenSlugRef = useRef<string | null>(null);
  // An authenticated orders read that fails must NOT look like "no
  // orders" — the error is surfaced in the Orders tab instead.
  const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -741,10 +739,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // — RLS enforces that exact JWT email, so a GIS-only profile must
  // never open the gate when Supabase is configured.
  const googleEmail = gateEmail;
- const candidateSub = (initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
+ const candidateSub = (chosenSlugRef.current || initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
  .trim()
  .toLowerCase();
- const candidate = candidateSub ? (storesOverride ?? allStores)[candidateSub] : undefined;
+ const candidate = candidateSub
+ ? Object.values(storesOverride ?? allStores).find(
+     (st) => st.subdomain.toLowerCase() === candidateSub,
+   )
+ : undefined;
 
  if (candidate) {
  const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
@@ -815,11 +817,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  closePortalSession();
  setMyStores(all);
  setGate('choose');
- setGateNote(
- all.length > 0
- ? t('portal.008')
- : t('portal.009'),
- );
+ setGateNote(all.length > 0 ? null : t('portal.009'));
  return;
  }
  const mine = await loadTenantStoresByOwnerEmail(googleEmail);
@@ -837,8 +835,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  const handleChooseStore = (subdomain: string) => {
  playClick();
- const store = myStores.find((s) => s.subdomain === subdomain) ?? allStores[subdomain];
+ const wanted = subdomain.trim().toLowerCase();
+ const store =
+ myStores.find((s) => s.subdomain.toLowerCase() === wanted) ??
+ Object.values(allStores).find((s) => s.subdomain.toLowerCase() === wanted);
  if (!store) return;
+ chosenSlugRef.current = store.subdomain;
+ const targetHash = `#/portal/${encodeURIComponent(store.subdomain)}`;
+ if (window.location.hash !== targetHash) window.location.hash = targetHash;
  const ownerEmail = (store.ownerEmail || '').trim().toLowerCase();
  const googleEmail = gateEmail;
  if (ownerEmail && googleEmail && ownerEmail === googleEmail) {
@@ -1884,32 +1888,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setLifecycleRefreshing(false);
  }
  };
- // Theme toggle (gate + dashboard headers). No hard offset shadow
- // and no whole-button rotation: sketch-shadow-sm flips to near-white
- // in dark mode and rotated with the button on hover, leaving a
- // stray white blob artifact beside the toggle. Fixed size +
- // transition-colors only; the icon alone tilts on hover.
- const renderThemeToggle = () => (
- <button
- type="button"
- onClick={() => {
- playClick();
- onToggleDarkMode();
- }}
- className={`group w-9 h-9 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
- isDarkMode
- ? 'border-[#3A3A3A] bg-[#1C1C1C] hover:border-[#D9722B]'
- : 'border-[#0F0F0F] bg-white hover:border-[#D9722B]'
- }`}
- title={isDarkMode ? t('nav.012') : t('nav.013')}
- aria-label={t('nav.014')}
- aria-pressed={isDarkMode}
- >
- <span className="flex transition-transform duration-200 group-hover:rotate-12">
- {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0F0F0F]" />}
- </span>
- </button>
- );
  if (gate !== 'open' || !activeSubdomain || !currentStore || openedStorePending) {
  return (
  <div
@@ -1930,9 +1908,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span>{t('portal.070')}</span>
  </button>
 
- <div className="flex items-center gap-2">
- {renderThemeToggle()}
- </div>
  </header>
 
  {/* Owner-only access gate */}
@@ -2036,30 +2011,44 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </>
  ) : myStores.length === 0 ? (
  <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
- ) : (
- <div className="flex flex-col gap-2">
- {myStores.map((st) => (
+ ) : (() => {
+ const isAdmin = isPlatformAdminEmail(gateEmail);
+ const own = myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() === gateEmail);
+ const clients = isAdmin ? myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() !== gateEmail) : [];
+ const visible = isAdmin ? null : own;
+ const row = (st: TenantStoreAccount, adminBadge: boolean) => (
  <button
  key={st.subdomain}
  type="button"
  onClick={() => handleChooseStore(st.subdomain)}
- className={`w-full p-2.5 rounded-xl border text-xs font-black flex items-center justify-between transition-colors ${
+ className={`w-full p-2.5 rounded-xl border text-xs font-black flex items-center justify-between gap-2 transition-colors ${
  isDarkMode
  ? 'bg-[#1C1C1C] hover:bg-[#262626] border-[#333333]'
  : 'bg-slate-50 hover:bg-slate-100 border-slate-300'
  }`}
  >
- <div className="flex items-center gap-2">
- <span className="w-2 h-2 rounded-full bg-[#D9722B]"></span>
- <span>{st.brandName}</span>
- </div>
- <span className="text-[11px] text-[#C2410C] dark:text-[#E88B4D]">
- @{st.subdomain}
+ <span className="flex min-w-0 items-center gap-2">
+ <span className="w-2 h-2 shrink-0 rounded-full bg-[#D9722B]"></span>
+ <span className="truncate">{st.brandName}</span>
+ {adminBadge && <span className="shrink-0 rounded-full bg-[#141517] px-2 py-0.5 text-[10px] font-black text-white">صلاحية أدمن</span>}
  </span>
+ <span dir="ltr" className="shrink-0 rounded-full border border-black/10 px-2 py-0.5 text-[11px] text-[#C2410C] dark:text-[#E88B4D]">/store/{st.subdomain}</span>
  </button>
- ))}
+ );
+ if (!isAdmin) return <div className="flex flex-col gap-2">{(visible ?? []).map((st) => row(st, false))}</div>;
+ return (
+ <div className="flex flex-col gap-4 text-right">
+ <div className="flex flex-col gap-2">
+ <p className="text-[11px] font-black opacity-60">متاجرك الشخصية</p>
+ {own.length > 0 ? own.map((st) => row(st, false)) : <p className="text-[11px] font-bold opacity-60">لا توجد متاجر شخصية.</p>}
  </div>
- )}
+ <div className="flex flex-col gap-2">
+ <p className="text-[11px] font-black opacity-60">متاجر العملاء (دخول دعم الأدمن فقط — لا يظهر للعملاء)</p>
+ {clients.map((st) => row(st, true))}
+ </div>
+ </div>
+ );
+ })()}
  {/* Signed in already — no duplicate Google gate here; switching
      accounts is the only identity action on this surface. */}
  <button
@@ -2576,7 +2565,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          <ExternalLink className="h-4 w-4 shrink-0" />
          <span className="hidden sm:inline">فتح المتجر ↗</span>
        </button>
-       {renderThemeToggle()}
        <button
          onClick={() => { playClick(); onBackToHome(); }}
          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-black/15 dark:border-white/20 sm:flex"
@@ -2597,6 +2585,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    </div>
  </header>
 
+  {effectiveIsAdminEntry && (
+ <div className="sticky top-[56px] z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#141517] px-3 py-2 text-center text-[11.5px] font-black text-white" data-admin-support-ribbon>
+ <span>وضع دعم الأدمن — تتصفح لوحة متجر {currentStore.brandName}</span>
+ <button type="button" onClick={() => { window.location.hash = '#secret-admin'; }} className="rounded-full bg-[#F97316] px-2.5 py-0.5 text-[11px] font-black text-[#141517]">العودة للوحة الأدمن</button>
+ </div>
+ )}
  {/* Main Content */}
  <main className="mx-auto w-full max-w-7xl px-3.5 sm:px-6 pt-5 space-y-5 min-w-0">
  <UnsyncedLocalOrderNotices
