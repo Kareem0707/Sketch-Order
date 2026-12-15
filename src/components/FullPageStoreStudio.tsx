@@ -155,7 +155,7 @@ import { useReferralStatus } from '../lib/referral';
 import { ReferralLockNotice } from './referral/ReferralLockNotice';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
-import { HERO_ARCHETYPES, heroArchetypeForTemplate, normalizeHeroArchetype, type HeroArchetypeId } from '../lib/heroArchetypes';
+import { HERO_ARCHETYPES, displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate, normalizeHeroArchetype, type HeroArchetypeId } from '../lib/heroArchetypes';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
@@ -204,7 +204,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
   return (
     <span aria-hidden="true" className="relative block h-16 overflow-hidden rounded-lg border border-black/25 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black">
       <span className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 70% 20%, ${acc} 0%, transparent 55%)` }} />
-      {id === 'cinema-dark-culinary' && (
+      {id === 'fullbleed-cinema-center' && (
         <span className="absolute inset-0 flex flex-col items-center justify-end gap-1.5 bg-[#080808]/70 pb-2">
           <span className={`${bar} h-1.5 w-14`} /><span className={`${bar} h-1 w-9 opacity-60`} />
           <span className="flex gap-1">
@@ -214,14 +214,14 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'vault-luxury-jewelry' && (
+      {id === 'monolith-minimal-pedestal' && (
         <span className="absolute inset-1 flex flex-col items-center justify-center gap-1 bg-[#09090B]" style={{ border: `1px solid ${gold}99` }}>
           <span className="h-6 w-5 rounded-t-full border" style={{ borderColor: gold, backgroundColor: `${acc}55` }} />
           <span className="h-px w-8" style={{ backgroundColor: gold }} />
           <span className="h-2 w-10 border" style={{ borderColor: gold }} />
         </span>
       )}
-      {id === 'editorial-lookbook-trio' && (
+      {id === 'runway-3-panel-lookbook' && (
         <span className="absolute inset-1.5 flex flex-col items-center gap-1 bg-[#FAF7F2] p-1.5">
           <span className="h-1.5 w-14 rounded-full bg-zinc-800" />
           <span className="grid w-full flex-1 grid-cols-3 gap-1">
@@ -231,7 +231,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'streetwear-poster-brutalist' && (
+      {id === 'street-poster-brutalist' && (
         <span className="absolute inset-0 flex flex-col bg-[#111215]">
           <span className="h-2 border-b border-white/70 bg-white" />
           <span className="relative flex-1" style={{ backgroundColor: `${acc}66` }}>
@@ -244,7 +244,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           <span className="h-2 border-t-2 border-[#111215] bg-white" />
         </span>
       )}
-      {id === 'modular-bento-tech' && (
+      {id === 'dark-bento-tech-grid' && (
         <span className="absolute inset-1.5 grid grid-cols-12 gap-1 bg-[#0B1016] p-0.5">
           <span className={`${cell} col-span-6 flex flex-col justify-center gap-1 px-1.5`}>
             <span className={`${bar} h-1.5 w-10`} /><span className={`${bar} h-1 w-7 opacity-60`} />
@@ -257,7 +257,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'editorial-magazine-books' && (
+      {id === 'swiss-editorial-magazine' && (
         <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#F7F3EB] p-1.5">
           <span className="border-y-2 border-zinc-800 py-px text-center">
             <span className="mx-auto block h-1 w-12 rounded-full bg-zinc-800" />
@@ -272,23 +272,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'playful-pop-bento-kids' && (
-        <span className="absolute inset-1.5 flex flex-col gap-1 bg-[#FFFBF2] p-1.5">
-          <span className="flex gap-1">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="h-2.5 flex-1 rounded-full" style={{ backgroundColor: i === 1 ? acc : '#EFE3CE' }} />
-            ))}
-          </span>
-          <span className="grid w-full flex-1 grid-cols-3 gap-1">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="rounded-[8px] border border-black/10 bg-white p-0.5">
-                <span className="block h-full rounded-[6px] opacity-75" style={{ backgroundColor: i === 1 ? acc : '#F2D8B3' }} />
-              </span>
-            ))}
-          </span>
-        </span>
-      )}
-      {id === 'warm-pet-care-hub' && (
+            {id === 'dual-category-visual-split' && (
         <span className="absolute inset-1.5 flex flex-col items-center gap-1 bg-[#FBF3E4] p-1.5">
           <span className="h-1.5 w-14 rounded-full bg-[#33261A]" />
           <span className="flex w-full flex-1 gap-1">
@@ -300,23 +284,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'kinetic-sport-performance' && (
-        <span className="absolute inset-0 flex flex-col bg-[#17191D]">
-          <span className="relative flex-1 overflow-hidden">
-            <span className="absolute inset-y-0 end-0 w-3/5 opacity-75" style={{ backgroundColor: acc, clipPath: 'polygon(24% 0, 100% 0, 100% 100%, 0 100%)' }} />
-            <span className="absolute bottom-2 start-2 flex -skew-x-6 flex-col gap-1">
-              <span className="h-2 w-14 rounded-[2px] bg-white" />
-              <span className="h-2 w-9 rounded-[2px] bg-white/70" />
-            </span>
-          </span>
-          <span className="flex border-t border-white/30">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="h-2.5 flex-1 border-e border-white/30 last:border-e-0" />
-            ))}
-          </span>
-        </span>
-      )}
-      {id === 'shop-the-look-outfit-set' && (
+            {id === 'interactive-look-checklist' && (
         <span className="absolute inset-0 flex bg-[#F6F2EC]">
           <span className="relative w-3/5" style={{ backgroundColor: `${acc}77` }}>
             {['22%', '48%', '74%'].map((top, i) => (
@@ -334,7 +302,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           </span>
         </span>
       )}
-      {id === 'organic-archway-botanical' && (
+      {id === 'focal-centered-layered' && (
         <span className="absolute inset-0 flex items-center gap-2 bg-[#EEF2E6] px-2">
           <span className="flex w-1/2 flex-col gap-1">
             <span className="h-1.5 w-10 rounded-full bg-[#1E3325]" />
@@ -349,7 +317,7 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
           <span className="h-12 w-9 rounded-t-full rounded-b-[4px] opacity-85" style={{ backgroundColor: acc }} />
         </span>
       )}
-      {id === 'luxury-50-50-fragrance' && (
+      {id === 'bold-colorblock-editorial' && (
         <span className="absolute inset-0 flex bg-[#0E0D0B]">
           <span className="flex w-1/2 flex-col justify-center gap-1 px-2">
             <span className="h-1 w-6 rounded-full" style={{ backgroundColor: gold }} />
@@ -2167,6 +2135,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 products={visibleProducts.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
                 categories={config.categories}
                 variant={normalizeHeroArchetype(config.heroArchetype) ?? heroArchetypeForTemplate(meta.id)}
+                polarity={normalizeHeroArchetype(config.heroArchetype) ? undefined : heroPolarityForTemplate(meta.id)}
+                displayFont={displayFontForCatalogTemplate(meta.id)}
                 lang={previewLang}
                 highlights={config.textHighlights}
                 ctaLabel={t('studio.128')}

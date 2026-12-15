@@ -10,7 +10,7 @@
 //     hero's section-order slot; the architecture below it is identical).
 //
 // Header rule: the real StorefrontHeader sits ABOVE the hero in flow,
-// except cinema-dark-culinary where it floats over
+// except fullbleed-cinema-center where it floats over
 // the photo. Covers pass isCover: handlers are stripped, the whole fold
 // is pointer-events-none + aria-hidden, and no cart side effect can
 // fire from a card. The platform seal never renders here.
@@ -70,8 +70,26 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
     ...heroProps
   } = props;
   const lang = heroProps.lang ?? 'ar';
+  // Responsive (live/preview): header follows CONTAINER width, so a
+  // 390px phone frame on a desktop window gets the mobile header.
+  const foldRef = useRef<HTMLDivElement | null>(null);
+  const [containerMobile, setContainerMobile] = useState(
+    () => typeof window === 'undefined' || window.innerWidth < 768,
+  );
+  useEffect(() => {
+    if (layout !== 'responsive') return;
+    const el = foldRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? el.clientWidth;
+      if (w > 0) setContainerMobile(w < 768);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [layout]);
+  const effectiveMobile = layout === 'mobile' || (layout === 'responsive' && containerMobile);
   const isCover = !!heroProps.isCover;
-  const floating = heroProps.variant === 'cinema-dark-culinary';
+  const floating = heroProps.variant === 'fullbleed-cinema-center';
   const surface =
     layout === 'desktop' ? 'desktop-cover' : layout === 'mobile' ? 'mobile-cover' : 'live';
 
@@ -79,7 +97,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
     <StorefrontHeader
       preset={floating ? 'luxury-transparent' : headerPreset}
       mode="container"
-      forceBreakpoint={layout === 'mobile' ? 'mobile' : 'desktop'}
+      forceBreakpoint={effectiveMobile ? 'mobile' : 'desktop'}
       storeName={heroProps.name}
       templateSlug={heroProps.slug}
       niche={heroProps.niche}
@@ -122,6 +140,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
 
   return (
     <div
+      ref={foldRef}
       data-first-fold={heroProps.variant}
       data-first-fold-layout={layout}
       aria-hidden={isCover || undefined}

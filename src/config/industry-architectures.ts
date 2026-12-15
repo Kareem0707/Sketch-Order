@@ -1,227 +1,417 @@
-// Industry architectures (M4) — the 12 dedicated first-fold structures.
-//
-// Pure data, no imports: lib/heroArchetypes.ts combines this table with
-// the catalog (STUDIO_TEMPLATES order) to assign every template one
-// architecture; FullBleedHeroSystem renders a dedicated mobile tree and
-// a dedicated desktop tree per architecture. Keeping the table import-
-// free keeps the module graph acyclic (studioData never imports it).
-//
-// Assignment contract (enforced in heroArchetypes + verified by
-// scripts/hero-adjacency-check.mjs):
-//   - pins below are absolute;
-//   - everyone else takes a niche-plausible architecture (weighted
-//     candidate list per niche/category, hash-spread per template id);
-//   - no two templates at catalog distance 1 OR distance 3 share an
-//     architecture — repair rotates to the next niche-plausible
-//     alternative, never to an implausible one;
-//   - luxury-50-50-fragrance is assigned ONLY to fragrance (perfume
-//     niche) and furniture templates.
-
+// 10 hero architectures (root-bug batch): capped distribution,
+// polarity balance, distinct Arabic display fonts per niche.
 export type IndustryArchitectureId =
-  | 'cinema-dark-culinary'
-  | 'vault-luxury-jewelry'
-  | 'editorial-lookbook-trio'
-  | 'streetwear-poster-brutalist'
-  | 'modular-bento-tech'
-  | 'editorial-magazine-books'
-  | 'playful-pop-bento-kids'
-  | 'warm-pet-care-hub'
-  | 'kinetic-sport-performance'
-  | 'shop-the-look-outfit-set'
-  | 'organic-archway-botanical'
-  | 'luxury-50-50-fragrance';
+  | 'fullbleed-cinema-center'
+  | 'focal-centered-layered'
+  | 'bold-colorblock-editorial'
+  | 'dark-bento-tech-grid'
+  | 'monolith-minimal-pedestal'
+  | 'swiss-editorial-magazine'
+  | 'runway-3-panel-lookbook'
+  | 'street-poster-brutalist'
+  | 'interactive-look-checklist'
+  | 'dual-category-visual-split';
+
+export type HeroPolarity = 'dark' | 'rich' | 'warm' | 'light';
 
 export interface IndustryArchitecture {
   id: IndustryArchitectureId;
-  /** Arabic selector label (Studio «الهيكل» panel). */
   labelAr: string;
-  /** Short English name for admin/debug surfaces. */
   labelEn: string;
+  cap: number;
+  polarities: readonly HeroPolarity[];
 }
 
 export const INDUSTRY_ARCHITECTURES: readonly IndustryArchitecture[] = [
-  { id: 'cinema-dark-culinary', labelAr: 'سينمائي داكن للمطاعم', labelEn: 'Cinema Dark Culinary' },
-  { id: 'vault-luxury-jewelry', labelAr: 'خزنة فاخرة للمجوهرات', labelEn: 'Vault Luxury Jewelry' },
-  { id: 'editorial-lookbook-trio', labelAr: 'لوك بوك تحريري ثلاثي', labelEn: 'Editorial Lookbook Trio' },
-  { id: 'streetwear-poster-brutalist', labelAr: 'بوستر ستريت وير', labelEn: 'Streetwear Poster Brutalist' },
-  { id: 'modular-bento-tech', labelAr: 'بينتو تقني معياري', labelEn: 'Modular Bento Tech' },
-  { id: 'editorial-magazine-books', labelAr: 'مجلة تحريرية للكتب', labelEn: 'Editorial Magazine Books' },
-  { id: 'playful-pop-bento-kids', labelAr: 'بينتو مرح للأطفال', labelEn: 'Playful Pop Bento Kids' },
-  { id: 'warm-pet-care-hub', labelAr: 'مركز دافئ للحيوانات', labelEn: 'Warm Pet Care Hub' },
-  { id: 'kinetic-sport-performance', labelAr: 'أداء رياضي حركي', labelEn: 'Kinetic Sport Performance' },
-  { id: 'shop-the-look-outfit-set', labelAr: 'تسوّق الإطلالة كاملة', labelEn: 'Shop The Look Outfit Set' },
-  { id: 'organic-archway-botanical', labelAr: 'قوس نباتي طبيعي', labelEn: 'Organic Archway Botanical' },
-  { id: 'luxury-50-50-fragrance', labelAr: 'فاخر 50/50 للعطور', labelEn: 'Luxury 50/50 Fragrance' },
+  { id: 'fullbleed-cinema-center', labelAr: 'سينمائي بملء الشاشة', labelEn: 'Fullbleed Cinema Center', cap: 16, polarities: ['dark'] },
+  { id: 'focal-centered-layered', labelAr: 'مركزي طبقي بؤري', labelEn: 'Focal Centered Layered', cap: 16, polarities: ['warm', 'rich', 'light'] },
+  { id: 'bold-colorblock-editorial', labelAr: 'كتلة لونية جريئة', labelEn: 'Bold Colorblock Editorial', cap: 16, polarities: ['rich', 'dark'] },
+  { id: 'dark-bento-tech-grid', labelAr: 'بينتو تقني داكن', labelEn: 'Dark Bento Tech Grid', cap: 16, polarities: ['dark'] },
+  { id: 'monolith-minimal-pedestal', labelAr: 'قاعدة مونوليث بسيطة', labelEn: 'Monolith Minimal Pedestal', cap: 16, polarities: ['dark', 'warm'] },
+  { id: 'swiss-editorial-magazine', labelAr: 'مجلة سويسرية تحريرية', labelEn: 'Swiss Editorial Magazine', cap: 16, polarities: ['light', 'warm'] },
+  { id: 'runway-3-panel-lookbook', labelAr: 'لوك بوك ثلاثي', labelEn: 'Runway 3-Panel Lookbook', cap: 12, polarities: ['warm', 'light'] },
+  { id: 'street-poster-brutalist', labelAr: 'بوستر ستريت جريء', labelEn: 'Street Poster Brutalist', cap: 16, polarities: ['rich', 'dark', 'light'] },
+  { id: 'interactive-look-checklist', labelAr: 'قائمة إطلالة تفاعلية', labelEn: 'Interactive Look Checklist', cap: 12, polarities: ['light', 'warm', 'rich'] },
+  { id: 'dual-category-visual-split', labelAr: 'بوابة فئتين بصريتين', labelEn: 'Dual Category Visual Split', cap: 16, polarities: ['light', 'warm', 'rich'] },
 ];
 
 export const INDUSTRY_ARCHITECTURE_IDS: readonly IndustryArchitectureId[] =
   INDUSTRY_ARCHITECTURES.map((a) => a.id);
 
-/**
- * Legacy stored values -> new architecture. Two generations:
- *  - the 8 first-fold archetypes (fullbleed-cinema-studio … hyper-mart-pro)
- *    that merchant configs/orders may still carry in
- *    store_config.heroArchetype;
- *  - the pre-architecture overlay variants before them.
- * Every reader normalizes through normalizeHeroArchetype, so an old pick
- * keeps its nearest structure with no data migration. Note
- * editorial-50-50-split -> luxury-50-50-fragrance preserves the exact
- * 50/50 serif structure a merchant explicitly picked; the
- * fragrance/furniture-only rule governs catalog assignment, not the
- * migration of an explicit stored pick.
- */
+export const ARCHITECTURE_BY_ID: Readonly<Record<IndustryArchitectureId, IndustryArchitecture>> =
+  Object.fromEntries(INDUSTRY_ARCHITECTURES.map((a) => [a.id, a])) as Record<
+    IndustryArchitectureId,
+    IndustryArchitecture
+  >;
+
+/** Polarity targets for 144: 30% dark / 25% rich / 25% warm / 20% light. */
+export const POLARITY_TARGETS: Readonly<Record<HeroPolarity, number>> = {
+  dark: 43,
+  rich: 36,
+  warm: 36,
+  light: 29,
+};
+
 export const LEGACY_ARCHITECTURE_MAP: Readonly<Record<string, IndustryArchitectureId>> = {
-  // 8 first-fold archetypes (previous generation).
-  'fullbleed-cinema-studio': 'cinema-dark-culinary',
-  'editorial-50-50-split': 'luxury-50-50-fragrance',
-  'apple-bento-grid': 'modular-bento-tech',
-  'minimal-lookbook-trio': 'editorial-lookbook-trio',
-  'organic-archway-split': 'organic-archway-botanical',
-  'street-vault-spotlight': 'streetwear-poster-brutalist',
-  'swiss-arch-grid': 'editorial-magazine-books',
-  'hyper-mart-pro': 'playful-pop-bento-kids',
-  // Pre-architecture overlay variants.
-  'cinema-center-studio': 'cinema-dark-culinary',
-  'runway-bottom-editorial': 'editorial-lookbook-trio',
-  'spatial-glass-corner': 'modular-bento-tech',
-  'poster-masthead-top': 'streetwear-poster-brutalist',
-  'organic-framed-canvas': 'organic-archway-botanical',
-  'kinetic-drop-spotlight': 'kinetic-sport-performance',
-  'duality-50-50-fullheight': 'luxury-50-50-fragrance',
-  'swiss-frame-overlay': 'editorial-magazine-books',
+  'cinema-dark-culinary': 'fullbleed-cinema-center',
+  'vault-luxury-jewelry': 'monolith-minimal-pedestal',
+  'editorial-lookbook-trio': 'runway-3-panel-lookbook',
+  'streetwear-poster-brutalist': 'street-poster-brutalist',
+  'modular-bento-tech': 'dark-bento-tech-grid',
+  'editorial-magazine-books': 'swiss-editorial-magazine',
+  'playful-pop-bento-kids': 'dual-category-visual-split',
+  'warm-pet-care-hub': 'dual-category-visual-split',
+  'kinetic-sport-performance': 'street-poster-brutalist',
+  'shop-the-look-outfit-set': 'interactive-look-checklist',
+  'organic-archway-botanical': 'focal-centered-layered',
+  'luxury-50-50-fragrance': 'bold-colorblock-editorial',
+  'fullbleed-cinema-studio': 'fullbleed-cinema-center',
+  'editorial-50-50-split': 'bold-colorblock-editorial',
+  'apple-bento-grid': 'dark-bento-tech-grid',
+  'minimal-lookbook-trio': 'runway-3-panel-lookbook',
+  'organic-archway-split': 'focal-centered-layered',
+  'street-vault-spotlight': 'street-poster-brutalist',
+  'swiss-arch-grid': 'swiss-editorial-magazine',
+  'hyper-mart-pro': 'dual-category-visual-split',
+  'cinema-center-studio': 'fullbleed-cinema-center',
+  'runway-bottom-editorial': 'runway-3-panel-lookbook',
+  'spatial-glass-corner': 'dark-bento-tech-grid',
+  'poster-masthead-top': 'street-poster-brutalist',
+  'organic-framed-canvas': 'focal-centered-layered',
+  'kinetic-drop-spotlight': 'street-poster-brutalist',
+  'duality-50-50-fullheight': 'bold-colorblock-editorial',
+  'swiss-frame-overlay': 'swiss-editorial-magazine',
 };
 
-/**
- * Absolute pins by exact catalog id. Exact (not prefix) for the newer
- * pins so lookalikes keep their own industry: volt-sport / voltlab are
- * sport, not bento like volt; 'set' as a prefix would swallow anything.
- */
 export const ARCHITECTURE_PINS: Readonly<Record<string, IndustryArchitectureId>> = {
-  inferno: 'cinema-dark-culinary',
-  'naseem-perfume': 'luxury-50-50-fragrance',
-  'codebase-dev': 'modular-bento-tech',
-  'synctra-ui8': 'modular-bento-tech',
-  volt: 'modular-bento-tech',
-  'sitra-modest': 'editorial-lookbook-trio',
-  mada: 'editorial-lookbook-trio',
-  'nabta-plants': 'organic-archway-botanical',
-  kicks: 'streetwear-poster-brutalist',
-  'bomber-jackets': 'streetwear-poster-brutalist', // Aviator
-  'chilso-jewelers': 'vault-luxury-jewelry',
-  'booksaw-books': 'editorial-magazine-books',
-  toystore: 'playful-pop-bento-kids',
-  'pet-world': 'warm-pet-care-hub',
-  'pedalhub-bikes': 'kinetic-sport-performance',
-  'darb-bikes': 'kinetic-sport-performance',
-  set: 'shop-the-look-outfit-set',
+  inferno: 'fullbleed-cinema-center',
+  // Naseem: no 50/50 in the 10 — espresso/gold bold colorblock, Amiri serif.
+  'naseem-perfume': 'bold-colorblock-editorial',
+  'nabta-plants': 'focal-centered-layered',
+  'sanaa-handmade': 'bold-colorblock-editorial',
+  mada: 'bold-colorblock-editorial',
+  'codebase-dev': 'dark-bento-tech-grid',
+  'argon-cruip': 'dark-bento-tech-grid',
+  'synctra-ui8': 'dark-bento-tech-grid',
+  volt: 'dark-bento-tech-grid',
+  'aura-store': 'monolith-minimal-pedestal',
+  'chilso-jewelers': 'monolith-minimal-pedestal',
+  'booksaw-books': 'swiss-editorial-magazine',
+  'stardesign-fashion': 'swiss-editorial-magazine',
+  'sitra-modest': 'runway-3-panel-lookbook',
+  kicks: 'street-poster-brutalist',
+  'bomber-jackets': 'street-poster-brutalist',
+  'youth-shirts': 'interactive-look-checklist',
+  set: 'interactive-look-checklist',
+  'kaira-fashion': 'interactive-look-checklist',
+  'pet-world': 'dual-category-visual-split',
+  toystore: 'dual-category-visual-split',
+  'pedalhub-bikes': 'dual-category-visual-split',
 };
 
-/**
- * Flagship prefix pins for ids outside the catalog (merchant stores /
- * custom template ids): whole id or prefix + '-…', so 'naseem-perfume'
- * matches 'naseem' but a hypothetical 'sketchbook' never matches a pin.
- * Catalog ids resolve through ARCHITECTURE_PINS + the ordered map.
- */
 export const ARCHITECTURE_PREFIX_PINS: readonly {
   prefix: string;
   architecture: IndustryArchitectureId;
 }[] = [
-  { prefix: 'inferno', architecture: 'cinema-dark-culinary' },
-  { prefix: 'naseem', architecture: 'luxury-50-50-fragrance' },
-  { prefix: 'codebase', architecture: 'modular-bento-tech' },
-  { prefix: 'sitra', architecture: 'editorial-lookbook-trio' },
-  { prefix: 'nabta', architecture: 'organic-archway-botanical' },
-  { prefix: 'kicks', architecture: 'streetwear-poster-brutalist' },
+  { prefix: 'inferno', architecture: 'fullbleed-cinema-center' },
+  { prefix: 'naseem', architecture: 'bold-colorblock-editorial' },
+  { prefix: 'nabta', architecture: 'focal-centered-layered' },
+  { prefix: 'codebase', architecture: 'dark-bento-tech-grid' },
+  { prefix: 'sitra', architecture: 'runway-3-panel-lookbook' },
+  { prefix: 'kicks', architecture: 'street-poster-brutalist' },
 ];
 
-/**
- * Niche/category candidate lists, weighted by repetition: the hash pick
- * over the list is the preferred architecture, the remaining distinct
- * entries (in list order) are the adjacency-repair alternatives. Every
- * list carries >= 5 distinct plausible architectures so repair at
- * distance 1 + 3 (two forbidden values, plus pin lookahead) always has
- * a niche-plausible answer. Keys cover the CustomStoreConfig niche
- * union plus catalog categories. 'general' is absent on purpose: it
- * carries no structural signal, so category decides.
- *
- * luxury-50-50-fragrance appears ONLY under perfume + furniture.
- */
+const A = {
+  cinema: 'fullbleed-cinema-center',
+  focal: 'focal-centered-layered',
+  color: 'bold-colorblock-editorial',
+  bento: 'dark-bento-tech-grid',
+  mono: 'monolith-minimal-pedestal',
+  swiss: 'swiss-editorial-magazine',
+  runway: 'runway-3-panel-lookbook',
+  street: 'street-poster-brutalist',
+  check: 'interactive-look-checklist',
+  dual: 'dual-category-visual-split',
+} as const;
+
 export const NICHE_ARCHITECTURE_CANDIDATES: Readonly<
   Record<string, readonly IndustryArchitectureId[]>
 > = {
-  // Food & drink: dark culinary cinema led.
-  food: ['cinema-dark-culinary', 'cinema-dark-culinary', 'organic-archway-botanical', 'editorial-magazine-books', 'editorial-lookbook-trio'],
-  bakery: ['cinema-dark-culinary', 'cinema-dark-culinary', 'organic-archway-botanical', 'playful-pop-bento-kids', 'editorial-magazine-books', 'editorial-lookbook-trio'],
-  coffee: ['cinema-dark-culinary', 'cinema-dark-culinary', 'editorial-magazine-books', 'organic-archway-botanical', 'editorial-lookbook-trio', 'vault-luxury-jewelry'],
-  tea: ['cinema-dark-culinary', 'organic-archway-botanical', 'organic-archway-botanical', 'editorial-magazine-books', 'editorial-lookbook-trio', 'vault-luxury-jewelry'],
-  grocery: ['organic-archway-botanical', 'organic-archway-botanical', 'playful-pop-bento-kids', 'editorial-magazine-books', 'modular-bento-tech', 'editorial-lookbook-trio'],
-  // Fragrance: the 50/50 luxury split (perfume + furniture only).
-  perfume: ['luxury-50-50-fragrance', 'luxury-50-50-fragrance', 'vault-luxury-jewelry', 'editorial-lookbook-trio', 'editorial-magazine-books', 'organic-archway-botanical'],
-  furniture: ['luxury-50-50-fragrance', 'editorial-lookbook-trio', 'organic-archway-botanical', 'editorial-magazine-books', 'vault-luxury-jewelry'],
-  // Beauty / jewellery / watches: vault + lookbook, never fragrance.
-  beauty: ['editorial-lookbook-trio', 'vault-luxury-jewelry', 'organic-archway-botanical', 'shop-the-look-outfit-set', 'editorial-magazine-books'],
-  skincare: ['organic-archway-botanical', 'organic-archway-botanical', 'editorial-lookbook-trio', 'vault-luxury-jewelry', 'shop-the-look-outfit-set', 'editorial-magazine-books'],
-  jewelry: ['vault-luxury-jewelry', 'vault-luxury-jewelry', 'editorial-lookbook-trio', 'editorial-magazine-books', 'shop-the-look-outfit-set', 'organic-archway-botanical'],
-  watches: ['vault-luxury-jewelry', 'vault-luxury-jewelry', 'modular-bento-tech', 'editorial-magazine-books', 'streetwear-poster-brutalist', 'editorial-lookbook-trio'],
-  // Apparel: lookbook / streetwear / shop-the-look spread (largest
-  // category — one structure for all of it would swamp the catalog).
-  fashion: ['editorial-lookbook-trio', 'streetwear-poster-brutalist', 'shop-the-look-outfit-set', 'editorial-lookbook-trio', 'streetwear-poster-brutalist', 'editorial-magazine-books', 'organic-archway-botanical'],
-  modest: ['editorial-lookbook-trio', 'editorial-lookbook-trio', 'shop-the-look-outfit-set', 'organic-archway-botanical', 'editorial-magazine-books', 'vault-luxury-jewelry'],
-  denim: ['streetwear-poster-brutalist', 'editorial-lookbook-trio', 'shop-the-look-outfit-set', 'kinetic-sport-performance', 'editorial-magazine-books'],
-  streetwear: ['streetwear-poster-brutalist', 'streetwear-poster-brutalist', 'kinetic-sport-performance', 'editorial-lookbook-trio', 'shop-the-look-outfit-set', 'editorial-magazine-books'],
-  sneakers: ['streetwear-poster-brutalist', 'kinetic-sport-performance', 'streetwear-poster-brutalist', 'editorial-lookbook-trio', 'shop-the-look-outfit-set', 'editorial-magazine-books'],
-  shoes: ['streetwear-poster-brutalist', 'kinetic-sport-performance', 'editorial-lookbook-trio', 'shop-the-look-outfit-set', 'editorial-magazine-books'],
-  skate: ['streetwear-poster-brutalist', 'kinetic-sport-performance', 'streetwear-poster-brutalist', 'editorial-magazine-books', 'editorial-lookbook-trio', 'shop-the-look-outfit-set'],
-  luggage: ['streetwear-poster-brutalist', 'editorial-lookbook-trio', 'kinetic-sport-performance', 'vault-luxury-jewelry', 'editorial-magazine-books'],
-  // Sport & performance.
-  sports: ['kinetic-sport-performance', 'kinetic-sport-performance', 'streetwear-poster-brutalist', 'modular-bento-tech', 'editorial-magazine-books', 'editorial-lookbook-trio'],
-  bikes: ['kinetic-sport-performance', 'kinetic-sport-performance', 'streetwear-poster-brutalist', 'modular-bento-tech', 'editorial-magazine-books', 'editorial-lookbook-trio'],
-  fitness: ['kinetic-sport-performance', 'modular-bento-tech', 'streetwear-poster-brutalist', 'editorial-magazine-books', 'organic-archway-botanical'],
-  // Tech & digital: modular bento led.
-  tech: ['modular-bento-tech', 'modular-bento-tech', 'modular-bento-tech', 'modular-bento-tech', 'editorial-magazine-books', 'editorial-lookbook-trio', 'vault-luxury-jewelry', 'streetwear-poster-brutalist'],
-  electronics: ['modular-bento-tech', 'modular-bento-tech', 'modular-bento-tech', 'modular-bento-tech', 'editorial-magazine-books', 'vault-luxury-jewelry', 'editorial-lookbook-trio', 'streetwear-poster-brutalist'],
-  subscriptions: ['modular-bento-tech', 'modular-bento-tech', 'editorial-magazine-books', 'editorial-lookbook-trio', 'vault-luxury-jewelry'],
-  digital: ['modular-bento-tech', 'modular-bento-tech', 'editorial-magazine-books', 'editorial-lookbook-trio', 'vault-luxury-jewelry'],
-  tools: ['modular-bento-tech', 'modular-bento-tech', 'kinetic-sport-performance', 'editorial-magazine-books', 'streetwear-poster-brutalist'],
-  automotive: ['modular-bento-tech', 'modular-bento-tech', 'kinetic-sport-performance', 'streetwear-poster-brutalist', 'editorial-magazine-books', 'vault-luxury-jewelry'],
-  // Living / natural.
-  plants: ['organic-archway-botanical', 'organic-archway-botanical', 'editorial-lookbook-trio', 'editorial-magazine-books', 'warm-pet-care-hub'],
-  flowers: ['organic-archway-botanical', 'organic-archway-botanical', 'editorial-lookbook-trio', 'editorial-magazine-books', 'vault-luxury-jewelry'],
-  pets: ['warm-pet-care-hub', 'warm-pet-care-hub', 'organic-archway-botanical', 'playful-pop-bento-kids', 'editorial-magazine-books', 'editorial-lookbook-trio'],
-  // Home (furniture handled above — fragrance-eligible).
-  decor: ['editorial-lookbook-trio', 'editorial-lookbook-trio', 'organic-archway-botanical', 'editorial-magazine-books', 'vault-luxury-jewelry', 'shop-the-look-outfit-set'],
-  home: ['editorial-lookbook-trio', 'organic-archway-botanical', 'modular-bento-tech', 'editorial-magazine-books', 'playful-pop-bento-kids'],
-  'home-kitchen': ['modular-bento-tech', 'editorial-lookbook-trio', 'organic-archway-botanical', 'editorial-magazine-books', 'vault-luxury-jewelry'],
-  fixtures: ['vault-luxury-jewelry', 'modular-bento-tech', 'editorial-lookbook-trio', 'editorial-magazine-books', 'organic-archway-botanical'],
-  // Kids, books, handmade.
-  kids: ['playful-pop-bento-kids', 'playful-pop-bento-kids', 'playful-pop-bento-kids', 'organic-archway-botanical', 'editorial-magazine-books', 'editorial-lookbook-trio', 'warm-pet-care-hub'],
-  toys: ['playful-pop-bento-kids', 'playful-pop-bento-kids', 'playful-pop-bento-kids', 'organic-archway-botanical', 'editorial-magazine-books', 'editorial-lookbook-trio', 'warm-pet-care-hub'],
-  books: ['editorial-magazine-books', 'editorial-magazine-books', 'editorial-lookbook-trio', 'organic-archway-botanical', 'playful-pop-bento-kids', 'vault-luxury-jewelry'],
-  handmade: ['organic-archway-botanical', 'editorial-magazine-books', 'editorial-lookbook-trio', 'playful-pop-bento-kids', 'vault-luxury-jewelry'],
+  food: [A.cinema, A.color, A.focal, A.dual, A.swiss, A.street],
+  bakery: [A.focal, A.color, A.cinema, A.dual, A.swiss, A.mono],
+  coffee: [A.cinema, A.color, A.focal, A.mono, A.swiss, A.dual],
+  tea: [A.focal, A.color, A.mono, A.swiss, A.cinema, A.dual],
+  grocery: [A.dual, A.focal, A.color, A.swiss, A.bento, A.check],
+  perfume: [A.color, A.mono, A.cinema, A.focal, A.runway, A.swiss],
+  furniture: [A.color, A.mono, A.swiss, A.focal, A.runway, A.check],
+  beauty: [A.focal, A.mono, A.color, A.runway, A.swiss, A.check],
+  skincare: [A.focal, A.mono, A.color, A.swiss, A.dual, A.runway],
+  jewelry: [A.mono, A.color, A.cinema, A.swiss, A.focal, A.runway],
+  watches: [A.mono, A.bento, A.cinema, A.color, A.swiss, A.street],
+  fashion: [A.runway, A.street, A.check, A.swiss, A.color, A.focal, A.mono],
+  modest: [A.runway, A.focal, A.color, A.swiss, A.check, A.mono],
+  denim: [A.street, A.check, A.runway, A.swiss, A.color, A.dual],
+  streetwear: [A.street, A.check, A.color, A.runway, A.swiss, A.dual],
+  sneakers: [A.street, A.dual, A.color, A.check, A.cinema, A.swiss],
+  shoes: [A.street, A.mono, A.check, A.runway, A.color, A.swiss],
+  skate: [A.street, A.color, A.swiss, A.check, A.dual, A.cinema],
+  luggage: [A.mono, A.street, A.check, A.color, A.swiss, A.runway],
+  sports: [A.street, A.dual, A.bento, A.color, A.cinema, A.swiss],
+  bikes: [A.dual, A.street, A.bento, A.color, A.swiss, A.cinema],
+  fitness: [A.street, A.bento, A.dual, A.color, A.focal, A.swiss],
+  tech: [A.bento, A.swiss, A.mono, A.color, A.cinema, A.dual],
+  electronics: [A.bento, A.mono, A.swiss, A.cinema, A.color, A.dual],
+  subscriptions: [A.bento, A.swiss, A.color, A.dual, A.mono, A.focal],
+  digital: [A.bento, A.swiss, A.color, A.mono, A.dual, A.street],
+  tools: [A.bento, A.color, A.street, A.swiss, A.dual, A.mono],
+  automotive: [A.bento, A.cinema, A.street, A.color, A.mono, A.swiss],
+  plants: [A.focal, A.color, A.swiss, A.dual, A.runway, A.mono],
+  flowers: [A.focal, A.color, A.runway, A.swiss, A.mono, A.dual],
+  pets: [A.dual, A.focal, A.color, A.swiss, A.check, A.runway],
+  decor: [A.color, A.swiss, A.focal, A.mono, A.runway, A.check],
+  home: [A.color, A.focal, A.swiss, A.dual, A.mono, A.check],
+  'home-kitchen': [A.bento, A.color, A.focal, A.swiss, A.dual, A.mono],
+  fixtures: [A.mono, A.bento, A.swiss, A.color, A.focal, A.runway],
+  kids: [A.dual, A.focal, A.color, A.swiss, A.check, A.runway],
+  toys: [A.dual, A.focal, A.color, A.swiss, A.check, A.street],
+  books: [A.swiss, A.color, A.focal, A.mono, A.dual, A.runway],
+  handmade: [A.color, A.focal, A.swiss, A.mono, A.dual, A.runway],
+  general: [A.color, A.swiss, A.focal, A.bento, A.mono, A.dual],
 };
 
-/**
- * Id-keyword overrides for catalog templates whose niche signal is
- * wrong or too coarse (e.g. protein-mart is niche 'tech', wamjewelry
- * is niche 'beauty'). First match wins; checked before niche lists.
- * Pins still win over these.
- */
 export const ID_KEYWORD_CANDIDATES: readonly {
   match: RegExp;
   candidates: readonly IndustryArchitectureId[];
 }[] = [
-  { match: /jewel|watch-studio/, candidates: NICHE_ARCHITECTURE_CANDIDATES.jewelry },
+  { match: /jewel|watch/, candidates: NICHE_ARCHITECTURE_CANDIDATES.jewelry },
   { match: /protein|voltlab|volt-sport|active-wear|tracksuit/, candidates: NICHE_ARCHITECTURE_CANDIDATES.sports },
-  { match: /podcast|transmit|compass|massively|felix|daftar/, candidates: NICHE_ARCHITECTURE_CANDIDATES.books },
-  { match: /kardone|car-care/, candidates: NICHE_ARCHITECTURE_CANDIDATES.automotive },
-  { match: /kadr/, candidates: ['cinema-dark-culinary', 'editorial-magazine-books', 'editorial-lookbook-trio', 'streetwear-poster-brutalist', 'vault-luxury-jewelry'] },
-  { match: /focal-point/, candidates: ['editorial-lookbook-trio', 'editorial-magazine-books', 'vault-luxury-jewelry', 'modular-bento-tech', 'organic-archway-botanical'] },
-  { match: /oversized|hoodie|joggers|cargo|basic-tees|youth-shirts|summer-shorts|graphic-tees|ultras|frame|kaset|cero|kode|meter|ourfit/, candidates: ['streetwear-poster-brutalist', 'streetwear-poster-brutalist', 'shop-the-look-outfit-set', 'editorial-lookbook-trio', 'kinetic-sport-performance', 'editorial-magazine-books'] },
-  { match: /clean-boutique|kaira|gloria|swanky|modimal|lens|ecomus|naseej|stardesign/, candidates: ['editorial-lookbook-trio', 'shop-the-look-outfit-set', 'editorial-lookbook-trio', 'editorial-magazine-books', 'organic-archway-botanical', 'vault-luxury-jewelry'] },
-  { match: /nasaq/, candidates: ['editorial-magazine-books', 'editorial-lookbook-trio', 'streetwear-poster-brutalist', 'shop-the-look-outfit-set', 'organic-archway-botanical'] },
+  { match: /podcast|transmit|compass|daftar|book|paper|stationery/, candidates: NICHE_ARCHITECTURE_CANDIDATES.books },
+  { match: /kardone|car-care|auto/, candidates: NICHE_ARCHITECTURE_CANDIDATES.automotive },
+  { match: /oversized|hoodie|joggers|cargo|basic-tees|summer-shorts|graphic-tees|ultras|kaset|cero|kode|meter|ourfit|frame/, candidates: [A.street, A.check, A.color, A.swiss, A.runway, A.dual] },
+  { match: /clean-boutique|gloria|swanky|modimal|lens|ecomus|naseej/, candidates: [A.runway, A.check, A.swiss, A.focal, A.color, A.mono] },
+  { match: /sanaa|handmade|craft|ceramic|clay/, candidates: NICHE_ARCHITECTURE_CANDIDATES.handmade },
+  { match: /aura|audio|headphone|speaker/, candidates: [A.mono, A.bento, A.cinema, A.swiss, A.color, A.dual] },
 ];
 
-/** Fragrance architecture eligibility: fragrance or furniture only. */
-export function fragranceArchitectureEligible(niche?: string, category?: string): boolean {
-  return niche === 'perfume' || niche === 'furniture' || category === 'furniture';
+export const DISPLAY_FONTS = [
+  'Amiri',
+  'El Messiri',
+  'Reem Kufi',
+  'Lalezar',
+  'Changa',
+  'Marhey',
+  'IBM Plex Sans Arabic',
+  'Cairo',
+] as const;
+export type DisplayFont = (typeof DISPLAY_FONTS)[number];
+
+const NICHE_DISPLAY_FONT: Readonly<Record<string, DisplayFont>> = {
+  perfume: 'Amiri', jewelry: 'Amiri', watches: 'Amiri', modest: 'Amiri',
+  fashion: 'El Messiri', beauty: 'El Messiri', skincare: 'El Messiri',
+  plants: 'El Messiri', flowers: 'El Messiri', handmade: 'El Messiri',
+  furniture: 'Reem Kufi', decor: 'Reem Kufi', home: 'Reem Kufi',
+  fixtures: 'Reem Kufi', 'home-kitchen': 'Reem Kufi',
+  sneakers: 'Lalezar', streetwear: 'Lalezar', skate: 'Lalezar',
+  food: 'Lalezar', bakery: 'Lalezar', denim: 'Lalezar',
+  tech: 'Changa', electronics: 'Changa', automotive: 'Changa',
+  bikes: 'Changa', sports: 'Changa', fitness: 'Changa', tools: 'Changa',
+  kids: 'Marhey', toys: 'Marhey', pets: 'Marhey', grocery: 'Marhey', tea: 'Marhey',
+  books: 'IBM Plex Sans Arabic', subscriptions: 'IBM Plex Sans Arabic',
+  digital: 'IBM Plex Sans Arabic', coffee: 'IBM Plex Sans Arabic',
+  shoes: 'Changa', luggage: 'Reem Kufi', general: 'Cairo',
+};
+
+const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
+  'naseem-perfume': 'Amiri',
+  inferno: 'Lalezar',
+  'codebase-dev': 'Changa',
+  kicks: 'Lalezar',
+  'nabta-plants': 'El Messiri',
+  'sitra-modest': 'El Messiri',
+  'sketch-order': 'IBM Plex Sans Arabic',
+  volt: 'Changa',
+  'sanaa-handmade': 'El Messiri',
+  'argon-cruip': 'Changa',
+  'aura-store': 'IBM Plex Sans Arabic',
+  'chilso-jewelers': 'Amiri',
+  'booksaw-books': 'IBM Plex Sans Arabic',
+  'stardesign-fashion': 'El Messiri',
+  'bomber-jackets': 'Lalezar',
+  'youth-shirts': 'Changa',
+  set: 'El Messiri',
+  'kaira-fashion': 'El Messiri',
+  toystore: 'Marhey',
+  'pet-world': 'Marhey',
+  'pedalhub-bikes': 'Changa',
+  mada: 'El Messiri',
+};
+
+export function displayFontForTemplate(
+  templateId: string,
+  niche?: string,
+  category?: string,
+): DisplayFont {
+  const id = templateId.trim().toLowerCase();
+  if (FONT_PINS[id]) return FONT_PINS[id];
+  for (const [prefix, font] of Object.entries(FONT_PINS)) {
+    if (id.startsWith(`${prefix}-`)) return font;
+  }
+  return (
+    (niche ? NICHE_DISPLAY_FONT[niche] : undefined) ??
+    (category ? NICHE_DISPLAY_FONT[category] : undefined) ??
+    'Cairo'
+  );
 }
+
+export function displayFontStack(font: DisplayFont): string {
+  return `'${font}', 'Tajawal', 'Cairo', sans-serif`;
+}
+
+/** Solved catalog assignment (caps + adjacency + exact polarity targets;
+ * polarity adjacency minimized to 5 forced pairs around dark-only pins). */
+export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [IndustryArchitectureId, HeroPolarity]>> = {
+  'naseem-perfume': ['bold-colorblock-editorial', 'rich'],
+  'inferno': ['fullbleed-cinema-center', 'dark'],
+  'codebase-dev': ['dark-bento-tech-grid', 'dark'],
+  'kicks': ['street-poster-brutalist', 'light'],
+  'nabta-plants': ['focal-centered-layered', 'warm'],
+  'sitra-modest': ['runway-3-panel-lookbook', 'light'],
+  'sketch-order': ['bold-colorblock-editorial', 'dark'],
+  'volt': ['dark-bento-tech-grid', 'dark'],
+  'quantum-trade': ['monolith-minimal-pedestal', 'warm'],
+  'payflow-tech': ['dark-bento-tech-grid', 'dark'],
+  'aura-store': ['monolith-minimal-pedestal', 'warm'],
+  'cinehome': ['dark-bento-tech-grid', 'dark'],
+  'all-store': ['bold-colorblock-editorial', 'rich'],
+  'volt-sport': ['street-poster-brutalist', 'dark'],
+  'bayti-living': ['bold-colorblock-editorial', 'rich'],
+  'electra-ev': ['dark-bento-tech-grid', 'dark'],
+  'sanaa-handmade': ['bold-colorblock-editorial', 'rich'],
+  'palette-studio': ['focal-centered-layered', 'warm'],
+  'daftar-paper': ['swiss-editorial-magazine', 'light'],
+  'playzone-gaming': ['fullbleed-cinema-center', 'dark'],
+  'roast-coffee': ['bold-colorblock-editorial', 'rich'],
+  'decora-home': ['monolith-minimal-pedestal', 'dark'],
+  'frame': ['interactive-look-checklist', 'rich'],
+  'kaset': ['street-poster-brutalist', 'dark'],
+  'set': ['interactive-look-checklist', 'warm'],
+  'cero': ['swiss-editorial-magazine', 'light'],
+  'mada': ['bold-colorblock-editorial', 'rich'],
+  'kode': ['street-poster-brutalist', 'dark'],
+  'teko': ['monolith-minimal-pedestal', 'warm'],
+  'athar': ['fullbleed-cinema-center', 'dark'],
+  'diya': ['focal-centered-layered', 'rich'],
+  'madar': ['dark-bento-tech-grid', 'dark'],
+  'nawah': ['swiss-editorial-magazine', 'warm'],
+  'port': ['dark-bento-tech-grid', 'dark'],
+  'meter': ['street-poster-brutalist', 'rich'],
+  'safo': ['focal-centered-layered', 'light'],
+  'rashfa': ['bold-colorblock-editorial', 'rich'],
+  'nada': ['monolith-minimal-pedestal', 'warm'],
+  'hal': ['dark-bento-tech-grid', 'dark'],
+  'naseej': ['runway-3-panel-lookbook', 'warm'],
+  'chroma': ['dark-bento-tech-grid', 'dark'],
+  'ard': ['monolith-minimal-pedestal', 'warm'],
+  'numo': ['dual-category-visual-split', 'rich'],
+  'voltlab': ['swiss-editorial-magazine', 'warm'],
+  'mihwar': ['dark-bento-tech-grid', 'dark'],
+  'nasaq': ['runway-3-panel-lookbook', 'warm'],
+  'kadr': ['interactive-look-checklist', 'light'],
+  'sabk': ['monolith-minimal-pedestal', 'warm'],
+  'fariq': ['dark-bento-tech-grid', 'dark'],
+  'riwaq': ['bold-colorblock-editorial', 'rich'],
+  'sarh': ['focal-centered-layered', 'light'],
+  'oversized-tees': ['street-poster-brutalist', 'rich'],
+  'hoodie-store': ['interactive-look-checklist', 'warm'],
+  'joggers-pants': ['street-poster-brutalist', 'rich'],
+  'cargo-pants': ['interactive-look-checklist', 'light'],
+  'basic-tees': ['bold-colorblock-editorial', 'dark'],
+  'youth-shirts': ['interactive-look-checklist', 'light'],
+  'summer-shorts': ['swiss-editorial-magazine', 'warm'],
+  'bomber-jackets': ['street-poster-brutalist', 'rich'],
+  'tracksuits': ['fullbleed-cinema-center', 'dark'],
+  'graphic-tees': ['street-poster-brutalist', 'light'],
+  'clean-boutique': ['runway-3-panel-lookbook', 'warm'],
+  'warm-basics': ['street-poster-brutalist', 'rich'],
+  'active-wear': ['dual-category-visual-split', 'warm'],
+  'kaira-fashion': ['interactive-look-checklist', 'rich'],
+  'stardesign-fashion': ['swiss-editorial-magazine', 'warm'],
+  'sneaker-soul': ['monolith-minimal-pedestal', 'dark'],
+  'gloria-fashion': ['runway-3-panel-lookbook', 'warm'],
+  'swanky-fashion': ['interactive-look-checklist', 'rich'],
+  'denim-store': ['street-poster-brutalist', 'light'],
+  'stylish-shoes': ['bold-colorblock-editorial', 'dark'],
+  'modimal-fashion': ['runway-3-panel-lookbook', 'warm'],
+  'ourfit-streetwear': ['interactive-look-checklist', 'rich'],
+  'kiddo-fashion': ['focal-centered-layered', 'warm'],
+  'ultras-fashion': ['street-poster-brutalist', 'dark'],
+  'watch-studio': ['swiss-editorial-magazine', 'warm'],
+  'electronics-eshop': ['monolith-minimal-pedestal', 'dark'],
+  'cryonix-saas': ['swiss-editorial-magazine', 'warm'],
+  'yousuf-beauty': ['focal-centered-layered', 'light'],
+  'restaurant-dscode': ['dual-category-visual-split', 'rich'],
+  '3legant-furniture': ['monolith-minimal-pedestal', 'dark'],
+  'kids-toys-figma': ['dual-category-visual-split', 'light'],
+  'baby-toys': ['bold-colorblock-editorial', 'dark'],
+  'protein-mart': ['dual-category-visual-split', 'rich'],
+  'chilso-jewelers': ['monolith-minimal-pedestal', 'dark'],
+  'shopery-grocery': ['dual-category-visual-split', 'rich'],
+  'beanie-coffee': ['fullbleed-cinema-center', 'dark'],
+  'monito-pets': ['dual-category-visual-split', 'light'],
+  'coldrose-perfume': ['fullbleed-cinema-center', 'dark'],
+  'plantly-plants': ['focal-centered-layered', 'rich'],
+  'delicious-bakery': ['fullbleed-cinema-center', 'dark'],
+  'booksaw-books': ['swiss-editorial-magazine', 'light'],
+  'glowy-skincare': ['monolith-minimal-pedestal', 'warm'],
+  'skate-store': ['street-poster-brutalist', 'light'],
+  'pedalhub-bikes': ['dual-category-visual-split', 'rich'],
+  'wingtea-tea': ['focal-centered-layered', 'light'],
+  'ceramic-pottery': ['bold-colorblock-editorial', 'dark'],
+  'vaso-decor': ['swiss-editorial-magazine', 'warm'],
+  'faucet-fixtures': ['dark-bento-tech-grid', 'dark'],
+  'flower-delivery': ['focal-centered-layered', 'light'],
+  'shoplite-store': ['dark-bento-tech-grid', 'dark'],
+  'handmade-craft': ['bold-colorblock-editorial', 'rich'],
+  'pet-world': ['dual-category-visual-split', 'warm'],
+  'rose-beauty': ['focal-centered-layered', 'rich'],
+  'burger-house': ['dual-category-visual-split', 'light'],
+  'home-atelier': ['bold-colorblock-editorial', 'rich'],
+  'shawarma-spot': ['fullbleed-cinema-center', 'dark'],
+  'sushi-asian': ['focal-centered-layered', 'rich'],
+  'oriental-sweets': ['fullbleed-cinema-center', 'dark'],
+  'juice-smoothie': ['focal-centered-layered', 'warm'],
+  'ecomus': ['runway-3-panel-lookbook', 'light'],
+  'glowify': ['focal-centered-layered', 'rich'],
+  'mariela': ['interactive-look-checklist', 'light'],
+  'toystore': ['dual-category-visual-split', 'warm'],
+  'store-starter': ['swiss-editorial-magazine', 'light'],
+  'lens': ['runway-3-panel-lookbook', 'warm'],
+  'sveltekit-commerce-vercel': ['dark-bento-tech-grid', 'dark'],
+  'nuxt-commerce-vercel': ['monolith-minimal-pedestal', 'warm'],
+  'blazity-ecommerce-vercel': ['swiss-editorial-magazine', 'light'],
+  'catalyst-bigcommerce-vercel': ['monolith-minimal-pedestal', 'warm'],
+  'wix-events-vercel': ['swiss-editorial-magazine', 'light'],
+  'wamjewelry-ui8': ['monolith-minimal-pedestal', 'warm'],
+  'kardone': ['fullbleed-cinema-center', 'dark'],
+  'goemart': ['bold-colorblock-editorial', 'rich'],
+  'magicmart': ['fullbleed-cinema-center', 'dark'],
+  'detailed-car-care': ['street-poster-brutalist', 'light'],
+  'focal-point': ['swiss-editorial-magazine', 'warm'],
+  'movers-framer': ['street-poster-brutalist', 'rich'],
+  'helexa': ['monolith-minimal-pedestal', 'warm'],
+  'cluster-webflow': ['fullbleed-cinema-center', 'dark'],
+  'woodland': ['swiss-editorial-magazine', 'light'],
+  'massively': ['focal-centered-layered', 'rich'],
+  'stellar': ['swiss-editorial-magazine', 'light'],
+  'mosaic-lite': ['dual-category-visual-split', 'rich'],
+  'felix-cruip': ['runway-3-panel-lookbook', 'light'],
+  'argon-cruip': ['dark-bento-tech-grid', 'dark'],
+  'podcast-cruip': ['focal-centered-layered', 'warm'],
+  'pocket-tailwindplus': ['dual-category-visual-split', 'light'],
+  'compass-tailwindplus': ['runway-3-panel-lookbook', 'warm'],
+  'transmit-tailwindplus': ['dual-category-visual-split', 'rich'],
+  'flexi-ui8': ['fullbleed-cinema-center', 'dark'],
+  'swiper-fintech-ui8': ['dual-category-visual-split', 'rich'],
+  'synctra-ui8': ['dark-bento-tech-grid', 'dark'],
+  'darb-bikes': ['dual-category-visual-split', 'rich'],
+};

@@ -125,7 +125,7 @@ import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
-import { heroArchetypeForTemplate } from '../lib/heroArchetypes';
+import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate } from '../lib/heroArchetypes';
 import type { CartItem } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -4396,6 +4396,8 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     })),
     categories: theme.categories,
     variant: heroArchetypeForTemplate(theme.template.id),
+    polarity: heroPolarityForTemplate(theme.template.id),
+    displayFont: displayFontForCatalogTemplate(theme.template.id),
     ctaLabel: heroCtaLabel(theme),
     headerPreset: headerPresetForAxis(theme.axes.header),
     cardBg: theme.cardBg,

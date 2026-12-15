@@ -1,37 +1,9 @@
-// Hero architectures (M4: 12 industry architectures).
-//
-// Twelve structurally distinct first folds (see
-// src/config/industry-architectures.ts for the table, pins and niche
-// candidate lists), each with a dedicated mobile tree and a dedicated
-// desktop tree in FullBleedHeroSystem, shared by the template covers
-// and the live storefront hero so a card always previews the exact
-// hero structure the bought store receives. Assignment is
-// deterministic and computed ONCE in STUDIO_TEMPLATES catalog order:
-//
-//   1. Pins win (exact catalog ids + flagship prefixes for unknown ids).
-//   2. Everyone else takes a niche-plausible architecture: a weighted
-//      candidate list per niche/category, hash-spread per template id
-//      (id-keyword overrides fix templates whose niche signal is wrong).
-//   3. Adjacency guarantee: no two templates at catalog distance 1 OR
-//      distance 3 share an architecture. Repair rotates to the next
-//      niche-plausible alternative; pin lookahead (forbidding the pin
-//      values at i+1 / i+3 while choosing i) keeps pins absolute
-//      without backtracking. luxury-50-50-fragrance is only ever
-//      assigned to perfume/furniture templates.
-//   (Verified by scripts/hero-adjacency-check.mjs.)
-//
-// Covers and the live store must read heroArchetypeForTemplate(id) —
-// the catalog map — never a per-call hash, or the adjacency guarantee
-// is lost. The hash fallback below exists only for ids outside the
-// catalog (merchant stores whose template id is unknown/custom).
-//
-// Import direction: this module imports STUDIO_TEMPLATES /
-// TEMPLATE_NICHES_MAP from components/studioData and the pure table
-// from config/industry-architectures. studioData must NEVER import
-// this module — that keeps the graph acyclic. FullBleedHeroSystem
-// imports the HeroArchetypeId type only.
+// Hero architectures: 10 capped structures, polarity-balanced,
+// adjacency-safe (distance 1 + 3, architecture AND polarity).
 import { STUDIO_TEMPLATES, TEMPLATE_NICHES_MAP } from '../components/studioData';
 import {
+  ARCHITECTURE_BY_ID,
+  CATALOG_HERO_ASSIGNMENTS,
   ARCHITECTURE_PINS,
   ARCHITECTURE_PREFIX_PINS,
   ID_KEYWORD_CANDIDATES,
@@ -39,17 +11,20 @@ import {
   INDUSTRY_ARCHITECTURE_IDS,
   LEGACY_ARCHITECTURE_MAP,
   NICHE_ARCHITECTURE_CANDIDATES,
-  fragranceArchitectureEligible,
+  POLARITY_TARGETS,
+  displayFontForTemplate,
+  type DisplayFont,
+  type HeroPolarity,
   type IndustryArchitectureId,
 } from '../config/industry-architectures';
 
 export type HeroArchetypeId = IndustryArchitectureId;
-export type { IndustryArchitectureId };
+export type { DisplayFont, HeroPolarity, IndustryArchitectureId };
+export { displayFontForTemplate };
 
 export const HERO_ARCHETYPES: { id: HeroArchetypeId; labelAr: string }[] =
   INDUSTRY_ARCHITECTURES.map((a) => ({ id: a.id, labelAr: a.labelAr }));
 
-/** Legacy stored values (8 archetypes + older overlays) -> new id. */
 export const LEGACY_HERO_ARCHETYPE_MAP: Readonly<Record<string, HeroArchetypeId>> =
   LEGACY_ARCHITECTURE_MAP;
 
@@ -60,7 +35,6 @@ export function isHeroArchetypeId(value: unknown): value is HeroArchetypeId {
   );
 }
 
-/** New id as-is, legacy id mapped, anything else undefined. */
 export function normalizeHeroArchetype(value: unknown): HeroArchetypeId | undefined {
   if (isHeroArchetypeId(value)) return value;
   return typeof value === 'string' ? LEGACY_HERO_ARCHETYPE_MAP[value] : undefined;
@@ -70,7 +44,6 @@ export function heroArchetypeLabelAr(id: HeroArchetypeId): string {
   return HERO_ARCHETYPES.find((a) => a.id === id)?.labelAr ?? id;
 }
 
-/** The pinned architecture for an id (exact pin, else flagship prefix). */
 export function flagshipHeroArchetype(templateId: string): HeroArchetypeId | undefined {
   const id = templateId.trim().toLowerCase();
   const exact = ARCHITECTURE_PINS[id];
@@ -81,19 +54,12 @@ export function flagshipHeroArchetype(templateId: string): HeroArchetypeId | und
   return undefined;
 }
 
-/** Stable hash (same style as storeLayoutHash in studioData). */
-function heroHash(id: string): number {
-  let h = 0;
+function heroHash(id: string, seed = 0): number {
+  let h = (seed * 2654435761) >>> 0;
   for (let i = 0; i < id.length; i++) h = (h * 37 + id.charCodeAt(i)) >>> 0;
   return h;
 }
 
-/**
- * Ordered niche-plausible candidates for a template: hash-preferred
- * first, then the remaining distinct alternatives in list order, then
- * (only as a never-reached safety net) the rest of the rotation.
- * Fragrance is filtered out unless the template is perfume/furniture.
- */
 export function heroArchetypeCandidates(
   templateId: string,
   niche?: string,
@@ -105,30 +71,19 @@ export function heroArchetypeCandidates(
     (niche ? NICHE_ARCHITECTURE_CANDIDATES[niche] : undefined) ??
     (category ? NICHE_ARCHITECTURE_CANDIDATES[category] : undefined) ??
     INDUSTRY_ARCHITECTURE_IDS;
-  const eligible = (a: HeroArchetypeId) =>
-    a !== 'luxury-50-50-fragrance' || fragranceArchitectureEligible(niche, category);
-  // Hash-spread only over the first three (weighted) entries — the
-  // industry's real identities. The tail is repair alternatives only,
-  // so a repair tail entry (vault for tech, pet for kids) can never
-  // become a template's preferred architecture by hash luck.
-  const preferred = list[heroHash(id) % Math.min(3, list.length)];
   const ordered: HeroArchetypeId[] = [];
-  for (const candidate of [preferred, ...list, ...INDUSTRY_ARCHITECTURE_IDS]) {
-    if (eligible(candidate) && !ordered.includes(candidate)) ordered.push(candidate);
+  for (const c of [...list, ...INDUSTRY_ARCHITECTURE_IDS]) {
+    if (!ordered.includes(c)) ordered.push(c);
   }
   return ordered;
 }
 
-/** Preferred architecture ignoring neighbours: pin > niche hash pick. */
 export function preferredHeroArchetype(
   templateId: string,
   niche?: string,
   category?: string,
 ): HeroArchetypeId {
-  return (
-    flagshipHeroArchetype(templateId) ??
-    heroArchetypeCandidates(templateId, niche, category)[0]
-  );
+  return flagshipHeroArchetype(templateId) ?? heroArchetypeCandidates(templateId, niche, category)[0];
 }
 
 export interface HeroArchetypeAssignmentInput {
@@ -137,70 +92,146 @@ export interface HeroArchetypeAssignmentInput {
   category?: string;
 }
 
+export interface HeroAssignment {
+  archetype: HeroArchetypeId;
+  polarity: HeroPolarity;
+}
+
 /**
- * Ordered assignment with the distance-1 + distance-3 adjacency
- * guarantee. Pins are absolute: while choosing index i we also forbid
- * the pin values at i+1 and i+3, so a pin can never collide with an
- * earlier unpinned pick (no backtracking, no pin repair). Every
- * candidate list holds >= 4 distinct plausible architectures and at
- * most 4 values are ever forbidden (i-1, i-3, pin i+1, pin i+3 — in
- * practice pins are sparse), so the niche-plausible list always
- * yields a pick; the full-rotation tail of the candidate list is a
- * safety net that the adjacency script proves unused in the catalog.
+ * Deterministic greedy assignment with restart seeds. Hard constraints:
+ * pins, per-architecture cap, no same architecture or polarity at
+ * distance 1 or 3. Soft: niche rank, polarity deficit vs targets,
+ * hash spread. Restarts with a new seed if a position has no legal
+ * candidate; the catalog is proven assignable by the check script.
  */
+export function assignHeroArchitectures(
+  templates: readonly HeroArchetypeAssignmentInput[],
+): Map<string, HeroAssignment> {
+  const pins = templates.map((t) => flagshipHeroArchetype(t.id));
+  for (let seed = 0; seed < 500; seed++) {
+    const counts = new Map<HeroArchetypeId, number>();
+    const polCounts: Record<HeroPolarity, number> = { dark: 0, rich: 0, warm: 0, light: 0 };
+    const assigned: HeroAssignment[] = [];
+    let ok = true;
+    for (let i = 0; i < templates.length; i++) {
+      const t = templates[i];
+      const pin = pins[i];
+      const candidates = pin ? [pin] : heroArchetypeCandidates(t.id, t.niche, t.category);
+      const forbiddenArch = new Set<HeroArchetypeId>();
+      const forbiddenPol = new Set<HeroPolarity>();
+      for (const d of [1, 3]) {
+        if (assigned[i - d]) {
+          forbiddenArch.add(assigned[i - d].archetype);
+          forbiddenPol.add(assigned[i - d].polarity);
+        }
+        if (pins[i + d]) forbiddenArch.add(pins[i + d] as HeroArchetypeId);
+      }
+      let best: (HeroAssignment & { score: number }) | undefined;
+      candidates.forEach((arch, rank) => {
+        if (!pin && forbiddenArch.has(arch)) return;
+        const meta = ARCHITECTURE_BY_ID[arch];
+        const used = counts.get(arch) ?? 0;
+        if (!pin && used >= meta.cap) return;
+        // Reserve cap room for future pins of this architecture.
+        if (!pin) {
+          let futurePins = 0;
+          for (let j = i + 1; j < templates.length; j++) if (pins[j] === arch) futurePins++;
+          if (used + 1 + futurePins > meta.cap) return;
+        }
+        for (const polarity of meta.polarities) {
+          if (forbiddenPol.has(polarity)) continue;
+          const deficit = POLARITY_TARGETS[polarity] - polCounts[polarity];
+          const score =
+            -rank * 14 +
+            deficit * 1.6 -
+            used * 2.2 +
+            (heroHash(t.id + arch + polarity, seed) % 100) / 9;
+          if (!best || score > best.score) best = { archetype: arch, polarity, score };
+        }
+      });
+      if (!best) {
+        ok = false;
+        break;
+      }
+      const pick: HeroAssignment = { archetype: best.archetype, polarity: best.polarity };
+      assigned.push(pick);
+      counts.set(pick.archetype, (counts.get(pick.archetype) ?? 0) + 1);
+      polCounts[pick.polarity]++;
+    }
+    if (ok) {
+      return new Map(templates.map((t, i) => [t.id, assigned[i]] as const));
+    }
+  }
+  // Never reached for the real catalog (script-verified); safe fallback.
+  return new Map(
+    templates.map((t, i) => [
+      t.id,
+      {
+        archetype: INDUSTRY_ARCHITECTURE_IDS[i % INDUSTRY_ARCHITECTURE_IDS.length],
+        polarity: ARCHITECTURE_BY_ID[INDUSTRY_ARCHITECTURE_IDS[i % INDUSTRY_ARCHITECTURE_IDS.length]]
+          .polarities[0],
+      },
+    ] as const),
+  );
+}
+
 export function assignHeroArchetypes(
   templates: readonly HeroArchetypeAssignmentInput[],
 ): Map<string, HeroArchetypeId> {
-  const pins = templates.map((t) => flagshipHeroArchetype(t.id));
-  const assigned: HeroArchetypeId[] = [];
-  templates.forEach((template, index) => {
-    const pin = pins[index];
-    if (pin) {
-      assigned.push(pin);
-      return;
-    }
-    const forbidden = new Set<HeroArchetypeId>();
-    if (assigned[index - 1]) forbidden.add(assigned[index - 1]);
-    if (assigned[index - 3]) forbidden.add(assigned[index - 3]);
-    if (pins[index + 1]) forbidden.add(pins[index + 1] as HeroArchetypeId);
-    if (pins[index + 3]) forbidden.add(pins[index + 3] as HeroArchetypeId);
-    const candidates = heroArchetypeCandidates(template.id, template.niche, template.category);
-    assigned.push(candidates.find((c) => !forbidden.has(c)) ?? candidates[0]);
-  });
-  return new Map(templates.map((template, index) => [template.id, assigned[index]] as const));
+  return new Map(
+    [...assignHeroArchitectures(templates)].map(([id, a]) => [id, a.archetype] as const),
+  );
 }
 
-/** Catalog-order assignment (templates as { id, category } rows). */
 export function heroArchetypeMapForCatalog(
   templates: readonly HeroArchetypeAssignmentInput[],
 ): Map<string, HeroArchetypeId> {
   return assignHeroArchetypes(templates);
 }
 
-/**
- * The one catalog map: computed once, in STUDIO_TEMPLATES order
- * (flagship-pinned), niche from TEMPLATE_NICHES_MAP with the catalog
- * category as fallback signal. Covers and live stores read this.
- */
-const CATALOG_HERO_ARCHETYPES: ReadonlyMap<string, HeroArchetypeId> = assignHeroArchetypes(
-  STUDIO_TEMPLATES.map((template) => ({
-    id: template.id,
-    niche: TEMPLATE_NICHES_MAP[template.id],
-    category: template.category,
-  })),
+const CATALOG_ASSIGNMENTS: ReadonlyMap<string, HeroAssignment> = new Map(
+  STUDIO_TEMPLATES.map((template) => {
+    const solved = CATALOG_HERO_ASSIGNMENTS[template.id];
+    if (solved) return [template.id, { archetype: solved[0], polarity: solved[1] }] as const;
+    const archetype = preferredHeroArchetype(
+      template.id,
+      TEMPLATE_NICHES_MAP[template.id],
+      template.category,
+    );
+    return [
+      template.id,
+      { archetype, polarity: ARCHITECTURE_BY_ID[archetype].polarities[0] },
+    ] as const;
+  }),
 );
 
-/**
- * The hero architecture for a template id. Catalog ids resolve through
- * the ordered catalog map (adjacency-safe); unknown ids fall back to
- * pin > niche-preferred > deterministic hash.
- */
+export function heroAssignmentForTemplate(
+  templateId: string,
+  niche?: string,
+): HeroAssignment {
+  const hit = CATALOG_ASSIGNMENTS.get(templateId);
+  if (hit) return hit;
+  const archetype = preferredHeroArchetype(templateId, niche);
+  const pols = ARCHITECTURE_BY_ID[archetype].polarities;
+  return { archetype, polarity: pols[heroHash(templateId) % pols.length] };
+}
+
 export function heroArchetypeForTemplate(
   templateId: string,
   niche?: string,
 ): HeroArchetypeId {
-  return (
-    CATALOG_HERO_ARCHETYPES.get(templateId) ??
-    preferredHeroArchetype(templateId, niche)
+  return heroAssignmentForTemplate(templateId, niche).archetype;
+}
+
+export function heroPolarityForTemplate(templateId: string, niche?: string): HeroPolarity {
+  return heroAssignmentForTemplate(templateId, niche).polarity;
+}
+
+export function displayFontForCatalogTemplate(templateId: string): DisplayFont {
+  const template = STUDIO_TEMPLATES.find((t) => t.id === templateId);
+  return displayFontForTemplate(
+    templateId,
+    (TEMPLATE_NICHES_MAP as Record<string, string | undefined>)[templateId],
+    template?.category,
   );
 }

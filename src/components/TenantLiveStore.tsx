@@ -132,7 +132,7 @@ import {
 } from '../lib/merchantOs';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
-import { heroArchetypeForTemplate, normalizeHeroArchetype } from '../lib/heroArchetypes';
+import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate, normalizeHeroArchetype } from '../lib/heroArchetypes';
 import { SketchSelect } from './ui/SketchSelect';
 
 // Easy-orders shared constants (data, not per-template copy):
@@ -2020,6 +2020,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  products={storeConfig.products.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
  categories={storeConfig.categories}
  variant={normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(store.templateId)}
+ polarity={normalizeHeroArchetype(storeConfig.heroArchetype) ? undefined : heroPolarityForTemplate(store.templateId)}
+ displayFont={displayFontForCatalogTemplate(store.templateId)}
  lang={storeLang}
  highlights={storeConfig.textHighlights}
  ctaLabel={st('تسوق المجموعة الآن')}

@@ -90,6 +90,17 @@
     font-family: var(--store-font-family, var(--store-font, 'Marhey', 'Lalezar', cursive));
   }
 
+  /* Hero display fonts: platform Cairo h1-h3 rule must never clone
+     storefront/cover headlines — they carry inline displayFont. */
+  [data-fullbleed-hero] h1,
+  [data-fullbleed-hero] h2,
+  [data-fullbleed-hero] h3,
+  .storefront-scope h1,
+  .storefront-scope h2,
+  .storefront-scope h3 {
+    font-family: inherit;
+  }
+
   .font-comic {
     font-family: 'Lalezar', cursive;
   }
