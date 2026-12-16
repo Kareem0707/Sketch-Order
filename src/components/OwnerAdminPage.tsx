@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import '../platform.css';
 import {
   normalizeStoreSections,
   type ClientOrderRequest,
@@ -31,7 +32,7 @@ import {
 } from './SecretAdminGateModal';
 import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth';
 import { playClick, playCashSound } from '../utils/soundEffects';
-import { formatDateArLatin, formatTimeArLatin } from '../utils/format-numbers';
+import { formatTimeArLatin } from '../utils/format-numbers';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -67,7 +68,8 @@ import type { AdminSectionId } from './admin/adminUi';
 import { loadAdminOrders, loadCustomersDerived, mapLocalOrder } from '../lib/admin/adminData';
 import type { AdminOrder } from '../lib/admin/adminTypes';
 import { checkAdminSchema, type AdminSchemaHealth } from '../lib/admin/schemaHealth';
-import { getLastSyncAt, runCloudSync } from '../lib/admin/cloudSyncEngine';
+import { getLastSyncAt, runCloudSync, subscribeSyncComplete } from '../lib/admin/cloudSyncEngine';
+import { startVisibilityPoll } from '../lib/visibilityPoll';
 import { logAdminAction } from '../lib/admin/auditLog';
 import {
  buildAdminNotifyPayload,
@@ -642,7 +644,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playCashSound();
  
  // 1. Update order status
- const approvedAtDisplay = formatDateArLatin(new Date());
+ const approvedAtDisplay = new Date().toISOString(); // TZ-2: ISO storage
  const updated = orders.map((o) =>
  (order.uuid ? o.uuid === order.uuid : o.id === order.id)
  ? {
@@ -915,10 +917,11 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        .catch(() => undefined);
    };
    load();
-   const tick = window.setInterval(load, 30000);
+   // MT-5: badge poll pauses while the tab is hidden.
+   const stop = startVisibilityPoll(load, 30000);
    return () => {
      cancelled = true;
-     window.clearInterval(tick);
+     stop();
    };
  }, [sbSession, adminSection]);
  const [storesPresetQuery, setStoresPresetQuery] = useState('');
@@ -1035,19 +1038,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  useEffect(() => {
    if (isSupabaseConfigured && !sbSession) return;
-   const tick = () => {
-     if (document.visibilityState === 'visible') void refreshAllRef.current();
-   };
-   const interval = window.setInterval(tick, 15_000);
-   const onVisibility = () => {
-     if (document.visibilityState === 'visible') void refreshAllRef.current();
-   };
-   document.addEventListener('visibilitychange', onVisibility);
-   window.addEventListener('focus', onVisibility);
+   // MT-5: 15s poll only while visible; immediate refresh on return.
+   const stop = startVisibilityPoll(() => refreshAllRef.current(), 15_000);
+   // MT-4: a sync finished in another admin tab — refresh here too.
+   const unsubscribe = subscribeSyncComplete(() => {
+     setLastSyncAt(getLastSyncAt());
+     void refreshAllRef.current();
+   });
    return () => {
-     window.clearInterval(interval);
-     document.removeEventListener('visibilitychange', onVisibility);
-     window.removeEventListener('focus', onVisibility);
+     stop();
+     unsubscribe();
    };
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [sbSession]);

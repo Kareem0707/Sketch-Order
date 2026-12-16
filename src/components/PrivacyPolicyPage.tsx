@@ -1,4 +1,5 @@
 import React from 'react';
+import '../platform.css';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../i18n';
 

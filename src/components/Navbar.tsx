@@ -124,10 +124,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   useEffect(() => {
     const refreshClient = () => setClientProfile(getStoredGoogleProfile());
     window.addEventListener('storage', refreshClient);
-    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient as any);
+    window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient);
     return () => {
       window.removeEventListener('storage', refreshClient);
-      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient as any);
+      window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refreshClient);
     };
   }, []);
 

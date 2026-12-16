@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useEffect, useRef } from 'react';
+import '../platform.css';
 import {
  X,
  Send,
@@ -64,6 +65,7 @@ import {
 import {
   RECEIPT_TARGET_BYTES,
   compressReceiptImage,
+  isImageFile,
 } from '../utils/compress-receipt';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { SketchSelect } from './ui/SketchSelect';
@@ -862,7 +864,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  const handleReceiptFile = async (file: File) => {
    const seq = ++receiptSeqRef.current;
-   if (!file.type.startsWith('image/')) { setReceiptError(t('order.034')); return; }
+   if (!isImageFile(file)) { setReceiptError(t('order.034')); return; }
    if (file.size > RECEIPT_MAX_BYTES) {
      setReceiptError('حجم صورة التحويل أكبر من 15MB — اختر سكرين شوت أصغر وحاول تاني.');
      return;
@@ -1059,7 +1061,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
      const newOrder: CheckoutSubmitPayload['order'] = {
        id: orderId,
-       createdAt: formatDateArLatin(new Date()),
+       createdAt: new Date().toISOString(), // TZ-2: ISO storage, display formats at render
        clientName: formData.fullName.trim(),
        customerEmail: formData.customerEmail?.trim().toLowerCase(),
        isGoogleVerified: formData.isGoogleVerified,
@@ -1117,7 +1119,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        // /api/orders/submit (Resend + EmailJS fallback); surface a
        // warning only if it failed.
        setSubmitStage('notifying');
-       const emailInfo = (saved.raw as any)?.email;
+       const emailInfo = saved.raw.email as
+         | { notified?: boolean }
+         | undefined;
        // FLOW-10/12: surface EVERY server warning + authoritative
        // amount; a drift from the displayed total is named, never silent.
        const serverWarnings = [...saved.warnings];
@@ -2280,7 +2284,7 @@ ${t('order.155')}`;
 
  <div className="space-y-1.5 px-2">
  <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-white/70 max-w-md mx-auto leading-relaxed">
- {t('order.160', { store: formData.storeName })} <strong className="text-[#C2410C] dark:text-[#E88B4D] tabular-nums">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
+ {t('order.160', { store: formData.storeName })} <strong className="text-[#C2410C] dark:text-[#E88B4D] tabular-nums" dir="ltr">({formData.customerEmail})</strong>{' '}{t('order.117')}</p>
  </div>
 
  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">

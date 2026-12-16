@@ -13,6 +13,7 @@
 // Each result renders the status timeline + actions (open store,
 // merchant portal when live, WhatsApp, copy code). Archived orders
 // never appear (excluded server-side and in the cache).
+import '../platform.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,

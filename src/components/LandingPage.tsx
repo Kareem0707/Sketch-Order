@@ -7,6 +7,8 @@
 // handlers and passes them down; the OrderModal + admin gate stay in
 // App (lazy, mounted on first open) because other routes share them.
 
+import '../platform.css';
+import '../storefront.css';
 import React, { Suspense } from 'react';
 import { Navbar } from './Navbar';
 import { HeroSection } from './HeroSection';

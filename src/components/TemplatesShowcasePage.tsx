@@ -48,7 +48,9 @@
 // 2026-12-12, no exceptions); the Arabic meta.name is a hidden search
 // keyword only and is never rendered as a template name.
 
-import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import '../platform.css';
+import '../storefront.css';
+import React, { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -139,88 +141,167 @@ const normalizeSearchText = (value: string): string =>
 // DOM target: <1800 nodes on the templates page (144 slots + ~1 node
 // per unmounted skeleton + only the windowed cards' subtrees).
 // ---------------------------------------------------------------------------
+// PERF-01 (Pass B): height locks are keyed by template AND preview
+// mode (desktop 16:10 stage vs mobile dual-phone stage have different
+// heights — a mode switch used to reuse the other mode's lock and
+// jump scroll), and a ResizeObserver keeps the lock current while the
+// card is mounted (font load / footer wrap / rotation), instead of a
+// one-shot layout-effect measure that went stale.
 const measuredCardHeights = new Map<string, { height: number; width: number }>();
+const heightLockKey = (templateId: string, mode: PreviewMode) => `${templateId}:${mode}`;
 
-interface VirtualTemplateCardProps extends TemplateMarketplaceCardProps {
-  /** Grid position: the first 6 mount immediately, the rest window in. */
-  index: number;
-}
-
-const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = ({ index, ...cardProps }) => {
-  const slotRef = useRef<HTMLDivElement | null>(null);
-  const everMountedRef = useRef(index < 6);
-  const [mounted, setMounted] = useState(index < 6);
-  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
-  const templateId = cardProps.template.id;
-
-  useEffect(() => {
-    const slot = slotRef.current;
-    if (!slot || typeof IntersectionObserver === 'undefined') {
-      setMounted(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
+// PERF-01: ONE shared IntersectionObserver for all 144 slots instead
+// of one observer per card.
+type SlotCallback = (isIntersecting: boolean) => void;
+const slotCallbacks = new WeakMap<Element, SlotCallback>();
+let sharedSlotObserver: IntersectionObserver | null = null;
+const observeSlot = (el: Element, cb: SlotCallback): (() => void) => {
+  if (typeof IntersectionObserver === 'undefined') {
+    cb(true);
+    return () => undefined;
+  }
+  if (!sharedSlotObserver) {
+    sharedSlotObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            everMountedRef.current = true;
-            setMounted(true);
-          } else {
-            // Lock the exact measured height before unmounting so the
-            // skeleton occupies precisely the card's space (no scroll
-            // jump). A stale lock from another width is dropped.
-            const measured = measuredCardHeights.get(templateId);
-            setLockedHeight(
-              measured && Math.abs(measured.width - slot.clientWidth) <= 1
-                ? measured.height
-                : null,
-            );
-            setMounted(false);
-          }
+          slotCallbacks.get(entry.target)?.(entry.isIntersecting);
         }
       },
       { rootMargin: '250px 0px', threshold: 0 },
     );
-    observer.observe(slot);
-    return () => observer.disconnect();
-  }, [templateId]);
-
-  // Measure the real card height while mounted (layout effect: before
-  // paint, so the lock is ready the moment IO unmounts the card).
-  useLayoutEffect(() => {
-    if (!mounted) return;
-    const slot = slotRef.current;
-    if (!slot) return;
-    const height = slot.offsetHeight;
-    if (height > 0) {
-      measuredCardHeights.set(templateId, { height, width: slot.clientWidth });
-    }
-  }, [mounted, templateId, cardProps.previewMode]);
-
-  return (
-    <div ref={slotRef} data-template-slot={templateId} className="tpl-card-slot">
-      {mounted ? (
-        <TemplateMarketplaceCard
-          {...cardProps}
-          // Entrance stagger only on the very first mount; a card
-          // windowed back in must appear instantly, not replay it.
-          animationDelayMs={everMountedRef.current && index >= 6 ? 0 : cardProps.animationDelayMs}
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          data-template-skeleton={templateId}
-          className="tpl-card-skeleton"
-          style={
-            lockedHeight != null
-              ? { height: `${lockedHeight}px`, paddingTop: 0 }
-              : undefined
-          }
-        />
-      )}
-    </div>
-  );
+  }
+  slotCallbacks.set(el, cb);
+  sharedSlotObserver.observe(el);
+  return () => {
+    slotCallbacks.delete(el);
+    sharedSlotObserver?.unobserve(el);
+  };
 };
+
+interface VirtualTemplateCardProps extends TemplateMarketplaceCardProps {
+  /** Above-the-fold slot: mount immediately, no IO wait. A boolean
+   *  (not the grid index) so filtering/search reorders don't change
+   *  every card's props and defeat the memo below (PERF-01). */
+  eager: boolean;
+}
+
+// PERF-01: memoised with an explicit compare. The grid index,
+// animationDelayMs and coverIndex are deliberately NOT compared —
+// they are mount-time choreography (frozen in refs below), and
+// comparing them re-rendered every mounted card on any filter/search
+// reorder. Everything that changes what the card SHOWS is compared.
+const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
+  function VirtualTemplateCard({ eager, ...cardProps }) {
+    const slotRef = useRef<HTMLDivElement | null>(null);
+    const everMountedRef = useRef(eager);
+    const [mounted, setMounted] = useState(eager);
+    const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+    const templateId = cardProps.template.id;
+    const previewMode = cardProps.previewMode;
+    // Frozen mount-time choreography (see compare note above).
+    const frozenDelayRef = useRef(cardProps.animationDelayMs);
+    const frozenCoverIndexRef = useRef(cardProps.coverIndex);
+
+    // Becoming eager after a reorder mounts immediately.
+    useEffect(() => {
+      if (eager) {
+        everMountedRef.current = true;
+        setMounted(true);
+      }
+    }, [eager]);
+
+    // A preview-mode switch invalidates any lock from the other mode.
+    useEffect(() => {
+      setLockedHeight(null);
+    }, [previewMode]);
+
+    useEffect(() => {
+      const slot = slotRef.current;
+      if (!slot) {
+        setMounted(true);
+        return;
+      }
+      return observeSlot(slot, (isIntersecting) => {
+        if (isIntersecting) {
+          everMountedRef.current = true;
+          setMounted(true);
+        } else {
+          // Lock the exact measured height before unmounting so the
+          // skeleton occupies precisely the card's space (no scroll
+          // jump). A stale lock from another width/mode is dropped
+          // and the geometric skeleton takes over.
+          const measured = measuredCardHeights.get(heightLockKey(templateId, previewMode));
+          setLockedHeight(
+            measured && Math.abs(measured.width - slot.clientWidth) <= 1
+              ? measured.height
+              : null,
+          );
+          setMounted(false);
+        }
+      });
+    }, [templateId, previewMode]);
+
+    // Keep the height lock current while mounted (PERF-01): initial
+    // measure before paint + ResizeObserver for later changes
+    // (webfont swap, footer re-wrap, rotation while mounted).
+    useLayoutEffect(() => {
+      if (!mounted) return;
+      const slot = slotRef.current;
+      if (!slot) return;
+      const measure = () => {
+        const height = slot.offsetHeight;
+        if (height > 0) {
+          measuredCardHeights.set(heightLockKey(templateId, previewMode), {
+            height,
+            width: slot.clientWidth,
+          });
+        }
+      };
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver(measure);
+      ro.observe(slot);
+      return () => ro.disconnect();
+    }, [mounted, templateId, previewMode]);
+
+    return (
+      <div ref={slotRef} data-template-slot={templateId} className="tpl-card-slot">
+        {mounted ? (
+          <TemplateMarketplaceCard
+            {...cardProps}
+            coverIndex={frozenCoverIndexRef.current}
+            // Entrance stagger only on the very first mount; a card
+            // windowed back in must appear instantly, not replay it.
+            animationDelayMs={everMountedRef.current && !eager ? 0 : frozenDelayRef.current}
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            data-template-skeleton={templateId}
+            className="tpl-card-skeleton"
+            style={
+              lockedHeight != null
+                ? { height: `${lockedHeight}px`, paddingTop: 0 }
+                : undefined
+            }
+          />
+        )}
+      </div>
+    );
+  },
+  (prev, next) =>
+    prev.eager === next.eager &&
+    prev.template === next.template &&
+    prev.previewMode === next.previewMode &&
+    prev.isFavorite === next.isFavorite &&
+    prev.isNew === next.isNew &&
+    prev.isDarkMode === next.isDarkMode &&
+    prev.override === next.override &&
+    prev.showLikes === next.showLikes &&
+    prev.onPreview === next.onPreview &&
+    prev.onUseTemplate === next.onUseTemplate &&
+    prev.onToggleFavorite === next.onToggleFavorite,
+);
 
 export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onBackToHome,
@@ -239,9 +320,19 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // PERF-01: filtering runs on the deferred value so each keystroke
+  // paints the input first; the 144-card filter/grid update follows
+  // at lower priority instead of blocking typing.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   // Zone 1 — global preview mode (desktop | mobile). The grid stages and
   // the modal's viewport switcher both read it.
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
+  // PERF-01: eager-mount only the real above-fold row(s). Mobile is
+  // one tall card per row — mounting 6 full storefront canvases up
+  // front was pure waste; the shared IO windows the rest in.
+  const [eagerCardCount] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 6,
+  );
   // Zone 4 — the template open in the live preview modal (null = closed).
   const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
   // Module 2 — header search toggle: the search bar expands below the
@@ -413,7 +504,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   };
 
   const filteredTemplates = useMemo(() => {
-    const q = normalizeSearchText(searchQuery.trim());
+    const q = normalizeSearchText(deferredSearchQuery.trim());
     const out = searchIndex
       .filter(({ tmpl, niche, haystack }) => {
         if (favoritesOnly && !favorites.includes(tmpl.id)) return false;
@@ -489,10 +580,10 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       out.sort((a, b) => (nicheCounts.get(b.niche) ?? 0) - (nicheCounts.get(a.niche) ?? 0));
     }
     return out.map(({ tmpl }) => tmpl);
-  }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, searchQuery, templateOverrides]);
+  }, [searchIndex, favoritesOnly, favorites, selectedCategoryFilter, mostUsedNiches, nicheCounts, deferredSearchQuery, templateOverrides]);
 
   const isFiltered =
-    favoritesOnly || selectedCategoryFilter !== 'all' || searchQuery.trim() !== '';
+    favoritesOnly || selectedCategoryFilter !== 'all' || deferredSearchQuery.trim() !== '';
   // Label-only half of the count badge; the numbers render in the
   // badge's orange numeric segment (shown/total when filtered).
   const counterLabel = isFiltered
@@ -779,7 +870,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               {filteredTemplates.map((tmpl, idx) => (
                 <VirtualTemplateCard
                   key={tmpl.id}
-                  index={idx}
+                  eager={idx < eagerCardCount}
                   template={tmpl}
                   previewMode={previewMode}
                   isFavorite={isFavorite(tmpl.id)}

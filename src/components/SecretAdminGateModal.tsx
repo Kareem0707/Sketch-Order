@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import '../platform.css';
 import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X } from 'lucide-react';
 import { playCashSound, playClick } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
@@ -9,6 +10,7 @@ import {
   loadGoogleIdentityScript,
 } from '../services/googleAuthService';
 import { useLanguage } from '../i18n';
+import type { GoogleUserProfile } from '../types';
 import {
   PLATFORM_ADMIN_EMAIL,
   isPlatformAdminEmail,
@@ -103,7 +105,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     let mounted = true;
     const clientId = getActiveGoogleClientId();
 
-    const handleGoogleSuccess = (profile: any, credential?: string) => {
+    const handleGoogleSuccess = (profile: GoogleUserProfile, credential?: string) => {
       if (!mounted) return;
       const email = (profile.email || '').toLowerCase().trim();
 

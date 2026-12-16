@@ -19,9 +19,12 @@
 // free Figma Community designs (CC BY 4.0) + 10 original Easy-Orders-style
 // templates (neutral branding, no Figma credit shown) + 20 youth/restaurant
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
+import '../platform.css';
+import '../storefront.css';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
 import { usePlatformTheme } from '../lib/platformTheme';
+import { startVisibilityPoll } from '../lib/visibilityPoll';
 import {
   ArrowRight,
   Check,
@@ -343,6 +346,7 @@ import {
   UPLOAD_LIMITS,
   blobToDataUrl,
   classifyHeroQuality,
+  isImageFile,
   processImageForSlot,
   type UploadSlot,
 } from '../utils/high-res-uploader';
@@ -373,7 +377,7 @@ import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
-// ClientMerchantPortal, TemplateDualDeviceMockup, App). They now live in
+// ClientMerchantPortal, App). They now live in
 // ./studioData.ts; re-exporting keeps every existing import working.
 export {
   DEFAULT_CATEGORIES_MAP,
@@ -653,7 +657,7 @@ const ImageUpload: React.FC<{
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     const gen = ++uploadGenRef.current;
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       onError(t('studio.023'));
       return;
     }
@@ -1124,8 +1128,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  // Countdown ticker (only while a countdown template is previewed).
   useEffect(() => {
     if (!showCountdown) return;
-  const t = setInterval(() => setEoNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    // MT-5: countdown ticks only while visible; refresh on return.
+    return startVisibilityPoll(() => setEoNow(Date.now()), 1000);
   }, [showCountdown]);
   // Product page (#4): when it opens (or switches product), bring its
   // top into view — the frame keeps its scroll offset otherwise and
@@ -3656,10 +3660,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         if (loggedSub && draftSlug === loggedSub.toLowerCase()) {
           void loadTenantStore(loggedSub).then((store) => {
             if (store && store.subdomain === loggedSub) {
+              // DB-15: Studio live-push failure is surfaced, never silent.
               void saveTenantStore(
                 { ...store, storeConfig },
                 { baseStore: store },
-              );
+              ).then((ok) => {
+                if (!ok) {
+                  setUploadError(
+                    'حفظ تعديلات المتجر المباشر فشل — حدّث الصفحة وحاول تاني.',
+                  );
+                }
+              });
             }
           });
         }
@@ -5729,7 +5740,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <span className="block text-xs font-black mb-1">{t('studio.162')}</span>
               <ImageUpload
                 label={t('studio.121')}
-                slot="hero"
+                slot="banner"
                 value={storeConfig.images?.banner}
                 onChange={(v) => setImages({ banner: v })}
                 onClear={() => setImages({ banner: '' })}

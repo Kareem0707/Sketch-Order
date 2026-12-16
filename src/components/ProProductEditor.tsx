@@ -53,7 +53,7 @@ import {
   savingsOf,
   variantsOf,
 } from './storefront/productVariants';
-import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
+import { UPLOAD_LIMITS, blobToDataUrl, isImageFile, processImageForSlot } from '../utils/high-res-uploader';
 import { SketchSelect } from './ui/SketchSelect';
 
 const inputCls =
@@ -300,7 +300,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
     try {
       const added: string[] = [];
       for (const file of Array.from(files).slice(0, room)) {
-        if (!file.type.startsWith('image/')) {
+        if (!isImageFile(file)) {
           setError(t('editor.errImage'));
           continue;
         }
