@@ -163,35 +163,15 @@ import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
-// Paradigm storefronts (Batch 14): each template owns its whole viewport.
-import { AtharBlinds } from './storefront/AtharBlinds';
-import { DiyaDualTrack } from './storefront/DiyaDualTrack';
-import { MadarGallery } from './storefront/MadarGallery';
-import { NawahArchive } from './storefront/NawahArchive';
-import { PortOS } from './storefront/PortOS';
-import { MeterOS } from './storefront/MeterOS';
-import { SafoCanvas } from './storefront/SafoCanvas';
-import { RashfaDispenser } from './storefront/RashfaDispenser';
-import { NadaRitual } from './storefront/NadaRitual';
-import { HalProofStage } from './storefront/HalProofStage';
-import { NaseejRunway } from './storefront/NaseejRunway';
-import { ChromaDeck } from './storefront/ChromaDeck';
-import { ArdLookbook } from './storefront/ArdLookbook';
-import { NumoMilestones } from './storefront/NumoMilestones';
-import { VoltLabStack } from './storefront/VoltLabStack';
-import { MihwarBento } from './storefront/MihwarBento';
-import { NasaqBroadsheet } from './storefront/NasaqBroadsheet';
-import { KadrFilmstrip } from './storefront/KadrFilmstrip';
-import { SabkChapters } from './storefront/SabkChapters';
-import { FariqDuel } from './storefront/FariqDuel';
-import { RiwaqRibbons } from './storefront/RiwaqRibbons';
-import { SarhConfigurator } from './storefront/SarhConfigurator';
-import { InfernoPizza } from './storefront/InfernoPizza';
+// Paradigm storefronts (Batch 14): each template owns its whole
+// viewport. BUN-01: lazy registry — Studio downloads only the
+// selected template's paradigm chunk.
+import { ParadigmStorefront, paradigmFlagFor } from './storefront/paradigmRegistry';
 import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
 import { shippingFeeFor } from '../lib/merchantOs';
 import { resolvePaymentSettings } from '../lib/merchantPayments';
 import { safeFiniteNonNeg } from '../lib/safe';
-import { safeLocalSet } from '../lib/safe';
+import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -359,6 +339,7 @@ import {
 import { playCashSound, playCheckmark, playClick, playPaperFlip, playButtonPop, setSoundEnabled } from '../utils/soundEffects';
 import { flyToCart } from '../utils/flyToCart';
 import {
+  OUTPUT_LIMITS,
   UPLOAD_LIMITS,
   blobToDataUrl,
   classifyHeroQuality,
@@ -383,7 +364,7 @@ import { AnimatePresence } from 'motion/react';
 import { EffectDemoPlayer } from './EffectDemoPlayer';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
-import { queueSaveStudioDraft } from '../lib/userSync';
+import { queueSaveStudioDraft, STUDIO_DRAFT_CONFLICT_EVENT } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 import { SketchSelect } from './ui/SketchSelect';
@@ -684,6 +665,17 @@ const ImageUpload: React.FC<{
     setBusy(true);
     try {
       const processed = await processImageForSlot(file, slot);
+      // VER-01: stored image must fit the slot output cap (SVG logo
+      // passthrough is the one path compression cannot shrink) —
+      // reject in Arabic here instead of a 413 at order submit.
+      if (processed.blob.size > OUTPUT_LIMITS[slot]) {
+        if (gen === uploadGenRef.current) {
+          onError(
+            `الصورة بعد الضغط لسه أكبر من الحد المسموح (${Math.round(OUTPUT_LIMITS[slot] / 1024)}KB) — اختار صورة أصغر أو أبسط وحاول تاني.`,
+          );
+        }
+        return;
+      }
       const dataUrl = await blobToDataUrl(processed.blob);
       if (gen !== uploadGenRef.current) return;
       onError('');
@@ -1390,31 +1382,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // renders instead. Placed here — after every hook in this component,
   // before the standard return. The components never call onExpand, so
   // expandedId stays null for these templates.
-  if (
-    features?.accordionBlinds ||
-    features?.dualTrack ||
-    features?.galleryDock ||
-    features?.archiveTable ||
-    features?.studioOS ||
-    features?.studioOSLight ||
-    features?.spatialCanvas ||
-    features?.dispenserBox ||
-    features?.ritualConcierge ||
-    features?.proofStage ||
-    features?.runwayRail ||
-    features?.cardDeck ||
-    features?.lookbookSpread ||
-    features?.milestoneTrack ||
-    features?.stackTimeline ||
-    features?.bentoGrid ||
-    features?.broadsheet ||
-    features?.filmstrip ||
-    features?.luggageChapters ||
-    features?.vsDuel ||
-    features?.kineticRibbons ||
-    features?.monolithConfigurator ||
-    features?.infernoPizza
-  ) {
+  const paradigmFlag = paradigmFlagFor(features as Record<string, unknown> | undefined);
+  if (paradigmFlag) {
     // Demo submit (preview only): same stub as the product-page COD —
     // adds the lines to the preview cart and returns a PREVIEW id.
     const previewCodSubmit = async (_fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
@@ -1445,30 +1414,16 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       storeName: config.storeName,
       onBackToHome: () => onScreenChange('home'),
     };
-    let paradigmEl: React.ReactNode = null;
-    if (features?.accordionBlinds) paradigmEl = <AtharBlinds {...paradigmProps} />;
-    if (features?.dualTrack) paradigmEl = <DiyaDualTrack {...paradigmProps} />;
-    if (features?.galleryDock) paradigmEl = <MadarGallery {...paradigmProps} />;
-    if (features?.archiveTable) paradigmEl = <NawahArchive {...paradigmProps} />;
-    if (features?.studioOS) paradigmEl = <PortOS {...paradigmProps} />;
-    if (features?.studioOSLight) paradigmEl = <MeterOS {...paradigmProps} />;
-    if (features?.spatialCanvas) paradigmEl = <SafoCanvas {...paradigmProps} />;
-    if (features?.dispenserBox) paradigmEl = <RashfaDispenser {...paradigmProps} />;
-    if (features?.ritualConcierge) paradigmEl = <NadaRitual {...paradigmProps} />;
-    if (features?.proofStage) paradigmEl = <HalProofStage {...paradigmProps} />;
-    if (features?.runwayRail) paradigmEl = <NaseejRunway {...paradigmProps} />;
-    if (features?.cardDeck) paradigmEl = <ChromaDeck {...paradigmProps} />;
-    if (features?.lookbookSpread) paradigmEl = <ArdLookbook {...paradigmProps} />;
-    if (features?.milestoneTrack) paradigmEl = <NumoMilestones {...paradigmProps} />;
-    if (features?.stackTimeline) paradigmEl = <VoltLabStack {...paradigmProps} />;
-    if (features?.bentoGrid) paradigmEl = <MihwarBento {...paradigmProps} />;
-    if (features?.broadsheet) paradigmEl = <NasaqBroadsheet {...paradigmProps} />;
-    if (features?.filmstrip) paradigmEl = <KadrFilmstrip {...paradigmProps} />;
-    if (features?.luggageChapters) paradigmEl = <SabkChapters {...paradigmProps} />;
-    if (features?.vsDuel) paradigmEl = <FariqDuel {...paradigmProps} />;
-    if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
-    if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
-    if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={previewLang} />;
+    const paradigmEl = (
+      <ParadigmStorefront
+        flag={paradigmFlag}
+        fallback={<div className="h-full w-full" style={{ backgroundColor: meta.bgPage }} aria-hidden="true" />}
+        props={{
+          ...paradigmProps,
+          ...(paradigmFlag === 'infernoPizza' ? { initialLang: previewLang } : {}),
+        }}
+      />
+    );
     return (
       <div {...storeLangAttrs(previewLang)} data-store-theme className="relative h-full w-full">
       <MotionEffectsRoot
@@ -1482,7 +1437,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         style={{ '--acc': previewAccent, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, '--fx-accent': previewAccent, ...designWorldVarsFor(config, meta.id), ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
       >
         <ShippingSettingsProvider settings={config.merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(resolvePaymentSettings(config).cod.extraFeeEgp)}>
-          {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
+          {paradigmEl}
         </ShippingSettingsProvider>
         {previewToastEl}
       </MotionEffectsRoot>
@@ -3563,32 +3518,126 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  // MT-1 optimistic concurrency: this tab edits from a known draft
+  // revision. Autosave must never silently overwrite a draft another
+  // tab/device saved meanwhile (the old code regenerated savedAt on
+  // every autosave, so the stalest tab always looked newest).
+  const draftBaseRevisionRef = useRef<string>(
+    draftMatchesRequest ? (initialDraft?.revision ?? '') : '',
+  );
+  const draftBaseSavedAtRef = useRef<string>(
+    draftMatchesRequest ? (initialDraft?.savedAt ?? '') : '',
+  );
+  const [draftConflict, setDraftConflict] = useState(false);
+  const draftServerRevisionRef = useRef<string>('');
 
-  const saveStudioDraft = (showFlash = false) => {
+  const readStoredDraftStamp = (): { revision: string; savedAt: string } | null => {
+    try {
+      const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
+      if (!raw) return null;
+      const parsed = safeJsonParse<Record<string, unknown> | null>(raw, null);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        revision: typeof parsed.revision === 'string' ? parsed.revision : '',
+        savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : '',
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  // Another tab saved the draft (storage event fires only in OTHER
+  // tabs) or the server refused this tab's revision: banner, and
+  // autosave pauses until the merchant picks a copy.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STUDIO_DRAFT_KEY || !e.newValue) return;
+      const stamp = readStoredDraftStamp();
+      if (!stamp) return;
+      const foreign = stamp.revision
+        ? stamp.revision !== draftBaseRevisionRef.current
+        : stamp.savedAt !== '' &&
+          stamp.savedAt !== draftBaseSavedAtRef.current;
+      if (foreign) setDraftConflict(true);
+    };
+    const onServerConflict = (e: Event) => {
+      const detail = (e as CustomEvent<{ serverRevision?: string }>).detail;
+      if (detail?.serverRevision) {
+        draftServerRevisionRef.current = detail.serverRevision;
+      }
+      setDraftConflict(true);
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(STUDIO_DRAFT_CONFLICT_EVENT, onServerConflict);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(STUDIO_DRAFT_CONFLICT_EVENT, onServerConflict);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const saveStudioDraft = (showFlash = false, force = false) => {
+    // Local CAS: if storage no longer holds the revision this tab
+    // edited from, another tab saved meanwhile — do not overwrite
+    // it locally, in the cloud, or on the live store.
+    if (!force) {
+      const stored = readStoredDraftStamp();
+      const foreign =
+        stored &&
+        (stored.revision
+          ? stored.revision !== draftBaseRevisionRef.current
+          : stored.savedAt !== '' &&
+            stored.savedAt !== draftBaseSavedAtRef.current);
+      if (foreign) {
+        setDraftConflict(true);
+        return;
+      }
+    }
+    const revision =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
     const draft = {
       templateId: selectedTemplateId,
       storeConfig,
       selectedFont: fontTouched ? selectedFont : undefined,
       colorSchemeId: selectedSchemeId ?? undefined,
       savedAt: new Date().toISOString(),
+      revision,
+      baseRevision: force
+        ? draftServerRevisionRef.current ||
+          readStoredDraftStamp()?.revision ||
+          draftBaseRevisionRef.current
+        : draftBaseRevisionRef.current,
     };
+    let localSaved = false;
     try {
-      safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
-      setLastSavedAt(formatTimeArLatin(new Date()));
-      if (showFlash) {
-        playCheckmark();
-        setSaveFlash(true);
-        setTimeout(() => setSaveFlash(false), 2000);
+      localSaved = safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
+      if (localSaved) {
+        setLastSavedAt(formatTimeArLatin(new Date()));
+        if (showFlash) {
+          playCheckmark();
+          setSaveFlash(true);
+          setTimeout(() => setSaveFlash(false), 2000);
+        }
+      } else if (showFlash) {
+        // Quota (large data-URL images) must not look like a
+        // successful manual save: no flash, and say so.
+        setUploadError('المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
       }
     } catch {
-      // Quota (large data-URL images) must not look like a successful
-      // manual save: no flash, and say so where upload errors show.
       if (showFlash) {
         setUploadError('المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
       }
     }
+    // This tab now edits from the revision it just wrote, whether
+    // or not localStorage accepted it (the cloud copy carries it).
+    draftBaseRevisionRef.current = revision;
+    draftBaseSavedAtRef.current = draft.savedAt;
+    if (force) setDraftConflict(false);
     // M4: cloud save-state for the draft (signed-in only, debounced
-    // in userSync; oversized drafts stay device-local).
+    // in userSync; oversized drafts stay device-local). The server
+    // checks baseRevision and re-stamps savedAt with server time.
     queueSaveStudioDraft(draft as unknown as Record<string, unknown>);
     // Supabase: push the draft into the merchant's live store record
     // ONLY when this draft IS that store (its customDomain slug is the
@@ -3607,7 +3656,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         if (loggedSub && draftSlug === loggedSub.toLowerCase()) {
           void loadTenantStore(loggedSub).then((store) => {
             if (store && store.subdomain === loggedSub) {
-              void saveTenantStore({ ...store, storeConfig });
+              void saveTenantStore(
+                { ...store, storeConfig },
+                { baseStore: store },
+              );
             }
           });
         }
@@ -3615,7 +3667,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     } catch {}
   };
 
+  const studioAutosaveMountedRef = useRef(false);
   useEffect(() => {
+    // MT-1: mounting is not an edit — an autosave-on-mount in a
+    // second tab would mint a revision and conflict the first tab.
+    if (!studioAutosaveMountedRef.current) {
+      studioAutosaveMountedRef.current = true;
+      return;
+    }
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4566,6 +4625,33 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </button>
         </div>
       </header>
+
+      {draftConflict && (
+        <div
+          role="alert"
+          data-studio-draft-conflict
+          className="z-30 flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-amber-500 bg-amber-100 px-3 py-2 text-xs font-black text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          <span className="min-w-0 flex-1">
+            المسودة اتعدلت في تاب أو جهاز تاني — الحفظ التلقائي وقف هنا عشان
+            تعديلاتك ما تكتبش فوق النسخة الأحدث. اختار النسخة اللي تكمل بيها.
+          </span>
+          <button
+            type="button"
+            className="shrink-0 rounded-lg border-2 border-amber-700 px-2.5 py-1.5"
+            onClick={() => window.location.reload()}
+          >
+            تحميل النسخة الأحدث
+          </button>
+          <button
+            type="button"
+            className="shrink-0 rounded-lg bg-amber-700 px-2.5 py-1.5 text-white"
+            onClick={() => saveStudioDraft(true, true)}
+          >
+            الاحتفاظ بنسختي
+          </button>
+        </div>
+      )}
 
       {/* ------------------------------ Main ------------------------------ */}
       {/* Desktop mode: single column — the preview takes the full main

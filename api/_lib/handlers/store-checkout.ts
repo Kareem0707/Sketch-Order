@@ -14,14 +14,21 @@
 // an integer 1–99 per line, every product must exist (and be
 // visible) in this store, and tracked stock must cover the order.
 //
-// Stock is deducted AT PLACEMENT via a compare-and-swap
-// conditional update on the store row (see store-order-core), then
-// the order row is inserted with stock_applied=true /
-// stock_state='deducted' so the merchant portal never deducts a
-// second time on confirm (FLOW-43). If the insert fails, the
-// deduction is compensated (restore CAS) before answering.
-// A repeated orderId (double-click / retry) returns the existing
-// order instead of deducting again.
+// Stock is deducted AT PLACEMENT. DB-05 (Pass A): the deduct +
+// counters + order insert run in ONE transaction via
+// create_tenant_order_atomic (service-role RPC); pre-SQL the
+// legacy CAS saga below is the fallback (compensating restore on
+// insert failure). Either way the order lands stock_applied=true /
+// stock_state='deducted' so the portal never deducts twice (FLOW-43).
+//
+// DB-02/06: display_id is SERVER-minted (crypto, ORD-XXXXXXXX) — a
+// client-sent orderId is ignored, so nobody can pre-squat or guess
+// their way into another shopper's order. Idempotency is a secret
+// client key stored only as its SHA-256 hash; a duplicate retry
+// returns a MINIMAL order (id/total/status, no PII/COGS/receipt).
+// DB-04: a receipt path must exist in the private bucket under
+// this store's namespace, be recent, and be unclaimed.
+import { createHash, randomInt } from 'node:crypto';
 import {
   EMAIL_RE,
   envNotConfiguredBody,
@@ -37,17 +44,21 @@ import {
   applyStockExact,
   appendInventoryLogs,
   casUpdateStore,
+  createTenantOrderAtomic,
   enabledMethods,
   fetchStoreRow,
-  fetchTenantOrder,
+  fetchTenantOrderByIdempotency,
+  fetchTenantOrderByReceipt,
   freshConfigStamp,
   insertTenantOrderRow,
+  minimalDuplicateOrder,
   num,
   obj,
-  orderRowToClient,
+  orderRowToShopperClient,
   priceOrder,
   productsOf,
   resolvePaymentSettings,
+  verifyReceiptObject,
   type CheckoutMethod,
   type OrderLineInput,
   type Row,
@@ -73,12 +84,21 @@ const fail = (
 };
 
 const generateOrderId = (): string => {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let suffix = '';
-  for (let i = 0; i < 6; i += 1) {
-    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 8; i += 1) {
+    suffix += alphabet[randomInt(alphabet.length)];
   }
   return `ORD-${suffix}`;
+};
+
+const duplicateResponse = (res: ApiResponse, row: Row): void => {
+  res.status(200).json({
+    ok: true,
+    duplicate: true,
+    order: minimalDuplicateOrder(row),
+    messageAr: 'طلبك مسجل قبل كده — ما اتسجلش مرتين.',
+  });
 };
 
 export default async function handler(
@@ -170,39 +190,76 @@ export default async function handler(
   const promoCode = str(body.promoCode, 60);
   const notes = str(body.notes, 1000);
   const paymentReceiptUrl = str(body.paymentReceiptUrl, 1000);
-  // Receipt references are storage paths minted by the upload flow
-  // (tenant-orders/<slug>/… or receipts:tenant-orders/…), never
-  // arbitrary URLs the shopper invents.
+  // DB-04: receipt references are storage paths minted by the
+  // upload flow under THIS store's namespace — existence, recency
+  // and single-claim are verified below, never regex-only.
   if (
     paymentReceiptUrl &&
-    !/^(receipts:)?tenant-orders\/[a-z0-9-]+\/[\w.-]+$/i.test(paymentReceiptUrl)
+    !new RegExp(
+      `^(receipts:)?tenant-orders/${subdomain}/[0-9a-f-]{36}\\.(jpg|jpeg|png|webp|pdf)$`,
+      'i',
+    ).test(paymentReceiptUrl)
   ) {
     fail(res, 400, 'validation', 'صورة الإيصال مش سليمة — ارفعها تاني وحاول.');
     return;
   }
 
-  const requestedOrderId = str(body.orderId ?? body.displayId, 40).toUpperCase();
-  const orderId = /^ORD-[A-Z0-9]{4,12}$/.test(requestedOrderId)
-    ? requestedOrderId
-    : generateOrderId();
+  // DB-02/06: secret idempotency key (client-generated UUID per
+  // checkout attempt), stored ONLY as SHA-256. A client-sent
+  // orderId/displayId is ignored — display_id is server-minted.
+  const idempotencyKey = str(body.idempotencyKey, 128);
+  const idempotencyKeyHash = /^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey)
+    ? createHash('sha256').update(idempotencyKey).digest('hex')
+    : '';
+  let orderId = generateOrderId();
 
   try {
-    // Idempotent retry: the same orderId already landed — return it
-    // verbatim, never deduct or insert twice.
-    const existing = await fetchTenantOrder(cfg, subdomain, { displayId: orderId });
-    if (existing) {
-      res.status(200).json({
-        ok: true,
-        duplicate: true,
-        order: orderRowToClient(existing),
-        messageAr: 'طلبك مسجل قبل كده بنفس الرقم — ما اتسجلش مرتين.',
-      });
-      return;
+    // Idempotent retry FIRST: same secret key already landed —
+    // minimal duplicate, never deduct or insert twice, and never
+    // re-verify/re-claim the receipt.
+    if (idempotencyKeyHash) {
+      const existing = await fetchTenantOrderByIdempotency(
+        cfg,
+        subdomain,
+        idempotencyKeyHash,
+      );
+      if (existing) {
+        duplicateResponse(res, existing);
+        return;
+      }
     }
 
-    // CAS loop: read -> price/validate -> deduct -> conditional
-    // write. A conflict means a concurrent checkout/merchant edit
-    // landed first; re-read and re-validate against fresh stock.
+    if (paymentReceiptUrl) {
+      const claimed = await fetchTenantOrderByReceipt(cfg, paymentReceiptUrl);
+      if (claimed) {
+        if (
+          idempotencyKeyHash &&
+          str(claimed.idempotency_key_hash, 128) === idempotencyKeyHash
+        ) {
+          duplicateResponse(res, claimed);
+          return;
+        }
+        fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+        return;
+      }
+      const verdict = await verifyReceiptObject(cfg, subdomain, paymentReceiptUrl);
+      if (!verdict.ok) {
+        fail(
+          res,
+          400,
+          'receipt_invalid',
+          verdict.reason === 'stale'
+            ? 'صورة الإيصال قديمة — ارفع إيصال التحويل من جديد وحاول تاني.'
+            : 'صورة الإيصال مش موجودة على السيرفر — ارفعها تاني وحاول.',
+        );
+        return;
+      }
+    }
+
+    // Attempt loop: read -> price/validate -> deduct -> atomic RPC
+    // (DB-05) or legacy CAS saga pre-SQL. A conflict means a
+    // concurrent checkout/merchant edit landed first; re-read and
+    // re-validate against fresh stock.
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const storeRow = await fetchStoreRow(cfg, subdomain);
       if (!storeRow) {
@@ -255,22 +312,6 @@ export default async function handler(
         products: deducted.products,
         configUpdatedAt: freshConfigStamp(),
       };
-      const cas = await casUpdateStore(
-        cfg,
-        storeRow,
-        nextConfig,
-        { salesDelta: priced.total, ordersDelta: 1 },
-        { requireActive: true },
-      );
-      if (cas.conflict) continue;
-      if (!cas.ok || !cas.row) {
-        fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حاول تاني.');
-        return;
-      }
-
-      // Stock is deducted. Insert the order; on any failure,
-      // compensate the deduction before answering so stock and
-      // orders never disagree.
       const envelope = {
         ref:
           paymentMethod === 'card'
@@ -284,6 +325,9 @@ export default async function handler(
         promoCode: priced.promoCode ?? '',
         discountAmount: priced.promoDiscount,
         subtotal: priced.subtotal,
+        bundleDiscount: priced.bundleDiscount,
+        bundleLabel: priced.bundleLabel ?? '',
+        freeShipping: priced.freeShipping,
         cogsTotal: priced.cogsTotal,
         netProfit: priced.netProfit,
       };
@@ -321,46 +365,105 @@ export default async function handler(
         cogs_total: priced.cogsTotal,
         net_profit: priced.netProfit,
         ...(paymentReceiptUrl ? { payment_receipt_url: paymentReceiptUrl } : {}),
+        ...(idempotencyKeyHash ? { idempotency_key_hash: idempotencyKeyHash } : {}),
         payment_reference: JSON.stringify(envelope),
       };
-      const inserted = await insertTenantOrderRow(cfg, orderRow);
-      if (!inserted.ok) {
-        // Compensate: restore the exact quantities + counters.
-        let restored = false;
-        for (let r = 0; r < 5 && !restored; r += 1) {
-          const fresh = await fetchStoreRow(cfg, subdomain);
-          if (!fresh) break;
-          const back = applyStockExact(productsOf(fresh), priced.lines, 'restore', orderId);
-          if ('errorAr' in back) break;
-          const undo = await casUpdateStore(
-            cfg,
-            fresh,
-            { ...obj(fresh.store_config), products: back.products, configUpdatedAt: freshConfigStamp() },
-            { salesDelta: -priced.total, ordersDelta: -1 },
-          );
-          restored = undo.ok;
-          if (!undo.conflict) break;
-        }
-        if (inserted.duplicate) {
-          const winner = await fetchTenantOrder(cfg, subdomain, { displayId: orderId });
-          if (winner) {
-            res.status(200).json({
-              ok: true,
-              duplicate: true,
-              order: orderRowToClient(winner),
-              messageAr: 'طلبك مسجل قبل كده بنفس الرقم — ما اتسجلش مرتين.',
-            });
-            return;
-          }
-        }
-        fail(
-          res,
-          inserted.stockSchemaMissing ? 503 : 502,
-          inserted.stockSchemaMissing ? 'stock_schema_missing' : 'order_insert_failed',
-          inserted.errorAr ?? 'تسجيل الطلب فشل — حاول تاني.',
-          { stockRestored: restored },
-        );
+      // DB-05: one transaction (lock store, idempotency + receipt
+      // claim + CAS stamp re-checked inside, deduct, counters,
+      // insert). Pre-SQL rpc_missing falls back to the legacy CAS
+      // saga with compensation — same guards, weaker atomicity,
+      // until Pass A SQL is applied.
+      let inserted: { row: Row | null; strippedColumns: string[] } | null = null;
+      const atomic = await createTenantOrderAtomic(cfg, {
+        subdomain,
+        orderRow,
+        nextConfig,
+        expectedOrdersCount: num(storeRow.orders_count) ?? 0,
+        expectedConfigStamp: str(config.configUpdatedAt, 80),
+        salesDelta: priced.total,
+      });
+      if (atomic.kind === 'created') {
+        inserted = { row: atomic.row, strippedColumns: [] };
+      } else if (atomic.kind === 'duplicate') {
+        duplicateResponse(res, atomic.row);
         return;
+      } else if (atomic.kind === 'conflict') {
+        continue;
+      } else if (atomic.kind === 'display_collision') {
+        orderId = generateOrderId();
+        continue;
+      } else if (atomic.kind === 'receipt_claimed') {
+        fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+        return;
+      } else if (atomic.kind === 'store_not_live') {
+        fail(res, 409, 'store_not_live', 'المتجر ده مش شغال دلوقتي — جرّب تاني بعد شوية أو كلّم صاحب المتجر.');
+        return;
+      } else if (atomic.kind === 'failed') {
+        fail(res, 502, 'order_insert_failed', atomic.errorAr);
+        return;
+      }
+
+      if (!inserted) {
+        // Legacy pre-SQL saga: CAS deduct, insert, compensate on
+        // failure so stock and orders never disagree.
+        const cas = await casUpdateStore(
+          cfg,
+          storeRow,
+          nextConfig,
+          { salesDelta: priced.total, ordersDelta: 1 },
+          { requireActive: true },
+        );
+        if (cas.conflict) continue;
+        if (!cas.ok || !cas.row) {
+          fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حاول تاني.');
+          return;
+        }
+        const legacy = await insertTenantOrderRow(cfg, orderRow);
+        if (!legacy.ok) {
+          let restored = false;
+          for (let r = 0; r < 5 && !restored; r += 1) {
+            const fresh = await fetchStoreRow(cfg, subdomain);
+            if (!fresh) break;
+            const back = applyStockExact(productsOf(fresh), priced.lines, 'restore', orderId);
+            if ('errorAr' in back) break;
+            const undo = await casUpdateStore(
+              cfg,
+              fresh,
+              { ...obj(fresh.store_config), products: back.products, configUpdatedAt: freshConfigStamp() },
+              { salesDelta: -priced.total, ordersDelta: -1 },
+            );
+            restored = undo.ok;
+            if (!undo.conflict) break;
+          }
+          if (legacy.duplicate) {
+            const winner = idempotencyKeyHash
+              ? await fetchTenantOrderByIdempotency(cfg, subdomain, idempotencyKeyHash)
+              : null;
+            if (winner) {
+              duplicateResponse(res, winner);
+              return;
+            }
+            if (paymentReceiptUrl) {
+              const claimed = await fetchTenantOrderByReceipt(cfg, paymentReceiptUrl);
+              if (claimed) {
+                fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+                return;
+              }
+            }
+            // Display-id collision only: remint and retry the loop.
+            orderId = generateOrderId();
+            continue;
+          }
+          fail(
+            res,
+            legacy.stockSchemaMissing ? 503 : 502,
+            legacy.stockSchemaMissing ? 'stock_schema_missing' : 'order_insert_failed',
+            legacy.errorAr ?? 'تسجيل الطلب فشل — حاول تاني.',
+            { stockRestored: restored },
+          );
+          return;
+        }
+        inserted = { row: legacy.row, strippedColumns: legacy.strippedColumns };
       }
 
       await appendInventoryLogs(cfg, subdomain, deducted.logs);
@@ -425,7 +528,7 @@ export default async function handler(
       res.status(200).json({
         ownerEmailNotified,
         ok: true,
-        order: orderRowToClient(inserted.row ?? orderRow),
+        order: orderRowToShopperClient(inserted.row ?? orderRow),
         totals: {
           subtotal: priced.subtotal,
           promoCode: priced.promoCode ?? null,
@@ -434,9 +537,10 @@ export default async function handler(
           prepaidDiscountPct: priced.prepaidDiscountPct,
           prepaidDiscount: priced.prepaidDiscount,
           codFee: priced.codFee,
+          bundleDiscount: priced.bundleDiscount,
+          bundleLabel: priced.bundleLabel ?? null,
+          freeShipping: priced.freeShipping,
           total: priced.total,
-          cogsTotal: priced.cogsTotal,
-          netProfit: priced.netProfit,
         },
         ...(inserted.strippedColumns.length
           ? { strippedColumns: inserted.strippedColumns }

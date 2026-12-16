@@ -107,10 +107,13 @@ export default async function handler(
   // Every API response is private/dynamic: no-store, always
   // (handlers may set it too; the router guarantees it).
   res.setHeader('Cache-Control', 'no-store, max-age=0');
+  // F4: Vary: Origin on EVERY api response (allowed, rejected,
+  // preflight, 404, handler) — the response depends on Origin even
+  // when no CORS grant is issued, and caches must key on it.
+  res.setHeader('Vary', 'Origin');
   const origin = corsOrigin(req);
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',

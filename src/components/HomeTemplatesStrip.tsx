@@ -1,31 +1,28 @@
-// Homepage top-6 templates strip + metrics (Task A code splitting,
-// 2026-12-16). Extracted verbatim from HeroSection and lazy-loaded by
-// it: this is the ONLY part of the landing hero that needs the full
-// 144-template catalog (studioData) + the marketplace card renderer
-// (templateCardComposition), so the hero banner paints from the light
-// landing chunk and this strip streams in right after. The catalog
-// chunk is shared/cached with #/templates, Studio and the store route.
-//
-// Why not a data-lite top-6? The cards render the REAL first fold of
-// each template (products/categories/tagline from the catalog maps)
-// and featured/hidden overrides can change which 6 show — a duplicated
-// lite dataset would drift from the catalog and break overrides.
-// The live preview modal is itself lazy (on demand, first preview).
-
-import React, { Suspense, useEffect, useState } from 'react';
-import { ArrowLeft, Grid } from 'lucide-react';
-import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard } from './templateCardComposition';
+// Homepage top-6 templates strip + metrics — LITE (BUN-01, Pass A).
+// Renders the six flagships from homeFlagshipsLite.ts (<25KB with
+// this file) instead of pulling the 144-template catalog +
+// marketplace card renderer + first-fold chunk (~1.8MB) onto home.
+// Cards keep marketplace geometry (16:10 stage, dual staggered
+// phones in mobile mode, footer, thumb actions); the stage is a
+// lite composition of the template's real hero/categories/products
+// and the live preview modal (real first fold) streams in on first
+// preview click. Admin overrides are the one thing lite data
+// cannot know: near the viewport it checks the override registry
+// (dynamic import) and swaps to HomeTemplatesStripFull if any
+// override exists. Likes likewise arm on visibility.
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUpLeft, Grid, Heart, ShoppingBag } from 'lucide-react';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
-import { STUDIO_TEMPLATES, type StudioTemplateMeta } from './studioData';
 import {
-  homeTemplates,
-  useTemplateOverrides,
-  visibleTemplateCount,
-} from '../lib/templateOverrides';
+  HOME_FLAGSHIPS_LITE,
+  HOME_TEMPLATE_COUNT_LITE,
+  type HomeFlagshipLite,
+} from './homeFlagshipsLite';
 import { playClick } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { setDockOverlayOpen } from '../lib/dockOverlay';
 import type { TemplateId } from '../types';
+import type { StudioTemplateMeta } from './studioData';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
 import { SketchBadge } from './ui/SketchBadge';
@@ -33,7 +30,19 @@ import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
 
 const TemplateLivePreviewModal = React.lazy(() =>
-  import('./TemplateLivePreviewModal').then((m) => ({ default: m.TemplateLivePreviewModal })),
+  import('./TemplateLivePreviewModal').then((m) => ({
+    default: m.TemplateLivePreviewModal,
+  })),
+);
+const HomeTemplatesStripFull = React.lazy(() =>
+  import('./HomeTemplatesStripFull').then((m) => ({
+    default: m.HomeTemplatesStripFull,
+  })),
+);
+const TemplateLikeButton = React.lazy(() =>
+  import('./TemplateLikeButton').then((m) => ({
+    default: m.TemplateLikeButton,
+  })),
 );
 
 interface HomeTemplatesStripProps {
@@ -43,124 +52,349 @@ interface HomeTemplatesStripProps {
   onOpenLiveStore: (templateId: TemplateId) => void;
 }
 
-export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = ({
-  isDarkMode,
-  onOpenStudioWithTemplate,
-  onOpenTemplates,
-  onOpenLiveStore,
+/** Lite stage: desktop = hero fold, mobile = dual staggered phones. */
+const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
+  tpl,
+  mode,
 }) => {
+  const inferno = tpl.id === 'inferno';
+  const heroFold = (
+    <div
+      className="relative flex h-full w-full flex-col overflow-hidden"
+      style={{ backgroundColor: tpl.bg, color: tpl.text }}
+      dir={inferno ? 'ltr' : 'rtl'}
+    >
+      <div
+        className="flex shrink-0 items-center justify-between gap-2 px-3 py-2"
+        style={{ backgroundColor: tpl.card }}
+      >
+        <span className="truncate text-[13px] font-black" dir="auto">
+          {tpl.name}
+          <span style={{ color: tpl.accent }}>. </span>
+        </span>
+        <span
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white"
+          style={{ backgroundColor: tpl.accent }}
+        >
+          <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+        </span>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <img
+          src={tpl.hero}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-3 text-white">
+          <p className="line-clamp-2 text-[13px] leading-snug font-black">
+            {tpl.tagline}
+          </p>
+          <span
+            className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black text-white"
+            style={{ backgroundColor: tpl.accent }}
+          >
+            {inferno ? 'Order Now' : 'اطلب الآن'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+  if (mode === 'desktop') return heroFold;
+  return (
+    <div
+      className="flex h-full w-full items-center justify-center gap-3 overflow-hidden px-4 py-3"
+      style={{ backgroundColor: tpl.bg }}
+      aria-hidden="true"
+    >
+      {/* Right phone (RTL first): hero fold, raised. */}
+      <div className="h-full w-[42%] -translate-y-1.5 overflow-hidden rounded-[1.3rem] border-4 border-black shadow-xl">
+        {heroFold}
+      </div>
+      {/* Left phone: products fold, lowered (stagger contract). */}
+      <div
+        className="flex h-full w-[42%] translate-y-1.5 flex-col overflow-hidden rounded-[1.3rem] border-4 border-black shadow-xl"
+        style={{ backgroundColor: tpl.bg, color: tpl.text }}
+        dir={inferno ? 'ltr' : 'rtl'}
+      >
+        <p className="shrink-0 px-2.5 pt-2.5 text-[12px] font-black">
+          {inferno ? 'The Menu' : 'المنتجات'}
+        </p>
+        <div className="flex shrink-0 gap-1 overflow-hidden px-2.5 pt-1.5">
+          {tpl.cats.slice(0, 3).map((c, i) => (
+            <span
+              key={c}
+              className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black whitespace-nowrap"
+              style={
+                i === 0
+                  ? { backgroundColor: tpl.accent, color: '#fff' }
+                  : { backgroundColor: tpl.card }
+              }
+            >
+              {c}
+            </span>
+          ))}
+        </div>
+        <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-hidden p-2.5">
+          {tpl.products.map((prod) => (
+            <div
+              key={prod.n}
+              className="flex flex-col gap-1 rounded-xl p-1.5"
+              style={{ backgroundColor: tpl.card }}
+            >
+              <img
+                src={prod.img}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="aspect-[4/5] w-full rounded-lg object-cover"
+              />
+              <p className="line-clamp-2 min-h-[2.2em] text-[9px] leading-tight font-black">
+                {prod.n}
+              </p>
+              <span
+                className="text-[10px] font-black tabular-nums"
+                style={{ color: tpl.accent }}
+              >
+                {prod.p.toLocaleString('en-US')} {inferno ? 'EGP' : 'ج.م'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => {
+  const { isDarkMode, onOpenStudioWithTemplate, onOpenTemplates, onOpenLiveStore } =
+    props;
   const { t } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('mobile');
+  const [previewTemplate, setPreviewTemplate] =
+    useState<StudioTemplateMeta | null>(null);
+  const [useFullStrip, setUseFullStrip] = useState(false);
+  const [likesArmed, setLikesArmed] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  // Live preview modal (same one the gallery opens from a card's preview
-  // button). While it is open the dock retracts so it never collides
-  // with the modal's CTAs — same pattern as TemplatesShowcasePage.
-  const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
   useEffect(() => {
     setDockOverlayOpen(previewTemplate != null);
     return () => setDockOverlayOpen(false);
   }, [previewTemplate]);
 
-  // Home strip preview mode (ديسكتوب | موبايل), switched by the
-  // ModeSwitcher beside the heading — the same capsule the #/templates
-  // gallery uses. Default mobile (phone-first audience's view).
-  const [previewMode, setPreviewMode] = useState<PreviewMode>('mobile');
-  const changeMode = (next: PreviewMode) => {
-    setPreviewMode(next);
-    try {
-      navigator.vibrate?.(10);
-    } catch {
-      // Ignore — vibration is a nicety, never a failure.
+  // Arm likes + overrides check only near the viewport: initial
+  // home JS stays lite; no scroll here = no supabase/catalog fetch.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setLikesArmed(true);
+      return;
     }
+    let cancelled = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        setLikesArmed(true);
+        void import('../lib/templateOverrides')
+          .then(async (m) => {
+            const res = await m.fetchTemplateOverrides();
+            if (!cancelled && res.count > 0) setUseFullStrip(true);
+          })
+          .catch(() => undefined);
+      },
+      { rootMargin: '600px' },
+    );
+    io.observe(el);
+    return () => {
+      cancelled = true;
+      io.disconnect();
+    };
+  }, []);
+
+  const openPreview = (id: string) => {
+    playClick();
+    void import('./studioData')
+      .then((m) => {
+        const meta = m.STUDIO_TEMPLATES.find((tpl) => tpl.id === id);
+        if (meta) setPreviewTemplate(meta);
+      })
+      .catch(() => undefined);
   };
 
-  // M6: featured overrides boost into the home strip, hidden templates
-  // drop out; with no overrides this is exactly slice(0, 6) of the
-  // flagship-pinned catalog. The count pill / metrics / CTA report the
-  // LIVE visible count, never a stale hardcoded 144.
-  const templateOverrides = useTemplateOverrides();
-  const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6).slice(0, 6);
-  const publicTemplateCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
+  if (useFullStrip) {
+    return (
+      <Suspense fallback={null}>
+        <HomeTemplatesStripFull {...props} />
+      </Suspense>
+    );
+  }
 
+  const publicTemplateCount = HOME_TEMPLATE_COUNT_LITE;
+  const heartFallback = (
+    <span
+      className="flex h-[26px] w-14 items-center justify-center rounded-full border border-[var(--mk-hairline)]"
+      aria-hidden="true"
+    >
+      <Heart className="h-3.5 w-3.5 text-[#52525B]" />
+    </span>
+  );
   return (
-    <>
-        {/* ======================================================== */}
-        {/* 3b. TEMPLATES GRID: the SAME TemplateMarketplaceCard the
-            #/templates gallery renders (locked 16:10 stage, dual
-            iPhone frames in mobile mode, full footer + action rows),
-            so a home card and a gallery card of the same template are
-            visually identical. The ModeSwitcher beside the heading
-            (same capsule as the gallery) flips the home cards between
-            ديسكتوب and موبايل; it defaults to mobile — the mode Kareem
-            compared in his screenshots (and the phone-first audience's
-            view). "استخدام القالب" opens the Studio WITH that template
-            loaded; the preview button opens the live preview modal,
-            exactly like the gallery. */}
-        {/* ======================================================== */}
-        {/* The panel bleeds -mx-4 sm:-mx-5 (exactly its own p-4 sm:p-5)
-            so a home card is exactly as wide as a #/templates gallery
-            card at every width. Without the bleed the home card is
-            32–40px narrower and the checkout sheet's CTA + payment pills
-            fall below the locked 16:10 stage edge at 390px (measured
-            2026-12-11: home card 320px, CTA slack -9, pills -24/-28;
-            gallery card 358px, CTA +24, pills +5/+8). */}
-        <DraftingSheetReveal>
-        <div id="store-playground" className="scroll-mt-28 relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow">
+    <div ref={rootRef}>
+      <DraftingSheetReveal>
+        <div
+          id="store-playground"
+          className="scroll-mt-28 relative rounded-2xl md:rounded-3xl border-3 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#111111] p-4 sm:p-5 -mx-4 sm:-mx-5 sketch-shadow"
+        >
           <DraftingFrameCorners />
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <Grid className="w-4 h-4 text-[#D9722B]" />
-              <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">{t('hero.014')}</h3>
-              {/* Mode switcher beside the heading — same ModeSwitcher
-                  capsule as the #/templates gallery (icons only below
-                  sm). Flips the home cards between ديسكتوب / موبايل. */}
+              <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">
+                {t('hero.014')}
+              </h3>
               <ModeSwitcher
                 mode={previewMode}
-                onChange={changeMode}
+                onChange={(next) => {
+                  setPreviewMode(next);
+                  try {
+                    navigator.vibrate?.(10);
+                  } catch {
+                    // nicety only
+                  }
+                }}
                 desktopLabel={t('gallery.modeDesktop')}
                 mobileLabel={t('gallery.modeMobile')}
                 isDarkMode={isDarkMode}
               />
             </div>
-            {/* Item 2 — count pill in the brand orange, not generic green. */}
-            <SketchBadge variant="ink" numeric={publicTemplateCount}>{t('nav.036', { count: '' }).trim()}</SketchBadge>
+            <SketchBadge variant="ink" numeric={publicTemplateCount}>
+              {t('nav.036', { count: '' }).trim()}
+            </SketchBadge>
           </div>
 
-          <div data-home-templates={visibleTemplates.length} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
-            {visibleTemplates.map((template, coverIdx) => (
-              <DraftingSheetReveal
-                key={template.id}
-                mobileCardFocus
-                mobileOnly
-              >
-              <div className="drafting-card-hover">
-              <TemplateMarketplaceCard
-                template={template}
-                previewMode={previewMode}
-                isFavorite={isFavorite(template.id)}
-                isNew={NEW_TEMPLATE_IDS.has(template.id)}
-                isDarkMode={isDarkMode}
-                coverIndex={coverIdx}
-                onPreview={(tmpl) => {
-                  playClick();
-                  setPreviewTemplate(tmpl);
-                }}
-                onUseTemplate={(tmpl) => {
-                  playClick();
-                  onOpenStudioWithTemplate(tmpl.id);
-                }}
-                onToggleFavorite={toggleFavorite}
-              />
-              </div>
+          <div
+            data-home-templates={HOME_FLAGSHIPS_LITE.length}
+            data-home-templates-lite=""
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4"
+          >
+            {HOME_FLAGSHIPS_LITE.map((tpl) => (
+              <DraftingSheetReveal key={tpl.id} mobileCardFocus mobileOnly>
+                <article className="drafting-card-hover site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 hover:-translate-y-1 hover:border-[#F97316] motion-reduce:transform-none">
+                  <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
+                    <LiteStage tpl={tpl} mode={previewMode} />
+                    <div className="mk-action-capsule absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
+                      <div className="marketplace-liquid-glass flex items-center gap-1.5 rounded-full p-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openPreview(tpl.id)}
+                          className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-[34px] items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap"
+                        >
+                          <ArrowUpLeft className="h-3.5 w-3.5" />
+                          <span>
+                            {previewMode === 'desktop'
+                              ? t('gallery.livePreview')
+                              : t('gallery.mobilePreview')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            onOpenStudioWithTemplate(tpl.id as TemplateId);
+                          }}
+                          className="sketch-btn-sm fx-btn flex !min-h-[34px] items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
+                        >
+                          <span>{t('gallery.useTemplate')}</span>
+                          <ArrowLeft className="h-3.5 w-3.5 ltr:rotate-180" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    data-card-footer
+                    className="flex items-start justify-between gap-2 px-0.5 pt-3"
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <h3
+                        className="min-w-0 truncate text-[18px] leading-tight font-black line-clamp-1"
+                        style={{ color: isDarkMode ? '#FFFFFF' : '#111111' }}
+                        dir="auto"
+                      >
+                        {tpl.name}
+                      </h3>
+                      <p
+                        className="min-w-0 text-[11px] leading-snug font-bold line-clamp-2"
+                        style={{ color: isDarkMode ? '#E4E4E7' : '#3F3F46' }}
+                      >
+                        {tpl.badge} • {t(`layoutChooser.family.${tpl.family}`)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                      <span className="inline-flex h-[26px] items-center rounded-full bg-[#FFF1E6] px-2.5 text-[11px] font-black text-[#9A3412] dark:bg-[#2A1A10] dark:text-[#FDBA74]">
+                        {tpl.id === 'inferno'
+                          ? t('gallery.tierNew')
+                          : t('gallery.tierFree')}
+                      </span>
+                      {likesArmed ? (
+                        <Suspense fallback={heartFallback}>
+                          <TemplateLikeButton
+                            slug={tpl.id}
+                            isFavorite={isFavorite(tpl.id)}
+                            onToggleFavorite={toggleFavorite}
+                            isDarkMode={isDarkMode}
+                            variant="card"
+                          />
+                        </Suspense>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-pressed={isFavorite(tpl.id)}
+                          aria-label={t('likes.like')}
+                          onClick={() => toggleFavorite(tpl.id)}
+                          className="flex h-[26px] w-14 items-center justify-center rounded-full border border-[var(--mk-hairline)] bg-white text-[#3F3F46] dark:border-[#2A2A2A] dark:bg-[#262626] dark:text-[#E4E4E7]"
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${isFavorite(tpl.id) ? 'fill-[#D9722B] text-[#D9722B]' : ''}`}
+                          />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mk-thumb-actions grid grid-cols-2 gap-2 pt-2 lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => openPreview(tpl.id)}
+                      className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-[40px] items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black"
+                    >
+                      <ArrowUpLeft className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74]" />
+                      <span>
+                        {previewMode === 'desktop'
+                          ? t('gallery.livePreview')
+                          : t('gallery.mobilePreview')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        onOpenStudioWithTemplate(tpl.id as TemplateId);
+                      }}
+                      className="sketch-btn-sm fx-btn flex !min-h-[40px] items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
+                    >
+                      <span>{t('gallery.useTemplate')}</span>
+                      <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
+                    </button>
+                  </div>
+                </article>
               </DraftingSheetReveal>
             ))}
           </div>
 
           <div className="pt-4 space-y-2">
-            {/* Item 9 — the old "show all" toggle is gone: "تصفح كل
-                القوالب" below is the single entry point to the full page.
-                Item 2 — the entry button now wears the hard offset shadow
-                instead of a flat fill. */}
             <SketchButton
               variant="accent"
               size="lg"
@@ -174,60 +408,49 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = ({
               <span>{t('hero.015', { count: publicTemplateCount })}</span>
               <ArrowLeft className="w-4 h-4 shrink-0 ltr:rotate-180" />
             </SketchButton>
-            {/* The hero.016 promo line ("دفع لمرة واحدة • 0% عمولة •
-                لينكك الخاص") that sat under this button was removed
-                2026-12-12: with the full-width orange browse bar it
-                formed the strip that peeked out from behind the split
-                dock while scrolling. The same points stay in the
-                metrics row below (0% commission etc.), and the dock
-                now carries a backdrop scrim (FloatingBottomNav.css)
-                so content fades cleanly under it. */}
           </div>
         </div>
+      </DraftingSheetReveal>
 
-        </DraftingSheetReveal>
-
-        {/* 4. SOCIAL PROOF & METRICS ROW                           */}
-        {/* ======================================================== */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{publicTemplateCount}</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
+        {[
+          [String(publicTemplateCount), t('hero.017')],
+          ['0%', t('hero.018')],
+          ['100%', t('hero.019')],
+          [t('hero.020'), t('hero.021')],
+        ].map(([value, label]) => (
+          <div
+            key={label}
+            className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5"
+          >
+            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">
+              {value}
+            </div>
+            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">
+              {label}
+            </div>
           </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">0%</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.018')}</div>
-          </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">100%</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.019')}</div>
-          </div>
-          <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{t('hero.020')}</div>
-            <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.021')}</div>
-          </div>
-        </div>
+        ))}
+      </div>
 
       <Suspense fallback={null}>
-      {/* Live preview modal — the same one the gallery opens from a
-          card's preview button (mounted only when opened). */}
-      {previewTemplate && (
-        <TemplateLivePreviewModal
-          template={previewTemplate}
-          initialMode="mobile"
-          isDarkMode={isDarkMode}
-          onClose={() => setPreviewTemplate(null)}
-          onUseTemplate={(id) => {
-            setPreviewTemplate(null);
-            onOpenStudioWithTemplate(id as TemplateId);
-          }}
-          onOpenLiveStore={(id) => {
-            setPreviewTemplate(null);
-            onOpenLiveStore(id as TemplateId);
-          }}
-        />
-      )}
+        {previewTemplate && (
+          <TemplateLivePreviewModal
+            template={previewTemplate}
+            initialMode="mobile"
+            isDarkMode={isDarkMode}
+            onClose={() => setPreviewTemplate(null)}
+            onUseTemplate={(id) => {
+              setPreviewTemplate(null);
+              onOpenStudioWithTemplate(id as TemplateId);
+            }}
+            onOpenLiveStore={(id) => {
+              setPreviewTemplate(null);
+              onOpenLiveStore(id as TemplateId);
+            }}
+          />
+        )}
       </Suspense>
-    </>
+    </div>
   );
 };

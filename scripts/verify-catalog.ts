@@ -52,6 +52,10 @@ const NAMED_BANNED_TITLES: Record<string, RegExp> = {
 };
 
 const ARABIC = /[\u0600-\u06FF]/;
+// CAT-2 (Pass A): banned catalog copy — escaped so this file itself
+// never contains the literal word (repo grep must stay 0).
+const BANNED_COPY = /\u0645\u062d\u062a\u0634\u0645\u0629/;
+let bannedCopyHits = 0;
 const sentenceCount = (text: string): number =>
   (text
     .replace(/ج\.م\./g, 'جنيه')
@@ -84,6 +88,9 @@ for (const meta of STUDIO_TEMPLATES) {
   if (cats.length < 3 || cats.length > 4) {
     fail(`${meta.id}: ${cats.length} categories excl. الكل, expected 3-4`);
   }
+  for (const text of [meta.name, meta.nameEn, meta.description, meta.categoryBadge, ...cats]) {
+    if (text && BANNED_COPY.test(text)) { bannedCopyHits++; fail(`${meta.id}: banned copy in meta «${text}»`); }
+  }
   if (meta.id !== 'inferno' && cats.some((c) => !ARABIC.test(c))) {
     fail(`${meta.id}: non-Arabic category in ${JSON.stringify(cats)}`);
   }
@@ -100,6 +107,10 @@ for (const meta of STUDIO_TEMPLATES) {
   let poolCount = 0;
   for (const p of products) {
     allTitles.push(p.name);
+    if (BANNED_COPY.test(p.name) || BANNED_COPY.test(p.description ?? '')) {
+      bannedCopyHits++;
+      fail(`${meta.id}: banned copy on «${p.name}»`);
+    }
     if (/— إصدار \d/.test(p.name)) { issar++; fail(`${meta.id}: duplicate title «${p.name}»`); }
     if (titles.has(p.name)) fail(`${meta.id}: repeated title «${p.name}»`);
     titles.add(p.name);
@@ -178,6 +189,7 @@ const stats = {
   templates: STUDIO_TEMPLATES.length,
   products: total,
   issarDuplicates: issar,
+  bannedCopyHits,
   descriptions: `${withDesc}/${total}`,
   arabicDescriptions: arabicDesc,
   multiSentenceDescriptions: multiSentence,

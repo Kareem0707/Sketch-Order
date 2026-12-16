@@ -18,7 +18,7 @@
  *    revalidate, except /sw.js and /site.webmanifest which are
  *    network-first so updates are picked up promptly.
  */
-const SW_VERSION = 'v1-2026-12-16';
+const SW_VERSION = 'v2-2026-12-16';
 const STATIC_CACHE = `sketch-order-static-${SW_VERSION}`;
 const SHELL_CACHE = `sketch-order-shell-${SW_VERSION}`;
 const CURRENT_CACHES = [STATIC_CACHE, SHELL_CACHE];
@@ -52,13 +52,31 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => !CURRENT_CACHES.includes(key))
-            .map((key) => caches.delete(key)),
-        ),
-      )
+      .then((keys) => {
+        // PWA-01: keep the PREVIOUS generation's caches alongside the
+        // current ones. A tab open across this deploy still holds the
+        // old HTML's hashed chunk names; purging them here made its
+        // next lazy import 404 -> white screen. Keeping one previous
+        // generation (cacheFirst below matches across caches) lets
+        // that tab finish on the old build; the generation before
+        // that is deleted, so storage stays bounded at two builds.
+        const generations = [];
+        for (const key of keys) {
+          const m = /^sketch-order-(?:static|shell)-(.+)$/.exec(key);
+          if (m && !generations.includes(m[1])) generations.push(m[1]);
+        }
+        // Cache keys come back in creation order: the last non-current
+        // generation is the immediately previous build.
+        const previous = generations.filter((g) => g !== SW_VERSION).pop();
+        const keep = new Set(CURRENT_CACHES);
+        if (previous) {
+          keep.add(`sketch-order-static-${previous}`);
+          keep.add(`sketch-order-shell-${previous}`);
+        }
+        return Promise.all(
+          keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)),
+        );
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -99,7 +117,11 @@ async function networkFirst(request, cacheName) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(STATIC_CACHE);
-  const cached = await cache.match(request);
+  // PWA-01: match across ALL caches first — an old tab's hashed
+  // chunk lives in the previous generation's static cache (kept on
+  // activate), not the current one. Hashed names are immutable, so
+  // a hit in any generation is byte-correct.
+  const cached = (await caches.match(request)) || (await cache.match(request));
   if (cached) return cached;
   const response = await fetch(request);
   if (response && response.ok) {

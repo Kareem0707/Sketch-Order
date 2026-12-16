@@ -84,7 +84,7 @@ import {
   loadTenantStores as loadTenantStoresFromDb,
   loadTenantStoresByOwnerEmail,
   loadTenantOrders as loadTenantOrdersFromDb,
-  saveTenantStore,
+  saveTenantStoreDetailed,
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
 import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
@@ -1153,9 +1153,35 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    };
    try {
      if (isSupabaseConfigured && savingSlug) {
-       const saved = await saveTenantStore(updatedStores[savingSlug], {
+       // MT-2: scoped patch from the record this tab loaded
+       // (previousStores) + CAS on updated_at. A stale tab gets a
+       // 409 Arabic conflict instead of reverting payment/shipping/
+       // promo scalars another tab saved.
+       const result = await saveTenantStoreDetailed(updatedStores[savingSlug], {
          cloudOnly: Boolean(gateEmail),
+         baseStore: previousStores[savingSlug] ?? null,
        });
+       if (result.conflict) {
+         try {
+           const fresh = await loadTenantStoreFromDb(savingSlug, {
+             cloudOnly: isSupabaseConfigured,
+           });
+           if (fresh) {
+             setAllStores((prev) => ({ ...prev, [savingSlug]: fresh }));
+             if (activeSubdomainRef.current === savingSlug) setCurrentStore(fresh);
+           } else {
+             setAllStores(previousStores);
+           }
+         } catch {
+           setAllStores(previousStores);
+         }
+         setPortalSaveError(
+           result.messageAr ??
+             'المتجر اتعدل من مكان تاني — حدّث الصفحة وحاول تاني.',
+         );
+         return false;
+       }
+       const saved = result.ok;
        if (!saved) {
          if (!gateEmail) {
            // Anonymous/local fallback only (FIX1): an authenticated
@@ -2087,8 +2113,19 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      return;
    }
    if (!currentStore) { win.close(); return; }
+   // F5: print from the opener on load — the invoice HTML carries no
+   // inline script (CSP would block it). Guarded once + fallback timer
+   // in case load already fired before the listener attached.
+   let printed = false;
+   const printOnce = () => {
+     if (printed || win.closed) return;
+     printed = true;
+     try { win.focus(); win.print(); } catch { /* user can print manually */ }
+   };
+   win.addEventListener('load', printOnce);
    win.document.write(invoiceHtml(order, currentStore.brandName));
    win.document.close();
+   window.setTimeout(printOnce, 600);
  };
  const handleVariantStockChange = (productId: string, key: string, raw: string) => {
    if (!currentStore) return;

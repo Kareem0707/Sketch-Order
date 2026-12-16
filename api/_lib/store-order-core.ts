@@ -36,6 +36,11 @@
 import { str, supabaseRest, type SupabaseConfig } from './server.ts';
 import { safeFiniteNonNeg } from './order-validation.ts';
 import { newsletterPromoDiscount } from '../../config/newsletter-promo.ts';
+import {
+  applyBundlePricing,
+  bundleRuleForTemplate,
+  freeShippingThresholdForTemplate,
+} from '../../config/bundle-pricing.ts';
 
 export type Row = Record<string, unknown>;
 
@@ -497,7 +502,11 @@ export interface PricedLine extends OrderLineInput {
 
 export interface PricedOrder {
   lines: PricedLine[];
+  /** Bundle-discounted goods subtotal (what promo/shipping see). */
   subtotal: number;
+  bundleDiscount: number;
+  bundleLabel?: string;
+  freeShipping: boolean;
   promoCode?: string;
   promoDiscount: number;
   shippingFee: number;
@@ -541,7 +550,6 @@ export function priceOrder(
   }
 
   const pricedLines: PricedLine[] = [];
-  let subtotal = 0;
   let cogsTotal = 0;
   let netProfit = 0;
   let anyCost = false;
@@ -583,7 +591,6 @@ export function priceOrder(
       };
     }
     const unitPrice = roundMoney(safeFiniteNonNeg(price));
-    subtotal += unitPrice * line.quantity;
     const cost = num(product.costPrice);
     const hasCost = cost !== null && cost >= 0;
     const cogs = hasCost ? Math.round(cost * line.quantity) : undefined;
@@ -608,14 +615,43 @@ export function priceOrder(
     });
   }
 
+  // DB-12: bundle + template free-shipping parity. The storefront
+  // displays applyBundlePricing(cart, templateRule) lines and free
+  // shipping at the template threshold (or a bundle freeShip deal);
+  // the server now charges exactly that, from the store row's
+  // template_id — never from client-sent prices/totals. Promo and
+  // the merchant free-shipping threshold see the bundle-discounted
+  // subtotal, same order of operations as TenantLiveStore.
+  const templateId = str(storeRow.template_id, 80);
+  const bundle = applyBundlePricing(
+    pricedLines.map((line) => ({
+      ...line,
+      name: line.name,
+      category: line.category ?? '',
+    })),
+    bundleRuleForTemplate(templateId),
+  );
+  const bundleLines = bundle.lines;
+  const subtotal = bundleLines.reduce(
+    (sum, line) => sum + line.price * line.quantity,
+    0,
+  );
+  const templateThreshold = freeShippingThresholdForTemplate(templateId);
+  const freeShipping =
+    bundle.freeShipping === true ||
+    (templateThreshold !== undefined &&
+      templateThreshold > 0 &&
+      subtotal >= templateThreshold);
   const promo = promoDiscountFor(storeRow, opts.promoCode, subtotal);
   const promoDiscount = promo?.discount ?? 0;
   const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
-  const shippingFee = shippingFeeFor(
-    resolveShippingSettings(storeRow),
-    opts.governorate,
-    subtotal,
-  );
+  const shippingFee = freeShipping
+    ? 0
+    : shippingFeeFor(
+        resolveShippingSettings(storeRow),
+        opts.governorate,
+        subtotal,
+      );
   const payment = resolvePaymentSettings(storeRow);
   const prepaidDiscountPct = discountPctFor(payment, opts.paymentMethod);
   const prepaidDiscount =
@@ -631,8 +667,11 @@ export function priceOrder(
   return {
     ok: true,
     priced: {
-      lines: pricedLines,
+      lines: bundleLines,
       subtotal,
+      bundleDiscount: bundle.discount,
+      bundleLabel: bundle.label,
+      freeShipping,
       promoCode: promo?.code,
       promoDiscount,
       shippingFee,
@@ -745,6 +784,7 @@ export const freshConfigStamp = (): string =>
 const OPTIONAL_ORDER_COLUMNS = new Set([
   'shipping_fee', 'promo_code', 'discount_amount', 'subtotal_amount',
   'cogs_total', 'net_profit', 'payment_receipt_url', 'payment_reference',
+  'idempotency_key_hash',
 ]);
 
 const missingColumnOf = (data: unknown): string => {
@@ -907,4 +947,205 @@ export function orderRowToClient(row: Row): Row {
     stockApplied: row.stock_applied === true,
     stockState: str(row.stock_state, 20) || undefined,
   };
+}
+
+// ---------------------------------------------------------------------------
+// DB-02/04/05/06 (Pass A): shopper-safe views, receipt claim checks,
+// atomic order creation RPC.
+// ---------------------------------------------------------------------------
+
+/** Shopper-facing order: NO COGS/net-profit/unit-cost anywhere
+ *  (orderRowToClient is the merchant/portal shape and carries them).
+ *  Used for the checkout success response. */
+export function orderRowToShopperClient(row: Row): Row {
+  const full = orderRowToClient(row);
+  const items = (Array.isArray(full.items) ? (full.items as Row[]) : []).map(
+    (item) => {
+      const { unitCost, cogs, netProfit, costPrice, ...rest } = item;
+      void unitCost; void cogs; void netProfit; void costPrice;
+      return rest;
+    },
+  );
+  const { cogsTotal, netProfit, paymentReceiptUrl, ...rest } = full;
+  void cogsTotal; void netProfit; void paymentReceiptUrl;
+  return { ...rest, items };
+}
+
+/** DB-02: the ONLY duplicate response. An idempotent retry proves
+ *  possession of the secret idempotency key, and even then gets no
+ *  PII, no receipt path, no COGS — just enough to render «طلبك
+ *  مسجل» with its number and total. */
+export function minimalDuplicateOrder(row: Row): Row {
+  return {
+    id: str(row.display_id, 60) || str(row.id, 60),
+    tenantSubdomain: str(row.tenant_subdomain, 80),
+    createdAt: str(row.created_at, 60),
+    totalAmount: num(row.total_amount) ?? 0,
+    paymentMethod: str(row.payment_method, 40) || 'cash_on_delivery',
+    status: str(row.status, 40) || 'new',
+  };
+}
+
+/** Existing order for this idempotency hash, or null. Pre-SQL (no
+ *  idempotency_key_hash column) the query fails and reads as null —
+ *  the unique index + RPC take over once Pass A SQL runs. */
+export async function fetchTenantOrderByIdempotency(
+  cfg: SupabaseConfig,
+  subdomain: string,
+  idempotencyKeyHash: string,
+): Promise<Row | null> {
+  if (!idempotencyKeyHash) return null;
+  const res = await supabaseRest(
+    cfg,
+    `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}` +
+      `&idempotency_key_hash=eq.${encodeURIComponent(idempotencyKeyHash)}&select=*&limit=1`,
+  );
+  if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) return null;
+  return res.data[0] as Row;
+}
+
+/** DB-04 single-claim probe: an order already carrying this exact
+ *  receipt path (any store — the path embeds the slug). */
+export async function fetchTenantOrderByReceipt(
+  cfg: SupabaseConfig,
+  receiptPath: string,
+): Promise<Row | null> {
+  if (!receiptPath) return null;
+  const res = await supabaseRest(
+    cfg,
+    `tenant_orders?payment_receipt_url=eq.${encodeURIComponent(receiptPath)}&select=*&limit=1`,
+  );
+  if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) return null;
+  return res.data[0] as Row;
+}
+
+export interface ReceiptVerdict {
+  ok: boolean;
+  /** 'namespace' | 'not_found' | 'stale' | 'unverifiable' */
+  reason?: string;
+}
+
+/**
+ * DB-04: a receipt path is proof only when the object EXISTS in the
+ * private bucket, under THIS store's namespace
+ * (tenant-orders/<slug>/<uuid>.<ext>, minted by
+ * /api/orders/upload-receipt), and was uploaded recently (24h —
+ * a checkout session, not a recycled screenshot from last month).
+ * Legacy `receipts:` paths check the legacy bucket the same way.
+ * Fail closed: an unverifiable receipt never satisfies a
+ * receipt-required prepaid method.
+ */
+export async function verifyReceiptObject(
+  cfg: SupabaseConfig,
+  subdomain: string,
+  receiptPath: string,
+): Promise<ReceiptVerdict> {
+  const legacy = receiptPath.startsWith('receipts:');
+  const bucket = legacy ? 'receipts' : 'order-receipts';
+  const path = legacy ? receiptPath.slice('receipts:'.length) : receiptPath;
+  const match = new RegExp(
+    `^tenant-orders/${subdomain.replace(/[.*+?^${'{}'}()|[\\]\\\\]/g, '\\$&')}/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(?:jpg|jpeg|png|webp|pdf))$`,
+    'i',
+  ).exec(path);
+  if (!match) return { ok: false, reason: 'namespace' };
+  try {
+    const res = await fetch(`${cfg.url}/storage/v1/object/list/${bucket}`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        prefix: `tenant-orders/${subdomain}`,
+        search: match[1] ?? '',
+        limit: 5,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return { ok: false, reason: 'unverifiable' };
+    const rows = (await res.json().catch(() => null)) as Row[] | null;
+    const hit = Array.isArray(rows)
+      ? rows.find((r) => str(r.name, 200).toLowerCase() === (match[1] ?? '').toLowerCase())
+      : undefined;
+    if (!hit) return { ok: false, reason: 'not_found' };
+    const createdMs = Date.parse(str(hit.created_at, 60));
+    if (!Number.isFinite(createdMs)) return { ok: false, reason: 'unverifiable' };
+    const ageMs = Date.now() - createdMs;
+    if (ageMs < -5 * 60_000 || ageMs > 24 * 60 * 60_000) {
+      return { ok: false, reason: 'stale' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'unverifiable' };
+  }
+}
+
+export type AtomicOrderOutcome =
+  | { kind: 'created'; row: Row }
+  | { kind: 'duplicate'; row: Row }
+  | { kind: 'conflict' }
+  | { kind: 'receipt_claimed' }
+  | { kind: 'display_collision' }
+  | { kind: 'store_not_live' }
+  | { kind: 'rpc_missing' }
+  | { kind: 'failed'; errorAr: string };
+
+/**
+ * DB-05: single-transaction checkout via
+ * public.create_tenant_order_atomic (Pass A SQL, service-role
+ * only): locks the store row, re-checks idempotency + receipt
+ * single-claim + CAS stamp, deducts stock (next_config), bumps
+ * counters and inserts the order — all or nothing, so a timeout
+ * can never double-deduct or phantom-restore. `rpc_missing`
+ * (pre-SQL) lets the caller fall back to the legacy CAS saga with
+ * the DB-02/04 guards still applied in-process.
+ */
+export async function createTenantOrderAtomic(
+  cfg: SupabaseConfig,
+  args: {
+    subdomain: string;
+    orderRow: Row;
+    nextConfig: Row;
+    expectedOrdersCount: number;
+    expectedConfigStamp: string;
+    salesDelta: number;
+  },
+): Promise<AtomicOrderOutcome> {
+  const res = await supabaseRest(cfg, 'rpc/create_tenant_order_atomic', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_subdomain: args.subdomain,
+      p_order: args.orderRow,
+      p_next_config: args.nextConfig,
+      p_expected_orders_count: args.expectedOrdersCount,
+      p_expected_config_stamp: args.expectedConfigStamp,
+      p_sales_delta: args.salesDelta,
+    }),
+  });
+  if (!res.ok) {
+    const code = str(obj(res.data).code, 40);
+    const message = str(obj(res.data).message, 300);
+    if (
+      code === 'PGRST202' ||
+      code === '42883' ||
+      /create_tenant_order_atomic/.test(message)
+    ) {
+      return { kind: 'rpc_missing' };
+    }
+    console.error(
+      `[store/checkout] atomic RPC failed code=${code} message=${message}`,
+    );
+    return { kind: 'failed', errorAr: 'تسجيل الطلب فشل — حاول تاني.' };
+  }
+  const payload = obj(res.data);
+  const outcome = str(payload.outcome, 40);
+  const row = obj(payload.order);
+  if (outcome === 'created') return { kind: 'created', row };
+  if (outcome === 'duplicate') return { kind: 'duplicate', row };
+  if (outcome === 'conflict') return { kind: 'conflict' };
+  if (outcome === 'receipt_claimed') return { kind: 'receipt_claimed' };
+  if (outcome === 'display_collision') return { kind: 'display_collision' };
+  if (outcome === 'store_not_live') return { kind: 'store_not_live' };
+  return { kind: 'failed', errorAr: 'تسجيل الطلب فشل — حاول تاني.' };
 }

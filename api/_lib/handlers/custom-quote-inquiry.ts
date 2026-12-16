@@ -22,7 +22,7 @@
 // else EmailJS). ok=true when the quote was saved OR emailed.
 
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
-import { markEmailNotified } from '../server.ts';
+import { isSameOrigin, markEmailNotified } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
 import {
   enforceRateLimit,
@@ -71,25 +71,6 @@ const str = (v: unknown, max = 300): string =>
 const esc = (v: string): string =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function header(req: ApiRequest, name: string): string {
-  const v = req.headers[name] ?? req.headers[name.toLowerCase()];
-  return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
-}
-
-function isSameOrigin(req: ApiRequest): boolean {
-  const host = header(req, 'host').toLowerCase();
-  if (!host) return true;
-  for (const name of ['origin', 'referer']) {
-    const raw = header(req, name);
-    if (!raw) continue;
-    try {
-      if (new URL(raw).host.toLowerCase() !== host) return false;
-    } catch {
-      return false;
-    }
-  }
-  return true;
-}
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000): Promise<Response> {
   const ctrl = new AbortController();

@@ -41,7 +41,7 @@ import {
   sendNotificationEmail,
   type EmailChannel,
 } from '../email.ts';
-import { adminOrderUrl, markEmailNotified } from '../server.ts';
+import { adminOrderUrl, isSameOrigin, markEmailNotified } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 
@@ -110,21 +110,6 @@ function header(req: ApiRequest, name: string): string {
   return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
 }
 
-/** Same-origin guard: reject when Origin/Referer host != Host. */
-function isSameOrigin(req: ApiRequest): boolean {
-  const host = header(req, 'host').toLowerCase();
-  if (!host) return true;
-  for (const name of ['origin', 'referer']) {
-    const raw = header(req, name);
-    if (!raw) continue;
-    try {
-      if (new URL(raw).host.toLowerCase() !== host) return false;
-    } catch {
-      return false;
-    }
-  }
-  return true;
-}
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000): Promise<Response> {
   const ctrl = new AbortController();

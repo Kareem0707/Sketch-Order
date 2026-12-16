@@ -72,7 +72,20 @@ export function header(req: ApiRequest, name: string): string {
   return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
 }
 
-/** Same-origin guard: reject when Origin/Referer host != Host. */
+/** F4: the production apex/www pair. A page served from either host
+ * may call the API on the other (the router's CORS allowlist already
+ * named both, but isSameOrigin 403'd the www->apex call live). */
+export const SITE_HOSTS = new Set([
+  'sketchorder.vercel.app',
+  'www.sketchorder.vercel.app',
+]);
+
+/**
+ * Same-origin guard: reject when Origin/Referer host != Host,
+ * EXCEPT the apex/www pair above (both the page host and the API
+ * Host must be in the pair — an evil origin against either host,
+ * or a pair origin against a foreign Host, still rejects).
+ */
 export function isSameOrigin(req: ApiRequest): boolean {
   const host = header(req, 'host').toLowerCase();
   if (!host) return true;
@@ -80,7 +93,10 @@ export function isSameOrigin(req: ApiRequest): boolean {
     const raw = header(req, name);
     if (!raw) continue;
     try {
-      if (new URL(raw).host.toLowerCase() !== host) return false;
+      const pageHost = new URL(raw).host.toLowerCase();
+      if (pageHost === host) continue;
+      if (SITE_HOSTS.has(pageHost) && SITE_HOSTS.has(host)) continue;
+      return false;
     } catch {
       return false;
     }
@@ -351,8 +367,7 @@ export interface DbError {
   details: string;
   /** Exact PostgREST hint field, verbatim ('' when absent). */
   hint: string;
-  /** Arabic explanation INCLUDING the exact cause (code + message
-   *  + details + hint). Permission wording only for 42501/RLS. */
+  /** Generic Arabic category (TEL-2) — safe for response bodies. */
   messageAr: string;
   httpStatus: number;
   /** True only for 42501 / RLS-policy denial — the one case where
@@ -371,64 +386,38 @@ export function isPermissionDbError(code: string, message: string): boolean {
   );
 }
 
-const quoted = (re: RegExp, text: string): string => re.exec(text)?.[1] ?? '';
-
-/** Arabic head-line naming the exact object the DB complained about. */
-function dbCauseAr(code: string, message: string, details: string): string {
-  const table =
-    quoted(/Could not find the table '([^']+)'/i, message) ||
-    quoted(/relation "([^"]+)" does not exist/i, message);
-  const columnOf = /Could not find the '([^']+)' column of '([^']+)'/i.exec(message);
-  const column =
-    columnOf?.[1] ||
-    quoted(/column "([^"]+)" of relation "[^"]+" does not exist/i, message) ||
-    quoted(/column ([\w.]+) does not exist/i, message);
-  const columnTable =
-    columnOf?.[2] || quoted(/column "[^"]+" of relation "([^"]+)"/i, message);
-  const constraint =
-    quoted(/constraint "([^"]+)"/i, message) ||
-    quoted(/constraint "([^"]+)"/i, details);
-  const fn =
-    quoted(/Could not find the function ([\w.() ,]+?) in the schema cache/i, message) ||
-    quoted(/function ([\w.]+)\([^)]*\) does not exist/i, message);
-
+/** TEL-2: generic Arabic category ONLY — no table/column/constraint
+ *  names, no provider hints. The exact PostgREST cause stays in
+ *  DbError.message/details/hint for SERVER logs (formatDbError)
+ *  and never reaches a response body. */
+function dbCauseAr(code: string, message: string): string {
   switch (code) {
     case 'PGRST205':
     case '42P01':
-      return `جدول ${table ? `«${table}» ` : ''}مش موجود في قاعدة البيانات — المايجريشن اللي بينشئه لسه ما اتطبقش على Supabase.`;
     case 'PGRST204':
     case '42703':
-      return `عمود ${column ? `«${column}» ` : ''}${columnTable ? `في جدول «${columnTable}» ` : ''}مش موجود في قاعدة البيانات — المايجريشن اللي بيضيفه لسه ما اتطبقش على Supabase.`;
     case 'PGRST202':
     case '42883':
-      return `دالة ${fn ? `«${fn.trim()}» ` : ''}مش موجودة في قاعدة البيانات — مايجريشن المزامنة لسه ما اتطبقش على Supabase.`;
     case 'PGRST200':
-      return 'العلاقة (foreign key) اللي الطلب معتمد عليها مش موجودة في مخطط قاعدة البيانات — المايجريشن محتاج يشتغل على Supabase.';
-    case '23505':
-      return `في سجل بنفس البيانات محفوظ قبل كده — تكرار على القيد${constraint ? ` «${constraint}»` : ''}.`;
-    case '23514':
-      return `قاعدة البيانات رفضت قيمة من قيم الطلب عشان بتخالف قيد التحقق${constraint ? ` «${constraint}»` : ''}.`;
-    case '23503':
-      return `قاعدة البيانات رفضت الطلب عشان سجل مرتبط بيه مش موجود — قيد الربط${constraint ? ` «${constraint}»` : ''}.`;
-    case '23502': {
-      const col = quoted(/null value in column "([^"]+)"/i, message);
-      return `قاعدة البيانات رفضت الطلب عشان عمود إجباري${col ? ` «${col}»` : ''} وصل فاضي (NOT NULL).`;
-    }
-    case '22P02':
-      return 'قاعدة البيانات رفضت قيمة بصيغة مش صالحة لنوع العمود (invalid input syntax).';
-    case '22001':
-      return 'قاعدة البيانات رفضت قيمة أطول من الحد المسموح للعمود.';
     case '42P10':
-      return 'مفيش قيد unique مطابق لهدف الـ on_conflict في الجدول — المايجريشن محتاج يشتغل على Supabase.';
+      return 'حصلت مشكلة في إعدادات السيرفر — حاول تاني بعد شوية، ولو استمرت كلّمنا واتساب.';
+    case '23505':
+      return 'في سجل بنفس البيانات محفوظ قبل كده.';
+    case '23514':
+    case '23502':
+    case '22P02':
+    case '22001':
+      return 'في قيمة في الطلب مش مقبولة — راجع البيانات وحاول تاني.';
+    case '23503':
+      return 'الطلب مرتبط بسجل مش موجود — حدّث الصفحة وحاول تاني.';
     case '42501':
-      return 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.';
     case 'PGRST301':
-      return 'رمز الدخول لقاعدة البيانات منتهي أو غير صالح (JWT) — راجع مفتاح service_role في إعدادات Vercel.';
+      return 'صلاحيات السيرفر رفضت العملية — حاول تاني بعد شوية.';
     case 'network_timeout':
-      return 'الاتصال بقاعدة البيانات قطع أو أخد وقت طويل — حاول تاني.';
+      return 'الاتصال قطع أو أخد وقت طويل — حاول تاني.';
     default:
       if (isPermissionDbError(code, message)) {
-        return 'صلاحيات قاعدة البيانات رفضت العملية — راجع مفاتيح وسياسات Supabase.';
+        return 'صلاحيات السيرفر رفضت العملية — حاول تاني بعد شوية.';
       }
       return 'حفظ الطلب على السيرفر فشل — الطلب ما اتحفظش، حاول تاني.';
   }
@@ -444,7 +433,7 @@ export function isSchemaError(result: RestResult): boolean {
   return code === 'PGRST204' || code === '42703';
 }
 
-/** Map a failed PostgREST result to the exact client-facing error. */
+/** Map a failed PostgREST result to a DbError (exact cause = server log only). */
 export function dbError(stage: string, result: RestResult, fallbackAr?: string): DbError {
   const d =
     result.data && typeof result.data === 'object'
@@ -458,22 +447,17 @@ export function dbError(stage: string, result: RestResult, fallbackAr?: string):
   const details = str(d.details, 500);
   const hint = str(d.hint, 500);
   const isPermission = isPermissionDbError(code, message);
-  // Exact cause, always appended — the Arabic head-line explains,
-  // this suffix proves. A caller-supplied fallbackAr replaces the
-  // head-line only; it can never swallow the real code/message.
-  const exactCause = [message, details, hint ? `hint: ${hint}` : '']
-    .filter(Boolean)
-    .join(' — ');
-  const headAr = fallbackAr ?? dbCauseAr(code, message, details);
+  // TEL-2: messageAr is the generic Arabic category only. The exact
+  // code/message/details/hint ride DbError for server-side logging
+  // (formatDbError) — dbErrorBody never serializes them.
+  const headAr = fallbackAr ?? dbCauseAr(code, message);
   return {
     stage,
     code,
     message,
     details,
     hint,
-    messageAr: exactCause
-      ? `${headAr} السبب الدقيق [${code}]: ${exactCause}`
-      : `${headAr} السبب الدقيق [${code}]: HTTP ${result.status} من غير رسالة من قاعدة البيانات.`,
+    messageAr: headAr,
     httpStatus: result.status,
     isPermission,
   };
@@ -487,34 +471,42 @@ export function formatDbError(err: DbError): string {
 }
 
 /**
- * The error JSON body for a DbError: exact code + message + details
- * + hint at top level AND mirrored under detail{} (the shape the
- * checkout frontend already renders in «التفاصيل التقنية»).
- * `extra` may add/override non-error fields (errorCode, orderCode…);
- * overriding messageAr is the caller's responsibility to keep the
- * exact cause in it.
+ * TEL-2: the ONLY DbError response shape — { ok:false, errorCode,
+ * messageAr } plus caller extras (orderCode, savedToCloud…).
+ * PostgREST message/details/hint, stage and code are logged
+ * server-side and NEVER serialized, even if a caller passes them
+ * (or an exact-cause messageAr) in `extra`.
  */
 export function dbErrorBody(
   err: DbError,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  console.error(`[db] stage=${err.stage} ${formatDbError(err)}`);
+  const {
+    stage: _stage,
+    code: _code,
+    message: _message,
+    details: _details,
+    hint: _hint,
+    detail: _detail,
+    messageAr: extraMessageAr,
+    ...safeExtra
+  } = extra;
+  void _stage; void _code; void _message; void _details; void _hint; void _detail;
+  const callerAr =
+    typeof extraMessageAr === 'string' &&
+    extraMessageAr.trim() &&
+    !extraMessageAr.includes('السبب الدقيق') &&
+    (!err.message || !extraMessageAr.includes(err.message)) &&
+    (!err.details || !extraMessageAr.includes(err.details))
+      ? extraMessageAr
+      : err.messageAr;
   return {
     ok: false,
-    stage: err.stage,
-    code: err.code,
-    message: err.message,
-    details: err.details,
-    hint: err.hint,
-    messageAr: err.messageAr,
-    detail: {
-      stage: err.stage,
-      httpStatus: err.httpStatus,
-      dbCode: err.code,
-      dbMessage: err.message,
-      dbDetails: err.details,
-      dbHint: err.hint,
-    },
-    ...extra,
+    errorCode:
+      typeof safeExtra.errorCode === 'string' ? safeExtra.errorCode : 'db_error',
+    messageAr: callerAr,
+    ...safeExtra,
   };
 }
 

@@ -109,6 +109,7 @@ import {
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { rejectOversizedStoreConfig } from '../payload.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import {
   createSupabaseAdminClient,
@@ -307,6 +308,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     const payload: Row =
       body.order && typeof body.order === 'object' ? { ...body, ...(body.order as Row) } : body;
+    // VER-01: same 512KB storeConfig cap as submit (Arabic 413).
+    if (rejectOversizedStoreConfig(payload, res)) return;
     const orderCode = str(payload.orderCode ?? payload.id ?? payload.display_id, 40).toUpperCase();
     if (!ORDER_CODE_RE.test(orderCode)) {
       res.status(400).json({

@@ -102,6 +102,7 @@ import {
 } from '../server.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { rejectOversizedStoreConfig } from '../payload.ts';
 import { decodeBase64Upload, sniffReceiptType, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
 import {
@@ -699,6 +700,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    // VER-01: storeConfig >512KB -> structured Arabic 413 before
+    // rate-limit/DB work (never a raw platform 413 / bloated row).
+    if (rejectOversizedStoreConfig(body, res)) return;
     // WAVE 3 (SEC10): durable rate limit before any DB/email work.
     if (
       !(await enforceRateLimit(req, res, {
@@ -786,7 +790,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ? (byCode.data[0] as Record<string, unknown>)
         : null;
     if (existingByCode) {
-      if (str(existingByCode.subdomain) === order.subdomain) {
+      // DB-03: a duplicate orderCode is an idempotent retry ONLY
+      // when slug AND owner email (canonical) match the existing
+      // row. Code+slug alone used to stamp server_verified from
+      // the SUBMITTER's identity onto a victim's order and heal
+      // its referral as verified (referral farming). Mismatch =
+      // generic 409, no stamp, no heal, no breakdown leak.
+      const ownerMatches =
+        canonicalizeEmail(str(existingByCode.customer_email, 200)) !== '' &&
+        canonicalizeEmail(str(existingByCode.customer_email, 200)) ===
+          canonicalizeEmail(order.customerEmail);
+      if (str(existingByCode.subdomain) === order.subdomain && ownerMatches) {
         // Heal a referral row whose recording failed on the first
         // attempt (unique on referred slug/code — safe to replay).
         const existingReferral = str(existingByCode.referral_code, 60);
@@ -802,9 +816,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             serverVerified: identityServerVerified,
           }).catch(() => null);
         }
-        if (identityServerVerified) {
+        if (
+          identityServerVerified &&
+          verifiedIdentity &&
+          canonicalizeEmail(verifiedIdentity.email) ===
+            canonicalizeEmail(str(existingByCode.customer_email, 200))
+        ) {
           // Heal the stamp on an idempotent retry that now carries
-          // proof (best-effort; pre-Wave-2-SQL the column is absent).
+          // proof FOR THE EXISTING OWNER (best-effort; pre-Wave-2-SQL
+          // the column is absent).
           await supabaseRest(
             cfg,
             `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}`,
@@ -841,7 +861,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
       res.status(409).json({
         ok: false, savedToCloud: false, stage: 'website_orders_lookup',
-        code: 'order_code_taken', details: `display_id ${order.orderCode} exists for another subdomain`,
+        code: 'order_code_taken',
         errorCode: 'order_code_taken',
         messageAr: 'رقم الطلب مستخدم لطلب تاني — جرّب تاني.',
         orderCode: order.orderCode,
@@ -877,7 +897,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!pricing.ok) {
       res.status(pricing.status).json({
         ok: false, savedToCloud: false, stage: 'pricing', code: pricing.code,
-        details: pricing.detail, errorCode: pricing.code,
+        errorCode: pricing.code,
         messageAr: pricing.messageAr, orderCode: order.orderCode,
       });
       return;
@@ -900,9 +920,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
         if (!peek.ok) {
           const err = dbError('admin_promo_codes_lookup', peek);
+          console.error(`[orders/submit] promo lookup failed ${formatDbError(err)}`);
           res.status(502).json({
-            ok: false, savedToCloud: false, stage: 'promo', code: 'promo_unavailable',
-            details: formatDbError(err), errorCode: 'promo_unavailable',
+            ok: false, savedToCloud: false, errorCode: 'promo_unavailable',
             messageAr: 'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
             orderCode: order.orderCode,
           });
@@ -1020,7 +1040,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (!claimed.ok) {
         res.status(claimed.status).json({
           ok: false, savedToCloud: false, stage: 'promo', code: claimed.code,
-          details: claimed.detail, errorCode: claimed.code,
+          errorCode: claimed.code,
           messageAr: claimed.messageAr, orderCode: order.orderCode,
         });
         return;
@@ -1219,7 +1239,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           dbErrorBody(rpcErr, {
             savedToCloud: false,
             errorCode: 'slug_taken',
-            messageAr: `رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني. السبب الدقيق ${formatDbError(rpcErr)}`,
+            messageAr: 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.',
             orderCode: order.orderCode,
           }),
         );
@@ -1284,11 +1304,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
               : paymentConstraint
                 ? 'payment_method_constraint'
                 : 'save_failed',
-            // Friendly head-line + the exact DB cause, always.
+            // TEL-2: friendly Arabic only; exact cause is logged
+            // server-side by dbErrorBody.
             messageAr: conflict
-              ? `رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني. السبب الدقيق ${formatDbError(err)}`
+              ? 'رابط المتجر أو رقم الطلب محجوز — اختار رابط مختلف وحاول تاني.'
               : paymentConstraint
-                ? `قاعدة البيانات رفضت طريقة الدفع المختارة — جرّب طريقة الدفع التانية أو كلّمنا واتساب. السبب الدقيق ${formatDbError(err)}`
+                ? 'طريقة الدفع المختارة مش مقبولة — جرّب طريقة الدفع التانية أو كلّمنا واتساب.'
                 : err.messageAr,
             orderCode: order.orderCode,
           }),

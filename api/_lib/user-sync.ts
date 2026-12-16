@@ -105,7 +105,15 @@ export async function mergeAndSaveUserState(
   email: string,
   incoming: IncomingState,
   profileSeed: { name?: string; picture?: string },
-): Promise<{ state: UserState; saved: boolean; tableReady: boolean }> {
+): Promise<{
+  state: UserState;
+  saved: boolean;
+  tableReady: boolean;
+  /** MT-1: draft keys refused as stale-tab conflicts. */
+  draftConflicts: string[];
+  /** MT-1: server stamp applied to accepted drafts + the row. */
+  serverUpdatedAt: string;
+}> {
   const loaded = await loadUserState(cfg, email);
   const seeded: Partial<UserState> = {
     ...incoming.state,
@@ -116,11 +124,24 @@ export async function mergeAndSaveUserState(
       email,
     },
   };
+  // MT-1: one server stamp for the whole save — accepted drafts
+  // and user_state.updated_at share it; client clocks never win.
+  const serverUpdatedAt = new Date().toISOString();
   const merged = mergeUserState(loaded.state, seeded, {
     favoritesReplace: incoming.favoritesReplace,
     favoritesAllowEmpty: incoming.favoritesAllowEmpty,
+    serverNow: serverUpdatedAt,
   });
-  if (!loaded.tableReady) return { state: merged, saved: false, tableReady: false };
+  const draftConflicts = merged.draftConflicts;
+  if (!loaded.tableReady) {
+    return {
+      state: merged,
+      saved: false,
+      tableReady: false,
+      draftConflicts,
+      serverUpdatedAt,
+    };
+  }
 
   // Google picture -> user_profiles.avatar (support inbox avatar
   // source). Best-effort; never blocks the state save.
@@ -132,7 +153,7 @@ export async function mergeAndSaveUserState(
         email,
         avatar: profileSeed.picture,
         ...(profileSeed.name ? { name: profileSeed.name } : {}),
-        updated_at: new Date().toISOString(),
+        updated_at: serverUpdatedAt,
       }),
     }).catch(() => undefined);
   }
@@ -145,20 +166,38 @@ export async function mergeAndSaveUserState(
       profile: merged.profile,
       favorites: merged.favorites,
       drafts: merged.drafts,
-      updated_at: new Date().toISOString(),
+      updated_at: serverUpdatedAt,
     }),
   });
   if (!upsert.ok) {
-    return { state: merged, saved: false, tableReady: !isMissingTable(upsert.status, upsert.data) };
+    return {
+      state: merged,
+      saved: false,
+      tableReady: !isMissingTable(upsert.status, upsert.data),
+      draftConflicts,
+      serverUpdatedAt,
+    };
   }
   // Readback verify: the returned row must be ours.
   const row =
     Array.isArray(upsert.data) && upsert.data.length ? (upsert.data[0] as Row) : null;
   if (row && str(row.email, 200).toLowerCase() === email) {
-    return { state: stateFromRow(row), saved: true, tableReady: true };
+    return {
+      state: stateFromRow(row),
+      saved: true,
+      tableReady: true,
+      draftConflicts,
+      serverUpdatedAt: str(row.updated_at, 80) || serverUpdatedAt,
+    };
   }
   const verify = await loadUserState(cfg, email);
-  return { state: verify.state, saved: verify.tableReady, tableReady: verify.tableReady };
+  return {
+    state: verify.state,
+    saved: verify.tableReady,
+    tableReady: verify.tableReady,
+    draftConflicts,
+    serverUpdatedAt,
+  };
 }
 
 export interface OwnerData {

@@ -13,8 +13,17 @@
 //             (un-hearting on purpose) — and even then an empty
 //             replace against a non-empty cloud list is refused
 //             unless the caller also passes allowEmpty
-//   drafts    per-key: the draft with the newer savedAt wins; an
-//             empty/missing draft never overwrites a real one
+//   drafts    per-key optimistic concurrency (MT-1): each draft
+//             carries a client-minted revision + the baseRevision
+//             it was edited from; a save whose baseRevision is not
+//             the stored revision is a stale-tab conflict and the
+//             stored draft wins (reported, never silently merged).
+//             Accepted drafts are re-stamped with SERVER time
+//             (savedAt/updatedAt), so a future client clock can
+//             never block other tabs/devices. Legacy drafts with
+//             no revision fall back to savedAt comparison, still
+//             server-stamped on accept. An empty/missing draft
+//             never overwrites a real one.
 import { normalizeEmail } from './normalize.ts';
 
 export interface UserProfileState {
@@ -145,29 +154,80 @@ export function mergeFavorites(
   return [...existing, ...incoming.filter((id) => !seen.has(id))];
 }
 
-export function mergeDrafts(existing: DraftMap, incoming: DraftMap): DraftMap {
+const draftRevision = (draft: Record<string, unknown> | undefined): string =>
+  nonEmptyString(draft?.revision).slice(0, 80);
+
+export interface MergeDraftsResult {
+  drafts: DraftMap;
+  /** Keys refused as stale-tab conflicts (stored draft kept). */
+  conflicts: string[];
+}
+
+export function mergeDrafts(
+  existing: DraftMap,
+  incoming: DraftMap,
+  serverNow: string = new Date().toISOString(),
+): MergeDraftsResult {
   const out: DraftMap = { ...existing };
+  const conflicts: string[] = [];
   for (const [key, draft] of Object.entries(incoming)) {
     if (!isRealDraft(draft)) continue; // empty never overwrites
     const prev = out[key];
-    if (!prev || draftTime(draft) >= draftTime(prev)) out[key] = draft;
+    const revision = draftRevision(draft);
+    // Idempotent retry of the exact draft already stored.
+    if (prev && revision && revision === draftRevision(prev)) continue;
+    if (prev && draft.baseRevision !== undefined) {
+      // Optimistic concurrency: the writer must have edited from
+      // the revision currently stored ('' = legacy/no revision).
+      const base = nonEmptyString(draft.baseRevision).slice(0, 80);
+      if (base !== draftRevision(prev)) {
+        conflicts.push(key);
+        continue;
+      }
+    } else if (prev && !revision) {
+      // Legacy client (no revision token): savedAt comparison as
+      // before, but the accepted stamp below is server time, so a
+      // future client clock wins once and then stops blocking.
+      if (draftTime(draft) < draftTime(prev)) {
+        conflicts.push(key);
+        continue;
+      }
+    } else if (prev && revision && !draftRevision(prev)) {
+      // First revisioned save over a legacy stored draft: accept
+      // (there is no stored revision to conflict with).
+    } else if (prev) {
+      conflicts.push(key);
+      continue;
+    }
+    const { baseRevision: _base, ...rest } = draft;
+    out[key] = { ...rest, savedAt: serverNow, updatedAt: serverNow };
   }
-  return out;
+  return { drafts: out, conflicts };
 }
 
 /** Merge a sanitized incoming state over the stored state. */
 export function mergeUserState(
   existing: UserState,
   incoming: Partial<UserState>,
-  opts: { favoritesReplace?: boolean; favoritesAllowEmpty?: boolean } = {},
-): UserState {
+  opts: {
+    favoritesReplace?: boolean;
+    favoritesAllowEmpty?: boolean;
+    serverNow?: string;
+  } = {},
+): UserState & { draftConflicts: string[] } {
+  const mergedDrafts = mergeDrafts(
+    existing.drafts,
+    incoming.drafts ?? {},
+    opts.serverNow,
+  );
   return {
     profile: mergeProfile(existing.profile, incoming.profile ?? {}),
     favorites: mergeFavorites(existing.favorites, incoming.favorites ?? [], {
       replace: opts.favoritesReplace,
       allowEmpty: opts.favoritesAllowEmpty,
     }),
-    drafts: mergeDrafts(existing.drafts, incoming.drafts ?? {}),
+    drafts: mergedDrafts.drafts,
+    draftConflicts: mergedDrafts.conflicts,
   };
 }
 

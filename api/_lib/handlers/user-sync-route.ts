@@ -65,6 +65,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       mergeAndSaveUserState(cfg, user.email, incoming, { name: user.name, picture: user.picture }),
       loadOwnerStoresAndOrders(cfg, user.email),
     ]);
+    if (saved.draftConflicts.length) {
+      warnings.push('مسودة الاستوديو اتعدلت من تاب أو جهاز تاني — النسخة الأحدث محفوظة، وتعديلات التاب دي ما اتكتبتش فوقها.');
+    }
     if (owner.purchasedSchemaMissing) {
       warnings.push('عمود purchased_templates لسه مش مهيأ على السيرفر — القوالب المشتراة معروضة من طلباتك لحد ما المايجريشن يشتغل.');
     }
@@ -83,6 +86,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       profile: saved.state.profile,
       favorites: saved.state.favorites,
       drafts: saved.state.drafts,
+      draftConflicts: saved.draftConflicts,
+      serverUpdatedAt: saved.serverUpdatedAt,
       stores: owner.stores,
       orders: owner.orders,
       purchasedTemplates: owner.purchasedTemplates,
