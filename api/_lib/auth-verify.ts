@@ -97,21 +97,30 @@ export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminRe
       .trim() ?? '';
 
   // 1) HMAC session token (login-minted), header or HttpOnly cookie.
+  // Phase 1.5: an INVALID/stale session token (e.g. minted before a
+  // password change bumped session_version) must not short-circuit
+  // a request that ALSO carries a valid Supabase JWT for the admin
+  // — fall through to JWT verification, fail only if that fails too.
+  let sawInvalidSessionToken = false;
   for (const candidate of [sessionHeader, bearer, cookieToken]) {
     if (candidate && isAdminSessionTokenShape(candidate)) {
       // SEC-7/29: sv must equal admin_settings session_version
       // (password change / logout revoke every outstanding token).
       const claims = await verifyAdminSessionTokenCurrent(candidate);
       if (!claims) {
-        return { ok: false, email: null, via: null, reason: 'invalid_admin_session_token' };
+        sawInvalidSessionToken = true;
+        continue;
       }
       return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'admin-session-token' };
     }
   }
 
   // 2) Supabase JWT (browser admin session).
-  if (bearer.length > 20) {
+  if (bearer.length > 20 && !isAdminSessionTokenShape(bearer)) {
     return verifySupabaseJwt(bearer);
+  }
+  if (sawInvalidSessionToken) {
+    return { ok: false, email: null, via: null, reason: 'invalid_admin_session_token' };
   }
 
   // F3: a non-token x-admin-session value (e.g. the raw signing

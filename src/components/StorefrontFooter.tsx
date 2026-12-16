@@ -41,14 +41,6 @@ export interface StorefrontFooterProps {
   onNavigate?: (page: StorefrontFooterPage) => void;
   /** Back-to-top action; defaults to window.scrollTo({ top: 0 }). */
   onBackToTop?: () => void;
-  /** Newsletter signup, rendered as a strip INSIDE this footer (never a
-   *  separate band above it). Shown only when the store's newsletter
-   *  section is on; the live store owns the subscribed state. */
-  showNewsletter?: boolean;
-  newsletterTitle?: string;
-  newsletterSubtitle?: string;
-  newsletterSubscribed?: boolean;
-  onNewsletterSubscribe?: () => void;
   /** One of the 10 footer styles / 42-layout footer-axis value. */
   footerStyle?: FooterStyle | FooterAxisValue;
   /** Explicit mobile flag from a preview host; undefined = container width decides. */
@@ -72,11 +64,6 @@ export function StorefrontFooter({
   className,
   onNavigate,
   onBackToTop,
-  showNewsletter,
-  newsletterTitle,
-  newsletterSubtitle,
-  newsletterSubscribed,
-  onNewsletterSubscribe,
   footerStyle,
   isMobileView,
   hasFloatingBottomDock,
@@ -102,11 +89,6 @@ export function StorefrontFooter({
     signatureMode: 'standard',
     onNavigate,
     onBackToTop,
-    showNewsletter,
-    newsletterTitle,
-    newsletterSubtitle,
-    newsletterSubscribed,
-    onNewsletterSubscribe,
     className,
     footerStyle,
     isMobileView,

@@ -7,7 +7,7 @@
 // profile alone is never trusted server-side.
 import { supabase } from './supabase';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
-import { GOOGLE_CREDENTIAL_KEY } from './userSync';
+import { GOOGLE_CREDENTIAL_KEY } from './userScope';
 import { safeLocalSet, safeJsonParse } from './safe';
 import { convertImageToWebP, isHeicFile } from '../utils/high-res-uploader';
 

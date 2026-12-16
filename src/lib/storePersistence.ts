@@ -870,6 +870,8 @@ export function mergeStoreConfigs(
     designWorld: incomingIsForeign ? base.designWorld : incoming.designWorld,
     motionEffects: incoming.motionEffects,
     buttonStyle: incoming.buttonStyle,
+    backgroundStyle: incoming.backgroundStyle,
+    backgroundIntensity: incoming.backgroundIntensity,
     // Not Studio-managed: never let a Studio draft wipe portal
     // shipping/payment/promo settings or the bought plan.
     merchantSettings: incoming.merchantSettings ?? base.merchantSettings,

@@ -42,6 +42,7 @@ import {
 import type { GoogleUserProfile } from '../types';
 import {
   ACCOUNT_SWITCHED_EVENT,
+  GOOGLE_CREDENTIAL_KEY,
   LOCAL_ORDER_REQUESTS_KEY,
   LOCAL_TENANT_STORES_KEY,
   LOGGED_MERCHANT_KEY,
@@ -63,7 +64,10 @@ export const USER_ORDERS_CACHE_KEY = 'sketch_user_orders_cache';
 export const USER_PURCHASED_TEMPLATES_CACHE_KEY =
   'sketch_user_purchased_templates_cache';
 export const USER_STATE_CACHE_KEY = 'sketch_user_state_cache';
-export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
+// Phase 1.5: the constant lives in light userScope.ts (supportChat
+// imports it there without dragging this module); re-exported here
+// so existing importers keep working.
+export { GOOGLE_CREDENTIAL_KEY } from './userScope';
 export const USER_SYNCED_EVENT = 'sketch-user-synced';
 export const STUDIO_DRAFT_HYDRATED_EVENT = 'sketch-studio-draft-hydrated';
 /** MT-1: server refused this tab's draft as a stale-tab conflict. */

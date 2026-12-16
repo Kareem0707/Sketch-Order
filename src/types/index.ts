@@ -668,6 +668,14 @@ export interface CustomStoreConfig {
   // Absent/unknown (pre-module stores) -> legacy flat buttons, unchanged;
   // new stores get DEFAULT_BUTTON_STYLE from buildInitialStoreConfig.
   buttonStyle?: import('../config/button-styles').ButtonStyleId;
+  // Background depth treatment picked in the Studio colours panel
+  // (ids from src/config/store-background.ts). Travels Studio draft ->
+  // order -> approval -> live store inside store_config like
+  // buttonStyle. Absent/unknown (pre-module stores, gallery covers)
+  // -> 'world' recipe at 'soft' intensity, so cover == preview == live
+  // with no migration; 'plain' restores the flat background.
+  backgroundStyle?: import('../config/store-background').BackgroundStyleId;
+  backgroundIntensity?: import('../config/store-background').BackgroundIntensityId;
   /** M5 Merchant OS settings (shipping / payments / promo codes). */
   merchantSettings?: MerchantStoreSettings;
   /** Merchant-owned newsletter promo (default AHLAN10 10% enabled;

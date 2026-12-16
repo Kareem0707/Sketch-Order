@@ -81,6 +81,7 @@ import {
   TEMPLATE_NICHES_MAP,
   TEMPLATE_TAGLINES_MAP,
   buildFallbackProducts,
+  designWorldOf,
   layoutFamilyForPreset,
   layoutPresetById,
   resolveStoreLayout,
@@ -110,6 +111,7 @@ import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow, useVariantSele
 import { isSoldOut } from './storefront/productVariants';
 import { SmartHeroBanner, type SmartHeroAlign, type SmartHeroScrim } from './storefront/SmartHeroBanner';
 import { FEATURE_FLAGS } from '../config/feature-flags';
+import { resolveStoreBackground } from '../config/store-background';
 import { TemplateLikeButton } from './TemplateLikeButton';
 import {
   applyOverrideToMeta,
@@ -977,56 +979,6 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
         </a>
       </div>
     </div>
-  );
-};
-
-/** Newsletter subscribe (Fix 4): real local form — submitting swaps to
- *  the subscribed confirmation state (no discount code is promised —
- *  CODE-18). Rendered in interactive mode for
- *  every footer axis (the 'newsletter' footer axis carries it inside
- *  MiniFooter; the others get this strip above the footer, mirroring
- *  the Studio/live signature footer's in-footer strip). */
-const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> = ({ theme, compact }) => {
-  const { st } = useStoreLanguage();
-  const [subscribed, setSubscribed] = useState(false);
-  if (subscribed) {
-    return (
-      <div
-        className="flex shrink-0 items-center justify-center px-4 py-3 text-center text-[12px] font-black @[64rem]:py-5 @[64rem]:text-sm"
-        style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
-        data-newsletter-confirmation
-        role="status"
-      >
-        {st('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}
-      </div>
-    );
-  }
-  return (
-    <form
-      className={`flex shrink-0 items-center gap-2 ${compact ? 'px-[clamp(10px,4cqw,16px)] py-2' : 'px-4 py-3 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-xl @[64rem]:py-5'}`}
-      style={{ backgroundColor: theme.cardBg }}
-      data-demo-newsletter
-      onSubmit={(e) => {
-        e.preventDefault();
-        setSubscribed(true);
-      }}
-    >
-      <input
-        type="email" dir="ltr"
-        required
-        placeholder={st('البريد الإلكتروني للنشرة — خصم 10%')}
-        aria-label={st('البريد الإلكتروني للنشرة')}
-        className="h-10 min-w-0 flex-1 rounded-full border bg-transparent px-3.5 text-[12px] font-bold outline-none placeholder:opacity-50 @[64rem]:h-12 @[64rem]:text-sm"
-        style={{ borderColor: withAlpha(theme.textColor, 0.25), color: theme.textColor }}
-      />
-      <button
-        type="submit"
-        className="h-10 shrink-0 rounded-full px-4 text-[12px] font-black whitespace-nowrap @[64rem]:h-12 @[64rem]:px-6 @[64rem]:text-sm"
-        style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
-      >
-        {st('اشترك')}
-      </button>
-    </form>
   );
 };
 
@@ -3086,30 +3038,31 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
 };
 
 /** Footer in the preset's own variant. */
-const MiniFooter: React.FC<MiniProps> = ({ theme, interactive }) => {
+const MiniFooter: React.FC<MiniProps> = ({ theme }) => {
   const { axes } = theme;
-  const demo = useDemoStore();
   const pad = 'px-[clamp(10px,4cqw,16px)] py-1.5';
   switch (axes.footer) {
     case 'newsletter':
-      // Interactive: the real subscribe form (Fix 4) replaces the
-      // static fake input; gallery cards keep the mini render below.
-      if (interactive && demo) return <DemoNewsletter theme={theme} compact />;
+      // Legacy footer style: brand + links (subscribe form removed
+      // 2026-12-16, mirroring SketchSignatureFooter's newsletter body).
       return (
         <div
-          className={`flex shrink-0 items-center gap-1.5 ${pad}`}
+          className={`flex shrink-0 items-center justify-center gap-2 ${pad}`}
           style={{ backgroundColor: theme.cardBg }}
         >
           <span
-            className="h-5 flex-1 rounded-full border px-2"
-            style={{ borderColor: withAlpha(theme.textColor, 0.2) }}
-          />
-          <span
-            className="flex h-5 items-center rounded-full px-2.5 text-[7px] font-black whitespace-nowrap"
-            style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
+            className="truncate font-heading text-[10px] font-black tracking-wide"
+            style={{ color: theme.textColor }}
           >
-            {theme.template.tag}
+            {theme.storeName}
           </span>
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="h-1 w-5 shrink-0 rounded-full"
+              style={{ backgroundColor: withAlpha(theme.textColor, 0.3) }}
+            />
+          ))}
         </div>
       );
     case 'trust':
@@ -3277,7 +3230,6 @@ const MiniFooter: React.FC<MiniProps> = ({ theme, interactive }) => {
  *  width). Static gallery/stage renders keep MiniFooter byte-identical. */
 const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   const demo = useDemoStore();
-  const [subscribed, setSubscribed] = useState(false);
   return (
     // studio-no-reveal: the modal/demo has no reveal-on-scroll
     // observer, so the footer's .reveal would stay opacity:0 forever
@@ -3311,9 +3263,6 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         signatureMode="standard"
         hasFloatingBottomDock
         footerStyle={theme.axes.footer}
-        showNewsletter
-        newsletterSubscribed={subscribed}
-        onNewsletterSubscribe={() => setSubscribed(true)}
         onNavigate={(page) => {
           if (page === 'offers') {
             demo?.setOffersOnly(true);
@@ -3328,16 +3277,6 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         }}
         onBackToTop={() => scrollDemoTo('top')}
       />
-      {subscribed && (
-        <p
-          role="status"
-          data-newsletter-confirmation
-          className="px-4 py-3 text-center text-sm font-black"
-          style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
-        >
-          تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓
-        </p>
-      )}
     </div>
   );
 };
@@ -3384,15 +3323,17 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
   // gallery / stage renders keep `flex-1 min-h-0` byte-identical.
   return (
     <div
-      className={`@container relative flex flex-col ${live ? 'grow shrink-0' : 'min-h-0 flex-1'}`}
-      style={{ backgroundColor: theme.bgPage }}
+      // Background depth: covers/demo carry no merchant config, so the
+      // absent-config default (world/soft) paints the same recipe the
+      // Studio preview and bought store start from.
+      className={`@container relative flex flex-col dw-${designWorldOf(theme.template)} ${resolveStoreBackground(null).className} ${live ? 'grow shrink-0' : 'min-h-0 flex-1'}`}
+      style={{ backgroundColor: theme.bgPage, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
       {...(live ? { 'data-demo-storefront': '' } : {})}
     >
       {safeArea && (
         <div
           aria-hidden="true"
           className={`${SAFE_AREA_H} shrink-0`}
-          style={{ backgroundColor: theme.bgPage }}
         />
       )}
       <MiniHeader theme={theme} compact={compact} t={t} interactive={interactive} onStoreLangChange={onStoreLangChange} />
@@ -3403,7 +3344,6 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
         data-mini-products
         {...(live ? { 'data-demo-products': '' } : {})}
         className={`flex flex-col gap-[clamp(6px,3cqw,12px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-[clamp(6px,3cqw,12px)] @[22rem]:gap-3 @[22rem]:px-3.5 @[64rem]:px-8 @[64rem]:py-6 ${DESKTOP_BAND} ${scrollable ? 'shrink-0 grow' : ''}`}
-        style={{ backgroundColor: theme.bgPage }}
       >
         <MiniProducts theme={theme} compact={compact} t={t} stage={stage} fill={fill} interactive={interactive} />
       </div>
@@ -4497,8 +4437,8 @@ const ParadigmCoverFirstFold: React.FC<{
   <div
     dir="rtl"
     data-paradigm-cover={theme.template.id}
-    className="pointer-events-none h-full w-full overflow-hidden select-none"
-    style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily }}
+    className={`pointer-events-none h-full w-full overflow-hidden select-none dw-${designWorldOf(theme.template)} ${resolveStoreBackground(null).className}`}
+    style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
   >
     <Suspense
       fallback={

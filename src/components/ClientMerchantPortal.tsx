@@ -48,7 +48,6 @@ import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } f
 import { SketchSelect } from './ui/SketchSelect';
 import { SketchBadge } from './ui/SketchBadge';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
-import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import {
   getStoredGoogleProfile,
   storeGoogleProfile,
@@ -3867,15 +3866,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
  </div>
 
- {(() => { const np = resolveNewsletterPromo(currentStore.storeConfig); const saveNp = (nextNp: typeof np) => { const nextSettings = { ...settingsDraft, newsletterPromo: nextNp }; setSettingsDraft(nextSettings); saveStoreConfig({ newsletterPromo: nextNp, merchantSettings: nextSettings }); }; return (
- <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-newsletter-promo>
- <div className="flex items-center justify-between gap-3"><h3 className="font-heading font-black text-base">كود خصم النشرة البريدية</h3>
- <button type="button" aria-pressed={np.enabled} onClick={() => saveNp({ ...np, enabled: !np.enabled })} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${np.enabled ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40' : 'opacity-60 border-inherit/30'}`}>{np.enabled ? 'شغال' : 'موقوف'}</button></div>
- <p className="text-xs font-bold opacity-70">بيظهر في فوتر متجرك جنب اشتراك النشرة، والعميل يستخدمه في التشيك أوت. وقّفه لو مش عايز خصم.</p>
- <div className="flex flex-wrap gap-2 text-xs">
- <input dir="ltr" defaultValue={np.code} key={np.code} aria-label="كود خصم النشرة" data-newsletter-promo-code-input onBlur={(e) => { const code = e.target.value.trim().toUpperCase(); if (/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code) && code !== np.code) saveNp({ ...np, code }); }} className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
- <input type="number" min="1" max="50" defaultValue={np.percent} key={np.percent} aria-label="نسبة خصم النشرة %" onBlur={(e) => { const percent = Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 10))); if (percent !== np.percent) saveNp({ ...np, percent }); }} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
- </div></div> ); })()}
+ {/* Newsletter promo card removed 2026-12-16 (Kareem): stored newsletterPromo config/data preserved, UI no longer rendered. */}
 
  {caps.promoCodes ? (
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>

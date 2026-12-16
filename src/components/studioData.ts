@@ -13215,6 +13215,13 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
     // -> approval -> live store in store_config. Existing stores keep
     // legacy flat buttons until the merchant picks a style.
     buttonStyle: DEFAULT_BUTTON_STYLE,
+    // Background depth (Phase 1.5): new stores start on the design-world
+    // recipe at soft intensity — the same absent-config default covers
+    // and pre-module stores resolve to (store-background.ts). The
+    // Studio colours panel rewrites both; they travel draft -> order
+    // -> approval -> live store in store_config.
+    backgroundStyle: 'world',
+    backgroundIntensity: 'soft',
     accentColor: meta.accentColor,
     customDomain: TEMPLATE_DOMAINS_MAP[tmplId] || `https://sketchorder.vercel.app/#/store/${tmplId}`,
     currency: 'ج.م',

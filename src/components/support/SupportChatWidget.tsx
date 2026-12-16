@@ -64,7 +64,7 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   const [src, setSrc] = useState(MASCOT_SRC);
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center rounded-full bg-white border border-[#E6E3DC] dark:border-white/20 overflow-hidden"
+      className="relative flex shrink-0 items-center justify-center rounded-full border border-[#E6E3DC] dark:border-white/20 overflow-hidden"
       style={{ width: size, height: size }}
     >
       <img

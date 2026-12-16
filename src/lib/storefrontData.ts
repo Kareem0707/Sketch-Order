@@ -4,9 +4,13 @@
 //
 //   loadTenantStoreLite   — owner view (REST, session token) ->
 //     sanitized public RPC, bleed-sanitized via storeSanitize;
-//     public shoppers get DB products only (DB-13 topUp:false),
-//     an owner preview tops up and persists via a dynamic import
-//     of storePersistence (rare path, chunk on demand).
+//     public shoppers get DB products only (DB-13, no top-up) and
+//     Phase 1.5 bleed verdicts from POST /api/sanitize-lookup
+//     instead of downloading the hashed index chunk; an owner
+//     preview keeps the full client index, tops up and persists
+//     via a dynamic import of storePersistence (rare path, chunk
+//     on demand). The store row is fetched FIRST — the index is no
+//     longer awaited in front of it (the old serial waterfall).
 //   loadTenantOrdersLite  — recent-orders social proof / counts,
 //     REST paginated like the portal read.
 //   submitTenantOrderLite — offline/localStorage mode only; in
@@ -23,6 +27,7 @@ import { hasRestSession, restSelect } from './restClient';
 import { safeJsonParse } from './safe';
 import {
   ensureSanitizeIndex,
+  hydratePublicStoreCatalog,
   hydrateStore,
   sanitizeStoreCatalog,
 } from './storeSanitize';
@@ -51,19 +56,25 @@ export async function loadTenantStoreLite(
   subdomain: string,
   opts?: { cloudOnly?: boolean },
 ): Promise<TenantStoreAccount | null> {
-  await ensureSanitizeIndex();
   if (!isSupabaseConfigured) {
+    // Local/offline mode keeps the full client index (no server to
+    // ask for verdicts).
+    await ensureSanitizeIndex();
     const local = readLocalStores()[subdomain] ?? null;
     return local ? hydrateStore(local) : null;
   }
   try {
-    // Owner view first: a signed-in owner/admin gets the full row
-    // (pending stores included). Everyone else falls through to the
-    // sanitized public RPC (active stores, DB-01).
+    // Row first (Phase 1.5): the sanitize index is no longer
+    // awaited in front of this fetch. Owner view first: a signed-in
+    // owner/admin gets the full row (pending stores included).
+    // Everyone else falls through to the sanitized public RPC
+    // (active stores, DB-01).
     const owner = await queryOwnerTenantStores((q) =>
       q.eq('subdomain', subdomain).maybeSingle(),
     );
     if (!owner.error && owner.data) {
+      // Owner branch unchanged: full client index, top-up, persist.
+      await ensureSanitizeIndex();
       const before = sanitizeStoreCatalog(
         tenantStoreRowToAccount(owner.data as TenantStoreRow),
       );
@@ -82,15 +93,18 @@ export async function loadTenantStoreLite(
     }
     const { data, error } = await fetchPublicStoreBySlug(subdomain);
     if (error || !data) return null;
-    return hydrateStore(tenantStoreRowToAccount(data as TenantStoreRow), {
-      topUp: false,
-    });
+    // Public branch: server verdicts, no index chunk (falls back
+    // to the full index inside if the lookup fails).
+    return hydratePublicStoreCatalog(
+      tenantStoreRowToAccount(data as TenantStoreRow),
+    );
   } catch (err) {
     if (opts?.cloudOnly) {
       console.error('Supabase store load failed (cloud-only, no local fallback):', err);
       return null;
     }
     console.error('Supabase store load failed, falling back to localStorage:', err);
+    await ensureSanitizeIndex();
     const local = readLocalStores()[subdomain] ?? null;
     return local ? hydrateStore(local) : null;
   }

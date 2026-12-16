@@ -119,8 +119,14 @@ export const USER_SCOPED_LOCAL_PREFIXES = [
   'sketch_support_',
 ] as const;
 
+/** Session-storage key for the Google ID credential (JWT). Lives in
+ *  this light module (Phase 1.5) so supportChat can read it without
+ *  dragging userSync — and its supabase/auth graph — into the
+ *  support chunk. userSync re-exports it for existing importers. */
+export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
+
 /** Session keys owned by the signed-in client. */
-export const USER_SCOPED_SESSION_KEYS = ['sketch_google_credential'] as const;
+export const USER_SCOPED_SESSION_KEYS = [GOOGLE_CREDENTIAL_KEY] as const;
 
 /**
  * Which of `allKeys` a wipe must remove. Pure so fixtures can assert

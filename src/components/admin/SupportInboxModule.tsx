@@ -95,6 +95,7 @@ export const SupportInboxModule: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
+  const [listMismatch, setListMismatch] = useState(false);
   const [profile, setProfile] = useState<SupportCustomerProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
@@ -104,19 +105,43 @@ export const SupportInboxModule: React.FC<{
   const queryRef = useRef(query);
   queryRef.current = query;
 
-  const refreshList = useCallback(async () => {
-    try {
-      const result = await fetchAdminConversations('all', queryRef.current);
-      setConversations(result.conversations);
-      setCounts(result.counts);
-      onUnreadChange?.(result.unreadTotal);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'رسائل الدعم ما اتحملتش — حاول تاني.');
-    } finally {
-      setLoading(false);
-    }
-  }, [onUnreadChange]);
+  // Phase 1.5: sequence guard — a slow earlier response (e.g. a
+  // search fetch) must never overwrite a newer list and make
+  // conversations look vanished. Stale responses are dropped.
+  const listSeqRef = useRef(0);
+  const refreshListRef = useRef<(allowAutoRetry?: boolean) => Promise<void>>(
+    async () => undefined,
+  );
+  const refreshList = useCallback(
+    async (allowAutoRetry = true) => {
+      const seq = ++listSeqRef.current;
+      try {
+        const result = await fetchAdminConversations('all', queryRef.current);
+        if (seq !== listSeqRef.current) return; // stale response
+        setConversations(result.conversations);
+        setCounts(result.counts);
+        onUnreadChange?.(result.unreadTotal);
+        setError(null);
+        // No search active but the page shows fewer conversations
+        // than the total count: warn visibly and refetch ONCE
+        // (allowAutoRetry=false on the retry — never a loop).
+        const mismatch =
+          !queryRef.current.trim() &&
+          result.conversations.length < result.counts.all;
+        setListMismatch(mismatch);
+        if (mismatch && allowAutoRetry) {
+          void refreshListRef.current(false);
+        }
+      } catch (err) {
+        if (seq !== listSeqRef.current) return;
+        setError(err instanceof Error ? err.message : 'رسائل الدعم ما اتحملتش — حاول تاني.');
+      } finally {
+        if (seq === listSeqRef.current) setLoading(false);
+      }
+    },
+    [onUnreadChange],
+  );
+  refreshListRef.current = refreshList;
 
   const refreshThread = useCallback(async (id: string, markRead = false) => {
     if (!id) return;
@@ -310,6 +335,25 @@ export const SupportInboxModule: React.FC<{
                 className={`${inputCls} ps-9`}
               />
             </label>
+            {query.trim() ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#FDBA74] bg-orange-50 px-3 py-2">
+                <span className="text-[11px] font-black text-[#9A3412]">
+                  نتائج بحث — المحادثات المعروضة مفلترة بكلمة البحث
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="shrink-0 rounded-lg border border-[#141517] bg-white px-2.5 py-1 text-[11px] font-black text-[#141517] hover:bg-[#141517] hover:text-white transition-colors"
+                >
+                  عرض الكل
+                </button>
+              </div>
+            ) : null}
+            {listMismatch ? (
+              <p role="alert" className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-[11px] font-black text-rose-800 leading-relaxed">
+                القائمة المعروضة أقل من العدد الكلي للمحادثات — اتعملت إعادة تحميل تلقائية، ولو لسه ناقصة دوس «تحديث».
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="فلترة حسب الحالة">
               {([
                 ['all', `الكل (${fmtNum(counts.all)})`],
@@ -400,7 +444,7 @@ export const SupportInboxModule: React.FC<{
         >
           {!thread ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <img loading="lazy" decoding="async" src={MASCOT_SRC} alt="" className="w-24 h-24 rounded-full border border-[#E6E3DC] object-contain p-2.5 bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
+              <img loading="lazy" decoding="async" src={MASCOT_SRC} alt="" className="w-24 h-24 rounded-full border border-[#E6E3DC] object-contain p-2.5" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
               <p className="font-black text-sm text-[#141517]">اختار محادثة من القائمة</p>
               <p className="text-xs font-bold text-[#5A5E68] leading-relaxed max-w-xs">
                 رسائل العملاء من زر الدعم بتتجمع هنا، والرد بيوصّل للعميل في نفس المحادثة على الموقع.
@@ -481,7 +525,7 @@ export const SupportInboxModule: React.FC<{
                         <img loading="lazy" decoding="async"
                           src={MASCOT_SRC}
                           alt=""
-                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-contain p-[3px] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
+                          className="w-8 h-8 rounded-full border border-[#E6E3DC] object-contain p-[3px] shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}
                         />
                         <div className="max-w-[78%] rounded-2xl rounded-ee-md bg-[#141517] text-white px-3 py-2.5 shadow-sm">
                           {m.body ? (

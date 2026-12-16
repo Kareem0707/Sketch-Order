@@ -251,22 +251,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   // Search runs over the fetched page (name/email/phone/preview) —
   // the inbox is a working queue, not an archive search.
   const q = str(query.q, 120).toLowerCase();
+  const matchesSearch = (row: Row): boolean =>
+    !q ||
+    [row.customer_name, row.customer_email, row.customer_phone, row.last_message_preview]
+      .map((v) => str(v, 200).toLowerCase())
+      .some((v) => v.includes(q));
   if (q) {
-    rows = rows.filter((row) =>
-      [row.customer_name, row.customer_email, row.customer_phone, row.last_message_preview]
-        .map((v) => str(v, 200).toLowerCase())
-        .some((v) => v.includes(q)),
-    );
+    rows = rows.filter(matchesSearch);
   }
 
-  // Unread total + status counts across the whole inbox (not just
-  // the filtered page) for the sidebar badge and filter chips.
+  // Unread total + status counts for the sidebar badge and filter
+  // chips. Phase 1.5: counts respect the SAME search predicate as
+  // the list — a search that hides conversations must not leave
+  // chips claiming the unfiltered totals (that mismatch read as
+  // "conversations disappeared"). No q = whole-inbox counts.
   const countsRead = await supabaseRestAllPages(
     cfg,
-    'support_conversations?select=id,status,unread_for_admin',
+    'support_conversations?select=id,status,unread_for_admin,customer_name,customer_email,customer_phone,last_message_preview',
     { order: 'id.asc' },
   );
-  const countRows = countsRead.complete ? countsRead.rows : rows;
+  const countRows = (countsRead.complete ? countsRead.rows : rows).filter(matchesSearch);
   const counts = { all: countRows.length, open: 0, pending: 0, closed: 0, unread: 0 };
   for (const row of countRows) {
     const s = normalizeStatus(row.status);

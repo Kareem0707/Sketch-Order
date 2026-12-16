@@ -26,6 +26,21 @@
 // (loadTenantStore / loadTenantStores / storefront lite) awaits
 // ensureSanitizeIndex() first, so rendering/saving after a load
 // always sanitizes at full strength.
+//
+// Phase 1.5 (public store bundle): the PUBLIC shopper branch no
+// longer downloads the index chunk at all. hydratePublicStoreCatalog
+// POSTs this store's candidate hashes/categories to
+// /api/sanitize-lookup (same generated index, server-side) and
+// builds the identical TemplateCatalogIndex from the foreign
+// verdicts + own entry returned. Owner/portal/admin/save/merge and
+// local/offline mode keep the full client index exactly as above,
+// and any lookup failure falls back to dynamic-importing it. The
+// lookup-built index is cached per template ONLY for
+// foreignTemplateHeroFallback (the loaded store's tagline was among
+// the checked candidates); sync sanitize/merge never sees the
+// subset index — it keeps using the full index or degrading as
+// before, so a later save can never be weakened by verdicts that
+// only covered one store's candidates.
 
 import type {
   CustomProduct,
@@ -158,6 +173,180 @@ function templateCatalogIndex(templateId: string): TemplateCatalogIndex | null {
   return index;
 }
 
+// ---------------------------------------------------------------------------
+// Phase 1.5 server lookup (public branch only). The response foreign
+// sets are subsets of the candidates sent, per domain, so every
+// verdict the full index would give for this store's config is
+// reproduced exactly; unchecked values are simply absent (merchant
+// content — kept), which is also what the full index decides for
+// anything that is not another template's default.
+// ---------------------------------------------------------------------------
+
+/** Lookup-built indexes, cached per template for the hero fallback.
+ *  Foreign sets only ever grow (union across stores of the same
+ *  template), converging on the full foreign sets; own sets come
+ *  from the returned own entry and are complete. */
+const lookupIndexCache = new Map<string, TemplateCatalogIndex>();
+
+interface SanitizeLookupResponse {
+  ok?: boolean;
+  own?: TemplateSanitizeEntry | null;
+  foreign?: {
+    pi?: string[];
+    pm?: string[];
+    hero?: string[];
+    preview?: string[];
+    name?: string[];
+    categories?: string[];
+  };
+}
+
+const LOOKUP_MAX_HASHES = 400;
+const LOOKUP_MAX_CATEGORIES = 200;
+const LOOKUP_MAX_REQUESTS = 8;
+
+const chunk = <T,>(items: T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out.length > 0 ? out : [[]];
+};
+
+/** Every hash/category sanitizeStoreConfig will test for this
+ *  config — product ids/images, tagline, hero/banner images, store
+ *  name, categories. Nothing else is ever looked up, so nothing
+ *  else needs a verdict. */
+function lookupCandidates(config: CustomStoreConfig): {
+  hashes: string[];
+  categories: string[];
+} {
+  const hashes = new Set<string>();
+  for (const p of config.products ?? []) {
+    if (p?.id) hashes.add(fnvHash(p.id));
+    const img = canonicalImage(p?.imageUrl);
+    if (img) hashes.add(fnvHash(img));
+  }
+  const tagline = (config.tagline ?? '').trim();
+  if (tagline) hashes.add(fnvHash(tagline));
+  for (const slot of ['hero', 'banner'] as const) {
+    const img = canonicalImage(config.images?.[slot]);
+    if (img) hashes.add(fnvHash(img));
+  }
+  const storeName = (config.storeName ?? '').trim();
+  if (storeName) hashes.add(fnvHash(storeName));
+  const categories = new Set<string>();
+  for (const c of config.categories ?? []) {
+    const clean = (c ?? '').trim();
+    if (clean && clean !== ALL_CATEGORY) categories.add(clean);
+  }
+  return { hashes: [...hashes], categories: [...categories] };
+}
+
+async function fetchSanitizeLookup(
+  templateId: string,
+  hashes: string[],
+  categories: string[],
+): Promise<SanitizeLookupResponse> {
+  const res = await fetch('/api/sanitize-lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ templateId, hashes, categories }),
+    signal:
+      typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+        ? AbortSignal.timeout(8000)
+        : undefined,
+  });
+  const data = (await res.json().catch(() => null)) as
+    | SanitizeLookupResponse
+    | null;
+  if (!res.ok || !data || data.ok !== true || !data.foreign) {
+    throw new Error('sanitize lookup failed');
+  }
+  return data;
+}
+
+/** Build (and cache) the lookup TemplateCatalogIndex for one store.
+ *  Throws on any failure — the caller falls back to the full index. */
+async function lookupCatalogIndex(
+  store: TenantStoreAccount,
+): Promise<TemplateCatalogIndex> {
+  const config = store.storeConfig;
+  const { hashes, categories } = lookupCandidates(config);
+  const hashChunks = chunk(hashes, LOOKUP_MAX_HASHES);
+  const categoryChunks = chunk(categories, LOOKUP_MAX_CATEGORIES);
+  const requests = Math.max(hashChunks.length, categoryChunks.length);
+  if (requests > LOOKUP_MAX_REQUESTS) {
+    // Absurd catalog: the full index chunk is cheaper than dozens
+    // of verdict round-trips.
+    throw new Error('sanitize lookup: too many candidates');
+  }
+  const responses = await Promise.all(
+    Array.from({ length: requests }, (_, i) =>
+      fetchSanitizeLookup(
+        store.templateId,
+        hashChunks[i] ?? [],
+        categoryChunks[i] ?? [],
+      ),
+    ),
+  );
+  const own = responses[0]?.own ?? null;
+  if (
+    own !== null &&
+    (typeof own !== 'object' ||
+      !Array.isArray(own.cats) ||
+      typeof own.pi !== 'string' ||
+      typeof own.pm !== 'string' ||
+      typeof own.hero !== 'string' ||
+      typeof own.preview !== 'string' ||
+      typeof own.name !== 'string')
+  ) {
+    throw new Error('sanitize lookup: malformed own entry');
+  }
+  const foreignOf = (key: 'pi' | 'pm' | 'hero' | 'preview' | 'name' | 'categories') =>
+    new Set(
+      responses.flatMap((r) =>
+        Array.isArray(r.foreign?.[key])
+          ? (r.foreign[key] as unknown[]).filter(
+              (v): v is string => typeof v === 'string',
+            )
+          : [],
+      ),
+    );
+  const fresh: TemplateCatalogIndex = {
+    ownCategories: new Set(own?.cats ?? []),
+    foreignCategories: foreignOf('categories'),
+    ownProductIds: new Set(splitHashes(own?.pi)),
+    ownProductImages: new Set(splitHashes(own?.pm)),
+    foreignProductIds: foreignOf('pi'),
+    foreignProductImages: foreignOf('pm'),
+    ownHeroLines: new Set(splitHashes(own?.hero)),
+    foreignHeroLines: foreignOf('hero'),
+    ownPreviewImages: new Set(own?.preview ? [own.preview] : []),
+    foreignPreviewImages: foreignOf('preview'),
+    ownDesignWorld: own?.world || undefined,
+    foreignDefaultNames: foreignOf('name'),
+    ownDisplayName: own?.disp || undefined,
+  };
+  const cached = lookupIndexCache.get(store.templateId);
+  if (cached) {
+    // Union the foreign verdicts so the hero fallback keeps every
+    // verdict this session has earned for the template.
+    for (const h of cached.foreignCategories) fresh.foreignCategories.add(h);
+    for (const h of cached.foreignProductIds) fresh.foreignProductIds.add(h);
+    for (const h of cached.foreignProductImages) {
+      fresh.foreignProductImages.add(h);
+    }
+    for (const h of cached.foreignHeroLines) fresh.foreignHeroLines.add(h);
+    for (const h of cached.foreignPreviewImages) {
+      fresh.foreignPreviewImages.add(h);
+    }
+    for (const h of cached.foreignDefaultNames) {
+      fresh.foreignDefaultNames.add(h);
+    }
+  }
+  lookupIndexCache.set(store.templateId, fresh);
+  return fresh;
+}
+
 const isForeignDefaultProduct = (
   product: CustomProduct,
   templateId: string,
@@ -182,6 +371,18 @@ const isForeignDefaultProduct = (
  *  hero line, else null (merchant copy / own default — keep as-is).
  *  `ownFallback` is the own template's tagline (per-template lite
  *  meta); without it the store name is the fallback. */
+function heroFallbackWithIndex(
+  index: TemplateCatalogIndex | null,
+  tagline: string | null | undefined,
+  storeName: string,
+  ownFallback?: string,
+): string | null {
+  const clean = (tagline ?? '').trim();
+  if (!clean || !index) return null;
+  if (!index.foreignHeroLines.has(fnvHash(clean))) return null;
+  return ownFallback?.trim() || storeName;
+}
+
 export function foreignTemplateHeroFallback(
   tagline: string | null | undefined,
   templateId: string,
@@ -190,10 +391,24 @@ export function foreignTemplateHeroFallback(
 ): string | null {
   const clean = (tagline ?? '').trim();
   if (!clean) return null;
-  const index = templateCatalogIndex(templateId);
-  if (!index) return null;
-  if (!index.foreignHeroLines.has(fnvHash(clean))) return null;
-  return ownFallback?.trim() || storeName;
+  if (sanitizeIndex) {
+    return heroFallbackWithIndex(
+      templateCatalogIndex(templateId),
+      clean,
+      storeName,
+      ownFallback,
+    );
+  }
+  // Public lookup path: the loaded store's tagline was a checked
+  // candidate, so its verdict is in the cached lookup index. Do NOT
+  // kick the full-index download here — that would hand back the
+  // ~36KB gz this path exists to save. An unchecked tagline (never
+  // loaded through the public branch) degrades to keep-as-is, the
+  // same answer the pre-index sync path always gave.
+  const lookup = lookupIndexCache.get(templateId);
+  if (lookup) return heroFallbackWithIndex(lookup, clean, storeName, ownFallback);
+  void ensureSanitizeIndex();
+  return null;
 }
 
 /** Economy category cap for ADD paths only (FLOW-37): «الكل» is
@@ -208,9 +423,13 @@ export function sanitizeStoreConfig(
   templateId: string,
   planTier: string | null | undefined,
   brandName?: string,
+  // Phase 1.5: the public lookup path passes its verdict-built
+  // index explicitly. Every other caller omits it and gets the
+  // full-index behavior exactly as before.
+  indexOverride?: TemplateCatalogIndex,
 ): CustomStoreConfig {
   if (!config) return config;
-  const index = templateCatalogIndex(templateId);
+  const index = indexOverride ?? templateCatalogIndex(templateId);
   // FLOW-37: planTier is accepted for signature compatibility but
   // NEVER truncates stored products/categories. An over-cap catalog
   // stays whole; only ADD actions refuse beyond the economy limits.
@@ -239,11 +458,9 @@ export function sanitizeStoreConfig(
   ) {
     categories = [ALL_CATEGORY, ...index.ownCategories];
   }
-  const heroFallback = foreignTemplateHeroFallback(
-    config.tagline,
-    templateId,
-    config.storeName,
-  );
+  const heroFallback = indexOverride
+    ? heroFallbackWithIndex(index, config.tagline, config.storeName)
+    : foreignTemplateHeroFallback(config.tagline, templateId, config.storeName);
   // FLOW-39: foreign hero image / title / designWorld (see
   // storePersistence history): preview-image hero/banner dropped;
   // designWorld + storeName reset only on foreign provenance.
@@ -295,7 +512,10 @@ export function sanitizeStoreConfig(
   };
 }
 
-export function sanitizeStoreCatalog(store: TenantStoreAccount): TenantStoreAccount {
+export function sanitizeStoreCatalog(
+  store: TenantStoreAccount,
+  indexOverride?: TemplateCatalogIndex,
+): TenantStoreAccount {
   if (!store?.storeConfig) return store;
   return {
     ...store,
@@ -304,8 +524,30 @@ export function sanitizeStoreCatalog(store: TenantStoreAccount): TenantStoreAcco
       store.templateId,
       store.planTier,
       store.brandName,
+      indexOverride,
     ),
   };
+}
+
+/** Public shopper hydration (Phase 1.5): bleed-sanitize via the
+ *  server lookup instead of downloading the index chunk. DB
+ *  products only — no top-up (DB-13, same as hydrateStore
+ *  topUp:false). If the full index is already in memory (owner
+ *  surface visited first) it is used directly; any lookup failure
+ *  falls back to dynamic-importing the full index, so the guard is
+ *  never weaker than before this change. */
+export async function hydratePublicStoreCatalog(
+  store: TenantStoreAccount,
+): Promise<TenantStoreAccount> {
+  if (!store?.storeConfig) return store;
+  if (sanitizeIndex) return sanitizeStoreCatalog(store);
+  try {
+    const index = await lookupCatalogIndex(store);
+    return sanitizeStoreCatalog(store, index);
+  } catch {
+    await ensureSanitizeIndex();
+    return sanitizeStoreCatalog(store);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ import ordersTrack from './_lib/handlers/orders-track.ts';
 import ordersUploadReceipt from './_lib/handlers/orders-upload-receipt.ts';
 import planUpgradeSubmit from './_lib/handlers/plan-upgrade-submit.ts';
 import referral from './_lib/handlers/referral.ts';
+import sanitizeLookup from './_lib/handlers/sanitize-lookup.ts';
 import storeCheckout from './_lib/handlers/store-checkout.ts';
 import supportMessages from './_lib/handlers/support-messages.ts';
 import supportSend from './_lib/handlers/support-send.ts';
@@ -61,6 +62,7 @@ export const ROUTES: Record<string, Handler> = {
   'orders/upload-receipt': ordersUploadReceipt,
   'plan-upgrade/submit': planUpgradeSubmit,
   referral,
+  'sanitize-lookup': sanitizeLookup,
   'store/checkout': storeCheckout,
   'stores/report-abuse': storeReportAbuse,
   'support/messages': supportMessages,

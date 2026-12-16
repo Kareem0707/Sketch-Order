@@ -154,15 +154,6 @@ export interface SignatureFooterProps {
   scrollContainerRef?: RefObject<HTMLElement | null>;
   onNavigate?: (page: StorefrontFooterPage) => void;
   onBackToTop?: () => void;
-  showNewsletter?: boolean;
-  newsletterTitle?: string;
-  newsletterSubtitle?: string;
-  newsletterSubscribed?: boolean;
-  onNewsletterSubscribe?: () => void;
-  /** Real newsletter promo code to display; undefined = default
-   *  AHLAN10 (storefront), null = promo disabled (no % promise). */
-  newsletterPromoCode?: string | null;
-  newsletterPromoPercent?: number;
   className?: string;
   /** One of the 10 footer styles, or a 42-layout footer-axis value.
    *  Undefined = signature layout (platform / legacy callers). */
@@ -322,8 +313,6 @@ footer[data-theme="dark"] .ft-dotgrid {
   footer:not(.ft-force-mobile) .ft-trustlist { gap: 0.625rem; }
   footer:not(.ft-force-mobile) .ft-trustpill { width: auto; border: 0; background: transparent; padding: 0; }
   footer:not(.ft-force-mobile) .ft-paystrip { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  footer:not(.ft-force-mobile) .ft-newscard { padding: 2rem; }
-  footer:not(.ft-force-mobile) .ft-newsform { flex-direction: row; align-items: center; }
   footer:not(.ft-force-mobile) .ft-legal { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
   footer:not(.ft-force-mobile) .ft-legal-a { display: contents; }
   footer:not(.ft-force-mobile) .ft-copy { order: 1; }
@@ -346,8 +335,6 @@ footer.ft-force-desktop .ft-span-full { grid-column: span 1 / span 1; }
 footer.ft-force-desktop .ft-trustlist { gap: 0.625rem; }
 footer.ft-force-desktop .ft-trustpill { width: auto; border: 0; background: transparent; padding: 0; }
 footer.ft-force-desktop .ft-paystrip { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
-footer.ft-force-desktop .ft-newscard { padding: 2rem; }
-footer.ft-force-desktop .ft-newsform { flex-direction: row; align-items: center; }
 footer.ft-force-desktop .ft-legal { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
 footer.ft-force-desktop .ft-legal-a { display: contents; }
 footer.ft-force-desktop .ft-copy { order: 1; }
@@ -391,13 +378,6 @@ export function SketchSignatureFooter({
   scrollContainerRef,
   onNavigate,
   onBackToTop,
-  showNewsletter,
-  newsletterTitle,
-  newsletterSubtitle,
-  newsletterSubscribed,
-  onNewsletterSubscribe,
-  newsletterPromoCode,
-  newsletterPromoPercent = 10,
   className,
   footerStyle,
   isMobileView,
@@ -641,59 +621,6 @@ export function SketchSignatureFooter({
     </nav>
   );
 
-  const newsletterForm = (elevated: boolean): ReactNode => (
-    <div
-      data-footer-newsletter
-      className={
-        elevated
-          ? `ft-newscard rounded-3xl border ${BORDER} ${SURFACE} p-5 text-center shadow-[0_18px_40px_-24px_rgba(15,23,42,0.45)]`
-          : `border-b ${BORDER} pb-6 pt-6 text-center`
-      }
-    >
-      <p className={`${elevated ? 'text-lg' : 'text-base'} font-extrabold`}>
-        {newsletterPromoCode === null
-          ? ft('اشترك في نشرة المتجر')
-          : (newsletterTitle ?? ft('اشترك واحصل على خصم 10%')).replace('10%', `${newsletterPromoPercent}%`)}
-      </p>
-      {newsletterPromoCode !== null && (
-        <p className="mt-2 text-xs font-black" data-newsletter-promo-code>
-          {ft('كود الخصم:')}{' '}
-          <span dir="ltr" className="rounded-md border border-dashed border-current px-2 py-0.5 font-mono tracking-widest">
-            {newsletterPromoCode ?? 'AHLAN10'}
-          </span>
-        </p>
-      )}
-      <p className={`mt-1 text-xs font-bold ${MUTED}`}>
-        {newsletterSubtitle ?? ft('اشترك ليصلك جديد المتجر والخصومات')}
-      </p>
-      {newsletterSubscribed ? (
-        <p className="mt-3 text-sm font-black">{ft('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}</p>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onNewsletterSubscribe?.();
-          }}
-          className="ft-newsform mx-auto mt-4 flex max-w-md flex-col items-stretch gap-2"
-        >
-          <input
-            type="email" dir="ltr"
-            required
-            placeholder={ft('البريد الإلكتروني أو رقم الواتساب')}
-            aria-label={ft('البريد الإلكتروني أو رقم الواتساب للنشرة')}
-            className={`min-w-0 flex-1 rounded-full border ${BORDER} bg-[var(--ft-bg,#FFFFFF)] px-4 py-2.5 text-sm font-bold outline-none focus-visible:outline-2 focus-visible:outline-[var(--ft-accent,#D9722B)]`}
-          />
-          <button
-            type="submit"
-            className={`shrink-0 rounded-full bg-[var(--ft-accent,#D9722B)] px-6 py-2.5 text-xs font-black text-white ${FOCUS}`}
-          >
-            {ft('اشترك الآن')}
-          </button>
-        </form>
-      )}
-    </div>
-  );
-
   // Legal + seal: mobile TWO rows (A: © + للأعلى, B: centered seal),
   // desktop ONE row (© | seal | للأعلى). Never collides.
   const legalSeal: ReactNode = (
@@ -779,10 +706,11 @@ export function SketchSignatureFooter({
       );
       break;
 
+    // Legacy 'newsletter' footer style (stored configs): Kareem removed
+    // the subscribe/discount section 2026-12-16 — brand + links + legal.
     case 'newsletter':
       body = (
         <div data-footer-body="newsletter" className="flex flex-col gap-5 pt-6">
-          {newsletterForm(true)}
           <div className="flex flex-col items-center gap-3">
             <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
             {compactLinks(true)}
@@ -1033,9 +961,6 @@ export function SketchSignatureFooter({
             )}
             <div className="ft-inner relative mx-auto max-w-7xl px-6 pt-10">
               <DraftingSeamDivider />
-              {/* Newsletter strip inside the footer — except the
-                  newsletter style, whose elevated card IS the signup. */}
-              {showNewsletter && style !== 'newsletter' && newsletterForm(false)}
               {body}
             </div>
           </footer>

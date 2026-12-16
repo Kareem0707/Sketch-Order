@@ -1115,3 +1115,119 @@
   }
 }
 
+/* =====================================================================
+   Store background depth (Phase 1.5, 2026-12-16) — config in
+   src/config/store-background.ts, applied as .store-bg + .store-bg-*
+   next to the dw-<world> class on every storefront root (live, Studio
+   preview, gallery cover, paradigm wrappers).
+   Layered STATIC gradients only: no blur/filter/animation, so nothing
+   to gate behind prefers-reduced-motion and no paint cost beyond the
+   root's own background. Tints derive from var(--acc) (accent) and
+   var(--bg-ink, currentColor) (store text colour; covers set --bg-ink
+   explicitly) via color-mix — light/dark stores and any accent work
+   with zero colour tokens. Alpha steps --bg-a1/a2/a3 arrive inline
+   from resolveStoreBackground (soft default). Geometry is percentage
+   positions + fixed tile sizes in background layers only, so it can
+   never push content sideways at 390px. background-color stays owned
+   by the root (bgPage / liveTone); this block paints image layers
+   over it. World recipes set --bg-pattern* only; the three style
+   classes compose glow/pattern subsets from the same vars.
+   ===================================================================== */
+.store-bg {
+  --bg-glow:
+    radial-gradient(90% 420px at 88% -60px, color-mix(in srgb, var(--acc, #D9722B) var(--bg-a3, 11%), transparent), transparent 70%),
+    radial-gradient(70% 380px at 4% 120px, color-mix(in srgb, var(--acc, #D9722B) var(--bg-a2, 7%), transparent), transparent 70%);
+  --bg-pattern: radial-gradient(60% 340px at 50% -80px, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent), transparent 70%);
+  --bg-pattern-size: 100% 460px;
+  --bg-pattern-repeat: no-repeat;
+  --bg-pattern-position: 50% 0;
+}
+/* --bg-glow is two layers; size/repeat/position lists name both
+   before the pattern's own list so layer counts always line up. */
+.store-bg-world {
+  background-image: var(--bg-glow), var(--bg-pattern);
+  background-size: 100% 560px, 100% 560px, var(--bg-pattern-size);
+  background-repeat: no-repeat, no-repeat, var(--bg-pattern-repeat);
+  background-position: 0 0, 0 0, var(--bg-pattern-position);
+}
+.store-bg-glow {
+  background-image: var(--bg-glow);
+  background-size: 100% 560px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+.store-bg-texture {
+  background-image: var(--bg-pattern);
+  background-size: var(--bg-pattern-size);
+  background-repeat: var(--bg-pattern-repeat);
+  background-position: var(--bg-pattern-position);
+}
+.store-bg-plain { background-image: none; }
+
+/* Per-world pattern recipes (ids: src/config/design-worlds.ts). */
+/* Editorial: fine vertical hairline columns. */
+.store-bg.dw-editorial-serif {
+  --bg-pattern: repeating-linear-gradient(90deg, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 88px);
+  --bg-pattern-size: 100% 100%;
+  --bg-pattern-repeat: repeat;
+  --bg-pattern-position: 50% 0;
+}
+/* Swiss: strict square grid. */
+.store-bg.dw-swiss-grid {
+  --bg-pattern:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 44px);
+  --bg-pattern-size: 100% 100%, 100% 100%;
+  --bg-pattern-repeat: repeat, repeat;
+  --bg-pattern-position: 0 0, 0 0;
+}
+/* Artisan: woven crosshatch. */
+.store-bg.dw-artisan-market {
+  --bg-pattern:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--acc, #D9722B) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 12px);
+  --bg-pattern-size: 100% 100%, 100% 100%;
+  --bg-pattern-repeat: repeat, repeat;
+  --bg-pattern-position: 0 0, 0 0;
+}
+/* Soft organic: large soft blobs (accent + ink). */
+.store-bg.dw-soft-organic {
+  --bg-pattern:
+    radial-gradient(46% 300px at 12% 40px, color-mix(in srgb, var(--acc, #D9722B) var(--bg-a2, 7%), transparent), transparent 70%),
+    radial-gradient(40% 260px at 92% 300px, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent), transparent 70%),
+    radial-gradient(52% 320px at 55% 620px, color-mix(in srgb, var(--acc, #D9722B) var(--bg-a1, 4%), transparent), transparent 70%);
+  --bg-pattern-size: 100% 900px, 100% 900px, 100% 900px;
+  --bg-pattern-repeat: no-repeat, no-repeat, no-repeat;
+  --bg-pattern-position: 0 0, 0 0, 0 0;
+}
+/* Spatial glass: diagonal sheen bands (white + ink counter-band so it
+   reads on light and dark stores alike). */
+.store-bg.dw-spatial-glass {
+  --bg-pattern:
+    linear-gradient(115deg, transparent 30%, color-mix(in srgb, #FFFFFF var(--bg-a2, 7%), transparent) 45%, transparent 60%),
+    linear-gradient(115deg, transparent 62%, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 74%, transparent 86%);
+  --bg-pattern-size: 100% 640px, 100% 640px;
+  --bg-pattern-repeat: no-repeat, no-repeat;
+  --bg-pattern-position: 0 0, 0 0;
+}
+/* Dark cinema: top vignette falloff. */
+.store-bg.dw-dark-cinema {
+  --bg-pattern: radial-gradient(130% 520px at 50% -120px, transparent 52%, color-mix(in srgb, #000000 var(--bg-a3, 11%), transparent) 100%);
+  --bg-pattern-size: 100% 640px;
+  --bg-pattern-repeat: no-repeat;
+  --bg-pattern-position: 50% 0;
+}
+/* Neo-brutalist: halftone dot field. */
+.store-bg.dw-neo-brutalist-pop {
+  --bg-pattern: radial-gradient(circle, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a2, 7%), transparent) 1.2px, transparent 1.4px);
+  --bg-pattern-size: 18px 18px;
+  --bg-pattern-repeat: repeat;
+  --bg-pattern-position: 0 0;
+}
+/* Zen: concentric quiet rings from above the fold. */
+.store-bg.dw-zen-minimal {
+  --bg-pattern: repeating-radial-gradient(circle at 50% -160px, color-mix(in srgb, var(--bg-ink, currentColor) var(--bg-a1, 4%), transparent) 0 1px, transparent 1px 72px);
+  --bg-pattern-size: 100% 720px;
+  --bg-pattern-repeat: no-repeat;
+  --bg-pattern-position: 50% 0;
+}

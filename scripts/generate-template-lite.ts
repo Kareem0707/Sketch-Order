@@ -12,6 +12,13 @@
 //     ids/images, hero lines, preview image, display name, design
 //     world and tagline fallback. Hashes keep it ~1/3 the catalog
 //     chunk; it is dynamic-imported on the store load path.
+//   api/_lib/template-sanitize-index.ts — the SAME index for the
+//     server sanitize-lookup handler (Phase 1.5): public store
+//     visits POST their candidate hashes/categories and get foreign
+//     verdicts + the own entry back, instead of downloading the
+//     whole ~36KB-gz client index chunk. Owner/portal/admin/save/
+//     merge keep the client index; both files are generated from
+//     the one `index` object below so they cannot drift.
 //
 // The catalog (studioData.ts) stays the source of truth. Regenerate
 // after adding/renaming a template or changing default products:
@@ -116,16 +123,30 @@ for (const meta of STUDIO_TEMPLATES) {
   };
 }
 
+const indexModule = (comment: string): string =>
+  `${header}${comment}\n` +
+  `export interface TemplateSanitizeEntry {\n` +
+  `  cats: string[];\n  pi: string;\n  pm: string;\n  hero: string;\n` +
+  `  preview: string;\n  name: string;\n  world: string;\n  disp: string;\n}\n` +
+  `export const TEMPLATE_SANITIZE_INDEX: Record<string, TemplateSanitizeEntry> =\n` +
+  `${JSON.stringify(index)};\n`;
+
 writeFileSync(
   join(root, 'src/lib/templateSanitizeIndex.ts'),
-  `${header}// Compact hashed catalog index for storeSanitize.ts (see that file).\n` +
-    `export interface TemplateSanitizeEntry {\n` +
-    `  cats: string[];\n  pi: string;\n  pm: string;\n  hero: string;\n` +
-    `  preview: string;\n  name: string;\n  world: string;\n  disp: string;\n}\n` +
-    `export const TEMPLATE_SANITIZE_INDEX: Record<string, TemplateSanitizeEntry> =\n` +
-    `${JSON.stringify(index)};\n`,
+  indexModule('// Compact hashed catalog index for storeSanitize.ts (see that file).'),
+);
+
+// Server twin for api/_lib/handlers/sanitize-lookup.ts — identical
+// data, generated from the same object in the same run.
+mkdirSync(join(root, 'api/_lib'), { recursive: true });
+writeFileSync(
+  join(root, 'api/_lib/template-sanitize-index.ts'),
+  indexModule(
+    '// Server copy of the hashed catalog index for the sanitize-lookup\n' +
+      '// handler (Phase 1.5). Same data as src/lib/templateSanitizeIndex.ts.',
+  ),
 );
 
 console.log(
-  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index`,
+  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index (client + server)`,
 );

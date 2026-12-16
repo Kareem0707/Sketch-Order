@@ -50,6 +50,7 @@ import {
 } from './storefront/MotionEffectsEngine';
 import { resolveMotionEffects } from '../config/motion-effects';
 import { buttonStyleClass } from '../config/button-styles';
+import { resolveStoreBackground } from '../config/store-background';
 import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 // Pass B bundle (BUN-01): lite data path — no supabase-js, no
@@ -168,7 +169,6 @@ import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
-import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 // Pass B: generic hero system lazy — paradigm stores never load it.
 const StorefrontFirstFold = React.lazy(() =>
@@ -272,11 +272,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  // Easy-orders layout state (only used when the template's layout flag
  // is 'easyOrders'): gallery index, quantity, description toggle,
- // header menu/search toggles, newsletter signup, hero slider index,
+ // header menu/search toggles, hero slider index,
  // real-orders social proof (toast).
  const [eoMenuOpen, setEoMenuOpen] = useState(false);
  const [eoShowSearch, setEoShowSearch] = useState(false);
- const [eoSubscribed, setEoSubscribed] = useState(false);
  const [addedToast, setAddedToast] = useState(false);
  const addedToastTimer = useRef<number | null>(null);
  const [recentOrders, setRecentOrders] = useState<TenantCustomerOrder[] | null>(null);
@@ -1035,7 +1034,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const shippingFee = eoFreeShipReached
    ? 0
    : shippingFeeFor(merchantSettings, customerGov, cartSubtotal, freeShipThreshold);
- const newsletterPromo = resolveNewsletterPromo(storeConfig);
  const promo = promoDiscountFor(merchantSettings, promoCodeInput, cartSubtotal, storeConfig);
  const promoDiscount = promo?.discount ?? 0;
  const discountedSubtotal = Math.max(0, cartSubtotal - promoDiscount);
@@ -1736,7 +1734,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
+ <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
@@ -1831,7 +1829,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {...storeLangAttrs(storeLang)}
  data-design-world={resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)}
  data-store-theme
- className={`tenant-store fx-ambient-bg relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-[var(--on-acc,#FFFFFF)] ${variantCls} ${designWorldClassForLite(storeConfig, templateMeta?.designWorld)} ${paradigmClassFor(storeConfig)} ${buttonStyleClass(storeConfig)} ${
+ className={`tenant-store relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-[var(--on-acc,#FFFFFF)] ${variantCls} ${designWorldClassForLite(storeConfig, templateMeta?.designWorld)} ${paradigmClassFor(storeConfig)} ${buttonStyleClass(storeConfig)} ${resolveStoreBackground(storeConfig).className} ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
  style={{
@@ -1853,6 +1851,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Design DNA World geometry tokens (design-worlds.ts); paradigm
  // tokens in index.css still override these where both apply.
  ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld),
+ // Background depth vars (store-background.ts); the .store-bg layers
+ // paint over the bgPage backgroundColor below.
+ ...resolveStoreBackground(storeConfig).vars,
  ...(liveTone ? { backgroundColor: liveTone.bgPage, color: liveTone.textColor } : {}),
  // Module 4: the font the merchant picked in the Studio
  // (storeConfig.fontFamily) wins over the template's own font, and
@@ -3520,7 +3521,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  />
  </div>
 
- {((merchantSettings?.promoCodes?.some((c) => c.active)) || newsletterPromo.enabled) && (
+ {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
  <div>
  <label className="block font-bold mb-1">{st('كود الخصم (اختياري):')}</label>
  <input type="text" dir="ltr" data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
@@ -3575,9 +3576,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
      (footerStyle={rawAxes.footer}, mirroring the Studio preview) so the
      bought store shows the same one of the 10 footer styles the merchant
      previewed; every preset/override still gets exactly one footer. The
-     newsletter signup form survives as a strip INSIDE the footer
-     (showNewsletter), gated on the newsletter section exactly like
-     before. The seal capsule in Band 4 replaces the old plain-line
+     The seal capsule in Band 4 replaces the old plain-line
      Powered-by (Phase 4, ADAPTATION 4). */}
  {isSectionOn(storeConfig, 'footer') && (
  <div
@@ -3627,13 +3626,6 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  signatureMode="standard"
  enableAbuseReport
  hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
- showNewsletter={isSectionOn(storeConfig, 'newsletter')}
- newsletterTitle={eo.newsletterTitle ?? st('اشترك واحصل على خصم 10%')}
- newsletterSubtitle={eo.newsletterSubtitle ?? st('اشترك ليصلك جديد المتجر والخصومات')}
- newsletterSubscribed={eoSubscribed}
- newsletterPromoCode={newsletterPromo.enabled ? newsletterPromo.code : null}
- newsletterPromoPercent={newsletterPromo.percent}
- onNewsletterSubscribe={() => setEoSubscribed(true)}
  onNavigate={(page) => {
  playClick();
  // 'bestSellers' has no dedicated page: the products page is where
@@ -3643,11 +3635,6 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  }}
  onBackToTop={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
  /></Suspense>
- {eoSubscribed && (
- <p data-newsletter-confirmation className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-center text-sm font-black text-emerald-600 dark:text-emerald-400">
- {st('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}
- </p>
- )}
  </div>
  )}
 

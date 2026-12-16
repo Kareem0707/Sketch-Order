@@ -121,8 +121,12 @@ import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts'
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import { ButtonStylePicker } from './ButtonStylePicker';
-import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import { buttonStyleClass, resolveButtonStyle } from '../config/button-styles';
+import {
+  BACKGROUND_INTENSITIES,
+  BACKGROUND_STYLES,
+  resolveStoreBackground,
+} from '../config/store-background';
 import './storefront/buttonStyles.css';
 import {
   bottomBarLabelKey,
@@ -503,7 +507,6 @@ const getSectionDefs = (t: TFunction): SectionDef[] => [
   { key: 'benefits', label: t('studio.217'), hint: t('studio.218'), group: 'flow', orderable: true },
   // Header & footer chrome — toggles only (fixed positions).
   { key: 'announcementBar', label: t('studio.213'), hint: t('studio.214'), group: 'chrome', orderable: false },
-  { key: 'newsletter', label: t('studio.219'), hint: t('studio.220'), group: 'chrome', orderable: false },
   { key: 'footer', label: t('studio.221'), hint: t('studio.222'), group: 'chrome', orderable: false },
   // Cart & contact — toggles only.
   { key: 'floatingCart', label: t('studio.223'), hint: t('studio.224'), group: 'cart', orderable: false },
@@ -541,7 +544,7 @@ const LAYOUT_AXIS_OPTIONS: { key: keyof LayoutAxes; labelKey: string; values: st
   { key: 'categories', labelKey: 'layoutAxis.categories', values: ['pills', 'text-links', 'tiles', 'tabs', 'select', 'list', 'circles', 'chips-outline', 'scroll-cards', 'vertical'] },
   { key: 'products', labelKey: 'layoutAxis.products', values: ['grid-2', 'grid-3', 'large-cards', 'rows', 'menu-list', 'gallery', 'grid-4', 'carousel', 'compact-rows', 'masonry'] },
   { key: 'cart', labelKey: 'layoutAxis.cart', values: ['sticky-bar', 'floating', 'bottom-nav', 'header-only', 'floating-pill', 'mini-bar', 'checkout-bar', 'top-bar', 'drawer', 'center-fab'] },
-  { key: 'footer', labelKey: 'layoutAxis.footer', values: ['newsletter', 'trust', 'minimal', 'wordmark', 'links-columns', 'social', 'payment', 'big-cta', 'contact', 'dark'] },
+  { key: 'footer', labelKey: 'layoutAxis.footer', values: ['trust', 'minimal', 'wordmark', 'links-columns', 'social', 'payment', 'big-cta', 'contact', 'dark'] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -930,11 +933,6 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     suppressMarqueeStrip: showMarquee,
     mountKey: `${idPrefix}:${meta.id}`,
   });
-  // Newsletter signup state for the signature footer's in-footer strip
-  // (preview-local: the old Studio newsletter forms were inert inputs
-  // with no submit handler; the footer owns the subscribed state per
-  // preview instance, like TenantLiveStore's eoSubscribed).
-  const [studioNewsletterSubscribed, setStudioNewsletterSubscribed] = useState(false);
   // Fix 4 add-to-cart feedback + demo-checkout confirmation: one
   // preview-local toast for every add path (cards, rows, product page,
   // paradigm storefronts all funnel through onAddToCart below).
@@ -1434,11 +1432,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         effects={previewMotionEffects}
         accent={previewAccent}
         opts={{ paradigm: true }}
-        className={`relative h-full w-full ${buttonStyleClass(config)}`}
+        className={`relative h-full w-full ${buttonStyleClass(config)} dw-${resolveDesignWorld(config, meta.id)} ${resolveStoreBackground(config).className}`}
         // Module 4: paradigm templates (Inferno incl.) read the Studio
         // font/accent from these root tokens — changing font or accent
         // in the panel re-renders them with the new values.
-        style={{ '--acc': previewAccent, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, '--fx-accent': previewAccent, ...designWorldVarsFor(config, meta.id), ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
+        style={{ '--acc': previewAccent, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, '--fx-accent': previewAccent, ...designWorldVarsFor(config, meta.id), ...resolveStoreBackground(config).vars, ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
       >
         <ShippingSettingsProvider settings={config.merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(resolvePaymentSettings(config).cod.extraFeeEgp)}>
           {paradigmEl}
@@ -1459,8 +1457,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       {...previewFxAttrs}
       data-design-world={resolveDesignWorld(config, meta.id)}
       data-store-theme
-      style={{ ...storeThemeVars({ fontFamily, accentColor: previewAccent }), '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), '--fx-accent': previewAccent, color: meta.textColor } as unknown as React.CSSProperties}
- className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
+      style={{ ...storeThemeVars({ fontFamily, accentColor: previewAccent }), '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), ...resolveStoreBackground(config).vars, '--fx-accent': previewAccent, backgroundColor: meta.bgPage, color: meta.textColor } as unknown as React.CSSProperties}
+ className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${resolveStoreBackground(config).className} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
  <MotionEffectsOverlays effects={previewMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
@@ -1997,7 +1995,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
            above the chrome instead of under it (the old pb-14 covered
            bottom-nav only; floating axes got 16px and the pill covered
            titles, audit §7). */
-        <div style={{ backgroundColor: meta.bgPage, display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
+        <div style={{ display: 'flex', flexDirection: 'column' }} className="pb-[120px]">
+          {/* Transparent band: the preview root paints bgPage +
+              .store-bg depth layers; an opaque bg here would hide them. */}
           {/* Generic hero = StorefrontFirstFold hero (12 industry architectures),
               same component + variant resolution as TenantLiveStore and
               the covers, so preview == bought store == card. The real
@@ -2116,7 +2116,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             ) : axes.categories === 'select' ? (
               <div
                 className={`store-categories no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 py-2.5 ${widePreview ? 'gap-2 px-8 py-3' : ''}`}
-                style={{ order: previewOrderOf('categoriesBar'), backgroundColor: meta.bgPage }}
+                style={{ order: previewOrderOf('categoriesBar') }}
                 role="group"
                 aria-label={t('studio.048')}
                 data-studio-categories
@@ -2894,9 +2894,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               rawAxes.footer passes as footerStyle, so الهيكل -> الفوتر
               switches among the 10 footer styles live in this preview
               (isMobileView keys the mobile layout off device mode, not
-              the host viewport). The newsletter signup form survives as a
-              strip INSIDE the footer (showNewsletter), gated on the
-              newsletter section exactly like before. The seal capsule in
+              the host viewport). The seal capsule in
               Band 4 replaces the old plain-line Powered-by (Phase 4,
               ADAPTATION 4). */}
           {isSectionOn(config, 'footer') && (
@@ -2941,13 +2939,6 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               isMobileView={!widePreview}
               hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(config, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(config, 'floatingCart')) || !!features?.stickyBuyBar}
               scrollContainerRef={previewScrollRef}
-              showNewsletter={isSectionOn(config, 'newsletter')}
-              newsletterTitle={eo.newsletterTitle ?? t('studio.075')}
-              newsletterSubtitle={eo.newsletterSubtitle ?? t('studio.076')}
-              newsletterPromoCode={resolveNewsletterPromo(config).enabled ? resolveNewsletterPromo(config).code : null}
-              newsletterPromoPercent={resolveNewsletterPromo(config).percent}
-              newsletterSubscribed={studioNewsletterSubscribed}
-              onNewsletterSubscribe={() => setStudioNewsletterSubscribed(true)}
               onNavigate={(page) => {
                 playClick();
                 // 'bestSellers' has no dedicated page: the products page
@@ -2957,16 +2948,6 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 previewScrollRef.current?.scrollTo({ top: 0 });
               }}
             />
-            {studioNewsletterSubscribed && (
-              <p
-                role="status"
-                data-newsletter-confirmation
-                className="px-4 py-3 text-center text-sm font-black"
-                style={{ backgroundColor: meta.cardBg, color: meta.textColor }}
-              >
-                تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓
-              </p>
-            )}
           </div>
           )}
         </div>
@@ -4160,7 +4141,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         setStoreConfig((p) => ({ ...p, storeLanguage: next }));
       },
       widePreview: viewportMode === 'desktop',
-      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage, storeConfig.heroArchetype]),
+      variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage, storeConfig.heroArchetype, storeConfig.backgroundStyle, storeConfig.backgroundIntensity]),
     }),
     [storeConfig, previewMeta, fontTouched, selectedFont, meta.fontFamily, cart, addToCart, updateQty, removeFromCart, screen, selectedCategory, expandedId, previewSearchOpen, previewSearchQuery, clearCart, viewportMode],
   );
@@ -5052,6 +5033,76 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               </div>
               <p className="text-[11px] font-bold opacity-60 mt-1.5 leading-relaxed">
                 بيقلب خلفية المتجر فاتح/داكن بنفس لون الهوية، وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.
+              </p>
+            </div>
+            {/* Background depth (Phase 1.5): style + intensity write
+                config.backgroundStyle/backgroundIntensity and travel to
+                the bought store like colorMode. Swatches render the
+                real .store-bg recipe for this template's design world
+                at the picked intensity, over the preview bgPage. */}
+            <div>
+              <span className="block text-xs font-black mb-1">عمق الخلفية</span>
+              <div className="grid grid-cols-4 gap-2" role="group" aria-label="عمق الخلفية">
+                {BACKGROUND_STYLES.map((s) => {
+                  const active = resolveStoreBackground(storeConfig).style === s.id;
+                  const swatch = resolveStoreBackground({ ...storeConfig, backgroundStyle: s.id });
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={active}
+                      title={s.descAr}
+                      onClick={() => {
+                        playClick();
+                        setStoreConfig((p) => ({ ...p, backgroundStyle: s.id }));
+                      }}
+                      className={`overflow-hidden rounded-xl border-2 text-[11px] font-black transition-all ${
+                        active
+                          ? 'border-[#D9722B] text-[#D9722B]'
+                          : 'border-black/40 hover:border-black'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`block h-9 w-full dw-${resolveDesignWorld(storeConfig, meta.id)} ${swatch.className}`}
+                        style={{ ...swatch.vars, '--acc': storeConfig.accentColor ?? meta.accentColor, backgroundColor: previewMeta.bgPage, color: previewMeta.textColor } as React.CSSProperties}
+                      />
+                      <span className="flex items-center justify-center gap-1 px-1 py-1.5">
+                        {s.labelAr}
+                        {active && <Check className="w-3 h-3 shrink-0" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="قوة عمق الخلفية">
+                {BACKGROUND_INTENSITIES.map((i) => {
+                  const active = resolveStoreBackground(storeConfig).intensity === i.id;
+                  const disabled = resolveStoreBackground(storeConfig).style === 'plain';
+                  return (
+                    <button
+                      key={i.id}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={disabled}
+                      onClick={() => {
+                        playClick();
+                        setStoreConfig((p) => ({ ...p, backgroundIntensity: i.id }));
+                      }}
+                      className={`px-2 py-1.5 rounded-xl border-2 text-[11px] font-black transition-all disabled:opacity-40 ${
+                        active
+                          ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                          : 'border-black/40 hover:border-black'
+                      }`}
+                    >
+                      {i.labelAr}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] font-bold opacity-60 mt-1.5 leading-relaxed">
+                {BACKGROUND_STYLES.find((s) => s.id === resolveStoreBackground(storeConfig).style)?.descAr}
+                {' — وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.'}
               </p>
             </div>
             <div>

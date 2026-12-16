@@ -111,6 +111,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
   const [notesOpenCode, setNotesOpenCode] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
@@ -180,8 +181,17 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
 
   const runBusy = async (code: string, fn: () => Promise<void> | void) => {
     setBusyCode(code);
+    setActionError('');
     try {
       await fn();
+    } catch (err) {
+      // Phase 1.5: never swallow — a thrown approve/reject used to
+      // vanish silently and read as "the button does nothing".
+      setActionError(
+        err instanceof Error && err.message
+          ? `إجراء الطلب ${code} فشل: ${err.message}`
+          : `إجراء الطلب ${code} فشل — حاول تاني.`,
+      );
     } finally {
       setBusyCode(null);
     }
@@ -203,6 +213,11 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
       {receiptError && (
         <p role="alert" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-black text-rose-800">
           {receiptError}
+        </p>
+      )}
+      {actionError && (
+        <p role="alert" className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-black text-rose-800">
+          {actionError}
         </p>
       )}
       {/* M4 sub-tabs */}

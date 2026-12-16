@@ -22,7 +22,8 @@
 //
 // Run: node scripts/verify-restore-dryrun.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'vite';
 
 const memory = new Map();
@@ -94,8 +95,101 @@ try {
         owner_canonical_email: 'owner@example.test',
       }],
       template_like_events: [{ id: 42, slug: 'kicks', visitor_id: 'dryrun' }],
-      support_conversations: [{ id: 'dryrun-conv-1' }],
-      support_messages: [{ id: 'dryrun-msg-1', conversation_id: 'dryrun-conv-1' }],
+      support_conversations: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          visitor_id: 'dryrun-visitor-1',
+          customer_name: 'Synthetic Support Customer',
+          customer_email: 'support1@example.test',
+          customer_phone: '+201000000001',
+          customer_avatar_url: 'https://example.test/avatar1.png',
+          google_sub: 'dryrun-google-sub-1',
+          identity_source: 'google',
+          status: 'open',
+          unread_for_admin: 2,
+          unread_for_customer: 0,
+          last_message_at: '2026-12-16T10:00:00.000Z',
+          last_message_preview: 'synthetic preview one',
+          last_sender_type: 'customer',
+          page_url: 'https://sketchorder.vercel.app/',
+          created_at: '2026-12-16T09:00:00.000Z',
+          updated_at: '2026-12-16T10:00:00.000Z',
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          visitor_id: 'dryrun-visitor-2',
+          customer_name: null,
+          customer_email: null,
+          customer_phone: '+201000000002',
+          customer_avatar_url: null,
+          google_sub: null,
+          identity_source: 'guest',
+          status: 'closed',
+          unread_for_admin: 0,
+          unread_for_customer: 1,
+          last_message_at: '2026-12-16T11:00:00.000Z',
+          last_message_preview: 'synthetic preview two',
+          last_sender_type: 'admin',
+          page_url: null,
+          created_at: '2026-12-16T09:30:00.000Z',
+          updated_at: '2026-12-16T11:00:00.000Z',
+        },
+      ],
+      support_messages: [
+        {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          conversation_id: '11111111-1111-4111-8111-111111111111',
+          sender_type: 'customer',
+          sender_email: 'support1@example.test',
+          body: 'synthetic support body one',
+          attachments: [
+            {
+              path: '11111111-1111-4111-8111-111111111111/dryrun-receipt.webp',
+              name: 'dryrun-receipt.webp',
+              mime: 'image/webp',
+              size: 4321,
+            },
+          ],
+          is_read_by_admin: false,
+          is_read_by_customer: true,
+          created_at: '2026-12-16T09:05:00.000Z',
+        },
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          conversation_id: '11111111-1111-4111-8111-111111111111',
+          sender_type: 'admin',
+          sender_email: 'admin@example.test',
+          body: 'synthetic support reply',
+          attachments: [],
+          is_read_by_admin: true,
+          is_read_by_customer: false,
+          created_at: '2026-12-16T09:10:00.000Z',
+        },
+        {
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          conversation_id: '22222222-2222-4222-8222-222222222222',
+          sender_type: 'customer',
+          sender_email: null,
+          body: 'synthetic support body two',
+          attachments: [
+            {
+              path: '22222222-2222-4222-8222-222222222222/dryrun-doc.pdf',
+              name: 'dryrun-doc.pdf',
+              mime: 'application/pdf',
+              size: 9876,
+            },
+            {
+              path: '22222222-2222-4222-8222-222222222222/dryrun-photo.png',
+              name: 'dryrun-photo.png',
+              mime: 'image/png',
+              size: 1234,
+            },
+          ],
+          is_read_by_admin: true,
+          is_read_by_customer: true,
+          created_at: '2026-12-16T09:35:00.000Z',
+        },
+      ],
     },
     storageManifest: [{
       bucket: 'receipts', path: 'dryrun/receipt.webp',
@@ -197,6 +291,75 @@ try {
     assert.ok(at('tenant_stores') < at('store_products'));
     assert.ok(at('tenant_orders') < at('store_orders'));
     assert.ok(at('support_conversations') < at('support_messages'));
+  });
+
+  // Phase 1.5: support chats must survive backup/restore intact —
+  // counts, ids, bodies and attachments identical after the JSON
+  // round-trip + validateBackupSnapshot, and both tables wired
+  // into every backup/restore registry + the server RPC allowlist.
+  check('support rows round-trip identical (counts/ids/body/attachments)', () => {
+    assert.equal(validated.ok, true);
+    const convs = validated.snapshot.rawTables.support_conversations;
+    const msgs = validated.snapshot.rawTables.support_messages;
+    assert.equal(convs.length, 2);
+    assert.equal(msgs.length, 3);
+    assert.equal(validated.snapshot.counts.supportConversations, 2);
+    assert.equal(validated.snapshot.counts.supportMessages, 3);
+    assert.deepEqual(convs, synthetic.rawTables.support_conversations);
+    assert.deepEqual(msgs, synthetic.rawTables.support_messages);
+    assert.deepEqual(
+      msgs.map((m) => [m.id, m.conversation_id, m.body]),
+      synthetic.rawTables.support_messages.map(
+        (m) => [m.id, m.conversation_id, m.body],
+      ),
+    );
+    assert.deepEqual(
+      msgs.map((m) => m.attachments),
+      synthetic.rawTables.support_messages.map((m) => m.attachments),
+    );
+  });
+  check('support tables in BACKUP_RAW_TABLES/RESTORE_TABLE_ORDER/RAW_CONFLICT_KEYS', () => {
+    for (const table of ['support_conversations', 'support_messages']) {
+      assert.ok(BACKUP_RAW_TABLES.includes(table), `${table} not backed up`);
+      assert.ok(RESTORE_TABLE_ORDER.includes(table), `${table} not restored`);
+      assert.equal(RAW_CONFLICT_KEYS[table], 'id');
+    }
+    assert.ok(
+      RESTORE_TABLE_ORDER.indexOf('support_conversations')
+        < RESTORE_TABLE_ORDER.indexOf('support_messages'),
+    );
+  });
+  check('restore RPC SQL allowlist contains both support tables', () => {
+    const rpcSql = readFileSync(
+      new URL('../supabase/final-closure-pass-a.sql', import.meta.url), 'utf8',
+    );
+    const fnAt = rpcSql.indexOf('restore_backup_snapshot');
+    assert.ok(fnAt !== -1, 'restore_backup_snapshot not in pass-a SQL');
+    const fn = rpcSql.slice(fnAt);
+    assert.ok(fn.includes("'support_conversations'"), 'conversations not allowlisted');
+    assert.ok(fn.includes("'support_messages'"), 'messages not allowlisted');
+    assert.ok(fn.includes('"support_conversations": "id"'), 'conv conflict key missing');
+    assert.ok(fn.includes('"support_messages": "id"'), 'msg conflict key missing');
+  });
+  check('static: no delete against support tables in src/ + api/', () => {
+    const root = new URL('..', import.meta.url).pathname;
+    const offenders = [];
+    const walk = (dir) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) { walk(path); continue; }
+        if (!/\.(ts|tsx|js|mjs)$/.test(name)) continue;
+        const text = readFileSync(path, 'utf8');
+        if (
+          /delete\s+from\s+(public\.)?support_(conversations|messages)/i.test(text)
+          || /\.from\(\s*['"]support_(conversations|messages)['"]\s*\)[^;]{0,400}?\.delete\s*\(/s.test(text)
+          || /support_(conversations|messages)[^\n]{0,200}method:\s*['"]DELETE['"]/s.test(text)
+        ) offenders.push(path.slice(root.length));
+      }
+    };
+    walk(join(root, 'src'));
+    walk(join(root, 'api'));
+    assert.deepEqual(offenders, []);
   });
 
   // Static invariants of the real restore path (not executed here:

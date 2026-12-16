@@ -313,8 +313,10 @@ const FooterDiagram: React.FC<{ value: LayoutAxes['footer']; s: Scale; accent: s
     case 'dark':
       return <div className="w-full flex items-center justify-center gap-2 rounded-[3px] bg-slate-800" style={h}><span className="w-6 h-[3px] rounded-full bg-white/70" /><span className="w-6 h-[3px] rounded-full bg-white/40" /></div>;
     case 'newsletter':
+      // Legacy footer style: brand + links (subscribe form removed).
+      return <div className="w-full flex flex-col items-center justify-center gap-[3px] rounded-[3px] bg-slate-200/80" style={h}><span className="w-10 h-[4px] rounded-full bg-slate-500" /><span className="flex gap-1"><span className="w-4 h-[2px] rounded-full bg-slate-400/80" /><span className="w-4 h-[2px] rounded-full bg-slate-400/80" /><span className="w-4 h-[2px] rounded-full bg-slate-400/80" /></span></div>;
     default:
-      return <div className="w-full flex items-center gap-1 rounded-[3px] bg-slate-200/80 px-1" style={h}><span className="flex-1 h-[6px] rounded-full bg-white border border-slate-300" /><span className="w-5 h-[6px] rounded-full" style={{ backgroundColor: accent }} /></div>;
+      return <div className="w-full flex items-center justify-center rounded-[3px] bg-slate-200/80" style={h}><span className="w-8 h-[3px] rounded-full bg-slate-400/80" /></div>;
   }
 };
 

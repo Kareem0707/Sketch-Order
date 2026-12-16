@@ -21,7 +21,8 @@
 // filter, the dock badge, and the counter never disagree.
 
 import { useEffect, useState } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+import { isSupabaseConfigured } from './supabaseConfig';
+import { restSelect } from './restClient';
 import { safeLocalSet, safeJsonParse } from './safe';
 import { fetchAllPaginated } from './paginated';
 
@@ -105,24 +106,31 @@ function emit(): void {
 async function fetchRemoteStats(): Promise<void> {
   if (fetchStarted) return;
   fetchStarted = true;
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured) {
     remoteFailed = true;
     emit();
     return;
   }
   try {
-    const client = supabase;
+    // Phase 1.5: PostgREST directly (restClient) instead of
+    // supabase-js — same table/columns/order/range/pagination, so
+    // seeds and counts are identical; the toggle already went
+    // through /api/template-like.
     const read = await fetchAllPaginated<{
       slug: string;
       base_likes: number;
       real_likes: number;
     }>((from, to, signal) =>
-      client
-        .from('template_likes_stats')
-        .select('slug, base_likes, real_likes')
+      restSelect('template_likes_stats', 'slug, base_likes, real_likes')
         .order('slug', { ascending: true })
         .range(from, to)
-        .abortSignal(signal),
+        .abortSignal(signal)
+        .then((r) => ({
+          data: (r.data ?? null) as
+            | { slug: string; base_likes: number; real_likes: number }[]
+            | null,
+          error: r.error,
+        })),
     );
     if (!read.complete) throw new Error(read.error?.message ?? 'no data');
     const map: StatsMap = {};

@@ -30,7 +30,11 @@ import {
   setDeviceAdminAuthenticated,
   storeAdminSession,
 } from './SecretAdminGateModal';
-import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth';
+import {
+  ADMIN_SESSION_STORAGE_KEY,
+  PLATFORM_ADMIN_EMAIL,
+  isPlatformAdminEmail,
+} from '../../config/admin-auth';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
@@ -1166,14 +1170,24 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  ).length;
 
  // M5 server actions: POST /api/admin/orders (atomic RPCs when the
- // migration has run). Returns null when the endpoint is unusable
- // (no session / 503 env / network) so callers fall back to the
- // existing client flows instead of faking a server result.
+ // migration has run). Returns null ONLY when there are no
+ // credentials to send at all. Phase 1.5: a 503 / network failure
+ // surfaces its real messageAr with unavailable:true instead of a
+ // generic null (callers that have a legacy fallback — delete —
+ // key off unavailable; reject/archive show the message). A 403
+ // admin_required clears the stored admin-session token so a stale
+ // token cannot keep poisoning later requests.
  const callAdminOrdersApi = async (
    action: 'approve' | 'reject' | 'archive' | 'delete',
    orderCode: string,
    extra: Record<string, unknown> = {},
- ): Promise<{ ok: boolean; atomic?: boolean; messageAr?: string; warnings?: string[] } | null> => {
+ ): Promise<{
+   ok: boolean;
+   atomic?: boolean;
+   messageAr?: string;
+   warnings?: string[];
+   unavailable?: boolean;
+ } | null> => {
    const adminToken = getAdminSessionToken();
    if (!sbSession?.access_token && !adminToken) return null;
    try {
@@ -1194,8 +1208,25 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        atomic?: boolean;
        messageAr?: string;
        warnings?: string[];
+       errorCode?: string;
      } | null;
-     if (!data || res.status === 503) return null;
+     if (res.status === 403 && data?.errorCode === 'admin_required') {
+       try {
+         localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+         sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+       } catch {
+         // Storage blocked: server-side fallthrough still applies.
+       }
+     }
+     if (!data || res.status === 503) {
+       return {
+         ok: false,
+         unavailable: true,
+         messageAr:
+           data?.messageAr ||
+           'خدمة إجراءات الطلبات مش متاحة دلوقتي (إعدادات السيرفر) — الإجراء ما اتنفذش، حاول تاني بعد شوية.',
+       };
+     }
      return {
        ok: data.ok === true,
        atomic: data.atomic,
@@ -1203,7 +1234,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        warnings: data.warnings,
      };
    } catch {
-     return null;
+     return {
+       ok: false,
+       unavailable: true,
+       messageAr:
+         'الاتصال بالسيرفر فشل — الإجراء ما اتنفذش والطلب زي ما هو، اتأكد من النت وحاول تاني.',
+     };
    }
  };
 
@@ -1253,18 +1289,48 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // mode a failed status write keeps the order pending (retryable)
  // instead of faking a rejection locally.
  const handleRejectAdminOrder = async (adminOrder: AdminOrder, reason: string) => {
+   // Phase 1.5: NO rawOrderFor gate for reject (approve keeps it —
+   // it needs the raw order to stamp the store). A mirror-only
+   // order (admin_orders row, no website_orders/raw copy) is
+   // rejectable server-side; gating on the raw copy made those
+   // orders un-rejectable from the panel.
    const raw = rawOrderFor(adminOrder);
-   if (!raw) {
-     showError(`الطلب ${adminOrder.orderCode} مش موجود في بيانات الطلبات الحالية — حدّث الصفحة وحاول تاني.`);
-     return;
-   }
    playClick();
-   const apiResult = await callAdminOrdersApi('reject', adminOrder.orderCode, { reason });
-   if (apiResult?.ok) {
-     setOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
+   // Keep this device's localStorage copy in sync so a localOnly
+   // re-merge can never resurrect the order as pending.
+   const syncLocalRejected = () => {
+     try {
+       const localOrders = safeJsonParse(
+         localStorage.getItem('sketch_order_client_requests') || '[]',
+       ) as { id?: string; status?: string }[];
+       if (Array.isArray(localOrders)) {
+         safeLocalSet(
+           'sketch_order_client_requests',
+           JSON.stringify(
+             localOrders.map((o) =>
+               o.id &&
+               (o.id === adminOrder.orderCode ||
+                 o.id.toUpperCase() === adminOrder.orderCode.toUpperCase() ||
+                 (raw && o.id === raw.id))
+                 ? { ...o, status: 'cancelled' }
+                 : o,
+             ),
+           ),
+         );
+       }
+     } catch {
+       // Storage unavailable: the server state is authoritative.
+     }
+     if (raw) {
+       setOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
+     }
      setAdminOrders((prev) =>
        prev.map((o) => (o.orderCode === adminOrder.orderCode ? { ...o, status: 'rejected' as const } : o)),
      );
+   };
+   const apiResult = await callAdminOrdersApi('reject', adminOrder.orderCode, { reason });
+   if (apiResult?.ok) {
+     syncLocalRejected();
      void logAdminAction(
        'ORDER_REJECTED',
        'order',
@@ -1273,6 +1339,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        adminOrder.orderCode,
      );
      showSuccess(apiResult.messageAr || `تم رفض طلب ${adminOrder.orderCode}.`);
+     if (apiResult.warnings?.length) {
+       showError(apiResult.warnings.join(' — '));
+     }
      void refreshAllRef.current();
      return;
    }
@@ -1289,9 +1358,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      );
      void refreshAllRef.current();
      return;
-   } else {
+   }
+   // Local-only mode: mark every local copy cancelled/rejected.
+   if (raw) {
      saveOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
    }
+   syncLocalRejected();
    const note = reason ? `سبب الرفض: ${reason}` : 'تم رفض الطلب بدون سبب مكتوب';
    await handleSaveOrderNotes(adminOrder, note, { silent: true });
    void logAdminAction(
@@ -1496,7 +1568,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        void refreshAllRef.current();
        return;
      }
-     if (apiResult && !apiResult.ok) {
+     if (apiResult && !apiResult.ok && !apiResult.unavailable) {
        showError(apiResult.messageAr || `حذف طلب ${adminOrder.orderCode} فشل على السيرفر.`);
        return;
      }

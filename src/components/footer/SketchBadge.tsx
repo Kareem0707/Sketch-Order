@@ -66,7 +66,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="pointer-events-none absolute -top-[9px] start-0.5 h-[25px] w-[24px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+          className="so-seal-mascot pointer-events-none absolute -top-[9px] start-0.5 h-[25px] w-[24px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
         />
         <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">مبني بـ</span>
         <span dir="ltr" className="shrink-0 text-[8.5px] font-extrabold leading-none">

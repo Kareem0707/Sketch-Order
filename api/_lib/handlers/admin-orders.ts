@@ -635,13 +635,21 @@ async function runAdminAction(
               : { p_order_code: orderCode },
           ),
         });
+  let rpcNotFound = false;
   if (rpc.ok && rpc.data && typeof rpc.data === 'object') {
     const verdict = rpc.data as Row;
     if (verdict.ok === true) {
       return { ok: true, atomic: true, storeSlug: str(verdict.store_slug, 80), warnings: [] };
     }
     if (verdict.error === 'not_found') {
-      return { ok: false, atomic: true, storeSlug: '', warnings: [], notFound: true };
+      // Phase 1.5: the RPC only knows website_orders (exact-case
+      // display_id). A mirror-only order (admin_orders row, no
+      // website_orders row) or a case-variant code verdicts
+      // not_found here but IS actionable — fall through to the
+      // sequential path below, which handles mirror-only and
+      // matches case-insensitively. Only a genuinely absent order
+      // (neither table) returns notFound, from that path.
+      rpcNotFound = true;
     }
     if (verdict.error === 'not_pending') {
       // FLOW-49/50: explicit atomic verdict — no sequential retry,
@@ -660,10 +668,14 @@ async function runAdminAction(
   const warnings =
     action === 'delete'
       ? ['الحذف بقى أرشفة آمنة (soft-archive): الطلب والمتجر اتأرشفوا وطلبات عملاء المتجر ما اتمسحتش.']
-      : ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
+      : rpcNotFound
+        ? ['الطلب مش موجود في website_orders بنفس كتابة الكود — الإجراء اتعمل بخطوات متتابعة على النسخة الموجودة (admin_orders / كود مختلف الحالة).']
+        : ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
+  // Case-insensitive exact match (ilike without wildcards): order
+  // codes are alphanumerics + dashes, so no LIKE metacharacters.
   const found = await supabaseRest(
     cfg,
-    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status,customer_email&limit=1`,
+    `website_orders?display_id=ilike.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status,customer_email&limit=1`,
   );
   const order =
     found.ok && Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
@@ -671,7 +683,7 @@ async function runAdminAction(
     ? null
     : await supabaseRest(
         cfg,
-        `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=order_code,store_slug&limit=1`,
+        `admin_orders?order_code=ilike.${encodeURIComponent(orderCode)}&select=order_code,store_slug,status&limit=1`,
       );
   const mirror =
     adminFound && adminFound.ok && Array.isArray(adminFound.data) && adminFound.data.length
@@ -681,6 +693,10 @@ async function runAdminAction(
     return { ok: false, atomic: false, storeSlug: '', warnings, notFound: true };
   }
   const storeSlug = str(order?.subdomain, 80) || str(mirror?.store_slug, 80);
+  // Exact stored spelling for every PATCH below (the lookup above
+  // is case-insensitive, so orderCode may differ in case).
+  const canonicalCode =
+    str(order?.display_id, 80) || str(mirror?.order_code, 80) || orderCode;
   // DB-09: archiving/rejecting an OLD order must not kill a NEW
   // store that reused the slug. Tenant patch is owner-bound when
   // the order email is known (canonical owner check in SQL RPCs).
@@ -688,10 +704,17 @@ async function runAdminAction(
   const tenantOwnerGuard = orderOwnerEmail
     ? `&owner_email=ilike.${encodeURIComponent(orderOwnerEmail)}`
     : '';
-  // FLOW-49 fallback guards (pre-RPC schema): reject only from
-  // pending_review; archive is idempotent when already archived.
+  // FLOW-49 fallback guards (pre-RPC schema): reject only from a
+  // pending spelling ('pending_review' current, 'pending' legacy);
+  // archive is idempotent when already archived. Mirror-only
+  // rejects (no website_orders row) proceed on the mirror.
   const currentStatus = str(order?.status, 40);
-  if (action === 'reject' && order && currentStatus !== 'pending_review') {
+  if (
+    action === 'reject' &&
+    order &&
+    currentStatus !== 'pending_review' &&
+    currentStatus !== 'pending'
+  ) {
     return { ok: false, atomic: false, storeSlug, warnings: [], notPending: true, currentStatus };
   }
   if (action === 'archive' && order && currentStatus === 'archived') {
@@ -709,12 +732,12 @@ async function runAdminAction(
     // archived/not-live. Tenant (customer) orders are NEVER touched.
     if (order) {
       let websiteUpdate = await patch(
-        `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+        `website_orders?display_id=eq.${encodeURIComponent(canonicalCode)}`,
         { status: 'archived' },
       );
       if (!websiteUpdate.ok) {
         websiteUpdate = await patch(
-          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+          `website_orders?display_id=eq.${encodeURIComponent(canonicalCode)}`,
           { status: 'cancelled' },
         );
       }
@@ -723,7 +746,7 @@ async function runAdminAction(
       }
     }
     const adminUpdate = await patch(
-      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`,
+      `admin_orders?order_code=eq.${encodeURIComponent(canonicalCode)}`,
       { status: 'archived' },
     );
     if (!adminUpdate.ok && mirror) warnings.push('أرشفة نسخة الأدمن (admin_orders) فشلت.');
@@ -748,10 +771,12 @@ async function runAdminAction(
   const adminStatus = action === 'reject' ? 'rejected' : 'archived';
   if (order) {
     const guard =
-      action === 'reject' ? '&status=eq.pending_review' : '&status=neq.archived';
+      action === 'reject'
+        ? '&status=in.(pending_review,pending)'
+        : '&status=neq.archived';
     let websiteUpdate = await supabaseRest(
       cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${guard}`,
+      `website_orders?display_id=eq.${encodeURIComponent(canonicalCode)}${guard}`,
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
@@ -772,7 +797,7 @@ async function runAdminAction(
     if (!websiteUpdate.ok) {
       // Pre-migration check constraint / missing column: old spelling.
       websiteUpdate = await patch(
-        `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${guard}`,
+        `website_orders?display_id=eq.${encodeURIComponent(canonicalCode)}${guard}`,
         { status: 'cancelled' },
       );
       if (websiteUpdate.ok) {
@@ -783,12 +808,12 @@ async function runAdminAction(
       return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'تحديث حالة الطلب الأساسي فشل.'] };
     }
   }
-  let adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`, {
+  let adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(canonicalCode)}`, {
     status: adminStatus,
     ...(action === 'reject' ? { rejection_reason: reason || null } : {}),
   });
   if (!adminUpdate.ok && action === 'reject') {
-    adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`, {
+    adminUpdate = await patch(`admin_orders?order_code=eq.${encodeURIComponent(canonicalCode)}`, {
       status: adminStatus,
       admin_notes: reason ? `سبب الرفض: ${reason}` : null,
     });

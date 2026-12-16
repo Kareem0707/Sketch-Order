@@ -283,11 +283,6 @@ const COPY = {
       ['Fri – Sat', '11 AM – 12 AM'],
       ['Sunday', '12 PM – 9 PM'],
     ] as [string, string][],
-    stayUpdated: 'Stay Updated',
-    newsletterSub: 'New drops, secret menus and oven-side stories. No spam.',
-    emailPlaceholder: 'Your email address',
-    join: 'JOIN',
-    joined: 'You are in — welcome to the fire. ✓',
     brandLine:
       'Artisan pizza from a brick oven in Sheikh Zayed City. 72-hour dough, melting mozzarella, zero shortcuts.',
     rights: '© 2026 Inferno Pizza. All rights reserved.',
@@ -350,11 +345,6 @@ const COPY = {
       ['الجمعة – السبت', '11 ص – 12 منتصف الليل'],
       ['الأحد', '12 ظ – 9 م'],
     ] as [string, string][],
-    stayUpdated: 'خليك على اطلاع',
-    newsletterSub: 'إصدارات جديدة ومنيوهات سرية وحكايات من جنب الفرن. بدون إزعاج.',
-    emailPlaceholder: 'بريدك الإلكتروني',
-    join: 'اشترك',
-    joined: 'تم — أهلاً بيك في النار. ✓',
     brandLine:
       'بيتزا حرفية من فرن طوب في مدينة الشيخ زايد. عجينة 72 ساعة وموزاريلا ذائبة وبدون أي اختصارات.',
     rights: '© 2026 Inferno Pizza. جميع الحقوق محفوظة.',
@@ -474,8 +464,6 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const [justAdded, setJustAdded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [newsletter, setNewsletter] = useState('');
-  const [joined, setJoined] = useState(false);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const isPizza = (p: CustomProduct) =>
@@ -1048,7 +1036,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       <footer className="border-t border-white/[0.07] bg-[#070708] px-4 pb-8 pt-16">
         <div
           className={`mx-auto grid w-full max-w-[1280px] gap-10 ${
-            desktop ? 'grid-cols-4 px-4' : 'grid-cols-1'
+            desktop ? 'grid-cols-3 px-4' : 'grid-cols-1'
           }`}
         >
           <div>
@@ -1122,48 +1110,6 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 </li>
               ))}
             </ul>
-          </div>
-          <div>
-            <p className="text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
-              {t.stayUpdated}
-            </p>
-            <p className="mt-3 text-[13px] leading-relaxed" style={{ color: MUTED }}>
-              {t.newsletterSub}
-            </p>
-            {joined ? (
-              <p
-                className="mt-4 flex items-center gap-1.5 text-[13px] font-extrabold"
-                style={{ color: BASIL }}
-              >
-                <Check className="h-4 w-4" />
-                {t.joined}
-              </p>
-            ) : (
-              <form
-                className="mt-4 flex overflow-hidden rounded-full border border-white/15 bg-white/[0.04] focus-within:border-white/40"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (newsletter.trim()) setJoined(true);
-                }}
-              >
-                <input
-                  type="email" dir="ltr"
-                  required
-                  value={newsletter}
-                  onChange={(e) => setNewsletter(e.target.value)}
-                  placeholder={t.emailPlaceholder}
-                  aria-label={t.emailPlaceholder}
-                  className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-base text-white outline-none placeholder:text-white/40"
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 px-5 text-[12px] font-extrabold tracking-[0.14em] text-white"
-                  style={{ backgroundColor: CRIMSON }}
-                >
-                  {t.join}
-                </button>
-              </form>
-            )}
           </div>
         </div>
         <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 overflow-visible border-t border-white/[0.07] pt-7">
