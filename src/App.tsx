@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import type { BottomNavTabId } from './components/FloatingBottomNav';
 // Pass B bundle: platform chrome (dock + custom scrollbar) is lazy —
 // a store visitor never downloads it; platform routes stream it in
@@ -196,13 +196,81 @@ export const App: React.FC = () => {
 
   // M4: hydrate مواقعي/favorites/studio/dashboard from cloud when a
   // Google profile / Supabase session exists or signs in.
+  // Bundle step 1 (2026-12-16): platform identity boot (userSync +
+  // supabase-js auth, ~63KB gz) is gated by route. A customer store
+  // landing (#/store/<slug>, ?store=, /store/<slug>) never downloads
+  // it — TenantLiveStore checkout/support import what they need
+  // themselves (REST storefrontData, Turnstile loader; no supabase-js
+  // / userSync) and no user-scoped data is shown there. Navigating
+  // from a store to any platform surface boots it then; once booted
+  // it stays booted (listeners are never torn down), so cross-tab
+  // sign-out wipe etc. behave exactly as before. Platform landings
+  // defer to idle (2s cap) so identity work never contends with
+  // first paint; surfaces that need identity sooner (Navbar My
+  // Stores, portal, order modal) statically import userSync and call
+  // hydrateUserState themselves, so signed-in state is not delayed
+  // where it is actually displayed. Two landings boot immediately,
+  // as before: password recovery (type=recovery) and the account-
+  // switch OAuth callback (post_auth_return_hash pending, or an
+  // access_token/error hash), whose return-hash restore and session
+  // mirroring live in initUserSync.
+  const identityBootStartedRef = useRef(false);
+  const onStoreRoute = viewMode === 'tenant_live_store';
   useEffect(() => {
-    // Task A: userSync (cloud hydrate) streams in after first paint;
-    // anonymous/local behaviour is unchanged in the meantime.
-    void import('./lib/userSync')
-      .then((m) => m.initUserSync())
-      .catch(() => undefined);
-  }, []);
+    if (identityBootStartedRef.current) return;
+    // Parse the URL directly: on first mount viewMode is still the
+    // 'home' default even for a store landing (routing effect below
+    // has not run yet), so viewMode alone would mis-gate the boot.
+    const route = parseRoute(window.location.hash || '', window.location.search || '', window.location.pathname || '/');
+    if (route.kind === 'store') return;
+    const startIdentityBoot = () => {
+      if (identityBootStartedRef.current) return;
+      identityBootStartedRef.current = true;
+      void import('./lib/userSync')
+        .then((m) => m.initUserSync())
+        .catch(() => undefined);
+      // Backup: catch the Supabase PASSWORD_RECOVERY event if the
+      // token arrives without the routing hash check catching it.
+      void import('./lib/supabase')
+        .then(({ supabase }) => {
+          supabase?.auth.onAuthStateChange((event) => {
+            if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+          });
+        })
+        .catch(() => undefined);
+    };
+    const hash = window.location.hash || '';
+    let authCallbackPending =
+      hash.includes('access_token') ||
+      hash.includes('error=') ||
+      hash.includes('error_description');
+    if (!authCallbackPending) {
+      try {
+        authCallbackPending = Boolean(sessionStorage.getItem('post_auth_return_hash'));
+      } catch {
+        authCallbackPending = false;
+      }
+    }
+    if (route.kind === 'recovery' || authCallbackPending) {
+      startIdentityBoot();
+      return;
+    }
+    // Platform route: idle-defer (cancelled if the user navigates
+    // into a store before idle fires; rescheduled on the way back).
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const idleId = idleWindow.requestIdleCallback(startIdentityBoot, { timeout: 2000 });
+      return () => idleWindow.cancelIdleCallback?.(idleId);
+    }
+    const timeoutId = window.setTimeout(startIdentityBoot, 200);
+    return () => window.clearTimeout(timeoutId);
+    // onStoreRoute flip is the navigation signal; the URL parse
+    // inside decides. Platform-to-platform navigation does not
+    // reschedule (and cannot starve) a pending idle boot.
+  }, [onStoreRoute]);
 
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
@@ -406,25 +474,10 @@ export const App: React.FC = () => {
       );
   }, [viewMode, activeTenantSubdomain, activeDemoSlug]);
 
-  // Backup: catch the Supabase PASSWORD_RECOVERY event if the token
-  // arrives without the hash check above catching it.
-  useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
-    let cancelled = false;
-    void import('./lib/supabase')
-      .then(({ supabase }) => {
-        if (cancelled || !supabase) return;
-        const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-          if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
-        });
-        unsubscribe = () => listener.subscription.unsubscribe();
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
-  }, []);
+  // (The backup PASSWORD_RECOVERY auth listener is registered by
+  // the route-gated identity boot above — immediately on recovery /
+  // auth-callback landings, at idle on platform routes, and never
+  // on a customer store landing, where no recovery flow exists.)
 
   const handleRecoverySubmit = async (e: React.FormEvent) => {
     e.preventDefault();

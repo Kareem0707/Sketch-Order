@@ -43,7 +43,7 @@ import { formatDateArLatin } from '../../utils/format-numbers';
 import { TurnstileWidget } from '../security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../../utils/turnstile-loader';
 
 const QUICK_CHIPS = [
@@ -314,8 +314,7 @@ export const SupportChatWidget: React.FC = () => {
     }
     if (
       !identity.fromGoogle &&
-      turnstileClientConfigured() &&
-      !turnstileTokenRef.current
+      turnstileLocalBlock('support_guest_send', turnstileTokenRef.current)
     ) {
       setError(TURNSTILE_WAIT_AR);
       return false;

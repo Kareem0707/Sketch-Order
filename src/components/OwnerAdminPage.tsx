@@ -34,7 +34,7 @@ import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-a
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { formatTimeArLatin } from '../utils/format-numbers';
@@ -264,7 +264,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       setSbAuthError(t('gate.019', { email, owner: PLATFORM_ADMIN_EMAIL }));
       return;
     }
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
       setSbAuthError(TURNSTILE_WAIT_AR);
       return;
     }

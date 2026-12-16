@@ -19,7 +19,7 @@ import { AUTHORIZED_OWNER_EMAIL, adminLoginViaApi, storeAdminSession } from '../
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 // Task A: session helpers moved to lib/adminSession.ts (so the App
 // shell need not import this modal); re-exported for compat.
@@ -125,7 +125,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       }
       // Mint the HMAC session token server-side (credential is
       // verified by the API; the browser never grants itself).
-      if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
         setErrorMsg(TURNSTILE_WAIT_AR);
         return;
       }
@@ -189,7 +189,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
       setErrorMsg(TURNSTILE_WAIT_AR);
       return;
     }

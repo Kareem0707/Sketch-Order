@@ -124,6 +124,7 @@ import { checkPaymentUrl } from '../utils/payment-url-guard';
 import {
   TURNSTILE_WAIT_AR,
   turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 // Module 1: widget chunk loads only when a checkout surface needs it.
 const TurnstileWidget = React.lazy(() =>
@@ -1172,7 +1173,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  e.preventDefault();
  if (store.status !== 'active') return; // LIFE-1: never take a receipt for a dead store
  if (cart.length === 0 || checkoutBusy) return;
- if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+ if (turnstileLocalBlock('store_checkout', turnstileTokenRef.current)) {
    setTurnstileWanted(true);
    setStockError(st(TURNSTILE_WAIT_AR));
    return;
@@ -1306,7 +1307,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // (InstaPay / Vodafone Cash untouched). The server re-prices the
  // lines from the catalog; the form's displayed total is advisory.
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
- if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+ if (turnstileLocalBlock('store_checkout', turnstileTokenRef.current)) {
    setTurnstileWanted(true);
    return { ok: false, error: st(TURNSTILE_WAIT_AR) };
  }

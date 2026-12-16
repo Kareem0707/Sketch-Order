@@ -86,7 +86,7 @@ import { safeLocalSet, safeJsonParse } from '../lib/safe';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 
 const GoogleGIcon = () => (
@@ -1023,7 +1023,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      });
      return;
    }
-   if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+   if (turnstileLocalBlock('order_submit', turnstileTokenRef.current)) {
      setCurrentStep(3);
      setSubmitError(TURNSTILE_WAIT_AR);
      setSubmitStage('error');

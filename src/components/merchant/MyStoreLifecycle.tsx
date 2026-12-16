@@ -35,7 +35,7 @@ import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import { TurnstileWidget } from '../security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../../utils/turnstile-loader';
 
 /** English one-word template name for an entry, never Arabic. */
@@ -198,7 +198,7 @@ export const ResendOrderButton: React.FC<{
 
   const doResend = async (receiptUrl: string) => {
     if (busy) return;
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('order_resend', turnstileTokenRef.current)) {
       setNote({ ok: false, text: TURNSTILE_WAIT_AR });
       return;
     }

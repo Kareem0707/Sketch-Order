@@ -21,7 +21,7 @@ import { playClick } from '../../utils/soundEffects';
 import { TurnstileWidget } from '../security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../../utils/turnstile-loader';
 
 export const UnsyncedLocalOrderNotice: React.FC<{
@@ -40,7 +40,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
 
   const handleUpload = async () => {
     if (busy) return;
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('order_resend', turnstileTokenRef.current)) {
       setNote({ ok: false, text: TURNSTILE_WAIT_AR });
       return;
     }

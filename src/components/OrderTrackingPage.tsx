@@ -41,7 +41,7 @@ import { formatDateArLatin } from '../utils/format-numbers';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 
 interface TrackOrder extends SyncedOrder {
@@ -224,7 +224,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     const code = rawCode.trim();
     const factor = rawVerify.trim();
     if (!code) return;
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('order_track', turnstileTokenRef.current)) {
       pendingSearchRef.current = { code, factor };
       setError(TURNSTILE_WAIT_AR);
       return;

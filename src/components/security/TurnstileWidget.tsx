@@ -5,8 +5,10 @@
 // for ordinary humans, a challenge appears only when Cloudflare
 // wants interaction. The token is single-use — owners must call the
 // reset ref after every submit attempt (success or failure) so the
-// next attempt gets a fresh token, and must block submit while
-// configured-but-tokenless (TURNSTILE_WAIT_AR).
+// next attempt gets a fresh token. Submit blocking goes through
+// turnstileLocalBlock() in the loader: enforced actions block while
+// configured-but-tokenless (TURNSTILE_WAIT_AR); in monitor mode the
+// submit proceeds tokenless and the server verifies + logs.
 //
 // Unconfigured (no VITE_TURNSTILE_SITE_KEY) renders nothing and
 // never calls onToken with a token; forms then submit tokenless and
@@ -17,8 +19,13 @@ import {
   TURNSTILE_FAILED_AR,
   TURNSTILE_SITE_KEY,
   loadTurnstile,
+  turnstileClientEnforcedFor,
   type TurnstileAction,
 } from '../../utils/turnstile-loader';
+
+/** Monitor-mode failure copy: honest, but the form still submits. */
+const TURNSTILE_MONITOR_FAILED_AR =
+  'التحقق الأمني مش متاح دلوقتي — تقدر تكمّل وتبعت عادي.';
 
 export interface TurnstileWidgetProps {
   /** Server-verified action name (must match api/_lib/turnstile.ts). */
@@ -91,6 +98,11 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           'error-callback': () => {
             if (cancelled) return;
             onTokenRef.current(null);
+            // Countable, PII-free: widget failures are otherwise
+            // invisible until a submit hits the local gate.
+            console.warn(
+              `[turnstile-client] widget-failed action=${action} enforced=${turnstileClientEnforcedFor(action)}`,
+            );
             setFailed(true);
           },
         });
@@ -110,6 +122,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       .catch(() => {
         if (cancelled) return;
         onTokenRef.current(null);
+        console.warn(
+          `[turnstile-client] widget-failed action=${action} enforced=${turnstileClientEnforcedFor(action)}`,
+        );
         setFailed(true);
       });
     return () => {
@@ -133,8 +148,17 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     <div className={className} data-turnstile-action={action}>
       <div ref={containerRef} />
       {failed && (
-        <p role="alert" className="mt-1.5 text-[11px] font-black leading-relaxed text-red-600 dark:text-red-400">
-          {TURNSTILE_FAILED_AR}{' '}
+        <p
+          role="alert"
+          className={`mt-1.5 text-[11px] font-black leading-relaxed ${
+            turnstileClientEnforcedFor(action)
+              ? 'text-red-600 dark:text-red-400'
+              : 'text-zinc-500 dark:text-zinc-400'
+          }`}
+        >
+          {turnstileClientEnforcedFor(action)
+            ? TURNSTILE_FAILED_AR
+            : TURNSTILE_MONITOR_FAILED_AR}{' '}
           <button
             type="button"
             className="underline"

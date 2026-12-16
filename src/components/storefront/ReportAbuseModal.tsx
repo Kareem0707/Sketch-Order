@@ -12,7 +12,7 @@ import { useStoreLanguage } from './storeLanguage';
 import { TurnstileWidget } from '../security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../../utils/turnstile-loader';
 
 export const ABUSE_CATEGORY_OPTIONS = [
@@ -59,7 +59,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
       setError(st('اكتب تفاصيل المخالفة في 10 حروف على الأقل.'));
       return;
     }
-    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+    if (turnstileLocalBlock('abuse_report', turnstileTokenRef.current)) {
       setError(st(TURNSTILE_WAIT_AR));
       return;
     }

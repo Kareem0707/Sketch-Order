@@ -32,7 +32,7 @@ import { safeLocalSet, safeJsonParse } from '../lib/safe';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
+  turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 
 export interface CustomQuotePayload {
@@ -178,9 +178,8 @@ export const CustomQuoteModal: React.FC<{
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return setError(t('quote.errEmail'));
     if (
-      turnstileClientConfigured() &&
-      !turnstileTokenRef.current &&
-      !window.location.hash.includes('/demo')
+      !window.location.hash.includes('/demo') &&
+      turnstileLocalBlock('custom_quote', turnstileTokenRef.current)
     )
       return setError(TURNSTILE_WAIT_AR);
     setError('');
