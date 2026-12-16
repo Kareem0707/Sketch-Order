@@ -23,6 +23,8 @@ import type {
 } from '../types';
 import { formatCurrencyEGP, formatNum, toLatinDigits } from '../utils/format-numbers';
 import { defaultShippingFeeFor, normalizeGovernorate } from './governorates';
+import { safeFiniteNonNeg, safePct } from './safe';
+import { newsletterPromoDiscount } from '../../config/newsletter-promo';
 
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -136,8 +138,9 @@ export function freezeOrderCogs(
       return item;
     }
     any = true;
-    const cogs = Math.round(unitCost * item.quantity);
-    const profit = Math.round(item.price * item.quantity) - cogs;
+    const qty = Math.floor(safeFiniteNonNeg(item.quantity));
+    const cogs = Math.round(safeFiniteNonNeg(unitCost) * qty);
+    const profit = Math.round(safeFiniteNonNeg(item.price) * qty) - cogs;
     cogsTotal += cogs;
     netProfit += profit;
     return { ...item, unitCost, cogs, netProfit: profit };
@@ -280,8 +283,14 @@ export interface MerchantCustomer {
 
 export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCustomer[] {
   const byPhone = new Map<string, MerchantCustomer>();
+  const seenOrders = new Set<string>();
   for (const o of orders) {
     if (o.status === 'cancelled') continue;
+    // CODE-22: same order id twice must not double-count LTV.
+    if (o.id) {
+      if (seenOrders.has(o.id)) continue;
+      seenOrders.add(o.id);
+    }
     const phone = (o.customerPhone || '').trim();
     if (!phone) continue;
     const prev = byPhone.get(phone);
@@ -290,7 +299,7 @@ export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCust
       name: o.customerName || prev?.name || '',
       governorate: o.customerGovernorate || prev?.governorate || '',
       ordersCount: (prev?.ordersCount ?? 0) + 1,
-      totalSpent: (prev?.totalSpent ?? 0) + o.totalAmount,
+      totalSpent: (prev?.totalSpent ?? 0) + safeFiniteNonNeg(o.totalAmount),
       lastOrderAt: prev && prev.lastOrderAt > o.createdAt ? prev.lastOrderAt : o.createdAt,
     });
   }
@@ -321,9 +330,11 @@ export function shippingFeeFor(
   subtotal: number,
   freeThreshold?: number,
 ): number {
-  if (subtotal <= 0) return 0;
-  const threshold = settings?.freeShippingThreshold ?? freeThreshold;
-  if (threshold && threshold > 0 && subtotal >= threshold) return 0;
+  const safeSubtotal = safeFiniteNonNeg(subtotal);
+  if (safeSubtotal <= 0) return 0;
+  const thresholdRaw = settings?.freeShippingThreshold ?? freeThreshold;
+  const threshold = thresholdRaw == null ? 0 : safeFiniteNonNeg(thresholdRaw);
+  if (threshold > 0 && safeSubtotal >= threshold) return 0;
   const fees = settings?.shippingFees;
   const per = fees?.[governorate] ?? fees?.[normalizeGovernorate(governorate)];
   if (typeof per === 'number' && Number.isFinite(per) && per >= 0) return per;
@@ -356,17 +367,27 @@ export function promoDiscountFor(
   settings: MerchantStoreSettings | undefined,
   code: string,
   subtotal: number,
+  storeConfig?: unknown,
 ): { discount: number; code: string } | null {
   const wanted = code.trim().toUpperCase();
   if (!wanted) return null;
   const promo = settings?.promoCodes?.find(
     (c) => c.active && c.code.trim().toUpperCase() === wanted,
   );
-  if (!promo) return wanted === 'WELCOME10' ? { discount: Math.round(subtotal * 0.1), code: 'WELCOME10' } : null;
-  if (promo.discountPct <= 0) return null;
-  if (promo.minSubtotal && subtotal < promo.minSubtotal) return null;
+  // CODE-18 (Wave 1): no hardcoded platform promo. A code discounts
+  // ONLY when this merchant configured it active in their own store
+  // settings — a deactivated/never-configured code (incl. the old
+  // universal welcome code) is simply invalid.
+  if (!promo) {
+    // Real merchant-owned newsletter promo (default AHLAN10).
+    return newsletterPromoDiscount(storeConfig ?? { merchantSettings: settings }, code, subtotal);
+  }
+  const pct = Math.min(safePct(promo.discountPct), 90);
+  if (pct <= 0) return null;
+  const safeSubtotal = safeFiniteNonNeg(subtotal);
+  if (promo.minSubtotal && safeSubtotal < safeFiniteNonNeg(promo.minSubtotal)) return null;
   return {
-    discount: Math.round((subtotal * Math.min(promo.discountPct, 90)) / 100),
+    discount: Math.round((safeSubtotal * pct) / 100),
     code: promo.code.trim().toUpperCase(),
   };
 }
@@ -401,15 +422,22 @@ export const whatsappLinkFor = (phone: string, text: string): string => {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 };
 
-const esc = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** SEC20: escape EVERY interpolated invoice field (text + attrs). */
+export const escapeHtml = (v: unknown): string =>
+  String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+const esc = escapeHtml;
 
 /** Standalone printable invoice HTML (opened in a print window). */
 export function invoiceHtml(order: TenantCustomerOrder, storeName: string): string {
   const rows = order.items
     .map(
       (i) =>
-        `<tr><td>${esc(i.name)}${i.selectedSize ? ` (${esc(i.selectedSize)})` : ''}${i.selectedColor ? ` — ${esc(i.selectedColor)}` : ''}</td><td>${i.quantity}</td><td>${formatNum(i.price)}</td><td>${formatNum(i.price * i.quantity)}</td></tr>`,
+        `<tr><td>${esc(i.name)}${i.selectedSize ? ` (${esc(i.selectedSize)})` : ''}${i.selectedColor ? ` — ${esc(i.selectedColor)}` : ''}</td><td>${esc(i.quantity)}</td><td>${esc(formatNum(i.price))}</td><td>${esc(formatNum(i.price * i.quantity))}</td></tr>`,
     )
     .join('');
   const pay =
@@ -418,7 +446,7 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
       : order.paymentMethod === 'instapay'
         ? 'إنستاباي'
         : 'فودافون كاش';
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${formatCurrencyEGP(order.shippingFee)}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${formatCurrencyEGP(order.discountAmount)}</p>` : ''}<p class="total">الإجمالي: ${formatCurrencyEGP(order.totalAmount)} (${pay})</p><script>window.print()</script></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p><script>window.print()</script></body></html>`;
 }
 
 /** Orders CSV (UTF-8 BOM so Excel reads Arabic). */

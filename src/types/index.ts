@@ -460,6 +460,8 @@ export interface MerchantStoreSettings {
     vodafoneNumber?: string;
   };
   promoCodes?: MerchantPromoCode[];
+  /** Newsletter promo mirror (config/newsletter-promo.ts). */
+  newsletterPromo?: import('../../config/newsletter-promo').NewsletterPromo;
 }
 
 export interface StoreSectionToggle {
@@ -668,6 +670,9 @@ export interface CustomStoreConfig {
   buttonStyle?: import('../config/button-styles').ButtonStyleId;
   /** M5 Merchant OS settings (shipping / payments / promo codes). */
   merchantSettings?: MerchantStoreSettings;
+  /** Merchant-owned newsletter promo (default AHLAN10 10% enabled;
+   *  merchant-disableable in portal). See config/newsletter-promo.ts. */
+  newsletterPromo?: import('../../config/newsletter-promo').NewsletterPromo;
   /** Merchant payment gateways (Module 2, 2026-12-15): COD / InstaPay /
    *  Vodafone Cash / card gateway with the merchant's own numbers.
    *  Mirrored from tenant_stores.payment_settings_json so checkout
@@ -829,9 +834,15 @@ export interface TenantCustomerOrder {
   paymentDiscountAmount?: number;
   /** Module 2: COD extra fee (EGP) already included in totalAmount. */
   codFee?: number;
-  /** M5: true once stock was deducted for this order (portal status
-   *  flow). Cancel restores + clears it. Guards double-deduct. */
+  /** WAVE 1: true while this order's quantities are deducted from
+   *  the catalog (checkout deducts at placement). Cancel restores
+   *  + clears it. Guards double-deduct. */
   stockApplied?: boolean;
+  /** WAVE 1 persisted stock state (tenant_orders.stock_state):
+   *  'deducted' = out of catalog, 'restored' = cancel put it back.
+   *  Absent on legacy orders (deducted iff confirmed/shipped/
+   *  delivered, the pre-WAVE-1 reading). */
+  stockState?: 'deducted' | 'restored' | 'none';
   shippingFee?: number;
   promoCode?: string;
   discountAmount?: number;

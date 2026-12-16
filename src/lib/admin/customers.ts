@@ -35,6 +35,8 @@ import type {
   AdminCustomerStatus,
   AdminOrder,
 } from './adminTypes';
+import { safeLocalSet, safeJsonParse } from '../safe';
+import { fetchAllPaginated, mayReplaceWithRead } from '../paginated';
 
 export const CUSTOMERS_STORAGE_KEY = 'sketch_admin_customers_v1';
 
@@ -58,7 +60,7 @@ export function readLocalCustomers(): AdminCustomer[] {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(CUSTOMERS_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = safeJsonParse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (c): c is AdminCustomer =>
@@ -77,7 +79,7 @@ export function replaceLocalCustomers(customers: AdminCustomer[]): void {
 function writeLocalCustomers(customers: AdminCustomer[]): void {
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(CUSTOMERS_STORAGE_KEY, JSON.stringify(customers));
+      safeLocalSet(CUSTOMERS_STORAGE_KEY, JSON.stringify(customers));
     }
   } catch {
     // Quota/private mode: CRM still works for the session.
@@ -262,9 +264,25 @@ export async function loadCustomers(orders: AdminOrder[]): Promise<LoadCustomers
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase.from('admin_customers').select('*');
-      if (error) throw error;
-      const cloud = ((data ?? []) as unknown as AdminCustomerRow[]).map(mapAdminCustomerRow);
+      const client = supabase;
+      const read = await fetchAllPaginated<AdminCustomerRow>((from, to) =>
+        client.from('admin_customers').select('*').range(from, to),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'قراءة العملاء فشلت');
+      }
+      // Partial-shrink guard: an incomplete cloud read smaller than
+      // the local mirror must not replace/write back over it.
+      if (!mayReplaceWithRead(local.length, read.rows.length, read.complete)) {
+        const mergedLocal = mergeCustomers(local, derived);
+        return {
+          customers: mergedLocal,
+          source: 'local',
+          syncedToCloud: false,
+          errorAr: 'قراءة عملاء السحابة جزئية وأصغر من النسخة المحلية — اتسابت البيانات المحلية زي ما هي من غير كتابة فوقها.',
+        };
+      }
+      const cloud = read.rows.map(mapAdminCustomerRow);
       // Cloud is the stored truth; local-only manual records (created
       // pre-SQL on this device) join it so nothing is lost.
       const stored = mergeCustomers(cloud, []);

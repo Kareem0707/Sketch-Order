@@ -1,5 +1,5 @@
 import type { TFunction } from './index';
-import { templateDisplayName } from '../components/studioData';
+import { templateDisplayName } from '../components/studioDataLite';
 import { getTemplateOverride } from '../lib/templateOverrides';
 
 /**

@@ -134,22 +134,19 @@ export async function validateReferralCode(
     } catch {
       // RPC missing pre-SQL — direct public lookup below.
     }
-    // Active stores are public (storefront); owner_email is only
-    // compared locally for the self-referral message, the server
-    // re-checks authoritatively at submit either way.
+    // Active stores are public (storefront). SEC-18: owner_email is
+    // not selectable on the base table after Wave 0, so this public
+    // lookup reads public columns only — the slug self-check stays,
+    // and the server re-checks self-referral (incl. email)
+    // authoritatively at submit either way.
     try {
       const { data, error } = await supabase
         .from('tenant_stores')
-        .select('subdomain,brand_name,owner_email,status')
+        .select('subdomain,brand_name,status')
         .eq('subdomain', referrerSlug)
         .maybeSingle();
       if (!error && data) {
-        const self =
-          (buyer.slug ?? '').trim().toLowerCase() === referrerSlug ||
-          (!!buyer.email &&
-            typeof data.owner_email === 'string' &&
-            data.owner_email.trim().toLowerCase() ===
-              buyer.email.trim().toLowerCase());
+        const self = (buyer.slug ?? '').trim().toLowerCase() === referrerSlug;
         const active = data.status === 'active';
         return {
           valid: active && !self,

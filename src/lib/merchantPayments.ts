@@ -11,6 +11,8 @@
 // -5% prepaid) migrates forward through paymentSettingsFromLegacy so
 // existing Pro stores keep exactly the methods/numbers they set.
 
+import { safeUrl } from '../utils/safe-url';
+
 export type OnlineGatewayProvider = 'paymob' | 'kashier' | 'fawry' | 'custom_link';
 export type AcceptedCard = 'visa' | 'mastercard' | 'meeza' | 'apple_pay';
 
@@ -102,7 +104,8 @@ export function normalizePaymentSettings(raw: unknown): MerchantPaymentSettings 
       enabled: ip.enabled === true,
       accountValue: str(ip.accountValue),
       accountName: optStr(ip.accountName),
-      paymentLink: optStr(ip.paymentLink),
+      // SEC19: merchant links are https/relative only.
+      paymentLink: safeUrl(ip.paymentLink) || undefined,
       requireReceipt: ip.requireReceipt !== false,
       discountPct: clampNum(ip.discountPct, 0, 20, 0),
     },
@@ -117,7 +120,7 @@ export function normalizePaymentSettings(raw: unknown): MerchantPaymentSettings 
       provider: PROVIDERS.includes(og.provider as OnlineGatewayProvider)
         ? (og.provider as OnlineGatewayProvider)
         : 'paymob',
-      checkoutUrl: optStr(og.checkoutUrl),
+      checkoutUrl: safeUrl(og.checkoutUrl) || undefined,
       publicKeyOrMerchantId: optStr(og.publicKeyOrMerchantId),
       acceptedCards: cards.length > 0 ? cards : [...d.onlineGateway.acceptedCards],
     },

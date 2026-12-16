@@ -18,6 +18,7 @@
 import { supabase, isSupabaseConfigured } from '../supabase';
 import { buildCsv } from './adminData';
 import type { AdminAuditLog, AdminAuditLogRow } from './adminTypes';
+import { safeLocalSet, safeJsonParse } from '../safe';
 
 export const AUDIT_STORAGE_KEY = 'sketch_admin_audit_v1';
 const AUDIT_LOCAL_CAP = 500;
@@ -40,7 +41,7 @@ function readLocalAudit(): AdminAuditLog[] {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = safeJsonParse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (e): e is AdminAuditLog =>
@@ -54,7 +55,7 @@ function readLocalAudit(): AdminAuditLog[] {
 function writeLocalAudit(entries: AdminAuditLog[]): void {
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(entries.slice(0, AUDIT_LOCAL_CAP)));
+      safeLocalSet(AUDIT_STORAGE_KEY, JSON.stringify(entries.slice(0, AUDIT_LOCAL_CAP)));
     }
   } catch {
     // Quota/private mode: the cloud insert below may still land.

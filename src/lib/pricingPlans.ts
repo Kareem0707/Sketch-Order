@@ -11,17 +11,16 @@
 //     cloud fetch replaces the mirror; a failed fetch (unconfigured /
 //     table missing / offline) keeps it, so the public pricing section
 //     and the checkout modal always render.
-//   - Promo codes live in `admin_promo_codes`. Public validation goes
-//     through the SECURITY DEFINER RPCs in supabase/admin-schema.sql
-//     (validate_promo_code / redeem_promo_code) because the public
-//     SELECT policy only exposes active, unexpired codes — without the
-//     RPC an expired/inactive code is indistinguishable from a typo,
-//     and anon has no UPDATE grant to increment used_count. Before the
-//     SQL is run, validation falls back to the public SELECT + the
-//     local mirror (codes Kareem created on this device), and redeem
-//     increments the local mirror only. Redeem is called ONLY after a
-//     real website order is saved — the demo/tenant checkout
-//     simulation never touches this module.
+//   - Promo codes live in `admin_promo_codes`. Public validation
+//     (display only) goes through the validate_promo_code RPC in
+//     supabase/admin-schema.sql because the public SELECT policy
+//     only exposes active, unexpired codes — without the RPC an
+//     expired/inactive code is indistinguishable from a typo.
+//     Before the SQL is run, validation falls back to the public
+//     SELECT + the local mirror (codes Kareem created on this
+//     device). Redemption is server-only: /api/orders/submit claims
+//     one use atomically bound to the saved order (Wave 1) — the
+//     browser never increments used_count.
 //   - This module must never import admin-only UI or the admin SQL.
 import { useSyncExternalStore } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
@@ -31,6 +30,8 @@ import {
   isReferralCodeShape,
   validateReferralCode as validateReferralCoupon,
 } from './referral';
+import { safeLocalSet, safeJsonParse } from './safe';
+import { fetchAllPaginated, mayReplaceWithRead } from './paginated';
 
 export type PricingPlanId = 'economy' | 'pro' | 'custom_3d';
 export type LegacyPricingPlanId = 'standard' | 'pro' | 'custom';
@@ -103,14 +104,14 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
     ctaTextAr: 'اختر هذه الباقة واستلم في أقل من 15 دقيقة',
     features: [
       'استقبال وتنظيم الأوردرات أوتوماتيك على الواتساب',
-      'قاعدة بيانات سريعة (DataBase) لحفظ بيانات الزباين والطلبات',
+      'قاعدة بيانات سريعة لحفظ بيانات الزباين والطلبات',
       'لوحة تحكم سهلة لإضافة وتعديل المنتجات والأسعار',
       'إمكانية إضافة حتى 4 أقسام/تصنيفات فقط',
       'لينك خاص بمتجرك مجاناً',
       'الدفع مرة واحدة فقط والضمان مدى الحياة',
       'تسليم وتفعيل المتجر في أقل من 15 دقيقة',
     ],
-    highlightPills: ['داتابيز للطلبات', 'لوحة تحكم'],
+    highlightPills: ['قاعدة بيانات الطلبات', 'لوحة تحكم'],
     noteAr: 'حد أقصى 4 أقسام داخل المتجر',
     sortOrder: 1,
     isActive: true,
@@ -133,7 +134,7 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
     ctaTextAr: 'اختر هذه الباقة واستلم في أقل من 15 دقيقة',
     features: [
       'عدد لا نهائي من إضافة الأقسام والمنتجات والصور بدون أي حدود',
-      'سيستم ذكي متكامل لتحليل المبيعات وصافي الأرباح (Analytics Dashboard)',
+      'سيستم ذكي متكامل لتحليل المبيعات وصافي الأرباح',
       'تقارير إجمالي الأرباح، التكاليف، وحساب صافي الربح الحقيقي',
       'معرفة أكثر المنتجات مبيعاً وأوقات الذروة في الأوردرات',
       'ربط الدفع الإلكتروني: إنستاباي، فودافون كاش، وكروت ميزة وفيزا',
@@ -142,7 +143,7 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
       'سرعة فائقة في التواصل مع الدعم الفني المباشر',
       'تسليم وتفعيل المتجر في أقل من 15 دقيقة',
     ],
-    highlightPills: ['داتابيز للطلبات', 'سيستم الأرباح'],
+    highlightPills: ['قاعدة بيانات الطلبات', 'سيستم الأرباح'],
     noteAr: null,
     sortOrder: 2,
     isActive: true,
@@ -164,16 +165,16 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
     shimmerEnabled: false,
     ctaTextAr: 'اطلب عرض سعر لمتجرك المخصص ←',
     features: [
-      'كل مميزات باقة الـ Pro (أقسام لا نهائية + سيستم الأرباح وDataBase متطورة)',
-      'تصميم واجهة مخصصة بالكامل (Custom UI/UX) مش مجرد تيمبليت جاهز',
-      'عناصر ثلاثية الأبعاد تفاعلية (3D Interactive Models) للمنتجات',
+      'كل مميزات باقة الـ Pro (أقسام لا نهائية + سيستم الأرباح وقاعدة بيانات متطورة)',
+      'تصميم واجهة مخصصة بالكامل مش مجرد تيمبليت جاهز',
+      'عناصر ثلاثية الأبعاد تفاعلية للمنتجات',
       'إمكانية دوران المنتج 360 درجة وتفاعل حركي فائق السلاسة',
       'أنيميشن سينمائي مخصص ومؤثرات صوتية فريدة لشخصية براندك',
       'ربط مباشر مع شركات الشحن المصرية (بوالص شحن بنقرة واحدة)',
       'أولوية دعم فني VIP وتحديثات مستمرة لمتجرك',
       'الضمان مدى الحياة وتواصل فوري ومباشر مع الدعم',
     ],
-    highlightPills: ['داتابيز للطلبات', '3D تفاعلي مخصص'],
+    highlightPills: ['قاعدة بيانات الطلبات', '3D تفاعلي مخصص'],
     noteAr: 'يتم تحديد مدة التنفيذ والسعر حسب تفاصيل مشروعك',
     sortOrder: 3,
     isActive: true,
@@ -380,15 +381,26 @@ function planToRow(plan: PublishedPlan): Record<string, unknown> {
   };
 }
 
-function promoToRow(promo: PromoCode): Record<string, unknown> {
+/**
+ * FLOW-54 (Wave 1): used_count is server-owned (atomic claim inside
+ * /api/orders/submit). It is EXCLUDED from every UPDATE payload so
+ * an admin edit from a stale draft can never overwrite/rewind the
+ * real count. It rides along only on INSERT of a brand-new code
+ * (normally 0; backup restore of a not-yet-existing code preserves
+ * its historical count).
+ */
+function promoToRow(
+  promo: PromoCode,
+  opts: { includeUsedCount?: boolean } = {},
+): Record<string, unknown> {
   const row: Record<string, unknown> = {
     code: promo.code,
     discount_pct: promo.discountPct,
     max_uses: promo.maxUses,
-    used_count: promo.usedCount,
     expires_at: promo.expiresAt,
     is_active: promo.isActive,
   };
+  if (opts.includeUsedCount) row.used_count = promo.usedCount;
   if (promo.id) row.id = promo.id;
   return row;
 }
@@ -419,7 +431,7 @@ function storageGet(key: string): string | null {
 
 function storageSet(key: string, value: string): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+    if (typeof localStorage !== 'undefined') safeLocalSet(key, value);
   } catch {
     // Private mode / quota: registry still works in-memory.
   }
@@ -429,7 +441,7 @@ function readLocalPlans(): Partial<Record<PricingPlanId, PublishedPlan>> {
   try {
     const raw = storageGet(PRICING_PLANS_STORAGE_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = safeJsonParse(raw) as unknown;
     const list = Array.isArray(parsed) ? parsed : [];
     const out: Partial<Record<PricingPlanId, PublishedPlan>> = {};
     for (const item of list) {
@@ -446,7 +458,7 @@ function readLocalPromos(): PromoCode[] {
   try {
     const raw = storageGet(PROMO_CODES_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = safeJsonParse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(sanitizePromo)
@@ -620,12 +632,25 @@ export async function loadPromosForAdmin(): Promise<{
 }> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('admin_promo_codes')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const cloud = (data ?? [])
+      const client = supabase;
+      const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+        client
+          .from('admin_promo_codes')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .range(from, to),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'promo read failed');
+      }
+      if (!mayReplaceWithRead(state.promos.length, read.rows.length, read.complete)) {
+        return {
+          promos: state.promos,
+          source: 'local',
+          errorAr: 'قراءة أكواد الخصم جزئية وأصغر من النسخة المحلية — النسخة المحلية اتسابت زي ما هي.',
+        };
+      }
+      const cloud = read.rows
         .map(sanitizePromo)
         .filter((p): p is PromoCode => p !== null);
       const cloudCodes = new Set(cloud.map((p) => p.code));
@@ -634,9 +659,16 @@ export async function loadPromosForAdmin(): Promise<{
       // pushed up once the table is reachable (best effort).
       for (const promo of localOnly) {
         try {
-          await supabase.from('admin_promo_codes').upsert(promoToRow(promo), {
-            onConflict: 'code',
-          });
+          // Insert-only (ignoreDuplicates): these codes do not exist
+          // in the cloud yet, so their local used_count is the
+          // historical count; an existing cloud row is never
+          // overwritten from a stale local mirror (FLOW-54).
+          await supabase
+            .from('admin_promo_codes')
+            .upsert(promoToRow(promo, { includeUsedCount: true }), {
+              onConflict: 'code',
+              ignoreDuplicates: true,
+            });
         } catch {
           // Keep it local; the next load retries.
         }
@@ -668,16 +700,36 @@ export async function savePromo(promo: PromoCode): Promise<PersistResult> {
     return { cloud: false, errorAr: 'Supabase مش متوصّل — الكود محلي على الجهاز ده بس.' };
   }
   try {
-    const { data, error } = await supabase
+    // FLOW-54: UPDATE first with a payload that excludes used_count
+    // (server-owned); only a genuinely new code INSERTs, carrying
+    // its initial used_count. A plain upsert cannot tell the two
+    // apart and used to rewind the count from stale drafts.
+    const updated = await supabase
       .from('admin_promo_codes')
-      .upsert(promoToRow(clean), { onConflict: 'code' })
-      .select('id')
-      .single();
-    if (error) throw error;
-    if (data?.id) {
+      .update(promoToRow(clean))
+      .eq('code', clean.code)
+      .select('id, used_count');
+    if (updated.error) throw updated.error;
+    let row = Array.isArray(updated.data) ? updated.data[0] : null;
+    if (!row) {
+      const inserted = await supabase
+        .from('admin_promo_codes')
+        .insert(promoToRow(clean, { includeUsedCount: true }))
+        .select('id, used_count')
+        .single();
+      if (inserted.error) throw inserted.error;
+      row = inserted.data;
+    }
+    if (row?.id) {
+      const serverUsedCount =
+        typeof row.used_count === 'number' ? row.used_count : clean.usedCount;
       state = {
         ...state,
-        promos: state.promos.map((p) => (p.code === clean.code ? { ...p, id: data.id } : p)),
+        promos: state.promos.map((p) =>
+          p.code === clean.code
+            ? { ...p, id: row.id, usedCount: serverUsedCount }
+            : p,
+        ),
       };
       persistPromos();
       emit();
@@ -716,7 +768,7 @@ export async function deletePromo(code: string): Promise<PersistResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Public promo validation + redeem (checkout modal)
+// Public promo validation (checkout modal, display only)
 // ---------------------------------------------------------------------------
 
 export interface PromoValidation {
@@ -831,40 +883,11 @@ export async function validatePromoCode(
   return { status: 'not_found', code, discountPct: null, source: 'none' };
 }
 
-/**
- * Increment used_count after a REAL website order was saved. Never
- * call this from a demo/simulation checkout. Best effort: RPC first
- * (atomic, re-checks limits), local mirror increment as fallback.
- */
-export async function redeemPromoCode(rawCode: string): Promise<boolean> {
-  const code = normalizePromoCode(rawCode);
-  if (!code) return false;
-  let redeemed = false;
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.rpc('redeem_promo_code', { p_code: code });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        redeemed = (data[0] as { status?: string }).status === 'ok';
-      }
-    } catch {
-      redeemed = false;
-    }
-  }
-  // Mirror the increment locally when this device knows the code, so
-  // the admin list on this device stays truthful pre-SQL too.
-  if (state.promos.some((p) => p.code === code)) {
-    state = {
-      ...state,
-      promos: state.promos.map((p) =>
-        p.code === code ? { ...p, usedCount: p.usedCount + 1 } : p,
-      ),
-    };
-    persistPromos();
-    emit();
-    redeemed = true;
-  }
-  return redeemed;
-}
+// Client-side promo redemption was DELETED in Wave 1 (FLOW-2/SEC-8):
+// used_count is incremented only server-side inside
+// /api/orders/submit, atomically bound to the saved order. A browser
+// redeem double-counted on retry and could burn uses without a
+// saved order; validatePromoCode above is display-only.
 
 // ---------------------------------------------------------------------------
 // View-model merge (public pricing section + admin live preview)

@@ -1,14 +1,26 @@
-// Dynamic store fonts + accent tokens (Module 4, 2026-12-15).
+// Dynamic store fonts + accent tokens (Module 4, 2026-12-15;
+// Task B font trim, 2026-12-16).
 //
-// The Studio font picker (FullPageStoreStudio FONT_FAMILIES) and the
-// template metas name CSS font-family stacks such as
-// "'Almarai', 'Cairo', sans-serif". index.html preloads the common
-// families in one combined Google Fonts link, but a bought store /
-// Studio preview must not depend on that link staying complete:
-// ensureGoogleFontLoaded() injects a per-family CSS2 <link> for any
-// known family in a stack that is not already loaded, idempotently
-// (a family already present via index.html's combined link or a
-// previous injection is never injected twice).
+// index.html now loads ONLY the core families (Cairo + IBM Plex Sans
+// Arabic, with preconnect). Every other family — Studio picker fonts,
+// template-meta stacks, catalog display fonts (Amiri / El Messiri /
+// Reem Kufi / Lalezar / Changa / Marhey), design-world display fonts,
+// TextHighlightRule overrides, platform .font-curly (Marhey) — loads
+// ON DEMAND through ensureGoogleFontLoaded() when its surface mounts:
+//   card      ScaledFirstFoldStage IntersectionObserver (400px margin,
+//             same trigger that lazy-mounts the cover canvas)
+//   preview   TemplateLiveStorefront (modal + demo route)
+//   studio    FullPageStoreStudio effect (+ picker families on mount)
+//   store     TenantLiveStore effect
+//   headline  StyledRichHeadline rule fonts
+//
+// Batching: calls made in the same tick (one commit's effects, one
+// IntersectionObserver callback mounting several cards) are coalesced
+// into ONE combined CSS2 <link> flushed on a microtask, families
+// sorted alphabetically (CSS2 rejects unsorted family lists). A
+// family already loaded — index.html core link, a previous batch, or
+// still queued — is never requested twice. The woff2 files themselves
+// stay browser-lazy: @font-face downloads only when a glyph renders.
 //
 // storeThemeVars() is the single binding every storefront root
 // (Studio preview generic + paradigm, TenantLiveStore generic +
@@ -31,54 +43,63 @@
 
 import { contrastTextOn, withAlpha } from './theme-contrast';
 
-const css2 = (family: string, axis: string): string =>
-  `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:${axis}&display=swap`;
-
 /**
- * Canonical family name -> Google Fonts CSS2 URL. Covers every Studio
- * picker font plus the display families template metas / highlight
- * rules use (Amiri, Playfair Display, Plus Jakarta Sans). Weights
- * mirror index.html's combined link so a dynamically injected family
- * renders identically to the preloaded one.
+ * Canonical family name -> CSS2 axis spec. Covers every Studio picker
+ * font, every template-meta / design-world / catalog-display family
+ * and the platform display fallbacks. Weights mirror the pre-trim
+ * index.html combined link so an on-demand family renders identically
+ * to the old preloaded one. Reem Kufi (catalog display font for
+ * 18/144 templates) was missing here before Task B — it only ever
+ * arrived via that combined link.
  */
-export const DYNAMIC_FONT_CSS2: Record<string, string> = {
-  Cairo: css2('Cairo', 'wght@400;600;700;800;900'),
-  Tajawal: css2('Tajawal', 'wght@400;500;700;800'),
-  Almarai: css2('Almarai', 'wght@400;700;800'),
-  Alexandria: css2('Alexandria', 'wght@400;600;700;800'),
-  'Readex Pro': css2('Readex Pro', 'wght@400;500;600;700'),
-  Marhey: css2('Marhey', 'wght@500;700'),
-  'Noto Naskh Arabic': css2('Noto Naskh Arabic', 'wght@400;500;600;700'),
-  'Noto Kufi Arabic': css2('Noto Kufi Arabic', 'wght@400;600;700;800'),
-  'El Messiri': css2('El Messiri', 'wght@400;500;600;700'),
-  'IBM Plex Sans Arabic': css2('IBM Plex Sans Arabic', 'wght@400;500;600;700'),
-  'Baloo Bhaijaan 2': css2('Baloo Bhaijaan 2', 'wght@500;600;700;800'),
-  Changa: css2('Changa', 'wght@600;700;800'),
-  Amiri: css2('Amiri', 'ital,wght@0,400;0,700;1,400;1,700'),
-  'Playfair Display': css2(
-    'Playfair Display',
-    'ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700',
-  ),
-  'Plus Jakarta Sans': css2('Plus Jakarta Sans', 'wght@400;500;600;700;800'),
-  // Latin display families template metas + design worlds name as the
-  // FIRST stack entry (Archivo/Inter/Poppins/Jost/Anton/Cormorant/
-  // Quicksand) and the platform heading fallbacks (Caveat/Lalezar,
-  // index.css). Audit C (2026-12-15): these nine were missing, so a
-  // bought store depended solely on index.html's combined link.
-  Archivo: css2('Archivo', 'wght@400;500;600;700;800;900'),
-  Inter: css2('Inter', 'wght@400;500;600;700;800'),
-  Poppins: css2('Poppins', 'wght@400;500;600;700;800'),
-  Jost: css2('Jost', 'wght@400;500;600;700'),
-  Anton: css2('Anton', 'wght@400'),
-  'Cormorant Garamond': css2('Cormorant Garamond', 'wght@500;600;700'),
-  Quicksand: css2('Quicksand', 'wght@400;500;600;700'),
-  Caveat: css2('Caveat', 'wght@600;700'),
-  Lalezar: css2('Lalezar', 'wght@400'),
+export const DYNAMIC_FONT_AXES: Record<string, string> = {
+  Cairo: 'wght@400;500;700;800;900',
+  Tajawal: 'wght@400;500;700;800',
+  Almarai: 'wght@400;700;800',
+  Alexandria: 'wght@400;600;700;800',
+  'Readex Pro': 'wght@400;500;600;700',
+  Marhey: 'wght@500;700',
+  'Noto Naskh Arabic': 'wght@400;500;600;700',
+  'Noto Kufi Arabic': 'wght@400;600;700;800',
+  'El Messiri': 'wght@400;500;600;700',
+  'IBM Plex Sans Arabic': 'wght@400;500;600;700',
+  'Baloo Bhaijaan 2': 'wght@500;600;700;800',
+  Changa: 'wght@600;700;800',
+  'Reem Kufi': 'wght@500;700',
+  Amiri: 'ital,wght@0,400;0,700;1,400;1,700',
+  'Playfair Display': 'ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700',
+  'Plus Jakarta Sans': 'wght@400;500;600;700;800',
+  Archivo: 'wght@400;500;600;700;800;900',
+  Inter: 'wght@400;500;600;700;800',
+  Poppins: 'wght@400;500;600;700;800',
+  Jost: 'wght@400;500;600;700',
+  Anton: 'wght@400',
+  'Cormorant Garamond': 'wght@500;600;700',
+  Quicksand: 'wght@400;500;600;700',
+  Caveat: 'wght@600;700',
+  Lalezar: 'wght@400',
 };
+
+const familyParam = (family: string): string =>
+  `family=${family.replace(/ /g, '+')}:${DYNAMIC_FONT_AXES[family]}`;
+
+/** Combined CSS2 URL for a set of families (alphabetical = CSS2 rule). */
+export function googleFontsCss2Url(families: readonly string[]): string {
+  const params = [...new Set(families)]
+    .filter((family) => family in DYNAMIC_FONT_AXES)
+    .sort((a, b) => a.localeCompare(b))
+    .map(familyParam);
+  return `https://fonts.googleapis.com/css2?${params.join('&')}&display=swap`;
+}
+
+/** Canonical family name -> single-family CSS2 URL (compat export). */
+export const DYNAMIC_FONT_CSS2: Record<string, string> = Object.fromEntries(
+  Object.keys(DYNAMIC_FONT_AXES).map((family) => [family, googleFontsCss2Url([family])]),
+);
 
 /** Lower-cased lookup incl. the short names specs/copy use. */
 const CANONICAL_BY_LOWER: Record<string, string> = {
-  ...Object.fromEntries(Object.keys(DYNAMIC_FONT_CSS2).map((name) => [name.toLowerCase(), name])),
+  ...Object.fromEntries(Object.keys(DYNAMIC_FONT_AXES).map((name) => [name.toLowerCase(), name])),
   playfair: 'Playfair Display',
   'plus jakarta': 'Plus Jakarta Sans',
   'noto naskh': 'Noto Naskh Arabic',
@@ -110,45 +131,91 @@ export function googleFontCss2Url(family: string): string | null {
   return canonical ? DYNAMIC_FONT_CSS2[canonical] : null;
 }
 
+// --- Batched on-demand loading -------------------------------------
+// `queuedOrLoaded` is marked synchronously at request time so repeat
+// calls in the same tick (or any later tick) never re-queue a family;
+// `pendingBatch` accumulates until the microtask flush emits one link.
+const queuedOrLoaded = new Set<string>();
+let pendingBatch = new Set<string>();
+let flushScheduled = false;
+
+/** Families a stylesheet already in the document provides (index.html
+ *  core link or a previous batch), detected by family= token. The
+ *  token check is boundary-aware: `family=Cairo:` must not match a
+ *  hypothetical `family=CairoFoo:`, and `family=IBM+Plex+Sans+Arabic:`
+ *  is matched whole. */
+function familiesAlreadyInDocument(): Set<string> {
+  const found = new Set<string>();
+  const hrefs = Array.from(
+    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+    (link) => link.getAttribute('href') ?? '',
+  );
+  for (const family of Object.keys(DYNAMIC_FONT_AXES)) {
+    const token = `family=${family.replace(/ /g, '+')}:`;
+    const bare = `family=${family.replace(/ /g, '+')}&`;
+    if (hrefs.some((href) => href.includes(token) || href.includes(bare))) {
+      found.add(family);
+    }
+  }
+  return found;
+}
+
+function flushFontBatch(): void {
+  flushScheduled = false;
+  const batch = [...pendingBatch];
+  pendingBatch = new Set<string>();
+  if (batch.length === 0 || typeof document === 'undefined') return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = googleFontsCss2Url(batch);
+  link.dataset.dynamicFonts = batch.slice().sort((a, b) => a.localeCompare(b)).join(',');
+  document.head.appendChild(link);
+}
+
 /**
- * Ensure every known family in `stackOrFamily` (a full CSS stack or a
- * single family name) has a Google Fonts stylesheet in the document.
- * Idempotent: families already loaded — via index.html's combined
- * link (detected by the `family=Name` token in its href) or a prior
- * injection (data-dynamic-font marker) — are skipped, so calling this
- * on every preview render / font change never duplicates links.
- * Returns the canonical family names that are loaded after the call.
- * No-ops outside the browser.
+ * Ensure every known family in each stack has a Google Fonts
+ * stylesheet on its way. Idempotent and batched (see header): safe to
+ * call on every render/effect/viewport entry. Returns the canonical
+ * family names recognised across the stacks. No-ops outside browser.
  */
-export function ensureGoogleFontLoaded(
-  stackOrFamily: string | null | undefined,
+export function ensureGoogleFontsLoaded(
+  ...stacks: readonly (string | null | undefined)[]
 ): string[] {
   const families = [
     ...new Set(
-      parseFontStack(stackOrFamily)
-        .map(canonicalFontFamily)
-        .filter((name): name is string => name !== null),
+      stacks.flatMap((stack) =>
+        parseFontStack(stack)
+          .map(canonicalFontFamily)
+          .filter((name): name is string => name !== null),
+      ),
     ),
   ];
   if (families.length === 0 || typeof document === 'undefined') return families;
 
-  const existingHrefs = Array.from(
-    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    (link) => link.getAttribute('href') ?? '',
-  );
+  // Seed from the document once per call is O(links x families) with
+  // both tiny; it also covers a core link swapped in after first use.
+  for (const family of familiesAlreadyInDocument()) queuedOrLoaded.add(family);
+
+  let queuedAny = false;
   for (const family of families) {
-    const token = `family=${family.replace(/ /g, '+')}`;
-    const alreadyLoaded =
-      document.querySelector(`link[data-dynamic-font="${family}"]`) !== null ||
-      existingHrefs.some((href) => href.includes(token));
-    if (alreadyLoaded) continue;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = DYNAMIC_FONT_CSS2[family];
-    link.dataset.dynamicFont = family;
-    document.head.appendChild(link);
+    if (queuedOrLoaded.has(family)) continue;
+    queuedOrLoaded.add(family);
+    pendingBatch.add(family);
+    queuedAny = true;
+  }
+  if (queuedAny && !flushScheduled) {
+    flushScheduled = true;
+    if (typeof queueMicrotask === 'function') queueMicrotask(flushFontBatch);
+    else setTimeout(flushFontBatch, 0);
   }
   return families;
+}
+
+/** Single-stack variant kept for existing call sites. */
+export function ensureGoogleFontLoaded(
+  stackOrFamily: string | null | undefined,
+): string[] {
+  return ensureGoogleFontsLoaded(stackOrFamily);
 }
 
 export interface StoreThemeInput {

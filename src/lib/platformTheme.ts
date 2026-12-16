@@ -3,6 +3,7 @@
 // Toggle lives ONLY in the main website header. Store-appearance
 // light/dark inside Studio is customer-store design, unrelated.
 import { useCallback, useEffect, useState } from 'react';
+import { safeLocalSet } from './safe';
 
 export type PlatformTheme = 'light' | 'dark';
 export const PLATFORM_THEME_KEY = 'sketch_platform_theme';
@@ -28,9 +29,9 @@ export function applyPlatformTheme(theme: PlatformTheme): void {
   el.setAttribute('data-admin-theme', theme);
   el.classList.toggle('dark', theme === 'dark');
   try {
-    window.localStorage.setItem(PLATFORM_THEME_KEY, theme);
+    safeLocalSet(PLATFORM_THEME_KEY, theme);
     // Keep legacy keys in sync so any not-yet-migrated reader agrees.
-    for (const k of LEGACY_KEYS) window.localStorage.setItem(k, theme);
+    for (const k of LEGACY_KEYS) safeLocalSet(k, theme);
   } catch { /* session-only */ }
   window.dispatchEvent(new CustomEvent(PLATFORM_THEME_EVENT, { detail: theme }));
 }

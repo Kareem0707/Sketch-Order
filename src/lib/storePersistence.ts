@@ -37,6 +37,12 @@ import { formatDateArLatin } from '../utils/format-numbers';
 import { isEmptyOverwrite } from './dataLossGuards';
 import { normalizePaymentSettings, type MerchantPaymentSettings } from './merchantPayments';
 import { normalizeHeroArchetype } from './heroArchetypes';
+import {
+  queryOwnerTenantStores,
+  queryPublicTenantStores,
+} from './tenantStoreReads';
+import { safeFiniteNonNeg, safeLocalSet, safeJsonParse } from './safe';
+import { fetchAllPaginated } from './paginated';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
 const STORES_KEY = 'sketch_tenant_stores';
@@ -90,8 +96,10 @@ export interface TenantStoreRow {
   subdomain: string;
   brand_name: string;
   owner_name: string;
-  owner_phone: string;
-  owner_email: string | null;
+  // Absent on public-column reads (SEC-18: owner_phone/owner_email
+  // are owner-view-only after Wave 0); present on owner reads.
+  owner_phone?: string | null;
+  owner_email?: string | null;
   plan_tier: 'standard' | 'pro' | 'custom';
   status: 'active' | 'pending' | 'suspended';
   template_id: string;
@@ -104,6 +112,10 @@ export interface TenantStoreRow {
   // Module 2 (supabase/merchant-payments-migration.sql). Optional:
   // absent on rows read before that SQL runs.
   payment_settings_json?: MerchantPaymentSettings | null;
+  // FLOW-41: merchant per-governorate shipping fees column. The
+  // server checkout reads it (store-order-core.resolveShippingSettings);
+  // the client must map it too or displayed != charged.
+  shipping_rates_json?: Record<string, unknown> | null;
 }
 
 export interface TenantOrderRow {
@@ -123,6 +135,15 @@ export interface TenantOrderRow {
   // Module 2 columns (merchant-payments-migration.sql), optional pre-SQL.
   payment_receipt_url?: string | null;
   payment_reference?: string | null;
+  // WAVE 1 inventory columns (optional pre-SQL): checkout deducts at
+  // placement and stamps stock_state='deducted'; cancel restores once.
+  stock_applied?: boolean | null;
+  stock_state?: string | null;
+  shipping_fee?: number | null;
+  promo_code?: string | null;
+  discount_amount?: number | null;
+  cogs_total?: number | null;
+  net_profit?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +250,39 @@ function clientOrderToWebsiteOrderRow(
   };
 }
 
+/** Normalize shipping_rates_json (flat fee map or nested
+ *  shippingFees/fees/rates + default/threshold) into merchantSettings
+ *  fields, mirroring the server resolver exactly. Column wins. */
+export function shippingSettingsFromColumn(
+  column: Record<string, unknown> | null | undefined,
+): { shippingFees?: Record<string, number>; shippingFeeDefault?: number; freeShippingThreshold?: number } {
+  if (!column || typeof column !== 'object') return {};
+  const nested = column.shippingFees ?? column.fees ?? column.rates;
+  const source =
+    nested && typeof nested === 'object' && !Array.isArray(nested)
+      ? (nested as Record<string, unknown>)
+      : column;
+  const fees: Record<string, number> = {};
+  for (const [gov, fee] of Object.entries(source)) {
+    if (['shippingFeeDefault', 'defaultFee', 'default', 'freeShippingThreshold', 'freeThreshold'].includes(gov)) continue;
+    const n = typeof fee === 'number' || typeof fee === 'string' ? Number(fee) : NaN;
+    if (Number.isFinite(n) && n >= 0) fees[gov] = safeFiniteNonNeg(n);
+  }
+  const out: ReturnType<typeof shippingSettingsFromColumn> = {};
+  if (Object.keys(fees).length) out.shippingFees = fees;
+  const defRaw = column.shippingFeeDefault ?? column.defaultFee ?? column.default;
+  if (typeof defRaw === 'number' || typeof defRaw === 'string') {
+    const def = Number(defRaw);
+    if (Number.isFinite(def) && def >= 0) out.shippingFeeDefault = safeFiniteNonNeg(def);
+  }
+  const thrRaw = column.freeShippingThreshold ?? column.freeThreshold;
+  if (typeof thrRaw === 'number' || typeof thrRaw === 'string') {
+    const thr = Number(thrRaw);
+    if (Number.isFinite(thr) && thr > 0) out.freeShippingThreshold = safeFiniteNonNeg(thr);
+  }
+  return out;
+}
+
 export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount {
   // Module 2: payment_settings_json column wins over the
   // store_config.paymentSettings mirror; either may be absent pre-SQL.
@@ -236,19 +290,29 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     row.payment_settings_json && Object.keys(row.payment_settings_json).length > 0
       ? normalizePaymentSettings(row.payment_settings_json)
       : undefined;
+  const shippingFromColumn = shippingSettingsFromColumn(row.shipping_rates_json);
   return {
     tenantId: row.tenant_id,
     subdomain: row.subdomain,
     brandName: row.brand_name,
     ownerName: row.owner_name,
-    ownerPhone: row.owner_phone,
+    ownerPhone: row.owner_phone ?? '',
     ownerEmail: row.owner_email ?? undefined,
     planTier: row.plan_tier,
     status: row.status,
     templateId: row.template_id as TemplateId,
-    storeConfig: columnSettings
-      ? { ...row.store_config, paymentSettings: columnSettings }
-      : row.store_config,
+    storeConfig: {
+      ...row.store_config,
+      ...(columnSettings ? { paymentSettings: columnSettings } : {}),
+      ...(Object.keys(shippingFromColumn).length
+        ? {
+            merchantSettings: {
+              ...row.store_config?.merchantSettings,
+              ...shippingFromColumn,
+            },
+          }
+        : {}),
+    },
     paymentSettingsJson: columnSettings ?? row.store_config?.paymentSettings,
     createdAt: row.created_at,
     salesTotal: row.sales_total,
@@ -286,6 +350,7 @@ function tenantStoreAccountToRow(
 }
 
 export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustomerOrder {
+  const envelope = parsePaymentReference(row.payment_reference);
   return {
     id: row.display_id || row.id,
     // Keep the row uuid: status updates match on it, never on the
@@ -303,7 +368,18 @@ export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustom
     status: row.status,
     notes: row.notes ?? undefined,
     paymentReceiptUrl: row.payment_receipt_url ?? undefined,
-    ...parsePaymentReference(row.payment_reference),
+    ...envelope,
+    // Dedicated WAVE 1 columns win over the envelope when present.
+    shippingFee: row.shipping_fee ?? envelope.shippingFee,
+    promoCode: row.promo_code ?? envelope.promoCode,
+    discountAmount: row.discount_amount ?? envelope.discountAmount,
+    cogsTotal: row.cogs_total ?? envelope.cogsTotal,
+    netProfit: row.net_profit ?? envelope.netProfit,
+    stockApplied: row.stock_applied === true,
+    stockState:
+      row.stock_state === 'deducted' || row.stock_state === 'restored' || row.stock_state === 'none'
+        ? row.stock_state
+        : undefined,
   };
 }
 
@@ -314,54 +390,33 @@ function parsePaymentReference(raw: string | null | undefined): {
   paymentReference?: string;
   paymentDiscountAmount?: number;
   codFee?: number;
+  shippingFee?: number;
+  promoCode?: string;
+  discountAmount?: number;
+  cogsTotal?: number;
+  netProfit?: number;
 } {
   if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const parsed = safeJsonParse(raw) as Record<string, unknown>;
     if (parsed && typeof parsed === 'object') {
+      const numOrUndef = (v: unknown): number | undefined =>
+        typeof v === 'number' && Number.isFinite(v) ? v : undefined;
       return {
-        paymentReference: typeof parsed.ref === 'string' ? parsed.ref : undefined,
+        paymentReference: typeof parsed.ref === 'string' && parsed.ref ? parsed.ref : undefined,
         paymentDiscountAmount:
           typeof parsed.discount === 'number' && parsed.discount > 0 ? parsed.discount : undefined,
         codFee: typeof parsed.codFee === 'number' && parsed.codFee > 0 ? parsed.codFee : undefined,
+        // WAVE 1 server-checkout breakdown envelope.
+        shippingFee: numOrUndef(parsed.shippingFee),
+        promoCode: typeof parsed.promoCode === 'string' && parsed.promoCode ? parsed.promoCode : undefined,
+        discountAmount: numOrUndef(parsed.discountAmount) || undefined,
+        cogsTotal: numOrUndef(parsed.cogsTotal),
+        netProfit: numOrUndef(parsed.netProfit),
       };
     }
   } catch { /* plain reference string */ }
   return { paymentReference: raw };
-}
-
-function encodePaymentReference(order: TenantCustomerOrder): string | null {
-  const discount = order.paymentDiscountAmount ?? 0;
-  const codFee = order.codFee ?? 0;
-  if (!order.paymentReference && !discount && !codFee) return null;
-  if (!discount && !codFee) return order.paymentReference ?? null;
-  return JSON.stringify({ ref: order.paymentReference ?? '', discount, codFee });
-}
-
-function tenantCustomerOrderToRow(
-  order: TenantCustomerOrder,
-  includePaymentColumns = true,
-): Record<string, unknown> {
-  const paymentReference = encodePaymentReference(order);
-  return {
-    ...(includePaymentColumns && order.paymentReceiptUrl
-      ? { payment_receipt_url: order.paymentReceiptUrl }
-      : {}),
-    ...(includePaymentColumns && paymentReference
-      ? { payment_reference: paymentReference }
-      : {}),
-    display_id: order.id,
-    tenant_subdomain: order.tenantSubdomain,
-    customer_name: order.customerName,
-    customer_phone: order.customerPhone,
-    customer_governorate: order.customerGovernorate,
-    customer_address: order.customerAddress,
-    items: order.items,
-    total_amount: order.totalAmount,
-    payment_method: order.paymentMethod,
-    status: order.status,
-    notes: order.notes ?? null,
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -370,7 +425,7 @@ function tenantCustomerOrderToRow(
 function readLocalOrders(): ClientOrderRequest[] {
   try {
     const raw = localStorage.getItem(ORDERS_KEY);
-    return raw ? (JSON.parse(raw) as ClientOrderRequest[]) : [];
+    return safeJsonParse<ClientOrderRequest[]>(raw, [], Array.isArray);
   } catch {
     return [];
   }
@@ -378,7 +433,7 @@ function readLocalOrders(): ClientOrderRequest[] {
 
 function writeLocalOrders(orders: ClientOrderRequest[]): void {
   try {
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+    safeLocalSet(ORDERS_KEY, JSON.stringify(orders));
   } catch (e) {
     console.error(e);
   }
@@ -387,7 +442,7 @@ function writeLocalOrders(orders: ClientOrderRequest[]): void {
 function readLocalStores(): Record<string, TenantStoreAccount> {
   try {
     const raw = localStorage.getItem(STORES_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, TenantStoreAccount>) : {};
+    return safeJsonParse<Record<string, TenantStoreAccount>>(raw, {}, (v): v is Record<string, TenantStoreAccount> => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
   } catch {
     return {};
   }
@@ -395,7 +450,7 @@ function readLocalStores(): Record<string, TenantStoreAccount> {
 
 function writeLocalStores(stores: Record<string, TenantStoreAccount>): void {
   try {
-    localStorage.setItem(STORES_KEY, JSON.stringify(stores));
+    safeLocalSet(STORES_KEY, JSON.stringify(stores));
   } catch (e) {
     console.error(e);
   }
@@ -404,7 +459,7 @@ function writeLocalStores(stores: Record<string, TenantStoreAccount>): void {
 function readLocalTenantOrders(subdomain: string): TenantCustomerOrder[] {
   try {
     const raw = localStorage.getItem(tenantOrdersKey(subdomain));
-    return raw ? (JSON.parse(raw) as TenantCustomerOrder[]) : [];
+    return safeJsonParse<TenantCustomerOrder[]>(raw, [], Array.isArray);
   } catch {
     return [];
   }
@@ -415,7 +470,7 @@ function writeLocalTenantOrders(
   orders: TenantCustomerOrder[],
 ): void {
   try {
-    localStorage.setItem(tenantOrdersKey(subdomain), JSON.stringify(orders));
+    safeLocalSet(tenantOrdersKey(subdomain), JSON.stringify(orders));
   } catch (e) {
     console.error(e);
   }
@@ -438,9 +493,13 @@ function saveWebsiteOrderLocal(order: ClientOrderRequest): void {
 }
 
 /**
- * Submit a website order. When Supabase is configured the order is
- * inserted into `website_orders` and the receipt is uploaded to the
- * private `receipts` bucket at `receipts/<row-uuid>/<filename>`.
+ * Submit a website order (legacy path; checkout normally goes
+ * through POST /api/orders/submit). When Supabase is configured the
+ * order is inserted into `website_orders` and the receipt is
+ * uploaded through POST /api/orders/upload-receipt (WAVE 3
+ * SEC11/21/34: server magic-byte validation, private order-receipts
+ * bucket, `SK-XXXXXX/<uuid>.<ext>` path — no direct anon storage
+ * insert from the browser).
  * On ANY Supabase failure the order is saved to localStorage instead
  * (same as before) and the error is returned — the order is never lost.
  */
@@ -467,16 +526,10 @@ export async function submitWebsiteOrder(
   let insertedRowId: string | null = null;
   try {
     if (receiptFile) {
-      const safeName = receiptFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      receiptPath = `receipts/${newRowId}/${safeName}`;
-      // upsert is intentionally false: the path contains a fresh UUID, so
-      // no conflict can occur — and upsert:true makes Storage run an
-      // ON CONFLICT DO UPDATE, which needs an UPDATE policy on
-      // storage.objects that anon does not (and should not) have.
-      const { error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(receiptPath, receiptFile, { upsert: false });
-      if (uploadError) throw uploadError;
+      receiptPath = await uploadWebsiteOrderReceipt(order.id, receiptFile);
+      if (!receiptPath) {
+        throw new Error('receipt upload failed (server upload-receipt endpoint)');
+      }
     }
 
     // The ordered Studio config travels in store_config (added 2026-12-01).
@@ -517,15 +570,10 @@ export async function submitWebsiteOrder(
     }
     // The receipt is uploaded BEFORE the row is inserted, so an insert
     // failure leaves the just-uploaded object orphaned in the private
-    // receipts bucket with no order pointing at it. Delete it so the
-    // bucket does not accumulate stray receipt images.
-    if (receiptPath) {
-      try {
-        await supabase.storage.from('receipts').remove([receiptPath]);
-      } catch {
-        // Best effort only; the local copy below is the safety net.
-      }
-    }
+    // order-receipts bucket with no order pointing at it. The browser
+    // has no delete rights there by design (Wave 3); the orphan is a
+    // private, unreferenced object and the local copy below is the
+    // safety net.
     saveWebsiteOrderLocal(order);
     return {
       savedTo: 'local',
@@ -534,22 +582,35 @@ export async function submitWebsiteOrder(
   }
 }
 
+/** Which private bucket a stored receipt path lives in: legacy
+ *  `receipts/<uuid>/<file>` paths are in `receipts`; server-uploaded
+ *  `SK-XXXXXX/<uuid>.<ext>` paths are in `order-receipts`. */
+export function receiptBucketForPath(receiptPath: string): 'receipts' | 'order-receipts' {
+  return receiptPath.startsWith('receipts/') ? 'receipts' : 'order-receipts';
+}
+
 /** Load website orders, newest first. Falls back to localStorage on error. */
 export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
   if (!isSupabaseConfigured || !supabase) return readLocalOrders();
   try {
-    const { data, error } = await supabase
-      .from('website_orders')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as WebsiteOrderRow[];
+    const client = supabase;
+    const read = await fetchAllPaginated<WebsiteOrderRow>((from, to) =>
+      client
+        .from('website_orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(from, to),
+    );
+    if (!read.complete && read.rows.length === 0) {
+      throw new Error(read.error?.message ?? 'website_orders read failed');
+    }
+    const rows = read.rows;
     const orders: ClientOrderRequest[] = [];
     for (const row of rows) {
       let receiptUrl: string | undefined;
       if (row.receipt_path) {
         const { data: signed, error: signError } = await supabase.storage
-          .from('receipts')
+          .from(receiptBucketForPath(row.receipt_path))
           .createSignedUrl(row.receipt_path, 3600);
         if (!signError && signed?.signedUrl) receiptUrl = signed.signedUrl;
       }
@@ -570,7 +631,7 @@ export async function getFreshReceiptSignedUrl(receiptPath: string): Promise<str
   if (!isSupabaseConfigured || !supabase) return null;
   try {
     const { data: signed, error } = await supabase.storage
-      .from('receipts')
+      .from(receiptBucketForPath(receiptPath))
       .createSignedUrl(receiptPath, 3600);
     if (error || !signed?.signedUrl) return null;
     return signed.signedUrl;
@@ -596,7 +657,7 @@ export async function getFreshReceiptSignedUrl(receiptPath: string): Promise<str
  * (see supabase/schema.sql) — a direct status UPDATE is denied. Status
  * updates go through the SECURITY DEFINER function
  * `admin_update_website_order_status`, which checks the caller's JWT
- * email against the two admin emails. Until that migration is applied to
+ * email against the platform admin email (kelshafie8743 only). Until that migration is applied to
  * the live DB the RPC fails with PGRST202 (function not found) and we
  * fall back to the direct update, which still works under the old broad
  * grant — so either apply order (migration first, code second, or the
@@ -696,10 +757,18 @@ export async function loadTenantStores(
 ): Promise<Record<string, TenantStoreAccount>> {
   if (!isSupabaseConfigured || !supabase) return readLocalStores();
   try {
-    const { data, error } = await supabase
-      .from('tenant_stores')
-      .select('*')
-      .order('created_at', { ascending: false });
+    // Owner/admin list (SEC-18): owner view first (admin sees all,
+    // a merchant their own), base-table fallback pre-Wave-0 SQL;
+    // an anon caller ends on the public columns (active stores,
+    // no owner fields) instead of an error.
+    let { data, error } = await queryOwnerTenantStores((q) =>
+      q.order('created_at', { ascending: false }),
+    );
+    if (error) {
+      ({ data, error } = await queryPublicTenantStores((q) =>
+        q.order('created_at', { ascending: false }),
+      ));
+    }
     if (error) throw error;
     const rows = (data ?? []) as unknown as TenantStoreRow[];
     const stores: Record<string, TenantStoreAccount> = {};
@@ -730,11 +799,11 @@ export async function loadTenantStoresByOwnerEmail(
   if (!cleanEmail) return {};
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('tenant_stores')
-        .select('*')
-        .ilike('owner_email', cleanEmail)
-        .order('created_at', { ascending: false });
+      // Owner read (SEC-18): owner_email is only selectable through
+      // owner_tenant_stores after Wave 0; base fallback pre-SQL.
+      const { data, error } = await queryOwnerTenantStores((q) =>
+        q.ilike('owner_email', cleanEmail).order('created_at', { ascending: false }),
+      );
       if (error) throw error;
       const rows = (data ?? []) as unknown as TenantStoreRow[];
       const stores: Record<string, TenantStoreAccount> = {};
@@ -765,13 +834,22 @@ export async function loadTenantStore(
     return local ? hydrateStore(local) : null;
   }
   try {
-    const { data, error } = await supabase
-      .from('tenant_stores')
-      .select('*')
-      .eq('subdomain', subdomain)
-      .single();
-    if (error) return null;
-    return hydrateStore(tenantStoreRowToAccount(data as unknown as TenantStoreRow));
+    // Owner view first: a signed-in owner/admin gets the full row
+    // (owner_email/owner_phone for the portal gate + save merge,
+    // pending stores included). Everyone else — and pre-Wave-0,
+    // where the view does not exist — falls through to the public
+    // columns on the base table (active stores for anon).
+    const owner = await queryOwnerTenantStores((q) =>
+      q.eq('subdomain', subdomain).maybeSingle(),
+    );
+    if (!owner.error && owner.data) {
+      return hydrateStore(tenantStoreRowToAccount(owner.data as TenantStoreRow));
+    }
+    const { data, error } = await queryPublicTenantStores((q) =>
+      q.eq('subdomain', subdomain).maybeSingle(),
+    );
+    if (error || !data) return null;
+    return hydrateStore(tenantStoreRowToAccount(data as TenantStoreRow));
   } catch (err) {
     if (opts?.cloudOnly) {
       console.error('Supabase store load failed (cloud-only, no local fallback):', err);
@@ -813,9 +891,13 @@ export async function loadTenantStore(
 //   - a tagline that is exactly another template's default hero/tagline/
 //     description/heroLine falls back to the own template's hero line,
 //     then the store name. A merchant-written tagline is untouched.
-//   - economy (planTier 'standard'/absent): categories capped at 4 with
-//     «الكل» virtual (never counted), products capped at 40, both after
-//     dedupe + foreign filtering so counts are never bleed-inflated.
+//   - FLOW-37 (WAVE 1): NO economy cap here. The old sanitize
+//     destructively sliced products to 40 / categories to 4 on every
+//     load+save, so a stale/absent planTier permanently deleted a
+//     Pro merchant's catalog. Caps are enforced ONLY on ADD actions
+//     (portal product/category add via config/merchant-plans quotas;
+//     the load-time top-up fill below), never by truncating what is
+//     already stored.
 export const ECONOMY_MAX_CATEGORIES = 4;
 export const ECONOMY_MAX_PRODUCTS = 40;
 const ALL_CATEGORY = 'الكل';
@@ -836,6 +918,12 @@ interface TemplateCatalogIndex {
   ownHeroLines: Set<string>;
   foreignHeroLines: Set<string>;
   ownHeroFallback: string | undefined;
+  // FLOW-39: foreign hero title/image/designWorld bleed.
+  ownPreviewImages: Set<string>;
+  foreignPreviewImages: Set<string>;
+  ownDesignWorld: string | undefined;
+  foreignDefaultNames: Set<string>;
+  ownDisplayName: string | undefined;
 }
 
 const catalogIndexCache = new Map<string, TemplateCatalogIndex>();
@@ -897,6 +985,23 @@ function templateCatalogIndex(templateId: string): TemplateCatalogIndex {
     }
   }
   const ownMeta = templatesCatalog().find((t) => t.id === templateId);
+  const displayNameOf = (nameEn: string | undefined): string =>
+    (nameEn ?? '').split(' — ')[0]?.trim() ?? '';
+  const ownPreviewImages = new Set(
+    [canonicalImage(ownMeta?.previewImage)].filter(Boolean),
+  );
+  const foreignPreviewImages = new Set<string>();
+  const foreignDefaultNames = new Set<string>();
+  for (const meta of templatesCatalog()) {
+    if (meta.id === templateId) continue;
+    const img = canonicalImage(meta.previewImage);
+    if (img && !ownPreviewImages.has(img)) foreignPreviewImages.add(img);
+    const head = displayNameOf(meta.nameEn);
+    if (head && head !== displayNameOf(ownMeta?.nameEn)) {
+      foreignDefaultNames.add(head);
+    }
+    if (meta.nameEn?.trim()) foreignDefaultNames.add(meta.nameEn.trim());
+  }
   const index: TemplateCatalogIndex = {
     ownCategories,
     foreignCategories,
@@ -908,6 +1013,11 @@ function templateCatalogIndex(templateId: string): TemplateCatalogIndex {
     foreignHeroLines,
     ownHeroFallback:
       taglinesMap()[templateId as TemplateId] ?? ownMeta?.eo?.heroLine,
+    ownPreviewImages,
+    foreignPreviewImages,
+    ownDesignWorld: ownMeta?.designWorld,
+    foreignDefaultNames,
+    ownDisplayName: displayNameOf(ownMeta?.nameEn) || undefined,
   };
   catalogIndexCache.set(templateId, index);
   return index;
@@ -944,7 +1054,8 @@ export function foreignTemplateHeroFallback(
   return index.ownHeroFallback ?? storeName;
 }
 
-/** Economy category cap: «الكل» is virtual and never counted. */
+/** Economy category cap for ADD paths only (FLOW-37): «الكل» is
+ *  virtual and never counted. Never applied to stored data. */
 export function capEconomyCategories(categories: string[]): string[] {
   const real = categories.filter((c) => c !== ALL_CATEGORY).slice(0, ECONOMY_MAX_CATEGORIES);
   return categories.includes(ALL_CATEGORY) ? [ALL_CATEGORY, ...real] : real;
@@ -954,18 +1065,22 @@ export function sanitizeStoreConfig(
   config: CustomStoreConfig,
   templateId: string,
   planTier: string | null | undefined,
+  brandName?: string,
 ): CustomStoreConfig {
   if (!config) return config;
   const index = templateCatalogIndex(templateId);
-  const economy = isEconomyPlan(planTier ?? config.planTier);
+  // FLOW-37: planTier is accepted for signature compatibility but
+  // NEVER truncates stored products/categories (see header). An
+  // over-cap catalog stays whole; only ADD actions refuse beyond
+  // the economy 40/4 limits.
+  void planTier;
 
   const seenIds = new Set<string>();
-  let products = (config.products ?? []).filter((p) => {
+  const products = (config.products ?? []).filter((p) => {
     if (!p?.id || seenIds.has(p.id)) return false;
     seenIds.add(p.id);
     return !isForeignDefaultProduct(p, templateId, index);
   });
-  if (economy) products = products.slice(0, ECONOMY_MAX_PRODUCTS);
 
   const seenCats = new Set<string>();
   let categories = (config.categories ?? []).filter((c) => {
@@ -979,21 +1094,55 @@ export function sanitizeStoreConfig(
   if (categories.filter((c) => c !== ALL_CATEGORY).length === 0 && index.ownCategories.size > 0) {
     categories = [ALL_CATEGORY, ...index.ownCategories];
   }
-  if (economy) categories = capEconomyCategories(categories);
-
   const heroFallback = foreignTemplateHeroFallback(
     config.tagline,
     templateId,
     config.storeName,
   );
+  // FLOW-39: foreign hero image / title / designWorld.
+  // - images.hero/banner exactly another template's previewImage
+  //   (and not the own template's) is dropped; merchant uploads
+  //   (unknown URLs) are kept.
+  // - designWorld + storeName are only reset on FOREIGN provenance
+  //   (config claims another template): a merchant who deliberately
+  //   picked another world / name on their own template keeps it.
+  const foreignProvenance =
+    !!config.templateId && config.templateId !== templateId;
+  let images = config.images;
+  if (images) {
+    const cleaned = { ...images };
+    for (const slot of ['hero', 'banner'] as const) {
+      const img = canonicalImage(cleaned[slot]);
+      if (img && index.foreignPreviewImages.has(img)) {
+        delete cleaned[slot];
+      }
+    }
+    images = Object.keys(cleaned).length > 0 ? cleaned : undefined;
+  }
+  const storeName =
+    foreignProvenance &&
+    config.storeName?.trim() &&
+    index.foreignDefaultNames.has(config.storeName.trim())
+      ? brandName?.trim() || index.ownDisplayName || config.storeName
+      : config.storeName;
+  const designWorld =
+    foreignProvenance &&
+    config.designWorld &&
+    index.ownDesignWorld &&
+    config.designWorld !== index.ownDesignWorld
+      ? index.ownDesignWorld
+      : config.designWorld;
 
   return {
     ...config,
     // The row's template_id is authoritative; a config claiming another
     // template is bleed evidence, never an override.
     templateId: templateId as TemplateId,
+    storeName,
     products,
     categories,
+    images,
+    designWorld: designWorld as CustomStoreConfig['designWorld'],
     ...(heroFallback ? { tagline: heroFallback } : {}),
   };
 }
@@ -1002,13 +1151,13 @@ export function sanitizeStoreCatalog(store: TenantStoreAccount): TenantStoreAcco
   if (!store?.storeConfig) return store;
   return {
     ...store,
-    storeConfig: sanitizeStoreConfig(store.storeConfig, store.templateId, store.planTier),
+    storeConfig: sanitizeStoreConfig(store.storeConfig, store.templateId, store.planTier, store.brandName),
   };
 }
 
 /** Load-path hydration: sanitize foreign bleed away first, top up from
- *  the OWN template only, then sanitize again so the top-up's category
- *  union can never push an economy store past 4 real categories. */
+ *  the OWN template only (the fill itself respects the economy
+ *  category cap as an ADD path), then sanitize again. */
 function hydrateStore(store: TenantStoreAccount): TenantStoreAccount {
   return sanitizeStoreCatalog(topUpStoreProducts(sanitizeStoreCatalog(store)));
 }
@@ -1159,7 +1308,7 @@ export function mergeStoreConfigs(
   // slot is '' or absent after JSON); strip empty slots so live
   // `?? fallback` reads never render a broken empty-src image. No
   // images object at all (pre-module config) preserves the base's.
-  const rawImages = incoming.images ?? base.images;
+  const rawImages = incomingIsForeign ? base.images : incoming.images ?? base.images;
   const images = rawImages
     ? Object.fromEntries(
         Object.entries(rawImages).filter(([, v]) => typeof v === 'string' && v.trim()),
@@ -1172,7 +1321,15 @@ export function mergeStoreConfigs(
     // its default catalog is filtered by the sanitize below, merchant
     // custom products still merge by id as before.
     ...(incomingIsForeign
-      ? { categories: [...(base.categories ?? [])], tagline: base.tagline }
+      ? {
+          categories: [...(base.categories ?? [])],
+          tagline: base.tagline,
+          // FLOW-39: foreign writer never replaces hero title/image
+          // or design world of the live store.
+          storeName: base.storeName,
+          images: base.images,
+          designWorld: base.designWorld,
+        }
       : {}),
     products: mergedProducts,
     categories: incomingIsForeign
@@ -1206,7 +1363,7 @@ export function mergeStoreConfigs(
       normalizeHeroArchetype(incoming.heroArchetype) ??
       normalizeHeroArchetype(base.heroArchetype),
     layoutOverrides: incoming.layoutOverrides,
-    designWorld: incoming.designWorld,
+    designWorld: incomingIsForeign ? base.designWorld : incoming.designWorld,
     motionEffects: incoming.motionEffects,
     buttonStyle: incoming.buttonStyle,
     // Not Studio-managed: never let a Studio draft wipe portal
@@ -1215,7 +1372,11 @@ export function mergeStoreConfigs(
     // Module 2 payment gateways: portal-managed like merchantSettings,
     // a Studio draft must never wipe the merchant's payment numbers.
     paymentSettings: incoming.paymentSettings ?? base.paymentSettings,
-    planTier: incoming.planTier ?? base.planTier,
+    // FLOW-36: planTier is server-owned (approval / referral Pro
+    // upgrade / paid upgrade write it in the DB). The live/base
+    // value ALWAYS wins over a stale client writer — a portal save
+    // from before an upgrade must never downgrade the store.
+    planTier: base.planTier ?? incoming.planTier,
     configUpdatedAt: [base.configUpdatedAt, incoming.configUpdatedAt]
       .filter(Boolean)
       .sort()
@@ -1254,8 +1415,14 @@ function mergeTenantStoreRecord(
     createdAt: stamped.createdAt || live.createdAt,
     salesTotal: Math.max(live.salesTotal || 0, stamped.salesTotal || 0),
     ordersCount: Math.max(live.ordersCount || 0, stamped.ordersCount || 0),
-    // Row template_id wins over either config's claimed template.
-    storeConfig: mergeStoreConfigs(live.storeConfig, stamped.storeConfig, stamped.templateId),
+    // FLOW-36: live row plan/template win over any stamped writer.
+    planTier: live.planTier ?? stamped.planTier,
+    templateId: live.templateId || stamped.templateId,
+    storeConfig: mergeStoreConfigs(
+      live.storeConfig,
+      stamped.storeConfig,
+      live.templateId || stamped.templateId,
+    ),
   };
 }
 
@@ -1276,8 +1443,8 @@ export async function saveTenantStore(
   };
   // Approval-stamp / save path: a config is sanitized against the row
   // template_id before it is persisted (foreign default products/
-  // categories/hero dropped, economy capped at 4 real categories / 40
-  // products; merchant custom content kept). When a live row exists the
+  // categories/hero dropped; merchant custom content kept; FLOW-37:
+  // never truncated to economy caps — those bind ADD actions only). When a live row exists the
   // merge below does this (and can preserve the live categories/tagline
   // against a foreign-template writer); with no live row the stamped
   // config is sanitized directly.
@@ -1362,14 +1529,26 @@ export async function loadTenantOrders(
 ): Promise<TenantCustomerOrder[]> {
   if (!isSupabaseConfigured || !supabase) return readLocalTenantOrders(subdomain);
   try {
-    const { data, error } = await supabase
-      .from('tenant_orders')
-      .select('*')
-      .eq('tenant_subdomain', subdomain)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as TenantOrderRow[];
-    return rows.map((row) => tenantOrderRowToCustomerOrder(row));
+    const client = supabase;
+    const read = await fetchAllPaginated<TenantOrderRow>((from, to) =>
+      client
+        .from('tenant_orders')
+        .select('*')
+        .eq('tenant_subdomain', subdomain)
+        .order('created_at', { ascending: false })
+        .range(from, to),
+    );
+    if (!read.complete && read.rows.length === 0) {
+      throw new Error(read.error?.message ?? 'tenant_orders read failed');
+    }
+    const cloud = read.rows.map((row) => tenantOrderRowToCustomerOrder(row));
+    if (read.complete) return cloud;
+    // Partial read: merge local mirror so nothing vanishes.
+    const cloudIds = new Set(cloud.map((o) => o.id));
+    return [
+      ...cloud,
+      ...readLocalTenantOrders(subdomain).filter((o) => !cloudIds.has(o.id)),
+    ];
   } catch (err) {
     console.error('Supabase tenant orders load failed:', err);
     // STRICT MERCHANT AUTH: an authenticated read that fails (expired
@@ -1389,147 +1568,97 @@ export async function loadTenantOrders(
 }
 
 /**
- * Submit a customer order inside a live store. When Supabase is configured
- * the order is inserted into `tenant_orders` and the store's sales counters
- * are bumped; on ANY failure it falls back to the previous localStorage
- * behavior (same keys, same shapes) and reports the error.
+ * WAVE 1 (SEC-4): shopper orders are created ONLY by
+ * POST /api/store/checkout (service role, server-priced, stock
+ * deducted atomically). The old anon direct insert into
+ * tenant_orders is REMOVED — this helper now only serves the
+ * offline/localStorage mode and refuses in Supabase mode so no
+ * caller can resurrect the client-priced insert path.
  */
 export async function submitTenantOrder(
   order: TenantCustomerOrder,
   store: TenantStoreAccount | null,
 ): Promise<SaveResult> {
-  // B7 — notify the store owner by email AFTER the order is saved.
-  // Fire-and-forget: sendNewOrderEmailToOwner never throws, and a failed
-  // email must never break the order. Only fires when the store (and its
-  // owner_email) is known — with store null there is nobody to email.
-  const notifyOwner = () => {
-    if (!store?.ownerEmail) return;
-    void sendNewOrderEmailToOwner(order, store);
-  };
-
-  const saveLocal = () => {
-    const current = readLocalTenantOrders(order.tenantSubdomain);
-    writeLocalTenantOrders(order.tenantSubdomain, [order, ...current]);
-    if (store) {
-      const stores = readLocalStores();
-      const cached = stores[order.tenantSubdomain];
-      if (cached) {
-        cached.salesTotal = (cached.salesTotal || 0) + order.totalAmount;
-        cached.ordersCount = (cached.ordersCount || 0) + 1;
-        writeLocalStores(stores);
-      }
-    }
-  };
-
-  if (!isSupabaseConfigured || !supabase) {
-    saveLocal();
-    notifyOwner();
-    return { savedTo: 'local' };
-  }
-
-  // If the order row itself landed in Supabase but the counter bump
-  // failed (e.g. the store is suspended, so the anon UPDATE policy on
-  // tenant_stores does not apply), the order must NOT also be written to
-  // localStorage — it would exist twice. Only fall back locally when the
-  // INSERT itself failed.
-  let orderInserted = false;
-  try {
-    const { error } = await supabase
-      .from('tenant_orders')
-      .insert(tenantCustomerOrderToRow(order));
-    if (error) {
-      // Pre-SQL degradation, never lose the order: (1) strip the
-      // Module 2 columns, (2) if the old payment_method check rejects
-      // 'card', record it as COD with the card reference in notes.
-      const msg = `${error.message ?? ''} ${error.code ?? ''}`;
-      let retryError: unknown = error;
-      if (/payment_receipt_url|payment_reference|PGRST204|42703/.test(msg)) {
-        const retry = await supabase
-          .from('tenant_orders')
-          .insert(tenantCustomerOrderToRow(order, false));
-        if (!retry.error) retryError = null;
-        else retryError = retry.error;
-      }
-      if (retryError && order.paymentMethod === 'card') {
-        const fallback: TenantCustomerOrder = {
-          ...order,
-          paymentMethod: 'cash_on_delivery',
-          notes: [order.notes, `بطاقة بنكية${order.paymentReference ? ` — ${order.paymentReference}` : ''}`]
-            .filter(Boolean)
-            .join(' — '),
-        };
-        const retry = await supabase
-          .from('tenant_orders')
-          .insert(tenantCustomerOrderToRow(fallback, false));
-        if (!retry.error) retryError = null;
-        else retryError = retry.error;
-      }
-      if (retryError) throw retryError;
-    }
-    orderInserted = true;
-    // The order row is saved — notify the owner now, even if the
-    // counter bump below fails (the order itself is safe).
-    notifyOwner();
-    if (store) {
-      // The sales counters bump through the SECURITY DEFINER function
-      // `increment_store_counters` (see supabase/schema.sql): anon may
-      // no longer UPDATE tenant_stores under strict merchant auth, and
-      // the function bumps atomically — the old read-modify-write
-      // could lose a bump when two customers checked out at once.
-      // A failed bump never loses the order itself: it is reported
-      // like the old counter failure (savedTo 'supabase' + error).
-      const { data: bumped, error: counterError } = await supabase.rpc(
-        'increment_store_counters',
-        { p_subdomain: order.tenantSubdomain, p_amount: order.totalAmount },
-      );
-      if (counterError || bumped === false) {
-        throw counterError ?? new Error('sales counters could not be updated');
-      }
-    }
-    return { savedTo: 'supabase' };
-  } catch (err) {
-    console.error('Supabase tenant order failed, falling back to localStorage:', err);
-    if (!orderInserted) {
-      saveLocal();
-      // The order was saved locally — the owner still gets notified.
-      notifyOwner();
-    }
+  if (isSupabaseConfigured && supabase) {
     return {
-      // The order row is safe in Supabase even when only the counter
-      // bump failed — report that, so no caller duplicates it locally.
-      savedTo: orderInserted ? 'supabase' : 'local',
-      error: err instanceof Error ? err.message : 'Supabase save failed',
+      savedTo: 'local',
+      error: 'server_checkout_required: use POST /api/store/checkout',
     };
   }
+  const current = readLocalTenantOrders(order.tenantSubdomain);
+  writeLocalTenantOrders(order.tenantSubdomain, [order, ...current]);
+  if (store) {
+    const stores = readLocalStores();
+    const cached = stores[order.tenantSubdomain];
+    if (cached) {
+      cached.salesTotal = (cached.salesTotal || 0) + order.totalAmount;
+      cached.ordersCount = (cached.ordersCount || 0) + 1;
+      writeLocalStores(stores);
+    }
+    if (store.ownerEmail) void sendNewOrderEmailToOwner(order, store);
+  }
+  return { savedTo: 'local' };
 }
 
 /**
- * Upload a shopper transfer receipt (Module 2). Primary: private
- * order-receipts bucket under tenant-orders/<slug>/ (policy in
- * merchant-payments-migration.sql). Pre-SQL that insert is denied, so
- * fall back to the legacy private `receipts` bucket (anon insert
- * already allowed) and prefix the stored path with `receipts:`.
- * Returns the stored path reference, or null on total failure.
+ * Upload a receipt through POST /api/orders/upload-receipt
+ * (WAVE 3 SEC11/21/34): the server magic-byte validates
+ * (JPEG/PNG/WebP/PDF), size-caps, and stores under a UUID path in
+ * the private order-receipts bucket with the service role. No
+ * direct anon storage insert from the browser anywhere.
+ * Returns the stored path reference, or null on failure.
  */
+async function uploadReceiptViaServer(
+  payload: Record<string, unknown>,
+  blob: Blob,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    const res = await fetch('/api/orders/upload-receipt', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, dataUrl }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      receiptPath?: string;
+    } | null;
+    if (!res.ok || !data?.ok || !data.receiptPath) {
+      console.error('Receipt upload failed:', data);
+      return null;
+    }
+    return data.receiptPath;
+  } catch (err) {
+    console.error('Receipt upload failed:', err);
+    return null;
+  }
+}
+
+/** Shopper transfer receipt for a tenant store order. */
 export async function uploadTenantOrderReceipt(
   subdomain: string,
   blob: Blob,
 ): Promise<string | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
-  const safeSlug = subdomain.replace(/[^a-z0-9-]/gi, '').toLowerCase() || 'store';
-  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const primaryPath = `tenant-orders/${safeSlug}/${name}`;
-  const primary = await supabase.storage
-    .from('order-receipts')
-    .upload(primaryPath, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
-  if (!primary.error) return primaryPath;
-  const legacyPath = `tenant-orders/${safeSlug}/${name}`;
-  const legacy = await supabase.storage
-    .from('receipts')
-    .upload(legacyPath, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
-  if (!legacy.error) return `receipts:${legacyPath}`;
-  console.error('Tenant receipt upload failed:', primary.error, legacy.error);
-  return null;
+  return uploadReceiptViaServer({ kind: 'tenant', subdomain }, blob);
+}
+
+/** Website-order receipt (legacy submit + rejected-order resubmit).
+ *  Stored at `SK-XXXXXX/<uuid>.<ext>` in order-receipts. */
+export async function uploadWebsiteOrderReceipt(
+  orderCode: string,
+  blob: Blob,
+): Promise<string | null> {
+  return uploadReceiptViaServer(
+    { kind: 'website', orderCode: orderCode.trim().toUpperCase() },
+    blob,
+  );
 }
 
 /** Fresh signed URL for a stored tenant receipt path (portal lightbox). */
@@ -1549,45 +1678,24 @@ export async function tenantReceiptSignedUrl(
 }
 
 /**
- * Update a tenant order's status. Falls back to localStorage on error.
- * Matches on the row uuid when the order carries one (every order loaded
- * from Supabase does — see tenantOrderRowToCustomerOrder); the display id
- * (ORD-XXXXXX) is only a fallback for local-only orders. Scoped to the
- * store's subdomain as well, so a uuid can never touch another store's
- * order even if it were somehow wrong.
+ * WAVE 1 (FLOW-43/44/46): cloud order-status transitions go ONLY
+ * through POST /api/merchant/order-status (owner-verified, stock
+ * moved exactly once server-side). The old direct tenant_orders
+ * update is REMOVED; this helper only serves offline/localStorage
+ * mode and refuses in Supabase mode.
  */
 export async function updateTenantOrderStatus(
   subdomain: string,
   order: Pick<TenantCustomerOrder, 'id' | 'uuid'>,
   status: TenantCustomerOrder['status'],
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) {
-    const orders = readLocalTenantOrders(subdomain);
-    writeLocalTenantOrders(
-      subdomain,
-      orders.map((o) => (o.id === order.id ? { ...o, status } : o)),
-    );
-    return true;
-  }
-  try {
-    const query = supabase
-      .from('tenant_orders')
-      .update({ status })
-      .eq('tenant_subdomain', subdomain);
-    const { error } = order.uuid
-      ? await query.eq('id', order.uuid)
-      : await query.eq('display_id', order.id);
-    if (error) throw error;
-    return true;
-  } catch (err) {
-    console.error('Supabase tenant order status update failed, falling back to localStorage:', err);
-    const orders = readLocalTenantOrders(subdomain);
-    writeLocalTenantOrders(
-      subdomain,
-      orders.map((o) => (o.id === order.id ? { ...o, status } : o)),
-    );
-    return false;
-  }
+  if (isSupabaseConfigured && supabase) return false;
+  const orders = readLocalTenantOrders(subdomain);
+  writeLocalTenantOrders(
+    subdomain,
+    orders.map((o) => (o.id === order.id ? { ...o, status } : o)),
+  );
+  return true;
 }
 
 /**

@@ -67,6 +67,23 @@ export interface InterleavableTemplate {
   /** Layout family fallback ('classic' | 'editorial' | 'gallery' | 'market' | 'menu' | 'lookbook'). */
   family: string;
   stageTheme: StageTheme;
+  /** Wave 5 (TPL-9/10): sequential-adjacency axes. When supplied, the
+   *  gallery order avoids adjacent repeats of category, hero
+   *  architecture, display font and brand mark (in addition to the
+   *  archetype/theme grid rules). All optional — absent axes are
+   *  simply not scored. */
+  category?: string;
+  arch?: string;
+  font?: string;
+  mark?: string;
+}
+
+/** Boundary neighbours for sequential scoring (flagship pins). */
+export interface InterleaveBoundaries<T extends InterleavableTemplate> {
+  /** Item displayed immediately before this sequence (e.g. Volt). */
+  prev?: T;
+  /** Item displayed immediately after this sequence (e.g. Darb). */
+  next?: T;
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +165,39 @@ interface Annotated<T> {
   index: number;
   archetype: string;
   theme: StageTheme;
+  category?: string;
+  arch?: string;
+  font?: string;
+  mark?: string;
+}
+
+/** Sequential repeat penalty between two neighbours (Wave 5 axes). */
+function seqPenalty(
+  a: Pick<Annotated<unknown>, 'category' | 'arch' | 'font' | 'mark'>,
+  b: Pick<Annotated<unknown>, 'category' | 'arch' | 'font' | 'mark'>,
+): number {
+  let penalty = 0;
+  if (a.category && a.category === b.category) penalty += 8;
+  if (a.arch && a.arch === b.arch) penalty += 8;
+  if (a.font && a.font === b.font) penalty += 6;
+  if (a.mark && a.mark === b.mark) penalty += 6;
+  return penalty;
+}
+
+function annotateBoundary<T extends InterleavableTemplate>(
+  item: T | undefined,
+): Annotated<T> | undefined {
+  if (!item) return undefined;
+  return {
+    item,
+    index: -1,
+    archetype: layoutArchetypeFor(item),
+    theme: item.stageTheme,
+    category: item.category,
+    arch: item.arch,
+    font: item.font,
+    mark: item.mark,
+  };
 }
 
 interface Score {
@@ -155,14 +205,24 @@ interface Score {
   hTheme: number;
   vArch: number;
   vTheme: number;
+  /** Sequential category/arch/font/mark repeat penalty (Wave 5). */
+  seq: number;
 }
 
-function scoreOrder(seq: readonly Annotated<unknown>[]): Score {
+function scoreOrder(
+  seq: readonly Annotated<unknown>[],
+  prev?: Annotated<unknown>,
+  next?: Annotated<unknown>,
+): Score {
   let hArch = 0;
   let hTheme = 0;
   let vArch = 0;
   let vTheme = 0;
+  let seqPenaltyTotal = 0;
+  if (prev && seq.length) seqPenaltyTotal += seqPenalty(prev, seq[0]);
+  if (next && seq.length) seqPenaltyTotal += seqPenalty(seq[seq.length - 1], next);
   for (let i = 0; i < seq.length; i++) {
+    if (i + 1 < seq.length) seqPenaltyTotal += seqPenalty(seq[i], seq[i + 1]);
     if (i % COLUMNS !== COLUMNS - 1 && i + 1 < seq.length) {
       if (seq[i].archetype === seq[i + 1].archetype) hArch++;
       if (seq[i].theme === seq[i + 1].theme) hTheme++;
@@ -172,12 +232,13 @@ function scoreOrder(seq: readonly Annotated<unknown>[]): Score {
       if (seq[i].theme === seq[i + COLUMNS].theme) vTheme++;
     }
   }
-  return { hArch, hTheme, vArch, vTheme };
+  return { hArch, hTheme, vArch, vTheme, seq: seqPenaltyTotal };
 }
 
-/** Weighted cost: horizontal violations dominate — a swap must never buy a vertical fix with a horizontal one. */
+/** Weighted cost: sequential + horizontal violations dominate — a swap
+ *  must never buy a vertical fix with a sequential/horizontal one. */
 function cost(s: Score): number {
-  return s.hArch * 100 + s.hTheme * 100 + s.vArch + s.vTheme;
+  return s.seq * 1000 + s.hArch * 100 + s.hTheme * 100 + s.vArch + s.vTheme;
 }
 
 /**
@@ -188,7 +249,10 @@ function cost(s: Score): number {
  */
 export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>(
   templates: readonly T[],
+  boundaries?: InterleaveBoundaries<T>,
 ): T[] {
+  const prevBoundary = annotateBoundary(boundaries?.prev);
+  const nextBoundary = annotateBoundary(boundaries?.next);
   const n = templates.length;
   if (n <= 1) return [...templates];
 
@@ -197,6 +261,10 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
     index,
     archetype: layoutArchetypeFor(item),
     theme: item.stageTheme,
+    category: item.category,
+    arch: item.arch,
+    font: item.font,
+    mark: item.mark,
   }));
 
   // Remaining items, grouped by archetype, each group in input order.
@@ -266,6 +334,8 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
     blockedArchetypes: ReadonlySet<string>,
     above: Annotated<T> | undefined,
     wantDark: boolean,
+    prevSeq: Annotated<T> | undefined,
+    isLast: boolean,
   ): Annotated<T> | undefined => {
     const pool = wantDark ? darks : lights;
     const otherPool = wantDark ? lights : darks;
@@ -280,20 +350,34 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
         const diff = remainingByArchetype(b) - remainingByArchetype(a);
         return diff !== 0 ? diff : a < b ? -1 : 1;
       });
+    // Remaining count per category — spending the scarcest categories
+    // last is what makes zero sequential category repeats reachable
+    // (fashion/general are ~1/4 of the catalog each).
+    const remainingByCategory = new Map<string, number>();
+    for (const group of byArchetype.values()) {
+      for (const c of group) {
+        if (c.category) remainingByCategory.set(c.category, (remainingByCategory.get(c.category) ?? 0) + 1);
+      }
+    }
     const scan = (candidates: readonly Annotated<T>[]): Annotated<T> | undefined => {
       let best: Annotated<T> | undefined;
-      let bestAbovePenalty = Infinity;
+      let bestPenalty = Infinity;
       for (const arch of orderedArchetypes) {
         for (const c of byArchetype.get(arch) ?? []) {
           if (!candidates.includes(c)) continue;
           if (blockedArchetypes.has(c.archetype)) continue;
-          const abovePenalty =
+          const penalty =
             (above && c.archetype === above.archetype ? 2 : 0) +
-            (above && c.theme === above.theme ? 1 : 0);
-          if (!best || abovePenalty < bestAbovePenalty) {
+            (above && c.theme === above.theme ? 1 : 0) +
+            (prevSeq ? seqPenalty(prevSeq, c) * 10 : 0) +
+            (isLast && nextBoundary ? seqPenalty(c, nextBoundary) * 10 : 0) +
+            // Above-card sequential axes are a soft echo of the same
+            // rule (vertical neighbours in the 3-column grid).
+            (above ? seqPenalty(above, c) : 0) -
+            Math.min(c.category ? (remainingByCategory.get(c.category) ?? 0) : 0, 12) / 12;
+          if (!best || penalty < bestPenalty) {
             best = c;
-            bestAbovePenalty = abovePenalty;
-            if (abovePenalty === 0) return best;
+            bestPenalty = penalty;
           }
         }
       }
@@ -331,7 +415,8 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
       const above = pos - COLUMNS >= 0 ? placed[pos - COLUMNS] : undefined;
       const isMiddle = size >= 2 && s === 1;
       const wantDark = isMiddle && darkRows.has(r);
-      const chosen = pick(blocked, above, wantDark);
+      const prevSeq = pos > 0 ? placed[pos - 1] : prevBoundary;
+      const chosen = pick(blocked, above, wantDark, prevSeq, pos === n - 1);
       if (!chosen) break; // cannot happen while items remain (guarded)
       placed[pos] = chosen;
       blocked.add(chosen.archetype);
@@ -372,23 +457,23 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
       // Try swapping placed[i+1] with a card from a different row.
       for (let j = 0; j < n; j++) {
         if (rowOf(j) === rowOf(i) || j === i || j === i + 1) continue;
-        const before = scoreOrder(placed);
+        const before = scoreOrder(placed, prevBoundary, nextBoundary);
         if (before.hArch === 0) break;
         swap(i + 1, j);
-        const after = scoreOrder(placed);
-        if (after.hArch < before.hArch && after.hTheme <= before.hTheme) {
+        const after = scoreOrder(placed, prevBoundary, nextBoundary);
+        if (after.hArch < before.hArch && after.hTheme <= before.hTheme && after.seq <= before.seq) {
           fixed = true;
           break;
         }
         swap(i + 1, j); // revert
       }
-      if (scoreOrder(placed).hArch === 0) break;
+      if (scoreOrder(placed, prevBoundary, nextBoundary).hArch === 0) break;
     }
-    if (!fixed || scoreOrder(placed).hArch === 0) break;
+    if (!fixed || scoreOrder(placed, prevBoundary, nextBoundary).hArch === 0) break;
   }
 
   for (let pass = 0; pass < 20; pass++) {
-    const before = scoreOrder(placed);
+    const before = scoreOrder(placed, prevBoundary, nextBoundary);
     const beforeCost = cost(before);
     let improved = false;
     outer: for (let i = 0; i + COLUMNS < n; i++) {
@@ -398,7 +483,7 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
       for (let j = 0; j < n; j++) {
         if (j === i || j === i + COLUMNS || rowOf(j) === rowOf(i)) continue;
         swap(i + COLUMNS, j);
-        const after = scoreOrder(placed);
+        const after = scoreOrder(placed, prevBoundary, nextBoundary);
         if (
           after.hArch <= before.hArch &&
           after.hTheme <= before.hTheme &&
@@ -408,6 +493,36 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
           break outer;
         }
         swap(i + COLUMNS, j); // revert
+      }
+    }
+    if (!improved) break;
+  }
+
+  // 3) Sequential repair (Wave 5): eliminate any remaining adjacent
+  // category/arch/font/mark repeat (incl. flagship boundaries) with
+  // swaps that strictly reduce total cost — seq dominates cost(), so
+  // a swap can never trade a sequential repeat for a vertical gain.
+  for (let pass = 0; pass < 30; pass++) {
+    const before = scoreOrder(placed, prevBoundary, nextBoundary);
+    if (before.seq === 0) break;
+    const beforeCost = cost(before);
+    let improved = false;
+    outerSeq: for (let i = 0; i < n; i++) {
+      const prevItem = i > 0 ? placed[i - 1] : prevBoundary;
+      const nextItem = i + 1 < n ? placed[i + 1] : nextBoundary;
+      const bad =
+        (prevItem && seqPenalty(prevItem, placed[i]) > 0) ||
+        (nextItem && seqPenalty(placed[i], nextItem) > 0);
+      if (!bad) continue;
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        swap(i, j);
+        const after = scoreOrder(placed, prevBoundary, nextBoundary);
+        if (after.seq < before.seq && cost(after) < beforeCost) {
+          improved = true;
+          break outerSeq;
+        }
+        swap(i, j); // revert
       }
     }
     if (!improved) break;
@@ -486,5 +601,19 @@ export function interleaveWithFlagshipPins<T extends InterleavableTemplate>(
 ): T[] {
   const pinned = new Set<string>([...FLAGSHIP_TOP_TEMPLATE_IDS, FLAGSHIP_LAST_TEMPLATE_ID]);
   const rest = templates.filter((t) => !pinned.has(t.id));
-  return pinFlagshipTemplates([...templates.filter((t) => pinned.has(t.id)), ...interleaveTemplatesForDiversity(rest)]);
+  const byId = new Map(templates.map((t) => [t.id, t] as const));
+  const topPresent = FLAGSHIP_TOP_TEMPLATE_IDS.flatMap((id) => {
+    const item = byId.get(id);
+    return item ? [item] : [];
+  });
+  // Sequential scoring spans the pin boundaries: last flagship (Volt)
+  // -> first interleaved card, and last interleaved card -> Darb.
+  const boundaries: InterleaveBoundaries<T> = {
+    prev: topPresent[topPresent.length - 1],
+    next: byId.get(FLAGSHIP_LAST_TEMPLATE_ID),
+  };
+  return pinFlagshipTemplates([
+    ...templates.filter((t) => pinned.has(t.id)),
+    ...interleaveTemplatesForDiversity(rest, boundaries),
+  ]);
 }

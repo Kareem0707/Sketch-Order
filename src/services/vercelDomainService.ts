@@ -3,34 +3,37 @@ import type { LiveDnsCheckResult, VercelConfig, VercelDomainRecord } from '../ty
 const VERCEL_ANYCAST_IPS = ['76.76.21.21', '76.76.21.22', '76.76.21.98', '76.76.21.9'];
 
 /**
- * Retrieve Vercel API configuration from env only - Phase 2 server only
+ * CODE-7 (Wave 2): NO Vercel credential is ever read in the browser.
+ * The old code read a VITE_-prefixed token env var — anything
+ * VITE_-prefixed is bundled into the public JS, so a token set there
+ * was world-readable (rotate it in Vercel if it was ever set).
+ * Domain add/verify/list need an admin server route
+ * (POST /api/admin/domain, token in server env only); that route
+ * does not exist yet, so the flag below stays false and every
+ * mutating helper answers an honest stub error. The public DNS
+ * check (checkDomainLiveDns) needs no credential and keeps working.
  */
- // TODO Phase 2: Vercel credentials must live on the server only. Never store a Vercel token in the browser.
-export const getActiveVercelConfig = (): VercelConfig => {
-  const envToken = (import.meta as any).env?.VITE_VERCEL_TOKEN;
-  const envProjectId = (import.meta as any).env?.VITE_VERCEL_PROJECT_ID;
-  const envTeamId = (import.meta as any).env?.VITE_VERCEL_TEAM_ID;
-  return {
-    token: (envToken || '').trim(),
-    projectId: (envProjectId || 'sketch-order').trim(),
-    teamId: (envTeamId || '').trim() || undefined,
-  };
-};
+export const VERCEL_DOMAIN_SERVER_ROUTE_AVAILABLE = false;
 
-/**
- * Save Vercel API configuration - disabled, server only
- */
- // TODO Phase 2: Do not save Vercel credentials in localStorage. Move Vercel calls to the server.
-export const saveVercelConfig = (_config: VercelConfig): void => {
-  console.warn('Saving Vercel config in the browser is disabled. Vercel API calls must move to the server in Phase 2.');
-};
+export const getActiveVercelConfig = (): VercelConfig => ({
+  token: '',
+  projectId: 'sketch-order',
+  teamId: undefined,
+});
 
 /**
  * Check whether Vercel credentials are fully configured
  */
-export const isVercelConfigured = (): boolean => {
-  const config = getActiveVercelConfig();
-  return !!(config.token && config.projectId && !config.token.includes('your-vercel-token'));
+export const isVercelConfigured = (): boolean => VERCEL_DOMAIN_SERVER_ROUTE_AVAILABLE;
+
+/**
+ * CODE-7: deliberately a no-op. A Vercel token pasted in the admin
+ * UI is NEVER persisted in the browser (localStorage is readable by
+ * any XSS and the token is account-wide). Server-env only, once
+ * the admin domain route exists.
+ */
+export const saveVercelConfig = (_config: VercelConfig): void => {
+  void _config;
 };
 
 /**
@@ -161,7 +164,7 @@ export const checkDomainLiveDns = async (domainRaw: string, t?: TFunction): Prom
  * Test connection to Vercel API with project credentials
  */
 export const testVercelConnection = async (): Promise<{ success: boolean; project?: any; error?: string }> => {
-  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
+  return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 
 /**
@@ -170,7 +173,7 @@ export const testVercelConnection = async (): Promise<{ success: boolean; projec
 export const addDomainToVercel = async (
   _domainRaw: string
 ): Promise<{ success: boolean; data?: VercelDomainRecord; error?: string }> => {
-  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
+  return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 
 /**
@@ -179,14 +182,14 @@ export const addDomainToVercel = async (
 export const verifyDomainOnVercel = async (
   _domainRaw: string
 ): Promise<{ success: boolean; verified?: boolean; data?: any; error?: string }> => {
-  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
+  return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 
 /**
  * Real Vercel API: List all domains attached to this Vercel project
  */
 export const listVercelProjectDomains = async (): Promise<{ success: boolean; domains?: VercelDomainRecord[]; error?: string }> => {
-  return { success: false, error: 'TODO: Vercel API must move to a server in Phase 2 - disabled in browser.' };
+  return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 
 /**

@@ -30,6 +30,8 @@ import {
   type AdminTemplateOverrideRow,
   type WebsiteOrderStatus,
 } from './adminTypes';
+import { safeFiniteNonNeg, safeJsonParse } from '../safe';
+import { fetchAllPaginated } from '../paginated';
 
 // ---------------------------------------------------------------------------
 // Row / local shapes (minimal local copies — importing storePersistence
@@ -391,7 +393,7 @@ function readLocalOrders(): AdminOrder[] {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(LOCAL_ORDERS_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as LocalOrderSource[];
+    const parsed = safeJsonParse(raw) as LocalOrderSource[];
     return Array.isArray(parsed) ? parsed.map(mapLocalOrder) : [];
   } catch {
     return [];
@@ -415,24 +417,38 @@ export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
     };
   }
   try {
-    const { data, error } = await supabase
-      .from('website_orders')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    const mapped = ((data ?? []) as unknown as WebsiteOrderSourceRow[]).map(mapWebsiteOrderRow);
+    // CODE-27: paginated — a bare select truncates at 1000 rows and
+    // analytics/customers silently under-counted beyond that.
+    const client = supabase;
+    const read = await fetchAllPaginated<WebsiteOrderSourceRow>((from, to) =>
+      client
+        .from('website_orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(from, to),
+    );
+    if (!read.complete && read.rows.length === 0) {
+      throw new Error(read.error?.message ?? 'قراءة الطلبات فشلت');
+    }
+    const partialWarning = read.complete
+      ? undefined
+      : `تحذير: قراءة طلبات السحابة جزئية (${read.rows.length} طلب وصل) — الأرقام ممكن تكون ناقصة، جرّب تحديث.`;
+    const mapped = read.rows.map(mapWebsiteOrderRow);
     // Worker 3: website_orders has no email_notified column — the
     // truth lives in admin_orders (stamped by /api/notify-admin-order
     // or the cloud sync). Merge it when the table exists; pre-SQL
     // this query errors and the local mirror covers the badge.
     let cloud = mapped;
     try {
-      const { data: flags, error: flagsError } = await supabase
-        .from('admin_orders')
-        .select('order_code, email_notified');
-      if (!flagsError && flags) {
+      const flagsRead = await fetchAllPaginated<{
+        order_code: string | null;
+        email_notified: boolean;
+      }>((from, to) =>
+        client.from('admin_orders').select('order_code, email_notified').range(from, to),
+      );
+      if (flagsRead.rows.length) {
         const notified = new Map(
-          (flags as { order_code: string | null; email_notified: boolean }[])
+          flagsRead.rows
             .filter((f) => f.order_code)
             .map((f) => [f.order_code as string, Boolean(f.email_notified)]),
         );
@@ -453,6 +469,7 @@ export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
     return {
       orders,
       source: localOnly.length ? 'cloud+local' : cloud.length ? 'cloud' : 'empty',
+      errorAr: partialWarning,
     };
   } catch (err) {
     return {
@@ -498,7 +515,15 @@ export function loadCustomersDerived(orders: AdminOrder[]): AdminCustomer[] {
     const db = parseOrderDate(b.createdAt)?.getTime() ?? 0;
     return da - db;
   });
+  const seenOrders = new Set<string>();
   for (const order of sorted) {
+    // CODE-22: the same order can arrive twice (cloud + local mirror
+    // merge upstream) — count each order_code/id exactly once.
+    const orderIdentity = (order.orderCode || order.id || '').trim().toUpperCase();
+    if (orderIdentity) {
+      if (seenOrders.has(orderIdentity)) continue;
+      seenOrders.add(orderIdentity);
+    }
     const key = customerKey(order.customerEmail, order.customerPhone);
     if (!key) continue;
     const when = parseOrderDate(order.createdAt);
@@ -532,7 +557,7 @@ export function loadCustomersDerived(orders: AdminOrder[]): AdminCustomer[] {
     customer.ordersCount += 1;
     if (order.status === 'approved') {
       customer.approvedOrdersCount += 1;
-      customer.totalSpentEgp += order.amountEgp ?? 0;
+      customer.totalSpentEgp += safeFiniteNonNeg(order.amountEgp);
     }
     if (order.storeSlug && !customer.storesSlugs.includes(order.storeSlug)) {
       customer.storesSlugs.push(order.storeSlug);
@@ -700,8 +725,8 @@ export function timelineBuckets(
     const bucket = buckets.get(keyOf(date));
     if (!bucket) continue;
     bucket.orders += 1;
-    if (order.status === 'approved') bucket.approvedRevenueEgp += order.amountEgp ?? 0;
-    if (order.status === 'pending') bucket.pendingRevenueEgp += order.amountEgp ?? 0;
+    if (order.status === 'approved') bucket.approvedRevenueEgp += safeFiniteNonNeg(order.amountEgp);
+    if (order.status === 'pending') bucket.pendingRevenueEgp += safeFiniteNonNeg(order.amountEgp);
   }
   return [...buckets.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -731,8 +756,8 @@ function breakdown(
     entry.orders += 1;
     if (order.status === 'approved') {
       entry.approvedOrders += 1;
-      entry.approvedRevenueEgp += order.amountEgp ?? 0;
-      totalRevenue += order.amountEgp ?? 0;
+      entry.approvedRevenueEgp += safeFiniteNonNeg(order.amountEgp);
+      totalRevenue += safeFiniteNonNeg(order.amountEgp);
     }
   }
   const entries = [...map.values()];
@@ -782,8 +807,8 @@ export function computeAnalytics(
   const customers = new Set<string>();
   for (const order of scoped) {
     byStatus[order.status] += 1;
-    if (order.status === 'approved') revenueApprovedEgp += order.amountEgp ?? 0;
-    if (order.status === 'pending') pendingRevenueEgp += order.amountEgp ?? 0;
+    if (order.status === 'approved') revenueApprovedEgp += safeFiniteNonNeg(order.amountEgp);
+    if (order.status === 'pending') pendingRevenueEgp += safeFiniteNonNeg(order.amountEgp);
     const key = customerKey(order.customerEmail, order.customerPhone);
     if (key) customers.add(key);
   }

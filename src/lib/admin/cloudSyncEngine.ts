@@ -21,6 +21,7 @@
 //   * On completion a BroadcastChannel('sketch-order-sync') message
 //     lets other admin tabs refresh.
 import { supabase, isSupabaseConfigured } from '../supabase';
+import { queryOwnerTenantStores } from '../tenantStoreReads';
 import {
   adminCustomerToRow,
   adminOrderToRow,
@@ -46,10 +47,14 @@ import {
 } from './adminTypes';
 import { applyCloudPlans } from '../pricingPlans';
 import { isEmptyOverwrite } from '../dataLossGuards';
+import { safeLocalSet, safeJsonParse } from '../safe';
+import { fetchAllPaginated, mayReplaceWithRead } from '../paginated';
 
 export const PRE_SYNC_SNAPSHOT_KEY = 'sketch_admin_presync_snapshot';
 export const LAST_SYNC_KEY = 'sketch_admin_last_sync_at';
 export const OFFLINE_QUEUE_KEY = 'sketch_admin_offline_queue';
+export const DEAD_LETTER_QUEUE_KEY = 'sketch_admin_dead_letter_queue';
+export const QUEUE_MAX_ATTEMPTS = 8;
 export const PRICING_CACHE_KEY = 'sketch_admin_pricing_cache';
 export const TEMPLATE_OVERRIDES_CACHE_KEY = 'sketch_admin_template_overrides_cache';
 export const SETTINGS_CACHE_KEY = 'sketch_admin_settings_cache';
@@ -72,7 +77,7 @@ function storageGet(key: string): string | null {
 function storageSet(key: string, value: string): boolean {
   try {
     if (typeof localStorage === 'undefined') return false;
-    localStorage.setItem(key, value);
+    safeLocalSet(key, value);
     return true;
   } catch {
     return false;
@@ -83,7 +88,10 @@ function storageJson<T>(key: string, fallback: T): T {
   const raw = storageGet(key);
   if (!raw) return fallback;
   try {
-    return JSON.parse(raw) as T;
+    const parsed = safeJsonParse<unknown>(raw, null);
+    if (Array.isArray(fallback)) return (Array.isArray(parsed) ? parsed : fallback) as T;
+    if (fallback && typeof fallback === 'object') return (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback) as T;
+    return (parsed ?? fallback) as T;
   } catch {
     return fallback;
   }
@@ -184,12 +192,19 @@ async function syncOrders(ctx: SyncContext): Promise<DomainOutcome> {
     return { count: 0, detail: { total: 0, upserted: 0, skippedNewer: 0 } };
   }
 
-  const { data: existingRows, error: readError } = await client
-    .from('admin_orders')
-    .select('order_code, updated_at, admin_notes, email_notified, discount_pct, original_amount_egp');
-  if (readError) throw domainError('orders', 'admin_orders', readError);
+  const existingRead = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+    client
+      .from('admin_orders')
+      .select('order_code, updated_at, admin_notes, email_notified, discount_pct, original_amount_egp')
+      .range(from, to),
+  );
+  if (!existingRead.complete) {
+    // Partial read: mirroring blind could clobber admin-only fields
+    // on rows we failed to see. Skip loudly instead.
+    throw domainError('orders', 'admin_orders', existingRead.error ?? { message: 'قراءة جزئية' });
+  }
   const existing = new Map(
-    ((existingRows ?? []) as Record<string, unknown>[]).map((row) => [
+    existingRead.rows.map((row) => [
       String(row.order_code),
       row,
     ]),
@@ -234,12 +249,18 @@ async function syncOrders(ctx: SyncContext): Promise<DomainOutcome> {
 
 /** 2. Stores: read tenant_stores (source of truth; sync never writes it). */
 async function syncStores(): Promise<DomainOutcome> {
-  const client = requireSupabase('stores');
-  const { data, error } = await client
-    .from('tenant_stores')
-    .select('subdomain, status, plan_tier, owner_email, created_at');
-  if (error) throw domainError('stores', 'tenant_stores', error);
-  const rows = (data ?? []) as { status: string }[];
+  requireSupabase('stores');
+  // SEC-18: owner_email is owner-view-only after Wave 0 (admin sees
+  // every store through the view); base-table fallback pre-SQL.
+  const read = await fetchAllPaginated<{ status: string }>(async (from, to) => {
+    const { data, error } = await queryOwnerTenantStores((q) => q.range(from, to), {
+      columns: 'subdomain,status,plan_tier,owner_email,created_at',
+      coreColumns: 'subdomain,status,plan_tier,owner_email,created_at',
+    });
+    return { data: (data ?? null) as { status: string }[] | null, error };
+  });
+  if (!read.complete) throw domainError('stores', 'tenant_stores', read.error ?? { message: 'قراءة جزئية' });
+  const rows = read.rows;
   return {
     count: rows.length,
     detail: { active: rows.filter((r) => r.status === 'active').length },
@@ -257,9 +278,13 @@ async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
       'مزامنة العملاء اتخطّت: مفيش طلبات يتبني منها عملاء — بيانات العملاء في السحابة زي ما هي، مش هتتمسح.',
     );
   }
-  const { data: existingRows, error } = await client.from('admin_customers').select('*');
-  if (error) throw domainError('customers', 'admin_customers', error);
-  const existing = ((existingRows ?? []) as unknown as AdminCustomerRow[]).map(mapAdminCustomerRow);
+  const existingRead = await fetchAllPaginated<AdminCustomerRow>((from, to) =>
+    client.from('admin_customers').select('*').range(from, to),
+  );
+  if (!existingRead.complete) {
+    throw domainError('customers', 'admin_customers', existingRead.error ?? { message: 'قراءة جزئية' });
+  }
+  const existing = existingRead.rows.map(mapAdminCustomerRow);
   const merged = mergeDerivedCustomers(existing, derived);
 
   const withEmail = merged.filter((c) => c.email).map(adminCustomerToRow);
@@ -290,12 +315,15 @@ async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
 /** 4. Pricing: pull admin_pricing_plans into the local cache. */
 async function syncPricing(): Promise<DomainOutcome> {
   const client = requireSupabase('pricing');
-  const { data, error } = await client
-    .from('admin_pricing_plans')
-    .select('*')
-    .order('sort_order', { ascending: true });
-  if (error) throw domainError('pricing', 'admin_pricing_plans', error);
-  const rows = data ?? [];
+  const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+    client.from('admin_pricing_plans').select('*').order('sort_order', { ascending: true }).range(from, to),
+  );
+  if (!read.complete) throw domainError('pricing', 'admin_pricing_plans', read.error ?? { message: 'قراءة جزئية' });
+  const rows = read.rows;
+  const cachedPlans = storageJson<{ plans?: unknown[] }>(PRICING_CACHE_KEY, {});
+  if (!mayReplaceWithRead(cachedPlans.plans?.length ?? 0, rows.length, read.complete)) {
+    throw new DomainSkip('skipped', 'مزامنة باقات الأسعار اتخطّت: قراءة جزئية أصغر من الكاش — الكاش اتساب زي ما هو.');
+  }
   if (rows.length === 0) {
     throw new DomainSkip(
       'skipped',
@@ -311,9 +339,13 @@ async function syncPricing(): Promise<DomainOutcome> {
 /** 5. Template overrides: pull into the local cache (admin sees hidden too). */
 async function syncTemplateOverrides(): Promise<DomainOutcome> {
   const client = requireSupabase('template_overrides');
-  const { data, error } = await client.from('admin_template_overrides').select('*');
-  if (error) throw domainError('template_overrides', 'admin_template_overrides', error);
-  const rows = data ?? [];
+  const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+    client.from('admin_template_overrides').select('*').range(from, to),
+  );
+  if (!read.complete && read.rows.length === 0) {
+    throw domainError('template_overrides', 'admin_template_overrides', read.error ?? { message: 'قراءة جزئية' });
+  }
+  const rows = read.rows;
   // Zero-data-loss (reverse direction): an empty cloud read must not
   // wipe a non-empty local cache — a transient RLS/empty-table read
   // would otherwise erase the admin's known overrides on this device.
@@ -321,7 +353,10 @@ async function syncTemplateOverrides(): Promise<DomainOutcome> {
     TEMPLATE_OVERRIDES_CACHE_KEY,
     {},
   );
-  if (isEmptyOverwrite(cachedOverrides.overrides?.length ?? 0, rows.length)) {
+  if (
+    isEmptyOverwrite(cachedOverrides.overrides?.length ?? 0, rows.length) ||
+    !mayReplaceWithRead(cachedOverrides.overrides?.length ?? 0, rows.length, read.complete)
+  ) {
     throw new DomainSkip(
       'skipped',
       'مزامنة تعديلات القوالب اتخطّت: الجدول السحابي فاضي والكاش المحلي فيه تعديلات — الكاش اتساب زي ما هو ومش هيتمسح.',
@@ -337,9 +372,13 @@ async function syncTemplateOverrides(): Promise<DomainOutcome> {
 /** 6. Settings: pull admin_settings into the local cache as a map. */
 async function syncSettings(): Promise<DomainOutcome> {
   const client = requireSupabase('settings');
-  const { data, error } = await client.from('admin_settings').select('key, value, updated_at');
-  if (error) throw domainError('settings', 'admin_settings', error);
-  const rows = (data ?? []) as { key: string; value: unknown }[];
+  const read = await fetchAllPaginated<{ key: string; value: unknown }>((from, to) =>
+    client.from('admin_settings').select('key, value, updated_at').range(from, to),
+  );
+  if (!read.complete && read.rows.length === 0) {
+    throw domainError('settings', 'admin_settings', read.error ?? { message: 'قراءة جزئية' });
+  }
+  const rows = read.rows;
   // Zero-data-loss (reverse direction, same as template overrides):
   // never replace a non-empty settings cache with an empty cloud read.
   const cachedSettings = storageJson<{ settings?: Record<string, unknown> }>(
@@ -350,6 +389,11 @@ async function syncSettings(): Promise<DomainOutcome> {
     isEmptyOverwrite(
       Object.keys(cachedSettings.settings ?? {}).length,
       rows.length,
+    ) ||
+    !mayReplaceWithRead(
+      Object.keys(cachedSettings.settings ?? {}).length,
+      rows.length,
+      read.complete,
     )
   ) {
     throw new DomainSkip(
@@ -440,17 +484,49 @@ export function getQueuedMutations(): QueuedMutation[] {
   return Array.isArray(queue) ? queue : [];
 }
 
+export function getDeadLetterMutations(): QueuedMutation[] {
+  const queue = storageJson<QueuedMutation[]>(DEAD_LETTER_QUEUE_KEY, []);
+  return Array.isArray(queue) ? queue : [];
+}
+
 function saveQueue(queue: QueuedMutation[]): void {
   storageSet(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
 }
 
+function saveDeadLetters(queue: QueuedMutation[]): void {
+  storageSet(DEAD_LETTER_QUEUE_KEY, JSON.stringify(queue.slice(-100)));
+}
+
+/** Stable idempotency key from the mutation's identity + payload. */
+export function mutationIdempotencyKey(
+  input: Pick<QueuedMutation, 'table' | 'op' | 'payload' | 'onConflict' | 'match'>,
+): string {
+  const stable = (v: unknown): string => {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+    if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+    const rec = v as Record<string, unknown>;
+    return `{${Object.keys(rec).sort().map((k) => `${JSON.stringify(k)}:${stable(rec[k])}`).join(',')}}`;
+  };
+  const raw = stable({
+    table: input.table,
+    op: input.op,
+    onConflict: input.onConflict ?? null,
+    match: input.match ?? null,
+    payload: input.payload ?? null,
+  });
+  let hash = 5381;
+  for (let i = 0; i < raw.length; i += 1) hash = ((hash << 5) + hash + raw.charCodeAt(i)) >>> 0;
+  return `qm-${input.table}-${input.op}-${hash.toString(36)}-${raw.length}`;
+}
+
+/** Exponential backoff: 30s, 1m, 2m … capped at 30m, + jitter. */
+export function queueBackoffMs(attempts: number): number {
+  const base = Math.min(30 * 60 * 1000, 30 * 1000 * 2 ** Math.max(0, attempts - 1));
+  return base + Math.floor(Math.random() * 5000);
+}
+
 async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { code?: string; message?: string } }> {
   if (!supabase) return { error: { message: 'Supabase not configured' } };
-  // Zero-data-loss: a queued update/delete with no (or an empty)
-  // match scope would hit EVERY row. Refuse to execute it — it stays
-  // in the queue, visible and unexecuted, instead of wiping a table.
-  // (queueMutation rejects these at enqueue time; this also covers
-  // queues persisted by older builds.)
   if (
     (mutation.op === 'update' || mutation.op === 'delete') &&
     (!mutation.match || Object.keys(mutation.match).length === 0)
@@ -473,6 +549,9 @@ async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { co
     }
     case 'insert': {
       const { error } = await table.insert(mutation.payload ?? {});
+      // Idempotent replay: a duplicate-key means an earlier attempt
+      // already landed this row — that is success, not a retry loop.
+      if (error?.code === '23505') return {};
       return { error: error ?? undefined };
     }
     case 'update': {
@@ -494,34 +573,103 @@ async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { co
   }
 }
 
+let flushInFlight: Promise<{ flushed: number; remaining: number; deadLettered: number }> | null =
+  null;
+
 /**
- * Flush queued mutations in order. Successes leave the queue;
- * failures stay with attempts+1. Stops early when offline/unconfigured.
- * Returns how many flushed and how many remain. Never throws.
+ * CODE-26: flush is mutex-guarded (concurrent callers share one
+ * run), respects per-mutation backoff, moves exhausted mutations to
+ * the visible dead-letter list, and merges mutations enqueued
+ * mid-flush instead of overwriting them. Never throws.
  */
-export async function flushOfflineQueue(): Promise<{ flushed: number; remaining: number }> {
-  const queue = getQueuedMutations();
-  if (queue.length === 0) return { flushed: 0, remaining: 0 };
-  if (!isSupabaseConfigured || !supabase) return { flushed: 0, remaining: queue.length };
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { flushed: 0, remaining: queue.length };
-  }
-  const remaining: QueuedMutation[] = [];
-  let flushed = 0;
-  for (const mutation of queue) {
+export function flushOfflineQueue(): Promise<{
+  flushed: number;
+  remaining: number;
+  deadLettered: number;
+}> {
+  if (flushInFlight) return flushInFlight;
+  flushInFlight = (async () => {
     try {
-      const { error } = await executeMutation(mutation);
-      if (error) {
-        remaining.push({ ...mutation, attempts: mutation.attempts + 1 });
-      } else {
-        flushed += 1;
+      const queue = getQueuedMutations();
+      if (queue.length === 0) return { flushed: 0, remaining: 0, deadLettered: 0 };
+      if (!isSupabaseConfigured || !supabase) {
+        return { flushed: 0, remaining: queue.length, deadLettered: 0 };
       }
-    } catch {
-      remaining.push({ ...mutation, attempts: mutation.attempts + 1 });
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { flushed: 0, remaining: queue.length, deadLettered: 0 };
+      }
+      const now = Date.now();
+      const remaining: QueuedMutation[] = [];
+      const dead: QueuedMutation[] = [];
+      let flushed = 0;
+      for (const mutation of queue) {
+        const dueAt = mutation.nextAttemptAt ? Date.parse(mutation.nextAttemptAt) : 0;
+        if (Number.isFinite(dueAt) && dueAt > now) {
+          remaining.push(mutation);
+          continue;
+        }
+        let error: { code?: string; message?: string } | undefined;
+        try {
+          ({ error } = await executeMutation(mutation));
+        } catch (err) {
+          error = { message: err instanceof Error ? err.message : 'flush failed' };
+        }
+        if (!error) {
+          flushed += 1;
+          continue;
+        }
+        const attempts = mutation.attempts + 1;
+        const failed: QueuedMutation = {
+          ...mutation,
+          attempts,
+          lastError: error.message ?? error.code ?? 'خطأ غير معروف',
+        };
+        if (attempts >= QUEUE_MAX_ATTEMPTS) {
+          dead.push({ ...failed, deadLetterAt: new Date().toISOString() });
+        } else {
+          remaining.push({
+            ...failed,
+            nextAttemptAt: new Date(Date.now() + queueBackoffMs(attempts)).toISOString(),
+          });
+        }
+      }
+      // Merge anything enqueued while we were flushing (by id) —
+      // the old saveQueue(remaining) silently lost those mutations.
+      const seenIds = new Set(queue.map((m) => m.id));
+      const enqueuedDuring = getQueuedMutations().filter((m) => !seenIds.has(m.id));
+      const finalQueue = [...remaining, ...enqueuedDuring];
+      saveQueue(finalQueue);
+      if (dead.length) saveDeadLetters([...getDeadLetterMutations(), ...dead]);
+      return { flushed, remaining: finalQueue.length, deadLettered: dead.length };
+    } finally {
+      flushInFlight = null;
     }
-  }
-  saveQueue(remaining);
-  return { flushed, remaining: remaining.length };
+  })();
+  return flushInFlight;
+}
+
+/** Move a dead-letter mutation back to the live queue (attempts reset). */
+export function retryDeadLetter(id: string): boolean {
+  const dead = getDeadLetterMutations();
+  const target = dead.find((m) => m.id === id);
+  if (!target) return false;
+  saveDeadLetters(dead.filter((m) => m.id !== id));
+  const revived: QueuedMutation = {
+    ...target,
+    attempts: 0,
+    nextAttemptAt: undefined,
+    deadLetterAt: undefined,
+  };
+  saveQueue([...getQueuedMutations(), revived]);
+  void flushOfflineQueue();
+  return true;
+}
+
+export function discardDeadLetter(id: string): boolean {
+  const dead = getDeadLetterMutations();
+  if (!dead.some((m) => m.id === id)) return false;
+  saveDeadLetters(dead.filter((m) => m.id !== id));
+  return true;
 }
 
 /**
@@ -547,13 +695,19 @@ export function queueMutation(
     // (An empty match object is just as unscoped as a missing one.)
     return null;
   }
+  const idempotencyKey = input.idempotencyKey ?? mutationIdempotencyKey(input);
   const mutation: QueuedMutation = {
     ...input,
     id: `qm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    idempotencyKey,
     queuedAt: new Date().toISOString(),
     attempts: 0,
   };
-  saveQueue([...getQueuedMutations(), mutation]);
+  // Idempotent enqueue: same key replaces the pending copy.
+  const existing = getQueuedMutations().filter(
+    (m) => (m.idempotencyKey ?? mutationIdempotencyKey(m)) !== idempotencyKey,
+  );
+  saveQueue([...existing, mutation]);
   if (typeof navigator === 'undefined' || navigator.onLine !== false) {
     void flushOfflineQueue();
   }

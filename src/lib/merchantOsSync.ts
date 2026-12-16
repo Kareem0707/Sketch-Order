@@ -20,6 +20,7 @@
 
 import { supabase, isSupabaseConfigured } from './supabase';
 import type { InventoryLogEntry } from './merchantOs';
+import { safeLocalSet, safeJsonParse } from './safe';
 
 export interface StoreExpense {
   id: string;
@@ -34,7 +35,10 @@ const expensesKey = (sub: string) => `sketch_merchant_os_expenses_${sub}`;
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const parsed = safeJsonParse<unknown>(raw, null);
+    if (Array.isArray(fallback)) return (Array.isArray(parsed) ? parsed : fallback) as T;
+    if (fallback && typeof fallback === 'object') return (parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback) as T;
+    return (parsed ?? fallback) as T;
   } catch {
     return fallback;
   }
@@ -47,7 +51,7 @@ export function appendInventoryLogs(sub: string, entries: InventoryLogEntry[]): 
   if (entries.length === 0) return loadInventoryLogs(sub);
   const next = [...entries, ...loadInventoryLogs(sub)].slice(0, 500);
   try {
-    localStorage.setItem(logsKey(sub), JSON.stringify(next));
+    safeLocalSet(logsKey(sub), JSON.stringify(next));
   } catch {}
   return next;
 }
@@ -57,7 +61,7 @@ export const loadExpenses = (sub: string): StoreExpense[] =>
 
 export function saveExpenses(sub: string, expenses: StoreExpense[]): void {
   try {
-    localStorage.setItem(expensesKey(sub), JSON.stringify(expenses.slice(0, 500)));
+    safeLocalSet(expensesKey(sub), JSON.stringify(expenses.slice(0, 500)));
   } catch {}
 }
 

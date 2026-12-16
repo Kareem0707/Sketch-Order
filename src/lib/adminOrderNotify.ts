@@ -14,6 +14,7 @@
 // admin_orders table exists; the server also stamps
 // admin_orders.email_notified when a service-role key is configured.
 import type { ClientOrderRequest } from '../types';
+import { safeLocalSet, safeJsonParse } from './safe';
 
 /** Public contact address; server env/settings can override it. */
 export const DEFAULT_ADMIN_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
@@ -58,7 +59,7 @@ function storageGet(key: string): string | null {
 
 function storageSet(key: string, value: string): void {
   try {
-    localStorage.setItem(key, value);
+    safeLocalSet(key, value);
   } catch {
     // Blocked/full storage: notification still fires, badge just
     // stays "غير مؤكد" until the cloud mirror lands.
@@ -80,7 +81,7 @@ export function writeLocalNotificationSettings(email: string, autoNotify: boolea
 export function readEmailNotifiedMap(): Record<string, boolean> {
   try {
     const raw = storageGet(ADMIN_EMAIL_NOTIFIED_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    const parsed = raw ? (safeJsonParse(raw) as Record<string, boolean>) : {};
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};

@@ -35,6 +35,12 @@ export const LOCAL_TENANT_STORES_KEY = 'sketch_tenant_stores';
 export const LOCAL_ORDER_REQUESTS_KEY = 'sketch_order_client_requests';
 /** Portal candidate-store pointer (a slug, not data). */
 export const LOGGED_MERCHANT_KEY = 'sketch_logged_merchant';
+/** CODE-4: owner stamp for local favorites/draft. '' / absent =
+ *  anonymous or legacy — never merged into a signed-in account. */
+export const USER_STATE_OWNER_KEY = 'sketch_user_state_owner_email';
+/** CODE-2: fired on sign-out AND account switch after the wipe, so
+ *  mounted widgets (support chat) abort in-flight work and reset. */
+export const ACCOUNT_SWITCHED_EVENT = 'sketch:account-switched';
 
 /** Identity keys: cleared on sign-out, kept (then overwritten by the
  *  new account) on an account switch. */
@@ -63,9 +69,26 @@ export const USER_SCOPED_LOCAL_KEYS = [
   // Drafts / requests the client typed.
   'sketch_studio_draft_v1',
   'sketch-custom-quotes-local',
-  // Support thread identity: without wiping, the next account on a
-  // shared device inherits the previous visitor's conversation.
+  // Support thread identity (CODE-2): without wiping ALL THREE, the
+  // next account on a shared device inherits the previous visitor's
+  // conversation (conversation_id) and typed identity.
   'sketch_support_visitor_id',
+  'sketch_support_conversation_id',
+  'sketch_support_identity',
+  'sketch_support_conversations_v1',
+  USER_STATE_OWNER_KEY,
+  // CODE-6 legacy admin caches that are pure re-derivable copies of
+  // cloud data (pricing/settings/template overrides/customers): a
+  // different account must never read the admin's cached copies.
+  // Deliberately NOT wiped (zero-data-loss): sketch_admin_backups_v1,
+  // sketch_admin_audit_v1, sketch_admin_offline_queue,
+  // sketch_admin_presync_snapshot, sketch_admin_order_notes — those
+  // can hold the only copy of real data and stay admin-gated.
+  'sketch_admin_pricing_cache',
+  'sketch_admin_settings_cache',
+  'sketch_admin_template_overrides_cache',
+  'sketch_admin_customers_v1',
+  'sketch_admin_last_sync_at',
 ] as const;
 
 /** Per-store / per-order key families owned by the signed-in client. */
@@ -74,6 +97,18 @@ export const USER_SCOPED_LOCAL_PREFIXES = [
   'sketch_merchant_os_logs_', // sketch_merchant_os_logs_<subdomain>
   'sketch_merchant_os_expenses_', // sketch_merchant_os_expenses_<subdomain>
   'sketch_order_resend_at_', // sketch_order_resend_at_<orderCode|slug>
+  // CODE-6 legacy key families (pre-canonical spellings the boot
+  // migrator unions into canonical keys): the canonical copies are
+  // wiped above, so the legacy sources must go too or the migrator
+  // resurrects the previous account's records on next boot.
+  // sketch_backups*/sketch_admin_backups* are NOT here: backups are
+  // zero-data-loss and never wiped by an account switch.
+  'sketch_orders',
+  'sketch_order_requests',
+  'sketch_client_requests',
+  'sketch_stores',
+  'sketch_tenant_stores_',
+  'sketch_support_',
 ] as const;
 
 /** Session keys owned by the signed-in client. */

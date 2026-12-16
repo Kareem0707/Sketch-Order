@@ -1,3 +1,4 @@
+import { safeJsonParse } from './safe';
 // Sketch Order — Module 5 zero-data-loss guards (2026-12-15, Worker W4).
 //
 // Pure, dependency-free helpers shared by the sync engine, backups,
@@ -282,11 +283,11 @@ export function canonicalKeyForLegacy(key: string): string | null {
 
 function parseJson(raw: string | null): { ok: boolean; value: unknown } {
   if (raw === null) return { ok: true, value: undefined };
-  try {
-    return { ok: true, value: JSON.parse(raw) as unknown };
-  } catch {
-    return { ok: false, value: undefined };
-  }
+  const INVALID = Symbol('invalid-json');
+  const value = safeJsonParse<unknown>(raw, INVALID);
+  return value === INVALID
+    ? { ok: false, value: undefined }
+    : { ok: true, value };
 }
 
 /** Normalize a parsed value to a record list (map -> its values). */

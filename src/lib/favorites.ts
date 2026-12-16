@@ -9,7 +9,8 @@
 // in memory only, which was demo data, not the user's choice.
 
 import { useCallback, useEffect, useState } from 'react';
-import { queueSaveFavorites } from './userSync';
+import { queueSaveFavorites, stampLocalStateOwner } from './userSync';
+import { safeLocalSet, safeJsonParse } from './safe';
 
 export const FAVORITES_STORAGE_KEY = 'sketch-favorites';
 
@@ -25,7 +26,7 @@ export function loadFavorites(): string[] {
   try {
     const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
     if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = safeJsonParse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((v): v is string => typeof v === 'string');
   } catch {
@@ -34,8 +35,11 @@ export function loadFavorites(): string[] {
 }
 
 function saveFavorites(ids: string[]): void {
+  // CODE-4: stamp whose favorites these are ('' = anonymous, never
+  // merged into the next account that signs in).
+  stampLocalStateOwner();
   try {
-    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(ids));
+    safeLocalSet(FAVORITES_STORAGE_KEY, JSON.stringify(ids));
   } catch {
     // Private mode / full storage: favorites just don't persist.
   }

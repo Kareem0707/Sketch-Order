@@ -40,16 +40,19 @@ import {
 } from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
 import {
+  ACCOUNT_SWITCHED_EVENT,
   LOCAL_ORDER_REQUESTS_KEY,
   LOCAL_TENANT_STORES_KEY,
   LOGGED_MERCHANT_KEY,
   USER_SCOPED_LOCAL_KEYS,
+  USER_STATE_OWNER_KEY,
   localOrderCode,
   pruneLocalStoreOrderRecords,
   wipeUserScopedStorage,
   type UnsyncedLocalOrder,
 } from './userScope';
 import { isEmptyOverwrite } from './dataLossGuards';
+import { safeLocalSet, safeSessionSet, safeJsonParse } from './safe';
 
 export type { UnsyncedLocalOrder } from './userScope';
 
@@ -129,7 +132,7 @@ interface SyncResponse {
 const readJson = (key: string): unknown => {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as unknown) : null;
+    return raw ? (safeJsonParse(raw) as unknown) : null;
   } catch {
     return null;
   }
@@ -137,7 +140,7 @@ const readJson = (key: string): unknown => {
 
 const writeJson = (key: string, value: unknown): void => {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    safeLocalSet(key, JSON.stringify(value));
   } catch {
     // Private mode / full storage: cloud state still applies in-memory.
   }
@@ -258,7 +261,7 @@ export function getUnsyncedLocalOrders(email?: string): UnsyncedLocalOrder[] {
 /** Remember the GIS ID token for this tab session only. */
 export function rememberGoogleCredential(credential: string): void {
   try {
-    sessionStorage.setItem(GOOGLE_CREDENTIAL_KEY, credential);
+    safeSessionSet(GOOGLE_CREDENTIAL_KEY, credential);
   } catch {
     // Session storage unavailable: sync falls back to Supabase token.
   }
@@ -323,10 +326,36 @@ function wipeMemory(): void {
   clearPendingSave();
 }
 
-function dispatchWipeEvents(): void {
+function dispatchWipeEvents(nextEmail = ''): void {
   dispatch('sketch-favorites-changed');
   dispatch('sketch-template-likes-changed');
   dispatch(USER_SYNCED_EVENT);
+  // CODE-2: mounted widgets (support chat) abort + reset on this.
+  dispatch(ACCOUNT_SWITCHED_EVENT, { email: nextEmail });
+}
+
+/**
+ * CODE-4 owner stamp for local favorites/draft. Written on every
+ * local favorites/draft save with the then-current profile email
+ * (removed when anonymous). Hydrate only sends local favorites/
+ * drafts whose stamp IS the signing-in account — anonymous or
+ * legacy (unstamped) local state is discarded, never merged into
+ * whichever account signs in first.
+ */
+export function stampLocalStateOwner(): void {
+  const email = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+  try {
+    if (email) safeLocalSet(USER_STATE_OWNER_KEY, email);
+    else localStorage.removeItem(USER_STATE_OWNER_KEY);
+  } catch {}
+}
+
+function localStateOwner(): string {
+  try {
+    return (localStorage.getItem(USER_STATE_OWNER_KEY) ?? '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
 }
 
 /**
@@ -340,7 +369,7 @@ export function clearUserCache(): void {
   knownEmail = '';
   wipeMemory();
   wipeUserScopedStorage(false);
-  dispatchWipeEvents();
+  dispatchWipeEvents('');
 }
 
 /**
@@ -361,7 +390,7 @@ export function wipeForAccountSwitch(nextEmail: string): void {
     credential && credentialEmail(credential) === knownEmail ? credential : '';
   wipeUserScopedStorage(true);
   if (keepCredential) rememberGoogleCredential(keepCredential);
-  dispatchWipeEvents();
+  dispatchWipeEvents(knownEmail);
 }
 
 // ---------------------------------------------------------------------------
@@ -412,7 +441,7 @@ function sanitizeReturnHash(raw: string | undefined): string {
 
 function savePostAuthReturnHash(hash: string): void {
   try {
-    sessionStorage.setItem(
+    safeSessionSet(
       POST_AUTH_RETURN_HASH_KEY,
       JSON.stringify({ hash, at: Date.now() }),
     );
@@ -428,7 +457,7 @@ function consumePostAuthReturnHash(): string {
     const raw = sessionStorage.getItem(POST_AUTH_RETURN_HASH_KEY);
     sessionStorage.removeItem(POST_AUTH_RETURN_HASH_KEY);
     if (!raw) return '';
-    const parsed = JSON.parse(raw) as { hash?: unknown; at?: unknown };
+    const parsed = safeJsonParse(raw) as { hash?: unknown; at?: unknown };
     if (typeof parsed?.hash !== 'string') return '';
     if (typeof parsed.at === 'number' && Date.now() - parsed.at > POST_AUTH_RETURN_TTL_MS) {
       return '';
@@ -551,7 +580,7 @@ async function handlePostAuthReturn(): Promise<void> {
     knownEmail = profile.email;
     storeGoogleProfile(profile);
     try {
-      localStorage.setItem('sketch_client_email', profile.email);
+      safeLocalSet('sketch_client_email', profile.email);
     } catch {
       // Ignore.
     }
@@ -648,7 +677,7 @@ function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
     };
     storeGoogleProfile(merged);
     try {
-      localStorage.setItem('sketch_client_email', email);
+      safeLocalSet('sketch_client_email', email);
     } catch {
       // Ignore.
     }
@@ -781,6 +810,18 @@ export function hydrateUserState(
       if (knownEmail && knownEmail !== effectiveEmail) {
         wipeForAccountSwitch(effectiveEmail);
       }
+      // CODE-4: local favorites/draft merge ONLY when stamped as
+      // this account's. Anonymous/legacy/other-account local state
+      // is cleared here (before collecting the payload) so it can
+      // never merge into — or display as — this account's.
+      if (localStateOwner() !== effectiveEmail) {
+        removeKey(FAVORITES_KEY);
+        removeKey('sketch-template-likes-v1');
+        removeKey(STUDIO_DRAFT_KEY);
+        dispatch('sketch-favorites-changed');
+        dispatch('sketch-template-likes-changed');
+      }
+      try { safeLocalSet(USER_STATE_OWNER_KEY, effectiveEmail); } catch {}
       knownEmail = effectiveEmail;
       const epoch = authEpoch;
       if (!force && effectiveEmail === lastHydratedEmail) {
@@ -818,7 +859,7 @@ export function hydrateUserState(
           status: res.status,
           messageAr:
             data?.messageAr ||
-            'تعذّر تحميل متاجرك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
+            'تعذّر تحميل متاجرك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
         };
         return null;
       }
@@ -864,6 +905,11 @@ let pendingSave: SaveStateInput = {};
 export function queueSaveUserState(input: SaveStateInput): void {
   const profile = getStoredGoogleProfile();
   if (!profile?.email && !storedCredential()) return;
+  // CODE-4: a save stamped for a different account never rides into
+  // the current account's cloud state.
+  const stamp = localStateOwner();
+  const profileEmail = profile?.email?.trim().toLowerCase() ?? '';
+  if (stamp && profileEmail && stamp !== profileEmail) return;
   pendingSave = {
     ...pendingSave,
     ...input,
@@ -918,6 +964,7 @@ export function queueSaveFavorites(favorites: string[]): void {
 
 /** Studio draft write path (oversized drafts stay device-local). */
 export function queueSaveStudioDraft(draft: Record<string, unknown>): void {
+  stampLocalStateOwner();
   try {
     if (JSON.stringify(draft).length > MAX_DRAFT_BYTES) return;
   } catch {
@@ -970,8 +1017,10 @@ export interface UploadUnsyncedResult {
 /**
  * «رفع للسحابة الآن»: replay the quarantined local pending order
  * into POST /api/orders/resend (full payload resurrects an order
- * that never reached the DB; no Authorization header — a non-admin
- * Bearer would 403, same as the مواقعي resend button). On success
+ * that never reached the DB; SEC-3: the owner's Supabase session
+ * JWT rides as an Authorization header — the handler 401s without
+ * a verified owner/admin credential, same as the مواقعي resend
+ * button). On success
  * the local record is deleted and lists re-overwrite from a fresh
  * /api/user/sync, where the order now appears as a normal cloud row.
  */
@@ -988,9 +1037,13 @@ export async function uploadUnsyncedLocalOrder(
   const amountNum =
     typeof raw.amount === 'number' ? raw.amount : Number(raw.amount);
   try {
+    const session = await sessionIdentity();
     const res = await fetch('/api/orders/resend', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      },
       body: JSON.stringify({
         orderCode: entry.orderCode,
         storeName: entry.brandName,
@@ -1019,16 +1072,16 @@ export async function uploadUnsyncedLocalOrder(
         messageAr:
           body?.messageAr ||
           body?.errorAr ||
-          `تعذّر رفع الطلب للسحابة (HTTP ${res.status}) — جرّب تاني أو كلّمنا واتساب.`,
+          `تعذّر تسجيل الطلب دلوقتي — جرّب تاني أو كلّمنا واتساب.`,
       };
     }
     deleteUnsyncedLocalOrder(code);
     await hydrateUserState(true);
-    return { ok: true, messageAr: 'تم رفع الطلب للسحابة ✓ هيظهر دلوقتي في طلباتك ومواقعي.' };
+    return { ok: true, messageAr: 'تم تسجيل الطلب ✓ هيظهر دلوقتي في طلباتك ومواقعي.' };
   } catch {
     return {
       ok: false,
-      messageAr: 'تعذّر رفع الطلب للسحابة — اتأكد من الاتصال وجرّب تاني.',
+      messageAr: 'تعذّر تسجيل الطلب — اتأكد من الاتصال وجرّب تاني.',
     };
   }
 }

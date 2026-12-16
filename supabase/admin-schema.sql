@@ -21,8 +21,8 @@
 -- without the promo columns until this file is (re-)run.
 --
 -- ACCESS MODEL (same pattern as schema.sql STRICT MERCHANT AUTH):
---   - Admin = JWT email in ('karimo07zsc@gmail.com',
---     'kelshafie8743@gmail.com') -> full access to every admin_* table.
+--   - Admin = JWT email 'kelshafie8743@gmail.com' ONLY (SEC-26)
+--     -> full access to every admin_* table.
 --     (auth.jwt() ->> 'email') comes from the Supabase session; no
 --     client-side check is trusted for the data.
 --   - Public (anon + authenticated non-admin) can ONLY:
@@ -340,55 +340,55 @@ alter table public.admin_audit_logs enable row level security;
 alter table public.admin_settings enable row level security;
 alter table public.admin_custom_quotes enable row level security;
 
--- Admin: full access ONLY for the two platform admin emails (exact
+-- Admin: full access ONLY for the platform admin email (exact
 -- pattern from schema.sql). One policy per table; public policies
 -- below are OR-ed with these, so the admin still sees inactive/hidden
 -- rows that the public policies filter out.
 drop policy if exists "admin full access admin_orders" on public.admin_orders;
 create policy "admin full access admin_orders"
   on public.admin_orders for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_customers" on public.admin_customers;
 create policy "admin full access admin_customers"
   on public.admin_customers for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_pricing_plans" on public.admin_pricing_plans;
 create policy "admin full access admin_pricing_plans"
   on public.admin_pricing_plans for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_promo_codes" on public.admin_promo_codes;
 create policy "admin full access admin_promo_codes"
   on public.admin_promo_codes for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_template_overrides" on public.admin_template_overrides;
 create policy "admin full access admin_template_overrides"
   on public.admin_template_overrides for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_backups" on public.admin_backups;
 create policy "admin full access admin_backups"
   on public.admin_backups for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_audit_logs" on public.admin_audit_logs;
 create policy "admin full access admin_audit_logs"
   on public.admin_audit_logs for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_settings" on public.admin_settings;
 create policy "admin full access admin_settings"
   on public.admin_settings for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access admin_custom_quotes" on public.admin_custom_quotes;
 create policy "admin full access admin_custom_quotes"
   on public.admin_custom_quotes for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- Public reads. Both roles need them: a signed-in merchant browsing
 -- the site is `authenticated`, and anon-only policies do not apply
@@ -545,7 +545,7 @@ grant select, insert, update, delete on public.admin_custom_quotes to authentica
 --  where schemaname = 'public' and tablename like 'admin\_%'
 --  order by tablename, policyname;
 -- -- EXPECTED: 14 rows; every "admin full access ..." qual mentions
--- -- karimo07zsc@gmail.com and kelshafie8743@gmail.com.
+-- -- kelshafie8743@gmail.com ONLY (SEC-26).
 --
 -- -- (e) Promo RPCs exist and reject an unknown code distinctly.
 -- select * from public.validate_promo_code('NOPE-NOT-A-CODE');

@@ -1,5 +1,7 @@
 import type { GoogleUserProfile } from '../types';
 import type { User } from '@supabase/supabase-js';
+import { ADMIN_SESSION_STORAGE_KEYS } from '../../config/admin-auth';
+import { safeLocalSet, safeSessionSet, safeJsonParse } from '../lib/safe';
 
 declare global {
   interface Window {
@@ -91,7 +93,7 @@ export const decodeGoogleCredentialJwt = (credential: string): GoogleUserProfile
     throw new Error('Invalid JWT format');
   }
   const payloadJson = parseBase64Url(parts[1]);
-  const payload = JSON.parse(payloadJson);
+  const payload = safeJsonParse<{ sub?: string; email?: string; name?: string; given_name?: string; picture?: string; email_verified?: boolean }>(payloadJson, {}, (v): v is { sub?: string } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
 
   return {
     sub: payload.sub || String(Date.now()),
@@ -134,7 +136,7 @@ export const getStoredGoogleProfile = (): GoogleUserProfile | null => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_USER_PROFILE);
     if (raw) {
-      return JSON.parse(raw) as GoogleUserProfile;
+      return safeJsonParse(raw) as GoogleUserProfile;
     }
   } catch {}
   return null;
@@ -145,7 +147,7 @@ export const getStoredGoogleProfile = (): GoogleUserProfile | null => {
  */
 export const storeGoogleProfile = (profile: GoogleUserProfile): void => {
   try {
-    localStorage.setItem(STORAGE_KEY_USER_PROFILE, JSON.stringify(profile));
+    safeLocalSet(STORAGE_KEY_USER_PROFILE, JSON.stringify(profile));
   } catch (err) {
     console.error('Failed to store Google profile:', err);
   }
@@ -197,15 +199,13 @@ export const revokeGoogleGrant = (email?: string): void => {
  * logout); switching identity does not.
  */
 export const clearAdminSessionStorage = (): void => {
-  try {
-    localStorage.removeItem('sketch_admin_token');
-    localStorage.removeItem('sketch_admin_authenticated');
-    localStorage.removeItem('sketch_admin_email');
-    localStorage.removeItem('sketch_admin_auth_expires');
-  } catch {}
-  try {
-    sessionStorage.removeItem('sketch_admin_token');
-  } catch {}
+  // CODE-1: shared key list (config/admin-auth.ts) — the real HMAC
+  // token key + flags + the legacy spelling, from BOTH storages, so
+  // no copy can survive an account switch and revive the panel.
+  for (const key of ADMIN_SESSION_STORAGE_KEYS) {
+    try { localStorage.removeItem(key); } catch {}
+    try { sessionStorage.removeItem(key); } catch {}
+  }
 };
 
 /**
@@ -213,6 +213,58 @@ export const clearAdminSessionStorage = (): void => {
  */
 export const isGoogleSdkReady = (): boolean => {
   return typeof window !== 'undefined' && !!window.google?.accounts?.id;
+};
+
+// ---------------------------------------------------------------------------
+// LAZY GSI LOADER (Task C): the GSI script used to load eagerly from
+// index.html on EVERY route — including customer storefronts
+// (#/store/…, #/demo/…) that never show a Google sign-in. It is now
+// injected dynamically, only when a platform/auth surface actually
+// needs it (navbar sign-in, admin gate, order modal, merchant portal
+// One Tap), and the loader itself refuses on store/demo routes so no
+// future component can pull Google into a customer's store by accident.
+// Singleton promise: concurrent callers share one <script>; a failed
+// load clears the promise so a later surface can retry.
+// ---------------------------------------------------------------------------
+let gsiScriptPromise: Promise<boolean> | null = null;
+
+const isStoreRoute = (): boolean => {
+  try {
+    const hash = window.location.hash.toLowerCase();
+    return hash.startsWith('#/store/') || hash.startsWith('#/demo/');
+  } catch {
+    return false;
+  }
+};
+
+export const loadGoogleIdentityScript = (): Promise<boolean> => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(false);
+  }
+  if (isGoogleSdkReady()) return Promise.resolve(true);
+  if (isStoreRoute()) return Promise.resolve(false);
+  if (gsiScriptPromise) return gsiScriptPromise;
+  gsiScriptPromise = new Promise<boolean>((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    const script = existing ?? document.createElement('script');
+    const done = (ok: boolean) => {
+      if (!ok) gsiScriptPromise = null; // allow a later retry
+      resolve(ok && isGoogleSdkReady());
+    };
+    script.addEventListener('load', () => done(true), { once: true });
+    script.addEventListener('error', () => done(false), { once: true });
+    if (!existing) {
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    } else if (isGoogleSdkReady()) {
+      done(true);
+    }
+  });
+  return gsiScriptPromise;
 };
 
 /**
@@ -266,7 +318,7 @@ export const initGoogleIdentity = (
             // /api/user/sync can verify it server-side (never
             // localStorage — it must die with the tab/sign-out).
             try {
-              sessionStorage.setItem('sketch_google_credential', response.credential);
+              safeSessionSet('sketch_google_credential', response.credential);
             } catch {}
             gsiOnSuccess?.(profile, response.credential);
           } catch (e) {

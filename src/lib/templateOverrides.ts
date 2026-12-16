@@ -52,6 +52,8 @@ import type {
   ProductsAxis,
 } from '../types';
 import type { StudioTemplateMeta } from '../components/studioData';
+import { safeLocalSet, safeJsonParse } from './safe';
+import { fetchAllPaginated, mayReplaceWithRead } from './paginated';
 
 export const TEMPLATE_OVERRIDES_STORAGE_KEY = 'sketch_template_overrides_v1';
 export const TEMPLATE_OVERRIDES_CHANGED_EVENT = 'sketch-template-overrides-changed';
@@ -308,7 +310,7 @@ function readLocalOverrides(): Map<string, TemplateOverride> {
   try {
     const raw = localStorage.getItem(TEMPLATE_OVERRIDES_STORAGE_KEY);
     if (!raw) return out;
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = safeJsonParse(raw);
     if (!Array.isArray(parsed)) return out;
     for (const item of parsed) {
       const override = sanitizeOverride(item, 'local');
@@ -322,7 +324,7 @@ function readLocalOverrides(): Map<string, TemplateOverride> {
 
 function writeLocalOverrides(): void {
   try {
-    localStorage.setItem(
+    safeLocalSet(
       TEMPLATE_OVERRIDES_STORAGE_KEY,
       JSON.stringify([...registry.values()]),
     );
@@ -380,6 +382,10 @@ export function useTemplateOverrides(): TemplateOverrideMap {
 
 export interface OverridePersistResult {
   ok: boolean;
+  /** FLOW-53: cloud row changed since the draft was seeded. */
+  conflict?: boolean;
+  /** Fresh cloud updated_at after a successful publish. */
+  updatedAt?: string | null;
   /** 'cloud' when the Supabase row persisted, 'local' on fallback. */
   source: 'cloud' | 'local';
   /** Arabic explanation when the cloud write did not happen. */
@@ -403,18 +409,26 @@ export async function fetchTemplateOverrides(
   }
   cloudFetchStarted = true;
   try {
-    const { data, error } = await supabase
-      .from('admin_template_overrides')
-      .select('*');
-    if (error) {
+    const client = supabase;
+    const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+      client.from('admin_template_overrides').select('*').range(from, to),
+    );
+    if (!read.complete && read.rows.length === 0) {
       return {
         source: 'local',
         count: registry.size,
-        warningAr: `جدول تعديلات القوالب مش متاح (${error.code ?? 'خطأ'}) — شغال بالنسخة المحلية.`,
+        warningAr: `جدول تعديلات القوالب مش متاح (${read.error?.code ?? 'خطأ'}) — شغال بالنسخة المحلية.`,
+      };
+    }
+    if (!mayReplaceWithRead(registry.size, read.rows.length, read.complete)) {
+      return {
+        source: 'local',
+        count: registry.size,
+        warningAr: 'قراءة تعديلات القوالب جزئية وأصغر من النسخة المحلية — النسخة المحلية اتسابت زي ما هي.',
       };
     }
     const next = new Map<string, TemplateOverride>();
-    for (const row of data ?? []) {
+    for (const row of read.rows) {
       const override = sanitizeOverride(row, 'cloud');
       if (override) next.set(override.templateSlug, override);
     }
@@ -435,9 +449,24 @@ function ensureLoadedFlagOnly(): void {
   }
 }
 
-/** Publish (upsert) one override; local mirror always updates. */
+export interface PublishOverrideOptions {
+  /**
+   * FLOW-53 compare-and-swap: the cloud row's updated_at when the
+   * draft was seeded (null = no row existed). Undefined = legacy
+   * blind upsert (restore/internal callers only, with force).
+   */
+  expectedUpdatedAt?: string | null;
+  /** Explicit overwrite (backup restore with pre-restore snapshot). */
+  force?: boolean;
+}
+
+const CONFLICT_WARNING_AR =
+  'تعارض: تعديل القالب ده اتغيّر على السحابة من ساعة ما فتحت المسودة — النشر اتوقف عشان ما يمسحش التعديل الأحدث. اتحمّلت النسخة الأحدث، راجعها وانشر تاني لو لسه عايز.';
+
+/** Publish one override with updated_at CAS conflict protection. */
 export async function publishTemplateOverride(
   override: TemplateOverride,
+  opts: PublishOverrideOptions = {},
 ): Promise<OverridePersistResult> {
   ensureLoadedFlagOnly();
   const clean: TemplateOverride = {
@@ -445,35 +474,54 @@ export async function publishTemplateOverride(
     layoutConfig: sanitizeOverrideConfig(override.layoutConfig),
     updatedAt: new Date().toISOString(),
   };
+  const row = {
+    template_slug: clean.templateSlug,
+    display_order: clean.displayOrder,
+    is_visible: clean.isVisible,
+    is_featured: clean.isFeatured,
+    custom_niche_ar: clean.customNicheAr,
+    layout_config: clean.layoutConfig,
+    updated_by: clean.updatedBy,
+  };
   let result: OverridePersistResult = { ok: true, source: 'local' };
   if (isSupabaseConfigured && supabase) {
     try {
-      const { error } = await supabase.from('admin_template_overrides').upsert(
-        {
-          template_slug: clean.templateSlug,
-          display_order: clean.displayOrder,
-          is_visible: clean.isVisible,
-          is_featured: clean.isFeatured,
-          custom_niche_ar: clean.customNicheAr,
-          layout_config: clean.layoutConfig,
-          updated_by: clean.updatedBy,
-        },
-        { onConflict: 'template_slug' },
-      );
-      if (error) {
-        result = {
-          ok: true,
-          source: 'local',
-          warningAr: `النشر السحابي فشل (${error.code ?? 'خطأ'}: ${error.message}) — اتحفظ محلياً على الجهاز ده بس. شغّل SQL الأدمن أو سجّل دخول Supabase.`,
-        };
+      const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
+      if (cas && opts.expectedUpdatedAt === null) {
+        const { error } = await supabase.from('admin_template_overrides').insert(row);
+        if (error?.code === '23505') {
+          await fetchTemplateOverrides(true);
+          return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
+        }
+        if (error) throw error;
+        result = { ok: true, source: 'cloud' };
+      } else if (cas) {
+        const { data, error } = await supabase
+          .from('admin_template_overrides')
+          .update(row)
+          .eq('template_slug', clean.templateSlug)
+          .eq('updated_at', opts.expectedUpdatedAt as string)
+          .select('template_slug, updated_at');
+        if (error) throw error;
+        if (!data?.length) {
+          await fetchTemplateOverrides(true);
+          return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
+        }
+        clean.updatedAt = String(data[0].updated_at ?? clean.updatedAt);
+        result = { ok: true, source: 'cloud' };
       } else {
+        const { error } = await supabase
+          .from('admin_template_overrides')
+          .upsert(row, { onConflict: 'template_slug' });
+        if (error) throw error;
         result = { ok: true, source: 'cloud' };
       }
     } catch (err) {
+      const e = err as { code?: string; message?: string };
       result = {
         ok: true,
         source: 'local',
-        warningAr: `النشر السحابي فشل (${err instanceof Error ? err.message : 'خطأ شبكة'}) — اتحفظ محلياً على الجهاز ده بس.`,
+        warningAr: `النشر السحابي فشل (${e.code ?? 'خطأ'}: ${e.message ?? 'خطأ شبكة'}) — اتحفظ محلياً على الجهاز ده بس. شغّل SQL الأدمن أو سجّل دخول Supabase.`,
       };
     }
   } else {
@@ -484,37 +532,50 @@ export async function publishTemplateOverride(
     };
   }
   registry.set(clean.templateSlug, { ...clean, source: result.source });
+  result = { ...result, updatedAt: clean.updatedAt };
   writeLocalOverrides();
   emit();
   return result;
 }
 
-/** Reset one template: delete its override row + local copy. */
+/** Reset one template; CAS-protected when expectedUpdatedAt is given. */
 export async function resetTemplateOverride(
   slug: string,
+  opts: PublishOverrideOptions = {},
 ): Promise<OverridePersistResult> {
   ensureLoadedFlagOnly();
   let result: OverridePersistResult = { ok: true, source: 'local' };
   if (isSupabaseConfigured && supabase) {
     try {
-      const { error } = await supabase
+      let query = supabase
         .from('admin_template_overrides')
         .delete()
         .eq('template_slug', slug);
-      if (error) {
-        result = {
-          ok: true,
-          source: 'local',
-          warningAr: `حذف النسخة السحابية فشل (${error.code ?? 'خطأ'}: ${error.message}) — اتحذفت محلياً بس.`,
-        };
-      } else {
-        result = { ok: true, source: 'cloud' };
+      const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
+      if (cas && opts.expectedUpdatedAt) {
+        query = query.eq('updated_at', opts.expectedUpdatedAt);
       }
+      const { data, error } = await query.select('template_slug');
+      if (error) throw error;
+      if (cas && opts.expectedUpdatedAt && !data?.length) {
+        // Row may already be gone (fine) or newer (conflict).
+        const { data: existing } = await supabase
+          .from('admin_template_overrides')
+          .select('template_slug')
+          .eq('template_slug', slug)
+          .maybeSingle();
+        if (existing) {
+          await fetchTemplateOverrides(true);
+          return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
+        }
+      }
+      result = { ok: true, source: 'cloud' };
     } catch (err) {
+      const e = err as { code?: string; message?: string };
       result = {
         ok: true,
         source: 'local',
-        warningAr: `حذف النسخة السحابية فشل (${err instanceof Error ? err.message : 'خطأ شبكة'}) — اتحذفت محلياً بس.`,
+        warningAr: `حذف النسخة السحابية فشل (${e.code ?? 'خطأ'}: ${e.message ?? 'خطأ شبكة'}) — اتحذفت محلياً بس.`,
       };
     }
   }

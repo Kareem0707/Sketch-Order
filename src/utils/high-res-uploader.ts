@@ -212,13 +212,13 @@ export function classifyHeroQuality(
   if (width < 1200 || width <= height) {
     return {
       level: 'split',
-      labelAr: '⚡ دقة متوسطة/طولية — تم تفعيل العرض المنقسم الذكي تلقائياً لمنع البكسلة',
+      labelAr: 'دقة متوسطة/طولية — تم تفعيل العرض المنقسم الذكي تلقائياً لمنع البكسلة',
     };
   }
   if (width >= 1600) {
-    return { level: 'excellent', labelAr: '✓ دقة فائقة (HD/4K) — مثالية للهيرو الكامل' };
+    return { level: 'excellent', labelAr: 'دقة فائقة (HD/4K) — مثالية للهيرو الكامل' };
   }
-  return { level: 'good', labelAr: '✓ دقة جيدة — عرض واضح' };
+  return { level: 'good', labelAr: 'دقة جيدة — عرض واضح' };
 }
 
 /** Read a processed blob as a data URL (the current store_config format). */

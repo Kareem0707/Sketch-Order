@@ -8,6 +8,8 @@
 // Admin-only module: do not import from public pages — it bundles
 // the SQL text.
 import masterCloudSyncSql from '../../../supabase/master-cloud-sync.sql?raw';
+import { ADMIN_SESSION_STORAGE_KEY } from '../../../config/admin-auth';
+import { supabase } from '../supabase';
 
 export const MASTER_CLOUD_SYNC_SQL: string = masterCloudSyncSql;
 
@@ -95,7 +97,33 @@ export const CLOUD_HEALTH_BUCKETS = ['receipts', 'order-receipts'] as const;
  */
 export async function fetchCloudHealth(): Promise<CloudHealthReport | null> {
   try {
-    const res = await fetch('/api/health', { cache: 'no-store' });
+    // WAVE 3 (SEC12): /api/health returns the full diagnostics
+    // report only to the platform admin — send every admin proof
+    // available on this device (HMAC session token and/or Supabase
+    // JWT — the proofs verifyAdminRequest accepts). Without them
+    // the server answers only
+    // { ok, status } and this returns null (red unavailable state).
+    const headers: Record<string, string> = {};
+    try {
+      const token =
+        localStorage.getItem(ADMIN_SESSION_STORAGE_KEY) ||
+        sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY) ||
+        '';
+      if (token) headers['x-admin-session'] = token;
+    } catch {
+      // storage unavailable — other proofs may still work
+    }
+    if (supabase) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) {
+          headers.Authorization = `Bearer ${data.session.access_token}`;
+        }
+      } catch {
+        // session probe is best-effort
+      }
+    }
+    const res = await fetch('/api/health', { cache: 'no-store', headers });
     const data = (await res.json().catch(() => null)) as CloudHealthReport | null;
     if (!data || typeof data !== 'object' || !('tables' in data)) return null;
     return data;

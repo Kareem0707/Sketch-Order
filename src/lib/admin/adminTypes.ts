@@ -48,6 +48,7 @@ export type AdminBackupTrigger =
   | 'manual'
   | 'auto'
   | 'pre_sync'
+  | 'pre_restore'
   // Module 5 zero-data-loss: automatic snapshot taken on the first
   // boot after BUILD_VERSION changes (lib/dataLossGuards.ts). The
   // admin_backups.trigger_type check constraint predates it, so the
@@ -420,6 +421,14 @@ export interface QueuedMutation {
   queuedAt: string;
   attempts: number;
   summaryAr?: string;
+  /** CODE-26: stable dedupe key — re-queueing the same mutation
+   *  replaces the pending copy instead of duplicating it. */
+  idempotencyKey?: string;
+  /** Exponential-backoff gate (ISO); flush skips until due. */
+  nextAttemptAt?: string;
+  lastError?: string;
+  /** Set when moved to the dead-letter list after max attempts. */
+  deadLetterAt?: string;
 }
 
 // ---------------------------------------------------------------------------

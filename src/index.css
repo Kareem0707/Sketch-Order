@@ -3101,16 +3101,25 @@ a,
 
 /* iOS Safari auto-zooms the page when a focused input's font-size is
    under 16px — and stays zoomed, leaving the page panned sideways.
-   Force 16px on phone widths only (desktop keeps the designed sizes).
-   line-height is raised with it so Arabic glyphs are not clipped by a
-   text-xs/text-sm line box; auto-height inputs grow ~4px, fixed-height
-   ones (h-10/h-11) are unchanged. Non-text inputs are excluded. */
-@media (max-width: 767px) {
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='hidden']),
+   Force 16px on mobile/touch only (desktop keeps the designed sizes).
+   !important is load-bearing (Task C): paradigm storefronts carry
+   inline style={{fontSize:13}} inputs and CSS-in-JSX input classes
+   (.ard-input, .chroma-field input, …) plus Tailwind text-xs/text-sm
+   utilities — author !important beats all of those, including inline
+   styles, so no field anywhere can reintroduce focus-zoom. The
+   paradigm sources were also fixed to 16px, this is the guarantee.
+   Width ceiling is 1023.98px, not 767px: iPhones in landscape are
+   852-932px wide and iOS zooms there too; coarse-pointer/no-hover
+   covers tablets above that. line-height is raised with it so Arabic
+   glyphs are not clipped by a text-xs/text-sm line box; auto-height
+   inputs grow ~4px, fixed-height ones (h-10/h-11) are unchanged.
+   Non-text inputs are excluded. */
+@media (max-width: 1023.98px), (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']),
   select,
   textarea,
   [contenteditable='true'] {
-    font-size: 16px;
+    font-size: 16px !important;
     line-height: 1.25;
   }
 }
@@ -3195,3 +3204,43 @@ header.sticky.top-0 {
 .scaled-desktop-stage *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;mix-blend-mode:normal!important}
 .scaled-desktop-stage [class*="fixed"]{position:absolute!important}
 .scaled-desktop-stage [class*="aurora"], .scaled-desktop-stage [class*="particle"], .scaled-desktop-stage [class*="animate-pulse"], .scaled-desktop-stage [class*="blur-3xl"]{animation:none!important}
+
+/* ==========================================================================
+   TEMPLATES WINDOWED GALLERY (Task C)
+   .tpl-card-slot wraps every gallery card (TemplatesShowcasePage
+   VirtualTemplateCard): cards mount only inside a 600px
+   IntersectionObserver window, first 6 immediately; outside it the slot
+   holds ONE .tpl-card-skeleton node. The slot itself deliberately has
+   NO content-visibility: skipping it would substitute
+   contain-intrinsic-size for the skeleton's locked height and shift
+   scroll. The mounted card article keeps content-visibility:auto +
+   contain-intrinsic-size:auto 320px (templateCardComposition), so
+   mounted-but-offscreen cards still skip rendering.
+   Skeleton geometry mirrors the real card so scroll height is stable
+   before first mount: card = p-3.5 (28px) + 16:10 stage of
+   (slotWidth - 28px) + footer (pt-3 + ~52px) + mobile thumb row
+   (pt-2 + 40px, lg:hidden). Percentage padding-top resolves against
+   the slot WIDTH, so padding-top: calc(62.5% + X) reproduces
+   0.625*slotWidth + X with a single node:
+     mobile: 0.625W - 17.5 + 28 + 64 + 48 = 0.625W + 122.5
+     lg:     0.625W - 17.5 + 28 + 64      = 0.625W + 74.5
+   After a card has mounted once, the slot locks its measured px height
+   inline (height + padding-top:0), which is exact at that width. */
+.tpl-card-slot {
+  min-width: 0;
+}
+.tpl-card-skeleton {
+  height: 0;
+  padding-top: calc(62.5% + 122.5px);
+  border: 1px solid var(--mk-hairline, #e6e3dc);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(249, 115, 22, 0.07), rgba(249, 115, 22, 0) 55%),
+    var(--mk-card, #ffffff);
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .tpl-card-skeleton {
+    padding-top: calc(62.5% + 74.5px);
+  }
+}

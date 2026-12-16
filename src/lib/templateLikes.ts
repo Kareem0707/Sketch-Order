@@ -22,6 +22,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
+import { safeLocalSet, safeJsonParse } from './safe';
 
 const VISITOR_KEY = 'sketch-visitor-id';
 const LOCAL_KEY = 'sketch-template-likes-v1';
@@ -52,7 +53,7 @@ export function getVisitorId(): string {
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-    localStorage.setItem(VISITOR_KEY, id);
+    safeLocalSet(VISITOR_KEY, id);
     return id;
   } catch {
     return 'visitor-ephemeral';
@@ -63,7 +64,7 @@ function loadLocal(): LocalLikes {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (!raw) return { counts: {}, liked: [] };
-    const parsed = JSON.parse(raw) as Partial<LocalLikes>;
+    const parsed = safeJsonParse(raw) as Partial<LocalLikes>;
     return {
       counts:
         parsed.counts && typeof parsed.counts === 'object' ? parsed.counts : {},
@@ -78,7 +79,7 @@ function loadLocal(): LocalLikes {
 
 function saveLocal(local: LocalLikes): void {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+    safeLocalSet(LOCAL_KEY, JSON.stringify(local));
   } catch {
     // Private mode: counts just don't persist.
   }

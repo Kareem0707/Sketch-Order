@@ -8,6 +8,7 @@
 import { supabase } from './supabase';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userSync';
+import { safeLocalSet, safeJsonParse } from './safe';
 
 export const MASCOT_SRC = '/brand/support-mascot.png';
 export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
@@ -78,7 +79,7 @@ export function getVisitorId(): string {
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `v-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-    localStorage.setItem(VISITOR_KEY, id);
+    safeLocalSet(VISITOR_KEY, id);
     return id;
   } catch {
     return `v-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -95,7 +96,7 @@ export function getStoredConversationId(): string {
 
 export function storeConversationId(id: string): void {
   try {
-    if (id) localStorage.setItem(CONVERSATION_KEY, id);
+    if (id) safeLocalSet(CONVERSATION_KEY, id);
     else localStorage.removeItem(CONVERSATION_KEY);
   } catch {
     // Private mode: the thread still works for this session.
@@ -116,7 +117,7 @@ export function readSupportIdentity(): SupportIdentity {
   try {
     const raw = localStorage.getItem(IDENTITY_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SupportIdentity>;
+      const parsed = safeJsonParse(raw) as Partial<SupportIdentity>;
       return {
         name: parsed.name ?? '',
         email: parsed.email ?? '',
@@ -132,7 +133,7 @@ export function readSupportIdentity(): SupportIdentity {
 
 export function saveGuestIdentity(identity: SupportIdentity): void {
   try {
-    localStorage.setItem(
+    safeLocalSet(
       IDENTITY_KEY,
       JSON.stringify({ name: identity.name, email: identity.email, phone: identity.phone }),
     );
@@ -208,9 +209,13 @@ export function sendSupportMessage(input: {
   identity: SupportIdentity;
   body: string;
   attachments: { path: string; name: string; mime: string; size: number }[];
+  /** Honeypot value from the hidden sk_hp_website field (SEC10). */
+  honeypot?: string;
+  signal?: AbortSignal;
 }): Promise<SendResult> {
   return apiJson<SendResult>('/api/support/send', {
     method: 'POST',
+    signal: input.signal,
     body: JSON.stringify({
       visitorId: input.visitorId,
       conversationId: input.conversationId || undefined,
@@ -221,6 +226,7 @@ export function sendSupportMessage(input: {
       },
       body: input.body,
       attachments: input.attachments,
+      sk_hp_website: input.honeypot ?? '',
       pageUrl: typeof window !== 'undefined' ? window.location.href : undefined,
     }),
   });
@@ -235,18 +241,21 @@ export interface ThreadResult {
 export function fetchSupportThread(
   visitorId: string,
   conversationId?: string,
+  signal?: AbortSignal,
 ): Promise<ThreadResult> {
   const params = new URLSearchParams({ visitorId });
   if (conversationId) params.set('conversationId', conversationId);
-  return apiJson<ThreadResult>(`/api/support/messages?${params.toString()}`);
+  return apiJson<ThreadResult>(`/api/support/messages?${params.toString()}`, { signal });
 }
 
 export function markSupportThreadRead(
   visitorId: string,
   conversationId: string,
+  signal?: AbortSignal,
 ): Promise<{ conversation: SupportConversationView; unreadForCustomer: number }> {
   return apiJson('/api/support/messages', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ visitorId, conversationId, action: 'markRead' }),
   });
 }

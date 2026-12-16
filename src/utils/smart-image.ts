@@ -16,6 +16,8 @@
 // it also owns the onError fallback to the original URL, which matters most
 // for Supabase (see SUPABASE_TRANSFORMS_ENABLED below).
 
+import { safeImageUrl } from './safe-url';
+
 export type ImageSlot =
   | 'hero-desktop'
   | 'hero-mobile'
@@ -304,6 +306,9 @@ function cloudinaryAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs | nul
 
 export function getOptimizedImageAttrs(url: string, slot: ImageSlot): OptimizedImageAttrs {
   const spec = SLOT_SPECS[slot];
+  // SEC19: merchant image URLs are https/relative/data-image only;
+  // javascript:/vbscript:/http: never reach an <img src>.
+  url = safeImageUrl(url);
   const untouched = baseAttrs(url, spec);
 
   if (!url) return untouched;

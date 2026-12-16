@@ -1,0 +1,133 @@
+// Wave 4 (CODE-12/13/14): one hash-route parser.
+//  - Query params (?store= ?portal= ?view= ?admin=) NEVER hijack an
+//    explicit hash route — they only route when the hash is empty or
+//    the home hash (approval-email links carry no hash).
+//  - Hash paths normalize: case-insensitive, trailing slash ignored,
+//    in-hash query (?tab=orders) split off before matching, slugs
+//    decoded + lower-cased (CODE-14).
+//  - Unknown hash paths are an explicit not_found route (404
+//    fallback), never a silent home render. Known in-page anchors
+//    stay anchors so home section links keep scrolling.
+
+export type ParsedRoute =
+  | { kind: 'home' }
+  | { kind: 'anchor'; name: string }
+  | { kind: 'templates'; favoritesOnly: boolean }
+  | { kind: 'studio' }
+  | { kind: 'privacy' }
+  | { kind: 'track' }
+  | { kind: 'admin' }
+  | { kind: 'portal'; slug: string }
+  | { kind: 'store'; slug: string }
+  | { kind: 'demo'; slug: string }
+  | { kind: 'recovery' }
+  | { kind: 'not_found'; path: string };
+
+const HOME_ANCHORS = new Set([
+  'about',
+  'collection',
+  'contact',
+  'pricing-plans',
+  'services',
+  'split-simulator',
+  'store-playground',
+  'story-chaos',
+  'drafting-steps',
+  'features',
+  'templates-section',
+  'faq',
+]);
+
+function decodeSlug(raw: string): string {
+  let slug = raw.trim();
+  try {
+    slug = decodeURIComponent(slug);
+  } catch {
+    // Keep raw; charset checks downstream reject junk.
+  }
+  return slug.trim().toLowerCase().replace(/\/+$/, '');
+}
+
+/** Normalize a raw hash to its path part: '#/Templates/?x=1' -> '/templates'. */
+export function normalizeHashPath(rawHash: string): string {
+  let hash = (rawHash ?? '').trim().toLowerCase();
+  if (hash.startsWith('#')) hash = hash.slice(1);
+  hash = hash.split('?')[0] ?? '';
+  if (hash.length > 1) hash = hash.replace(/\/+$/, '');
+  return hash;
+}
+
+export function parseRoute(rawHash: string, search: string): ParsedRoute {
+  const hash = rawHash ?? '';
+  if (hash.includes('type=recovery')) return { kind: 'recovery' };
+  const path = normalizeHashPath(hash);
+  const params = new URLSearchParams(search ?? '');
+  const hasExplicitHash = path !== '' && path !== '/' && path !== 'home';
+
+  if (hasExplicitHash) {
+    // Slug routes keep the ORIGINAL segment (decoded + lower-cased).
+    const rawPath = hash.replace(/^#/, '').split('?')[0] ?? '';
+    const segments = rawPath.split('/').filter(Boolean);
+    const head = (segments[0] ?? '').toLowerCase();
+    if (head === 'store' && segments[1]) return { kind: 'store', slug: decodeSlug(segments.slice(1).join('/')) };
+    if (head === 'demo' && segments[1]) return { kind: 'demo', slug: decodeSlug(segments.slice(1).join('/')) };
+    if (head === 'portal') return { kind: 'portal', slug: segments[1] ? decodeSlug(segments[1]) : '' };
+    if (path.startsWith('store=')) return { kind: 'store', slug: decodeSlug(path.slice(6)) };
+    switch (path) {
+      case '/templates':
+      case 'templates':
+        return { kind: 'templates', favoritesOnly: false };
+      case '/templates/favorites':
+      case 'templates/favorites':
+        return { kind: 'templates', favoritesOnly: true };
+      case '/studio':
+      case 'studio':
+        return { kind: 'studio' };
+      case '/track':
+      case 'track':
+        return { kind: 'track' };
+      case '/privacy':
+      case 'privacy':
+        return { kind: 'privacy' };
+      case '/demo':
+      case 'demo':
+        return { kind: 'templates', favoritesOnly: false };
+      case 'secret-admin':
+      case '/secret-admin':
+      case 'admin-vault':
+      case '/admin-vault':
+      case 'admin':
+      case '/admin':
+        return { kind: 'admin' };
+      default:
+        break;
+    }
+    const anchor = path.replace(/^\//, '');
+    if (HOME_ANCHORS.has(anchor)) return { kind: 'anchor', name: anchor };
+    // Blog deep links (#blog-<slug>) scroll/open on home.
+    if (anchor.startsWith('blog-')) return { kind: 'anchor', name: anchor };
+    return { kind: 'not_found', path };
+  }
+
+  // No explicit hash: legacy query-param links may route.
+  const storeParam = params.get('store')?.trim();
+  if (storeParam) return { kind: 'store', slug: decodeSlug(storeParam) };
+  if (params.has('portal')) {
+    return { kind: 'portal', slug: decodeSlug(params.get('portal') ?? '') };
+  }
+  if (params.get('admin') === 'secret' || params.has('admin_key')) {
+    return { kind: 'admin' };
+  }
+  switch (params.get('view')) {
+    case 'templates':
+      return { kind: 'templates', favoritesOnly: false };
+    case 'studio':
+      return { kind: 'studio' };
+    case 'track':
+      return { kind: 'track' };
+    case 'privacy':
+      return { kind: 'privacy' };
+    default:
+      return { kind: 'home' };
+  }
+}
