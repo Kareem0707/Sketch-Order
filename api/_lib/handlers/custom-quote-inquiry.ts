@@ -24,11 +24,8 @@
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
 import { createDeadline, isSameOrigin, markEmailNotified, type Deadline } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
-import {
-  enforceRateLimit,
-  isHoneypotTripped,
-  verifyTurnstile,
-} from '../rate-limit.ts';
+import { enforceRateLimit, isHoneypotTripped } from '../rate-limit.ts';
+import { verifyTurnstileToken } from '../turnstile.ts';
 
 interface ApiRequest {
   method?: string;
@@ -294,7 +291,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     ) {
       return;
     }
-    if (!(await verifyTurnstile(req as never, body))) {
+    // Module 1: action-bound Turnstile (fail-closed when configured).
+    if (!(await verifyTurnstileToken(req as never, body, 'custom_quote')).ok) {
       res.status(403).json({ ok: false, errorAr: 'التحقق الأمني فشل — حدّث الصفحة وحاول تاني.' });
       return;
     }

@@ -11,6 +11,10 @@ import {
   type ApiResponse,
 } from './server.ts';
 import { checkDurableRateLimit } from './durable-rate-limit.ts';
+import {
+  verifyTurnstileToken,
+  type TurnstileAction,
+} from './turnstile.ts';
 
 export { checkDurableRateLimit } from './durable-rate-limit.ts';
 export { safeApiError } from './safe-error.ts';
@@ -88,16 +92,23 @@ export async function enforceRateLimit(
 }
 
 // ---------------------------------------------------------------------------
-// Turnstile (optional hook): enforced ONLY when TURNSTILE_SECRET_KEY
-// is configured server-side. Until Kareem creates the (free)
-// Cloudflare widget and the client renders it, this is a no-op —
-// honeypot + rate limits carry the anti-bot load. Once the secret
-// exists, a missing/invalid token fails closed.
+// Turnstile: full implementation in api/_lib/turnstile.ts (Module 1:
+// fail-closed when TURNSTILE_SECRET_KEY is set, TURNSTILE_ENFORCE
+// rollout, action/hostname/freshness checks). This shim keeps the
+// old boolean signature for existing callers; new code should call
+// enforceTurnstile(req, res, body, action) directly so the token is
+// bound to its form action.
 // ---------------------------------------------------------------------------
 export async function verifyTurnstile(
   req: ApiRequest,
   body: Record<string, unknown> | null,
+  action?: TurnstileAction,
 ): Promise<boolean> {
+  if (action) {
+    return (await verifyTurnstileToken(req, body, action)).ok;
+  }
+  // Legacy no-action call: success-only check (still fail-closed
+  // when the secret is set, still honouring monitor mode).
   const secret = (env().TURNSTILE_SECRET_KEY || '').trim();
   if (!secret) return true;
   const token = (
@@ -121,7 +132,7 @@ export async function verifyTurnstile(
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: form.toString(),
       },
-      5000,
+      4500,
     );
     if (!res.ok) return false;
     const data = (await res.json().catch(() => null)) as { success?: boolean } | null;

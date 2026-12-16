@@ -50,6 +50,7 @@ import {
 } from '../admin-session.ts';
 import { checkDurableRateLimit } from '../durable-rate-limit.ts';
 import { logAdminAudit } from '../admin-guard.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 
 // SEC-22/29 (Wave 2): DURABLE throttle (Postgres RPC, cross-
 // instance) checked BEFORE any scrypt work. Identity is the
@@ -116,6 +117,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     });
     return;
   }
+
+  // Module 1: Turnstile before any credential work (password and
+  // Google paths alike). Fail-closed when the secret is configured.
+  if (!(await enforceTurnstile(req, res, body, 'admin_login'))) return;
 
   const succeed = async (
     via: 'cloud' | 'bootstrap_supabase' | 'bootstrap_env' | 'google',

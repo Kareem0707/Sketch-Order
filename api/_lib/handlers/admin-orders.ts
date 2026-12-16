@@ -64,6 +64,10 @@ import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
 import { creditReferralForOrder } from '../referral.ts';
+import {
+  sanitizePaymentSettingsUrls,
+  sanitizeStoreConfigPaymentUrls,
+} from '../payment-url-guard.ts';
 
 type Row = Record<string, unknown>;
 
@@ -269,10 +273,14 @@ async function stampTenantStore(
       'الرابط كان لمالك مختلف — المتجر اتفعّل كنسخة جديدة من غير منتجات/إعدادات دفع المالك السابق.',
     );
   }
-  const mergedConfig =
+  // Module 2: payment links are allowlist-sanitized at stamp time
+  // too (config mirror + payment_settings_json column below), so a
+  // non-allowlisted link can never go live with the store.
+  const mergedConfig = sanitizeStoreConfigPaymentUrls(
     snapshot && !ownerEpochChanged
       ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
-      : stampedConfig;
+      : stampedConfig,
+  );
   const now = new Date().toISOString();
   const row: Row = {
     subdomain: storeSlug,
@@ -294,7 +302,7 @@ async function stampTenantStore(
     // Payment settings: stamped wins; epoch change clears the
     // previous owner's numbers instead of inheriting them.
     ...(mergedConfig.paymentSettings
-      ? { payment_settings_json: mergedConfig.paymentSettings }
+      ? { payment_settings_json: sanitizePaymentSettingsUrls(mergedConfig.paymentSettings).settings }
       : ownerEpochChanged
         ? { payment_settings_json: null }
         : {}),

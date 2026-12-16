@@ -34,6 +34,11 @@ import { configuredProviders, type EmailProvider } from '../email.ts';
 import { header, str, type ApiRequest, type ApiResponse } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { turnstileStatus, type TurnstileStatus } from '../turnstile.ts';
+import {
+  GATEWAY_PAYMENT_HOSTS,
+  INSTAPAY_PAYMENT_HOSTS,
+} from '../payment-url-guard.ts';
 import {
   createSupabaseDiagnosticsClient,
   resolveSupabaseAdminEnv,
@@ -112,6 +117,16 @@ export interface HealthReport {
   emailConfigured: boolean;
   emailProviders: EmailProvider[];
   exactErrors: HealthExactError[];
+  /** Module 1+2 admin security card (admin-only report): Turnstile
+   *  configuration/mode + payment-link allowlist. Names/booleans
+   *  only — never secret values. */
+  security: {
+    turnstile: TurnstileStatus;
+    paymentAllowlist: {
+      instapayHosts: string[];
+      gatewayHosts: string[];
+    };
+  };
 }
 
 const notProbed = (message: string): HealthCheckResult => ({
@@ -335,6 +350,13 @@ export async function buildHealthReport(): Promise<HealthReport> {
     emailConfigured,
     emailProviders,
     exactErrors,
+    security: {
+      turnstile: turnstileStatus(),
+      paymentAllowlist: {
+        instapayHosts: [...INSTAPAY_PAYMENT_HOSTS],
+        gatewayHosts: [...GATEWAY_PAYMENT_HOSTS],
+      },
+    },
   };
 }
 
@@ -399,6 +421,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       buckets: {},
       emailConfigured: false,
       emailProviders: [],
+      security: {
+        turnstile: turnstileStatus(),
+        paymentAllowlist: {
+          instapayHosts: [...INSTAPAY_PAYMENT_HOSTS],
+          gatewayHosts: [...GATEWAY_PAYMENT_HOSTS],
+        },
+      },
       exactErrors: [
         {
           scope: 'health',

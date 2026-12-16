@@ -55,8 +55,8 @@ import {
   enforceRateLimit,
   isHoneypotTripped,
   safeApiError,
-  verifyTurnstile,
 } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import {
   deleteStoredObject,
   fetchStoredHead,
@@ -106,8 +106,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   ) {
     return;
   }
-  if (!(await verifyTurnstile(req, body))) {
-    res.status(403).json({ ok: false, errorCode: 'captcha_failed', messageAr: 'التحقق الأمني فشل — حدّث الصفحة وحاول تاني.' });
+  // Module 1: verified identities (Google credential / Supabase JWT
+  // checked server-side) skip Turnstile; guests must solve it.
+  // Identity is resolved here, before the captcha, and reused below.
+  const verified = await verifyUser(req, body).catch(() => null);
+  if (!verified && !(await enforceTurnstile(req, res, body, 'support_guest_send'))) {
     return;
   }
   const text = str(body.body, MAX_BODY_CHARS + 1);
@@ -121,8 +124,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  // Verified identity (Google/Supabase) wins over body claims.
-  const verified = await verifyUser(req, body).catch(() => null);
+  // Verified identity (resolved above) wins over body claims.
   const identity = (body.identity ?? {}) as Row;
   const claimedName = str(identity.name, 120);
   const claimedEmail = str(identity.email, 200).toLowerCase();

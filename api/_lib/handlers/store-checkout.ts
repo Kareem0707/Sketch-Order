@@ -64,6 +64,7 @@ import {
   type Row,
 } from '../store-order-core.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import { normalizeGovernorateStrict } from '../order-validation.ts';
 import { sendNotificationEmail } from '../email.ts';
 
@@ -145,6 +146,8 @@ export default async function handler(
   ) {
     return;
   }
+  // Module 1: Turnstile before pricing/stock work.
+  if (!(await enforceTurnstile(req, res, body, 'store_checkout'))) return;
   const customer = obj(body.customer);
   const customerName = str(body.customerName ?? customer.name, 160);
   const customerPhone = str(body.customerPhone ?? customer.phone, 60);

@@ -109,6 +109,8 @@ import {
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
+import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import {
@@ -332,6 +334,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    // Module 1: Turnstile before row loads/mutation/email (the
+    // manual resend buttons render the widget; see MyStoreLifecycle
+    // + UnsyncedLocalOrderNotice).
+    if (
+      !(await enforceTurnstile(req, res, body, 'order_resend', {
+        stage: 'captcha',
+        code: 'captcha_failed',
+        orderCode,
+      }))
+    ) {
+      return;
+    }
+
     const cfg = getAdminSupabase();
     if (!cfg) {
       res.status(503).json(envNotConfiguredBody({ orderCode }));
@@ -401,7 +416,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       w?.store_config ?? payload.customStoreConfig ?? payload.storeConfig ?? payload.studioConfig;
     const storeConfig =
       storeConfigRaw && typeof storeConfigRaw === 'object'
-        ? (storeConfigRaw as Record<string, unknown>)
+        ? sanitizeStoreConfigPaymentUrls(storeConfigRaw as Record<string, unknown>)
         : null;
     const plan =
       normalizePlan(str(w?.selected_plan)) ||

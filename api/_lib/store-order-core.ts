@@ -35,6 +35,7 @@
 // edit is never silently clobbered by a checkout.
 import { str, supabaseRest, type SupabaseConfig } from './server.ts';
 import { safeFiniteNonNeg } from './order-validation.ts';
+import { safePaymentUrl } from './payment-url-guard.ts';
 import { newsletterPromoDiscount } from '../../config/newsletter-promo.ts';
 import {
   applyBundlePricing,
@@ -280,6 +281,8 @@ export interface PaymentSettings {
   instapay: {
     enabled: boolean;
     accountValue: string;
+    /** Allowlisted ipn.eg/instapay.eg link only (Module 2). */
+    paymentLink: string;
     requireReceipt: boolean;
     discountPct: number;
   };
@@ -317,6 +320,10 @@ function normalizePaymentSettings(raw: unknown): PaymentSettings {
     instapay: {
       enabled: ip.enabled === true,
       accountValue: str(ip.accountValue, 200),
+      // Module 2: non-allowlisted payment links are stripped here
+      // so checkout can never send a shopper to a phishing host,
+      // even if a tampered client saved one straight to Supabase.
+      paymentLink: safePaymentUrl(ip.paymentLink, 'instapay'),
       requireReceipt: ip.requireReceipt !== false,
       discountPct: clampNum(ip.discountPct, 0, 20, 0),
     },
@@ -329,7 +336,7 @@ function normalizePaymentSettings(raw: unknown): PaymentSettings {
     onlineGateway: {
       enabled: og.enabled === true,
       provider: str(og.provider, 40) || 'paymob',
-      checkoutUrl: str(og.checkoutUrl, 500),
+      checkoutUrl: safePaymentUrl(og.checkoutUrl, 'gateway'),
       publicKeyOrMerchantId: str(og.publicKeyOrMerchantId, 200),
     },
   };

@@ -13,6 +13,9 @@ import adminSettings from './_lib/handlers/admin-settings.ts';
 import adminTestEmail from './_lib/handlers/admin-test-email.ts';
 import adminSupportConversations from './_lib/handlers/admin-support-conversations.ts';
 import adminSupportReply from './_lib/handlers/admin-support-reply.ts';
+import adminStoreAbuseReports from './_lib/handlers/admin-store-abuse-reports.ts';
+import adminStoreKillSwitch from './_lib/handlers/admin-store-kill-switch.ts';
+import cronMaintenance from './_lib/handlers/cron-maintenance.ts';
 import customQuoteInquiry from './_lib/handlers/custom-quote-inquiry.ts';
 import health from './_lib/handlers/health.ts';
 import merchantOrderStatus from './_lib/handlers/merchant-order-status.ts';
@@ -26,6 +29,7 @@ import referral from './_lib/handlers/referral.ts';
 import storeCheckout from './_lib/handlers/store-checkout.ts';
 import supportMessages from './_lib/handlers/support-messages.ts';
 import supportSend from './_lib/handlers/support-send.ts';
+import storeReportAbuse from './_lib/handlers/store-report-abuse.ts';
 import supportUpload from './_lib/handlers/support-upload.ts';
 import telemetry from './_lib/handlers/telemetry.ts';
 import templateLike from './_lib/handlers/template-like.ts';
@@ -44,6 +48,9 @@ export const ROUTES: Record<string, Handler> = {
   'admin/test-email': adminTestEmail,
   'admin/support/conversations': adminSupportConversations,
   'admin/support/reply': adminSupportReply,
+  'admin/stores/kill-switch': adminStoreKillSwitch,
+  'admin/stores/abuse-reports': adminStoreAbuseReports,
+  'cron/maintenance': cronMaintenance,
   'custom-quote-inquiry': customQuoteInquiry,
   health,
   'merchant/order-status': merchantOrderStatus,
@@ -55,6 +62,7 @@ export const ROUTES: Record<string, Handler> = {
   'plan-upgrade/submit': planUpgradeSubmit,
   referral,
   'store/checkout': storeCheckout,
+  'stores/report-abuse': storeReportAbuse,
   'support/messages': supportMessages,
   'support/send': supportSend,
   'support/upload': supportUpload,

@@ -102,6 +102,8 @@ import {
 } from '../server.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
+import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { decodeBase64Upload, sniffReceiptType, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
@@ -175,6 +177,8 @@ interface OrderInput {
   originalAmount: number | null;
   discountPct: number | null;
   isGoogleVerified: boolean;
+  /** Buyer ticked the required terms checkbox (Module 4). */
+  termsAccepted: boolean;
 }
 
 function mintOrderCode(): string {
@@ -278,6 +282,14 @@ export function validate(body: Record<string, unknown>): {
     claimedPct && claimedPct > 0 && claimedPct <= 100 ? claimedPct : null;
   const amount: number | null = null;
   const originalAmount: number | null = null;
+  // Module 4: terms acceptance is REQUIRED at checkout — the
+  // checkbox is not decorative. Server stamps terms_accepted_at;
+  // a client-supplied timestamp is never trusted.
+  const termsAccepted =
+    body.termsAccepted === true || body.terms_accepted === true;
+  if (!termsAccepted) {
+    errors.termsAccepted = 'لازم توافق على الشروط والأحكام عشان تكمل الطلب.';
+  }
   const governorateRaw = str(body.governorate, 80);
   const governorate = normalizeGovernorateStrict(governorateRaw);
   if (!governorate) {
@@ -287,12 +299,14 @@ export function validate(body: Record<string, unknown>): {
   if (Object.keys(errors).length || !plan || !paymentMethod) return { order: null, errors };
 
   const storeConfigRaw = body.customStoreConfig ?? body.storeConfig ?? body.store_config;
-  const storeConfig =
+  const storeConfig = sanitizeStoreConfigPaymentUrls(
     storeConfigRaw && typeof storeConfigRaw === 'object'
       ? { ...(storeConfigRaw as Record<string, unknown>), ...(governorate ? { governorate } : {}) }
       : governorate
         ? { governorate }
-        : null;
+        : {},
+  );
+  const storeConfigOrNull = Object.keys(storeConfig).length ? storeConfig : null;
 
   return {
     errors,
@@ -315,7 +329,7 @@ export function validate(body: Record<string, unknown>): {
       receiptName: str(body.receiptName ?? body.receiptImageName ?? body.receipt_name, 160),
       notes: str(body.notes, 1000),
       governorate,
-      storeConfig,
+      storeConfig: storeConfigOrNull,
       promoCode: plan === 'custom' ? '' : promoCode,
       referralCode: '',
       referrerSlug: '',
@@ -323,6 +337,7 @@ export function validate(body: Record<string, unknown>): {
       originalAmount,
       discountPct: promoCode && plan !== 'custom' ? discountPct : null,
       isGoogleVerified: body.isGoogleVerified === true || body.is_google_verified === true,
+      termsAccepted,
     },
   };
 }
@@ -812,6 +827,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     ) {
       return;
     }
+    // Module 1: Turnstile before validation/DB/email work.
+    if (
+      !(await enforceTurnstile(req, res, body, 'order_submit', {
+        stage: 'captcha',
+        code: 'captcha_failed',
+      }))
+    ) {
+      return;
+    }
     const { order, errors } = validate(body);
     if (!order) {
       res.status(400).json({
@@ -934,6 +958,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             8000,
           ).catch(() => null);
         }
+        // Heal a missing terms stamp on an idempotent retry
+        // (validate() already required termsAccepted=true above;
+        // only fills when still null, never overwrites).
+        await supabaseRest(
+          cfg,
+          `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&terms_accepted_at=is.null`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({ terms_accepted_at: new Date().toISOString() }),
+          },
+          8000,
+        ).catch(() => null);
         const dupConfig = existingByCode.store_config as Record<string, unknown> | null;
         res.status(200).json({
           ok: true,
@@ -1221,6 +1258,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       discount_pct: order.discountPct,
       status: 'pending_review',
       store_config: order.storeConfig,
+      // Module 4: server-stamped terms acceptance. The atomic
+      // submit_order_sync RPC writes a fixed column list and
+      // ignores this key; the post-readback PATCH below stamps it
+      // on that path (same pattern as server_verified).
+      terms_accepted_at: new Date().toISOString(),
       // Only ever true with verified-identity proof (above); omitted
       // otherwise so the column default (false) stands.
       ...(identityServerVerified ? { server_verified: true } : {}),
@@ -1488,6 +1530,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         warnings,
       });
       return;
+    }
+
+    // Module 4: stamp terms_accepted_at on the atomic-RPC path
+    // (the sequential insert already carried it; is.null keeps the
+    // original stamp). Pre-fortress-SQL the column is absent and
+    // the buyer is told honestly via warnings.
+    const termsStamp = await supabaseRest(
+      cfg,
+      `website_orders?id=eq.${encodeURIComponent(rowUuid)}&terms_accepted_at=is.null`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ terms_accepted_at: new Date().toISOString() }),
+      },
+      8000,
+    ).catch(() => null);
+    if (!termsStamp?.ok) {
+      warnings.push(
+        'موافقتك على الشروط اتسجلت مع الطلب، بس عمود terms_accepted_at لسه مش في قاعدة البيانات (مايجريشن final-fortress-hardening محتاج يشتغل).',
+      );
     }
 
     if (identityServerVerified) {

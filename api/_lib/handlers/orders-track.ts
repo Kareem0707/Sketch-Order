@@ -25,6 +25,7 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import {
   asciiDigits,
   normalizeEmail,
@@ -255,6 +256,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         identity: code || undefined,
       }))
     ) {
+      return;
+    }
+    // Module 1: Turnstile (token rides x-turnstile-token header on
+    // this GET) before any order lookup — enumeration guard.
+    if (!(await enforceTurnstile(req, res, null, 'order_track', { orders: [] }))) {
       return;
     }
     const cfg = supabaseServiceConfig();
