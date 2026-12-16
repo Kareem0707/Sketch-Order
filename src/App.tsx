@@ -1,51 +1,80 @@
 import React, { useState, useEffect, Suspense } from 'react';
-import { Navbar } from './components/Navbar';
-import { HeroSection } from './components/HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
-import { SupportChatWidget } from './components/support/SupportChatWidget';
 import { PageScrollBar } from './components/ScrollBar';
-import { FullPageStoreStudio, STUDIO_DRAFT_KEY, STUDIO_TEMPLATES } from './components/FullPageStoreStudio';
-import { TemplatesShowcasePage } from './components/TemplatesShowcasePage';
-// Admin OS is lazy: the shell + modules + admin-schema SQL text only
-// load when Kareem opens #secret-admin, never for public visitors.
+import { safeJsonParse } from './lib/safe';
+import { parseRoute } from './lib/routing';
+import { STUDIO_DRAFT_KEY } from './components/studioDataLite';
+import type { StudioTemplateMeta } from './components/studioData';
+import {
+  adminLogoutViaApi,
+  isDeviceAdminAuthenticated,
+  setDeviceAdminAuthenticated,
+} from './lib/adminSession';
+import type { CustomStoreConfig, TemplateId } from './types';
+import { playClick, playPaperFlip } from './utils/soundEffects';
+import { useDockOverlaySignal } from './lib/dockOverlay';
+import { useNativeMobileLock } from './hooks/useNativeMobileLock';
+import { loadLocale, useLanguage } from './i18n';
+import { usePlatformTheme } from './lib/platformTheme';
+
+// ---------------------------------------------------------------------------
+// Task A code splitting (2026-12-16): App is a light routing shell.
+// Every route is a lazy chunk — Landing / Templates / Studio / Portal /
+// TenantLiveStore / Admin (+ Demo / Privacy / Track) — and heavy modals
+// (OrderModal, admin gate, support chat) load on first open. A store
+// visitor therefore never downloads the landing, studio, portal or
+// admin code. The template catalog (studioData) is its own shared chunk
+// pulled only by routes that need it (templates/studio/store/demo/
+// order); see vite.config.ts manualChunks.
+// ---------------------------------------------------------------------------
+const LandingPage = React.lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+const TemplatesShowcasePage = React.lazy(() =>
+  import('./components/TemplatesShowcasePage').then((m) => ({ default: m.TemplatesShowcasePage })),
+);
+const FullPageStoreStudio = React.lazy(() =>
+  import('./components/FullPageStoreStudio').then((m) => ({ default: m.FullPageStoreStudio })),
+);
+const ClientMerchantPortal = React.lazy(() =>
+  import('./components/ClientMerchantPortal').then((m) => ({ default: m.ClientMerchantPortal })),
+);
+const TenantLiveStore = React.lazy(() =>
+  import('./components/TenantLiveStore').then((m) => ({ default: m.TenantLiveStore })),
+);
+// Admin OS: shell + modules + admin-schema SQL text only load when
+// Kareem opens #secret-admin, never for public visitors.
 const OwnerAdminPage = React.lazy(() =>
   import('./components/OwnerAdminPage').then((m) => ({ default: m.OwnerAdminPage })),
 );
-import { ClientMerchantPortal } from './components/ClientMerchantPortal';
-import { TenantLiveStore } from './components/TenantLiveStore';
-import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
-import { OrderTrackingPage } from './components/OrderTrackingPage';
-import { initUserSync } from './lib/userSync';
-import { SplitSimulator } from './components/SplitSimulator';
-import { PricingPackages } from './components/PricingPackages';
-import { FaqSection } from './components/FaqSection';
-import { CoreFeaturesSection } from './components/CoreFeaturesSection';
-import { Footer } from './components/Footer';
-import { OrderModal } from './components/OrderModal';
-import { DemoStorefront } from './components/DemoStorefront';
-import { findTemplateBySlug } from './lib/templateLookup';
-import { loadTenantStore } from './lib/storePersistence';
-import { buildInitialStoreConfig, type StudioTemplateMeta } from './components/studioData';
-import { SecretAdminGateModal, isDeviceAdminAuthenticated, setDeviceAdminAuthenticated } from './components/SecretAdminGateModal';
-import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
-import type { CustomStoreConfig, TemplateId } from './types';
-import { playClick, playPaperFlip } from './utils/soundEffects';
-import { supabase } from './lib/supabase';
-import { useDockOverlaySignal } from './lib/dockOverlay';
-import { useNativeMobileLock } from './hooks/useNativeMobileLock';
-import { useLanguage } from './i18n';
-import { usePlatformTheme } from './lib/platformTheme';
-import { SketchButton } from './components/ui/SketchButton';
-import { SketchBadge } from './components/ui/SketchBadge';
-import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
-import { DraftingScrollEngine } from './components/motion/DraftingScrollEngine';
-import { BlueprintCanvasParallax } from './components/motion/BlueprintCanvasParallax';
-import { DraftingSheetReveal } from './components/motion/DraftingSheetReveal';
-import {
-  BlueprintSectionSpine,
-  MobileBackToTop,
-  MobileSectionPill,
-} from './components/motion/MobileScrollExperience';
+const DemoStorefront = React.lazy(() =>
+  import('./components/DemoStorefront').then((m) => ({ default: m.DemoStorefront })),
+);
+const PrivacyPolicyPage = React.lazy(() =>
+  import('./components/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const OrderTrackingPage = React.lazy(() =>
+  import('./components/OrderTrackingPage').then((m) => ({ default: m.OrderTrackingPage })),
+);
+const OrderModal = React.lazy(() =>
+  import('./components/OrderModal').then((m) => ({ default: m.OrderModal })),
+);
+const SecretAdminGateModal = React.lazy(() =>
+  import('./components/SecretAdminGateModal').then((m) => ({ default: m.SecretAdminGateModal })),
+);
+const SupportChatWidget = React.lazy(() =>
+  import('./components/support/SupportChatWidget').then((m) => ({ default: m.SupportChatWidget })),
+);
+
+/** Route loading shell: platform theme colours, no layout jump. */
+const RouteShell: React.FC<{ label?: string }> = ({ label }) => (
+  <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0D0F12] text-[#141517] dark:text-white font-sans">
+    <div className="text-center space-y-3">
+      <div className="w-8 h-8 border-4 border-[#D9722B] border-t-transparent rounded-full animate-spin mx-auto" />
+      {label ? <p className="font-bold text-sm">{label}</p> : null}
+    </div>
+  </div>
+);
 
 // Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
 // sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
@@ -71,7 +100,8 @@ type ViewMode =
   | 'owner_admin'
   | 'merchant_portal'
   | 'tenant_live_store'
-  | 'demo_store';
+  | 'demo_store'
+  | 'not_found';
 
 export const App: React.FC = () => {
   // Module 4 native mobile lock: block iOS pinch-zoom gestures app-wide
@@ -90,6 +120,9 @@ export const App: React.FC = () => {
   // URL + the template it resolves to (null = unknown slug -> not-found).
   const [activeDemoSlug, setActiveDemoSlug] = useState<string>('');
   const [activeDemoTemplate, setActiveDemoTemplate] = useState<StudioTemplateMeta | null>(null);
+  // Task A: slug -> template resolution is async (catalog chunk), so
+  // the demo branch shows the route shell, never a not-found flash.
+  const [demoResolving, setDemoResolving] = useState<boolean>(false);
   // Module 5B #/store smart fallback: DB first, then the template
   // catalog, then not-found. Resolved by the effect below whenever the
   // tenant_live_store view (re)opens for a subdomain.
@@ -107,8 +140,11 @@ export const App: React.FC = () => {
     try {
       const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.templateId === 'string' && STUDIO_TEMPLATES.some((t) => t.id === parsed.templateId)) return parsed.templateId as TemplateId;
+        const parsed = safeJsonParse<{ templateId?: unknown } | null>(raw, null, (v): v is { templateId?: unknown } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
+        // Task A: no catalog import in the shell just to validate the
+        // id — FullPageStoreStudio already falls back for unknown ids
+        // (isValidTemplate) and buildInitialStoreConfig defaults too.
+        if (parsed && typeof parsed.templateId === 'string' && parsed.templateId) return parsed.templateId as TemplateId;
       }
     } catch {}
     return 'kaira-fashion';
@@ -117,6 +153,12 @@ export const App: React.FC = () => {
   // Secret Admin Vault & Authentication
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => isDeviceAdminAuthenticated());
   const [isSecretGateOpen, setIsSecretGateOpen] = useState<boolean>(false);
+  // Task A: heavy modals mount on FIRST open only (chunk on demand),
+  // then stay mounted so close animations/state behave as before.
+  const [orderModalMounted, setOrderModalMounted] = useState<boolean>(false);
+  const [secretGateMounted, setSecretGateMounted] = useState<boolean>(false);
+  useEffect(() => { if (orderModalOpen) setOrderModalMounted(true); }, [orderModalOpen]);
+  useEffect(() => { if (isSecretGateOpen) setSecretGateMounted(true); }, [isSecretGateOpen]);
 
   // Supabase password recovery: the reset email link lands here as
   // #access_token=...&type=recovery (Site URL must be the live site,
@@ -141,174 +183,80 @@ export const App: React.FC = () => {
   // M4: hydrate مواقعي/favorites/studio/dashboard from cloud when a
   // Google profile / Supabase session exists or signs in.
   useEffect(() => {
-    initUserSync();
+    // Task A: userSync (cloud hydrate) streams in after first paint;
+    // anonymous/local behaviour is unchanged in the meantime.
+    void import('./lib/userSync')
+      .then((m) => m.initUserSync())
+      .catch(() => undefined);
   }, []);
 
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
     const handleUrlRouteCheck = () => {
-      const rawHash = window.location.hash || '';
-      const cleanHash = rawHash.toLowerCase().trim();
-      const params = new URLSearchParams(window.location.search);
-
-      // 0. Supabase password recovery link: #access_token=...&type=recovery.
-      // Let the client exchange the token from the URL first, then clear
-      // the token out of the address bar and show the reset form.
-      if (rawHash.includes('type=recovery')) {
-        if (supabase) {
-          supabase.auth.getSession().then(() => {
-            try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
-            setIsPasswordRecovery(true);
-          });
-        } else {
-          setIsPasswordRecovery(true);
+      // Wave 4 (CODE-12/13/14): single parser — query params never
+      // hijack an explicit hash, hash paths normalize (case /
+      // trailing slash / in-hash query), unknown paths 404.
+      const route = parseRoute(window.location.hash || '', window.location.search || '');
+      switch (route.kind) {
+        case 'recovery': {
+          void import('./lib/supabase')
+            .then(({ supabase }) => {
+              if (supabase) {
+                return supabase.auth.getSession().then(() => {
+                  try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+                  setIsPasswordRecovery(true);
+                });
+              }
+              setIsPasswordRecovery(true);
+              return undefined;
+            })
+            .catch(() => setIsPasswordRecovery(true));
+          return;
         }
-        return;
-      }
-
-      // 1. Direct Storefront Route: #/store/:subdomain or ?store=:subdomain or #store=:subdomain
-      let detectedStoreSubdomain: string | null = null;
-      if (cleanHash.startsWith('#/store/')) {
-        detectedStoreSubdomain = rawHash.slice(8).split('/')[0].split('?')[0].trim();
-      } else if (cleanHash.startsWith('#store=')) {
-        detectedStoreSubdomain = rawHash.slice(7).split('&')[0].trim();
-      } else if (params.has('store')) {
-        detectedStoreSubdomain = params.get('store')?.trim() || null;
-      }
-
-      if (detectedStoreSubdomain) {
-        setActiveTenantSubdomain(detectedStoreSubdomain);
-        setViewMode('tenant_live_store');
-        return;
-      }
-
-      // 1b. Demo storefront route: #/demo/:templateSlug (Module 5B).
-      // Lookup is by slug OR id, case-insensitive, normalizing
-      // spaces/hyphens ('sketch-order' <-> 'sketch') — see
-      // findTemplateBySlug. An unknown slug still enters the demo view
-      // so it can render its not-found state (never home, never blank).
-      if (cleanHash.startsWith('#/demo/')) {
-        const rawSlug = rawHash.slice(7).split('/')[0].split('?')[0].trim();
-        let slug = rawSlug;
-        try {
-          slug = decodeURIComponent(rawSlug);
-        } catch {}
-        setActiveDemoSlug(slug);
-        setActiveDemoTemplate(findTemplateBySlug(slug) ?? null);
-        setViewMode('demo_store');
-        return;
-      }
-
-      // Bare #/demo with no slug: browse the catalog instead.
-      if (cleanHash === '#/demo' || cleanHash === '#demo') {
-        setTemplatesFavoritesOnly(false);
-        setViewMode('templates');
-        return;
-      }
-
-      // 2. Merchant Portal Route: #/portal or #/portal/:subdomain or ?portal=:subdomain
-      // A bare ?portal= param routes to the portal ONLY when no explicit hash
-      // view is present. A stuck ?portal=kaira in the URL used to hijack
-      // every hash navigation (#/studio, #/templates, #secret-admin, #/ …)
-      // because this check ran before checks 3–5. Approval-email links
-      // (?portal=<sub> with an empty hash) still reach the portal.
-      const hasExplicitHashView = cleanHash !== '' && cleanHash !== '#';
-      if (cleanHash.startsWith('#/portal') || (params.has('portal') && !hasExplicitHashView)) {
-        let portalSub: string | null = null;
-        if (cleanHash.startsWith('#/portal/')) {
-          portalSub = rawHash.slice(9).split('/')[0].split('?')[0].trim();
-        } else if (params.has('portal') && params.get('portal')) {
-          portalSub = params.get('portal')!.trim();
-        }
-        if (portalSub) {
-          setActiveTenantSubdomain(portalSub);
-        } else {
-          // Bare #/portal (or ?portal= with no subdomain): clear the
-          // target so the portal opens its sign-in / store-picker gate
-          // instead of falling through to the 'kaira' demo store
-          // (activeTenantSubdomain defaults to 'kaira').
-          setActiveTenantSubdomain('');
-        }
-        setViewMode('merchant_portal');
-        return;
-      }
-
-      // 3a. Templates Showcase, favorites filter: #/templates/favorites
-      // (bottom nav احببته tab). Checked before the plain #/templates
-      // route below so the filter is not swallowed by it.
-      if (cleanHash === '#/templates/favorites' || cleanHash === '#templates/favorites') {
-        setTemplatesFavoritesOnly(true);
-        setViewMode('templates');
-        return;
-      }
-
-      // 3. Templates Showcase Route: #/templates
-      if (cleanHash === '#/templates' || cleanHash === '#templates' || params.get('view') === 'templates') {
-        setTemplatesFavoritesOnly(false);
-        setViewMode('templates');
-        return;
-      }
-
-      // 4. Studio Playground Route: #/studio
-      if (cleanHash === '#/studio' || cleanHash === '#studio' || params.get('view') === 'studio') {
-        setViewMode('studio');
-        return;
-      }
-
-      // 4a. Order Tracking Route: #/track (optionally ?q=SK-XXXXXX
-      // inside the hash — OrderTrackingPage parses it).
-      if (
-        cleanHash === '#/track' ||
-        cleanHash === '#track' ||
-        cleanHash.startsWith('#/track?') ||
-        cleanHash.startsWith('#track?') ||
-        params.get('view') === 'track'
-      ) {
-        setViewMode('track');
-        return;
-      }
-
-      // 4b. Privacy Policy Route: #/privacy (public page; required by
-      // Google for publishing the OAuth consent screen).
-      if (cleanHash === '#/privacy' || cleanHash === '#privacy' || params.get('view') === 'privacy') {
-        setViewMode('privacy');
-        return;
-      }
-
-      // 5. Secret Admin Vault & Authentication: #secret-admin or
-      // #/secret-admin, optionally with an in-hash deep link query
-      // (#/secret-admin?tab=orders&order=SK-XXXXXX — OwnerAdminPage
-      // parses tab/order; here only the path part routes).
-      const hashPath = cleanHash.split('?')[0];
-      const isSecretTriggered =
-        hashPath === '#secret-admin' ||
-        hashPath === '#/secret-admin' ||
-        hashPath === '#admin-vault' ||
-        hashPath === '#admin' ||
-        params.get('admin') === 'secret' ||
-        params.has('admin_key');
-
-      if (isSecretTriggered) {
-        if (isDeviceAdminAuthenticated()) {
-          setIsAdminAuthenticated(true);
-          setViewMode('owner_admin');
-        } else {
-          setIsSecretGateOpen(true);
-        }
-        return;
-      }
-
-      // If empty hash or #home on root, stay or return to home if not in modal
-      // (#/ counts as the home hash too, so a stuck ?portal= can't strand
-      // the user on the portal when they navigate to #/.)
-      if (cleanHash === '' || cleanHash === '#' || cleanHash === '#/' || cleanHash === '#home') {
-        // Only reset if currently showing a routed full-page view
-        setViewMode((current) => {
-          if (current === 'tenant_live_store' || current === 'merchant_portal' || current === 'templates' || current === 'studio' || current === 'privacy' || current === 'track' || current === 'owner_admin' || current === 'demo_store') {
-            return 'home';
+        case 'store':
+          setActiveTenantSubdomain(route.slug);
+          setViewMode('tenant_live_store');
+          return;
+        case 'demo':
+          setActiveDemoSlug(route.slug);
+          setActiveDemoTemplate(null);
+          setDemoResolving(true);
+          setViewMode('demo_store');
+          return;
+        case 'portal':
+          setActiveTenantSubdomain(route.slug);
+          setViewMode('merchant_portal');
+          return;
+        case 'templates':
+          setTemplatesFavoritesOnly(route.favoritesOnly);
+          setViewMode('templates');
+          return;
+        case 'studio':
+          setViewMode('studio');
+          return;
+        case 'track':
+          setViewMode('track');
+          return;
+        case 'privacy':
+          setViewMode('privacy');
+          return;
+        case 'admin':
+          if (isDeviceAdminAuthenticated()) {
+            setIsAdminAuthenticated(true);
+            setViewMode('owner_admin');
+          } else {
+            setIsSecretGateOpen(true);
           }
-          return current;
-        });
+          return;
+        case 'anchor':
+          setViewMode((current) => (current === 'home' ? current : 'home'));
+          return;
+        case 'not_found':
+          setViewMode('not_found');
+          return;
+        case 'home':
+          setViewMode((current) => (current === 'home' ? current : 'home'));
+          return;
       }
     };
 
@@ -336,16 +284,27 @@ export const App: React.FC = () => {
     let cancelled = false;
     setStoreRouteStatus('checking');
     setStoreRouteTemplate(null);
+    // Task A: storePersistence + templateLookup (and with them the
+    // catalog chunk the live store needs for its foreign-template
+    // scrub) load on demand for this route only.
     const resolveFallback = () => {
-      const tmpl = findTemplateBySlug(sub);
-      if (tmpl) {
-        setStoreRouteTemplate(tmpl);
-        setStoreRouteStatus('demo');
-      } else {
-        setStoreRouteStatus('not-found');
-      }
+      void import('./lib/templateLookup')
+        .then(({ findTemplateBySlug }) => {
+          if (cancelled) return;
+          const tmpl = findTemplateBySlug(sub);
+          if (tmpl) {
+            setStoreRouteTemplate(tmpl);
+            setStoreRouteStatus('demo');
+          } else {
+            setStoreRouteStatus('not-found');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setStoreRouteStatus('not-found');
+        });
     };
-    loadTenantStore(sub)
+    void import('./lib/storePersistence')
+      .then(({ loadTenantStore }) => loadTenantStore(sub))
       .then((found) => {
         if (cancelled) return;
         if (found) setStoreRouteStatus('live');
@@ -360,6 +319,40 @@ export const App: React.FC = () => {
     };
   }, [viewMode, activeTenantSubdomain]);
 
+  // Task A: #/demo/:slug resolution (catalog chunk on demand).
+  useEffect(() => {
+    if (viewMode !== 'demo_store') return;
+    let cancelled = false;
+    void import('./lib/templateLookup')
+      .then(({ findTemplateBySlug }) => {
+        if (cancelled) return;
+        setActiveDemoTemplate(findTemplateBySlug(activeDemoSlug) ?? null);
+        setDemoResolving(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setActiveDemoTemplate(null);
+        setDemoResolving(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, activeDemoSlug]);
+
+  // Task A: storefronts are ar|en — warm the English dictionary on
+  // routes that can mount a storefront so an English store never
+  // flashes Arabic t() strings while the locale chunk loads.
+  useEffect(() => {
+    if (
+      viewMode === 'tenant_live_store' ||
+      viewMode === 'demo_store' ||
+      viewMode === 'studio' ||
+      viewMode === 'templates'
+    ) {
+      void loadLocale('en');
+    }
+  }, [viewMode]);
+
   // A routed view change (e.g. the footer privacy link #/privacy) must
   // land at the top of the page — previously the scroll position stayed
   // where it was (usually the bottom), so the privacy page looked
@@ -372,16 +365,27 @@ export const App: React.FC = () => {
   // Backup: catch the Supabase PASSWORD_RECOVERY event if the token
   // arrives without the hash check above catching it.
   useEffect(() => {
-    if (!supabase) return;
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
-    });
-    return () => { listener.subscription.unsubscribe(); };
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void import('./lib/supabase')
+      .then(({ supabase }) => {
+        if (cancelled || !supabase) return;
+        const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+          if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+        });
+        unsubscribe = () => listener.subscription.unsubscribe();
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   const handleRecoverySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRecoveryError('');
+    const { supabase } = await import('./lib/supabase').catch(() => ({ supabase: null }));
     if (!supabase) {
       setRecoveryError(t('app.001'));
       return;
@@ -428,6 +432,21 @@ export const App: React.FC = () => {
     setActiveCustomStore(config);
     setSelectedPlan('pro');
     setPreselectedFeatures(['f-core-store', 'f-core-domain', 'f-core-cart', 'f-ord-whatsapp']);
+    setOrderModalOpen(true);
+  };
+
+  // Task A: buildInitialStoreConfig lives in the catalog chunk; load
+  // it on the click, then open the order modal exactly as before.
+  const handleBuyTemplateById = (tId: TemplateId) => {
+    void import('./components/studioData')
+      .then(({ buildInitialStoreConfig }) => handleBuyCustomStore(buildInitialStoreConfig(tId)))
+      .catch(() => undefined);
+  };
+
+  const handleOpenOrderReset = () => {
+    setActiveCustomStore(null);
+    setPreselectedFeatures([]);
+    setSelectedPlan('pro');
     setOrderModalOpen(true);
   };
 
@@ -500,6 +519,9 @@ export const App: React.FC = () => {
 
   const handleLogoutAdmin = () => {
     playClick();
+    // SEC-7/29: server-side revocation (session_version bump),
+    // local keys cleared by the helper either way.
+    void adminLogoutViaApi().catch(() => undefined);
     setDeviceAdminAuthenticated(false);
     setIsAdminAuthenticated(false);
     window.location.hash = '';
@@ -531,12 +553,61 @@ export const App: React.FC = () => {
     setViewMode('home');
   };
 
+  // Task A: shared lazy modal nodes (mounted on first open, then kept
+  // mounted). Branches below render these instead of importing the
+  // modal code into the shell.
+  const orderModalNode = orderModalMounted ? (
+    <Suspense fallback={null}>
+      <OrderModal
+        isOpen={orderModalOpen}
+        onClose={() => setOrderModalOpen(false)}
+        preselectedFeatures={preselectedFeatures}
+        initialStoreConfig={activeCustomStore}
+        initialPlan={selectedPlan}
+      />
+    </Suspense>
+  ) : null;
+  const secretGateNode = secretGateMounted ? (
+    <Suspense fallback={null}>
+      <SecretAdminGateModal
+        isOpen={isSecretGateOpen}
+        onClose={() => {
+          setIsSecretGateOpen(false);
+          if (window.location.hash.includes('admin')) {
+            window.location.hash = '';
+          }
+        }}
+        onSuccess={() => {
+          setIsSecretGateOpen(false);
+          setIsAdminAuthenticated(true);
+          setViewMode('owner_admin');
+        }}
+        isDarkMode={isDarkMode}
+      />
+    </Suspense>
+  ) : null;
+
   // ==========================================================
   // 1. FULL-PAGE TEMPLATES SHOWCASE VIEW (صفحة كاملة كواجهة)
   // ==========================================================
+  if (viewMode === 'not_found') {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-[#FAF9F6] dark:bg-[#111111] text-[#0F0F0F] dark:text-white" dir="rtl">
+        <p className="text-6xl font-black" dir="ltr">404</p>
+        <h1 className="text-2xl font-black">الصفحة دي مش موجودة</h1>
+        <p className="text-sm font-bold opacity-70">الرابط اللي فتحته مش معروف — ممكن يكون اتكتب غلط أو الصفحة اتنقلت.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button type="button" onClick={handleBackToHome} className="px-5 py-2.5 rounded-full bg-[#D9722B] text-white font-black text-sm">العودة للرئيسية</button>
+          <button type="button" onClick={openTemplatesShowcase} className="px-5 py-2.5 rounded-full border-2 border-current font-black text-sm">تصفح القوالب</button>
+        </div>
+      </main>
+    );
+  }
+
   if (viewMode === 'templates') {
     return (
       <>
+        <Suspense fallback={<RouteShell />}>
         <TemplatesShowcasePage
           onBackToHome={handleBackToHome}
           onSelectTemplateToStudio={(tId) => {
@@ -561,6 +632,7 @@ export const App: React.FC = () => {
             window.location.hash = showFavorites ? '#/templates/favorites' : '#/templates';
           }}
         />
+        </Suspense>
 
         {/* Item 10 — floating bottom nav (all screen sizes, Item E). */}
         <FloatingBottomNav
@@ -569,7 +641,9 @@ export const App: React.FC = () => {
         />
 
         {/* M7 mascot support chat (capsule/orb + panel). */}
-        <SupportChatWidget />
+        <Suspense fallback={null}>
+          <SupportChatWidget />
+        </Suspense>
 
         {/* Page scrollbar (right-edge progress thumb). Mounted once per
             view branch — App has no single wrapper; branches are
@@ -578,13 +652,8 @@ export const App: React.FC = () => {
 
         {/* Order modal must be mounted in this branch too: without it the
         "Order this template now" buttons only set state and nothing opens. */}
-        <OrderModal
-          isOpen={orderModalOpen}
-          onClose={() => setOrderModalOpen(false)}
-          preselectedFeatures={preselectedFeatures}
-          initialStoreConfig={activeCustomStore}
-          initialPlan={selectedPlan}
-        />
+        {orderModalNode}
+        {secretGateNode}
       </>
     );
   }
@@ -593,12 +662,18 @@ export const App: React.FC = () => {
   // 1b. PRIVACY POLICY PAGE (صفحة سياسة الخصوصية)
   // ==========================================================
   if (viewMode === 'track') {
-    return <OrderTrackingPage onBackHome={handleBackToHome} />;
+    return (
+      <Suspense fallback={<RouteShell />}>
+        <OrderTrackingPage onBackHome={handleBackToHome} />
+      </Suspense>
+    );
   }
 
   if (viewMode === 'privacy') {
     return (
-      <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
+      <Suspense fallback={<RouteShell />}>
+        <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
+      </Suspense>
     );
   }
 
@@ -612,6 +687,7 @@ export const App: React.FC = () => {
             owns the full dvh); FullPageStoreStudio also holds the
             dock-overlay signal so any dock mounted around it
             retracts for the whole route. */}
+        <Suspense fallback={<RouteShell />}>
         <FullPageStoreStudio
           onBackToHome={handleBackToHome}
           onBuyAndDeploy={handleBuyCustomStore}
@@ -621,14 +697,9 @@ export const App: React.FC = () => {
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
         />
+        </Suspense>
 
-        <OrderModal
-          isOpen={orderModalOpen}
-          onClose={() => setOrderModalOpen(false)}
-          preselectedFeatures={preselectedFeatures}
-          initialStoreConfig={activeCustomStore}
-          initialPlan={selectedPlan}
-        />
+        {orderModalNode}
 
         {/* Page scrollbar (right-edge progress thumb). */}
         <PageScrollBar />
@@ -702,13 +773,7 @@ export const App: React.FC = () => {
   if (viewMode === 'owner_admin') {
     return (
       <>
-        <Suspense
-          fallback={
-            <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] text-[#141517] font-black text-sm">
-              جارٍ تحميل لوحة التحكم…
-            </div>
-          }
-        >
+        <Suspense fallback={<RouteShell label="جارٍ تحميل لوحة التحكم…" />}>
           <OwnerAdminPage
             onBackToHome={handleBackToHome}
             onLogoutAdmin={handleLogoutAdmin}
@@ -730,6 +795,7 @@ export const App: React.FC = () => {
   if (viewMode === 'merchant_portal') {
     return (
       <>
+        <Suspense fallback={<RouteShell />}>
         <ClientMerchantPortal
           onBackToHome={handleBackToHome}
           onOpenLiveStore={(sub) => openTenantLiveStore(sub)}
@@ -737,6 +803,7 @@ export const App: React.FC = () => {
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}
         />
+        </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
         <PageScrollBar />
       </>
@@ -755,18 +822,14 @@ export const App: React.FC = () => {
     if (storeRouteStatus === 'demo' && storeRouteTemplate) {
       return (
         <>
-          <DemoStorefront
-            template={storeRouteTemplate}
-            onEditInStudio={(tId) => openStudioWithTemplate(tId)}
-            onOwnTemplate={(tId) => handleBuyCustomStore(buildInitialStoreConfig(tId))}
-          />
-          <OrderModal
-            isOpen={orderModalOpen}
-            onClose={() => setOrderModalOpen(false)}
-            preselectedFeatures={preselectedFeatures}
-            initialStoreConfig={activeCustomStore}
-            initialPlan={selectedPlan}
-          />
+          <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
+            <DemoStorefront
+              template={storeRouteTemplate}
+              onEditInStudio={(tId) => openStudioWithTemplate(tId)}
+              onOwnTemplate={handleBuyTemplateById}
+            />
+          </Suspense>
+        {orderModalNode}
         </>
       );
     }
@@ -782,11 +845,13 @@ export const App: React.FC = () => {
     }
     return (
       <>
+        <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
         <TenantLiveStore
           subdomain={activeTenantSubdomain}
           onBackToMerchantPortal={() => openMerchantPortal(activeTenantSubdomain)}
           onBackToHome={handleBackToHome}
         />
+        </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
         <PageScrollBar />
       </>
@@ -800,6 +865,9 @@ export const App: React.FC = () => {
   // never a blank page.
   // ==========================================================
   if (viewMode === 'demo_store') {
+    if (demoResolving) {
+      return <RouteShell label="جاري تحميل المتجر المستقل..." />;
+    }
     if (!activeDemoTemplate) {
       return (
         <div
@@ -835,264 +903,45 @@ export const App: React.FC = () => {
     }
     return (
       <>
+        <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
         <DemoStorefront
           template={activeDemoTemplate}
           onEditInStudio={(tId) => openStudioWithTemplate(tId)}
-          onOwnTemplate={(tId) => handleBuyCustomStore(buildInitialStoreConfig(tId))}
+          onOwnTemplate={handleBuyTemplateById}
         />
+        </Suspense>
 
         {/* Order modal must be mounted in this branch too: the preview
             bar's 'امتلك هذا القالب' button only sets state otherwise. */}
-        <OrderModal
-          isOpen={orderModalOpen}
-          onClose={() => setOrderModalOpen(false)}
-          preselectedFeatures={preselectedFeatures}
-          initialStoreConfig={activeCustomStore}
-          initialPlan={selectedPlan}
-        />
+        {orderModalNode}
       </>
     );
   }
 
   // ==========================================================
-  // 6. STANDARD SKETCH ORDER HOME LANDING PAGE
+  // 6. STANDARD SKETCH ORDER HOME LANDING PAGE (lazy route chunk)
   // ==========================================================
   return (
-    <div
-      dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      // Module 6 — NO bottom padding here anymore. The footer carries
-      // the single-source clearance (88px mobile / 104px md+); the old
-      // pb-32 on this root + pb-32 in the footer stacked to 256px of
-      // dead void below the copyright row. The floating dock still
-      // renders on every size, and the footer clearance covers it.
-      className={`fx-ambient-bg min-h-screen transition-colors duration-200 ${
-        isDarkMode
-          ? 'bg-[#111111] text-[#F8FAFC]'
-          : 'bg-white text-[#0F0F0F]'
-      } font-body selection:bg-[#D9722B] selection:text-white antialiased`}
-    >
-      {/* Navbar with Dark Mode & Portal links */}
-      <Navbar
-        onOpenOrderModal={() => {
-          setActiveCustomStore(null);
-          setPreselectedFeatures([]);
-          setSelectedPlan('pro');
-          setOrderModalOpen(true);
-        }}
-        onOpenStudio={openFullStudio}
-        onOpenTemplates={openTemplatesShowcase}
-        onOpenOwnerAdmin={openOwnerAdmin}
-        onOpenMerchantPortal={(sub) => openMerchantPortal(sub)}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={toggleDarkMode}
-        isAdminAuthenticated={isAdminAuthenticated}
-      />
-
-      {/* Modules 4+5 — living drafting pen (landing only): blueprint
-          dot-grid parallax, spine/ruler ink engine. LazyMotion +
-          MotionConfig reducedMotion="user" feed the m components. */}
-      <LazyMotion features={domAnimation}>
-      <MotionConfig reducedMotion="user">
-      <BlueprintCanvasParallax />
-      <DraftingScrollEngine rtl={lang === 'ar'} />
-      {/* Module 5 mobile scroll: section pill + quick-jump sheet
-          (after 160px) and circular ink back-to-top (after 500px,
-          opposite the support orb). Both render <768px only. */}
-      <MobileSectionPill rtl={lang === 'ar'} />
-      <MobileBackToTop />
-
-      {/* Main Content Sections */}
-      <main>
-        {/* Section: Hero Doodle & Problem/Solution */}
-        <HeroSection
-          onOpenOrderModal={() => {
-            setActiveCustomStore(null);
-            setPreselectedFeatures([]);
-            setSelectedPlan('pro');
-            setOrderModalOpen(true);
-          }}
-          onExplorePlayground={openFullStudio}
-          onOpenStudio={openFullStudio}
-          onOpenStudioWithTemplate={openStudioWithTemplate}
-          onOpenTemplates={openTemplatesShowcase}
+    <>
+      <Suspense fallback={<RouteShell />}>
+        <LandingPage
           isDarkMode={isDarkMode}
-          onOpenLiveStore={(tId) => {
-            openTenantLiveStore(tId);
-          }}
+          isAdminAuthenticated={isAdminAuthenticated}
+          onOpenOrder={handleOpenOrderReset}
+          onOpenOrderWithPlan={handleOpenOrderWithPlan}
+          openFullStudio={openFullStudio}
+          openStudioWithTemplate={openStudioWithTemplate}
+          openTemplatesShowcase={openTemplatesShowcase}
+          openOwnerAdmin={openOwnerAdmin}
+          openMerchantPortal={openMerchantPortal}
+          openTenantLiveStore={openTenantLiveStore}
+          toggleDarkMode={toggleDarkMode}
+          onSelectBottomTab={handleSelectBottomTab}
         />
-
-        {/* Section: Core Guarantees & Features (3 Illustrations) */}
-        <CoreFeaturesSection
-          onOpenOrderModal={() => handleOpenOrderWithPlan('pro')}
-          onOpenStudio={openFullStudio}
-        />
-
-        {/* Practical 3-Step Process Callout */}
-        <section
-          id="drafting-steps"
-          className={`relative scroll-mt-28 py-12 border-y-2 select-none transition-colors ${
-            isDarkMode
-              ? 'bg-[#111111] border-[#333333]'
-              : 'bg-[#FAF9F6] border-[#0F0F0F]'
-          }`}
-        >
-          {/* Module 5: blueprint spine down the steps (mobile only) */}
-          <BlueprintSectionSpine />
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-10">
-              <SketchBadge variant="accent" className="-rotate-1 mb-2">{t('app.015')}</SketchBadge>
-              <h2 className="text-2xl sm:text-4xl font-black font-heading">{t('app.016')}</h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Step 1 */}
-              <DraftingSheetReveal delay={0.0} rotateFrom={-1.2} mobileCardFocus className="h-full">
-              <div
-                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
-                  isDarkMode
-                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
-                    : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
-                } sketch-border-2`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
-                    1
-                  </span>
-                  <SketchBadge variant="subtle" size="compact">{t('app.017')}</SketchBadge>
-                </div>
-                <h3 className="text-lg font-black font-heading">{t('app.018')}</h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.019')}</p>
-                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  <Check className="w-3 h-3 inline" />{t('app.020')}</div>
-              </div>
-              </DraftingSheetReveal>
-
-              {/* Step 2 */}
-              <DraftingSheetReveal delay={0.07} rotateFrom={1.2} mobileCardFocus className="h-full">
-              <div
-                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
-                  isDarkMode
-                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
-                    : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
-                } sketch-border-1`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
-                    2
-                  </span>
-                  <SketchBadge variant="subtle" size="compact">{t('app.021')}</SketchBadge>
-                </div>
-                <h3 className="text-lg font-black font-heading">{t('app.022')}</h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.023')}</p>
-                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  <Check className="w-3 h-3 inline" />{t('app.024')}</div>
-              </div>
-              </DraftingSheetReveal>
-
-              {/* Step 3 */}
-              <DraftingSheetReveal delay={0.14} rotateFrom={-1.2} mobileCardFocus className="h-full">
-              <div
-                className={`h-full p-5 border-2 rounded-2xl space-y-3 transition-transform hover:-translate-y-1 ${
-                  isDarkMode
-                    ? 'bg-[#1C1C1C] border-[#333333] shadow-[4px_4px_0px_#262626]'
-                    : 'bg-white border-[#0F0F0F] shadow-[4px_4px_0px_#0F0F0F]'
-                } sketch-border-3`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
-                    3
-                  </span>
-                  <SketchBadge variant="subtle" size="compact">{t('app.025')}</SketchBadge>
-                </div>
-                <h3 className="text-lg font-black font-heading">{t('app.026')}</h3>
-                <p className="text-xs font-bold opacity-80 leading-relaxed">{t('app.027')}</p>
-                <div className="text-[11px] font-bold text-[#D9722B] dark:text-[#E88B4D] bg-[#D9722B]/10 p-1.5 rounded-md border border-[#D9722B]/30">
-                  <Check className="w-3 h-3 inline" />{t('app.028')}</div>
-              </div>
-              </DraftingSheetReveal>
-            </div>
-
-            {/* Launch Actions */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <SketchButton variant="primary" size="lg" onClick={openTemplatesShowcase} className="-rotate-1">
-                <Grid className="w-5 h-5 text-zinc-400" />
-                <span>{t('app.029')}</span>
-                <ArrowLeft className="w-4 h-4 mr-1" />
-              </SketchButton>
-
-              <SketchButton variant="secondary" size="lg" onClick={openFullStudio}>
-                <Hammer className="w-5 h-5 text-[#D9722B] dark:text-[#E88B4D]" />
-                <span>{t('app.030')}</span>
-              </SketchButton>
-            </div>
-          </div>
-        </section>
-
-        {/* Section: Split-Page Simulator (Before & After) */}
-        <DraftingSheetReveal>
-          <SplitSimulator />
-        </DraftingSheetReveal>
-
-        {/* Section: Official 3 Pricing Packages */}
-        <PricingPackages onSelectPlan={handleOpenOrderWithPlan} />
-
-        {/* Section: Live Mini Store Simulator */}
-        
-
-        {/* FAQs */}
-        <FaqSection />
-      </main>
-      </MotionConfig>
-      </LazyMotion>
-
-      {/* Footer */}
-      <Footer
-        onOpenOrderModal={() => {
-          setActiveCustomStore(null);
-          setPreselectedFeatures([]);
-          setSelectedPlan('pro');
-          setOrderModalOpen(true);
-        }}
-        onOpenStudio={openFullStudio}
-      />
-
-      {/* Contract & Order Modal */}
-      <OrderModal
-        isOpen={orderModalOpen}
-        onClose={() => setOrderModalOpen(false)}
-        preselectedFeatures={preselectedFeatures}
-        initialStoreConfig={activeCustomStore}
-        initialPlan={selectedPlan}
-      />
-
-      {/* Secret Admin Vault Gate Modal */}
-      <SecretAdminGateModal
-        isOpen={isSecretGateOpen}
-        onClose={() => {
-          setIsSecretGateOpen(false);
-          if (window.location.hash.includes('admin')) {
-            window.location.hash = '';
-          }
-        }}
-        onSuccess={() => {
-          setIsSecretGateOpen(false);
-          setIsAdminAuthenticated(true);
-          setViewMode('owner_admin');
-        }}
-        isDarkMode={isDarkMode}
-      />
-
-      {/* Item 10 — floating bottom nav (all screen sizes, Item E);
-          replaces the old dark pill dock that used to render inside
-          HeroSection. */}
-      <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
-
-      {/* M7 mascot support chat (capsule/orb + panel). */}
-      <SupportChatWidget />
-
-      {/* Page scrollbar (right-edge progress thumb). */}
-      <PageScrollBar />
-    </div>
+      </Suspense>
+      {orderModalNode}
+      {secretGateNode}
+    </>
   );
 };
 

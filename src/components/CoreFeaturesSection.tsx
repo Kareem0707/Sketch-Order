@@ -16,6 +16,7 @@ import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { SketchButton } from './ui/SketchButton';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
+import { ensureGoogleFontLoaded } from '../utils/dynamic-fonts';
 
 interface CoreFeaturesSectionProps {
   onOpenOrderModal: () => void;
@@ -32,12 +33,23 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
 
   const [selectedImageModal, setSelectedImageModal] = useState<{
     src: string;
+    srcWebp: string;
+    width: number;
+    height: number;
     title: string;
     badge: string;
     description: string;
   } | null>(null);
 
   useBodyScrollLock(!!selectedImageModal);
+
+  // Platform display accent (.font-curly = Marhey, index.css) loads on
+  // demand (Task B: index.html carries core fonts only). This section
+  // mounts in the same homepage commit as the hero, the first surface
+  // using .font-curly, so one request covers every homepage section.
+  useEffect(() => {
+    ensureGoogleFontLoaded("'Marhey', cursive");
+  }, []);
 
   // Split dock: while the image-enlargement modal is open the dock
   // retracts so it never covers the modal. The signal hook fires exactly
@@ -63,6 +75,10 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       badge: t('features.002'),
       tagColor: 'bg-[#141517] text-white dark:bg-[#26282B]',
       image: '/assets/features/buy-once-own-forever.jpg',
+      imageWebp480: '/assets/features/buy-once-own-forever-480.webp',
+      imageWebp800: '/assets/features/buy-once-own-forever-800.webp',
+      imageWidth: 800,
+      imageHeight: 597,
       points: [
         t('features.003'),
         t('features.004'),
@@ -77,6 +93,10 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       badge: t('features.007'),
       tagColor: 'bg-[#D9722B] text-white dark:bg-[#D9722B]',
       image: '/assets/features/support-24-7.jpg',
+      imageWebp480: '/assets/features/support-24-7-480.webp',
+      imageWebp800: '/assets/features/support-24-7-800.webp',
+      imageWidth: 800,
+      imageHeight: 800,
       points: [
         t('features.008'),
         t('features.009'),
@@ -91,6 +111,10 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       badge: t('features.012'),
       tagColor: 'bg-[#5A5E68] text-white dark:bg-[#5A5E68]',
       image: '/assets/features/lifetime-warranty.jpg',
+      imageWebp480: '/assets/features/lifetime-warranty-480.webp',
+      imageWebp800: '/assets/features/lifetime-warranty-800.webp',
+      imageWidth: 800,
+      imageHeight: 597,
       points: [
         t('features.013'),
         t('features.014'),
@@ -153,20 +177,36 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                     "0% FEES" badge and edge shields). Do not go back
                     to a short fixed height here. */}
                 <div className="relative group bg-neutral-100 dark:bg-[#262626]/80 border-b-2 sm:border-b-3 border-[#0F0F0F] dark:border-[#333333] aspect-[5/4] overflow-hidden cursor-pointer">
-                  <img
-                    src={feature.image}
-                    alt={feature.title}
-                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
-                    onClick={() => {
-                      playPaperFlip();
-                      setSelectedImageModal({
-                        src: feature.image,
-                        title: feature.title,
-                        badge: feature.badge,
-                        description: feature.titleEn,
-                      });
-                    }}
-                  />
+                  <picture className="block h-full w-full">
+                    <source
+                      type="image/webp"
+                      srcSet={`${feature.imageWebp480} 480w, ${feature.imageWebp800} 800w`}
+                      sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1279px) 33vw, 400px"
+                    />
+                    <img
+                      src={feature.image}
+                      srcSet={`${feature.image} 800w`}
+                      sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1279px) 33vw, 400px"
+                      width={feature.imageWidth}
+                      height={feature.imageHeight}
+                      alt={feature.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                      onClick={() => {
+                        playPaperFlip();
+                        setSelectedImageModal({
+                          src: feature.image,
+                          srcWebp: feature.imageWebp800,
+                          width: feature.imageWidth,
+                          height: feature.imageHeight,
+                          title: feature.title,
+                          badge: feature.badge,
+                          description: feature.titleEn,
+                        });
+                      }}
+                    />
+                  </picture>
                   
                   {/* Floating Badge on Image */}
                   <div className="absolute top-2.5 right-2.5 z-10">
@@ -181,6 +221,9 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                       playPaperFlip();
                       setSelectedImageModal({
                         src: feature.image,
+                        srcWebp: feature.imageWebp800,
+                        width: feature.imageWidth,
+                        height: feature.imageHeight,
                         title: feature.title,
                         badge: feature.badge,
                         description: feature.titleEn,
@@ -276,11 +319,20 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
             </div>
 
             <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-[#333333] aspect-4/3 bg-neutral-100">
-              <img
-                src={selectedImageModal.src}
-                alt={selectedImageModal.title}
-                className="w-full h-full object-contain"
-              />
+              <picture className="block h-full w-full">
+                <source type="image/webp" srcSet={`${selectedImageModal.srcWebp} 800w`} sizes="(max-width: 767px) calc(100vw - 72px), 632px" />
+                <img
+                  src={selectedImageModal.src}
+                  srcSet={`${selectedImageModal.src} 800w`}
+                  sizes="(max-width: 767px) calc(100vw - 72px), 632px"
+                  width={selectedImageModal.width}
+                  height={selectedImageModal.height}
+                  alt={selectedImageModal.title}
+                  loading="eager"
+                  decoding="async"
+                  className="w-full h-full object-contain"
+                />
+              </picture>
             </div>
 
             <div className="flex items-center justify-between pt-2">

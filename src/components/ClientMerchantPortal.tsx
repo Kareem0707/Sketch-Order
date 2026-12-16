@@ -46,6 +46,7 @@ import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } f
 import { SketchSelect } from './ui/SketchSelect';
 import { SketchBadge } from './ui/SketchBadge';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
+import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import {
   getStoredGoogleProfile,
   storeGoogleProfile,
@@ -55,6 +56,7 @@ import {
   initGoogleIdentity,
   isGoogleSdkReady,
   promptGoogleOneTap,
+  loadGoogleIdentityScript,
 } from '../services/googleAuthService';
 import {
   isExchangeableCredential,
@@ -68,8 +70,8 @@ import {
  addDomainToVercel,
  isVercelConfigured,
 } from '../services/vercelDomainService';
-import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP, STUDIO_TEMPLATES, SizeGuideEditor } from './FullPageStoreStudio';
-import { LAYOUT_PRESETS, layoutPresetById, storeLayoutFor, templateDisplayName } from './studioData';
+import { SizeGuideEditor } from './SizeGuide';
+import { DEFAULT_PRODUCTS_MAP, DEFAULT_CATEGORIES_MAP, STUDIO_TEMPLATES, LAYOUT_PRESETS, layoutPresetById, storeLayoutFor, templateDisplayName } from './studioData';
 import {
  useReferralStatus,
  referralCodeForSlug,
@@ -83,7 +85,6 @@ import {
   loadTenantStoresByOwnerEmail,
   loadTenantOrders as loadTenantOrdersFromDb,
   saveTenantStore,
-  updateTenantOrderStatus,
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
 import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
@@ -99,7 +100,7 @@ import {
 } from '../lib/merchantOs';
 import {
   loadInventoryLogs, appendInventoryLogs, loadExpenses, saveExpenses,
-  syncStockMovement, type StoreExpense,
+  type StoreExpense,
 } from '../lib/merchantOsSync';
 import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton, UnifiedProUpgradeCard, useUpgradeDiffEgp } from './merchant/MerchantPlanUi';
 import { PlanUpgradeModal } from './merchant/PlanUpgradeModal';
@@ -116,6 +117,7 @@ import {
   CHECKOUT_METHOD_LABEL_AR, type MerchantPaymentSettings,
 } from '../lib/merchantPayments';
 import { tenantReceiptSignedUrl } from '../lib/storePersistence';
+import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
 /** Plan preview may only ever show a LOWER plan's locks — it must
  *  never grant features/quotas above the bought plan (QA Stage2:
@@ -179,6 +181,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // assigned below once every portal state exists; syncSessionProfile
  // (defined before some of them) calls through the ref.
  const resetPortalRef = useRef<(opts?: { reloadStores?: boolean }) => void>(() => {});
+ // CODE-5: full transient-form reset, assigned once every form
+ // state exists (below) and invoked on email switch, sign-out,
+ // store open/close — store A's drafts never act on store B.
+ const transientResetRef = useRef<() => void>(() => {});
  const sessionEmailRef = useRef('');
  const allStoresRef = useRef<Record<string, TenantStoreAccount>>({});
  allStoresRef.current = allStores;
@@ -255,6 +261,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [claimTemplateId, setClaimTemplateId] = useState('');
  const [claimBusy, setClaimBusy] = useState(false);
  const [claimNote, setClaimNote] = useState('');
+ // FLOW-34 2nd-store fulfilment modal (template + name + slug with
+ // server availability) — used both for a fresh milestone claim and
+ // for fulfilling a previously saved pending entitlement.
+ const [secondStoreOpen, setSecondStoreOpen] = useState(false);
+ const [secondStoreName, setSecondStoreName] = useState('');
+ const [secondStoreSlug, setSecondStoreSlug] = useState('');
+ const [secondStoreSlugState, setSecondStoreSlugState] = useState<
+   'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error'
+ >('idle');
+ const [secondStoreError, setSecondStoreError] = useState('');
+ const [createdSecondStoreSlug, setCreatedSecondStoreSlug] = useState('');
  const [referralCopied, setReferralCopied] = useState(false);
 
  // Mirror a Supabase session onto the single shared Google identity:
@@ -282,7 +299,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    }
    storeGoogleProfile(profile);
    try {
-     localStorage.setItem('sketch_client_email', profile.email);
+     safeLocalSet('sketch_client_email', profile.email);
    } catch {}
    setGoogleProfile((prev) => (prev?.email === profile.email ? prev : profile));
    setSbSession(session);
@@ -400,16 +417,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        if (cancelled) return;
      }
      // No usable credential (new tab/browser, token expired): One Tap
-     // re-issues one for the already-signed-in Google account. The
-     // GIS SDK loads async, so wait briefly for it like the navbar
-     // button does; unavailable SDK/client-id = definitive failure.
-     for (let attempt = 0; attempt < 10; attempt += 1) {
-       if (cancelled) return;
-       if (getActiveGoogleClientId() && isGoogleSdkReady()) break;
-       await new Promise((resolve) => window.setTimeout(resolve, 500));
-     }
+     // re-issues one for the already-signed-in Google account. Lazy
+     // GSI (Task C): load the script on demand (portal is a
+     // platform/auth route); unavailable SDK/client-id = failure.
+     const sdkReady = getActiveGoogleClientId()
+       ? await loadGoogleIdentityScript()
+       : false;
      if (cancelled) return;
-     if (!getActiveGoogleClientId() || !isGoogleSdkReady()) {
+     if (!sdkReady || !isGoogleSdkReady()) {
        fail();
        return;
      }
@@ -474,6 +489,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [receiptLightbox, setReceiptLightbox] = useState<{ url: string | null; loading: boolean } | null>(null);
  const [settingsSavedNote, setSettingsSavedNote] = useState(false);
  const [settingsError, setSettingsError] = useState('');
+ // FLOW-28: honest save state — a failed cloud save reverts the
+ // optimistic paint and shows this Arabic error; «تم الحفظ» notes
+ // only appear after persistStores resolves true.
+ const [portalSaveError, setPortalSaveError] = useState('');
  const [categoryNote, setCategoryNote] = useState('');
  const [variantStockExpanded, setVariantStockExpanded] = useState(false);
  const [promoDraft, setPromoDraft] = useState({ code: '', discountPct: '10' });
@@ -481,12 +500,20 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // Tenant customer orders
  const [orders, setOrders] = useState<TenantCustomerOrder[]>([]);
+ // WAVE 1 (FLOW-43): per-order in-flight lock for status changes —
+ // a double-click / second tab action on the same order can never
+ // race two stock movements; controls disable while locked.
+ const [updatingOrderIds, setUpdatingOrderIds] = useState<ReadonlySet<string>>(new Set());
+ const updatingOrderIdsRef = useRef<Set<string>>(new Set());
 
  // FIX1: wipe every user-scoped portal state (sign-out / account
  // switch). reloadStores re-runs the cloud store load for the new
  // account; sign-out keeps the empty set ready so anonymous cloud
  // stores never repopulate the wiped dashboard memory.
  resetPortalRef.current = (opts?: { reloadStores?: boolean }) => {
+ activeSubdomainRef.current = null;
+ chosenSlugRef.current = null;
+ transientResetRef.current();
  setActiveSubdomain(null);
  setCurrentStore(null);
  setAllStores({});
@@ -544,7 +571,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  );
  setIsSizeGuideOpen(true);
  };
- const handleSaveSizeGuide = () => {
+ const handleSaveSizeGuide = async () => {
  if (!currentStore || !activeSubdomain || !sgDraft) return;
  playClick();
  const updatedStore: TenantStoreAccount = {
@@ -553,9 +580,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- void persistStores(updatedStores);
- setIsSizeGuideOpen(false);
- setSgDraft(null);
+ if (await persistStores(updatedStores)) {
+   setIsSizeGuideOpen(false);
+   setSgDraft(null);
+ }
  };
  const [copiedActualDomain, setCopiedActualDomain] = useState<boolean>(false);
  const [isEditDomainModalOpen, setIsEditDomainModalOpen] = useState<boolean>(false);
@@ -587,7 +615,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  try {
  const raw = localStorage.getItem('sketch_tenant_stores');
  if (raw) {
- const parsed = JSON.parse(raw);
+ const parsed = safeJsonParse<Record<string, TenantStoreAccount>>(raw, {}, (v): v is Record<string, TenantStoreAccount> => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
  setAllStores(parsed);
  return parsed;
  } else {
@@ -638,7 +666,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  },
  };
  const initial = { kaira: defaultStore };
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(initial));
+ safeLocalSet('sketch_tenant_stores', JSON.stringify(initial));
  setAllStores(initial);
  return initial;
  }
@@ -670,7 +698,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const key = `sketch_tenant_orders_${subdomain}`;
  const savedOrders = localStorage.getItem(key);
  if (savedOrders) {
- setOrders(JSON.parse(savedOrders));
+ setOrders(safeJsonParse(savedOrders, [], Array.isArray));
  } else {
  // No saved orders: the list stays EMPTY. The portal never invents
  // demo orders, so Analytics (Pro/Custom) only ever shows real sales.
@@ -687,6 +715,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // not even with the subdomain — gets in, and no store data is loaded
  // before the check passes.
  const openStore = (store: TenantStoreAccount, asAdmin = false) => {
+ transientResetRef.current();
  activeSubdomainRef.current = store.subdomain;
  setActiveSubdomain(store.subdomain);
  setCurrentStore(store);
@@ -701,7 +730,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      ),
  );
  try {
- localStorage.setItem('sketch_logged_merchant', store.subdomain);
+ safeLocalSet('sketch_logged_merchant', store.subdomain);
  } catch {}
  setGate('open');
  setInventoryLogs(loadInventoryLogs(store.subdomain));
@@ -713,6 +742,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  const closePortalSession = () => {
+ transientResetRef.current();
  activeSubdomainRef.current = null;
  setActiveSubdomain(null);
  setCurrentStore(null);
@@ -739,14 +769,35 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // — RLS enforces that exact JWT email, so a GIS-only profile must
  // never open the gate when Supabase is configured.
  const googleEmail = gateEmail;
- const candidateSub = (chosenSlugRef.current || initialSubdomain || localStorage.getItem('sketch_logged_merchant') || '')
+ const storedCandidate = localStorage.getItem('sketch_logged_merchant') || '';
+ const candidateSub = (chosenSlugRef.current || initialSubdomain || storedCandidate)
  .trim()
  .toLowerCase();
- const candidate = candidateSub
+ let candidate = candidateSub
  ? Object.values(storesOverride ?? allStores).find(
      (st) => st.subdomain.toLowerCase() === candidateSub,
    )
  : undefined;
+ // FLOW-26: a STALE sketch_logged_merchant from another account
+ // (case-insensitive match, different owner) must not dead-end the
+ // new owner on «denied» — clear it and fall through to their own
+ // stores. An explicit initial/chosen slug for another owner still
+ // shows denied below.
+ if (
+   candidate &&
+   !chosenSlugRef.current &&
+   !initialSubdomain &&
+   googleEmail &&
+   !isPlatformAdminEmail(googleEmail)
+ ) {
+   const candidateOwner = (candidate.ownerEmail || '').trim().toLowerCase();
+   if (candidateOwner && candidateOwner !== googleEmail) {
+     try {
+       localStorage.removeItem('sketch_logged_merchant');
+     } catch {}
+     candidate = undefined;
+   }
+ }
 
  if (candidate) {
  const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
@@ -1081,31 +1132,58 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // saveTenantStore merges with the live row (see storePersistence.ts),
  // so after a successful save the portal re-reads the store to show
  // what is really stored (e.g. products added in the Studio elsewhere).
- const persistStores = async (updatedStores: Record<string, TenantStoreAccount>) => {
- const savingSlug = activeSubdomain;
- setAllStores(updatedStores);
- if (isSupabaseConfigured && savingSlug) {
- const saved = await saveTenantStore(updatedStores[savingSlug], { cloudOnly: Boolean(gateEmail) });
- if (!saved && !gateEmail) {
- // Anonymous/local fallback only. FIX1: an authenticated dashboard
- // never writes local store records (they would be pruned as stale
- // on the next sync anyway); the cloud save failure surfaces via
- // the unchanged in-memory state + next cloud reload.
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
- } else if (saved) {
- try {
- const fresh = await loadTenantStoreFromDb(savingSlug, { cloudOnly: isSupabaseConfigured });
- if (fresh) {
- setAllStores((prev) => ({ ...prev, [savingSlug]: fresh }));
- // Only repaint the dashboard when the saved store is still the
- // one on screen (owner may have swapped stores mid-save).
- if (activeSubdomainRef.current === savingSlug) setCurrentStore(fresh);
- }
- } catch {}
- }
- } else {
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(updatedStores));
- }
+ const persistStores = async (
+   updatedStores: Record<string, TenantStoreAccount>,
+ ): Promise<boolean> => {
+   const savingSlug = activeSubdomain;
+   const previousStores = allStores;
+   const previousCurrent = currentStore;
+   setAllStores(updatedStores);
+   const fail = (): boolean => {
+     // FLOW-28: revert the optimistic paint — the merchant must
+     // never see unsaved data as if it were live.
+     setAllStores(previousStores);
+     if (activeSubdomainRef.current === savingSlug) {
+       setCurrentStore(previousCurrent);
+     }
+     setPortalSaveError(
+       'الحفظ ما تمش — اتأكد من النت وحاول تاني. تعديلاتك الأخيرة لسه ما اتسجلتش.',
+     );
+     return false;
+   };
+   try {
+     if (isSupabaseConfigured && savingSlug) {
+       const saved = await saveTenantStore(updatedStores[savingSlug], {
+         cloudOnly: Boolean(gateEmail),
+       });
+       if (!saved) {
+         if (!gateEmail) {
+           // Anonymous/local fallback only (FIX1): an authenticated
+           // dashboard never writes local store records.
+           safeLocalSet('sketch_tenant_stores', JSON.stringify(updatedStores));
+           setPortalSaveError('');
+           return true;
+         }
+         return fail();
+       }
+       try {
+         const fresh = await loadTenantStoreFromDb(savingSlug, {
+           cloudOnly: isSupabaseConfigured,
+         });
+         if (fresh) {
+           setAllStores((prev) => ({ ...prev, [savingSlug]: fresh }));
+           if (activeSubdomainRef.current === savingSlug) setCurrentStore(fresh);
+         }
+       } catch {}
+       setPortalSaveError('');
+       return true;
+     }
+     safeLocalSet('sketch_tenant_stores', JSON.stringify(updatedStores));
+     setPortalSaveError('');
+     return true;
+   } catch {
+     return fail();
+   }
  };
 
  // ---- Layout chooser (settings tab) ----
@@ -1119,7 +1197,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // are cleared so the preset applies cleanly, exactly like the Studio
  // chooser's selectLayoutPreset.
  const [layoutSavedNote, setLayoutSavedNote] = useState(false);
- const handleSelectLayoutPreset = (presetId: string) => {
+ const handleSelectLayoutPreset = async (presetId: string) => {
  if (layoutLocked) return;
  if (!currentStore || !activeSubdomain) return;
  playClick();
@@ -1129,51 +1207,68 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- void persistStores(updatedStores);
- setLayoutSavedNote(true);
- window.setTimeout(() => setLayoutSavedNote(false), 3000);
+ if (await persistStores(updatedStores)) {
+   setLayoutSavedNote(true);
+   window.setTimeout(() => setLayoutSavedNote(false), 3000);
+ }
  };
 
- // Referral reward choice (2+ credited referrals): free Pro upgrade
- // OR a free 2nd economy store. POST /api/referral claim-reward with
- // the SAME owner auth as the existing claim call (Supabase session
- // Bearer and/or the tab-session Google credential — never a bare
- // email). schemaMissing / already-claimed are reported honestly
- // from the server body; status is refreshed either way.
+ // Referral reward choice — FLOW-33/34 milestone math: EVERY 2
+ // credited referrals earn one milestone; each milestone is claimed
+ // as exactly ONE reward (free Pro upgrade OR free 2nd economy
+ // store). 4 credited = 2 milestones, etc. The 2nd store is
+ // fulfilled through a modal (template + store name + slug with
+ // server availability) and the server creates/activates it in the
+ // same call; a saved pending entitlement reopens the same modal.
+ const referralAuth = (): { headers: Record<string, string>; credential: string } | null => {
+   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   if (sbSession?.access_token) {
+     headers.Authorization = `Bearer ${sbSession.access_token}`;
+   }
+   let credential = '';
+   try {
+     credential = sessionStorage.getItem('sketch_google_credential') ?? '';
+   } catch {
+     credential = '';
+   }
+   if (!sbSession?.access_token && !credential) return null;
+   return { headers, credential };
+ };
+
  const handleClaimReward = async (
    rewardType: 'pro_upgrade' | 'second_economy_store',
- ) => {
-   if (!currentStore || !activeSubdomain || claimBusy) return;
-   if (rewardType === 'second_economy_store' && !claimTemplateId) return;
+   opts: { templateSlug?: string; newStoreSlug?: string; storeName?: string } = {},
+ ): Promise<boolean> => {
+   if (!currentStore || !activeSubdomain || claimBusy) return false;
+   const templateSlug = opts.templateSlug ?? claimTemplateId;
+   if (rewardType === 'second_economy_store' && !templateSlug) return false;
    setClaimBusy(true);
    setClaimNote('');
+   setSecondStoreError('');
    const claimingSlug = activeSubdomain;
    try {
-     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-     if (sbSession?.access_token) {
-       headers.Authorization = `Bearer ${sbSession.access_token}`;
-     }
-     let credential = '';
-     try {
-       credential = sessionStorage.getItem('sketch_google_credential') ?? '';
-     } catch {
-       credential = '';
-     }
-     if (!sbSession?.access_token && !credential) {
-       setClaimNote('سجّل دخولك بحساب صاحب المتجر الأول عشان تستلم مكافأتك.');
-       return;
+     const auth = referralAuth();
+     if (!auth) {
+       const msg = 'سجّل دخولك بحساب صاحب المتجر الأول عشان تستلم مكافأتك.';
+       setClaimNote(msg);
+       setSecondStoreError(msg);
+       return false;
      }
      const res = await fetch('/api/referral', {
        method: 'POST',
-       headers,
+       headers: auth.headers,
        body: JSON.stringify({
          action: 'claim-reward',
          rewardType,
          storeSlug: claimingSlug,
          ...(rewardType === 'second_economy_store'
-           ? { templateSlug: claimTemplateId }
+           ? {
+               templateSlug,
+               ...(opts.newStoreSlug ? { newStoreSlug: opts.newStoreSlug } : {}),
+               ...(opts.storeName ? { storeName: opts.storeName } : {}),
+             }
            : {}),
-         ...(credential ? { credential } : {}),
+         ...(auth.credential ? { credential: auth.credential } : {}),
        }),
      });
      const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -1183,49 +1278,133 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          : null;
      const schemaMissing =
        body?.schemaMissing === true || referralBody?.schemaMissing === true;
-     const alreadyClaimed =
-       body?.claimed === true ||
-       body?.alreadyClaimed === true ||
-       !!(referralBody?.claim && typeof referralBody.claim === 'object');
      const serverMessage =
        typeof body?.messageAr === 'string' ? body.messageAr : '';
-     if (activeSubdomainRef.current === claimingSlug) {
-       if (schemaMissing) {
-         setClaimNote(
-           serverMessage ||
-             'نظام المكافآت لسه بيتم تفعيله — اختيارك ما اتسجلش لسه، جرّب تاني أول ما التفعيل يكمل وإحالاتك محفوظة.',
-         );
-       } else if (res.ok && body?.ok === true) {
-         playCashSound();
-         setClaimNote(
-           serverMessage ||
-             (rewardType === 'pro_upgrade'
-               ? 'مبروك! اتسجلت ترقيتك المجانية للباقة الاحترافية Pro.'
-               : 'مبروك! اتسجل متجرك التاني المجاني بالباقة الاقتصادية.'),
-         );
-       } else if (alreadyClaimed) {
-         setClaimNote(serverMessage || 'استلمت مكافأتك قبل كده — المكافأة بتتاخد مرة واحدة.');
-       } else {
-         setClaimNote(serverMessage || 'حصلت مشكلة أثناء استلام المكافأة — حاول تاني.');
-       }
+     if (activeSubdomainRef.current !== claimingSlug) return false;
+     if (schemaMissing) {
+       const msg =
+         serverMessage ||
+         'نظام المكافآت لسه بيتم تفعيله — اختيارك ما اتسجلش لسه، جرّب تاني أول ما التفعيل يكمل وإحالاتك محفوظة.';
+       setClaimNote(msg);
+       setSecondStoreError(msg);
+       return false;
      }
+     if (res.ok && body?.ok === true) {
+       playCashSound();
+       const newSlug =
+         typeof body.newStoreSlug === 'string' ? body.newStoreSlug : '';
+       if (rewardType === 'second_economy_store' && newSlug) {
+         setCreatedSecondStoreSlug(newSlug);
+         setSecondStoreOpen(false);
+         // The new store must appear in مواقعي / portal immediately.
+         void loadStores();
+       }
+       setClaimNote(
+         serverMessage ||
+           (rewardType === 'pro_upgrade'
+             ? 'مبروك! اتسجلت ترقيتك المجانية للباقة الاحترافية Pro.'
+             : 'مبروك! متجرك التاني المجاني اتعمل واتفعّل.'),
+       );
+       return true;
+     }
+     const msg =
+       serverMessage || 'حصلت مشكلة أثناء استلام المكافأة — حاول تاني.';
+     setClaimNote(msg);
+     setSecondStoreError(msg);
+     if (body?.errorCode === 'slug_taken') setSecondStoreSlugState('taken');
+     return false;
    } catch {
      if (activeSubdomainRef.current === claimingSlug) {
-       setClaimNote('حصلت مشكلة في الاتصال أثناء استلام المكافأة — حاول تاني.');
+       const msg = 'حصلت مشكلة في الاتصال أثناء استلام المكافأة — حاول تاني.';
+       setClaimNote(msg);
+       setSecondStoreError(msg);
      }
+     return false;
    } finally {
      setClaimBusy(false);
      referral.refresh();
    }
  };
 
- // Dual-store swap: every per-store transient resets when the store
- // on screen changes, so store A's claim/upgrade/settings drafts can
- // never act on store B.
+ const openSecondStoreModal = () => {
+   playClick();
+   const pending = referral.status?.pendingSecondStore;
+   setClaimTemplateId(pending?.templateSlug ?? claimTemplateId);
+   setSecondStoreName('');
+   setSecondStoreSlug('');
+   setSecondStoreSlugState('idle');
+   setSecondStoreError('');
+   setCreatedSecondStoreSlug('');
+   setSecondStoreOpen(true);
+ };
+
+ // Debounced server slug-availability check for the modal.
  useEffect(() => {
+   if (!secondStoreOpen) return;
+   const slug = secondStoreSlug.trim().toLowerCase();
+   if (!slug) {
+     setSecondStoreSlugState('idle');
+     return;
+   }
+   if (!/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/.test(slug)) {
+     setSecondStoreSlugState('invalid');
+     return;
+   }
+   setSecondStoreSlugState('checking');
+   let cancelled = false;
+   const timer = window.setTimeout(() => {
+     const auth = referralAuth();
+     if (!auth) {
+       if (!cancelled) setSecondStoreSlugState('error');
+       return;
+     }
+     void fetch('/api/referral', {
+       method: 'POST',
+       headers: auth.headers,
+       body: JSON.stringify({
+         action: 'slug-available',
+         newStoreSlug: slug,
+         ...(auth.credential ? { credential: auth.credential } : {}),
+       }),
+     })
+       .then(async (res) => {
+         const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+         if (cancelled) return;
+         if (res.ok && body?.ok === true && body.available === true) {
+           setSecondStoreSlugState('available');
+         } else if (body?.reason === 'invalid' || body?.reason === 'reserved') {
+           setSecondStoreSlugState('invalid');
+         } else if (body?.reason === 'slug_taken') {
+           setSecondStoreSlugState('taken');
+         } else {
+           setSecondStoreSlugState('error');
+         }
+       })
+       .catch(() => {
+         if (!cancelled) setSecondStoreSlugState('error');
+       });
+   }, 450);
+   return () => {
+     cancelled = true;
+     window.clearTimeout(timer);
+   };
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [secondStoreOpen, secondStoreSlug]);
+
+ // CODE-5: EVERY per-store transient resets on slug/email change —
+ // product form fields, size-guide draft, domain modal/input,
+ // settings/payment drafts, claim + 2nd-store modal, notes/errors,
+ // inventory/expenses, drawer, receipt lightbox.
+ transientResetRef.current = () => {
  setClaimTemplateId('');
  setClaimNote('');
  setClaimBusy(false);
+ setSecondStoreOpen(false);
+ setSecondStoreName('');
+ setSecondStoreSlug('');
+ setSecondStoreSlugState('idle');
+ setSecondStoreError('');
+ setCreatedSecondStoreSlug('');
  setReferralCopied(false);
  setIsPlanUpgradeOpen(false);
  setPreviewPlan(null);
@@ -1233,14 +1412,59 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setPromoDraft({ code: '', discountPct: '10' });
  setExpenseDraft({ label: '', amount: '' });
  setDrawerOrderId(null);
+ setReceiptLightbox(null);
+ setPortalNavOpen(false);
  setIsProductFormOpen(false);
+ setEditingProductId(null);
+ setFormName('');
+ setFormPrice('');
+ setFormOriginalPrice('');
+ setFormDiscount('');
+ setFormCustomCategory('');
+ setFormImageUrl('');
+ setFormImageBusy(false);
+ setFormDescription('');
+ setFormBadge('');
+ setFormTag('');
+ setFormCostPrice('');
+ setFormSizes('');
+ setFormColors('');
+ setFormRating('');
+ setFormReviewsCount('');
+ setFormSoldCount('');
+ setFormError('');
+ setIsSizeGuideOpen(false);
+ setSgDraft(null);
+ setIsEditDomainModalOpen(false);
+ setNewCustomDomainInput('');
+ setVercelAddNote(null);
+ setSettingsDraft({});
+ setPaymentsDraft(null);
  setSettingsSavedNote(false);
  setSettingsError('');
+ setPortalSaveError('');
  setCategoryNote('');
  setVariantStockExpanded(false);
  setLayoutSavedNote(false);
  setCopiedActualDomain(false);
  setNewCategoryName('');
+ setInventoryLogs([]);
+ setExpenses([]);
+ };
+ // Dual-store swap: same reset when the store on screen changes,
+ // EXCEPT the drafts openStore just loaded for the new store
+ // (settings/payments/inventory/expenses reload per store there).
+ useEffect(() => {
+ const keepSettings = settingsDraft;
+ const keepPayments = paymentsDraft;
+ const keepInventory = inventoryLogs;
+ const keepExpenses = expenses;
+ transientResetRef.current();
+ setSettingsDraft(keepSettings);
+ setPaymentsDraft(keepPayments);
+ setInventoryLogs(keepInventory);
+ setExpenses(keepExpenses);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [activeSubdomain]);
 
  // Owner's full store list for the in-portal swap switcher (the gate
@@ -1265,98 +1489,127 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [gate, gateEmail]);
 
- // Change Customer Order Status
+ // Change Customer Order Status — WAVE 1 (FLOW-43/44/46).
+ // Cloud: POST /api/merchant/order-status only. The server moves
+ // stock exactly once (checkout already deducted; cancel restores;
+ // un-cancel re-deducts) and answers with the authoritative order
+ // + catalog — the UI renders THAT, never an optimistic local
+ // guess, and server errors surface verbatim. Local/offline mode
+ // keeps the previous localStorage behavior with the same stock
+ // semantics (deducted unless cancelled).
  const handleUpdateOrderStatus = async (
  orderId: string,
  newStatus: TenantCustomerOrder['status']
  ) => {
  playClick();
  if (!activeSubdomain) return;
- const previous = orders;
+ if (updatingOrderIdsRef.current.has(orderId)) return;
  const target = orders.find((o) => o.id === orderId);
- let updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
- // M5 stock flow (transition-based so a reload can never double-deduct:
- // tenant_orders has no stock_applied column yet): entering
- // confirmed/shipped/delivered from new/cancelled deducts; LEAVING a
- // deducted state for ANY non-deducted state (cancelled OR back to
- // new — QA Stage2 double-deduct path) restores. COGS freezes at deduct.
- let rollbackStock: (() => void) | null = null;
- if (target && currentStore && target.status !== newStatus) {
-   const deductedStates = ['confirmed', 'shipped', 'delivered'];
-   const shouldDeduct = deductedStates.includes(newStatus) && !deductedStates.includes(target.status);
-   const shouldRestore = !deductedStates.includes(newStatus) && deductedStates.includes(target.status);
-   if (shouldDeduct || shouldRestore) {
-     const frozen = shouldDeduct
-       ? freezeOrderCogs(target.items, currentStore.storeConfig.products)
-       : null;
-     const orderForStock = frozen ? { ...target, items: frozen.items } : target;
-     const { products, logs } = applyOrderToProducts(
-       currentStore.storeConfig.products, orderForStock,
-       shouldDeduct ? 'deduct' : 'restore',
-     );
-     const updatedStore: TenantStoreAccount = {
-       ...currentStore,
-       storeConfig: { ...currentStore.storeConfig, products },
-     };
-     setCurrentStore(updatedStore);
-     void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
-     setInventoryLogs(appendInventoryLogs(activeSubdomain, logs));
-     void syncStockMovement(
-       activeSubdomain, shouldDeduct ? 'deduct' : 'restore', target.id,
-       orderForStock.items.map((i) => ({
-         productId: i.id,
-         variantKey: variantKey(i.selectedSize, i.selectedColor),
-         qty: i.quantity, unitCost: i.unitCost, unitPrice: i.price,
-       })),
-     );
-     updated = updated.map((o) => o.id === orderId ? {
-       ...o,
-       stockApplied: shouldDeduct,
-       ...(frozen ? { items: frozen.items, cogsTotal: frozen.cogsTotal ?? undefined, netProfit: frozen.netProfit ?? undefined } : {}),
-     } : o);
-     // If the status write fails below, undo the stock movement too
-     // (inverse apply + persist + RPC) — never leave stock deducted
-     // for a status the server does not have (QA Stage2).
-     const storeBeforeStock = currentStore;
-     rollbackStock = () => {
-       const inverse = applyOrderToProducts(
-         products, orderForStock, shouldDeduct ? 'restore' : 'deduct',
-       );
-       const revertedStore: TenantStoreAccount = {
-         ...storeBeforeStock,
-         storeConfig: { ...storeBeforeStock.storeConfig, products: inverse.products },
-       };
-       setCurrentStore(revertedStore);
-       void persistStores({ ...allStores, [activeSubdomain]: revertedStore });
-       setInventoryLogs(appendInventoryLogs(activeSubdomain, inverse.logs));
-       void syncStockMovement(
-         activeSubdomain, shouldDeduct ? 'restore' : 'deduct', target.id,
-         orderForStock.items.map((i) => ({
-           productId: i.id,
-           variantKey: variantKey(i.selectedSize, i.selectedColor),
-           qty: i.quantity, unitCost: i.unitCost, unitPrice: i.price,
-         })),
-       );
-     };
+ if (!target || target.status === newStatus) return;
+ updatingOrderIdsRef.current.add(orderId);
+ setUpdatingOrderIds(new Set(updatingOrderIdsRef.current));
+ const statusSlug = activeSubdomain;
+ try {
+ if (isSupabaseConfigured) {
+   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   if (sbSession?.access_token) {
+     headers.Authorization = `Bearer ${sbSession.access_token}`;
    }
+   let credential = '';
+   try {
+     credential = sessionStorage.getItem('sketch_google_credential') ?? '';
+   } catch {
+     credential = '';
+   }
+   if (!sbSession?.access_token && !credential) {
+     alert(lang === 'ar' ? 'سجّل دخولك بحساب صاحب المتجر الأول عشان تغيّر حالة الطلب.' : 'Sign in with the store owner account first.');
+     return;
+   }
+   const res = await fetch('/api/merchant/order-status', {
+     method: 'POST',
+     cache: 'no-store',
+     headers,
+     body: JSON.stringify({
+       subdomain: statusSlug,
+       orderId: target.id,
+       orderUuid: target.uuid,
+       status: newStatus,
+       ...(credential ? { credential } : {}),
+     }),
+   });
+   const data = (await res.json().catch(() => null)) as {
+     ok?: boolean;
+     messageAr?: string;
+     order?: TenantCustomerOrder;
+     products?: CustomProduct[];
+     logs?: InventoryLogEntry[];
+   } | null;
+   // Authoritative repaint even on a conflict answer (the server
+   // returns the current order/products with its refusal).
+   if (data?.order && activeSubdomainRef.current === statusSlug) {
+     const serverOrder = data.order;
+     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...serverOrder } : o)));
+   }
+   if (data?.products && activeSubdomainRef.current === statusSlug) {
+     const serverProducts = data.products;
+     setCurrentStore((prev) => prev && prev.subdomain === statusSlug
+       ? { ...prev, storeConfig: { ...prev.storeConfig, products: serverProducts } }
+       : prev);
+     setAllStores((prev) => prev[statusSlug]
+       ? { ...prev, [statusSlug]: { ...prev[statusSlug], storeConfig: { ...prev[statusSlug].storeConfig, products: serverProducts } } }
+       : prev);
+   }
+   if (!res.ok || !data?.ok) {
+     alert(data?.messageAr || (lang === 'ar' ? 'تعذّر حفظ حالة الطلب — اتأكد من النت وحاول تاني.' : 'Could not save the order status — check your connection and try again.'));
+     return;
+   }
+   if (data.logs && data.logs.length > 0) {
+     setInventoryLogs(appendInventoryLogs(statusSlug, data.logs));
+   }
+   return;
+ }
+
+ // Offline/local mode: same semantics, localStorage only.
+ const deductedStates = ['confirmed', 'shipped', 'delivered'];
+ const currentDeducted = target.stockState
+   ? target.stockState === 'deducted'
+   : target.stockApplied === true || deductedStates.includes(target.status);
+ const targetDeducted = newStatus !== 'cancelled';
+ let updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
+ if (currentStore && targetDeducted !== currentDeducted) {
+   const frozen = targetDeducted
+     ? freezeOrderCogs(target.items, currentStore.storeConfig.products)
+     : null;
+   const orderForStock = frozen ? { ...target, items: frozen.items } : target;
+   const { products, logs } = applyOrderToProducts(
+     currentStore.storeConfig.products, orderForStock,
+     targetDeducted ? 'deduct' : 'restore',
+   );
+   const updatedStore: TenantStoreAccount = {
+     ...currentStore,
+     storeConfig: { ...currentStore.storeConfig, products },
+   };
+   setCurrentStore(updatedStore);
+   void persistStores({ ...allStores, [statusSlug]: updatedStore });
+   setInventoryLogs(appendInventoryLogs(statusSlug, logs));
+   updated = updated.map((o) => o.id === orderId ? {
+     ...o,
+     stockApplied: targetDeducted,
+     stockState: targetDeducted ? 'deducted' as const : 'restored' as const,
+     ...(frozen ? { items: frozen.items, cogsTotal: frozen.cogsTotal ?? undefined, netProfit: frozen.netProfit ?? undefined } : {}),
+   } : o);
  }
  setOrders(updated);
- if (isSupabaseConfigured) {
- // The update goes to Supabase (anon may update status only — see
- // schema.sql). If it fails, revert the optimistic change so the
- // portal never shows a status the server does not have.
- const ok = await updateTenantOrderStatus(activeSubdomain, orders.find((o) => o.id === orderId) ?? { id: orderId }, newStatus);
- if (!ok) {
- setOrders(previous);
- rollbackStock?.();
- alert(lang === 'ar' ? 'تعذّر حفظ حالة الطلب — اتأكد من النت وحاول تاني.' : 'Could not save the order status — check your connection and try again.');
- }
- } else {
  try {
- localStorage.setItem(`sketch_tenant_orders_${activeSubdomain}`, JSON.stringify(updated));
+ safeLocalSet(`sketch_tenant_orders_${statusSlug}`, JSON.stringify(updated));
  } catch (e) {
  console.error(e);
  }
+ } catch {
+   alert(lang === 'ar' ? 'تعذّر حفظ حالة الطلب — اتأكد من النت وحاول تاني.' : 'Could not save the order status — check your connection and try again.');
+ } finally {
+   updatingOrderIdsRef.current.delete(orderId);
+   setUpdatingOrderIds(new Set(updatingOrderIdsRef.current));
  }
  };
 
@@ -1486,7 +1739,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
  };
 
- const handleSubmitProduct = (e: React.FormEvent) => {
+ const handleSubmitProduct = async (e: React.FormEvent) => {
  e.preventDefault();
  if (!currentStore || !activeSubdomain || formImageBusy) return;
  const price = Number(formPrice);
@@ -1618,14 +1871,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- void persistStores(updatedStores);
-
- setIsProductFormOpen(false);
- resetProductForm();
+ if (await persistStores(updatedStores)) {
+   setIsProductFormOpen(false);
+   resetProductForm();
+ } else {
+   setFormError('الحفظ ما تمش — اتأكد من النت وحاول تاني. المنتج ما اتسجلش.');
+ }
  };
 
  // Delete Product
- const handleDeleteProduct = (prodId: string) => {
+ const handleDeleteProduct = async (prodId: string) => {
  if (!currentStore || !activeSubdomain) return;
  playClick();
  if (confirm(t('portal.015'))) {
@@ -1642,7 +1897,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
  setCurrentStore(updatedStore);
  const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
- void persistStores(updatedStores);
+ await persistStores(updatedStores);
  }
  };
 
@@ -1700,7 +1955,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     };
     setCurrentStore(updatedStore);
     const updatedStores = { ...allStores, [activeSubdomain]: updatedStore };
-    void persistStores(updatedStores);
+    const domainSaved = await persistStores(updatedStores);
+    if (!domainSaved) {
+      setVercelAddNote('حفظ الدومين ما تمش — اتأكد من النت وحاول تاني.');
+      return;
+    }
     // Keep the modal open when there is a friendly note to read —
     // closing immediately meant the note was never seen.
     if (!isVercelConfigured()) setIsEditDomainModalOpen(false);
@@ -1708,16 +1967,18 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
   };
 
  // ---- Merchant portal helpers ----
- const saveStoreConfig = (patch: Partial<TenantStoreAccount['storeConfig']>) => {
-   if (!currentStore || !activeSubdomain) return;
+ const saveStoreConfig = async (
+   patch: Partial<TenantStoreAccount['storeConfig']>,
+ ): Promise<boolean> => {
+   if (!currentStore || !activeSubdomain) return false;
    const updatedStore: TenantStoreAccount = {
      ...currentStore,
      storeConfig: { ...currentStore.storeConfig, ...patch },
    };
    setCurrentStore(updatedStore);
-   void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
+   return persistStores({ ...allStores, [activeSubdomain]: updatedStore });
  };
- const handleAddCategory = () => {
+ const handleAddCategory = async () => {
    const name = newCategoryName.trim();
    if (!name || !currentStore) return;
    const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
@@ -1731,17 +1992,22 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    }
    playClick();
    setCategoryNote('');
-   saveStoreConfig({ categories: [...currentStore.storeConfig.categories, name] });
-   setNewCategoryName('');
+   if (await saveStoreConfig({ categories: [...currentStore.storeConfig.categories, name] })) {
+     setNewCategoryName('');
+   } else {
+     setCategoryNote('حفظ التصنيف ما تمش — اتأكد من النت وحاول تاني.');
+   }
  };
- const handleDeleteCategory = (name: string) => {
+ const handleDeleteCategory = async (name: string) => {
    if (!currentStore) return;
    const inUse = currentStore.storeConfig.products.some((prod) => prod.category === name);
    if (inUse) { alert('التصنيف مستخدم في منتجات — انقل المنتجات لتصنيف تاني الأول.'); return; }
    if (!confirm(`حذف تصنيف «${name}»؟`)) return;
-   saveStoreConfig({ categories: currentStore.storeConfig.categories.filter((c) => c !== name) });
+   if (!(await saveStoreConfig({ categories: currentStore.storeConfig.categories.filter((c) => c !== name) }))) {
+     setCategoryNote('حذف التصنيف ما اتحفظش — اتأكد من النت وحاول تاني.');
+   }
  };
- const handleSaveMerchantSettings = () => {
+ const handleSaveMerchantSettings = async () => {
    if (!currentStore || !activeSubdomain) return;
    const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    const planCaps = capabilitiesFor(plan);
@@ -1789,9 +2055,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      },
    };
    setCurrentStore(updatedStore);
-   void persistStores({ ...allStores, [activeSubdomain]: updatedStore });
-   setSettingsSavedNote(true);
-   window.setTimeout(() => setSettingsSavedNote(false), 3000);
+   if (await persistStores({ ...allStores, [activeSubdomain]: updatedStore })) {
+     setSettingsSavedNote(true);
+     window.setTimeout(() => setSettingsSavedNote(false), 3000);
+   } else {
+     setSettingsError('حفظ الإعدادات ما تمش — اتأكد من النت وحاول تاني.');
+   }
  };
  const openReceiptLightbox = (storedPath: string) => {
    setReceiptLightbox({ url: null, loading: true });
@@ -2187,9 +2456,21 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // bullets, X/2 progress, and at >=2 the dual reward choice.
  const referralCode = referralCodeForSlug(activeSubdomain ?? currentStore.subdomain);
  const creditedReferrals = referral.status?.creditedCount ?? 0;
- const referralProgress = Math.min(creditedReferrals, REFERRAL_UNLOCK_THRESHOLD);
- const rewardReady =
-   creditedReferrals >= REFERRAL_UNLOCK_THRESHOLD || referral.status?.claimAvailable === true;
+ // FLOW-33: milestones, not a one-time cap — every 2 credited = 1
+ // reward; progress dots show the road to the NEXT milestone.
+ const milestonesEarned =
+   referral.status?.milestonesEarned ??
+   Math.floor(creditedReferrals / REFERRAL_UNLOCK_THRESHOLD);
+ const milestonesClaimed = referral.status?.milestonesClaimed ?? 0;
+ const milestonesAvailable =
+   referral.status?.milestonesAvailable ??
+   Math.max(0, milestonesEarned - milestonesClaimed);
+ const referralProgress =
+   milestonesAvailable > 0
+     ? REFERRAL_UNLOCK_THRESHOLD
+     : creditedReferrals % REFERRAL_UNLOCK_THRESHOLD;
+ const rewardReady = milestonesAvailable > 0 || referral.status?.claimAvailable === true;
+ const pendingSecondStore = referral.status?.pendingSecondStore ?? null;
  const renderReferralHub = () => (
  <div
  className={`p-5 rounded-2xl border-2 space-y-3 ${
@@ -2246,7 +2527,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ))}
  </span>
  <span className="text-xs font-black tabular-nums" data-referral-progress>
- إحالات مؤكدة: {referralProgress}/{REFERRAL_UNLOCK_THRESHOLD}
+ إحالات مؤكدة: {creditedReferrals} — للمكافأة الجاية: {referralProgress}/{REFERRAL_UNLOCK_THRESHOLD}
+ {milestonesAvailable > 0 ? ` — عندك ${milestonesAvailable} مكافأة مستنية الاستلام` : ''}
+ {milestonesClaimed > 0 ? ` — استلمت ${milestonesClaimed} قبل كده` : ''}
  {(referral.status?.pendingCount ?? 0) > 0
  ? ` — ${referral.status?.pendingCount} مستنية اعتماد`
  : ''}
@@ -2278,14 +2561,21 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {claimNote}
  </p>
  )}
- {referral.status?.claim ? (
- <p className="text-xs font-black" data-referral-claimed>
- استلمت مكافأتك قبل كده
- {referral.status.claim.templateSlug ? (
- <>: <span dir="ltr">{templateDisplayName(STUDIO_TEMPLATES.find((tpl) => tpl.id === referral.status?.claim?.templateSlug)?.nameEn ?? referral.status.claim.templateSlug)}</span></>
- ) : null}
- {' '}— المكافأة بتتاخد مرة واحدة.
+ {pendingSecondStore && !effectiveIsAdminEntry ? (
+ <div className="space-y-2" data-referral-pending-second-store>
+ <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+ مكافأتك محفوظة: متجر تاني مجاني بالباقة الاقتصادية — كمّل إنشاءه دلوقتي:
  </p>
+ <button
+ type="button"
+ disabled={claimBusy || referral.status?.schemaMissing}
+ onClick={openSecondStoreModal}
+ data-reward-fulfil="second_economy_store"
+ className="w-full px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
+ >
+ إنشاء متجري التاني المجاني
+ </button>
+ </div>
  ) : referral.loading ? (
  <p className="text-xs font-bold opacity-70" data-referral-loading>
  بنشوف إحالاتك…
@@ -2297,7 +2587,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) : rewardReady ? (
  <div className="space-y-2" data-referral-reward-choice>
  <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
- مبروك! كملت الإحالتين — اختار مكافأتك المجانية:
+ مبروك! عندك مكافأة مستنية — اختار واحدة من الاتنين (كل إحالتين مؤكدتين = مكافأة جديدة):
  </p>
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div className="rounded-2xl border-2 border-inherit/20 p-4 space-y-2" data-reward-option="pro_upgrade">
@@ -2320,26 +2610,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="rounded-2xl border-2 border-inherit/20 p-4 space-y-2" data-reward-option="second_economy_store">
  <p className="text-sm font-black">الاختيار التاني: متجر تاني مجاناً</p>
  <p className="text-[11px] font-bold opacity-70 leading-relaxed">
- متجر إضافي كامل بالباقة الاقتصادية — اختار القالب اللي يعجبك.
+ متجر إضافي كامل بالباقة الاقتصادية — هتختار القالب واسم المتجر ورابطه، وهيتعمل ويتفعّل فوراً.
  </p>
- <select
- value={claimTemplateId}
- onChange={(e) => setClaimTemplateId(e.target.value)}
- data-referral-claim-select
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit text-xs font-bold"
- aria-label="اختار قالب متجرك التاني"
- >
- <option value="">اختار القالب…</option>
- {STUDIO_TEMPLATES.filter((tpl) => tpl.id !== currentStore.templateId).map((tpl) => (
- <option key={tpl.id} value={tpl.id}>
- {templateDisplayName(tpl.nameEn)}
- </option>
- ))}
- </select>
  <button
  type="button"
- disabled={!claimTemplateId || claimBusy || referral.status?.schemaMissing}
- onClick={() => void handleClaimReward('second_economy_store')}
+ disabled={claimBusy || referral.status?.schemaMissing}
+ onClick={openSecondStoreModal}
  data-reward-claim="second_economy_store"
  className="w-full px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
  >
@@ -2350,8 +2626,101 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ) : (
  <p className="text-xs font-bold opacity-70">
- لسه محتاج {Math.max(0, REFERRAL_UNLOCK_THRESHOLD - creditedReferrals)} إحالة مؤكدة عشان تختار مكافأتك المجانية.
+ لسه محتاج {REFERRAL_UNLOCK_THRESHOLD - referralProgress} إحالة مؤكدة عشان تكمل مكافأتك الجاية.{milestonesClaimed > 0 ? ` (استلمت ${milestonesClaimed} مكافأة قبل كده — كل إحالتين جداد بمكافأة جديدة.)` : ''}
  </p>
+ )}
+ {createdSecondStoreSlug && (
+ <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400" data-second-store-created>
+ متجرك التاني جاهز:{' '}
+ <a dir="ltr" className="underline" href={`#/store/${createdSecondStoreSlug}`}>
+ {createdSecondStoreSlug}
+ </a>
+ {' '}— هتلاقيه في «مواقعي» وتقدر تديره من هنا.
+ </p>
+ )}
+ {secondStoreOpen && (
+ <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" data-second-store-modal>
+ <div className={`w-full max-w-md rounded-2xl border-2 p-5 space-y-3 max-h-[92vh] overflow-y-auto ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333] text-white' : 'bg-white border-[#0F0F0F] text-[#141517]'}`}>
+ <h4 className="font-heading font-black text-base">إنشاء متجرك التاني المجاني</h4>
+ <p className="text-[11px] font-bold opacity-70 leading-relaxed">
+ اختار القالب واسم المتجر ورابطه — هيتعمل ويتفعّل فوراً بالباقة الاقتصادية، وتقدر تعدّل كل حاجة فيه بعد كده من لوحة التحكم.
+ </p>
+ <label className="block space-y-1">
+ <span className="text-xs font-black">قالب المتجر</span>
+ <SketchSelect
+ value={claimTemplateId}
+ onChange={setClaimTemplateId}
+ aria-label="اختار قالب متجرك التاني"
+ placeholder="اختار القالب…"
+ options={STUDIO_TEMPLATES.filter((tpl) => tpl.id !== currentStore.templateId).map((tpl) => ({
+   value: tpl.id,
+   label: templateDisplayName(tpl.nameEn),
+ }))}
+ />
+ </label>
+ <label className="block space-y-1">
+ <span className="text-xs font-black">اسم المتجر</span>
+ <input
+ value={secondStoreName}
+ onChange={(e) => setSecondStoreName(e.target.value)}
+ placeholder="مثال: متجر النور"
+ className="w-full p-2.5 rounded-xl border border-black/20 dark:border-white/20 bg-transparent text-sm font-bold"
+ data-second-store-name
+ />
+ </label>
+ <label className="block space-y-1">
+ <span className="text-xs font-black">رابط المتجر (إنجليزي)</span>
+ <input
+ dir="ltr"
+ value={secondStoreSlug}
+ onChange={(e) => setSecondStoreSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+ placeholder="my-second-store"
+ className="w-full p-2.5 rounded-xl border border-black/20 dark:border-white/20 bg-transparent text-sm font-bold text-left"
+ data-second-store-slug
+ />
+ </label>
+ <p className="text-[11px] font-black" data-second-store-slug-state={secondStoreSlugState}>
+ {secondStoreSlugState === 'checking' && 'بنشوف الرابط متاح ولا لأ…'}
+ {secondStoreSlugState === 'available' && <span className="text-emerald-700 dark:text-emerald-400">الرابط متاح ✓</span>}
+ {secondStoreSlugState === 'taken' && <span className="text-red-600 dark:text-red-400">الرابط ده مستخدم — جرّب رابط تاني.</span>}
+ {secondStoreSlugState === 'invalid' && <span className="text-red-600 dark:text-red-400">الرابط لازم يكون 3 حروف إنجليزي أو أرقام على الأقل، ومش اسم محجوز.</span>}
+ {secondStoreSlugState === 'error' && <span className="text-red-600 dark:text-red-400">تعذّر التأكد من الرابط دلوقتي — اتأكد من النت وحاول تاني.</span>}
+ </p>
+ {secondStoreError && (
+ <p className="text-xs font-black px-3 py-2 rounded-xl bg-red-500/10 border-2 border-red-500/40 text-red-700 dark:text-red-400" data-second-store-error>
+ {secondStoreError}
+ </p>
+ )}
+ <div className="flex gap-2">
+ <button
+ type="button"
+ disabled={
+   claimBusy ||
+   !claimTemplateId ||
+   secondStoreName.trim().length < 2 ||
+   secondStoreSlugState !== 'available'
+ }
+ onClick={() => void handleClaimReward('second_economy_store', {
+   templateSlug: claimTemplateId,
+   newStoreSlug: secondStoreSlug.trim().toLowerCase(),
+   storeName: secondStoreName.trim(),
+ })}
+ data-second-store-submit
+ className="flex-1 px-4 py-2.5 rounded-xl bg-[#C2410C] text-white text-xs font-black disabled:opacity-50"
+ >
+ {claimBusy ? 'بنعمل متجرك…' : 'إنشاء وتفعيل المتجر'}
+ </button>
+ <button
+ type="button"
+ disabled={claimBusy}
+ onClick={() => setSecondStoreOpen(false)}
+ className="px-4 py-2.5 rounded-xl border-2 border-black/20 dark:border-white/20 text-xs font-black disabled:opacity-50"
+ >
+ إلغاء
+ </button>
+ </div>
+ </div>
+ </div>
  )}
  </div>
  );
@@ -2737,7 +3106,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">صحة المخزون</h3>
  {lowStockProducts.length === 0 ? (
- <p className="text-xs font-bold opacity-70">مفيش منتجات قربت تخلص. 👌</p>
+ <p className="flex items-center gap-1.5 text-xs font-bold opacity-70"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />مفيش منتجات قربت تخلص.</p>
  ) : lowStockProducts.slice(0, 6).map((prod) => {
  const h = inventoryHealth(prod);
  return (
@@ -2797,7 +3166,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
  <div className="flex flex-wrap items-center justify-between gap-2">
- <p className="text-xs font-bold opacity-70">تأكيد الطلب بيخصم من المخزون، والإلغاء بيرجّعه تلقائياً.</p>
+ <p className="text-xs font-bold opacity-70">المخزون بيخصم عند إنشاء الطلب، والإلغاء بيرجّعه تلقائياً.</p>
  {caps.exportData ? (
  <button type="button" onClick={handleExportOrders} data-export-orders className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تنزيل قائمة الطلبات</button>
  ) : (
@@ -2840,6 +3209,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <span className="text-xs font-bold opacity-70">{t('portal.107')}</span>
  <SketchSelect
  value={order.status}
+ disabled={updatingOrderIds.has(order.id)}
  onChange={(v) =>
  handleUpdateOrderStatus(
  order.id,
@@ -2984,7 +3354,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
  <div className="flex flex-wrap gap-1.5 pt-1">
  {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
- <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
+ <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st || updatingOrderIds.has(drawerOrder.id)} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
  ))}
  </div>
  </div>
@@ -3426,6 +3796,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">الشحن وطرق الدفع</h3>
  {settingsSavedNote && <p className="text-xs font-black px-3 py-2 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">اتحفظت الإعدادات — هتظهر في متجرك فوراً.</p>}
+{portalSaveError && <p className="text-xs font-black px-3 py-2 rounded-xl bg-red-500/10 border-2 border-red-500/40 text-red-700 dark:text-red-400" data-portal-save-error>{portalSaveError}</p>}
  {settingsError && <p role="alert" className="text-xs font-black px-3 py-2 rounded-xl bg-red-500/10 border-2 border-red-500/40 text-red-700 dark:text-red-400">{settingsError}</p>}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
  <label className="font-bold space-y-1"><span className="block">رسوم الشحن الافتراضية (ج.م)</span>
@@ -3456,6 +3827,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
  </div>
+
+ {(() => { const np = resolveNewsletterPromo(currentStore.storeConfig); const saveNp = (nextNp: typeof np) => { const nextSettings = { ...settingsDraft, newsletterPromo: nextNp }; setSettingsDraft(nextSettings); saveStoreConfig({ newsletterPromo: nextNp, merchantSettings: nextSettings }); }; return (
+ <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-newsletter-promo>
+ <div className="flex items-center justify-between gap-3"><h3 className="font-heading font-black text-base">كود خصم النشرة البريدية</h3>
+ <button type="button" aria-pressed={np.enabled} onClick={() => saveNp({ ...np, enabled: !np.enabled })} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${np.enabled ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40' : 'opacity-60 border-inherit/30'}`}>{np.enabled ? 'شغال' : 'موقوف'}</button></div>
+ <p className="text-xs font-bold opacity-70">بيظهر في فوتر متجرك جنب اشتراك النشرة، والعميل يستخدمه في التشيك أوت. وقّفه لو مش عايز خصم.</p>
+ <div className="flex flex-wrap gap-2 text-xs">
+ <input dir="ltr" defaultValue={np.code} key={np.code} aria-label="كود خصم النشرة" data-newsletter-promo-code-input onBlur={(e) => { const code = e.target.value.trim().toUpperCase(); if (/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code) && code !== np.code) saveNp({ ...np, code }); }} className="flex-1 min-w-32 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ <input type="number" min="1" max="50" defaultValue={np.percent} key={np.percent} aria-label="نسبة خصم النشرة %" onBlur={(e) => { const percent = Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 10))); if (percent !== np.percent) saveNp({ ...np, percent }); }} className="w-24 p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold" />
+ </div></div> ); })()}
 
  {caps.promoCodes ? (
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>
@@ -3538,7 +3919,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  {(['classic', 'editorial', 'gallery', 'market', 'menu', 'lookbook'] as const).map((fam) => (
  <div key={fam}>
- <p className="text-xs font-black opacity-70 mb-1.5 capitalize">{fam}</p>
+ <p className="text-xs font-black opacity-70 mb-1.5">{t(`layoutChooser.family.${fam}`)}</p>
  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
  {LAYOUT_PRESETS.filter((p) => p.family === fam).map((p) => {
  const activeLayoutId =

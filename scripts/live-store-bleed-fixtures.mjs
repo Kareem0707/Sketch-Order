@@ -58,6 +58,8 @@ const sendNewOrderEmailToOwner = async () => {};
 const { effectiveSectionOrder, normalizeStoreSections } = globalThis.__fixtureTypes;
 const formatDateArLatin = () => '';
 const isEmptyOverwrite = () => false;
+const normalizeHeroArchetype = (v) => v;
+const normalizePaymentSettings = (v) => v;
 `;
 const tmpFile = join(mkdtempSync(join(tmpdir(), 'worker-c-')), 'storePersistence.ts');
 writeFileSync(tmpFile, prelude + stubbed);
@@ -106,7 +108,7 @@ check('nbt bleed sanitizes to own template: hero, 4/4 categories, 20 products', 
   assert.equal(bled.categories.length, 9);
 });
 
-check('merchant custom category + product preserved, economy cap still 4/40', () => {
+check('merchant custom category + product preserved, sanitize never truncates (FLOW-37)', () => {
   const custom = { id: 'p-1700000000000', name: 'نبتة خاصة', price: 500, category: 'تشكيلة الموسم', imageUrl: 'https://img.test/custom.jpg' };
   const clean = sanitizeStoreConfig(
     config({
@@ -117,7 +119,9 @@ check('merchant custom category + product preserved, economy cap still 4/40', ()
   );
   assert.ok(clean.products.some((p) => p.id === custom.id));
   assert.equal(clean.products.filter((p) => p.id === custom.id).length, 1, 'deduped');
-  assert.deepEqual(clean.categories, ['الكل', 'تشكيلة الموسم', 'داخلية', 'خارجية', 'أصص']);
+  // FLOW-37: over-cap categories survive sanitize whole — caps
+  // bind ADD actions only, never stored data.
+  assert.deepEqual(clean.categories, ['الكل', 'تشكيلة الموسم', 'داخلية', 'خارجية', 'أصص', 'عناية']); // شرقي = foreign default, dropped
 });
 
 check('merchant-written tagline and own hero are never replaced', () => {
@@ -129,7 +133,7 @@ check('merchant-written tagline and own hero are never replaced', () => {
   );
 });
 
-check('economy cap: الكل virtual, slice(0,4); pro uncapped', () => {
+check('economy cap helper: الكل virtual, slice(0,4) for ADD paths; sanitize uncapped (FLOW-37)', () => {
   assert.deepEqual(
     capEconomyCategories(['الكل', 'أ', 'ب', 'ج', 'د', 'هـ']),
     ['الكل', 'أ', 'ب', 'ج', 'د'],
@@ -144,8 +148,9 @@ check('economy cap: الكل virtual, slice(0,4); pro uncapped', () => {
   });
   assert.equal(sanitizeStoreConfig(manyCustom, 'nabta-plants', 'pro').categories.length, 7);
   const eco = sanitizeStoreConfig(manyCustom, 'nabta-plants', 'standard');
-  assert.equal(eco.categories.filter((c) => c !== 'الكل').length, 4);
-  assert.equal(eco.products.length, 40);
+  // FLOW-37: a stale/absent plan must never delete stored catalog.
+  assert.equal(eco.categories.filter((c) => c !== 'الكل').length, 6);
+  assert.equal(eco.products.length, 45);
 });
 
 check('merge: approval stamp over foreign pending row does not union catalogs', () => {

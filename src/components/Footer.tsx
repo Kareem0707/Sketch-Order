@@ -33,7 +33,7 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Brand Info & Mission (right column) */}
           <div className="col-span-1 md:col-span-7 space-y-3 md:space-y-4">
-            <img src={logoImg} alt="SKETCH ORDER" className="h-8 sm:h-9 object-contain dark:invert" />
+            <img loading="lazy" decoding="async" src={logoImg} alt="SKETCH ORDER" className="h-8 sm:h-9 object-contain dark:invert" />
 
             <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-sm leading-relaxed">{t('footer.002')}</p>
 

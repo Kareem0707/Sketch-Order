@@ -138,7 +138,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             >
               {/* Cover Image & Category Badge */}
               <div className="relative aspect-16/10 bg-neutral-100 dark:bg-[#262626] overflow-hidden border-b-2 border-[#0F0F0F]/20 dark:border-[#333333]">
-                <img
+                <img decoding="async"
                   src={article.coverImage}
                   alt={article.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -271,7 +271,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
               {/* Cover Image in Article */}
               <div className="rounded-2xl overflow-hidden border-2 border-zinc-200 dark:border-[#333333] aspect-16/9 bg-neutral-100">
-                <img
+                <img loading="lazy" decoding="async"
                   src={readingArticle.coverImage}
                   alt={readingArticle.title}
                   className="w-full h-full object-cover"

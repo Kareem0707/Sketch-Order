@@ -9,6 +9,7 @@ import {
   clearStoredGoogleProfile,
   disableGoogleAutoSelect,
   isGoogleSdkReady,
+  loadGoogleIdentityScript,
 } from '../services/googleAuthService';
 import { supabase } from '../lib/supabase';
 import {
@@ -18,6 +19,7 @@ import {
   rememberGoogleCredential,
   switchGoogleAccount,
 } from '../lib/userSync';
+import { safeLocalSet } from '../lib/safe';
 
 export { switchGoogleAccount };
 export type { SwitchGoogleAccountResult } from '../lib/userSync';
@@ -114,7 +116,7 @@ export const ClientGoogleSignIn: React.FC<{
     // preserving this credential, then sync overwrites from cloud.
     if (credential) rememberGoogleCredential(credential);
     try {
-      localStorage.setItem('sketch_client_email', p.email);
+      safeLocalSet('sketch_client_email', p.email);
     } catch {}
     setProfile(p);
     window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: p }));
@@ -140,6 +142,11 @@ export const ClientGoogleSignIn: React.FC<{
   // The GIS script loads async, so retry a few times if it is not ready yet.
   useEffect(() => {
     if (profile) return;
+    // Lazy GSI (Task C): inject the script now that a platform/auth
+    // surface is actually showing the sign-in button; the poll below
+    // picks it up once loaded. Never loads on store routes (the
+    // loader refuses there).
+    void loadGoogleIdentityScript();
     let attempts = 0;
     const timer = window.setInterval(() => {
       attempts += 1;

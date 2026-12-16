@@ -1,1 +1,39 @@
-{"background_color":"#FAF9F6","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/icon-512.png","type":"image/png"}],"name":"Sketch Order — سكتش أوردر","short_name":"Sketch Order","start_url":"/","theme_color":"#FAF9F6"}
+{
+  "name": "Sketch Order — سكتش أوردر",
+  "short_name": "Sketch Order",
+  "description": "متجرك مرسوم بقلمك — أنشئ متجرك الإلكتروني المستقل باللينك الخاص بيك، بدفع لمرة واحدة وبدون اشتراك شهري.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ar",
+  "dir": "rtl",
+  "theme_color": "#FAF9F6",
+  "background_color": "#FAF9F6",
+  "categories": ["business", "shopping", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icon-192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/apple-touch-icon.png?v=3", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "القوالب",
+      "short_name": "القوالب",
+      "description": "تصفح قوالب المتاجر",
+      "url": "/#/templates",
+      "icons": [{ "src": "/icon-192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "تتبع طلبك",
+      "short_name": "تتبع طلبك",
+      "description": "تتبع حالة طلب إنشاء متجرك",
+      "url": "/#/track",
+      "icons": [{ "src": "/icon-192.png?v=3", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

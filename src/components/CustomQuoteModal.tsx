@@ -27,6 +27,7 @@ import { playClick } from '../utils/soundEffects';
 import { SketchButton } from './ui/SketchButton';
 import { SketchSelect } from './ui/SketchSelect';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
+import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
 export interface CustomQuotePayload {
   name: string;
@@ -80,6 +81,9 @@ export const CustomQuoteModal: React.FC<{
     notes: '',
   });
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  // WAVE 3 (SEC10) honeypot: humans never see/fill this; bots that
+  // autofill every field trip it and the server silently drops them.
+  const [honeypot, setHoneypot] = useState('');
   useBodyScrollLock(isOpen);
 
   useEffect(() => {
@@ -136,7 +140,7 @@ export const CustomQuoteModal: React.FC<{
   const saveLocal = (quoteCode: string) => {
     try {
       const raw = localStorage.getItem(CUSTOM_QUOTE_LOCAL_KEY);
-      const list = raw ? (JSON.parse(raw) as unknown[]) : [];
+      const list = raw ? (safeJsonParse(raw) as unknown[]) : [];
       list.unshift({
         quote_code: quoteCode,
         customer_name: form.name,
@@ -152,7 +156,7 @@ export const CustomQuoteModal: React.FC<{
         created_at: new Date().toISOString(),
         local: true,
       });
-      localStorage.setItem(CUSTOM_QUOTE_LOCAL_KEY, JSON.stringify(list.slice(0, 50)));
+      safeLocalSet(CUSTOM_QUOTE_LOCAL_KEY, JSON.stringify(list.slice(0, 50)));
     } catch {
       // Local mirror is best-effort only.
     }
@@ -189,6 +193,7 @@ export const CustomQuoteModal: React.FC<{
           budget: form.budget ? t(`quote.budget.${form.budget}`) : null,
           timeline: form.timeline ? t(`quote.timeline.${form.timeline}`) : null,
           notes: form.notes.trim() || null,
+          sk_hp_website: honeypot,
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -343,6 +348,16 @@ export const CustomQuoteModal: React.FC<{
             </div>
           ) : (
             <div className="space-y-4">
+              <input
+                type="text"
+                name="sk_hp_website"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+              />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="cq-name">{t('quote.name')}</label>
