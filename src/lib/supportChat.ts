@@ -214,6 +214,9 @@ export function sendSupportMessage(input: {
   attachments: { path: string; name: string; mime: string; size: number }[];
   /** Honeypot value from the hidden sk_hp_website field (SEC10). */
   honeypot?: string;
+  /** Module 1 Turnstile token (support_guest_send); guests only —
+   *  verified identities skip verification server-side. */
+  turnstileToken?: string;
   signal?: AbortSignal;
 }): Promise<SendResult> {
   return apiJson<SendResult>('/api/support/send', {
@@ -230,6 +233,7 @@ export function sendSupportMessage(input: {
       body: input.body,
       attachments: input.attachments,
       sk_hp_website: input.honeypot ?? '',
+      turnstileToken: input.turnstileToken,
       pageUrl: typeof window !== 'undefined' ? window.location.href : undefined,
     }),
   });

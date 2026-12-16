@@ -253,6 +253,8 @@ export function auditCategory(actionType: string): AuditCategory {
   if (actionType.startsWith('CUSTOMER_')) return 'customers';
   if (actionType.startsWith('BACKUP_')) return 'backups';
   if (
+    actionType.startsWith('STORE_') ||
+    actionType === 'MAINTENANCE_RUN' ||
     actionType.startsWith('SETTINGS_') ||
     actionType === 'PASSWORD_CHANGED' ||
     actionType === 'ADMIN_LOGIN'
@@ -284,6 +286,10 @@ export const AUDIT_ACTION_LABELS_AR: Record<string, string> = {
   SETTINGS_TEST_EMAIL: 'إرسال إيميل تجريبي',
   PASSWORD_CHANGED: 'تغيير كلمة السر',
   ADMIN_LOGIN: 'تسجيل دخول أدمن',
+  STORE_SUSPENDED: 'إيقاف متجر (Kill Switch)',
+  STORE_REACTIVATED: 'إعادة تفعيل متجر',
+  STORE_ABUSE_REPORT_TRIAGED: 'مراجعة بلاغ مخالفة',
+  MAINTENANCE_RUN: 'تشغيل صيانة دورية',
 };
 
 export function auditActionLabelAr(actionType: string): string {

@@ -11,7 +11,7 @@
 // -5% prepaid) migrates forward through paymentSettingsFromLegacy so
 // existing Pro stores keep exactly the methods/numbers they set.
 
-import { safeUrl } from '../utils/safe-url';
+import { checkPaymentUrl, safePaymentUrl } from '../utils/payment-url-guard';
 
 export type OnlineGatewayProvider = 'paymob' | 'kashier' | 'fawry' | 'custom_link';
 export type AcceptedCard = 'visa' | 'mastercard' | 'meeza' | 'apple_pay';
@@ -104,8 +104,8 @@ export function normalizePaymentSettings(raw: unknown): MerchantPaymentSettings 
       enabled: ip.enabled === true,
       accountValue: str(ip.accountValue),
       accountName: optStr(ip.accountName),
-      // SEC19: merchant links are https/relative only.
-      paymentLink: safeUrl(ip.paymentLink) || undefined,
+      // Module 2: InstaPay links only on ipn.eg/instapay.eg.
+      paymentLink: safePaymentUrl(ip.paymentLink, 'instapay') || undefined,
       requireReceipt: ip.requireReceipt !== false,
       discountPct: clampNum(ip.discountPct, 0, 20, 0),
     },
@@ -120,7 +120,8 @@ export function normalizePaymentSettings(raw: unknown): MerchantPaymentSettings 
       provider: PROVIDERS.includes(og.provider as OnlineGatewayProvider)
         ? (og.provider as OnlineGatewayProvider)
         : 'paymob',
-      checkoutUrl: safeUrl(og.checkoutUrl) || undefined,
+      // Module 2: gateway links only on allowlisted provider hosts.
+      checkoutUrl: safePaymentUrl(og.checkoutUrl, 'gateway') || undefined,
       publicKeyOrMerchantId: optStr(og.publicKeyOrMerchantId),
       acceptedCards: cards.length > 0 ? cards : [...d.onlineGateway.acceptedCards],
     },
@@ -191,6 +192,14 @@ export function validatePaymentSettings(s: MerchantPaymentSettings): string | nu
   if (s.onlineGateway.enabled && !s.onlineGateway.checkoutUrl?.trim() && !s.onlineGateway.publicKeyOrMerchantId?.trim()) {
     return 'بوابة الدفع الإلكتروني مفعّلة من غير رابط دفع — حط رابط بوابة الدفع أو اقفلها قبل الحفظ.';
   }
+  // Module 2 allowlist: any non-empty payment link must be https on
+  // an approved provider host — checked even when the method is
+  // currently off, so a dormant bad link can never be saved and
+  // switched on later.
+  const instapayLink = checkPaymentUrl(s.instapay.paymentLink ?? '', 'instapay');
+  if (s.instapay.paymentLink?.trim() && !instapayLink.ok) return instapayLink.messageAr;
+  const gatewayLink = checkPaymentUrl(s.onlineGateway.checkoutUrl ?? '', 'gateway');
+  if (s.onlineGateway.checkoutUrl?.trim() && !gatewayLink.ok) return gatewayLink.messageAr;
   return null;
 }
 

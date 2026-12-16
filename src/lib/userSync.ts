@@ -1037,6 +1037,7 @@ export interface UploadUnsyncedResult {
  */
 export async function uploadUnsyncedLocalOrder(
   orderCode: string,
+  turnstileToken?: string,
 ): Promise<UploadUnsyncedResult> {
   const code = orderCode.trim().toUpperCase();
   const entry = unsyncedMemory?.orders.find((o) => o.orderCode === code);
@@ -1056,6 +1057,7 @@ export async function uploadUnsyncedLocalOrder(
         ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}),
       },
       body: JSON.stringify({
+        turnstileToken,
         orderCode: entry.orderCode,
         storeName: entry.brandName,
         storeSlug: entry.slug,

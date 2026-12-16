@@ -812,6 +812,9 @@ export interface ClientOrderRequest {
   // accent, colorSchemeId). Persisted to website_orders.store_config so
   // approval can carry the color-scheme choice into the deployed store.
   customStoreConfig?: CustomStoreConfig;
+  /** Module 4: buyer ticked the required terms checkbox;
+   *  server stamps website_orders.terms_accepted_at. */
+  termsAccepted?: boolean;
 }
 
 

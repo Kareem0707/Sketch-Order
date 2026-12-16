@@ -75,6 +75,20 @@ export interface CloudHealthReport {
   emailConfigured: boolean;
   emailProviders: string[];
   exactErrors: CloudHealthExactError[];
+  /** Module 1+2 security status (absent on older deployments). */
+  security?: {
+    turnstile: {
+      secretConfigured: boolean;
+      siteKeyConfigured: boolean;
+      mode: 'off' | 'monitor' | 'enforce';
+      enforcedActions: string[];
+      allowedHostnames: string[];
+    };
+    paymentAllowlist: {
+      instapayHosts: string[];
+      gatewayHosts: string[];
+    };
+  };
 }
 
 /** Canonical table order for the diagnostics chips (no merchant_stores). */

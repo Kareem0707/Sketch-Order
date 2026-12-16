@@ -154,7 +154,9 @@ export interface AdminLoginResult {
 }
 
 export const adminLoginViaApi = async (
-  payload: { email: string; password: string } | { credential: string },
+  payload:
+    | { email: string; password: string; turnstileToken?: string }
+    | { credential: string; turnstileToken?: string },
 ): Promise<AdminLoginResult> => {
   try {
     const res = await fetch('/api/admin/login', {
