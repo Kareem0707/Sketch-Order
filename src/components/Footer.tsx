@@ -14,7 +14,7 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({
   onOpenStudio,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
 
   // Module 6 — SINGLE-SOURCE bottom clearance: the footer carries ALL
@@ -102,6 +102,7 @@ export const Footer: React.FC<FooterProps> = ({
               {t('footer.014', { year: new Date().getFullYear() })}
             </span>
             <a href="#/privacy" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{t('footer.012')}</a>
+            <a href="#/terms" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{lang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions'}</a>
           </div>
 
         </div>

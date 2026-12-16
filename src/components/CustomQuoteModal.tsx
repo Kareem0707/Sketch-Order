@@ -29,6 +29,11 @@ import { SketchButton } from './ui/SketchButton';
 import { SketchSelect } from './ui/SketchSelect';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
 import { safeLocalSet, safeJsonParse } from '../lib/safe';
+import { TurnstileWidget } from './security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
 
 export interface CustomQuotePayload {
   name: string;
@@ -85,6 +90,9 @@ export const CustomQuoteModal: React.FC<{
   // WAVE 3 (SEC10) honeypot: humans never see/fill this; bots that
   // autofill every field trip it and the server silently drops them.
   const [honeypot, setHoneypot] = useState('');
+  // Module 1 Turnstile (custom_quote).
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
   useBodyScrollLock(isOpen);
 
   useEffect(() => {
@@ -169,6 +177,12 @@ export const CustomQuoteModal: React.FC<{
     if (!validateEgyptianPhone(form.whatsapp).ok) return setError(t('quote.errWhatsapp'));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return setError(t('quote.errEmail'));
+    if (
+      turnstileClientConfigured() &&
+      !turnstileTokenRef.current &&
+      !window.location.hash.includes('/demo')
+    )
+      return setError(TURNSTILE_WAIT_AR);
     setError('');
 
     // Demo never sends: simulation only on demo surfaces.
@@ -195,6 +209,7 @@ export const CustomQuoteModal: React.FC<{
           timeline: form.timeline ? t(`quote.timeline.${form.timeline}`) : null,
           notes: form.notes.trim() || null,
           sk_hp_website: honeypot,
+          turnstileToken: turnstileTokenRef.current ?? undefined,
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -209,6 +224,7 @@ export const CustomQuoteModal: React.FC<{
       }
       throw new Error('api-not-ok');
     } catch {
+      turnstileResetRef.current?.();
       // mailto / WhatsApp / copy fallback — lead kept locally too.
       saveLocal('');
       setPhase('fallback');
@@ -493,6 +509,15 @@ export const CustomQuoteModal: React.FC<{
                   maxLength={2000}
                 />
               </div>
+              <TurnstileWidget
+                action="custom_quote"
+                onToken={(token) => {
+                  turnstileTokenRef.current = token;
+                }}
+                resetRef={turnstileResetRef}
+                theme={isDarkMode ? 'dark' : 'light'}
+                className="flex justify-center"
+              />
               {error && (
                 <p role="alert" className="rounded-xl bg-red-500/10 px-3.5 py-2.5 text-xs font-black text-red-600 dark:text-red-400">
                   {error}

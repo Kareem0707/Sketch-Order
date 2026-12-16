@@ -63,6 +63,9 @@ const DemoStorefront = React.lazy(() =>
 const PrivacyPolicyPage = React.lazy(() =>
   import('./components/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
+const TermsPage = React.lazy(() =>
+  import('./components/TermsPage').then((m) => ({ default: m.TermsPage })),
+);
 const OrderTrackingPage = React.lazy(() =>
   import('./components/OrderTrackingPage').then((m) => ({ default: m.OrderTrackingPage })),
 );
@@ -106,6 +109,7 @@ type ViewMode =
   | 'templates'
   | 'studio'
   | 'privacy'
+  | 'terms'
   | 'track'
   | 'owner_admin'
   | 'merchant_portal'
@@ -250,6 +254,9 @@ export const App: React.FC = () => {
         case 'privacy':
           setViewMode('privacy');
           return;
+        case 'terms':
+          setViewMode('terms');
+          return;
         case 'admin':
           if (isDeviceAdminAuthenticated()) {
             setIsAdminAuthenticated(true);
@@ -375,6 +382,7 @@ export const App: React.FC = () => {
       templates: '/templates',
       studio: '/studio',
       privacy: '/privacy',
+      terms: '/terms',
       track: '/track',
       owner_admin: '/admin',
       merchant_portal: '/portal',
@@ -711,6 +719,14 @@ export const App: React.FC = () => {
     return (
       <Suspense fallback={<RouteShell />}>
         <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
+      </Suspense>
+    );
+  }
+
+  if (viewMode === 'terms') {
+    return (
+      <Suspense fallback={<RouteShell />}>
+        <TermsPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
       </Suspense>
     );
   }
