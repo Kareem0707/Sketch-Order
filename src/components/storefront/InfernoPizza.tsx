@@ -1147,7 +1147,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 }}
               >
                 <input
-                  type="email"
+                  type="email" dir="ltr"
                   required
                   value={newsletter}
                   onChange={(e) => setNewsletter(e.target.value)}

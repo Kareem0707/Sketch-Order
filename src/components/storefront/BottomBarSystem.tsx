@@ -48,19 +48,14 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../i18n';
 import { useStoreLanguage } from './storeLanguage';
-import type { CartAxis } from '../../types';
-
-export type BottomBarStyleId =
-  | 'apple-liquid-glass'
-  | 'split-dynamic-island'
-  | 'center-fab-dock'
-  | 'dark-obsidian-pill'
-  | 'morphing-pill-tabs'
-  | 'checkout-command-bar'
-  | 'editorial-ink-rule'
-  | 'frosted-edge-sheet'
-  | 'curved-cradle-dock'
-  | 'minimal-gesture-strip';
+import type { BottomBarStyleId, BottomBarTab } from '../storeLayoutLite';
+export {
+  bottomBarStyleForCart,
+  isBottomBarCart,
+  BOTTOM_BAR_STYLE_FOR_CART,
+  type BottomBarStyleId,
+  type BottomBarTab,
+} from '../storeLayoutLite';
 
 export const BOTTOM_BAR_STYLE_IDS: BottomBarStyleId[] = [
   'apple-liquid-glass',
@@ -92,40 +87,6 @@ const STYLE_LABEL_KEY: Record<BottomBarStyleId, string> = {
 /** Full i18n key for a style's display name (bottomBar.<suffix>). */
 export function bottomBarLabelKey(styleId: BottomBarStyleId): string {
   return `bottomBar.${STYLE_LABEL_KEY[styleId]}`;
-}
-
-/** The cart axis value -> the bottom-bar style it renders. */
-export const BOTTOM_BAR_STYLE_FOR_CART: Record<CartAxis, BottomBarStyleId> = {
-  'bottom-nav': 'apple-liquid-glass',
-  'floating-pill': 'split-dynamic-island',
-  'center-fab': 'center-fab-dock',
-  'sticky-bar': 'checkout-command-bar',
-  'mini-bar': 'minimal-gesture-strip',
-  'checkout-bar': 'dark-obsidian-pill',
-  'top-bar': 'editorial-ink-rule',
-  drawer: 'curved-cradle-dock',
-  'header-only': 'frosted-edge-sheet',
-  // 'floating' renders the Module 2 floating pill while the
-  // floating-cart section is on; this is only its fallback bar.
-  floating: 'morphing-pill-tabs',
-};
-
-export function bottomBarStyleForCart(cart: CartAxis): BottomBarStyleId {
-  return BOTTOM_BAR_STYLE_FOR_CART[cart];
-}
-
-/** True when the cart value renders a bottom bar (as opposed to the
- *  standalone floating pill). 'floating' renders a bar only when the
- *  floating-cart section is off. */
-export function isBottomBarCart(cart: CartAxis, showFloatingCart: boolean): boolean {
-  if (cart === 'floating') return !showFloatingCart;
-  return true;
-}
-
-export interface BottomBarTab {
-  id: string;
-  label: string;
-  icon: 'home' | 'grid' | 'offers' | 'about' | 'search';
 }
 
 const TAB_ICONS = {
