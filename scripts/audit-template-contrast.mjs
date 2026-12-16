@@ -21,18 +21,34 @@ import {
 } from '../src/utils/theme-contrast.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** @param {string} p */
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
+/**
+ * @typedef {{ id: string, accent: string, bgPage: string, cardBg: string, textColor: string }} Palette
+ * @typedef {ReturnType<typeof deriveSafePalette>} SafePalette
+ */
+
+/**
+ * @param {string} src
+ * @param {string | null} regionStart
+ * @param {string | null} regionEnd
+ * @param {string} accentKey
+ * @returns {Palette[]}
+ */
 function parsePalettes(src, regionStart, regionEnd, accentKey) {
   const region = src.slice(
     regionStart ? src.indexOf(regionStart) : 0,
     regionEnd ? src.indexOf(regionEnd) : undefined,
   );
   const ids = [...region.matchAll(/\bid:\s*'([^']+)'/g)];
+  /** @type {Palette[]} */
   const out = [];
+  /** @type {Set<string>} */
   const seen = new Set();
   for (let i = 0; i < ids.length; i++) {
     const block = region.slice(ids[i].index, i + 1 < ids.length ? ids[i + 1].index : region.length);
+    /** @param {string} k */
     const get = (k) => {
       const m = new RegExp(`${k}:\\s*'(#[0-9A-Fa-f]{6})'`).exec(block);
       return m ? m[1].toUpperCase() : null;
@@ -46,7 +62,7 @@ function parsePalettes(src, regionStart, regionEnd, accentKey) {
     };
     if (p.accent && p.bgPage && p.cardBg && p.textColor && !seen.has(p.id)) {
       seen.add(p.id);
-      out.push(p);
+      out.push(/** @type {Palette} */ (p));
     }
   }
   return out;
@@ -62,6 +78,7 @@ const schemes = parsePalettes(read('src/components/studioColorSchemes.ts'), null
 
 // Raw-palette checks: what the un-derived colours would do if used
 // directly (opacity-muted, raw accent surface/text, 14% border).
+/** @type {[string, (p: Palette) => boolean][]} */
 const rawChecks = [
   ['text/bgPage >= 7', (p) => contrastRatio(p.textColor, p.bgPage) >= 7],
   ['text/cardBg >= 7', (p) => contrastRatio(p.textColor, p.cardBg) >= 7],
@@ -75,12 +92,13 @@ const rawChecks = [
 ];
 
 // Derived-token checks: the floors deriveSafePalette guarantees.
+/** @type {[string, (p: Palette, s: SafePalette) => boolean][]} */
 const derivedChecks = [
   ['text/cardBg >= 7', (p, s) => contrastRatio(s.text, p.cardBg) >= 7],
   ['text/bgPage >= 7', (p, s) => contrastRatio(s.text, p.bgPage) >= 7],
   ['muted/cardBg >= 4.5', (p, s) => contrastRatio(s.muted, p.cardBg) >= 4.5],
   ['muted/bgPage >= 4.5', (p, s) => contrastRatio(s.muted, p.bgPage) >= 4.5],
-  ['accentInk/accentStrong >= 7', (p, s) => contrastRatio(s.accentInk, s.accentStrong) >= 7],
+  ['accentInk/accentStrong >= 7', (_p, s) => contrastRatio(s.accentInk, s.accentStrong) >= 7],
   ['accentText/cardBg >= 4.5', (p, s) => contrastRatio(s.accentText, p.cardBg) >= 4.5],
   ['accentText/bgPage >= 4.5', (p, s) => contrastRatio(s.accentText, p.bgPage) >= 4.5],
   ['priceColor/cardBg >= 7', (p, s) => contrastRatio(s.priceColor, p.cardBg) >= 7],
@@ -96,16 +114,16 @@ let failures = 0;
 // flipped RAW text (many branches read textColor directly) must clear
 // 7:1 on both flipped surfaces. Same-as-native is identity, already
 // covered by the native checks below.
-for (const [label, palettes] of [['templates', templates], ['colour schemes', schemes]]) {
+for (const [label, palettes] of /** @type {[string, Palette[]][]} */ ([['templates', templates], ['colour schemes', schemes]])) {
   const flipped = palettes.map((p) => {
     const f = applyColorMode(p, applyColorMode(p).dark ? 'light' : 'dark');
     return { ...p, id: `${p.id}->${f.mode}`, bgPage: f.bgPage, cardBg: f.cardBg, textColor: f.textColor };
   });
   console.log(`\n== ${label} flipped colour mode: ${flipped.length} palettes ==`);
-  for (const [name, fn] of [
+  for (const [name, fn] of /** @type {[string, (p: Palette) => boolean][]} */ ([
     ['raw text/cardBg >= 7', (p) => contrastRatio(p.textColor, p.cardBg) >= 7],
     ['raw text/bgPage >= 7', (p) => contrastRatio(p.textColor, p.bgPage) >= 7],
-  ]) {
+  ])) {
     const fails = flipped.filter((p) => !fn(p));
     failures += fails.length;
     console.log(`  ${name}: FAIL ${fails.length}/${flipped.length}` + (fails.length ? ` [${fails.map((f) => f.id).join(', ')}]` : ''));
@@ -119,7 +137,7 @@ for (const [label, palettes] of [['templates', templates], ['colour schemes', sc
     );
   }
 }
-for (const [label, palettes] of [['templates', templates], ['colour schemes', schemes]]) {
+for (const [label, palettes] of /** @type {[string, Palette[]][]} */ ([['templates', templates], ['colour schemes', schemes]])) {
   console.log(`\n== ${label}: ${palettes.length} palettes ==`);
   console.log('-- raw palette (before derivation) --');
   for (const [name, fn] of rawChecks) {

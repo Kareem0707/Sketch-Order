@@ -20,6 +20,7 @@ import {
   switchGoogleAccount,
 } from '../lib/userSync';
 import { safeLocalSet } from '../lib/safe';
+import { setDeviceAdminAuthenticated } from '../lib/adminSession';
 
 export { switchGoogleAccount };
 export type { SwitchGoogleAccountResult } from '../lib/userSync';
@@ -59,14 +60,16 @@ export const CLIENT_GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
  * just signs in to the admin panel again afterwards.
  *
  * Dispatches CLIENT_GOOGLE_CHANGE_EVENT so every listener (navbar,
- * "مواقعي", order form) refreshes. Does NOT touch the admin device
- * flag — the admin panel has its own logout.
+ * "مواقعي", order form) refreshes. F3: plain sign-out ALSO clears
+ * the admin device token — it must not survive 12h in localStorage
+ * after the identity that minted it signed out.
  */
 export const signOutClientGoogleAccount = (): void => {
   if (supabase) {
     void supabase.auth.signOut().catch(() => {});
   }
   clearStoredGoogleProfile();
+  setDeviceAdminAuthenticated(false); // F3
   // FIX1: sign-out wipes user-scoped memory + localStorage
   // (stores/orders/favorites/drafts/identity/session credential —
   // enumerated in lib/userScope.ts). Cloud restores on next sign-in.

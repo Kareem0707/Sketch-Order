@@ -23,6 +23,7 @@ import { STORE_CATEGORIES } from './storeCategories';
 import { STUDIO_TEMPLATES, templateDisplayName } from './studioData';
 import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { AccessibleModal } from './ui/AccessibleModal';
 import { playClick } from '../utils/soundEffects';
 import { SketchButton } from './ui/SketchButton';
 import { SketchSelect } from './ui/SketchSelect';
@@ -246,18 +247,12 @@ export const CustomQuoteModal: React.FC<{
     }`;
 
   return (
-    <div
+    <AccessibleModal
+      label={t('quote.title')}
+      onClose={onClose}
       className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('quote.title')}
-      data-custom-quote-modal
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className={`flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-3xl ${
+      dataAttrs={{ 'data-custom-quote-modal': '' }}
+      panelClassName={`flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-3xl ${
           isDarkMode
             ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white'
             : 'border-black/10 bg-[#FAF9F6] text-[#141517]'
@@ -521,7 +516,6 @@ export const CustomQuoteModal: React.FC<{
             </SketchButton>
           </div>
         )}
-      </div>
-    </div>
+      </AccessibleModal>
   );
 };

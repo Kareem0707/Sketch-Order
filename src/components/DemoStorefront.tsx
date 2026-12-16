@@ -28,6 +28,8 @@
 // to the frame screen via SheetBounds like the preview modal.
 // ---------------------------------------------------------------------------
 
+import '../platform.css';
+import '../storefront.css';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 import React, { useCallback, useState } from 'react';
 import { ArrowLeft, Hammer } from 'lucide-react';

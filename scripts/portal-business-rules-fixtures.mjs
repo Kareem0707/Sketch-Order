@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const cfg = { url: 'https://fixture.local', serviceKey: 'fixture' };
+/** @type {Record<string, Record<string, unknown>[]>} */
 const db = {
   tenant_stores: [
     { subdomain: 'alpha', brand_name: 'Alpha', owner_name: 'A', owner_phone: '0100', owner_email: 'owner@fixture.test', plan_tier: 'standard', status: 'active', template_id: 'kicks', store_config: { planTier: 'standard' }, created_at: '2026-01-01' },
@@ -25,12 +26,30 @@ const db = {
   plan_upgrade_requests: [],
   user_profiles: [],
 };
+/** @type {string[]} */
 const storage = [];
 let rpcMode = 'missing'; // sequential fallback first
 
+/**
+ * @param {Record<string, unknown>} row
+ * @param {URLSearchParams} params
+ */
 function match(row, params) {
   for (const [key, raw] of params.entries()) {
-    if (['select', 'order', 'limit', 'on_conflict'].includes(key)) continue;
+    if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(key)) continue;
+    if (key === 'or') {
+      // PostgREST or=(col.op.val,col.op.val) — any branch may match.
+      const branches = raw.replace(/^\(|\)$/g, '').split(',');
+      const any = branches.some((branch) => {
+        const [col, op, ...rest] = branch.split('.');
+        const val = decodeURIComponent(rest.join('.'));
+        if (op === 'eq') return String(row[col] ?? '') === val;
+        if (op === 'neq') return String(row[col] ?? '') !== val;
+        return false;
+      });
+      if (!any) return false;
+      continue;
+    }
     const dot = raw.indexOf('.');
     const op = raw.slice(0, dot);
     const val = raw.slice(dot + 1);
@@ -45,10 +64,14 @@ function match(row, params) {
   }
   return true;
 }
+/**
+ * @param {number} status
+ * @param {unknown} data
+ */
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
 globalThis.fetch = async (url, init = {}) => {
-  const u = new URL(url);
+  const u = new URL(String(url));
   const method = init.method ?? 'GET';
   if (u.pathname.startsWith('/storage/v1/object/')) {
     storage.push(u.pathname);
@@ -57,14 +80,16 @@ globalThis.fetch = async (url, init = {}) => {
   const table = u.pathname.replace('/rest/v1/', '');
   if (table === 'rpc/approve_plan_upgrade') {
     if (rpcMode === 'missing') return json(404, { code: 'PGRST202', message: 'function not found' });
-    const { p_request_code } = JSON.parse(init.body);
+    const { p_request_code } = JSON.parse(String(init.body));
     const req = db.plan_upgrade_requests.find((r) => r.request_code === p_request_code);
     if (!req) return json(200, { ok: false, error: 'not_found' });
     if (req.status === 'approved') return json(200, { ok: true, already: true, store_slug: req.store_subdomain });
     if (req.status !== 'pending') return json(200, { ok: false, error: 'not_pending' });
     const store = db.tenant_stores.find((r) => r.subdomain === req.store_subdomain);
+    if (!store) return json(200, { ok: false, error: 'store_not_found' });
     store.plan_tier = 'pro';
-    if ('planTier' in store.store_config) store.store_config.planTier = 'pro';
+    const storeConfig = /** @type {Record<string, unknown>} */ (store.store_config);
+    if ('planTier' in storeConfig) storeConfig.planTier = 'pro';
     req.status = 'approved';
     return json(200, { ok: true, already: false, store_slug: req.store_subdomain });
   }
@@ -73,15 +98,20 @@ globalThis.fetch = async (url, init = {}) => {
   const params = u.searchParams;
   if (method === 'GET') {
     let out = rows.filter((r) => match(r, params));
+    const offset = Number(params.get('offset') ?? 0);
+    if (offset) out = out.slice(offset);
     const limit = Number(params.get('limit') ?? 0);
     if (limit) out = out.slice(0, limit);
     return json(200, structuredClone(out));
   }
-  const body = init.body ? JSON.parse(init.body) : {};
-  const prefer = init.headers?.Prefer ?? '';
+  const body = init.body ? JSON.parse(String(init.body)) : {};
+  const headers = /** @type {Record<string, string>} */ (init.headers ?? {});
+  const prefer = headers.Prefer ?? '';
   if (method === 'POST') {
     const conflictKey = params.get('on_conflict');
-    const unique = { store_referrals: 'referred_slug', referral_template_claims: 'owner_email', plan_upgrade_requests: 'request_code', user_profiles: 'email' }[table];
+    /** @type {Record<string, string>} */
+    const uniqueMap = { store_referrals: 'referred_slug', referral_template_claims: 'owner_email', plan_upgrade_requests: 'request_code', user_profiles: 'email' };
+    const unique = uniqueMap[table];
     const key = conflictKey ?? unique;
     const existing = key ? rows.find((r) => r[key] === body[key]) : null;
     if (existing) {
@@ -114,6 +144,10 @@ const upgrade = await import('../api/_lib/plan-upgrade.ts');
 const gov = await import('../src/lib/governorates.ts');
 const code = await import('../config/referral.ts');
 let passed = 0;
+/**
+ * @param {string} name
+ * @param {unknown} cond
+ */
 const ok = (name, cond) => { assert.ok(cond, name); passed += 1; console.log(`ok ${passed} - ${name}`); };
 
 // --- 27 governorates: save sanitize + checkout fee ---
@@ -140,12 +174,19 @@ v = await referral.validateReferralCode(cfg, 'NOSUCHSK', { slug: 'gamma' });
 ok('unknown referrer rejected', !v.valid && v.reason === 'store_not_found');
 
 // --- credited on approval (incl. rejected-first-order re-point) ---
-await referral.recordReferralForOrder(cfg, { orderCode: 'SK-OLD1', referredSlug: 'gamma', referredOwnerEmail: 'g@fixture.test', referrerSlug: 'alpha', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'ALPHASK' });
-await referral.recordReferralForOrder(cfg, { orderCode: 'SK-NEW1', referredSlug: 'gamma', referredOwnerEmail: 'g@fixture.test', referrerSlug: 'alpha', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'ALPHASK' });
+db.website_orders.push(
+  { id: 'wo-old1', display_id: 'SK-OLD1', subdomain: 'gamma', customer_email: 'g@fixture.test', status: 'rejected', referral_code: 'ALPHASK', referrer_slug: 'alpha', server_verified: true, is_google_verified: true, created_at: '2026-01-06' },
+  { id: 'wo-new1', display_id: 'SK-NEW1', subdomain: 'gamma', customer_email: 'g@fixture.test', status: 'pending_review', referral_code: 'ALPHASK', referrer_slug: 'alpha', server_verified: true, is_google_verified: true, created_at: '2026-01-07' },
+);
+await referral.recordReferralForOrder(cfg, { orderCode: 'SK-OLD1', referredSlug: 'gamma', referredOwnerEmail: 'g@fixture.test', referrerSlug: 'alpha', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'ALPHASK', serverVerified: true });
+await referral.recordReferralForOrder(cfg, { orderCode: 'SK-NEW1', referredSlug: 'gamma', referredOwnerEmail: 'g@fixture.test', referrerSlug: 'alpha', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'ALPHASK', serverVerified: true });
 ok('one tracking row, re-pointed to newest order', db.store_referrals.length === 1 && db.store_referrals[0].referred_order_code === 'SK-NEW1');
 let status = await referral.referralStatusForOwner(cfg, 'owner@fixture.test');
 ok('pending before approval, structure locked', status.creditedCount === 0 && status.pendingCount === 1 && !status.unlocked && !status.claimAvailable);
 ok('dual stores listed with own codes', status.stores.length === 2 && status.stores.map((s) => s.referralCode).join() === 'ALPHASK,BETASK');
+const new1Order = db.website_orders.find((o) => o.display_id === 'SK-NEW1');
+assert.ok(new1Order);
+new1Order.status = 'deployed_live';
 const credit = await referral.creditReferralForOrder(cfg, 'SK-NEW1');
 ok('credited on approval', credit.credited && db.store_referrals[0].status === 'credited');
 const creditAgain = await referral.creditReferralForOrder(cfg, 'SK-NEW1');
@@ -153,7 +194,10 @@ ok('credit idempotent, no double count', !creditAgain.credited && db.store_refer
 status = await referral.referralStatusForOwner(cfg, 'owner@fixture.test');
 ok('1 credited still locked', status.creditedCount === 1 && !status.unlocked);
 
-await referral.recordReferralForOrder(cfg, { orderCode: 'SK-NEW2', referredSlug: 'delta', referredOwnerEmail: 'd@fixture.test', referrerSlug: 'beta', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'BETASK' });
+db.website_orders.push(
+  { id: 'wo-new2', display_id: 'SK-NEW2', subdomain: 'delta', customer_email: 'd@fixture.test', status: 'deployed_live', referral_code: 'BETASK', referrer_slug: 'beta', server_verified: true, is_google_verified: true, created_at: '2026-01-08' },
+);
+await referral.recordReferralForOrder(cfg, { orderCode: 'SK-NEW2', referredSlug: 'delta', referredOwnerEmail: 'd@fixture.test', referrerSlug: 'beta', referrerOwnerEmail: 'owner@fixture.test', couponCode: 'BETASK', serverVerified: true });
 await referral.creditReferralForOrder(cfg, 'SK-NEW2');
 status = await referral.referralStatusForOwner(cfg, 'owner@fixture.test');
 ok('2 credited unlocks + claim available', status.creditedCount === 2 && status.unlocked && status.claimAvailable);
@@ -164,7 +208,7 @@ ok('claiming current template rejected, claim not burned', !claim.ok && claim.er
 claim = await referral.claimFreeTemplate(cfg, 'owner@fixture.test', 'alpha', 'bogus template!');
 ok('bogus template rejected', !claim.ok && db.referral_template_claims.length === 0);
 claim = await referral.claimFreeTemplate(cfg, 'owner@fixture.test', 'beta', 'sitra');
-ok('claim applies to chosen (second) store', claim.ok && db.tenant_stores.find((s) => s.subdomain === 'beta').template_id === 'sitra');
+ok('claim applies to chosen (second) store', claim.ok && db.tenant_stores.find((s) => s.subdomain === 'beta')?.template_id === 'sitra');
 claim = await referral.claimFreeTemplate(cfg, 'owner@fixture.test', 'alpha', 'sitra');
 ok('second claim rejected (once per owner)', !claim.ok && claim.errorCode === 'already_claimed');
 const adminStatus = await referral.referralStatusForOwner(cfg, 'kelshafie8743@gmail.com');
@@ -172,23 +216,26 @@ ok('admin layout bypass but no free claim without referrals', adminStatus.unlock
 
 // --- plan upgrade: diff, receipt, admin approve flips pro ---
 const pricing = await upgrade.upgradePricing(cfg);
+assert.ok(pricing);
 ok('diff = published pro - economy = 1150', pricing.diffEgp === 1150 && pricing.source === 'published');
 ok('receipt required', !upgrade.validateUpgradeReceipt({}).ok);
 ok('receipt type gated', !upgrade.validateUpgradeReceipt({ receiptDataUrl: 'data:text/html;base64,SGk=' }).ok);
-const receipt = upgrade.validateUpgradeReceipt({ receiptDataUrl: `data:image/png;base64,${Buffer.from('fixture-png').toString('base64')}`, receiptName: 'transfer.png' });
+// Real PNG signature — the validator sniffs magic bytes (WebP era).
+const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const receipt = upgrade.validateUpgradeReceipt({ receiptDataUrl: `data:image/png;base64,${pngBytes.toString('base64')}`, receiptName: 'transfer.png' });
 ok('receipt accepted', receipt.ok);
 const stored = await upgrade.storeUpgradeReceipt(cfg, 'UP-FIXT01', receipt);
 ok('receipt stored privately by path', stored.receiptUrl === 'plan-upgrades/UP-FIXT01/transfer.png' && storage.length === 1);
 db.plan_upgrade_requests.push({ request_code: 'UP-FIXT01', store_subdomain: 'alpha', store_name: 'Alpha', owner_email: 'owner@fixture.test', from_plan: 'standard', to_plan: 'pro', amount_egp: pricing.diffEgp, payment_method: 'instapay', receipt_url: stored.receiptUrl, status: 'pending', created_at: new Date().toISOString() });
 let outcome = await upgrade.approveUpgrade(cfg, 'UP-FIXT01'); // RPC missing -> sequential
 const alpha = db.tenant_stores.find((s) => s.subdomain === 'alpha');
-ok('admin approve flips plan_tier + config to pro', outcome.ok && alpha.plan_tier === 'pro' && alpha.store_config.planTier === 'pro');
+ok('admin approve flips plan_tier + config to pro', outcome.ok && alpha?.plan_tier === 'pro' && /** @type {Record<string, unknown>} */ (alpha?.store_config).planTier === 'pro');
 outcome = await upgrade.approveUpgrade(cfg, 'UP-FIXT01');
 ok('approve idempotent', outcome.ok && outcome.already);
 rpcMode = 'live';
 db.plan_upgrade_requests.push({ request_code: 'UP-FIXT02', store_subdomain: 'beta', owner_email: 'owner@fixture.test', amount_egp: 1150, payment_method: 'vodafone_cash', receipt_url: 'plan-upgrades/UP-FIXT02/r.png', status: 'pending', created_at: new Date().toISOString() });
 outcome = await upgrade.approveUpgrade(cfg, 'UP-FIXT02');
-ok('approve via RPC verdict flips second store', outcome.ok && outcome.atomic && db.tenant_stores.find((s) => s.subdomain === 'beta').plan_tier === 'pro');
+ok('approve via RPC verdict flips second store', outcome.ok && outcome.atomic && db.tenant_stores.find((s) => s.subdomain === 'beta')?.plan_tier === 'pro');
 db.plan_upgrade_requests.push({ request_code: 'UP-FIXT03', store_subdomain: 'gamma', owner_email: 'g@fixture.test', amount_egp: 1150, payment_method: 'instapay', status: 'rejected', created_at: new Date().toISOString() });
 outcome = await upgrade.approveUpgrade(cfg, 'UP-FIXT03');
 ok('rejected request cannot be approved', !outcome.ok && outcome.notPending);
@@ -198,7 +245,7 @@ const portal = readFileSync(new URL('../src/components/ClientMerchantPortal.tsx'
 const modal = readFileSync(new URL('../src/components/merchant/PlanUpgradeModal.tsx', import.meta.url), 'utf8');
 const planUi = readFileSync(new URL('../src/components/merchant/MerchantPlanUi.tsx', import.meta.url), 'utf8');
 ok('single upgrade modal', (portal.match(/<PlanUpgradeModal/g) ?? []).length === 1);
-ok('plan preview admin-only', portal.includes('{effectiveIsAdminEntry && (\n <PlanPreviewSwitcher'));
+ok('plan preview admin-only', /\{effectiveIsAdminEntry && \(\s*<PlanPreviewSwitcher/.test(portal));
 ok('one clean store-link card', (portal.match(/data-store-link-card/g) ?? []).length === 1 && !portal.includes("|| 'kaira'"));
 ok('dual-store switcher present', portal.includes('data-store-switcher'));
 const visible = (portal + planUi).replace(/^\s*\/\/.*$/gm, '');

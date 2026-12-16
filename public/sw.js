@@ -8,17 +8,22 @@
  *    and every other cross-origin request (product images etc.).
  *  - NETWORK-FIRST: HTML navigations / documents. The cached shell is
  *    only an offline fallback, refreshed on every successful load.
- *  - CACHE-FIRST: same-origin /assets/* (Vite hashed bundles +
- *    feature images) and /brand/* (mascot/seal). Filenames under
- *    /assets are content-hashed; /brand is covered by the versioned
- *    cache cleanup below — bump SW_VERSION whenever brand artwork or
- *    this file's strategy changes and old caches are deleted on
- *    activate.
- *  - Everything else same-origin (icons, manifest): stale-while-
- *    revalidate, except /sw.js and /site.webmanifest which are
- *    network-first so updates are picked up promptly.
+ *  - CACHE-FIRST: same-origin hashed /assets/* bundles only (Vite
+ *    content-hashed filenames are immutable by construction).
+ *  - STALE-WHILE-REVALIDATE (PWA-02): every UNHASHED same-origin
+ *    asset — /brand/* mascot/seal, /assets/features/* images, icons
+ *    — so replacing the file under the same name reaches returning
+ *    visitors on the next visit instead of being cache-first forever.
+ *  - /sw.js and /site.webmanifest are network-first so updates are
+ *    picked up promptly.
+ *
+ * SW_VERSION is stamped at build time (vite.config.ts
+ * stampServiceWorkerVersion): a hash of the emitted asset filenames
+ * + this file, so every deploy that changes any bundle gets fresh
+ * versioned caches with no manual bump to forget. The placeholder
+ * below only survives in dev, where the worker never registers.
  */
-const SW_VERSION = 'v2-2026-12-16';
+const SW_VERSION = '__BUILD_VERSION__';
 const STATIC_CACHE = `sketch-order-static-${SW_VERSION}`;
 const SHELL_CACHE = `sketch-order-shell-${SW_VERSION}`;
 const CURRENT_CACHES = [STATIC_CACHE, SHELL_CACHE];
@@ -42,8 +47,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .catch(() => undefined) // a missing icon must not block install
+      // PWA-02: per-URL allSettled precache. cache.addAll is atomic —
+      // one 404 icon discarded the WHOLE precache (shell included)
+      // and the catch swallowed it, so offline silently never worked.
+      .then((cache) =>
+        Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url))),
+      )
+      .catch(() => undefined) // precache must not block install
       .then(() => self.skipWaiting()),
   );
 });
@@ -88,7 +98,13 @@ function isNetworkOnly(url) {
 }
 
 function isCacheFirst(url) {
-  return url.pathname.startsWith('/assets/') || url.pathname.startsWith('/brand/');
+  // PWA-02: only content-hashed bundle files. /assets/features/*
+  // images and /brand/* artwork keep stable names across deploys, so
+  // they go through staleWhileRevalidate below, never cache-first.
+  return (
+    url.pathname.startsWith('/assets/') &&
+    !url.pathname.startsWith('/assets/features/')
+  );
 }
 
 function isDocument(request, url) {
@@ -132,8 +148,13 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(STATIC_CACHE);
-  const cached = await cache.match(request);
-  const network = fetch(request)
+  // Match across generations too (previous build kept on activate),
+  // then refresh into the CURRENT cache in the background.
+  const cached = (await caches.match(request)) || (await cache.match(request));
+  // cache:'no-cache' forces HTTP revalidation — unhashed assets sit
+  // behind long max-age/immutable headers (vercel.json), and a plain
+  // fetch would happily re-cache the stale HTTP copy forever.
+  const network = fetch(request, { cache: 'no-cache' })
     .then((response) => {
       if (response && response.ok) {
         cache.put(request, response.clone()).catch(() => undefined);

@@ -4,6 +4,7 @@
 // (STUDIO_TEMPLATES + DEFAULT_PRODUCTS_MAP + DEFAULT_CATEGORIES_MAP):
 //   - 144 templates x 20 products = 2,880
 //   - 0 «— إصدار N» duplicate products; titles distinct per template
+//     AND globally across all 144 templates (CAT-1: 2,880 distinct)
 //   - 100% descriptions, one Arabic sentence each (Inferno's 20
 //     explicit English menu descriptions are the documented exception:
 //     its Arabic copy lives in the paradigm component)
@@ -179,6 +180,18 @@ if (withDesc !== total) fail(`descriptions ${withDesc}/${total}, expected 100%`)
 if (photoSlots !== 3024 || photoKeys.size !== 3024) {
   fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3024/3024`);
 }
+// CAT-1: global title uniqueness — the per-template check above let
+// 14 exact cross-template duplicates through (2,866/2,880 distinct).
+{
+  const seen = new Map<string, number>();
+  for (const title of allTitles) seen.set(title, (seen.get(title) ?? 0) + 1);
+  for (const [title, count] of seen) {
+    if (count > 1) fail(`global duplicate title x${count}: «${title}»`);
+  }
+  if (seen.size !== allTitles.length) {
+    fail(`distinct titles global ${seen.size}/${allTitles.length}, expected ${allTitles.length}`);
+  }
+}
 const displayNames = STUDIO_TEMPLATES.map((t) => templateDisplayName(t.nameEn));
 if (new Set(displayNames).size !== displayNames.length) fail('template display names not unique');
 if (displayNames.some((n) => ARABIC.test(n) || /\s/.test(n))) {
@@ -211,4 +224,4 @@ if (failures.length) {
   if (failures.length > 80) console.log(`  ... and ${failures.length - 80} more`);
   process.exit(1);
 }
-console.log('\nPASS: catalog contract holds (0 إصدار, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3024 unique images).');
+console.log('\nPASS: catalog contract holds (0 إصدار, 2880 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3024 unique images).');

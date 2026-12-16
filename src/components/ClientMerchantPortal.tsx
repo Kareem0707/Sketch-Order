@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import '../platform.css';
 import {
  ArrowRight,
  Store,
@@ -41,7 +42,8 @@ import type {
 import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
-import { formatNum, toLatinDigits } from '../utils/format-numbers';
+import { formatDateArLatin, formatNum } from '../utils/format-numbers';
+import { Ltr } from './ui/Bidi';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
 import { SketchSelect } from './ui/SketchSelect';
 import { SketchBadge } from './ui/SketchBadge';
@@ -87,7 +89,7 @@ import {
   saveTenantStoreDetailed,
 } from '../lib/storePersistence';
 import { useLanguage } from '../i18n';
-import { UPLOAD_LIMITS, blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
+import { UPLOAD_LIMITS, blobToDataUrl, isImageFile, processImageForSlot } from '../utils/high-res-uploader';
 import { nearestCuratedColor, newVariantId } from './storefront/productVariants';
 import {
   merchantPlanOf, capabilitiesFor, productQuota, categoryQuota,
@@ -1671,7 +1673,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // HEIC) errors instead of being stored unrenderable.
  const handleProductImageFile = async (file: File | undefined) => {
  if (!file || formImageBusy) return;
- if (!file.type.startsWith('image/')) { alert(t('studio.023')); return; }
+ if (!isImageFile(file)) { alert(t('studio.023')); return; }
  if (file.size > UPLOAD_LIMITS.product) { alert(t('portal.050')); return; }
  setFormImageBusy(true);
  try {
@@ -3231,13 +3233,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {/* Order Header */}
  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-inherit/20">
  <div className="flex items-center gap-3">
- <span className="font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/30">
+ <span className="font-black text-xs px-2.5 py-1 rounded-lg bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] border border-[#D9722B]/30" dir="ltr">
  #{order.id}
  </span>
  <div className="font-heading font-black text-base">
  {t('portal.157', { name: order.customerName })}
  </div>
- <span className="text-xs opacity-50 tabular-nums">{toLatinDigits(order.createdAt)}</span>
+ <span className="text-xs opacity-50 tabular-nums">{formatDateArLatin(order.createdAt)}</span>
  </div>
 
  {/* Status Selector */}
@@ -3277,7 +3279,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  className="text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 pt-1 hover:underline"
  >
  <MessageCircle className="w-3.5 h-3.5" />
- <span className="tabular-nums">{order.customerPhone} {t('portal.159')}</span>
+ <span className="tabular-nums"><Ltr>{order.customerPhone}</Ltr> {t('portal.159')}</span>
  </a>
  </div>
 
@@ -3348,9 +3350,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" onClick={() => setDrawerOrderId(null)} className="p-1 rounded-full opacity-60 hover:opacity-100" aria-label="إغلاق"><X className="w-5 h-5" /></button>
  </div>
  <div className="text-xs space-y-1 font-bold">
- <p>{drawerOrder.customerName} — <span className="tabular-nums">{drawerOrder.customerPhone}</span></p>
+ <p>{drawerOrder.customerName} — <Ltr className="tabular-nums">{drawerOrder.customerPhone}</Ltr></p>
  <p className="opacity-70">{drawerOrder.customerGovernorate} — {drawerOrder.customerAddress}</p>
- <p className="opacity-70">{drawerOrder.createdAt} — {STATUS_LABELS[drawerOrder.status]}</p>
+ <p className="opacity-70">{formatDateArLatin(drawerOrder.createdAt)} — {STATUS_LABELS[drawerOrder.status]}</p>
  </div>
  <div className="space-y-2">
  {drawerOrder.items.map((item, idx) => (
@@ -3360,14 +3362,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="line-clamp-1">{item.name}</div>
  <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
  {caps.cogsProfit && typeof item.netProfit === 'number' && (
- <div className="text-emerald-600 dark:text-emerald-400">ربح: {item.netProfit.toLocaleString()} (تكلفة {item.cogs?.toLocaleString()})</div>
+ <div className="text-emerald-600 dark:text-emerald-400">ربح: {formatNum(item.netProfit)} (تكلفة {formatNum(item.cogs)})</div>
  )}
  </div>
- <span className="font-mono font-black">{(item.price * item.quantity).toLocaleString()}</span>
+ <span className="font-mono font-black">{formatNum(item.price * item.quantity)}</span>
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{drawerOrder.totalAmount.toLocaleString()} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
  <div className="flex flex-wrap items-center gap-2" data-drawer-payment-method={drawerOrder.paymentMethod}>
  <SketchBadge variant={drawerOrder.paymentMethod === 'cash_on_delivery' ? 'subtle' : 'accent'} size="compact">{CHECKOUT_METHOD_LABEL_AR[drawerOrder.paymentMethod]}</SketchBadge>
  {(drawerOrder.paymentDiscountAmount ?? 0) > 0 && <span className="text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] tabular-nums">خصم دفع مسبق −{formatNum(drawerOrder.paymentDiscountAmount ?? 0)} {t('pricing.008')}</span>}
@@ -3377,7 +3379,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  )}
  </div>
  {caps.cogsProfit && typeof drawerOrder.netProfit === 'number' && (
- <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {drawerOrder.netProfit.toLocaleString()} {t('pricing.008')} (تكلفة المنتجات {drawerOrder.cogsTotal?.toLocaleString()})</p>
+ <p className="text-xs font-black text-emerald-600 dark:text-emerald-400" data-order-net-profit>صافي ربح الطلب: {formatNum(drawerOrder.netProfit)} {t('pricing.008')} (تكلفة المنتجات {formatNum(drawerOrder.cogsTotal)})</p>
  )}
  <div className="space-y-2">
  <label className="block text-xs font-black">رسالة واتساب للعميل</label>

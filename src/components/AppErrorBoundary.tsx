@@ -12,6 +12,7 @@ import {
   isChunkLoadError,
   reloadOnceForChunkError,
 } from '../lib/chunkReload';
+import { reportClientError } from '../lib/telemetry';
 
 interface AppErrorBoundaryState {
   error: Error | null;
@@ -29,9 +30,9 @@ export class AppErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error): void {
-    // Scrubbed console signal only (no payloads/PII) — TEL-1 full
-    // telemetry is a separate item; this at least makes the crash
-    // visible in device logs instead of a silent white screen.
+    // TEL-1: scrubbed telemetry (name/message/stack scrubbed of
+    // PII, coarse route kind only) + console signal.
+    reportClientError(isChunkLoadError(error) ? 'chunk' : 'render', error);
     console.error(
       '[AppErrorBoundary]',
       error.name,

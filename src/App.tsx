@@ -1,6 +1,16 @@
 import React, { useState, useEffect, Suspense } from 'react';
-import { FloatingBottomNav, type BottomNavTabId } from './components/FloatingBottomNav';
-import { PageScrollBar } from './components/ScrollBar';
+import type { BottomNavTabId } from './components/FloatingBottomNav';
+// Pass B bundle: platform chrome (dock + custom scrollbar) is lazy —
+// a store visitor never downloads it; platform routes stream it in
+// right after first paint.
+const FloatingBottomNav = React.lazy(() =>
+  import('./components/FloatingBottomNav').then((m) => ({
+    default: m.FloatingBottomNav,
+  })),
+);
+const PageScrollBar = React.lazy(() =>
+  import('./components/ScrollBar').then((m) => ({ default: m.PageScrollBar })),
+);
 import { safeJsonParse } from './lib/safe';
 import { parseRoute } from './lib/routing';
 import { STUDIO_DRAFT_KEY } from './components/studioDataLite';
@@ -14,7 +24,7 @@ import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { useDockOverlaySignal } from './lib/dockOverlay';
 import { useNativeMobileLock } from './hooks/useNativeMobileLock';
-import { loadLocale, useLanguage } from './i18n';
+import { useLanguage } from './i18n';
 import { usePlatformTheme } from './lib/platformTheme';
 
 // ---------------------------------------------------------------------------
@@ -196,7 +206,7 @@ export const App: React.FC = () => {
       // Wave 4 (CODE-12/13/14): single parser — query params never
       // hijack an explicit hash, hash paths normalize (case /
       // trailing slash / in-hash query), unknown paths 404.
-      const route = parseRoute(window.location.hash || '', window.location.search || '');
+      const route = parseRoute(window.location.hash || '', window.location.search || '', window.location.pathname || '/');
       switch (route.kind) {
         case 'recovery': {
           void import('./lib/supabase')
@@ -284,9 +294,9 @@ export const App: React.FC = () => {
     let cancelled = false;
     setStoreRouteStatus('checking');
     setStoreRouteTemplate(null);
-    // Task A: storePersistence + templateLookup (and with them the
-    // catalog chunk the live store needs for its foreign-template
-    // scrub) load on demand for this route only.
+    // Pass B: lite store loader (REST + hashed sanitize index, no
+    // supabase-js/catalog) resolves the slug; templateLookup (catalog)
+    // loads only on a DB miss for the demo fallback.
     const resolveFallback = () => {
       void import('./lib/templateLookup')
         .then(({ findTemplateBySlug }) => {
@@ -303,8 +313,8 @@ export const App: React.FC = () => {
           if (!cancelled) setStoreRouteStatus('not-found');
         });
     };
-    void import('./lib/storePersistence')
-      .then(({ loadTenantStore }) => loadTenantStore(sub))
+    void import('./lib/storefrontData')
+      .then(({ loadTenantStoreLite }) => loadTenantStoreLite(sub))
       .then((found) => {
         if (cancelled) return;
         if (found) setStoreRouteStatus('live');
@@ -339,19 +349,12 @@ export const App: React.FC = () => {
     };
   }, [viewMode, activeDemoSlug]);
 
-  // Task A: storefronts are ar|en — warm the English dictionary on
-  // routes that can mount a storefront so an English store never
-  // flashes Arabic t() strings while the locale chunk loads.
-  useEffect(() => {
-    if (
-      viewMode === 'tenant_live_store' ||
-      viewMode === 'demo_store' ||
-      viewMode === 'studio' ||
-      viewMode === 'templates'
-    ) {
-      void loadLocale('en');
-    }
-  }, [viewMode]);
+  // BUN-03/Pass B: NO English-dictionary prewarm. The old effect
+  // downloaded en (+43KB gz) on every store/demo/studio/templates
+  // visit, including Arabic stores that never use it. An English
+  // storefront's forced LanguageProvider (storeLanguage.tsx) loads
+  // en on mount; its few t() strings fall back to Arabic for the
+  // brief chunk fetch, while st() strings are already English.
 
   // A routed view change (e.g. the footer privacy link #/privacy) must
   // land at the top of the page — previously the scroll position stayed
@@ -361,6 +364,39 @@ export const App: React.FC = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [viewMode]);
+
+  // SEO-1/2: canonical + og:url follow the REAL path for this view
+  // (hash twins canonicalize to it); private/unknown views are
+  // noindex instead of soft-404/home duplicates.
+  useEffect(() => {
+    const origin = 'https://sketchorder.vercel.app';
+    const pathByView: Record<string, string> = {
+      home: '/',
+      templates: '/templates',
+      studio: '/studio',
+      privacy: '/privacy',
+      track: '/track',
+      owner_admin: '/admin',
+      merchant_portal: '/portal',
+      tenant_live_store: `/store/${activeTenantSubdomain}`,
+      demo_store: `/demo/${activeDemoSlug}`,
+      not_found: window.location.pathname || '/',
+    };
+    const canonical = `${origin}${pathByView[viewMode] ?? '/'}`;
+    document
+      .querySelector('link[rel="canonical"]')
+      ?.setAttribute('href', canonical);
+    document
+      .querySelector('meta[property="og:url"]')
+      ?.setAttribute('content', canonical);
+    const noindex = ['not_found', 'owner_admin', 'merchant_portal', 'track'].includes(viewMode);
+    document
+      .querySelector('meta[name="robots"]')
+      ?.setAttribute(
+        'content',
+        noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
+      );
+  }, [viewMode, activeTenantSubdomain, activeDemoSlug]);
 
   // Backup: catch the Supabase PASSWORD_RECOVERY event if the token
   // arrives without the hash check above catching it.
@@ -592,13 +628,13 @@ export const App: React.FC = () => {
   // ==========================================================
   if (viewMode === 'not_found') {
     return (
-      <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-[#FAF9F6] dark:bg-[#111111] text-[#0F0F0F] dark:text-white" dir="rtl">
+      <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-[#FAF9F6] dark:bg-[#111111] text-[#0F0F0F] dark:text-white" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
         <p className="text-6xl font-black" dir="ltr">404</p>
-        <h1 className="text-2xl font-black">الصفحة دي مش موجودة</h1>
-        <p className="text-sm font-bold opacity-70">الرابط اللي فتحته مش معروف — ممكن يكون اتكتب غلط أو الصفحة اتنقلت.</p>
+        <h1 className="text-2xl font-black">{({ ar: 'الصفحة دي مش موجودة', en: 'This page does not exist', fr: "Cette page n'existe pas", de: 'Diese Seite existiert nicht', es: 'Esta página no existe' } as const)[lang]}</h1>
+        <p className="text-sm font-bold opacity-70">{({ ar: 'الرابط اللي فتحته مش معروف — ممكن يكون اتكتب غلط أو الصفحة اتنقلت.', en: 'The link you opened is unknown — it may be mistyped or the page moved.', fr: 'Le lien ouvert est inconnu — faute de frappe ou page déplacée.', de: 'Der geöffnete Link ist unbekannt — Tippfehler oder Seite verschoben.', es: 'El enlace abierto es desconocido — puede estar mal escrito o la página se movió.' } as const)[lang]}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={handleBackToHome} className="px-5 py-2.5 rounded-full bg-[#D9722B] text-white font-black text-sm">العودة للرئيسية</button>
-          <button type="button" onClick={openTemplatesShowcase} className="px-5 py-2.5 rounded-full border-2 border-current font-black text-sm">تصفح القوالب</button>
+          <button type="button" onClick={handleBackToHome} className="px-5 py-2.5 rounded-full bg-[#D9722B] text-white font-black text-sm">{t('demo.007')}</button>
+          <button type="button" onClick={openTemplatesShowcase} className="px-5 py-2.5 rounded-full border-2 border-current font-black text-sm">{t('demo.006')}</button>
         </div>
       </main>
     );
@@ -635,10 +671,12 @@ export const App: React.FC = () => {
         </Suspense>
 
         {/* Item 10 — floating bottom nav (all screen sizes, Item E). */}
-        <FloatingBottomNav
-          activeTab={templatesFavoritesOnly ? 'favorites' : 'templates'}
-          onSelectTab={handleSelectBottomTab}
-        />
+        <Suspense fallback={null}>
+          <FloatingBottomNav
+            activeTab={templatesFavoritesOnly ? 'favorites' : 'templates'}
+            onSelectTab={handleSelectBottomTab}
+          />
+        </Suspense>
 
         {/* M7 mascot support chat (capsule/orb + panel). */}
         <Suspense fallback={null}>
@@ -648,7 +686,7 @@ export const App: React.FC = () => {
         {/* Page scrollbar (right-edge progress thumb). Mounted once per
             view branch — App has no single wrapper; branches are
             exclusive, so exactly one instance is ever in the DOM. */}
-        <PageScrollBar />
+        <Suspense fallback={null}><PageScrollBar /></Suspense>
 
         {/* Order modal must be mounted in this branch too: without it the
         "Order this template now" buttons only set state and nothing opens. */}
@@ -702,7 +740,7 @@ export const App: React.FC = () => {
         {orderModalNode}
 
         {/* Page scrollbar (right-edge progress thumb). */}
-        <PageScrollBar />
+        <Suspense fallback={null}><PageScrollBar /></Suspense>
       </div>
     );
   }
@@ -784,7 +822,7 @@ export const App: React.FC = () => {
           />
         </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
-        <PageScrollBar />
+        <Suspense fallback={null}><PageScrollBar /></Suspense>
       </>
     );
   }
@@ -805,7 +843,7 @@ export const App: React.FC = () => {
         />
         </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
-        <PageScrollBar />
+        <Suspense fallback={null}><PageScrollBar /></Suspense>
       </>
     );
   }
@@ -853,7 +891,7 @@ export const App: React.FC = () => {
         />
         </Suspense>
         {/* Page scrollbar (right-edge progress thumb). */}
-        <PageScrollBar />
+        <Suspense fallback={null}><PageScrollBar /></Suspense>
       </>
     );
   }

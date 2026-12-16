@@ -1,53 +1,55 @@
 // Area E fixtures — checkout steps 1-3 + Studio accordions audit.
 // Run: node scripts/checkout-studio-audit-fixtures.mjs
 // No network, no real orders. mergeStoreConfigs + the website-order
-// mapper run as REAL code: storePersistence.ts is transpiled with the
-// repo's TypeScript and its imports stubbed (supabase off, empty
-// template map). The rest are static invariants over the owned files
+// mapper run as REAL code via Vite SSR (supabase unconfigured without
+// .env, localStorage stubbed in memory). The rest are static
+// invariants over the owned files
 // (OrderModal / FullPageStoreStudio / OwnerAdminPage / submit-order).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { createServer } from 'vite';
 
+/** @param {string} rel */
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-// --- load real storePersistence with stubbed imports -----------------------
-// Node's type stripping runs the real .ts source; only the import block
-// is replaced with stubs (supabase off, empty template map, real
-// section helpers from src/types).
-const types = await import('../src/types/index.ts');
-globalThis.__fixtureTypes = types;
-globalThis.localStorage = {
-  _m: new Map(),
-  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
-  setItem(k, v) { this._m.set(k, String(v)); },
-  removeItem(k) { this._m.delete(k); },
-};
-const src = read('../src/lib/storePersistence.ts');
-const stubbed = src.replace(/^import[\s\S]*?;$/gm, '');
-const prelude = `
-const supabase = null;
-const isSupabaseConfigured = false;
-const DEFAULT_PRODUCTS_MAP = {};
-const sendNewOrderEmailToOwner = async () => {};
-const { effectiveSectionOrder, normalizeStoreSections } = globalThis.__fixtureTypes;
-const formatDateArLatin = () => '';
-const isEmptyOverwrite = () => false;
-`;
-const tmpFile = join(mkdtempSync(join(tmpdir(), 'area-e-')), 'storePersistence.ts');
-writeFileSync(tmpFile, prelude + stubbed);
-const persistence = await import(pathToFileURL(tmpFile).href);
+// In-memory localStorage before the real module loads (supabase is
+// unconfigured without .env, so persistence stays local — no network).
+const memory = new Map();
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (/** @type {string} */ k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (/** @type {string} */ k, /** @type {string} */ v) => memory.set(k, String(v)),
+    removeItem: (/** @type {string} */ k) => memory.delete(k),
+  },
+});
+const server = await createServer({
+  root: new URL('..', import.meta.url).pathname,
+  logLevel: 'error',
+  server: { middlewareMode: true },
+  appType: 'custom',
+});
+const persistence = await server.ssrLoadModule('/src/lib/storePersistence.ts');
 const { mergeStoreConfigs, websiteOrderRowToClientOrder, saveTenantStore, loadTenantStore } =
   persistence;
 
 let passed = 0;
+/**
+ * @param {string} name
+ * @param {() => void} fn
+ */
 const check = (name, fn) => { fn(); passed += 1; console.log('ok -', name); };
+/**
+ * @param {string} name
+ * @param {() => Promise<void>} fn
+ */
 const checkAsync = async (name, fn) => { await fn(); passed += 1; console.log('ok -', name); };
 
+/**
+ * @param {string} id
+ * @param {Record<string, unknown>} [extra]
+ */
 const product = (id, extra = {}) => ({ id, name: id, price: 100, category: 'عام', imageUrl: 'x', ...extra });
+/** @param {Record<string, unknown>} [extra] */
 const baseConfig = (extra = {}) => ({
   storeName: 'Base', tagline: 't', niche: 'fashion', templateId: 'kaira-fashion',
   accentColor: '#111', currency: 'ج.م', whatsappNumber: '01000000000',
@@ -69,7 +71,7 @@ check('incoming product order wins, base-only appended', () => {
     baseConfig(),
     baseConfig({ products: [product('p3'), product('p9'), product('p1')] }),
   );
-  assert.deepEqual(merged.products.map((p) => p.id), ['p3', 'p9', 'p1', 'p2']);
+  assert.deepEqual(merged.products.map((/** @type {{id: string}} */ p) => p.id), ['p3', 'p9', 'p1', 'p2']);
 });
 
 check('tombstoned product stays deleted; stale draft cannot resurrect', () => {
@@ -77,12 +79,12 @@ check('tombstoned product stays deleted; stale draft cannot resurrect', () => {
     baseConfig({ deletedProductIds: ['p2'] }),
     baseConfig({ products: [product('p1'), product('p2'), product('p3')] }),
   );
-  assert.deepEqual(merged.products.map((p) => p.id), ['p1', 'p3']);
+  assert.deepEqual(merged.products.map((/** @type {{id: string}} */ p) => p.id), ['p1', 'p3']);
   const merged2 = mergeStoreConfigs(
     baseConfig(),
     baseConfig({ products: [product('p1'), product('p3')], deletedProductIds: ['p2'] }),
   );
-  assert.deepEqual(merged2.products.map((p) => p.id), ['p1', 'p3']);
+  assert.deepEqual(merged2.products.map((/** @type {{id: string}} */ p) => p.id), ['p1', 'p3']);
   assert.deepEqual(merged2.deletedProductIds, ['p2']);
 });
 
@@ -137,6 +139,7 @@ check('referral columns round-trip through the order mapper', () => {
 });
 
 await checkAsync('local saveTenantStore merges instead of blind overwrite', async () => {
+  /** @param {Record<string, unknown>} config */
   const tenant = (config) => ({
     tenantId: 't1', subdomain: 'fixture-store', brandName: 'Fixture',
     ownerName: 'O', ownerPhone: '01000000000', ownerEmail: 'o@b.c',
@@ -152,7 +155,10 @@ await checkAsync('local saveTenantStore merges instead of blind overwrite', asyn
   await saveTenantStore(second);
   const loaded = await loadTenantStore('fixture-store');
   assert.deepEqual(loaded.storeConfig.merchantSettings, { shippingFee: 60 });
-  assert.deepEqual(loaded.storeConfig.categories, ['الكل', 'أ']);
+  // Real catalog defaults fill in on save; the invariant is the
+  // deleted custom category ('ب') does not resurrect.
+  assert.ok(loaded.storeConfig.categories.includes('أ'));
+  assert.ok(!loaded.storeConfig.categories.includes('ب'));
   assert.equal(loaded.salesTotal, 500);
   assert.equal(loaded.ordersCount, 3);
 });
@@ -166,7 +172,8 @@ check('promo invalidates on slug/email/plan edit + race guard', () => {
 });
 check('slug badge is a real check, reserved slugs blocked', () => {
   assert.match(modal, /RESERVED_SLUGS/);
-  assert.match(modal, /from\('tenant_stores'\)/);
+  // DB-01: slug status via RPC helper, no base-table SELECT.
+  assert.match(modal, /fetchStoreSlugTaken\(cleanSubdomain\)/);
   assert.doesNotMatch(modal, /existing checker/);
 });
 check('payment switch clears receipt; receipt race + payload cap', () => {
@@ -182,10 +189,15 @@ check('canonical governorates + stable store-type keys', () => {
   assert.match(modal, /EGYPT_GOVERNORATES\.map/);
   assert.match(modal, /value: key, label: t\(key\)/);
 });
-check('fallback submit writes referral columns', () => {
+check('submit sends referral code; no direct website_orders fallback write', () => {
   const submit = read('../src/components/checkout/submit-order.ts');
-  assert.match(submit, /referral_code: order\.referralCode/);
-  assert.match(submit, /referrer_slug: order\.referrerSlug/);
+  // Wave 1 deleted the browser fallback upsert (bypassed server
+  // pricing/promo/referral validation); referral travels in the
+  // server payload and the row mapper keeps the columns.
+  assert.match(submit, /referralCode: string \| null/);
+  assert.doesNotMatch(submit, /from\('website_orders'\)/);
+  const persistenceSrc = read('../src/lib/storePersistence.ts');
+  assert.match(persistenceSrc, /referral_code: order\.referralCode/);
 });
 
 // --- static invariants: Studio ----------------------------------------------
@@ -216,4 +228,5 @@ check('approval wholesale overlay preserves every config field', () => {
   assert.match(admin, /const deployed = await handleApproveAndDeploy\(raw\);\n\s+if \(!deployed\) return;/);
 });
 
+await server.close();
 console.log(`\n${passed} checks passed`);

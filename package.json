@@ -10,14 +10,18 @@
     "preview": "vite preview",
     "typecheck:api": "tsc --noEmit -p tsconfig.api.json",
     "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
-    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.api.json"
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.api.json && tsc --noEmit -p tsconfig.scripts.json",
+    "typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json",
+    "verify:fixtures": "node scripts/audit-template-contrast.mjs && node scripts/checkout-studio-audit-fixtures.mjs && node scripts/hero-adjacency-check.mjs && node scripts/live-store-bleed-fixtures.mjs && node scripts/portal-business-rules-fixtures.mjs",
+    "verify:catalog": "rolldown scripts/verify-catalog.ts -o /tmp/verify-catalog.mjs && node /tmp/verify-catalog.mjs",
+    "verify:images": "rolldown scripts/verify-unique-images.ts -o /tmp/verify-unique-images.mjs && node /tmp/verify-unique-images.mjs",
+    "audit:prod": "npm audit --omit=dev"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",
     "@formkit/auto-animate": "^0.11.0",
     "@number-flow/react": "^0.6.2",
     "@supabase/supabase-js": "^2.119.2",
-    "@tailwindcss/vite": "^4.3.5",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.72.0",
     "motion": "^15.0.2",
@@ -26,6 +30,7 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",

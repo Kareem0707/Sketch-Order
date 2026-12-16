@@ -12,7 +12,13 @@ const server = await createServer({
   server: { middlewareMode: true },
   appType: 'custom',
 });
+/** @type {string[]} */
 const failures = [];
+/**
+ * @param {string} label
+ * @param {boolean} ok
+ * @param {string} [detail]
+ */
 const check = (label, ok, detail = '') => {
   if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
 };
@@ -28,13 +34,16 @@ try {
   check('144 templates', templates.length === 144, `got ${templates.length}`);
   check('10 architectures', hero.HERO_ARCHETYPES.length === 10);
 
-  const rows = templates.map((t) => ({
+  const rows = templates.map((/** @type {{id: string}} */ t) => ({
     id: t.id,
     ...hero.heroAssignmentForTemplate(t.id),
     font: hero.displayFontForCatalogTemplate(t.id),
   }));
+  /** @type {Record<string, number>} */
   const counts = {};
+  /** @type {Record<string, number>} */
   const pols = {};
+  /** @type {Record<string, number>} */
   const fonts = {};
   for (const r of rows) {
     counts[r.archetype] = (counts[r.archetype] ?? 0) + 1;
@@ -52,7 +61,7 @@ try {
   }
   let archViol = 0;
   let polViol = 0;
-  rows.forEach((r, i) => {
+  rows.forEach((/** @type {{archetype: string, polarity: string}} */ r, /** @type {number} */ i) => {
     for (const d of [1, 3]) {
       if (i >= d && r.archetype === rows[i - d].archetype) archViol++;
       if (i >= d && r.polarity === rows[i - d].polarity) polViol++;
@@ -61,6 +70,7 @@ try {
   check('arch adjacency dist1+3 = 0', archViol === 0, `${archViol}`);
   check('polarity adjacency minimized <=6', polViol <= 6, `${polViol}`);
 
+  /** @type {Record<string, string>} */
   const pins = {
     inferno: 'fullbleed-cinema-center',
     'naseem-perfume': 'bold-colorblock-editorial',
@@ -91,7 +101,7 @@ try {
   for (const [oldId, newId] of Object.entries(cfg.LEGACY_ARCHITECTURE_MAP)) {
     check(`legacy ${oldId}`, hero.normalizeHeroArchetype(oldId) === newId);
   }
-  const first9Fonts = new Set(rows.slice(0, 9).map((r) => r.font));
+  const first9Fonts = new Set(rows.slice(0, 9).map((/** @type {{font: string}} */ r) => r.font));
   check('first9 >=5 display fonts', first9Fonts.size >= 5, [...first9Fonts].join(','));
 
   // Breakpoint ban in hero files.
@@ -103,10 +113,25 @@ try {
     const hits = src.match(/\b(sm|md|lg|xl):/g) ?? [];
     check(`no breakpoint classes ${f}`, hits.length === 0, `${hits.length}`);
   }
+  // Fonts: index.html loads ONLY core Cairo + IBM Plex Sans Arabic;
+  // display families load on demand via DYNAMIC_FONT_AXES +
+  // ensureGoogleFontsLoaded (dynamic-fonts.ts). A family must be in
+  // one of the two, and the first-fold surface must call the loader.
   const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const fam of ['Amiri', 'El+Messiri', 'Reem+Kufi', 'Lalezar', 'Changa', 'Marhey', 'IBM+Plex+Sans+Arabic', 'Cairo']) {
-    check(`font loaded ${fam}`, indexHtml.includes(`family=${fam}`));
+  const dynamicFonts = await server.ssrLoadModule('/src/utils/dynamic-fonts.ts');
+  for (const fam of ['Amiri', 'El Messiri', 'Reem Kufi', 'Lalezar', 'Changa', 'Marhey', 'IBM Plex Sans Arabic', 'Cairo']) {
+    const inCore = indexHtml.includes(`family=${fam.replace(/ /g, '+')}`);
+    const inDynamic = fam in dynamicFonts.DYNAMIC_FONT_AXES;
+    check(`font available ${fam}`, inCore || inDynamic, `core=${inCore} dynamic=${inDynamic}`);
   }
+  check('core fonts in index.html',
+    indexHtml.includes('family=Cairo') && indexHtml.includes('family=IBM+Plex+Sans+Arabic'));
+  const firstFoldSrc = readFileSync(
+    new URL('../src/components/storefront/StorefrontFirstFold.tsx', import.meta.url),
+    'utf8',
+  );
+  check('first fold loads display fonts on demand',
+    firstFoldSrc.includes('ensureGoogleFontsLoaded'));
 
   const heroImg = 'https://images.unsplash.com/photo-1234567890-abcdef?w=1600&q=80';
   const products = [1, 2, 3, 4].map((n) => ({
@@ -114,6 +139,11 @@ try {
     price: 100 * n,
     imageUrl: `https://images.unsplash.com/photo-123456789${n}-abcdef?w=800&q=80`,
   }));
+  /**
+   * @param {string} variant
+   * @param {string} viewportMode
+   * @param {Record<string, unknown>} [extra]
+   */
   const render = (variant, viewportMode, extra = {}) =>
     renderToString(
       React.createElement(FullBleedHeroSystem, {
