@@ -2,10 +2,67 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+// Task A code splitting (2026-12-16): stable vendor + route chunks.
+// Route components themselves are React.lazy in App.tsx; these groups
+// only name/group modules that are always used together so they cache
+// as one file across routes/deploys:
+//   react / motion / supabase / lucide — vendor, shared everywhere
+//   catalog — studioData (144 templates) + product pools; pulled only
+//             by templates/studio/store/demo/order routes, never by
+//             the entry shell or landing banner
+//   studio / portal / admin — the three heavy route surfaces
+// Vite 8 is rolldown-based: output.manualChunks is transformed into a
+// codeSplitting group with includeDependenciesRecursively=true, which
+// made the admin chunk swallow every shared dependency (3 MB entry
+// preload — measured). So use codeSplitting groups directly with
+// includeDependenciesRecursively:false on every group.
+// Careful exclusions (would re-couple light routes to heavy chunks):
+//   merchant/MyStoreLifecycle + UnsyncedLocalOrderNotice (Navbar),
+//   merchant/MerchantPlanUi (demo storefront), lib/admin/* (dynamic
+//   backup/audit imports from main.tsx / gate), templateCardComposition
+//   + storefront/* (shared card/store renderer, natural shared chunk).
+const group = (name: string, test: RegExp, entriesAware = false) => ({
+  name,
+  test,
+  includeDependenciesRecursively: false,
+  // Vendor groups: split by which routes actually use each module, so
+  // e.g. the entry shell doesn't download every lucide icon / motion
+  // feature used anywhere in the app.
+  entriesAware,
+  entriesAwareMergeThreshold: entriesAware ? 20000 : 0,
+})
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     tailwindcss(),
     react()
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            group('react', /node_modules[\\/](react|react-dom|scheduler)[\\/]/),
+            group('motion', /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, true),
+            group('supabase', /node_modules[\\/]@supabase[\\/]/, true),
+            group('lucide', /node_modules[\\/]lucide-react[\\/]/, true),
+            group('catalog', /src[\\/]components[\\/](studioData|productPools)\.ts$/),
+            group(
+              'studio',
+              /src[\\/]components[\\/](FullPageStoreStudio|EffectDemoPlayer)\.tsx$|src[\\/]components[\\/]studio[\\/]/,
+            ),
+            group(
+              'portal',
+              /src[\\/]components[\\/]ClientMerchantPortal\.tsx$|src[\\/]components[\\/]merchant[\\/](MerchantPaymentsSettings|PlanUpgradeModal)\.tsx$|src[\\/]components[\\/]merchant[\\/]portalSso\.ts$/,
+            ),
+            group(
+              'admin',
+              /src[\\/]components[\\/]OwnerAdminPage\.tsx$|src[\\/]components[\\/]admin[\\/]/,
+            ),
+          ],
+        },
+      },
+    },
+  },
 })

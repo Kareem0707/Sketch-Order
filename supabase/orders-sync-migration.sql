@@ -119,24 +119,24 @@ drop policy if exists "admin can read order receipts" on storage.objects;
 create policy "admin can read order receipts"
   on storage.objects for select to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can write order receipts" on storage.objects;
 create policy "admin can write order receipts"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can update order receipts" on storage.objects;
 create policy "admin can update order receipts"
   on storage.objects for update to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can delete order receipts" on storage.objects;
 create policy "admin can delete order receipts"
   on storage.objects for delete to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- RLS note: tenant_stores / admin_orders / admin_customers policies
 -- already match the API columns (schema.sql strict merchant auth:
@@ -318,7 +318,7 @@ exception when duplicate_object then null; end $$;
 --    and policyname like '%order receipts%'
 --  order by policyname;
 -- -- EXPECTED: 4 rows, roles = {authenticated}, every qual mentions
--- -- karimo07zsc@gmail.com and kelshafie8743@gmail.com. No anon rows.
+-- -- kelshafie8743@gmail.com ONLY (SEC-26). No anon rows.
 --
 -- -- (d) Indexes landed.
 -- select indexname from pg_indexes

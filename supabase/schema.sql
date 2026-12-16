@@ -1,5 +1,14 @@
 -- Sketch Order — Phase 2 (Supabase) schema
 -- ============================================================
+-- WAVE 0 (2026-12-16): supabase/wave0-security-lockdown.sql is
+-- the FINAL AUTHORITY for policies/grants/guard triggers/RPCs
+-- and must run LAST. Admin lists here name kelshafie8743@gmail.com
+-- ONLY (SEC-26), but this file still grants anon/authenticated
+-- direct order writes; re-running it after Wave 0 re-opens
+-- SEC-1/2/4/17/18 —
+-- always re-run wave0-security-lockdown.sql afterwards and
+-- verify with supabase/verify-wave0-live.sql.
+-- ============================================================
 -- HOW TO APPLY (after the Supabase project is created):
 --   1. Open the Supabase dashboard → SQL Editor → New query.
 --   2. Paste this whole file and run it.
@@ -131,8 +140,9 @@ create policy "anon can insert website orders"
 -- merchant read/write. Google Identity Services (client-side only) is
 -- still used for the navbar / order-form identity, but it grants
 -- NOTHING in the database anymore.
--- The platform admin emails are karimo07zsc@gmail.com (the Supabase
--- admin account) and kelshafie8743@gmail.com (the admin Google gate).
+-- The platform admin is kelshafie8743@gmail.com ONLY (SEC-26;
+-- karimo07zsc@gmail.com is a normal merchant/customer account and
+-- the Resend owner-copy recipient — not an admin).
 --
 -- ANON (no session) can still do exactly these public things:
 --   - insert website orders + attach receipts (ordering a website)
@@ -185,7 +195,7 @@ create policy "owner or admin can read tenant orders"
       where s.subdomain = tenant_orders.tenant_subdomain
         and (
           s.owner_email = (auth.jwt() ->> 'email')
-          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+          or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
         )
     )
   );
@@ -204,7 +214,7 @@ create policy "owner or admin can update tenant order status"
       where s.subdomain = tenant_orders.tenant_subdomain
         and (
           s.owner_email = (auth.jwt() ->> 'email')
-          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+          or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
         )
     )
   )
@@ -214,7 +224,7 @@ create policy "owner or admin can update tenant order status"
       where s.subdomain = tenant_orders.tenant_subdomain
         and (
           s.owner_email = (auth.jwt() ->> 'email')
-          or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+          or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
         )
     )
   );
@@ -237,7 +247,7 @@ drop policy if exists "owner or admin can read tenant stores" on public.tenant_s
 create policy "owner or admin can read tenant stores"
   on public.tenant_stores for select to authenticated using (
     owner_email = (auth.jwt() ->> 'email')
-    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+    or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
   );
 
 -- Merchant writes: ONLY owner/admin, via the authenticated role. The
@@ -250,11 +260,11 @@ create policy "owner or admin can update tenant stores"
   on public.tenant_stores for update to authenticated
   using (
     owner_email = (auth.jwt() ->> 'email')
-    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+    or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
   )
   with check (
     owner_email = (auth.jwt() ->> 'email')
-    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+    or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
   );
 
 -- The merchant portal upserts the whole store row (saveTenantStore),
@@ -265,7 +275,7 @@ create policy "owner or admin can insert tenant stores"
   on public.tenant_stores for insert to authenticated
   with check (
     owner_email = (auth.jwt() ->> 'email')
-    or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com')
+    or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com')
   );
 
 -- A signed-in user ordering a website checks out as `authenticated`.
@@ -290,29 +300,28 @@ create policy "anon can attach receipt to website order"
   on public.website_orders for update to anon
   using (true) with check (true);
 
--- Admin: full access ONLY for the two platform admin emails.
+-- Admin: full access ONLY for the platform admin email.
 -- SECURITY FIX (2026-12-02): this used to be `auth.uid() is not null`,
 -- which matched ANY signed-in user. Once merchants sign in via Google
 -- OAuth they are `authenticated` too — under the old clause any
 -- merchant could have read every website order, store and receipt.
--- The admin signs in to the admin panel as karimo07zsc@gmail.com
--- (Supabase email/password, UUID 0857a431-ed4a-48f3-bcab-0ae9942aea82)
--- and may also sign in via Google OAuth as kelshafie8743@gmail.com.
+-- The admin signs in via Google OAuth as kelshafie8743@gmail.com
+-- (the only platform admin, SEC-26).
 drop policy if exists "admin full access website_orders" on public.website_orders;
 create policy "admin full access website_orders"
   on public.website_orders for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access tenant_stores" on public.tenant_stores;
 create policy "admin full access tenant_stores"
   on public.tenant_stores for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin full access tenant_orders" on public.tenant_orders;
 create policy "admin full access tenant_orders"
   on public.tenant_orders for all to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
-  with check ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
+  with check ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- Receipts: anyone can upload a receipt while ordering; only the
 -- platform admin can read them. Both roles need the upload policies:
@@ -343,7 +352,7 @@ create policy "authenticated can update receipts"
 drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
   on storage.objects for select to authenticated
-  using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- ---------- checkout counter bump (SECURITY DEFINER) ----------
 -- The customer checkout bumps a store's sales_total/orders_count, but
@@ -389,7 +398,7 @@ grant execute on function public.increment_store_counters(text, numeric) to anon
 -- hold — so no table UPDATE grant can let the admin update status
 -- without also letting every merchant do it. This function runs with
 -- the owner's rights (bypasses RLS and the column grant) and refuses
--- anyone whose JWT email is not one of the two platform admin emails.
+-- anyone whose JWT email is not the platform admin email.
 -- updateWebsiteOrderStatus in src/lib/storePersistence.ts calls it;
 -- it falls back to a direct UPDATE until this migration is applied.
 create or replace function public.admin_update_website_order_status(p_order_id uuid, p_status text, p_approved_at timestamptz default null)
@@ -399,7 +408,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if (auth.jwt() ->> 'email') not in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com') then
+  if (auth.jwt() ->> 'email') not in ('kelshafie8743@gmail.com') then
     raise exception 'not admin';
   end if;
   update public.website_orders
@@ -429,12 +438,12 @@ grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website
 -- ANY website order (status, amount, subdomain, ...), not just attach a
 -- receipt. Same column-restricted pattern as anon above: revoke the broad
 -- UPDATE, grant only the three receipt columns. The admin full-access
--- POLICY above is untouched (RLS still gates rows to the two admin
--- emails), but a grant is role-wide and the admin signs in as
+-- POLICY above is untouched (RLS still gates rows to the admin
+-- email), but a grant is role-wide and the admin signs in as
 -- `authenticated` too — so the admin's own status updates (approve /
 -- cancel) can no longer go through a direct UPDATE. They go through the
 -- SECURITY DEFINER function `admin_update_website_order_status` below,
--- which checks the caller's JWT email against the two admin emails.
+-- which checks the caller's JWT email against the admin email.
 revoke update on public.website_orders from authenticated;
 grant select, insert, delete on public.website_orders to authenticated;
 grant update (receipt_path, receipt_name, receipt_uploaded_at) on public.website_orders to authenticated;

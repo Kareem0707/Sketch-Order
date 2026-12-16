@@ -122,13 +122,13 @@ begin
           select 1 from public.tenant_stores s
           where s.subdomain = %I.store_subdomain
             and (s.owner_email = (auth.jwt() ->> 'email')
-                 or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+                 or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
         ))
         with check (exists (
           select 1 from public.tenant_stores s
           where s.subdomain = %I.store_subdomain
             and (s.owner_email = (auth.jwt() ->> 'email')
-                 or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+                 or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
         ))
     $f$, t, t, t);
   end loop;
@@ -159,7 +159,7 @@ begin
     select 1 from public.tenant_stores s
     where s.subdomain = p_store_subdomain
       and (s.owner_email = (auth.jwt() ->> 'email')
-           or (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+           or (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   ) then
     raise exception 'not store owner';
   end if;

@@ -8,7 +8,8 @@
 -- FIX (matches the anon pattern already in schema.sql): revoke the broad
 -- authenticated UPDATE grant and grant only the three receipt columns.
 -- The admin full-access POLICY is untouched (RLS still gates rows to the
--- two admin emails), but a grant is role-wide and the admin signs in as
+-- admin email, kelshafie8743@gmail.com only — SEC-26), but a grant is
+-- role-wide and the admin signs in as
 -- `authenticated` too — so the admin's own approve/cancel updates go
 -- through the SECURITY DEFINER function below instead of a direct
 -- UPDATE. The app code (updateWebsiteOrderStatus) calls that function
@@ -39,7 +40,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if (auth.jwt() ->> 'email') not in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com') then
+  if (auth.jwt() ->> 'email') not in ('kelshafie8743@gmail.com') then
     raise exception 'not admin';
   end if;
   update public.website_orders
@@ -84,7 +85,7 @@ grant execute on function public.admin_update_website_order_status(uuid, text, t
 --    and tablename = 'website_orders'
 --    and policyname = 'admin full access website_orders';
 -- -- EXPECTED: 1 row, cmd = 'ALL', qual/with_check mention
--- -- karimo07zsc@gmail.com and kelshafie8743@gmail.com.
+-- -- kelshafie8743@gmail.com ONLY (SEC-26).
 --
 -- -- (d) Smoke test (admin only): after applying, approve/cancel one
 -- --     website order from the admin panel and confirm the status

@@ -54,7 +54,7 @@ create policy "owner manages own user_state" on public.user_state
 drop policy if exists "admin reads user_state" on public.user_state;
 create policy "admin reads user_state" on public.user_state
   for select to authenticated
-  using ((auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+  using ((auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- ---------- email outcome columns ----------
 alter table public.admin_orders add column if not exists email_error text;

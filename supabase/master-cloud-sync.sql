@@ -1,5 +1,12 @@
 -- Sketch Order — master cloud-sync migration (M2, 2026-12-13)
 -- ============================================================
+-- WAVE 0 (2026-12-16): supabase/wave0-security-lockdown.sql is
+-- the FINAL AUTHORITY for policies/grants/guard triggers/RPCs
+-- and must run AFTER this file (this file's broad authenticated
+-- grants and anon admin_settings SELECT are narrowed there).
+-- Re-running this file after Wave 0 requires re-running
+-- wave0-security-lockdown.sql + verify-wave0-live.sql.
+-- ============================================================
 -- HOW TO APPLY (Kareem / parent, in the Supabase dashboard):
 --   1. Open https://supabase.com/dashboard/project/lztlwvpkenouovafsvzq
 --   2. Left menu -> SQL Editor -> New query

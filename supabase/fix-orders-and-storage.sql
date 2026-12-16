@@ -140,24 +140,24 @@ drop policy if exists "admin can read order receipts" on storage.objects;
 create policy "admin can read order receipts"
   on storage.objects for select to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can write order receipts" on storage.objects;
 create policy "admin can write order receipts"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can update order receipts" on storage.objects;
 create policy "admin can update order receipts"
   on storage.objects for update to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   with check (bucket_id = 'order-receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can delete order receipts" on storage.objects;
 create policy "admin can delete order receipts"
   on storage.objects for delete to authenticated
   using (bucket_id = 'order-receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 
 -- receipts (legacy): reads/updates/deletes admin-email only. The
 -- upload-only INSERT policies for anon/authenticated are the
@@ -167,19 +167,19 @@ drop policy if exists "admin can read receipts" on storage.objects;
 create policy "admin can read receipts"
   on storage.objects for select to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can update receipts" on storage.objects;
 create policy "admin can update receipts"
   on storage.objects for update to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'))
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'))
   with check (bucket_id = 'receipts'
-              and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+              and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "admin can delete receipts" on storage.objects;
 create policy "admin can delete receipts"
   on storage.objects for delete to authenticated
   using (bucket_id = 'receipts'
-         and (auth.jwt() ->> 'email') in ('karimo07zsc@gmail.com', 'kelshafie8743@gmail.com'));
+         and (auth.jwt() ->> 'email') in ('kelshafie8743@gmail.com'));
 drop policy if exists "anon can upload receipts" on storage.objects;
 create policy "anon can upload receipts"
   on storage.objects for insert to anon
@@ -221,8 +221,9 @@ drop policy if exists "authenticated can update receipts" on storage.objects;
 --  where schemaname = 'storage' and tablename = 'objects'
 --    and (qual like '%receipts%' or with_check like '%receipts%')
 --  order by policyname;
--- -- EXPECTED: admin read/write/update/delete rows mention the two
--- -- admin emails; the only anon row is "anon can upload receipts"
+-- -- EXPECTED: admin read/write/update/delete rows mention the
+-- -- admin email (kelshafie8743@gmail.com only); the only anon row
+-- -- is "anon can upload receipts"
 -- -- (INSERT). No anon/authenticated SELECT without the email check.
 --
 -- -- (d) Indexes landed.
