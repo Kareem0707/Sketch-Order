@@ -24,6 +24,7 @@ import {
   StorefrontHeader,
   type StorefrontHeaderPreset,
 } from './StorefrontHeader';
+import { ensureGoogleFontsLoaded } from '../../utils/dynamic-fonts';
 
 export interface StorefrontFirstFoldProps extends Omit<
   FullBleedHeroSystemProps,
@@ -188,6 +189,13 @@ export interface ScaledFirstFoldStageProps {
   /** Placeholder paint before lazy mount / first measure. */
   placeholderBg?: string;
   className?: string;
+  /** Font stacks the canvas renders in (template meta + catalog
+   *  display font). Loaded on demand — batched across every card
+   *  entering in the same tick — when this stage nears the viewport,
+   *  the same IntersectionObserver trigger that lazy-mounts the
+   *  canvas, so a 144-card gallery never requests 144 families up
+   *  front (Task B: index.html carries core fonts only). */
+  fontStacks?: readonly (string | null | undefined)[];
   children: React.ReactNode;
 }
 
@@ -196,8 +204,10 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
   nativeHeight,
   placeholderBg = '#111111',
   className = '',
+  fontStacks,
   children,
 }) => {
+  const fontStacksKey = (fontStacks ?? []).join('|');
   const shellRef = useRef<HTMLDivElement>(null);
   const [containerW, setContainerW] = useState(0);
   const [mounted, setMounted] = useState(false);
@@ -221,6 +231,8 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
       io = new IntersectionObserver(
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) {
+            // Display fonts arrive with the canvas, not at page load.
+            if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
             setMounted(true);
             io?.disconnect();
           }
@@ -229,12 +241,16 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
       );
       io.observe(el);
     } else {
+      if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
       setMounted(true);
     }
     return () => {
       ro.disconnect();
       io?.disconnect();
     };
+    // fontStacksKey is stable per template; re-running would only
+    // re-observe an already-mounted stage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const scale = containerW > 0 ? Math.round((containerW / nativeWidth) * 1000) / 1000 : 0;

@@ -106,6 +106,16 @@ import {
   isDesignWorldId,
   type DesignWorldId,
 } from '../config/design-worlds';
+import { safeJsonParse } from '../lib/safe';
+import { STUDIO_DRAFT_KEY, templateDisplayName } from './studioDataLite';
+// Task A: pure helpers/constants live in studioDataLite.ts so light
+// callers never pull the full catalog; re-exported here for compat.
+export {
+  CLOTHING_EXTRA_TEMPLATE_IDS,
+  STUDIO_DRAFT_KEY,
+  isClothingTemplate,
+  templateDisplayName,
+} from './studioDataLite';
 
 export type { DesignWorldId } from '../config/design-worlds';
 export { DESIGN_WORLDS, DESIGN_WORLD_LIST } from '../config/design-worlds';
@@ -277,35 +287,6 @@ const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&f
 // split-hero path). See research/hd-media-2026-12-12/layer4-report.md.
 const UH = (id: string) => `https://images.unsplash.com/${id}?w=2048&auto=format&fit=crop&q=90`;
 
-// Clothing templates: every template whose category is 'fashion', plus
-// apparel templates filed under another category (active-wear lives in
-// 'sports'). The templates page groups all of them under one general
-// "ملابس" (Clothing) filter chip.
-export const CLOTHING_EXTRA_TEMPLATE_IDS: TemplateId[] = ['active-wear'];
-export const isClothingTemplate = (t: StudioTemplateMeta): boolean =>
-  t.category === 'fashion' || CLOTHING_EXTRA_TEMPLATE_IDS.includes(t.id);
-
-/** #12 (2026-12-06): THE canonical template display name — English only,
- *  ONE word, no parentheses, in every locale. Derived from nameEn
- *  ("Maskan — Modern Furniture" -> "Maskan", "Easy Mood — Joggers &
- *  Sweats" -> "EasyMood"). Verified: 195 templates, 195 unique display
- *  names — the 'Volt' duplicate from batch 13 was resolved 2026-12-09:
- *  volt-sport (sneakers) renamed to 'Volta' per Kareem; volt (electronics)
- *  keeps 'Volt'.
- *  The Arabic meta.name stays in the data ONLY as a hidden
- *  search keyword (showcase search still matches it) — it is never
- *  displayed anywhere: not on cards, not in the Studio picker/preview
- *  header, not as the default storeName, not in alt text, not in orders.
- *  Every render site must use this helper (or tplName, which calls it). */
-export const templateDisplayName = (nameEn: string): string => {
-  const head = nameEn.split(' — ')[0] ?? nameEn;
-  return head
-    .split(/[\s-]+/)
-    .filter((w) => w && w !== '&')
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join('');
-};
-
 // Raw catalog in authoring order. Internal consumers that depend on this
 // order (per-niche product-pool slice offsets below) read THIS array;
 // the exported STUDIO_TEMPLATES further down is the flagship-pinned
@@ -349,12 +330,12 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
     layout: 'easyOrders',
     eo: {
       announcement: 'marquee',
-      marqueeText: 'قوالب جاهزة • تفعيل فوري • دعم عربي • ادفع مرة واحدة واملك متجرك',
+      marqueeText: 'قوالب متاجر جاهزة للتشغيل • تفعيل فوري • دعم عربي • ادفع مرة واحدة واملك متجرك',
       header: 'pill',
       headerPhone: true,
       navRow: true,
       hero: 'collectionCard',
-      heroLine: 'قوالب مواقع جاهزة — املك متجرك خلال دقائق',
+      heroLine: 'قوالب متاجر جاهزة للتشغيل — املك متجرك خلال دقائق',
       heroCollectionLabel: 'تصفح القوالب',
       categoryTiles: 'circles',
       detailSections: 'tabs',
@@ -1563,7 +1544,7 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
     layout: 'easyOrders',
     eo: {
       announcement: 'marquee',
-      marqueeText: 'عرض فلاش: خصم 35% على الشاحن الذكي + شحن مجاني للطلبات فوق 999 ج.م + الدفع عند الاستلام',
+      marqueeText: 'عرض فلاش: الشاحن المغناطيسي 3 في 1 بـ 890 بدل 1,390 ج.م + شحن مجاني للطلبات فوق 1,500 ج.م + الدفع عند الاستلام',
       marqueeBg: '#0B162C',
       marqueeFg: '#FFFFFF',
       header: 'standard',
@@ -1584,7 +1565,7 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
       similarStyle: 'grid',
       countdown: true,
       countdownTitle: 'ينتهي عرض الفلاش خلال',
-      freeShippingThreshold: 999,
+      freeShippingThreshold: 1500,
       stickyBuyBar: true,
       buyCtaLabel: 'اطلب الآن — خصم 35%',
       reviewsSection: true,
@@ -8362,7 +8343,7 @@ const RAW_DEFAULT_PRODUCTS_MAP: Partial<Record<TemplateId, CustomProduct[]>> = {
     {
       id: 'hc-2',
       name: 'مج سيراميك يدوي',
-      price: 149,
+      price: 150, // Wave 5: inside handmade-craft band 150-2200
       originalPrice: 249,
       category: 'أكواب',
       description: 'مج سيراميك يدوي بتصميم ريترو — مناسب للقهوة والشاي والهدايا.',
@@ -13174,6 +13155,12 @@ export const TEMPLATE_DOMAINS_MAP: Partial<Record<TemplateId, string>> = {
 
 };
 
+// Wave 5 (2026-12-16, TPL-3): every template carries 3-4 meaningful
+// Arabic categories (excl. الكل); the 41 templates that had none and
+// the 4 two-category templates were authored, and the 6 templates with
+// 5-6 categories were consolidated to 4 (explicit products remap via
+// CATEGORY_ALIASES in catalogProfiles.ts). Inferno keeps its English
+// menu categories (paradigm-hardcoded SIGNATURE/CLASSIC), merged to 4.
 export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'sketch-order': ['الكل', 'قوالب مواقع', 'قوالب متاجر', 'تصميم', 'برامج'], // Module 3: template categories only — no AI-subscription label on the Sketch cover
   'kaira-fashion': ['الكل', 'فساتين', 'بلوزات', 'جاكيتات', 'تيشيرتات'],
@@ -13182,32 +13169,32 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'watch-studio': ['الكل', 'كلاسيك', 'كرونوغراف', 'ذكية', 'إكسسوارات'],
   'electronics-eshop': ['الكل', 'لابتوبات', 'موبايلات', 'سماعات', 'إكسسوارات'],
   'cryonix-saas': ['الكل', 'ذكاء اصطناعي', 'بث وموسيقى', 'برامج', 'باقات سنوية'],
-  'yousuf-beauty': ['الكل', 'عناية بالبشرة', 'مكياج', 'عطور', 'عروض'],
+  'yousuf-beauty': ['الكل', 'عناية بالبشرة', 'مكياج', 'شعر', 'عطور وهدايا'],
   'restaurant-dscode': ['الكل', 'ستيك ومشاوي', 'سوشي', 'برجر', 'حلويات'],
   '3legant-furniture': ['الكل', 'كنب', 'كراسي', 'طاولات', 'إضاءة'],
   'kids-toys-figma': ['الكل', 'تعليمي', 'دمى', 'بناء', 'فن وإبداع'],
   'baby-toys': ['الكل', 'رضّع', 'موسيقية', 'عناية', 'تعليمية'],
   'protein-mart': ['الكل', 'بروتين', 'كرياتين', 'فيتامينات', 'إكسسوارات رياضية'],
   'chilso-jewelers': ['الكل', 'خواتم', 'ساعات', 'عطور'],
-  'shopery-grocery': ['الكل', 'خضار', 'فواكه', 'عسل وزيوت'],
-  'beanie-coffee': ['الكل', 'بن', 'أدوات', 'أكواب'],
+  'shopery-grocery': ['الكل', 'خضار', 'فواكه', 'عسل وزيوت', 'أساسيات'],
+  'beanie-coffee': ['الكل', 'بن', 'مشروبات', 'أكواب', 'أدوات'],
   'monito-pets': ['الكل', 'طعام', 'ألعاب', 'عناية', 'إكسسوارات'],
-  'coldrose-perfume': ['الكل', 'عطور', 'هدايا'],
+  'coldrose-perfume': ['الكل', 'عطور شرقية', 'عطور زهرية', 'هدايا'],
   'plantly-plants': ['الكل', 'نباتات داخلية', 'أصص', 'أدوات'],
-  'delicious-bakery': ['الكل', 'كيك', 'معجنات', 'خبز'],
+  'delicious-bakery': ['الكل', 'كيك', 'معجنات', 'خبز', 'حلويات'],
   'booksaw-books': ['الكل', 'روايات', 'تطوير ذات', 'أطفال', 'طبخ'],
-  'glowy-skincare': ['الكل', 'عناية بالبشرة', 'ماسك'],
+  'glowy-skincare': ['الكل', 'سيروم وكريمات', 'ماسك', 'غسول وعناية'],
   'skate-store': ['الكل', 'سكيت بورد', 'قطع غيار', 'أحذية', 'حماية'],
-  'pedalhub-bikes': ['الكل', 'دراجات', 'إكسسوارات'],
+  'pedalhub-bikes': ['الكل', 'دراجات جبلية', 'دراجات مدينة', 'خوذ وحماية', 'قطع غيار'],
   'wingtea-tea': ['الكل', 'شاي أخضر', 'شاي صيني', 'أدوات', 'أعشاب'],
   'ceramic-pottery': ['الكل', 'أواني', 'أكواب', 'أطباق', 'ديكور'],
   'vaso-decor': ['الكل', 'كراسي', 'إضاءة', 'طاولات', 'كنب'],
   'faucet-fixtures': ['الكل', 'خلاطات', 'أحواض', 'دش', 'إكسسوارات'],
-  'flower-delivery': ['الكل', 'باقات', 'هدايا'],
+  'flower-delivery': ['الكل', 'باقات ورد', 'باقات زنبق', 'هدايا', 'مرافقات'],
   'shoplite-store': ['الكل', 'سماعات', 'موبايلات', 'شواحن', 'لابتوبات'],
   'gloria-fashion': ['الكل', 'فساتين', 'بلوزات', 'إطلالات'],
   'swanky-fashion': ['الكل', 'فساتين', 'تيشيرتات', 'جينز', 'إكسسوارات'],
-  'denim-store': ['الكل', 'جينز', 'جاكيتات', 'تيشيرتات', 'فساتين'],
+  'denim-store': ['الكل', 'جينز', 'كارجو', 'جوجر', 'قماش'],
   'stylish-shoes': ['الكل', 'رانر', 'كلاسيك', 'كاجوال', 'رياضية'],
   'modimal-fashion': ['الكل', 'فساتين', 'بلوزات', 'تنانير', 'معاطف'],
   'ourfit-streetwear': ['الكل', 'هوديز', 'تيشيرتات', 'سنيكرز', 'إكسسوارات'],
@@ -13216,40 +13203,40 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'clean-boutique': ['الكل', 'بناطيل', 'هوديز', 'تيشيرتات'],
   'warm-basics': ['الكل', 'بناطيل', 'تيشيرتات', 'قمصان'],
   'active-wear': ['الكل', 'تيشيرتات', 'شورتات', 'أحذية', 'هوديز'],
-  'handmade-craft': ['الكل', 'أكواب', 'ديكور', 'شموع'],
+  'handmade-craft': ['الكل', 'أكواب', 'شموع', 'ديكور', 'هدايا'],
   'pet-world': ['الكل', 'طعام قطط', 'طعام كلاب', 'أسِرّة', 'ألعاب'],
-  'rose-beauty': ['الكل', 'عناية بالبشرة', 'مكياج', 'شفاه'],
-  'burger-house': ['الكل', 'برجر', 'بيتزا', 'فرايد تشيكن'],
+  'rose-beauty': ['الكل', 'عناية بالبشرة', 'مكياج', 'شعر', 'عطور وهدايا'],
+  'burger-house': ['الكل', 'برجر', 'بيتزا', 'فرايد تشيكن', 'إضافات'],
   'home-atelier': ['الكل', 'منحوتات', 'مزهرية', 'لوحات', 'أصص'],
-  'oversized-tees': ['الكل', 'أوفرسايز', 'جرافيك', 'بيزك'],
-  'hoodie-store': ['الكل', 'بسحاب', 'بول أوفر', 'أطقم'],
-  'joggers-pants': ['الكل', 'سويت بانتس', 'جوجر', 'فليس'],
-  'cargo-pants': ['الكل', 'كارجو طويل', 'كارجو شورت', 'واسع'],
-  'basic-tees': ['الكل', 'بيزك', 'كم طويل', 'عروض'],
-  'youth-shirts': ['الكل', 'كتان', 'فلانيل', 'أوفر شيرت'],
+  'oversized-tees': ['الكل', 'جرافيك', 'بيزك', 'كم طويل', 'هوديز'],
+  'hoodie-store': ['الكل', 'بسحاب', 'بول أوفر', 'أطقم', 'شتوي'],
+  'joggers-pants': ['الكل', 'كارجو', 'جوجر', 'جينز', 'قماش'],
+  'cargo-pants': ['الكل', 'كارجو', 'جوجر', 'جينز', 'قماش'],
+  'basic-tees': ['الكل', 'بيزك', 'جرافيك', 'كم طويل', 'هوديز'],
+  'youth-shirts': ['الكل', 'كتان', 'فلانيل', 'كلاسيك', 'صيفي'],
   'summer-shorts': ['الكل', 'قطن', 'جينز', 'كتان'],
-  'bomber-jackets': ['الكل', 'بومبر', 'فيست', 'جاكيتات'],
+  'bomber-jackets': ['الكل', 'بومبر', 'فيست', 'جاكيتات', 'شتوي'],
   'tracksuits': ['الكل', 'أطقم كاملة', 'توب', 'بناطيل'],
-  'graphic-tees': ['الكل', 'أنمي', 'ريترو', 'لوجو'],
-  'shawarma-spot': ['الكل', 'دجاج', 'لحم', 'أطباق'],
-  'sushi-asian': ['الكل', 'رولز', 'نودلز', 'جيوزا'],
-  'oriental-sweets': ['الكل', 'بسبوسة', 'كنافة', 'بقلاوة'],
-  'juice-smoothie': ['الكل', 'سموزي', 'ديتوكس', 'عصائر'],
+  'graphic-tees': ['الكل', 'جرافيك', 'بيزك', 'كم طويل', 'هوديز'],
+  'shawarma-spot': ['الكل', 'دجاج', 'لحم', 'مشويات', 'أطباق'],
+  'sushi-asian': ['الكل', 'رولز', 'نودلز', 'جيوزا', 'إضافات'],
+  'oriental-sweets': ['الكل', 'بسبوسة', 'كنافة', 'بقلاوة', 'حلويات'],
+  'juice-smoothie': ['الكل', 'سموزي', 'عصائر', 'ديتوكس', 'فواكه'],
   'codebase-dev': ['الكل', 'كيبوردات', 'هبات', 'ستاندات', 'إكسسوارات'],
   'quantum-trade': ['الكل', 'محافظ أمان', 'شاشات مكتب', 'كراسي', 'إكسسوارات'],
   'payflow-tech': ['الكل', 'نقاط بيع', 'مستشعرات', 'منظمات', 'إكسسوارات'],
   'aura-store': ['الكل', 'جرابات', 'شواحن', 'سماعات', 'ستاندات'],
   'cinehome': ['الكل', 'بروجيكتورات', 'إضاءة', 'صوتيات', 'سناكس'],
-  'all-store': ['الكل', 'مطبخ', 'موبايلات', 'تنظيم', 'بيت'],
+  'all-store': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
   'volt-sport': ['الكل', 'سنيكرز', 'تيشيرتات', 'هوديز', 'كابات'],
   'bayti-living': ['الكل', 'ترابيزات', 'رفوف', 'إضاءة', 'تخزين'],
-  'electra-ev': ['الكل', 'سكوترات', 'طاقة شمسية', 'سمارت هوم', 'إكسسوارات'],
-  'sanaa-handmade': ['الكل', 'شموع', 'كروشيه', 'خشب', 'سيراميك'],
+  'electra-ev': ['الكل', 'سيارات كهربائية', 'شحن وطاقة', 'سمارت هوم', 'إكسسوارات'],
+  'sanaa-handmade': ['الكل', 'شموع', 'أكواب', 'ديكور', 'هدايا'],
   'palette-studio': ['الكل', 'سكتش بوك', 'ماركرز', 'منظمات', 'ورق'],
   'daftar-paper': ['الكل', 'بلانر', 'نوت بوك', 'ستيكي نوت', 'أقلام'],
   'playzone-gaming': ['الكل', 'سماعات', 'كيبوردات', 'كنترولرز', 'كراسي'],
-  'roast-coffee': ['الكل', 'بن', 'أكواب', 'كولد برو', 'أدوات'],
-  'decora-home': ['الكل', 'مكرمية', 'فازات', 'بطاطين', 'إضاءة'],
+  'roast-coffee': ['الكل', 'بن', 'مشروبات', 'أكواب', 'أدوات'],
+  'decora-home': ['الكل', 'ديكور', 'إضاءة', 'أثاث', 'منسوجات'],
   'darb-bikes': ['الكل', 'دراجات جبلية', 'قطع غيار', 'خوذ', 'إكسسوارات'],
   'sitra-modest': ['الكل', 'عبايات', 'فساتين', 'حجاب', 'إسدال'],
   'nabta-plants': ['الكل', 'داخلية', 'خارجية', 'أصص', 'عناية'],
@@ -13260,7 +13247,7 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'teko': ['الكل', 'شواحن مغناطيسية', 'أدوات المكتب', 'مبردات موبايل', 'الإلكترونيات'],
   // Athar (2026-12-10): one category per featured perfume + 'عطور'
   // (NICHE_LABEL['perfume']) for the pool top-up products.
-  'athar': ['الكل', 'عود', 'عنبر', 'مسك', 'زعفران', 'حمضيات', 'عطور'],
+  'athar': ['الكل', 'عود وعنبر', 'مسك وزعفران', 'حمضيات', 'عطور هدايا'],
   // Diya (2026-12-10): the spec's 3 lighting categories + 'قطع منزلية'
   // for the 7 complementary home pieces (diya-14..20) — a lighting
   // store also sells the vases/frames its lamps light. No pool top-up:
@@ -13277,7 +13264,7 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   // Port (2026-12-10): the explorer tree folders. The 12 pool top-up
   // electronics products carry NICHE_LABEL['electronics'] =
   // 'الإلكترونيات' and appear under the tree's 'إلكترونيات' folder.
-  'port': ['الكل', 'ماوسات جيمينج', 'كيبوردات Rapid Trigger', 'سماعات استوديو', 'ماوس باد جلاس', 'باقات السيت-أب'],
+  'port': ['الكل', 'ماوسات جيمينج', 'كيبوردات وسماعات', 'ماوس باد جلاس', 'باقات السيت-أب'],
   // Meter (2026-12-10): the folders.dir tree folders. The 14 pool
   // top-up fashion products carry NICHE_LABEL['streetwear'] =
   // 'ستريت وير' and appear under the DROP 05 folder.
@@ -13289,7 +13276,7 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   // Rashfa (2026-12-10): the flavor filters. The 15 pool top-up
   // food products carry NICHE_LABEL['coffee'] = 'قهوة' and appear
   // as extra shelf products under الكل.
-  'rashfa': ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'سناكس'],
+  'rashfa': ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'أدوات', 'سناكس'],
   // Nada (Batch 15, 2026-12-10): ritual filters.
   'nada': ['الكل', 'روتين الصباح', 'روتين المساء', 'أدوات العناية'],
   // Hal (Batch 15, 2026-12-10): gadget filters.
@@ -13301,13 +13288,13 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   // Ard (Batch 15, 2026-12-10): room filters.
   'ard': ['الكل', 'الليفنج', 'غرفة النوم', 'السفرة', 'السجاد والإضاءة'],
   // Numo (Batch 15, 2026-12-10): stage filters.
-  'numo': ['الكل', 'بوكس المرحلة', '0–6 شهور', '1–3 سنوات', '3–5 سنوات', '5–7 سنوات'],
+  'numo': ['الكل', 'بوكس المرحلة', 'رضّع وصغار', 'ألعاب تعليمية', 'ألوان وحركة'],
   // VoltLab (Batch 15, 2026-12-10): goal filters.
   'voltlab': ['الكل', 'تضخيم عضلي', 'تنشيف وحرق', 'تمرين منزلي'],
   // Mihwar (Batch 16, 2026-12-10): Bento tile filters.
-  'mihwar': ['الكل', 'ساعات', 'صوتيات', 'شنط', 'شواحن ومكتب', 'إكسسوارات يومية'],
+  'mihwar': ['الكل', 'ساعات', 'صوتيات', 'شنط وإكسسوارات', 'شواحن ومكتب'],
   // Nasaq (Batch 16, 2026-12-10): winter-section filters.
-  'nasaq': ['الكل', 'معاطف شتوية', 'جواكت', 'سويترات', 'شنط جلد', 'أحذية شتوية', 'إكسسوارات شتوية'],
+  'nasaq': ['الكل', 'معاطف وجواكت', 'سويترات', 'شنط وأحذية', 'إكسسوارات شتوية'],
   // Kadr (Batch 16, 2026-12-10): archive filters.
   'kadr': ['الكل', 'جاكيتات جلد', 'دينم ياباني', 'تريكو وشتوي', 'إكسسوارات'],
   // Sabk (Batch 16, 2026-12-10; rich catalog 2026-12-12): cabin
@@ -13325,7 +13312,48 @@ export const DEFAULT_CATEGORIES_MAP: Partial<Record<TemplateId, string[]>> = {
   'sarh': ['الكل', 'ماكينات الإسبريسو', 'مطاحن وتامبر', 'أكواب', 'بن وأدوات تحضير'],
   // Inferno (2026-12-15): English-first menu categories, matching the
   // paradigm's ALL/SIGNATURE/CLASSIC pills + sides/desserts/drinks.
-  'inferno': ['الكل', 'SIGNATURE', 'CLASSIC', 'SIDES', 'DESSERTS', 'DRINKS'],
+  'kicks': ['الكل', 'رانر', 'ستريت', 'كلاسيك', 'إصدارات خاصة'],
+  'volt': ['الكل', 'سماعات', 'سبيكرات', 'ساعات ذكية', 'إكسسوارات صوت'],
+  'frame': ['الكل', 'هوديز', 'تيشيرتات', 'بناطيل', 'جاكيتات وكابات'],
+  'kaset': ['الكل', 'تيشيرتات جرافيك', 'هوديز', 'بيزك', 'كم طويل'],
+  'set': ['الكل', 'هوديز', 'بناطيل', 'كابات', 'أطقم كاملة'],
+  'cero': ['الكل', 'هوديز', 'تيشيرتات', 'بناطيل', 'جاكيتات'],
+  'mada': ['الكل', 'هوديز', 'بناطيل', 'كابات', 'أساسيات'],
+  'kode': ['الكل', 'هوديز', 'تيشيرتات', 'بناطيل', 'جاكيتات'],
+  'ecomus': ['الكل', 'تيشيرتات', 'هوديز', 'بناطيل', 'جاكيتات'],
+  'glowify': ['الكل', 'عناية بالبشرة', 'مكياج', 'شعر', 'عطور وهدايا'],
+  'mariela': ['الكل', 'ديكور', 'إضاءة', 'أثاث', 'منسوجات'],
+  'toystore': ['الكل', 'تعليمي', 'بناء', 'دمى', 'فن وإبداع'],
+  'store-starter': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'lens': ['الكل', 'تيشيرتات', 'هوديز', 'بناطيل', 'جاكيتات'],
+  'sveltekit-commerce-vercel': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'nuxt-commerce-vercel': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'blazity-ecommerce-vercel': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'catalyst-bigcommerce-vercel': ['الكل', 'عطور وهدايا', 'عناية بالبشرة', 'مكياج', 'بيت وديكور'],
+  'wix-events-vercel': ['الكل', 'تذاكر حفلات', 'تيشيرتات', 'إكسسوارات حفلات', 'باقات'],
+  'wamjewelry-ui8': ['الكل', 'خواتم', 'سلاسل', 'أساور', 'أقراط'],
+  'kardone': ['الكل', 'قطع غيار', 'زيوت وصيانة', 'إكسسوارات سيارات', 'عناية بالسيارة'],
+  'goemart': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'magicmart': ['الكل', 'سماعات', 'ساعات ذكية', 'شواحن', 'إلكترونيات'],
+  'detailed-car-care': ['الكل', 'غسيل وتلميع', 'حماية سيراميك', 'عناية داخلية', 'باقات شاملة'],
+  'focal-point': ['الكل', 'جلسات تصوير', 'كاميرات وعدسات', 'طباعة وألبومات', 'إكسسوارات تصوير'],
+  'movers-framer': ['الكل', 'نقل شقق', 'نقل مكاتب', 'تغليف', 'تخزين ومنظمات'],
+  'helexa': ['الكل', 'اشتراكات', 'قوالب وأدوات', 'كورسات', 'خدمات'],
+  'cluster-webflow': ['الكل', 'اشتراكات', 'قوالب وأدوات', 'كورسات', 'خدمات'],
+  'woodland': ['الكل', 'تصميم داخلي', 'أثاث', 'إضاءة وديكور', 'استشارات'],
+  'massively': ['الكل', 'أعداد المجلة', 'بوكس الشهر', 'كتب ومقالات', 'هدايا'],
+  'stellar': ['الكل', 'سماعات', 'ساعات ذكية', 'شواحن', 'إلكترونيات'],
+  'mosaic-lite': ['الكل', 'اشتراكات', 'قوالب وأدوات', 'كورسات', 'خدمات'],
+  'felix-cruip': ['الكل', 'بلانر', 'نوت بوك', 'أقلام', 'هدايا ورقية'],
+  'argon-cruip': ['الكل', 'باقات أعمال', 'بطاقات', 'تقارير', 'إضافات'],
+  'podcast-cruip': ['الكل', 'حلقات', 'اشتراكات', 'ميرتش', 'معدات'],
+  'pocket-tailwindplus': ['الكل', 'اشتراكات', 'مميزات', 'إضافات', 'دعم'],
+  'compass-tailwindplus': ['الكل', 'كورسات', 'مسارات', 'كتب وملخصات', 'جلسات'],
+  'transmit-tailwindplus': ['الكل', 'حلقات', 'اشتراكات', 'ميرتش', 'معدات'],
+  'flexi-ui8': ['الكل', 'إلكترونيات', 'بيت وديكور', 'عناية وجمال', 'أزياء وإكسسوارات'],
+  'swiper-fintech-ui8': ['الكل', 'باقات أعمال', 'بطاقات', 'تقارير', 'إضافات'],
+  'synctra-ui8': ['الكل', 'باقات أعمال', 'بطاقات', 'تقارير', 'إضافات'],
+  'inferno': ['الكل', 'SIGNATURE', 'CLASSIC', 'SIDES', 'DESSERTS & DRINKS'],
 };
 
 // Defensive fallback: if a template ever lacks its own products, build
@@ -13490,13 +13518,12 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
 // config, added products and the picked font. When Supabase is configured
 // AND the merchant already has a live store, the draft is also pushed to
 // that store's record (never creates a phantom store).
-export const STUDIO_DRAFT_KEY = 'sketch_studio_draft_v1';
 
 export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } | null => {
   try {
     const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
+    const parsed = safeJsonParse<{ templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } | null>(raw, null, (v): v is { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
     if (!parsed || typeof parsed.templateId !== 'string' || !parsed.storeConfig) return null;
     if (!STUDIO_TEMPLATES_CATALOG.some((t) => t.id === parsed.templateId)) return null;
     return parsed;

@@ -29,12 +29,27 @@ import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
 import type { TextHighlightRule } from '../../types';
 
 /** Rules from a config that apply to any of the given target fields. */
+// SEC27: hard caps so a hostile/oversized merchant config can
+// never turn headline styling into quadratic work: at most 8
+// rules, phrases at most 60 chars, matching is linear indexOf
+// (never a RegExp built from user input).
+export const MAX_HIGHLIGHT_RULES = 8;
+export const MAX_HIGHLIGHT_PHRASE = 60;
+const MAX_HIGHLIGHT_CLAIMS = 64;
+
+const isUsableRule = (r: TextHighlightRule): boolean =>
+  typeof r?.phrase === 'string' &&
+  r.phrase.trim().length > 0 &&
+  r.phrase.length <= MAX_HIGHLIGHT_PHRASE;
+
 export function rulesForFields(
   rules: TextHighlightRule[] | undefined,
   fields: TextHighlightRule['targetField'][],
 ): TextHighlightRule[] {
   if (!rules?.length) return [];
-  return rules.filter((r) => fields.includes(r.targetField) && r.phrase.trim().length > 0);
+  return rules
+    .filter((r) => fields.includes(r.targetField) && isUsableRule(r))
+    .slice(0, MAX_HIGHLIGHT_RULES);
 }
 
 const WEIGHTS: Record<NonNullable<TextHighlightRule['weight']>, number> = {
@@ -44,8 +59,12 @@ const WEIGHTS: Record<NonNullable<TextHighlightRule['weight']>, number> = {
 };
 
 function ruleStyle(rule: TextHighlightRule): CSSProperties {
-  const style: CSSProperties = { color: rule.colorHex };
-  if (rule.fontFamily) style.fontFamily = rule.fontFamily;
+  const style: CSSProperties = {};
+  // Only plain hex colours; anything else is dropped, never injected.
+  if (/^#[0-9a-fA-F]{3,8}$/.test(rule.colorHex ?? '')) style.color = rule.colorHex;
+  if (rule.fontFamily && /^[A-Za-z0-9 ,'"-]+$/.test(rule.fontFamily)) {
+    style.fontFamily = rule.fontFamily;
+  }
   if (rule.italic) style.fontStyle = 'italic';
   if (rule.weight) style.fontWeight = WEIGHTS[rule.weight];
   return style;
@@ -74,7 +93,7 @@ export function StyledRichHeadline({
   useEffect(() => {
     for (const stack of ruleFonts.split('|')) ensureGoogleFontLoaded(stack);
   }, [ruleFonts]);
-  const active = (rules ?? []).filter((r) => r.phrase.trim().length > 0);
+  const active = (rules ?? []).filter(isUsableRule).slice(0, MAX_HIGHLIGHT_RULES);
   if (!text || active.length === 0) return text;
 
   // Longest phrase first; ties keep the merchant's rule order (the
@@ -87,8 +106,10 @@ export function StyledRichHeadline({
     claimed.some((c) => start < c.end && end > c.start);
 
   for (const rule of sorted) {
+    if (claimed.length >= MAX_HIGHLIGHT_CLAIMS) break;
     let from = 0;
     for (;;) {
+      if (claimed.length >= MAX_HIGHLIGHT_CLAIMS) break;
       const idx = text.indexOf(rule.phrase, from);
       if (idx === -1) break;
       const end = idx + rule.phrase.length;

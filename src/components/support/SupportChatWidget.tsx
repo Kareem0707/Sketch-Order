@@ -35,6 +35,7 @@ import {
   type SupportMessageView,
 } from '../../lib/supportChat';
 import { SupportAttachments } from './SupportAttachments';
+import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
 import { SupportComposer, type ComposerFile } from './SupportComposer';
 
 const QUICK_CHIPS = [
@@ -45,7 +46,7 @@ const QUICK_CHIPS = [
 ];
 
 const GREETING =
-  'أهلاً بيك في Sketch Order 👋 أنا مساعد الدعم، اسألني عن الباقات أو متجرك أو طلبك، ولو محتاج تبعت صورة أو ملف ارفقه هنا على طول.';
+  'أهلاً بيك في Sketch Order، أنا مساعد الدعم، اسألني عن الباقات أو متجرك أو طلبك، ولو محتاج تبعت صورة أو ملف ارفقه هنا على طول.';
 
 const timeLabel = (iso: string): string => {
   const d = new Date(iso);
@@ -101,7 +102,7 @@ export const SupportChatWidget: React.FC = () => {
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
-  const [visitorId] = useState(getVisitorId);
+  const [visitorId, setVisitorId] = useState(getVisitorId);
   const [conversation, setConversation] = useState<SupportConversationView | null>(null);
   const [messages, setMessages] = useState<SupportMessageView[]>([]);
   const [identity, setIdentity] = useState<SupportIdentity>(() => readSupportIdentity());
@@ -109,6 +110,8 @@ export const SupportChatWidget: React.FC = () => {
     readSupportIdentity(),
   );
   const [files, setFiles] = useState<ComposerFile[]>([]);
+  // WAVE 3 (SEC10) honeypot: hidden field humans never fill.
+  const [honeypot, setHoneypot] = useState('');
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +123,18 @@ export const SupportChatWidget: React.FC = () => {
   conversationRef.current = conversation;
   const scrollRef = useRef<HTMLDivElement>(null);
   const typingTimer = useRef<number | null>(null);
+  // CODE-2: account-switch epoch + abort controller. Every async
+  // path captures the epoch; a switch bumps it and aborts in-flight
+  // requests so the previous account's thread can never repaint or
+  // re-store its conversation_id under the new account.
+  const epochRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const nextSignal = useCallback((): { epoch: number; signal: AbortSignal } => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    return { epoch: epochRef.current, signal: ctrl.signal };
+  }, []);
 
   const identityComplete = Boolean(
     identity.name.trim() && (identity.email.trim() || identity.phone.trim()),
@@ -147,23 +162,27 @@ export const SupportChatWidget: React.FC = () => {
   );
 
   const refresh = useCallback(async () => {
+    const { epoch, signal } = nextSignal();
     try {
       const result = await fetchSupportThread(
         visitorId,
         conversationRef.current?.id || getStoredConversationId() || undefined,
+        signal,
       );
+      if (epoch !== epochRef.current) return; // switched mid-flight
       applyThread(result.conversation, result.messages);
       setLoaded(true);
       if (openRef.current && result.conversation && result.unreadForCustomer > 0) {
-        const marked = await markSupportThreadRead(visitorId, result.conversation.id);
+        const marked = await markSupportThreadRead(visitorId, result.conversation.id, signal);
+        if (epoch !== epochRef.current) return;
         setConversation(marked.conversation);
       }
     } catch {
       // Polling failures stay silent; the next tick retries. The
       // send path surfaces real errors to the customer.
-      setLoaded(true);
+      if (epoch === epochRef.current) setLoaded(true);
     }
-  }, [visitorId, applyThread]);
+  }, [visitorId, applyThread, nextSignal]);
 
   // Initial load (badge) + polling: 8s open, 30s closed.
   useEffect(() => {
@@ -174,6 +193,33 @@ export const SupportChatWidget: React.FC = () => {
     );
     return () => window.clearInterval(tick);
   }, [refresh, open]);
+
+  // CODE-2: sign-out / account switch wiped the support keys —
+  // abort in-flight work and reset EVERY widget state to a fresh
+  // visitor so the old thread/identity/badge can never carry over.
+  useEffect(() => {
+    const onSwitch = () => {
+      epochRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      if (typingTimer.current) window.clearTimeout(typingTimer.current);
+      setVisitorId(getVisitorId());
+      setConversation(null);
+      conversationRef.current = null;
+      setMessages([]);
+      const fresh = readSupportIdentity();
+      setIdentity(fresh);
+      setIdentityDraft(fresh);
+      setFiles([]);
+      setBusy(false);
+      setTyping(false);
+      setError(null);
+      setLoaded(false);
+      setOpen(false);
+    };
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, onSwitch);
+    return () => window.removeEventListener(ACCOUNT_SWITCHED_EVENT, onSwitch);
+  }, []);
 
   // Realtime attempt (admin replies land instantly when the session
   // is allowed to receive them; polling covers guests).
@@ -261,6 +307,7 @@ export const SupportChatWidget: React.FC = () => {
     }
     setBusy(true);
     setError(null);
+    const epoch = epochRef.current;
     try {
       let attachments: { path: string; name: string; mime: string; size: number }[] = [];
       if (files.length) {
@@ -285,7 +332,9 @@ export const SupportChatWidget: React.FC = () => {
         identity,
         body: text,
         attachments,
+        honeypot,
       });
+      if (epoch !== epochRef.current) return false; // switched mid-send
       setFiles([]);
       setConversation(result.conversation);
       storeConversationId(result.conversation.id);
@@ -300,6 +349,7 @@ export const SupportChatWidget: React.FC = () => {
         const ack = result.ack;
         setTyping(true);
         typingTimer.current = window.setTimeout(() => {
+          if (epoch !== epochRef.current) return;
           setTyping(false);
           setMessages((prev) =>
             prev.some((m) => m.id === ack.id) ? prev : [...prev, ack],
@@ -311,11 +361,12 @@ export const SupportChatWidget: React.FC = () => {
       }
       return true;
     } catch (err) {
+      if (epoch !== epochRef.current) return false;
       setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
       return false;
     } finally {
-      setBusy(false);
+      if (epoch === epochRef.current) setBusy(false);
     }
   };
 
@@ -524,6 +575,16 @@ export const SupportChatWidget: React.FC = () => {
           ) : null}
 
           {/* Identity capture (guest) */}
+          <input
+            type="text"
+            name="sk_hp_website"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+          />
           {showIdentityForm ? (
             <form
               className="shrink-0 border-t border-[#E6E3DC] dark:border-white/10 bg-white dark:bg-[#181B23] px-3 py-3 space-y-2"

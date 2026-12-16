@@ -757,7 +757,7 @@ export const StorefrontCategoryStrip: React.FC<{
   textColor: string;
   bgPage: string;
 }> = ({ categories, activeCategory, onCategory, accent, onAccent, cardBg, textColor, bgPage }) => (
-  <div className="relative mx-auto w-full max-w-[1200px] px-3.5 py-2.5 lg:px-8 lg:mt-10 lg:mb-5">
+  <div className="relative mx-auto w-full max-w-[1200px] px-3.5 py-2.5 @[64rem]:px-8 @[64rem]:mt-10 @[64rem]:mb-5">
     <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
       {categories.map((c) => {
         const active = activeCategory === c;

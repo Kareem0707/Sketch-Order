@@ -57,9 +57,16 @@ export interface SmartHeroBannerProps {
   badge?: ReactNode;
   ctaLabel?: ReactNode;
   onCta?: () => void;
-  /** 'desktop-container' hides the CTA below a 64rem container (modal
-   *  phone inside a desktop viewport); 'desktop-viewport' below lg. */
+  /** 'desktop-container' hides the CTA on mobile compositions (modal
+   *  phone inside a desktop viewport). 'desktop-viewport' is a
+   *  deprecated alias with the same container/prop-driven behaviour —
+   *  viewport breakpoint classes never decide storefront structure
+   *  (Wave 5 TPL-8). */
   ctaVisibility?: 'always' | 'desktop-container' | 'desktop-viewport';
+  /** Caller-decided mobile composition (framed phone preview, cover
+   *  stage): true forces the mobile hero + hides desktop-only CTA,
+   *  false forces desktop, undefined = measured container width. */
+  isMobile?: boolean;
   /** Extra subtitle classes (e.g. desktop-only subtitle). */
   subtitleClassName?: string;
   /** Accent (CTA/badge surface) + its contrast text colour. The
@@ -122,6 +129,7 @@ export function SmartHeroBanner({
   children,
   dataAttrs,
   forceDesktop = false,
+  isMobile,
 }: SmartHeroBannerProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   // null until the first measure — the <img> is held so no wrong-slot
@@ -160,7 +168,10 @@ export function SmartHeroBanner({
     setNatural(null);
   }
 
-  const isDesktop = forceDesktop || (containerW !== null && containerW >= DESKTOP_MIN);
+  const isDesktop =
+    isMobile !== undefined
+      ? !isMobile
+      : forceDesktop || (containerW !== null && containerW >= DESKTOP_MIN);
   const slot = isDesktop ? 'hero-desktop' : 'hero-mobile';
   const ratio = natural && natural.h > 0 ? natural.w / natural.h : null;
   const isHighResLandscape =
@@ -179,12 +190,10 @@ export function SmartHeroBanner({
   // for the split (Mode B) copy from whatever the caller passed.
   // Idempotent for callers already passing accentStrong + its ink.
   const palette = deriveSafePalette({ accent, bgPage: surface, cardBg: surface, textColor });
+  // Prop/measure-driven, never a viewport breakpoint: isMobile (or the
+  // measured container) already decided isDesktop above.
   const ctaDisplay =
-    ctaVisibility === 'desktop-container'
-      ? 'hidden @[64rem]:inline-flex'
-      : ctaVisibility === 'desktop-viewport'
-        ? 'hidden lg:inline-flex'
-        : 'inline-flex';
+    ctaVisibility === 'always' ? 'inline-flex' : isDesktop ? 'inline-flex' : 'hidden';
   const cta = ctaLabel ? (
     onCta ? (
       <button

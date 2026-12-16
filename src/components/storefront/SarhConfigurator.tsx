@@ -657,7 +657,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {[grinder, tamperSet].map((p) => (
                   <div key={p.id} className="overflow-hidden rounded-2xl bg-white/85">
-                    <img src={p.imageUrl} alt={p.name} className="h-24 w-full object-cover" loading="lazy" />
+                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-24 w-full object-cover" loading="lazy" />
                     <p className="truncate px-2 pt-1.5 text-[11px] font-black">{p.name}</p>
                     <p className="px-2 pb-2 text-[11px] font-black" style={{ color: '#0E3B2E' }}>{formatPrice(p.price)}</p>
                   </div>
@@ -707,7 +707,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
               const inCart = ci >= 0;
               return (
                 <article key={p.id} className="sarh-card rounded-3xl p-3">
-                  <img src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
+                  <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
                   <h3 className="mt-2 text-sm font-black leading-snug">{p.name}</h3>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-sm font-black" style={{ color: '#0E3B2E' }}>{formatPrice(p.price)}</span>
@@ -864,11 +864,11 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
                 {/* configuration summary */}
                 <div className="mt-3 rounded-2xl bg-white/85 p-3">
                   <div className="flex items-center gap-2">
-                    <img src={machineProduct.imageUrl} alt={machineProduct.name} className="h-12 w-12 rounded-xl object-cover" />
+                    <img loading="lazy" decoding="async" src={machineProduct.imageUrl} alt={machineProduct.name} className="h-12 w-12 rounded-xl object-cover" />
                     {kitOn && (
                       <>
-                        <img src={grinder.imageUrl} alt={grinder.name} className="h-12 w-12 rounded-xl object-cover" />
-                        <img src={tamperSet.imageUrl} alt={tamperSet.name} className="h-12 w-12 rounded-xl object-cover" />
+                        <img loading="lazy" decoding="async" src={grinder.imageUrl} alt={grinder.name} className="h-12 w-12 rounded-xl object-cover" />
+                        <img loading="lazy" decoding="async" src={tamperSet.imageUrl} alt={tamperSet.name} className="h-12 w-12 rounded-xl object-cover" />
                       </>
                     )}
                     <div className="min-w-0 flex-1">

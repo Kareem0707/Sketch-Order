@@ -152,7 +152,7 @@ export function promoBadgeLabel(badge: ProductPromoBadge | undefined): string | 
     case 'best-seller':
       return 'الأكثر مبيعاً';
     case 'new':
-      return 'جديد 🔥';
+      return 'جديد';
     case 'special-offer':
       return 'عرض خاص';
     case 'free-shipping':

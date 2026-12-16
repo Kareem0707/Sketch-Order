@@ -23,7 +23,8 @@ export const StorefrontCarousel: React.FC<{
   /** QA 2026-12-14: Studio wide preview is a scaled 1280 canvas with no
    *  @container ancestor, so @[64rem] arrows/widths never fired there.
    *  `desktop` forces desktop geometry + arrows; `viewportDesktop`
-   *  (live store, no container either) keys them off lg: instead. */
+   *  (live store, no container either) measures the track width
+   *  instead — no viewport breakpoint classes (Wave 5 TPL-8). */
   desktop?: boolean;
   viewportDesktop?: boolean;
 }> = ({ children, className, accent, desktop, viewportDesktop }) => {
@@ -33,10 +34,12 @@ export const StorefrontCarousel: React.FC<{
   const [canNext, setCanNext] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [isRtl, setIsRtl] = useState(true);
+  const [trackWide, setTrackWide] = useState(false);
 
   const syncArrows = useCallback(() => {
     const el = trackRef.current;
     if (!el) return;
+    setTrackWide(el.clientWidth >= 1024);
     const max = el.scrollWidth - el.clientWidth;
     // RTL containers report scrollLeft as negative (Chromium) or
     // descending from max (Firefox); normalise to a 0..max progress.
@@ -107,7 +110,8 @@ export const StorefrontCarousel: React.FC<{
     syncArrows();
   };
 
-  const arrowCls = `absolute top-1/2 z-20 ${desktop ? 'flex' : viewportDesktop ? 'hidden lg:flex' : 'hidden @[64rem]:flex'} h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/70 text-zinc-900 shadow-lg backdrop-blur-md transition-opacity disabled:pointer-events-none disabled:opacity-30`;
+  const wide = desktop || (viewportDesktop ? trackWide : false);
+  const arrowCls = `absolute top-1/2 z-20 ${wide ? 'flex' : viewportDesktop ? 'hidden' : 'hidden @[64rem]:flex'} h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-white/70 text-zinc-900 shadow-lg backdrop-blur-md transition-opacity disabled:pointer-events-none disabled:opacity-30`;
 
   return (
     <div className="relative" data-storefront-carousel>
@@ -118,13 +122,13 @@ export const StorefrontCarousel: React.FC<{
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        className={`storefront-carousel flex snap-x snap-mandatory overflow-x-auto pb-2 ${desktop ? 'gap-6 px-0' : viewportDesktop ? 'gap-3 px-3.5 lg:gap-6 lg:px-0' : 'gap-3 px-3.5 @[64rem]:gap-6 @[64rem]:px-0'} ${dragging ? 'is-dragging' : ''} ${className ?? ''}`}
+        className={`storefront-carousel flex snap-x snap-mandatory overflow-x-auto pb-2 ${wide ? 'gap-6 px-0' : viewportDesktop ? 'gap-3 px-3.5' : 'gap-3 px-3.5 @[64rem]:gap-6 @[64rem]:px-0'} ${dragging ? 'is-dragging' : ''} ${className ?? ''}`}
       >
         {/* min-w-0 + max() width: a flex item's automatic minimum size
             is its min-content, which blew Studio cards up to the
             product image's intrinsic width (QA 2026-12-14). */}
         {React.Children.map(children, (child) => (
-          <div className={`${desktop ? 'w-[max(260px,calc(25%-18px))]' : viewportDesktop ? 'w-[max(210px,72%)] lg:w-[max(260px,calc(25%-18px))]' : 'w-[max(210px,72%)] @[64rem]:w-[max(260px,calc(25%-18px))]'} min-w-0 shrink-0 [&>*]:w-full [&>*]:min-w-0`}>
+          <div className={`${wide ? 'w-[max(260px,calc(25%-18px))]' : viewportDesktop ? 'w-[max(210px,72%)]' : 'w-[max(210px,72%)] @[64rem]:w-[max(260px,calc(25%-18px))]'} min-w-0 shrink-0 [&>*]:w-full [&>*]:min-w-0`}>
             {child}
           </div>
         ))}

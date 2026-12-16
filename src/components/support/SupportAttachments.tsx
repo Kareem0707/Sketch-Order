@@ -51,7 +51,7 @@ export const SupportAttachments: React.FC<{
                 className="block overflow-hidden rounded-xl border border-black/10 focus:outline-none focus:ring-2 focus:ring-[#F97316]"
                 aria-label={`تكبير الصورة ${a.name}`}
               >
-                <img
+                <img decoding="async"
                   src={a.url}
                   alt={a.name}
                   loading="lazy"
@@ -126,7 +126,7 @@ export const SupportAttachments: React.FC<{
           >
             <X className="w-5 h-5" strokeWidth={2} />
           </button>
-          <img
+          <img loading="lazy" decoding="async"
             src={lightbox.url}
             alt={lightbox.name}
             className="max-w-full max-h-[85dvh] rounded-2xl object-contain"

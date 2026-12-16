@@ -293,7 +293,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         className="w-[208px] shrink-0 rounded-3xl p-2.5 @[40rem]:w-[236px]"
         style={{ backgroundColor: CARD, border: `1px solid rgba(34,28,21,0.10)`, boxShadow: '0 8px 24px rgba(34,28,21,0.08)' }}
       >
-        <img
+        <img decoding="async"
           src={p.imageUrl}
           alt={hidden ? '' : p.name}
           className="h-40 w-full rounded-2xl object-cover"
@@ -705,7 +705,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                     className="rounded-3xl p-3"
                     style={{ backgroundColor: CARD, border: '1px solid rgba(34,28,21,0.10)', boxShadow: '0 8px 24px rgba(34,28,21,0.08)' }}
                   >
-                    <img src={p.imageUrl} alt={p.name} className="h-44 w-full rounded-2xl object-cover" loading="lazy" />
+                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-44 w-full rounded-2xl object-cover" loading="lazy" />
                     <h3 className="mt-2 text-sm font-black leading-snug">{p.name}</h3>
                     <p className="mt-0.5 text-[11px] font-bold" style={{ color: MUTED }}>
                       {p.category}
@@ -857,7 +857,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                 <div className="mt-3 space-y-2">
                   {cart.map((c, i) => (
                     <div key={`${c.id}-${i}`} className="flex items-center gap-3 rounded-2xl bg-white/85 p-2.5">
-                      <img src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                      <img loading="lazy" decoding="async" src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-black">{c.name}</p>
                         <p className="text-[11px] font-bold" style={{ color: MUTED }}>

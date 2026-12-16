@@ -51,6 +51,7 @@ import type {
   CodSubmitResult,
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
+import { useShippingSettings } from './shippingSettingsContext';
 
 export interface SafoCanvasProps {
   products: CustomProduct[];
@@ -130,6 +131,8 @@ interface SafoCodFormProps {
   onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
   storeName: string;
   onDone: () => void;
+  governorate: string;
+  onGovernorateChange: (g: string) => void;
 }
 
 const SafoCodForm: React.FC<SafoCodFormProps> = ({
@@ -143,10 +146,11 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
   onCodSubmit,
   storeName,
   onDone,
+  governorate,
+  onGovernorateChange: setGovernorate,
 }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [governorate, setGovernorate] = useState(GOVERNORATES[0]);
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,6 +308,8 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
   const minZoom = isMobile ? 0.75 : 0.65;
   const maxZoom = isMobile ? 1.45 : 1.75;
   const freeShipAt = freeShipThreshold ?? SAFO_CONFIG.freeShipThreshold;
+  const { settings: merchantSettings } = useShippingSettings();
+  const [codGovernorate, setCodGovernorate] = useState(GOVERNORATES[0]);
   const emerald = accent || EMERALD;
   const fmt = (n: number) => formatPrice(n);
 
@@ -920,7 +926,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
   const singleLines: CodLineInput[] = active
     ? [{ product: active, size: '', color: '', qty: 1, unitPrice: active.price }]
     : [];
-  const singleTotal = active ? active.price + codShipping(active.price, freeShipAt, false) : 0;
+  const singleTotal = active ? active.price + codShipping(active.price, freeShipAt, false, { governorate: codGovernorate, settings: merchantSettings }) : 0;
   const routineLines: CodLineInput[] = routineProducts.map((p) => ({
     product: p,
     size: '',
@@ -1076,6 +1082,8 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
                 </button>
               ) : (
                 <SafoCodForm
+                  governorate={codGovernorate}
+                  onGovernorateChange={setCodGovernorate}
                   lines={cartLines}
                   total={grandTotal}
                   discountNote={bundleResult.label}
@@ -1150,6 +1158,8 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
         )}
 
         <SafoCodForm
+                  governorate={codGovernorate}
+                  onGovernorateChange={setCodGovernorate}
           lines={codLines}
           total={codTotal}
           discountNote={codNote}

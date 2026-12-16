@@ -749,7 +749,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                 </div>
 
                 {p?.imageUrl && (
-                  <img
+                  <img decoding="async"
                     src={p.imageUrl}
                     alt={p.name}
                     loading="lazy"

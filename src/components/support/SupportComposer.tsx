@@ -106,7 +106,7 @@ export const SupportComposer: React.FC<{
               className="relative flex items-center gap-2 rounded-xl border border-[#E6E3DC] dark:border-white/10 bg-[#FAF9F6] dark:bg-[#1C2029] pe-2 ps-1.5 py-1.5 max-w-full"
             >
               {item.previewUrl ? (
-                <img
+                <img loading="lazy" decoding="async"
                   src={item.previewUrl}
                   alt={item.file.name}
                   className="w-9 h-9 rounded-lg object-cover shrink-0"
