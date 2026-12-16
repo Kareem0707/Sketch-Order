@@ -12,6 +12,7 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { CUSTOM_QUOTE_LOCAL_KEY } from '../CustomQuoteModal';
 import { EmptyState, Pill, btnGhost, cardPrimary, fmtOrderDate, waLink, type PillTone } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
+import { safeLocalSet, safeJsonParse } from '../../lib/safe';
 
 export type CustomQuoteStatus =
   | 'pending'
@@ -51,7 +52,7 @@ function loadLocalQuotes(): AdminCustomQuote[] {
   try {
     const raw = localStorage.getItem(CUSTOM_QUOTE_LOCAL_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as AdminCustomQuote[];
+    const parsed = safeJsonParse(raw) as AdminCustomQuote[];
     return Array.isArray(parsed) ? parsed.filter((q) => q && q.customer_name) : [];
   } catch {
     return [];
@@ -113,7 +114,7 @@ export const CustomQuotesModule: React.FC = () => {
         const local = loadLocalQuotes().map((q) =>
           q.quote_code === quote.quote_code && q.created_at === quote.created_at ? { ...q, status } : q,
         );
-        localStorage.setItem(CUSTOM_QUOTE_LOCAL_KEY, JSON.stringify(local));
+        safeLocalSet(CUSTOM_QUOTE_LOCAL_KEY, JSON.stringify(local));
       } catch {
         setStatusError('حفظ حالة الطلب المحلي فشل — الحالة هترجع لما تحدّث الصفحة.');
       }

@@ -357,7 +357,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       className="flex items-center group shrink-0 focus:outline-hidden"
       title={t('nav.001')}
     >
-      <img
+      <img loading="eager" decoding="async"
         src={isDarkMode ? brushLogoWhite : brushLogoBlack}
         alt="SKETCH ORDER"
         className="h-7 lg:h-8 w-auto object-contain transition-transform group-hover:scale-105"

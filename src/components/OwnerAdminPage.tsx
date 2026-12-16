@@ -19,10 +19,12 @@ import {
   getActiveGoogleClientId,
   saveGoogleClientId,
   isGoogleSdkReady,
+  loadGoogleIdentityScript,
   getStoredGoogleProfile,
 } from '../services/googleAuthService';
 import {
   adminLoginViaApi,
+  adminLogoutViaApi,
   getAdminSessionToken,
   setDeviceAdminAuthenticated,
   storeAdminSession,
@@ -35,15 +37,13 @@ import type { Session } from '@supabase/supabase-js';
 import {
   loadWebsiteOrders,
   saveWebsiteOrdersLocal,
-  updateWebsiteOrderStatus,
   deleteWebsiteOrder,
   getFreshReceiptSignedUrl,
   loadTenantStores as loadTenantStoresFromDb,
   saveTenantStore,
   deleteTenantStore,
 } from '../lib/storePersistence';
-import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { buildInitialStoreConfig, templateDisplayName } from './studioData';
+import { STUDIO_TEMPLATES, buildInitialStoreConfig, templateDisplayName } from './studioData';
 import { useLanguage } from '../i18n';
 // Admin OS Stage A (Worker 2): presentation lives in ./admin/*; this
 // file keeps auth + every data handler (approve -> tenant_stores flow
@@ -74,6 +74,7 @@ import {
  notifyAdminNewOrder,
  readEmailNotifiedMap,
 } from '../lib/adminOrderNotify';
+import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
 
 interface OwnerAdminPageProps {
@@ -102,6 +103,19 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const { adminTheme, toggleAdminTheme } = useAdminTheme();
 
   const [orders, setOrders] = useState<ClientOrderRequest[]>([]);
+  // Lazy GSI (Task C): admin is a platform/auth route, so load the GSI
+  // script here for the integrations diagnostic (it no longer loads
+  // eagerly from index.html on every route).
+  const [googleSdkReady, setGoogleSdkReady] = useState<boolean>(() => isGoogleSdkReady());
+  useEffect(() => {
+    let cancelled = false;
+    void loadGoogleIdentityScript().then((ok) => {
+      if (!cancelled) setGoogleSdkReady(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [tenantStores, setTenantStores] = useState<Record<string, TenantStoreAccount>>({});
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
@@ -328,6 +342,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
   const handleLogoutAll = async () => {
     playClick();
+    // SEC-7/29: revoke every admin token server-side first, then
+    // end the Supabase session + local gate together.
+    await adminLogoutViaApi().catch(() => undefined);
     if (supabase) await supabase.auth.signOut().catch(() => undefined);
     handleLogoutAndHide();
   };
@@ -410,7 +427,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     try {
       const raw = localStorage.getItem('sketch_tenant_stores');
       if (raw) {
-        setTenantStores(JSON.parse(raw));
+        setTenantStores(safeJsonParse(raw, {}, (v): v is Record<string, TenantStoreAccount> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)));
       } else {
         const initialSeed: Record<string, TenantStoreAccount> = {
           kaira: {
@@ -502,7 +519,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
             },
           },
         };
-        localStorage.setItem('sketch_tenant_stores', JSON.stringify(initialSeed));
+        safeLocalSet('sketch_tenant_stores', JSON.stringify(initialSeed));
         setTenantStores(initialSeed);
       }
     } catch (e) {
@@ -542,7 +559,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
         return;
       }
     } else {
-      localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+      safeLocalSet('sketch_tenant_stores', JSON.stringify(updated));
     }
     setActionSuccessMessage(
       newStatus === 'active'
@@ -573,7 +590,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
           return;
         }
       } else {
-        localStorage.setItem('sketch_tenant_stores', JSON.stringify(updated));
+        safeLocalSet('sketch_tenant_stores', JSON.stringify(updated));
       }
       setActionSuccessMessage(t('admin.150', { name }));
       setTimeout(() => setActionSuccessMessage(null), 4000);
@@ -595,7 +612,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  try {
  const savedOrders = localStorage.getItem('sketch_order_client_requests');
  if (savedOrders) {
- setOrders(JSON.parse(savedOrders));
+ setOrders(safeJsonParse(savedOrders, [], Array.isArray));
  } else {
       // Phase 1: Do not seed demo orders as real orders.
       setOrders([]);
@@ -642,10 +659,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  try {
  const existingStoresRaw = localStorage.getItem('sketch_tenant_stores');
  const stores: Record<string, TenantStoreAccount> = existingStoresRaw
- ? JSON.parse(existingStoresRaw)
+ ? safeJsonParse(existingStoresRaw, {}, (v): v is Record<string, TenantStoreAccount> => Boolean(v) && typeof v === 'object' && !Array.isArray(v))
  : {};
  stores[tenant.subdomain] = tenant;
- localStorage.setItem('sketch_tenant_stores', JSON.stringify(stores));
+ safeLocalSet('sketch_tenant_stores', JSON.stringify(stores));
  setTenantStores(stores);
  window.dispatchEvent(
  new CustomEvent('sketch_tenant_store_activated', {
@@ -717,14 +734,65 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  };
 
 
- if (isSupabaseConfigured && sbSession) {
- const statusSaved = await updateWebsiteOrderStatus(
- order,
- 'deployed_live',
- new Date().toISOString(),
- );
- const storeSaved = statusSaved ? await saveTenantStore(newTenant) : false;
- if (statusSaved && storeSaved) {
+ if (isSupabaseConfigured) {
+ // FLOW-48: ONE server call stamps + activates the tenant store,
+ // marks the order approved, and only then credits the referral
+ // and emails the customer. The stamped tenant built above travels
+ // with the call; there is NO client-side stamping after the fact
+ // and no local fake-deploy on failure — a failed approve leaves
+ // the order pending with no email/credit sent.
+ const adminToken = getAdminSessionToken();
+ if (!sbSession?.access_token && !adminToken) {
+   showError(`اعتماد طلب ${order.brandName} محتاج تسجيل دخول الأدمن — الطلب لسه قيد المراجعة.`);
+   return false;
+ }
+ let apiOk = false;
+ let apiMessage = '';
+ let apiWarnings: string[] = [];
+ try {
+   const res = await fetch('/api/admin/orders', {
+     method: 'POST',
+     cache: 'no-store',
+     headers: {
+       'Content-Type': 'application/json',
+       ...(sbSession?.access_token
+         ? { Authorization: `Bearer ${sbSession.access_token}` }
+         : {}),
+       ...(adminToken ? { 'x-admin-session': adminToken } : {}),
+     },
+     body: JSON.stringify({
+       action: 'approve',
+       orderCode: order.id,
+       stamp: {
+         subdomain: newTenant.subdomain,
+         brandName: newTenant.brandName,
+         ownerName: newTenant.ownerName,
+         ownerPhone: newTenant.ownerPhone,
+         ownerEmail: newTenant.ownerEmail,
+         planTier: newTenant.planTier,
+         templateId: newTenant.templateId,
+         storeConfig: newTenant.storeConfig,
+       },
+     }),
+   });
+   const data = (await res.json().catch(() => null)) as {
+     ok?: boolean;
+     messageAr?: string;
+     warnings?: string[];
+   } | null;
+   apiOk = res.ok && data?.ok === true;
+   apiMessage = data?.messageAr ?? '';
+   apiWarnings = Array.isArray(data?.warnings) ? data.warnings : [];
+ } catch {
+   apiOk = false;
+ }
+ if (!apiOk) {
+   showError(
+     apiMessage ||
+       `اعتماد طلب ${order.brandName} فشل على السيرفر — الطلب لسه قيد المراجعة وما اتبعتش إيميل ولا اتحسبت إحالة، حاول تاني.`,
+   );
+   return false;
+ }
  setOrders(updated);
  setTenantStores({ ...tenantStores, [order.subdomain]: newTenant });
  window.dispatchEvent(
@@ -732,29 +800,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  detail: { subdomain: order.subdomain, brandName: order.brandName },
  })
  );
- } else if (statusSaved && !storeSaved) {
- // Split-brain guard: the order status was already written as
- // deployed_live in Supabase but the tenant store failed to save
- // there — the store would exist only in localStorage while the
- // order claims to be live. Roll the order back to pending_review
- // and do NOT mark it deployed anywhere, so the admin can retry
- // the approval instead of shipping a half-live store.
- const rolledBack = await updateWebsiteOrderStatus(order, 'pending_review');
- showError(
-   rolledBack
-     ? t('admin.174', { name: order.brandName })
-     : `حفظ متجر ${order.brandName} فشل، وكمان الرجوع بحالة الطلب فشل — الطلب ظاهر "منشور" سحابياً من غير متجر. حدّث الصفحة وحاول الاعتماد تاني.`,
- );
- return false;
- } else {
- // Status write failed in Supabase mode: do NOT fake a deployed
- // store locally (the old fallback showed success while the cloud
- // order stayed pending and no live store existed for anyone else).
- showError(
-   `اعتماد طلب ${order.brandName} فشل سحابياً — الطلب لسه قيد المراجعة، حاول تاني.`,
- );
- return false;
- }
+ if (apiWarnings.length > 0) showError(apiWarnings.join(' — '));
  } else {
  saveOrders(updated);
  provisionTenantLocally(newTenant);
@@ -892,7 +938,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const readLocalNotes = (): Record<string, string> => {
    try {
      const raw = localStorage.getItem('sketch_admin_order_notes');
-     const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+     const parsed = raw ? (safeJsonParse(raw) as Record<string, string>) : {};
      return parsed && typeof parsed === 'object' ? parsed : {};
    } catch {
      return {};
@@ -1104,18 +1150,14 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    }
  };
 
- // Approve adapter: server status flip first (atomic when migrated),
- // then the existing handler (tenant_stores stamping flow intact),
- // then CRM-derived note + audit + silent background sync.
+ // Approve adapter (FLOW-48): handleApproveAndDeploy builds the
+ // stamped tenant and sends it with the ONE approve call — the
+ // server stamps/activates, marks approved, then credits/emails.
+ // No separate pre-call (that was the email-before-stamp bug).
  const handleApproveAdminOrder = async (adminOrder: AdminOrder) => {
    const raw = rawOrderFor(adminOrder);
    if (!raw) {
      showError(`الطلب ${adminOrder.orderCode} مش موجود في بيانات الطلبات الحالية — حدّث الصفحة وحاول تاني.`);
-     return;
-   }
-   const apiResult = await callAdminOrdersApi('approve', adminOrder.orderCode);
-   if (apiResult && !apiResult.ok) {
-     showError(apiResult.messageAr || `اعتماد طلب ${adminOrder.orderCode} فشل على السيرفر — حاول تاني.`);
      return;
    }
    const deployed = await handleApproveAndDeploy(raw);
@@ -1177,13 +1219,19 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      void refreshAllRef.current();
      return;
    }
-   if (isSupabaseConfigured && sbSession) {
-     const saved = await updateWebsiteOrderStatus(raw, 'cancelled');
-     if (!saved) {
-       showError(`رفض طلب ${adminOrder.orderCode} ما اتحفظش في السحابة — الطلب لسه بانتظار المراجعة، حاول تاني.`);
-       return;
-     }
-     setOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
+   if (isSupabaseConfigured) {
+     // FLOW-50: the server transition is the ONLY reject path in
+     // Supabase mode. An explicit {ok:false} (not_pending, auth,
+     // DB) or an unavailable endpoint leaves the order PENDING —
+     // never a local/direct-table fake rejection, and the customer
+     // rejection email (server-side, EmailJS primary) only fires
+     // after the atomic transition actually lands.
+     showError(
+       apiResult?.messageAr ||
+         `رفض طلب ${adminOrder.orderCode} ما تمش — الطلب لسه بانتظار المراجعة، حاول تاني.`,
+     );
+     void refreshAllRef.current();
+     return;
    } else {
      saveOrders(orders.map((o) => (o.id === raw.id ? { ...o, status: 'cancelled' as const } : o)));
    }
@@ -1213,7 +1261,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      const all = readLocalNotes();
      if (notes) all[adminOrder.orderCode] = notes;
      else delete all[adminOrder.orderCode];
-     localStorage.setItem('sketch_admin_order_notes', JSON.stringify(all));
+     safeLocalSet('sketch_admin_order_notes', JSON.stringify(all));
    } catch {
      // Storage full/blocked: the cloud attempt below may still land.
    }
@@ -1363,19 +1411,19 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        // Local device copies too, so the test order cannot resurrect
        // from localStorage merges on this browser.
        try {
-         const localOrders = JSON.parse(
+         const localOrders = safeJsonParse(
            localStorage.getItem('sketch_order_client_requests') || '[]',
          ) as { id?: string }[];
-         localStorage.setItem(
+         safeLocalSet(
            'sketch_order_client_requests',
            JSON.stringify(localOrders.filter((o) => o.id !== adminOrder.orderCode)),
          );
          if (adminOrder.storeSlug) {
-           const localStores = JSON.parse(
+           const localStores = safeJsonParse(
              localStorage.getItem('sketch_tenant_stores') || '{}',
            ) as Record<string, unknown>;
            delete localStores[adminOrder.storeSlug];
-           localStorage.setItem('sketch_tenant_stores', JSON.stringify(localStores));
+           safeLocalSet('sketch_tenant_stores', JSON.stringify(localStores));
          }
        } catch {
          // Storage unavailable: cloud delete already landed.
@@ -1601,7 +1649,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        googleClientId={googleClientId}
        setGoogleClientId={setGoogleClientId}
        googleSavedMsg={googleSavedMsg}
-       googleSdkReady={isGoogleSdkReady()}
+       googleSdkReady={googleSdkReady}
        googleClientIdActive={!!getActiveGoogleClientId()}
        onSaveGoogleClientId={() => {
          saveGoogleClientId(googleClientId);

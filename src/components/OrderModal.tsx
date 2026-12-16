@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import {
  X,
  Send,
@@ -28,6 +28,7 @@ import {
   initGoogleIdentity,
   renderGoogleOfficialButton,
   getStoredGoogleProfile,
+  loadGoogleIdentityScript,
 } from '../services/googleAuthService';
 import { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { EGYPT_GOVERNORATES, normalizeGovernorate } from '../lib/governorates';
@@ -43,7 +44,10 @@ import {
   buildInitialStoreConfig,
   templateDisplayName,
 } from './studioData';
-import { CustomQuoteModal } from './CustomQuoteModal';
+// Task A: custom-quote modal loads on first open only.
+const CustomQuoteModal = React.lazy(() =>
+  import('./CustomQuoteModal').then((m) => ({ default: m.CustomQuoteModal })),
+);
 import { TemplatePicker } from './checkout/TemplatePicker';
 import {
   PHONE_HELPER_AR,
@@ -52,7 +56,6 @@ import {
 } from './checkout/egyptian-phone';
 import {
   dataUrlToBase64,
-  fallbackDirectOrderSubmit,
   OrderSubmitError,
   postOrderSubmit,
   type CheckoutSubmitPayload,
@@ -71,12 +74,12 @@ import {
   LEGACY_TO_PRICING_ID,
   applyPromo,
   defaultPlan,
-  redeemPromoCode,
   usePricingState,
   validatePromoCode,
   type PublishedPlan,
   type PricingPlanId,
 } from '../lib/pricingPlans';
+import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
 const GoogleGIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -237,7 +240,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const storedGoogle = (() => {
    try {
      const raw = localStorage.getItem('sketch_customer_google_account');
-     return raw ? JSON.parse(raw) : null;
+     return raw ? safeJsonParse<{ email: string; name: string; picture?: string } | null>(raw, null, (v): v is { email: string; name: string; picture?: string } => Boolean(v) && typeof v === 'object' && typeof (v as {email?:unknown}).email === 'string' && typeof (v as {name?:unknown}).name === 'string') : null;
    } catch {
      return null;
    }
@@ -299,6 +302,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  });
  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
  const [customQuoteOpen, setCustomQuoteOpen] = useState<boolean>(false);
+ const [customQuoteMounted, setCustomQuoteMounted] = useState<boolean>(false);
+ useEffect(() => { if (customQuoteOpen) setCustomQuoteMounted(true); }, [customQuoteOpen]);
  const [quoteFromInitialPlan, setQuoteFromInitialPlan] = useState<boolean>(false);
 
  // Effective field value: the one word, or the typed text when 'أخرى' is
@@ -366,8 +371,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    // overwrite مواقعي/track/dashboard from /api/user/sync.
    if (credential) rememberGoogleCredential(credential);
    try {
-     localStorage.setItem('sketch_customer_google_account', JSON.stringify(profile));
-     localStorage.setItem('sketch_client_email', profile.email);
+     safeLocalSet('sketch_customer_google_account', JSON.stringify(profile));
+     safeLocalSet('sketch_client_email', profile.email);
    } catch {}
    window.dispatchEvent(
      new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: profile }),
@@ -409,7 +414,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    const activeId = getActiveGoogleClientId();
    if (!activeId) return;
 
-   const timer = setTimeout(() => {
+   let cancelled = false;
+   // Lazy GSI (Task C): order modal is a platform surface; load the
+   // script on demand instead of eagerly in index.html.
+   void loadGoogleIdentityScript().then(() => {
+     if (cancelled) return;
      initGoogleIdentity((profile, credential) => {
        handleGoogleSignInConfirm(profile.email, profile.name, profile.picture, credential);
      }, activeId);
@@ -427,9 +436,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          locale: lang,
        });
      }
-   }, 350);
+   });
 
-   return () => clearTimeout(timer);
+   return () => {
+     cancelled = true;
+   };
  }, [isGoogleModalOpen, currentStep, lang]);
 
  // «تبديل الحساب»: wipe + full-page redirect to Google's real
@@ -471,10 +482,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    'idle' | 'compressing' | 'sending' | 'notifying' | 'error'
  >('idle');
  const [submitError, setSubmitError] = useState<string>('');
- // M1: raw server/fallback detail behind the «التفاصيل التقنية»
+ // Raw server detail behind the «تفاصيل إضافية عن الخطأ»
  // collapsible in the red error card (never shown expanded by default).
  const [submitErrorDetail, setSubmitErrorDetail] = useState<string>('');
  const [notifyWarning, setNotifyWarning] = useState<string>('');
+ const [authoritativeAmount, setAuthoritativeAmount] = useState<number | null>(null);
  const orderIdRef = useRef<string>('');
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  // Module 5 auto-slug: the link auto-populates from the brand name
@@ -487,8 +499,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [stepErrors, setStepErrors] = useState<{ [key: string]: string }>({});
  // Admin OS M8 promo code (step 3). Applied promo discounts the real
  // order total and is recorded on the saved order; used_count is
- // incremented only after a real order saves (never in demo checkout,
- // which is a different component and never touches promo codes).
+ // incremented server-side inside /api/orders/submit, atomically
+ // bound to the saved order (never in demo checkout, which is a
+ // different component and never touches promo codes).
  const [promoInput, setPromoInput] = useState('');
  const [appliedPromo, setAppliedPromo] = useState<{
    code: string;
@@ -628,12 +641,24 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      void (async () => {
        // Local records first (offline / pre-cloud stores + orders).
        try {
-         const localStores = JSON.parse(localStorage.getItem('sketch_tenant_stores') || '{}');
-         const localOrders = JSON.parse(localStorage.getItem('sketch_order_client_requests') || '[]');
-         if (
-           (localStores && typeof localStores === 'object' && cleanSubdomain in localStores) ||
-           (Array.isArray(localOrders) && localOrders.some((o) => o?.subdomain === cleanSubdomain))
-         ) {
+         const localStores = safeJsonParse(localStorage.getItem('sketch_tenant_stores') || '{}');
+         const localOrders = safeJsonParse(localStorage.getItem('sketch_order_client_requests') || '[]');
+         // FLOW-7: rejected/cancelled/archived local orders and
+         // suspended/archived stores do not hold the slug.
+         const localStore = (localStores as Record<string, { status?: string }> | null)?.[cleanSubdomain];
+         const storeHolds = Boolean(
+           localStore && ['active', 'pending'].includes(String(localStore.status ?? 'active')),
+         );
+         const orderHolds =
+           Array.isArray(localOrders) &&
+           localOrders.some(
+             (o) =>
+               o?.subdomain === cleanSubdomain &&
+               !['rejected', 'cancelled', 'canceled', 'archived'].includes(
+                 String(o?.status ?? '').toLowerCase(),
+               ),
+           );
+         if (storeHolds || orderHolds) {
            if (!cancelled) setSlugCheck({ slug: cleanSubdomain, status: 'taken' });
            return;
          }
@@ -644,13 +669,16 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        }
        const { data, error } = await supabase
          .from('tenant_stores')
-         .select('subdomain')
+         .select('subdomain,status')
          .eq('subdomain', cleanSubdomain)
          .maybeSingle();
        if (cancelled) return;
+       const holds = Boolean(
+         data && ['active', 'pending'].includes(String(data.status ?? 'active')),
+       );
        setSlugCheck({
          slug: cleanSubdomain,
-         status: error ? 'unknown' : data ? 'taken' : 'free',
+         status: error ? 'unknown' : holds ? 'taken' : 'free',
        });
      })();
    }, 450);
@@ -754,7 +782,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    submitStage === 'compressing'
      ? 'جاري ضغط صورة التحويل…'
      : submitStage === 'sending'
-       ? 'جاري إرسال طلبك وحفظه سحابياً…'
+       ? 'جاري إرسال طلبك وتأكيد حفظه…'
        : submitStage === 'notifying'
          ? 'جاري إشعار فريق سكتش أوردر بطلبك…'
          : '';
@@ -1095,61 +1123,43 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        // warning only if it failed.
        setSubmitStage('notifying');
        const emailInfo = (saved.raw as any)?.email;
+       // FLOW-10/12: surface EVERY server warning + authoritative
+       // amount; a drift from the displayed total is named, never silent.
+       const serverWarnings = [...saved.warnings];
        if (emailInfo && emailInfo.notified === false) {
-         setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
+         serverWarnings.push('طلبك اتحفظ واتأكد، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
        }
-     } catch (primaryErr) {
-       // M1 fallback (2026-12-13): before any red card, try BOTH a
-       // direct Supabase upsert and POST /api/notify-admin-order.
-       // The red card shows only if both legs fail; one leg landing
-       // is a real submission, with an amber warning naming the leg
-       // that failed. Technical detail from every attempt is kept
-       // for the «التفاصيل التقنية» collapsible.
-       // Definitive rejections (validation / slug or code taken /
-       // cross-origin) are not fallback cases: re-saving or emailing
-       // the same payload would only duplicate a refused order.
+       const displayedAmount = promoTotals ? promoTotals.totalEgp : currentPlan.price;
        if (
-         primaryErr instanceof OrderSubmitError &&
-         primaryErr.status !== null &&
-         [400, 403, 409].includes(primaryErr.status)
+         saved.breakdown?.amount != null &&
+         typeof displayedAmount === 'number' &&
+         saved.breakdown.amount !== displayedAmount
        ) {
-         throw primaryErr;
-       }
-       const primaryDetail =
-         primaryErr instanceof OrderSubmitError
-           ? [primaryErr.message, primaryErr.detail].filter(Boolean).join('\n')
-           : primaryErr instanceof Error
-             ? primaryErr.message
-             : String(primaryErr);
-       const fallback = await fallbackDirectOrderSubmit(payload);
-       if (!fallback.savedToCloud && !fallback.emailNotified) {
-         const err = new OrderSubmitError(
-           primaryErr instanceof Error && primaryErr.message
-             ? primaryErr.message
-             : 'حدث خطأ غير متوقع أثناء إرسال الطلب — لم يُحفظ الطلب بعد.',
-           primaryErr instanceof OrderSubmitError ? primaryErr.status : null,
-           [primaryDetail, fallback.detail].filter(Boolean).join('\n'),
+         serverWarnings.push(
+           `تنبيه: الإجمالي المؤكد من السيرفر ${formatCurrencyEGP(saved.breakdown.amount)} — مختلف عن المعروض ${formatCurrencyEGP(displayedAmount)}. المعتمد هو مبلغ السيرفر.`,
          );
-         throw err;
        }
-       savedOrderId = fallback.orderId;
-       setSubmitStage('notifying');
-       if (fallback.savedToCloud && !fallback.emailNotified) {
-         setNotifyWarning('طلبك محفوظ سحابياً، لكن إشعار الإيميل لم يصلنا بعد — ابعتلنا واتساب للتأكيد السريع.');
-       } else if (!fallback.savedToCloud && fallback.emailNotified) {
-         setNotifyWarning('طلبك وصل للإدارة بالإيميل، لكن الحفظ السحابي تعذّر — ابعتلنا واتساب برقم الطلب للتأكيد السريع.');
+       if (saved.breakdown?.amount != null) {
+         setAuthoritativeAmount(saved.breakdown.amount);
        }
-       if (fallback.warnings.length) {
-         setNotifyWarning((prev) => [prev, ...fallback.warnings].filter(Boolean).join(' '));
-       }
+       if (serverWarnings.length) setNotifyWarning(serverWarnings.join(' '));
+     } catch (primaryErr) {
+       // Wave 1 (FLOW-4/SEC-2): NO browser fallback. The old M1 leg
+       // (direct website_orders upsert + notify email) bypassed
+       // server pricing/promo/referral validation and could present
+       // an email-only order as submitted — deleted. POST
+       // /api/orders/submit is the only path; failure lands in the
+       // red error card with the exact reason + retry (same order
+       // id, server dedupes) + WhatsApp. Never fake success.
+       throw primaryErr;
      }
 
-     // Real cloud-saved order only: count the promo use. Referral
-     // codes have no used_count — the server recorded the pending
-     // referral at submit and credits it on approval.
-     if (promoTotals && appliedPromo && appliedPromo.kind !== 'referral') {
-       void redeemPromoCode(appliedPromo.code);
-     }
+     // Promo use is counted server-side inside /api/orders/submit
+     // (atomic claim bound to this order — FLOW-2/3). The client
+     // never redeems: a client-side redeem double-counted on retry
+     // and burned uses on email-only fallbacks. Referral codes have
+     // no used_count — the server recorded the pending referral at
+     // submit and credits it on approval.
      window.dispatchEvent(new Event('sketch_order_new_request'));
 
      // Remember this client on the device so the navbar «مواقعي» menu
@@ -1157,10 +1167,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      // the order itself lives in the cloud, never in localStorage.
      try {
        if (formData.customerEmail?.trim()) {
-         localStorage.setItem('sketch_client_email', formData.customerEmail.trim().toLowerCase());
+         safeLocalSet('sketch_client_email', formData.customerEmail.trim().toLowerCase());
        }
        if (!localStorage.getItem('sketch_logged_merchant')) {
-         localStorage.setItem('sketch_logged_merchant', cleanSubdomain);
+         safeLocalSet('sketch_logged_merchant', cleanSubdomain);
        }
      } catch {}
 
@@ -1198,7 +1208,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    const normalizedPhone = normalizeEgyptianPhone(formData.whatsapp) || formData.whatsapp;
    const message = `${t('order.144')}
 ${t('order.145')} (${generatedOrderId || orderIdRef.current}):
-- ${t('order.146')}: ${currentPlan.name} (${totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${formatCurrencyEGP(promoTotals.discountAmountEgp)} (${formatNum(appliedPromo.discountPct)}٪)` : ''}
+- ${t('order.146')}: ${currentPlan.name} (${authoritativeAmount != null ? formatCurrencyEGP(authoritativeAmount) : totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${formatCurrencyEGP(promoTotals.discountAmountEgp)} (${formatNum(appliedPromo.discountPct)}٪)` : ''}
 - ${t('order.147')}: ${formData.fullName}${formData.customerEmail ? `\n${t('order.143', { email: formData.customerEmail })}` : ''}
 - ${t('order.148')}: ${formData.storeName}
 - القالب: ${selectedTemplate ? templateDisplayName(selectedTemplate.nameEn) : '—'}
@@ -2168,7 +2178,7 @@ ${t('order.155')}`;
  </p>
  {submitErrorDetail && (
  <details className="text-[11px] font-bold text-red-700/90 dark:text-red-300/90">
- <summary className="cursor-pointer select-none font-black">التفاصيل التقنية</summary>
+ <summary className="cursor-pointer select-none font-black">تفاصيل إضافية عن الخطأ</summary>
  <pre dir="ltr" className="mt-1.5 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left tabular-nums text-[10px] leading-relaxed max-h-40 overflow-y-auto">{submitErrorDetail}</pre>
  </details>
  )}
@@ -2250,7 +2260,7 @@ ${t('order.155')}`;
  <span dir="ltr">#{generatedOrderId}</span> <Check className="w-6 h-6 inline text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-white/70">
- {t('order.158', { date: stampDate, plan: currentPlan.name, price: totalPriceDisplay })}
+ {t('order.158', { date: stampDate, plan: currentPlan.name, price: authoritativeAmount != null ? formatCurrencyEGP(authoritativeAmount) : totalPriceDisplay })}
  </div>
  <div className="text-xs tabular-nums font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-[#D9722B] break-all" dir="ltr">
  https://sketchorder.vercel.app/#/store/{cleanSubdomain}
@@ -2411,13 +2421,17 @@ ${t('order.155')}`;
  )}
 
  {/* Custom plan quote request (M2) — opens instead of checkout */}
- <CustomQuoteModal
-   isOpen={customQuoteOpen}
-   onClose={() => {
-     setCustomQuoteOpen(false);
-     if (quoteFromInitialPlan) onClose();
-   }}
- />
+ {customQuoteMounted ? (
+   <Suspense fallback={null}>
+     <CustomQuoteModal
+       isOpen={customQuoteOpen}
+       onClose={() => {
+         setCustomQuoteOpen(false);
+         if (quoteFromInitialPlan) onClose();
+       }}
+     />
+   </Suspense>
+ ) : null}
  </div>
  </div>
  );

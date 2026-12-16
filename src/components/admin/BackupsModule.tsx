@@ -46,6 +46,7 @@ import {
   inputCls,
   type PillTone,
 } from './adminUi';
+import { safeJsonParse } from '../../lib/safe';
 
 export interface BackupsModuleProps {
   orders: ClientOrderRequest[];
@@ -59,6 +60,7 @@ const TRIGGER_TONES: Record<BackupEntry['triggerType'], PillTone> = {
   manual: 'accent',
   auto: 'amber',
   pre_sync: 'neutral',
+  pre_restore: 'amber',
   auto_upgrade_guard: 'amber',
 };
 
@@ -85,7 +87,7 @@ const CountsLine: React.FC<{ counts: BackupCounts | null }> = ({ counts }) => {
     <span className="flex flex-wrap gap-1">
       {(Object.keys(BACKUP_DOMAIN_LABELS_AR) as (keyof BackupCounts)[]).map((key) => (
         <Pill key={key} tone="neutral">
-          {BACKUP_DOMAIN_LABELS_AR[key]}: {fmtNum(counts[key])}
+          {BACKUP_DOMAIN_LABELS_AR[key]}: {fmtNum(counts[key] ?? 0)}
         </Pill>
       ))}
     </span>
@@ -185,17 +187,13 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
     if (!restoreTarget) return;
     setBusy('restore');
     try {
-      // Automatic pre-restore backup FIRST — if it cannot persist
-      // anywhere, its JSON downloads so the current state is safe.
-      const pre = await createBackup({
-        orders,
-        adminOrders,
-        stores: tenantStores,
-        label: 'قبل الاستعادة',
-        trigger: 'auto',
+      // FLOW-56: restoreSnapshot itself validates, gates partial
+      // backups, and takes the pre_restore snapshot before any
+      // mutation. Confirming this modal (with the partial warning
+      // shown below when present) is the explicit allowPartial.
+      const result = await restoreSnapshot(restoreTarget.snapshot, restoreTarget.sourceLabel, {
+        allowPartial: restoreTarget.snapshot.partial_error.length > 0,
       });
-      if (pre.warningAr) downloadSnapshot(pre.snapshot);
-      const result = await restoreSnapshot(restoreTarget.snapshot, restoreTarget.sourceLabel);
       onRestored(restoreTarget.snapshot);
       setRestoreTarget(null);
       onToast(
@@ -234,10 +232,9 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
     }
     try {
       const text = await file.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
+      const INVALID = Symbol('invalid-json');
+      const parsed: unknown = safeJsonParse<unknown>(text, INVALID);
+      if (parsed === INVALID) {
         onToast('الملف مش JSON صالح — اختار ملف نسخة احتياطية صادر من هنا.', false);
         return;
       }
@@ -475,6 +472,13 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
               تاريخ النسخة: {fmtOrderDate(restoreTarget.snapshot.createdAt)} — المحتويات:
             </p>
             <CountsLine counts={restoreTarget.snapshot.counts} />
+            {restoreTarget.snapshot.partial_error.length ? (
+              <div className="text-xs font-black text-red-900 bg-red-50 border border-red-300 rounded-xl p-3 leading-relaxed">
+                ⚠️ دي نسخة جزئية: {fmtNum(restoreTarget.snapshot.partial_error.length)} مصدر فشل
+                يقرأ وقت النسخ ({restoreTarget.snapshot.partial_error.map((e) => e.table).join('، ')}).
+                تأكيد الاستعادة معناه إنك موافق تستعيد نسخة ناقصة — الجداول الفاشلة مش هترجع منها حاجة.
+              </div>
+            ) : null}
             <div className="text-xs font-bold text-amber-900 bg-neutral-50 border border-neutral-200 rounded-xl p-3 leading-relaxed space-y-1.5">
               <p>
                 الاستعادة هتستبدل البيانات المحلية على الجهاز ده بمحتويات النسخة، وهترفعها

@@ -48,7 +48,7 @@
 // 2026-12-12, no exceptions); the Arabic meta.name is a hidden search
 // keyword only and is never rendered as a template name.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -56,13 +56,22 @@ import {
   X,
 } from 'lucide-react';
 import type { TemplateId } from '../types';
-import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
-import { TEMPLATE_CATALOG_INDEX, TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
+import { STUDIO_TEMPLATES, TEMPLATE_CATALOG_INDEX, TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
 import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './storeCategories';
-import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard, templateCardTheme } from './templateCardComposition';
+import {
+  NEW_TEMPLATE_IDS,
+  TemplateMarketplaceCard,
+  templateCardTheme,
+  type TemplateMarketplaceCardProps,
+} from './templateCardComposition';
 import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
-import { TemplateLivePreviewModal } from './TemplateLivePreviewModal';
+// Task A: live preview modal loads on first preview only.
+const TemplateLivePreviewModal = React.lazy(() =>
+  import('./TemplateLivePreviewModal').then((m) => ({ default: m.TemplateLivePreviewModal })),
+);
 import { interleaveWithFlagshipPins } from '../utils/interleave-templates';
+import { displayFontForCatalogTemplate, heroArchetypeForTemplate } from '../lib/heroArchetypes';
+import { brandMarkFor } from '../config/brand-logos';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
@@ -105,6 +114,113 @@ const normalizeSearchText = (value: string): string =>
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي');
+
+// ---------------------------------------------------------------------------
+// WINDOWED GALLERY (Task C): true mount/unmount virtualization for the
+// 144-card grid. Previously every card (each a scaled 1280px storefront
+// canvas / dual-phone stage) stayed in the DOM and only
+// content-visibility skipped its rendering — thousands of nodes, images
+// and observers alive for the whole page.
+//
+// - First 6 cards mount immediately (above the fold, no IO wait).
+// - Every slot is observed with rootMargin 250px (Wave6 DOM<1800 gate: 600px measured 2171 elements desktop): a card mounts before
+//   it scrolls into view and UNMOUNTS once it leaves the 600px window,
+//   so only the visible rows (+600px each side) exist as real cards.
+// - Unmounted slots render ONE height-locked skeleton node. Before a
+//   card has ever mounted, .tpl-card-skeleton (index.css) reproduces
+//   the card geometry exactly (16:10 stage via padding-top % + fixed
+//   footer/thumb-row allowance); after first mount the measured px
+//   height is locked in, so unmount/remount never shifts scroll
+//   position. A width change (resize/rotate) invalidates the lock and
+//   the geometric skeleton takes over until the card mounts again.
+// - The card itself is React.memo (templateCardComposition) and the
+//   page passes stable callbacks, so page re-renders do not re-render
+//   mounted cards. content-visibility:auto stays on the card article.
+// DOM target: <1800 nodes on the templates page (144 slots + ~1 node
+// per unmounted skeleton + only the windowed cards' subtrees).
+// ---------------------------------------------------------------------------
+const measuredCardHeights = new Map<string, { height: number; width: number }>();
+
+interface VirtualTemplateCardProps extends TemplateMarketplaceCardProps {
+  /** Grid position: the first 6 mount immediately, the rest window in. */
+  index: number;
+}
+
+const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = ({ index, ...cardProps }) => {
+  const slotRef = useRef<HTMLDivElement | null>(null);
+  const everMountedRef = useRef(index < 6);
+  const [mounted, setMounted] = useState(index < 6);
+  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+  const templateId = cardProps.template.id;
+
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (!slot || typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            everMountedRef.current = true;
+            setMounted(true);
+          } else {
+            // Lock the exact measured height before unmounting so the
+            // skeleton occupies precisely the card's space (no scroll
+            // jump). A stale lock from another width is dropped.
+            const measured = measuredCardHeights.get(templateId);
+            setLockedHeight(
+              measured && Math.abs(measured.width - slot.clientWidth) <= 1
+                ? measured.height
+                : null,
+            );
+            setMounted(false);
+          }
+        }
+      },
+      { rootMargin: '250px 0px', threshold: 0 },
+    );
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [templateId]);
+
+  // Measure the real card height while mounted (layout effect: before
+  // paint, so the lock is ready the moment IO unmounts the card).
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    const slot = slotRef.current;
+    if (!slot) return;
+    const height = slot.offsetHeight;
+    if (height > 0) {
+      measuredCardHeights.set(templateId, { height, width: slot.clientWidth });
+    }
+  }, [mounted, templateId, cardProps.previewMode]);
+
+  return (
+    <div ref={slotRef} data-template-slot={templateId} className="tpl-card-slot">
+      {mounted ? (
+        <TemplateMarketplaceCard
+          {...cardProps}
+          // Entrance stagger only on the very first mount; a card
+          // windowed back in must appear instantly, not replay it.
+          animationDelayMs={everMountedRef.current && index >= 6 ? 0 : cardProps.animationDelayMs}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          data-template-skeleton={templateId}
+          className="tpl-card-skeleton"
+          style={
+            lockedHeight != null
+              ? { height: `${lockedHeight}px`, paddingTop: 0 }
+              : undefined
+          }
+        />
+      )}
+    </div>
+  );
+};
 
 export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onBackToHome,
@@ -339,10 +455,21 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           .map(({ tmpl }) => tmpl);
       }
       return interleaveWithFlagshipPins(
-        out.map(({ tmpl, family, dark }) => ({
+        out.map(({ tmpl, family, dark, niche }) => ({
           id: tmpl.id,
           family,
           stageTheme: dark ? ('dark' as const) : ('light' as const),
+          // Wave 5 (TPL-9/10): sequential adjacency axes — no adjacent
+          // repeat of category / hero architecture / font / logo mark.
+          category: tmpl.category,
+          arch: heroArchetypeForTemplate(tmpl.id),
+          font: displayFontForCatalogTemplate(tmpl.id),
+          mark: brandMarkFor({
+            templateSlug: tmpl.id,
+            niche: TEMPLATE_NICHES_MAP[tmpl.id] ?? niche,
+            category: tmpl.category,
+            storeName: tmpl.name,
+          }),
           tmpl,
         })),
       ).map((entry) => entry.tmpl);
@@ -379,14 +506,20 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     setSelectedCategoryFilter('all');
   };
 
-  const openPreview = (tmpl: StudioTemplateMeta) => {
+  // Stable callbacks: VirtualTemplateCard / the memoised card rely on
+  // referential stability so unrelated page re-renders skip mounted cards.
+  const openPreview = useCallback((tmpl: StudioTemplateMeta) => {
     playClick();
     setPreviewTemplate(tmpl);
-  };
-  const useTemplate = (tmpl: StudioTemplateMeta) => {
+  }, []);
+  // App passes onSelectTemplateToStudio inline (new identity per App
+  // render); route through a ref so useTemplate itself never changes.
+  const onSelectTemplateRef = useRef(onSelectTemplateToStudio);
+  onSelectTemplateRef.current = onSelectTemplateToStudio;
+  const useTemplate = useCallback((tmpl: StudioTemplateMeta) => {
     playClick();
-    onSelectTemplateToStudio(tmpl.id);
-  };
+    onSelectTemplateRef.current(tmpl.id);
+  }, []);
 
   // Search input rendered in the expandable bar below the header row.
   const searchInput = (autoFocus: boolean, id: string) => (
@@ -644,8 +777,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
               {filteredTemplates.map((tmpl, idx) => (
-                <TemplateMarketplaceCard
+                <VirtualTemplateCard
                   key={tmpl.id}
+                  index={idx}
                   template={tmpl}
                   previewMode={previewMode}
                   isFavorite={isFavorite(tmpl.id)}
@@ -664,6 +798,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       </main>
 
       {/* Zone 4 — live preview modal (mounted only when opened). */}
+      <Suspense fallback={null}>
       {previewTemplate && (
         <TemplateLivePreviewModal
           template={previewTemplate}
@@ -680,6 +815,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           }}
         />
       )}
+      </Suspense>
     </div>
   );
 };

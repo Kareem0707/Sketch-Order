@@ -58,7 +58,7 @@ export const AccountMenuContent: React.FC<{
     <div className="space-y-1.5">
       <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2 border-b border-zinc-200 dark:border-zinc-700">
         {profile.picture ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={profile.picture}
             alt={profile.name}
             className="w-10 h-10 rounded-full border-2 border-[#D9722B] object-cover shrink-0"

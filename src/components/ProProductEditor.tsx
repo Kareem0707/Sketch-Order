@@ -29,6 +29,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Palette,
   Plus,
   Trash2,
   Upload,
@@ -554,6 +555,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
           className="flex w-full items-center gap-2 px-3 py-2.5 text-xs font-black"
           data-colors-toggle
         >
+          <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1 text-start">{t('editor.colorsToggle')}</span>
           {variants.length > 0 && (
             <span

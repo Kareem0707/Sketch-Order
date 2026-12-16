@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Database, BarChart3, Box, ArrowLeft, CheckCircle2, ShieldCheck, Zap, Check } from 'lucide-react';
 import type { PricingPlan } from '../types';
 import { playClick } from '../utils/soundEffects';
@@ -14,7 +14,11 @@ import {
 import { ScrollInkHighlight } from './motion/ScrollInkHighlight';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { BlueprintSectionSpine } from './motion/MobileScrollExperience';
-import { CustomQuoteModal } from './CustomQuoteModal';
+// Task A: custom-quote modal (and the catalog behind it) loads on
+// first open only — PricingPackages is on the landing route.
+const CustomQuoteModal = React.lazy(() =>
+  import('./CustomQuoteModal').then((m) => ({ default: m.CustomQuoteModal })),
+);
 
 interface PricingPackagesProps {
  onSelectPlan: (planId: 'standard' | 'pro' | 'custom') => void;
@@ -268,6 +272,8 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
   const { t, lang } = useLanguage();
   const pricingState = usePricingState();
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteMounted, setQuoteMounted] = useState(false);
+  useEffect(() => { if (quoteOpen) setQuoteMounted(true); }, [quoteOpen]);
   const isDarkMode =
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
@@ -339,7 +345,11 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  </div>
 
  </div>
- <CustomQuoteModal isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} isDarkMode={isDarkMode} />
+ {quoteMounted ? (
+   <Suspense fallback={null}>
+     <CustomQuoteModal isOpen={quoteOpen} onClose={() => setQuoteOpen(false)} isDarkMode={isDarkMode} />
+   </Suspense>
+ ) : null}
  </section>
  );
 };

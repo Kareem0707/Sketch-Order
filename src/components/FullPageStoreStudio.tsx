@@ -78,8 +78,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, OrderableSectionKey, SizeGuide, StoreSectionKey, TemplateId } from '../types';
+import type { CartAxis, CartItem, CustomProduct, CustomStoreConfig, LayoutAxes, OrderableSectionKey, StoreSectionKey, TemplateId } from '../types';
 import { DEFAULT_SIZE_GUIDE, effectiveSectionOrder, effectiveSizeGuide, isClothingNiche, isSectionOn, normalizeStoreSections } from '../types';
+import { SizeGuideEditor } from './SizeGuide';
+export { SizeGuideEditor, SizeGuideTable } from './SizeGuide';
 import {
   LAYOUT_PRESETS,
   PARADIGM_PRESETS,
@@ -112,10 +114,11 @@ import {
 } from '../lib/templateOverrides';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { applyColorMode, deriveSafePalette, resolveColorMode, safePaletteVars, type ColorMode } from '../utils/theme-contrast';
-import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
+import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import { ButtonStylePicker } from './ButtonStylePicker';
+import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import { buttonStyleClass, resolveButtonStyle } from '../config/button-styles';
 import './storefront/buttonStyles.css';
 import {
@@ -184,6 +187,11 @@ import { FariqDuel } from './storefront/FariqDuel';
 import { RiwaqRibbons } from './storefront/RiwaqRibbons';
 import { SarhConfigurator } from './storefront/SarhConfigurator';
 import { InfernoPizza } from './storefront/InfernoPizza';
+import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
+import { shippingFeeFor } from '../lib/merchantOs';
+import { resolvePaymentSettings } from '../lib/merchantPayments';
+import { safeFiniteNonNeg } from '../lib/safe';
+import { safeLocalSet } from '../lib/safe';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -333,104 +341,6 @@ const HeroArchetypeWireframe = ({ id, accent }: { id: HeroArchetypeId; accent?: 
 
 export const pickerTemplateName = (nameEn: string): string => templateDisplayName(nameEn);
 
-/** B11: the size-guide table as the customer sees it — horizontally
- *  scrollable at 390px, accent header, compact chic rows. */
-export const SizeGuideTable = ({ guide }: { guide: SizeGuide }) => (
-  <div className="overflow-x-auto rounded-xl border border-black/15">
-    <table className="w-full text-[11px] font-bold text-center min-w-60">
-      <thead>
-        <tr style={{ backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' }}>
-          {guide.columns.map((c, i) => (
-            <th key={i} className="px-2 py-2 whitespace-nowrap">{c}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {guide.rows.map((r, ri) => (
-          <tr key={ri} className="border-t border-black/10">
-            <td className="px-2 py-2 font-black whitespace-nowrap">{r.size}</td>
-            {r.values.map((v, i) => (
-              <td key={i} className="px-2 py-2 whitespace-nowrap">{v}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
-
-/** B11: the owner's size-guide editor — every cell editable: columns
- *  (comma-separated), one row per size (size + comma-separated values),
- *  add/remove rows, and the footnote line. Exported for the merchant
- *  portal, which uses the same editor. */
-export const SizeGuideEditor = ({ guide, onChange }: { guide: SizeGuide; onChange: (next: SizeGuide) => void }) => {
-  // Keep empty segments while typing: filtering them out made the
-  // controlled input swallow every comma the merchant typed (the
-  // re-joined value never contained it), so a new column/value could
-  // never be started. Empty cells render as empty cells in the table.
-  const setColumns = (raw: string) =>
-    onChange({ ...guide, columns: raw.split(/[,،]/).map((s) => s.trim()) });
-  const setRow = (idx: number, size: string, valuesRaw: string) =>
-    onChange({
-      ...guide,
-      rows: guide.rows.map((r, i) =>
-        i === idx ? { size, values: valuesRaw.split(/[,،]/).map((s) => s.trim()) } : r,
-      ),
-    });
-  return (
-    <div className="space-y-2 text-xs">
-      <div>
-        <span className="block font-black mb-1">الأعمدة (افصل بفاصلة)</span>
-        <input
-          value={guide.columns.join('، ')}
-          onChange={(e) => setColumns(e.target.value)}
-          className="w-full p-2 rounded-xl border border-inherit/30 bg-inherit font-bold"
-          dir="rtl"
-        />
-      </div>
-      {guide.rows.map((r, i) => (
-        <div key={i} className="flex items-center gap-1.5">
-          <input
-            value={r.size}
-            onChange={(e) => setRow(i, e.target.value, r.values.join('، '))}
-            className="w-14 shrink-0 p-2 rounded-xl border border-inherit/30 bg-inherit font-black text-center"
-            aria-label="المقاس"
-          />
-          <input
-            value={r.values.join('، ')}
-            onChange={(e) => setRow(i, r.size, e.target.value)}
-            className="flex-1 min-w-0 p-2 rounded-xl border border-inherit/30 bg-inherit font-bold"
-            dir="ltr"
-            aria-label="القيم"
-          />
-          <button
-            type="button"
-            onClick={() => onChange({ ...guide, rows: guide.rows.filter((_, j) => j !== i) })}
-            className="p-2 rounded-lg text-red-500 hover:bg-red-500/10 shrink-0"
-            aria-label="حذف الصف"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => onChange({ ...guide, rows: [...guide.rows, { size: '', values: [] }] })}
-        className="w-full py-2 rounded-xl border-2 border-dashed border-black/30 text-xs font-black hover:border-[#D9722B] hover:text-[#D9722B]"
-      >
-        + إضافة مقاس
-      </button>
-      <div>
-        <span className="block font-black mb-1">ملاحظة تحت الجدول</span>
-        <input
-          value={guide.note ?? ''}
-          onChange={(e) => onChange({ ...guide, note: e.target.value })}
-          className="w-full p-2 rounded-xl border border-inherit/30 bg-inherit font-bold"
-        />
-      </div>
-    </div>
-  );
-};
 // Benefit-strip icons, paired with eo.benefits labels by index.
 const EO_BENEFIT_ICONS = [Eye, Feather, Sun, Sparkles] as const;
 
@@ -807,7 +717,7 @@ const ImageUpload: React.FC<{
       />
       {value ? (
         <div className="flex items-center gap-2">
-          <img src={value} alt={label} className="w-16 h-16 rounded-xl border-2 border-black/60 object-cover shrink-0" />
+          <img loading="lazy" decoding="async" src={value} alt={label} className="w-16 h-16 rounded-xl border-2 border-black/60 object-cover shrink-0" />
           <div className="flex flex-col gap-1.5">
             <button
               type="button"
@@ -840,8 +750,13 @@ const ImageUpload: React.FC<{
       )}
       {heroQuality && (
         <p
-          className={`mt-2 inline-block px-2.5 py-1 rounded-full border text-[11px] font-black leading-relaxed ${HERO_QUALITY_BADGE_CLS[heroQuality.level]}`}
+          className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-black leading-relaxed ${HERO_QUALITY_BADGE_CLS[heroQuality.level]}`}
         >
+          {heroQuality.level === 'split' ? (
+            <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          )}
           {HERO_QUALITY_LABEL_KEY[heroQuality.level]
             ? t(HERO_QUALITY_LABEL_KEY[heroQuality.level])
             : heroQuality.labelAr}
@@ -965,11 +880,21 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     .filter(Boolean)
     .join('|');
   const designWorldDisplayFont = designWorldVarsFor(config, meta.id)['--dw-display-font'];
+  const catalogDisplayFont = displayFontForCatalogTemplate(meta.id);
   useEffect(() => {
-    ensureGoogleFontLoaded(fontFamily);
-    ensureGoogleFontLoaded(designWorldDisplayFont);
-    for (const stack of highlightFonts.split('|')) ensureGoogleFontLoaded(stack);
-  }, [fontFamily, highlightFonts, designWorldDisplayFont]);
+    // Studio on demand (Task B), one batched CSS2 request: picked
+    // font + design-world + catalog display fonts + highlight fonts
+    // + Playfair (broadsheet masthead / Inferno serif) + every picker
+    // family, since each picker button previews in its own font.
+    ensureGoogleFontsLoaded(
+      fontFamily,
+      designWorldDisplayFont,
+      catalogDisplayFont,
+      "'Playfair Display', 'Amiri', serif",
+      ...highlightFonts.split('|'),
+      ...Object.values(FONT_FAMILIES),
+    );
+  }, [fontFamily, highlightFonts, designWorldDisplayFont, catalogDisplayFont]);
   const eoHeaderKind = eo.header ?? 'centered';
   const eoBuyLabel = eo.buyCtaLabel ?? t('studio.025');
   // Size guide for the product detail (B11): the owner's stored guide,
@@ -1499,7 +1424,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     const previewShipFree =
       ((freeShipThreshold ?? 0) > 0 && cartTotal >= (freeShipThreshold ?? 0)) ||
       (bundleResult.freeShipping ?? false);
-    const previewShippingFee = cartTotal > 0 ? (previewShipFree ? 0 : 50) : 0;
+    const previewShippingFee = cartTotal > 0 ? (previewShipFree ? 0 : shippingFeeFor(config.merchantSettings, 'القاهرة', cartTotal, freeShipThreshold)) : 0;
     const paradigmProps = {
       products: visibleProducts,
       currency: config.currency,
@@ -1556,7 +1481,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         // in the panel re-renders them with the new values.
         style={{ '--acc': previewAccent, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, '--fx-accent': previewAccent, ...designWorldVarsFor(config, meta.id), ...storeThemeVars({ fontFamily, accentColor: previewAccent }) } as React.CSSProperties}
       >
-        {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
+        <ShippingSettingsProvider settings={config.merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(resolvePaymentSettings(config).cod.extraFeeEgp)}>
+          {paradigmEl ?? <RashfaDispenser {...paradigmProps} />}
+        </ShippingSettingsProvider>
         {previewToastEl}
       </MotionEffectsRoot>
       </div>
@@ -1968,7 +1895,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     className="flex items-center gap-2 rounded-xl border-2 border-black/15 p-2"
                     style={{ backgroundColor: meta.cardBg }}
                   >
-                    <img src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                    <img loading="lazy" decoding="async" src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-black truncate" dir="auto">{item.name}</p>
                       <p className="text-xs font-bold opacity-70">{fmt(item.price)}{item.selectedSize ? ` • ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}</p>
@@ -2626,7 +2553,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       <div key={p.id} className="rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
                         <div className="flex items-center gap-3 p-2">
                           <button type="button" onClick={() => onExpand(p.id)} className="shrink-0">
-                            <img src={p.imageUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
+                            <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
                           </button>
                           <button type="button" onClick={() => onExpand(p.id)} className="flex-1 min-w-0 text-right">
                             <p className="text-sm font-black leading-snug" dir="auto">{p.name}</p>
@@ -2861,7 +2788,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               style={{ backgroundColor: meta.cardBg, order: previewOrderOf('flashSale') }}
             >
               {config.images?.banner && (
-                <img src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
+                <img loading="lazy" decoding="async" src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
               )}
               <div className="p-3">
                 <p className="font-black text-sm"><Flame className="w-4 h-4 inline text-[#D9722B]" />{t('studio.138')}</p>
@@ -2869,7 +2796,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <div className="space-y-1.5 mt-2">
                     {discounted.map((p) => (
                       <div key={p.id} className="flex items-center gap-2 text-xs font-bold">
-                        <img src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+                        <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded-lg object-cover shrink-0" />
                         <span className="flex-1 min-w-0 truncate" dir="auto">{p.name}</span>
                         <span className="line-through opacity-50">{fmt(p.originalPrice || p.price)}</span>
                         <span className="font-black">{fmt(p.price)}</span>
@@ -3058,6 +2985,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               showNewsletter={isSectionOn(config, 'newsletter')}
               newsletterTitle={eo.newsletterTitle ?? t('studio.075')}
               newsletterSubtitle={eo.newsletterSubtitle ?? t('studio.076')}
+              newsletterPromoCode={resolveNewsletterPromo(config).enabled ? resolveNewsletterPromo(config).code : null}
+              newsletterPromoPercent={resolveNewsletterPromo(config).percent}
               newsletterSubscribed={studioNewsletterSubscribed}
               onNewsletterSubscribe={() => setStudioNewsletterSubscribed(true)}
               onNavigate={(page) => {
@@ -3076,7 +3005,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 className="px-4 py-3 text-center text-sm font-black"
                 style={{ backgroundColor: meta.cardBg, color: meta.textColor }}
               >
-                تم الاشتراك بنجاح — كود الخصم: <span dir="ltr">WELCOME10</span>
+                تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓
               </p>
             )}
           </div>
@@ -3644,7 +3573,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       savedAt: new Date().toISOString(),
     };
     try {
-      localStorage.setItem(STUDIO_DRAFT_KEY, JSON.stringify(draft));
+      safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
       setLastSavedAt(formatTimeArLatin(new Date()));
       if (showFlash) {
         playCheckmark();
@@ -4365,7 +4294,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       >
         {/* Mobile Studio toolbar (<1024): ONE 50px line, horizontally
             scrollable — الرئيسية | template pill (picker sheet) |
-            device toggle 📱/💻 | حفظ | معاينة كاملة | امتلكه | theme.
+            device toggle | حفظ | معاينة كاملة | امتلكه | theme.
             No tabs, no second row (split-screen supersedes them). */}
         <div data-studio-mobile-header className="lg:hidden">
           <div
@@ -5601,7 +5530,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   key={p.id}
                   className="flex items-center gap-2 rounded-xl border-2 border-black/15 bg-white p-2"
                 >
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={p.imageUrl}
                     alt={p.name}
                     className="w-10 h-10 rounded-lg object-cover shrink-0"
@@ -5755,7 +5684,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <span aria-hidden="true" className="sketch-tape absolute -top-2 right-6 z-10" />
               <div className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
                 {meta.previewImage && (
-                  <img src={meta.previewImage} alt={pickerTemplateName(meta.nameEn)} className="w-full h-28 object-cover border-b-2 border-black/10" />
+                  <img loading="lazy" decoding="async" src={meta.previewImage} alt={pickerTemplateName(meta.nameEn)} className="w-full h-28 object-cover border-b-2 border-black/10" />
                 )}
                 <div className="p-3 space-y-1">
                   <p className={`text-[11px] font-black ${railHeadCls}`}>القالب الحالي</p>
@@ -5985,7 +5914,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         >
                           <span className="relative block">
                             {tmpl.previewImage ? (
-                              <img src={tmpl.previewImage} alt={name} loading="lazy" className="h-24 w-full object-cover" />
+                              <img decoding="async" src={tmpl.previewImage} alt={name} loading="lazy" className="h-24 w-full object-cover" />
                             ) : (
                               <span className="block h-24 w-full" style={{ backgroundColor: tmpl.bgPage }} />
                             )}

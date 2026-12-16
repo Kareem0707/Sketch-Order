@@ -28,7 +28,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
-import { templateDisplayName } from './studioData';
+import { templateDisplayName } from './studioDataLite';
 import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { StoreCartProvider, useDemoStore, type SheetBounds } from './storefront/DemoStoreContext';

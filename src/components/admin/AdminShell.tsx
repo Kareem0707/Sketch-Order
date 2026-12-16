@@ -77,9 +77,14 @@ interface AdminShellProps {
   onSupabaseSignOut: (() => void) | null;
   onLogout: () => void;
   onBackToHome: () => void;
-  /** Admin-only theme (independent of platform dark mode). */
+  /** Platform theme (single toggle lives in the main header only). */
   adminTheme: AdminTheme;
-  onToggleAdminTheme: () => void;
+  /**
+   * @deprecated WAVE 3: duplicate admin theme toggle removed — the
+   * one platform toggle is in the main website header. Kept
+   * optional so existing callers compile until they drop it.
+   */
+  onToggleAdminTheme?: () => void;
   successMessage: string | null;
   errorMessage: string | null;
   onDismissSuccess: () => void;
@@ -425,7 +430,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                   className="w-9 h-9 rounded-xl bg-[#141517] text-white flex items-center justify-center font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_rgba(20,21,23,0.3)] overflow-hidden shrink-0"
                 >
                   {showAvatarPhoto ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={adminAvatarUrl ?? undefined}
                       alt=""
                       referrerPolicy="no-referrer"
@@ -445,7 +450,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                       <div className="flex items-center gap-2.5 px-2.5 py-2">
                         <span className="w-8 h-8 rounded-lg bg-[#141517] text-white flex items-center justify-center font-black text-xs overflow-hidden shrink-0">
                           {showAvatarPhoto ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={adminAvatarUrl ?? undefined}
                               alt=""
                               referrerPolicy="no-referrer"

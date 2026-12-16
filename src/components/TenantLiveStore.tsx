@@ -51,6 +51,7 @@ import { buttonStyleClass } from '../config/button-styles';
 import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { loadTenantStore, loadTenantOrders, submitTenantOrder, foreignTemplateHeroFallback, uploadTenantOrderReceipt } from '../lib/storePersistence';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   resolvePaymentSettings, enabledCheckoutMethods, discountPctFor,
   type CheckoutPaymentMethod,
@@ -59,9 +60,8 @@ import { compressReceiptImage } from '../lib/receiptImage';
 import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
 import { generateOrderId } from '../lib/orderIds';
-import { STUDIO_TEMPLATES } from './FullPageStoreStudio';
 import type { EasyOrdersOptions } from './studioData';
-import { storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, paradigmClassFor, designWorldClassFor, designWorldVarsFor, resolveDesignWorld, TEMPLATE_TAGLINES_MAP } from './studioData';
+import { STUDIO_TEMPLATES, storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, paradigmClassFor, designWorldClassFor, designWorldVarsFor, resolveDesignWorld, TEMPLATE_TAGLINES_MAP } from './studioData';
 import { getColorScheme } from './studioColorSchemes';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import {
@@ -73,7 +73,7 @@ import {
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { applyColorMode, deriveSafePalette, safePaletteVars } from '../utils/theme-contrast';
-import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
+import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import { StoreProductPage } from './StoreProductPage';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import {
@@ -86,6 +86,8 @@ import {
   prepaidPrice,
 } from './templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
+import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
+import { safeFiniteNonNeg } from '../lib/safe';
 import { StoryRings } from './storefront/StoryRings';
 import { ReelsFeed } from './storefront/ReelsFeed';
 import { LookbookStrip } from './storefront/LookbookStrip';
@@ -130,6 +132,7 @@ import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
+import { resolveNewsletterPromo } from '../../config/newsletter-promo';
 import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate, normalizeHeroArchetype } from '../lib/heroArchetypes';
@@ -269,6 +272,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptError, setReceiptError] = useState('');
  const [checkoutBusy, setCheckoutBusy] = useState(false);
+ // CODE-21 idempotency: one stable orderId per checkout fingerprint
+ // (cart+customer+method). Retry/double-click reuses it; the server
+ // dedupes by display_id and returns the existing order.
+ const checkoutAttemptRef = useRef<{ fingerprint: string; orderId: string } | null>(null);
+ const codAttemptRef = useRef<{ fingerprint: string; orderId: string } | null>(null);
  const [copiedPayNumber, setCopiedPayNumber] = useState(false);
  // Auto-select the first enabled method once the store (and its
  // payment settings) load; keep the shopper's pick while it stays enabled.
@@ -403,11 +411,19 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const liveDisplayFont = store
    ? designWorldVarsFor(store.storeConfig, store.templateId)['--dw-display-font']
    : undefined;
+ const liveCatalogDisplayFont = store
+   ? displayFontForCatalogTemplate(store.templateId)
+   : undefined;
  useEffect(() => {
-   ensureGoogleFontLoaded(liveFontStack);
-   ensureGoogleFontLoaded(liveDisplayFont);
-   for (const stack of liveHighlightFonts.split('|')) ensureGoogleFontLoaded(stack);
- }, [liveFontStack, liveHighlightFonts, liveDisplayFont]);
+   // Store on demand (Task B), one batched CSS2 request.
+   ensureGoogleFontsLoaded(
+     liveFontStack,
+     liveDisplayFont,
+     liveCatalogDisplayFont,
+     "'Playfair Display', 'Amiri', serif",
+     ...liveHighlightFonts.split('|'),
+   );
+ }, [liveFontStack, liveHighlightFonts, liveDisplayFont, liveCatalogDisplayFont]);
  const soundsEnabledFlag = store?.storeConfig.soundsEnabled;
  useEffect(() => {
  const enabled = soundsEnabledFlag !== false;
@@ -855,7 +871,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const shippingFee = eoFreeShipReached
    ? 0
    : shippingFeeFor(merchantSettings, customerGov, cartSubtotal, freeShipThreshold);
- const promo = promoDiscountFor(merchantSettings, promoCodeInput, cartSubtotal);
+ const newsletterPromo = resolveNewsletterPromo(storeConfig);
+ const promo = promoDiscountFor(merchantSettings, promoCodeInput, cartSubtotal, storeConfig);
  const promoDiscount = promo?.discount ?? 0;
  const discountedSubtotal = Math.max(0, cartSubtotal - promoDiscount);
  const grandTotal = discountedSubtotal + shippingFee;
@@ -893,12 +910,87 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-store-search-input]')?.focus(), 60);
  };
 
+ // WAVE 1 (SEC-4): checkout goes ONLY through POST
+ // /api/store/checkout — the server re-prices from the catalog,
+ // validates stock, deducts atomically and inserts the order
+ // (stock_state='deducted'). No anon tenant_orders insert and no
+ // client-priced totals leave the browser; the confirmation below
+ // renders the server's authoritative order. The localStorage
+ // path remains only for the fully-offline (no Supabase) mode.
+ const submitStoreCheckout = async (payload: {
+   orderId: string;
+   customerName: string;
+   customerPhone: string;
+   customerGovernorate: string;
+   customerAddress: string;
+   notes?: string;
+   paymentMethod: CheckoutPaymentMethod;
+   promoCode?: string;
+   paymentReceiptUrl?: string;
+   items: Array<{ productId: string; quantity: number; selectedSize?: string; selectedColor?: string }>;
+ }): Promise<{ ok: true; order: TenantCustomerOrder } | { ok: false; error: string }> => {
+   try {
+     const res = await fetch('/api/store/checkout', {
+       method: 'POST',
+       cache: 'no-store',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify({ subdomain, ...payload }),
+     });
+     const data = (await res.json().catch(() => null)) as {
+       ok?: boolean;
+       messageAr?: string;
+       order?: TenantCustomerOrder;
+     } | null;
+     if (!res.ok || !data?.ok || !data.order) {
+       return {
+         ok: false,
+         error: data?.messageAr || st('تعذر إرسال الطلب — حاول مرة أخرى'),
+       };
+     }
+     const serverOrder = data.order;
+     // Merge catalog display fields back onto the server-priced
+     // lines (server price/quantity always win).
+     const items = (serverOrder.items ?? []).map((line) => {
+       const catalog = storeConfig.products.find((prod) => prod.id === line.id);
+       return {
+         ...(catalog ?? ({} as CustomProduct)),
+         ...line,
+         category: line.category ?? catalog?.category ?? '',
+         imageUrl: line.imageUrl ?? catalog?.imageUrl ?? '',
+       };
+     });
+     return {
+       ok: true,
+       order: {
+         ...serverOrder,
+         items,
+         createdAt: formatDateArLatin(serverOrder.createdAt || new Date()),
+       },
+     };
+   } catch {
+     return { ok: false, error: st('تعذر إرسال الطلب — اتأكد من النت وحاول مرة أخرى') };
+   }
+ };
+
+ const announceConfirmedOrder = (confirmed: TenantCustomerOrder) => {
+   window.dispatchEvent(
+     new CustomEvent('sketch_new_tenant_order', {
+       detail: { subdomain, order: confirmed },
+     }),
+   );
+   // Owner new-order email: server store-checkout sends it for cloud
+   // orders; offline submitTenantOrder sends it for local orders.
+   // Sending here too duplicated the owner email — do not re-add.
+   setOrderConfirmed(confirmed);
+ };
+
  // Submit Order
  const handleCompleteOrder = async (e: React.FormEvent) => {
  e.preventDefault();
- if (cart.length === 0) return;
+ if (cart.length === 0 || checkoutBusy) return;
  // M5 pre-checkout stock validation against the live catalog:
- // نفذت الكمية / over-stock blocks with a clear message.
+ // نفذت الكمية / over-stock blocks with a clear message. (The
+ // server re-validates against fresh stock either way.)
  const issues = blockingStockIssues(validateCartStock(bundleResult.lines, storeConfig.products));
  if (issues.length > 0) {
  setStockError(issues.map((i) => i.messageAr).join(' — '));
@@ -913,7 +1005,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setCheckoutBusy(true);
  playCashSound();
 
- const orderId = generateOrderId('ORD');
+ const fingerprint = JSON.stringify({
+   lines: bundleResult.lines.map((l) => [l.id, l.quantity, l.selectedSize ?? '', l.selectedColor ?? '']),
+   phone: customerPhone.trim(),
+   gov: customerGov,
+   method: activePayMethod,
+   total: checkoutTotal,
+ });
+ if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
+   checkoutAttemptRef.current = { fingerprint, orderId: generateOrderId('ORD') };
+ }
+ const orderId = checkoutAttemptRef.current.orderId;
+ try {
  // Upload the transfer receipt (compressed <180KB) to private storage
  // BEFORE submitting so the order row carries its path. A required
  // receipt that fails to upload blocks honestly instead of silently
@@ -925,71 +1028,81 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    if (uploaded) {
      paymentReceiptUrl = uploaded;
    } else if (receiptRequired) {
-     setCheckoutBusy(false);
      setReceiptError(st('رفع صورة الإيصال فشل — اتأكد من النت وحاول تاني'));
      return;
    }
  }
- // M5 COGS freeze at placement (unit-cost snapshot per line).
- const frozen = freezeOrderCogs(bundleResult.lines, storeConfig.products);
- const newOrder: TenantCustomerOrder = {
- id: orderId,
- tenantSubdomain: subdomain,
- createdAt: formatDateArLatin(new Date()),
- customerName,
- customerPhone,
- customerGovernorate: customerGov,
- customerAddress,
- items: frozen.items,
- totalAmount: checkoutTotal,
- paymentMethod: activePayMethod,
- status: 'new',
- notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
- shippingFee,
- promoCode: promo?.code,
- discountAmount: promoDiscount || undefined,
- paymentReceiptUrl,
- paymentReference:
-   activePayMethod === 'card'
-     ? [paymentSettings.onlineGateway.provider, paymentSettings.onlineGateway.publicKeyOrMerchantId]
-         .filter(Boolean)
-         .join(':')
-     : undefined,
- paymentDiscountAmount: prepaidDiscountAmount || undefined,
- codFee: Math.max(0, paymentSettings.cod.extraFeeEgp || 0) || undefined,
- cogsTotal: frozen.cogsTotal ?? undefined,
- netProfit: frozen.netProfit ?? undefined,
- };
 
- // 1. Save the order (Supabase tenant_orders when configured, with
- // localStorage fallback) and bump the store's sales counters.
- await submitTenantOrder(newOrder, store);
-
- // 2. Dispatch global event so merchant dashboard updates live
- window.dispatchEvent(
- new CustomEvent('sketch_new_tenant_order', {
- detail: { subdomain, order: newOrder },
- })
- );
-
- setOrderConfirmed(newOrder);
+ if (!isSupabaseConfigured) {
+   // Offline/local mode only: previous localStorage behavior.
+   const frozen = freezeOrderCogs(bundleResult.lines, storeConfig.products);
+   const localOrder: TenantCustomerOrder = {
+     id: orderId,
+     tenantSubdomain: subdomain,
+     createdAt: formatDateArLatin(new Date()),
+     customerName,
+     customerPhone,
+     customerGovernorate: customerGov,
+     customerAddress,
+     items: frozen.items,
+     totalAmount: checkoutTotal,
+     paymentMethod: activePayMethod,
+     status: 'new',
+     notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
+     shippingFee,
+     promoCode: promo?.code,
+     discountAmount: promoDiscount || undefined,
+     paymentReceiptUrl,
+     paymentDiscountAmount: prepaidDiscountAmount || undefined,
+     codFee: codFeeAmount || undefined, // CODE-21: only when COD is the active method
+     cogsTotal: frozen.cogsTotal ?? undefined,
+     netProfit: frozen.netProfit ?? undefined,
+   };
+   await submitTenantOrder(localOrder, store);
+   announceConfirmedOrder(localOrder);
+ } else {
+   const result = await submitStoreCheckout({
+     orderId,
+     customerName,
+     customerPhone,
+     customerGovernorate: customerGov,
+     customerAddress,
+     notes: [orderNotes, bundleResult.label].filter(Boolean).join(' — '),
+     paymentMethod: activePayMethod,
+     promoCode: promoCodeInput.trim() || undefined,
+     paymentReceiptUrl,
+     items: bundleResult.lines.map((line) => ({
+       productId: line.id,
+       quantity: line.quantity,
+       selectedSize: line.selectedSize,
+       selectedColor: line.selectedColor,
+     })),
+   });
+   if (!result.ok) {
+     setStockError(result.error);
+     return;
+   }
+   announceConfirmedOrder(result.order);
+ }
+ checkoutAttemptRef.current = null;
  setCart([]);
  setReceiptFile(null);
- setCheckoutBusy(false);
  setIsCheckoutOpen(false);
  // Card gateway: order is recorded first, then the shopper is sent to
  // the merchant's own gateway checkout to pay.
  if (activePayMethod === 'card' && paymentSettings.onlineGateway.checkoutUrl) {
    window.open(paymentSettings.onlineGateway.checkoutUrl, '_blank', 'noopener,noreferrer');
  }
+ } finally {
+   setCheckoutBusy(false);
+ }
  };
 
  // (k) 1-step COD quick-order (product page / outfit builder): maps
- // onto the EXISTING tenant order flow — a TenantCustomerOrder with
- // paymentMethod 'cash_on_delivery' via submitTenantOrder. Same shape
- // as handleCompleteOrder above; the order id is returned so the form
- // can show its success state. COD is storefront quick-order UX, NOT
- // a new platform payment method (InstaPay / Vodafone Cash untouched).
+ // onto the SAME server checkout as the cart (WAVE 1) — COD is
+ // storefront quick-order UX, NOT a new platform payment method
+ // (InstaPay / Vodafone Cash untouched). The server re-prices the
+ // lines from the catalog; the form's displayed total is advisory.
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
  // Module 2: quick-order is COD-only, so it respects the merchant's
  // payment settings — COD off means shoppers use cart checkout.
@@ -1003,41 +1116,64 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (codIssues.length > 0) {
  return { ok: false, error: codIssues.map((i) => i.messageAr).join(' — ') };
  }
- const orderId = generateOrderId('ORD');
- const newOrder: TenantCustomerOrder = {
- id: orderId,
- tenantSubdomain: subdomain,
- createdAt: formatDateArLatin(new Date()),
- customerName: fields.name,
- customerPhone: fields.phone,
- customerGovernorate: fields.governorate,
- customerAddress: fields.address,
- items: freezeOrderCogs(order.lines.map((l) => ({
- ...l.product,
- quantity: l.qty,
- selectedSize: l.size,
- selectedColor: l.color,
- price: l.unitPrice,
- })), storeConfig.products).items,
- totalAmount: order.total + Math.max(0, paymentSettings.cod.extraFeeEgp || 0),
- paymentMethod: 'cash_on_delivery',
- status: 'new',
- notes: order.discountNote,
- codFee: codFeeAmount || undefined,
- };
- try {
- await submitTenantOrder(newOrder, store);
- window.dispatchEvent(
- new CustomEvent('sketch_new_tenant_order', {
- detail: { subdomain, order: newOrder },
- })
- );
- setOrderConfirmed(newOrder);
- setActiveProduct(null);
- return { ok: true, orderId };
- } catch {
- return { ok: false, error: st('تعذر إرسال الطلب — حاول مرة أخرى') };
+ const codFingerprint = JSON.stringify({
+   lines: order.lines.map((l) => [l.product.id, l.qty, l.size, l.color]),
+   phone: fields.phone.trim(),
+   gov: fields.governorate,
+   total: order.total,
+ });
+ if (codAttemptRef.current?.fingerprint !== codFingerprint) {
+   codAttemptRef.current = { fingerprint: codFingerprint, orderId: generateOrderId('ORD') };
  }
+ const orderId = codAttemptRef.current.orderId;
+ if (!isSupabaseConfigured) {
+   const localOrder: TenantCustomerOrder = {
+     id: orderId,
+     tenantSubdomain: subdomain,
+     createdAt: formatDateArLatin(new Date()),
+     customerName: fields.name,
+     customerPhone: fields.phone,
+     customerGovernorate: fields.governorate,
+     customerAddress: fields.address,
+     items: freezeOrderCogs(order.lines.map((l) => ({
+       ...l.product,
+       quantity: l.qty,
+       selectedSize: l.size,
+       selectedColor: l.color,
+       price: l.unitPrice,
+     })), storeConfig.products).items,
+     totalAmount: order.total + (order.codFeeIncluded ? 0 : safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)),
+     paymentMethod: 'cash_on_delivery',
+     status: 'new',
+     notes: order.discountNote,
+     codFee: safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp) || undefined,
+   };
+   await submitTenantOrder(localOrder, store);
+   codAttemptRef.current = null;
+   announceConfirmedOrder(localOrder);
+   setActiveProduct(null);
+   return { ok: true, orderId };
+ }
+ const result = await submitStoreCheckout({
+   orderId,
+   customerName: fields.name,
+   customerPhone: fields.phone,
+   customerGovernorate: fields.governorate,
+   customerAddress: fields.address,
+   notes: order.discountNote,
+   paymentMethod: 'cash_on_delivery',
+   items: order.lines.map((l) => ({
+     productId: l.product.id,
+     quantity: l.qty,
+     selectedSize: l.size,
+     selectedColor: l.color,
+   })),
+ });
+ if (!result.ok) return { ok: false, error: result.error };
+ codAttemptRef.current = null;
+ announceConfirmedOrder(result.order);
+ setActiveProduct(null);
+ return { ok: true, orderId: result.order.id };
  };
 
  const filteredProducts = storeConfig.products.filter((p) => {
@@ -1407,11 +1543,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (!paradigmEl) paradigmEl = <RashfaDispenser {...paradigmProps} />;
  return (
  <StoreLanguageProvider lang={storeLang}>
+ <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsFor(storeConfig, store.templateId), ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}
  </MotionEffectsRoot>
  </div>
+ </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );
  }
@@ -1423,6 +1561,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (activeProduct) {
  return (
  <StoreLanguageProvider lang={storeLang}>
+ <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
  <StoreProductPage
@@ -1481,6 +1620,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {addedToastEl}
  </MotionEffectsRoot>
  </div>
+ </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );
  }
@@ -1490,6 +1630,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  });
  return (
  <StoreLanguageProvider lang={storeLang}>
+ <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <div
  ref={tenantRootRef}
  {...tenantFxAttrs}
@@ -1549,7 +1690,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {eoAnnouncement === 'returns' && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
  <div className="bg-black text-white text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
- {st('استلام ✅ | استبدال أو استرجاع خلال 14 يوم')}
+ {st('استلام | استبدال أو استرجاع خلال 14 يوم')}
  </div>
  )}
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && (eo.marqueeText ?? features?.marqueeText) && isSectionOn(storeConfig, 'announcementBar') && (
@@ -3167,7 +3308,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  />
  </div>
 
- {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
+ {((merchantSettings?.promoCodes?.some((c) => c.active)) || newsletterPromo.enabled) && (
  <div>
  <label className="block font-bold mb-1">{st('كود الخصم (اختياري):')}</label>
  <input type="text" dir="ltr" data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
@@ -3278,6 +3419,8 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  newsletterTitle={eo.newsletterTitle ?? st('اشترك واحصل على خصم 10%')}
  newsletterSubtitle={eo.newsletterSubtitle ?? st('اشترك ليصلك جديد المتجر والخصومات')}
  newsletterSubscribed={eoSubscribed}
+ newsletterPromoCode={newsletterPromo.enabled ? newsletterPromo.code : null}
+ newsletterPromoPercent={newsletterPromo.percent}
  onNewsletterSubscribe={() => setEoSubscribed(true)}
  onNavigate={(page) => {
  playClick();
@@ -3290,7 +3433,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  />
  {eoSubscribed && (
  <p data-newsletter-confirmation className="mx-auto mt-3 max-w-[1280px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-center text-sm font-black text-emerald-600 dark:text-emerald-400">
- {st('✓ تم الاشتراك بنجاح — كود الخصم:')} WELCOME10
+ {st('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}
  </p>
  )}
  </div>
@@ -3559,6 +3702,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  )}
  {addedToastEl}
  </div>
+ </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );
 };

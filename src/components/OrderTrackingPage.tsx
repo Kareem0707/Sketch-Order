@@ -1,8 +1,10 @@
 // Sketch Order — M5 order tracking UI (2026-12-13, Worker C).
-// Route: #/track (optionally #/track?q=SK-XXXXXX).
-//  - Anyone can search by order code / store slug or URL / email /
-//    WhatsApp number — GET /api/orders/track sanitizes the query
-//    server-side (strip '#', unwrap URLs, normalize phone/email).
+// Route: #/track (optionally #/track?q=SK-XXXXXX&verify=<email|phone>).
+//  - WAVE 3 (FLOW18/SEC16): tracking needs the order code PLUS a
+//    second factor (the email or WhatsApp used for the order), or a
+//    verified signed-in identity owning the order. A bare code /
+//    slug / email / phone is never enough (enumeration). The form
+//    therefore has TWO inputs: code + verify.
 //  - Signed-in clients also see their own orders list from the
 //    /api/user/sync response ONLY (FIX1: in-memory overwrite, no
 //    localStorage merge/cache first paint). A local pending order
@@ -32,7 +34,7 @@ import {
   type UnsyncedLocalOrder,
 } from '../lib/userSync';
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
-import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import { ADMIN_WHATSAPP_NUMBER, supabase } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
 import { formatDateArLatin } from '../utils/format-numbers';
 
@@ -186,6 +188,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
 
 export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBackHome }) => {
   const [query, setQuery] = useState('');
+  const [verify, setVerify] = useState('');
   const [results, setResults] = useState<TrackOrder[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
@@ -205,14 +208,37 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
   const signedIn = Boolean(signedInEmail);
   const signedInEmailRef = useRef(signedInEmail);
 
-  const search = useCallback(async (raw: string) => {
-    const q = raw.trim();
-    if (!q) return;
+  const search = useCallback(async (rawCode: string, rawVerify: string) => {
+    const code = rawCode.trim();
+    const factor = rawVerify.trim();
+    if (!code) return;
     setSearching(true);
     setError('');
     try {
-      const res = await fetch(`/api/orders/track?q=${encodeURIComponent(q)}`, {
+      // Signed-in identity proof (when available) lets the owner
+      // track with the code alone; guests must add the second factor.
+      const headers: Record<string, string> = {};
+      try {
+        const credential = sessionStorage.getItem('sketch_google_credential');
+        if (credential) headers['x-google-credential'] = credential;
+      } catch {
+        // ignore
+      }
+      if (supabase) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (data.session?.access_token) {
+            headers.Authorization = `Bearer ${data.session.access_token}`;
+          }
+        } catch {
+          // guest tracking continues with code + verify
+        }
+      }
+      const params = new URLSearchParams({ code });
+      if (factor) params.set('verify', factor);
+      const res = await fetch(`/api/orders/track?${params.toString()}`, {
         cache: 'no-store',
+        headers,
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -233,15 +259,20 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     }
   }, []);
 
-  // Deep link #/track?q=SK-XXXXXX searches immediately.
+  // Deep link #/track?q=SK-XXXXXX prefills the code; it searches
+  // immediately only when a verify factor rides along (or the
+  // visitor is signed in) — a bare code is never enough.
   useEffect(() => {
     const hash = window.location.hash || '';
     const qIdx = hash.indexOf('?');
     if (qIdx >= 0) {
-      const q = new URLSearchParams(hash.slice(qIdx + 1)).get('q');
+      const params = new URLSearchParams(hash.slice(qIdx + 1));
+      const q = params.get('q') || params.get('code');
+      const v = params.get('verify') || '';
       if (q) {
         setQuery(q);
-        void search(q);
+        if (v) setVerify(v);
+        if (v || getStoredGoogleProfile()?.email) void search(q, v);
       }
     }
   }, [search]);
@@ -310,29 +341,38 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           </span>
           <h1 className="font-black text-2xl">تتبع طلب موقعك</h1>
           <p className="text-sm font-bold opacity-70 leading-relaxed">
-            اكتب رقم الطلب (SK-XXXXXX) أو رابط متجرك أو إيميلك أو رقم الواتساب اللي طلبت بيه.
+            اكتب رقم الطلب (SK-XXXXXX) ومعاه الإيميل أو رقم الواتساب اللي طلبت بيه — لحماية بياناتك رقم الطلب لوحده مش كفاية.
           </p>
         </header>
 
         <form
-          className="flex gap-2"
+          className="flex flex-col sm:flex-row gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             playClick();
-            void search(query);
+            void search(query, verify);
           }}
         >
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="SK-XXXXXX أو رابط المتجر أو الإيميل أو 01xxxxxxxxx"
-            aria-label="بحث تتبع الطلب"
+            placeholder="رقم الطلب SK-XXXXXX"
+            aria-label="رقم الطلب"
+            dir="ltr"
+            className="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-zinc-900 dark:border-zinc-600 bg-white dark:bg-[#1C1C1C] text-sm font-bold outline-none focus:border-[#D9722B] text-left"
+          />
+          <input
+            type="text"
+            value={verify}
+            onChange={(e) => setVerify(e.target.value)}
+            placeholder="الإيميل أو رقم الواتساب اللي طلبت بيه"
+            aria-label="الإيميل أو رقم الواتساب للتحقق"
             className="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-zinc-900 dark:border-zinc-600 bg-white dark:bg-[#1C1C1C] text-sm font-bold outline-none focus:border-[#D9722B]"
           />
           <button
             type="submit"
-            disabled={searching || !query.trim()}
+            disabled={searching || !query.trim() || (!verify.trim() && !signedIn)}
             className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] disabled:opacity-50 text-white text-sm font-black border-2 border-zinc-900 dark:border-zinc-700"
           >
             <Search className="w-4 h-4" strokeWidth={2} />
@@ -370,11 +410,11 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
             </div>
             {mineState === 'loading' && myOrders.length === 0 ? (
               <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
-                جاري تحميل طلباتك من السحابة...
+                جاري تحميل طلباتك...
               </p>
             ) : mineState === 'error' && myOrders.length === 0 ? (
               <p className="text-sm font-bold text-rose-700 dark:text-rose-300 text-center bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl px-4 py-6">
-                تعذّر تحميل طلباتك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».
+                تعذّر تحميل طلباتك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».
               </p>
             ) : myOrders.length === 0 && unsyncedOrders.length === 0 ? (
               <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">

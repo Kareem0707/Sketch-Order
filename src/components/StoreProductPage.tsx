@@ -430,7 +430,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`${st('صورة')} ${i + 1}`}
                   >
-                    <img src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                    <img loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   </button>
                 ))}
               </div>
@@ -445,7 +445,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`${st('عرض')} ${i + 1}`}
                   >
-                    <img src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
+                    <img loading="lazy" decoding="async" src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
                   </button>
                 ))}
               </div>
