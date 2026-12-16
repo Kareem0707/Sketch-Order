@@ -144,6 +144,11 @@ export type TemplateId =
   | 'sarh'                 // Sarh — Luxury Espresso Machine Monolith Configurator (original, صَرْح)
   | 'inferno'              // Inferno — Artisan Pizza Dark Studio (original, English-first)
   | 'monolith'             // Monolith — Special streetwear drop (original, locked design)
+  | 'atelier'              // Atelier — Special luxury couture (original, locked design)
+  | 'stride'               // Stride — Special sneakers (original, locked design)
+  | 'nexus'                // Nexus — Special electronics (original, locked design)
+  | 'aether'               // Aether — Special perfume/beauty (original, locked design)
+  | 'chrono';              // Chrono — Special watches/jewelry (original, locked design)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

@@ -94,6 +94,11 @@ export const PARADIGM_COMPONENTS: Record<string, ParadigmComponent> = {
   ),
   infernoPizza: lazyParadigm(() => import('./InfernoPizza'), 'InfernoPizza'),
   monolithDrop: lazyParadigm(() => import('./MonolithDrop'), 'MonolithDrop'),
+  atelierCouture: lazyParadigm(() => import('./AtelierCouture'), 'AtelierCouture'),
+  strideKinetic: lazyParadigm(() => import('./StrideKinetic'), 'StrideKinetic'),
+  nexusBlueprint: lazyParadigm(() => import('./NexusBlueprint'), 'NexusBlueprint'),
+  aetherGlass: lazyParadigm(() => import('./AetherGlass'), 'AetherGlass'),
+  chronoVault: lazyParadigm(() => import('./ChronoVault'), 'ChronoVault'),
 };
 
 /**
@@ -124,3 +129,10 @@ export const LazyInfernoPizza: ParadigmComponent =
 /** Monolith alone (cover extraction + interactive demo surfaces). */
 export const LazyMonolithDrop: ParadigmComponent =
   PARADIGM_COMPONENTS.monolithDrop;
+
+/** 2026-12-17 Special five (cover extraction + interactive demo). */
+export const LazyAtelierCouture: ParadigmComponent = PARADIGM_COMPONENTS.atelierCouture;
+export const LazyStrideKinetic: ParadigmComponent = PARADIGM_COMPONENTS.strideKinetic;
+export const LazyNexusBlueprint: ParadigmComponent = PARADIGM_COMPONENTS.nexusBlueprint;
+export const LazyAetherGlass: ParadigmComponent = PARADIGM_COMPONENTS.aetherGlass;
+export const LazyChronoVault: ParadigmComponent = PARADIGM_COMPONENTS.chronoVault;

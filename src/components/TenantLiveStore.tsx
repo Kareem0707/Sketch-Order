@@ -1723,7 +1723,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}
  props={{
  ...paradigmProps,
- ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop'
+ ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault'
  ? { initialLang: storeLang, onLangChange: setCustomerLang }
  : {}),
  }}

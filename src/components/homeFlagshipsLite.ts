@@ -29,7 +29,7 @@ export interface HomeFlagshipLite {
 }
 
 /** Visible template count with zero admin overrides. */
-export const HOME_TEMPLATE_COUNT_LITE = 145;
+export const HOME_TEMPLATE_COUNT_LITE = 150;
 
 export const HOME_FLAGSHIPS_LITE: HomeFlagshipLite[] = [
  {

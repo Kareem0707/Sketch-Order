@@ -62,7 +62,12 @@ export type FeaturedTemplateId =
   | 'riwaq'
   | 'sarh'
   | 'inferno'
-  | 'monolith';
+  | 'monolith'
+  | 'atelier'
+  | 'stride'
+  | 'nexus'
+  | 'aether'
+  | 'chrono';
 
 // ---------------------------------------------------------------------------
 // (a) Size calculator
@@ -3246,6 +3251,16 @@ export interface TemplateFeatures {
    *  diagonal split hero, index rail, velocity ticker, snap deck +
    *  bottom-sheet quick-add, cart sheet + 1-step COD). */
   monolithDrop?: MonolithConfig;
+  /** Atelier couture (Special tier, locked design). */
+  atelierCouture?: SpecialFlagConfig;
+  /** Stride sneakers (Special tier, locked design). */
+  strideKinetic?: SpecialFlagConfig;
+  /** Nexus electronics (Special tier, locked design). */
+  nexusBlueprint?: SpecialFlagConfig;
+  /** Aether perfume/beauty (Special tier, locked design). */
+  aetherGlass?: SpecialFlagConfig;
+  /** Chrono watches/jewelry (Special tier, locked design). */
+  chronoVault?: SpecialFlagConfig;
 }
 
 export interface MonolithConfig {
@@ -3253,6 +3268,14 @@ export interface MonolithConfig {
 }
 
 export const MONOLITH_CONFIG: MonolithConfig = { dropLabel: 'DROP 001' };
+
+/** 2026-12-17 Special five: flag-only config (art direction locked
+ *  in each component; merchant edits identity/copy/images/accent/
+ *  products only). */
+export interface SpecialFlagConfig {
+  special: true;
+}
+export const SPECIAL_FLAG_CONFIG: SpecialFlagConfig = { special: true };
 
 /** Inferno (2026-12-15): customizer upcharges in EGP, owned by the
  *  component (storefront/InfernoPizza.tsx). */
@@ -3784,6 +3807,51 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
       mode: 'scroll',
     },
     freeShippingThreshold: 1000,
+  },
+  atelier: {
+    atelierCouture: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'الهدوء هو الفخامة — مجموعة الكوتور متاحة دلوقتي',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 2500,
+  },
+  stride: {
+    strideKinetic: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'امشِ بسرعتك — دروب السنيكرز متاح دلوقتي',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1500,
+  },
+  nexus: {
+    nexusBlueprint: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'تقنية بدقة هندسية — منظومة NX-01 متاحة دلوقتي',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 3000,
+  },
+  aether: {
+    aetherGlass: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'عطر يطفو حولك — تركيبات أصلية متاحة دلوقتي',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1500,
+  },
+  chrono: {
+    chronoVault: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'الوقت يُقتنى — خزنة الساعات والمجوهرات مفتوحة',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 5000,
   },
 };
 

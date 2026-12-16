@@ -1,7 +1,7 @@
 // Template id -> English one-word display name (Task A, 2026-12-16).
 //
 // GENERATED from studioData.ts catalog nameEn values via
-// templateDisplayName() — 145 entries, verified 145 unique ids.
+// templateDisplayName() — 150 entries, verified 150 unique ids.
 // Exists so light surfaces (Navbar مواقعي cards via MyStoreLifecycle)
 // can resolve a template's display name WITHOUT importing the full
 // 144-template catalog chunk. Regenerate when templates are added or
@@ -123,6 +123,11 @@ export const TEMPLATE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   'juice-smoothie': 'JuiceSmoothie',
   'inferno': 'Inferno',
   'monolith': 'Monolith',
+  'atelier': 'Atelier',
+  'stride': 'Stride',
+  'nexus': 'Nexus',
+  'aether': 'Aether',
+  'chrono': 'Chrono',
   'ecomus': 'Ecomus',
   'glowify': 'Glowify',
   'mariela': 'Mariela',

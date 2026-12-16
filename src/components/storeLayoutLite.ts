@@ -306,6 +306,11 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   inferno: 'menu-6',
   // Monolith (2026-12-16): dark lookbook fallback shape.
   monolith: 'lookbook-1',
+  atelier: 'lookbook-1',
+  stride: 'lookbook-1',
+  nexus: 'lookbook-1',
+  aether: 'lookbook-1',
+  chrono: 'lookbook-1',
 };
 
 /**

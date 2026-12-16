@@ -287,6 +287,11 @@ export const DESIGN_WORLD_PINS: Readonly<Record<string, DesignWorldId>> = {
   'naseem-perfume': 'editorial-serif',
   inferno: 'dark-cinema', // flagship artisan pizza, pitch-black studio
   monolith: 'neo-brutalist-pop', // Special streetwear drop, chamfered slabs
+  atelier: 'editorial-serif', // Special couture, Swiss museum editorial
+  stride: 'neo-brutalist-pop', // Special sneakers, kinetic sliced stages
+  nexus: 'swiss-grid', // Special electronics, obsidian blueprint
+  aether: 'soft-organic', // Special perfume, liquid glass blobs
+  chrono: 'dark-cinema', // Special watches/jewelry, velvet vault
   'maskan-furniture': 'artisan-market',
   'codebase-dev': 'swiss-grid',
   kicks: 'neo-brutalist-pop',

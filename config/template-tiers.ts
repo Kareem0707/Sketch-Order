@@ -40,7 +40,9 @@ export type TemplateTierKind = 'flexible' | 'special';
  * add its slug here in the same change that stamps
  * `tier: 'special'` on its studioData meta entry.
  */
-export const SPECIAL_TEMPLATE_IDS: ReadonlySet<string> = new Set(['inferno', 'monolith']);
+export const SPECIAL_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono',
+]);
 
 /**
  * The tier of a template id. Unknown / empty / non-string ids

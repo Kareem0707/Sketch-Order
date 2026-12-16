@@ -2,9 +2,9 @@
 //
 // Asserts the catalog quality contract over the REAL data path
 // (STUDIO_TEMPLATES + DEFAULT_PRODUCTS_MAP + DEFAULT_CATEGORIES_MAP):
-//   - 145 templates x 20 products = 2,900
+//   - 150 templates x 20 products = 3,000
 //   - 0 «— إصدار N» duplicate products; titles distinct per template
-//     AND globally across all 145 templates (CAT-1: 2,900 distinct)
+//     AND globally across all 150 templates (CAT-1: 3,000 distinct)
 //   - 100% descriptions, one Arabic sentence each (Inferno's 20
 //     explicit English menu descriptions are the documented exception:
 //     its Arabic copy lives in the paradigm component)
@@ -12,7 +12,7 @@
 //     category populated, every product inside the category list
 //   - named-template price bands + subject bans (no cars etc.)
 //   - >= 5 offers per template; pool prices distinct per template
-//   - image uniqueness: 3,024 hero+product slots, all distinct
+//   - image uniqueness: 3,150 hero+product slots, all distinct
 //   - template display names English, one word, unique
 //   - 49 pool-only templates: rich distinct catalogs (titles/descs/cats)
 //
@@ -173,12 +173,12 @@ for (const meta of STUDIO_TEMPLATES) {
   }
 }
 
-if (STUDIO_TEMPLATES.length !== 145) fail(`templates ${STUDIO_TEMPLATES.length}, expected 145`);
-if (total !== 2900) fail(`total products ${total}, expected 2900`);
+if (STUDIO_TEMPLATES.length !== 150) fail(`templates ${STUDIO_TEMPLATES.length}, expected 150`);
+if (total !== 3000) fail(`total products ${total}, expected 3000`);
 if (issar !== 0) fail(`issar duplicates ${issar}, expected 0`);
 if (withDesc !== total) fail(`descriptions ${withDesc}/${total}, expected 100%`);
-if (photoSlots !== 3045 || photoKeys.size !== 3045) {
-  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3045/3045`);
+if (photoSlots !== 3150 || photoKeys.size !== 3150) {
+  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3150/3150`);
 }
 // CAT-1: global title uniqueness — the per-template check above let
 // 14 exact cross-template duplicates through (2,866/2,880 distinct).
@@ -224,4 +224,4 @@ if (failures.length) {
   if (failures.length > 80) console.log(`  ... and ${failures.length - 80} more`);
   process.exit(1);
 }
-console.log('\nPASS: catalog contract holds (0 إصدار, 2900 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3045 unique images).');
+console.log('\nPASS: catalog contract holds (0 إصدار, 3000 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3150 unique images).');

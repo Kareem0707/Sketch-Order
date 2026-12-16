@@ -46,10 +46,10 @@ export const ARCHITECTURE_BY_ID: Readonly<Record<IndustryArchitectureId, Industr
 
 /** Polarity targets for 144: 30% dark / 25% rich / 25% warm / 20% light. */
 export const POLARITY_TARGETS: Readonly<Record<HeroPolarity, number>> = {
-  dark: 43,
-  rich: 36,
-  warm: 36,
-  light: 29,
+  dark: 46,
+  rich: 37,
+  warm: 37,
+  light: 30,
 };
 
 export const LEGACY_ARCHITECTURE_MAP: Readonly<Record<string, IndustryArchitectureId>> = {
@@ -86,6 +86,11 @@ export const LEGACY_ARCHITECTURE_MAP: Readonly<Record<string, IndustryArchitectu
 export const ARCHITECTURE_PINS: Readonly<Record<string, IndustryArchitectureId>> = {
   inferno: 'fullbleed-cinema-center',
   monolith: 'street-poster-brutalist',
+  atelier: 'runway-3-panel-lookbook',
+  stride: 'focal-centered-layered',
+  nexus: 'fullbleed-cinema-center',
+  aether: 'interactive-look-checklist',
+  chrono: 'fullbleed-cinema-center',
   // Naseem: no 50/50 in the 10 — espresso/gold bold colorblock, Amiri serif.
   'naseem-perfume': 'bold-colorblock-editorial',
   'nabta-plants': 'focal-centered-layered',
@@ -235,6 +240,11 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
   'naseem-perfume': 'Amiri',
   inferno: 'Lalezar',
   monolith: 'Changa',
+  atelier: 'Amiri',
+  stride: 'Lalezar',
+  nexus: 'IBM Plex Sans Arabic',
+  aether: 'El Messiri',
+  chrono: 'Reem Kufi',
   'codebase-dev': 'Changa',
   kicks: 'Lalezar',
   'nabta-plants': 'El Messiri',
@@ -268,7 +278,7 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
  * adjacent repeats.
  */
 export const CATALOG_FONT_ASSIGNMENTS: Readonly<Record<string, DisplayFont>> = {
-  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'monolith': 'Changa', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
+  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'monolith': 'Changa', 'atelier': 'Amiri', 'stride': 'Lalezar', 'nexus': 'IBM Plex Sans Arabic', 'aether': 'El Messiri', 'chrono': 'Reem Kufi', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
   'nabta-plants': 'El Messiri', 'sitra-modest': 'Amiri', 'sketch-order': 'IBM Plex Sans Arabic', 'volt': 'Changa',
   'quantum-trade': 'Cairo', 'payflow-tech': 'IBM Plex Sans Arabic', 'aura-store': 'Changa', 'cinehome': 'Cairo',
   'all-store': 'IBM Plex Sans Arabic', 'volt-sport': 'Lalezar', 'bayti-living': 'Reem Kufi', 'electra-ev': 'Changa',
@@ -334,6 +344,11 @@ export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [Industr
   'naseem-perfume': ['bold-colorblock-editorial', 'rich'],
   'inferno': ['fullbleed-cinema-center', 'dark'],
   'monolith': ['street-poster-brutalist', 'dark'],
+  'atelier': ['runway-3-panel-lookbook', 'light'],
+  'stride': ['focal-centered-layered', 'rich'],
+  'nexus': ['fullbleed-cinema-center', 'dark'],
+  'aether': ['interactive-look-checklist', 'warm'],
+  'chrono': ['fullbleed-cinema-center', 'dark'],
   'codebase-dev': ['dark-bento-tech-grid', 'dark'],
   'kicks': ['street-poster-brutalist', 'light'],
   'nabta-plants': ['focal-centered-layered', 'warm'],

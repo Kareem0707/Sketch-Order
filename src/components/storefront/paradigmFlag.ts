@@ -35,6 +35,11 @@ export const PARADIGM_FLAG_ORDER = [
   'monolithConfigurator',
   'infernoPizza',
   'monolithDrop',
+  'atelierCouture',
+  'strideKinetic',
+  'nexusBlueprint',
+  'aetherGlass',
+  'chronoVault',
 ] as const;
 
 export type ParadigmFlag = (typeof PARADIGM_FLAG_ORDER)[number];

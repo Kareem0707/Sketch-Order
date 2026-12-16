@@ -68,7 +68,12 @@ export type ColorSchemeId =
   | 'riwaq'
   | 'sarh'
   | 'inferno'
-  | 'monolith';
+  | 'monolith'
+  | 'atelier'
+  | 'stride'
+  | 'nexus'
+  | 'aether'
+  | 'chrono';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -604,6 +609,61 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#0A0A0B',
     cardBg: '#141416',
     textColor: '#F4F2ED',
+  },
+  {
+    // Atelier (2026-12-17): Special tier locked palette.
+    id: 'atelier',
+    name: 'Atelier',
+    hint: 'كوتور فاخر — #B08D2E على #F6F1E7',
+    dark: false,
+    accent: '#B08D2E',
+    bgPage: '#F6F1E7',
+    cardBg: '#FFFDF8',
+    textColor: '#1C1917',
+  },
+  {
+    // Stride (2026-12-17): Special tier locked palette.
+    id: 'stride',
+    name: 'Stride',
+    hint: 'سنيكرز — #FF4D00 على #F2F2EC',
+    dark: false,
+    accent: '#FF4D00',
+    bgPage: '#F2F2EC',
+    cardBg: '#FFFFFF',
+    textColor: '#12120F',
+  },
+  {
+    // Nexus (2026-12-17): Special tier locked palette.
+    id: 'nexus',
+    name: 'Nexus',
+    hint: 'إلكترونيات — #22D3EE على #07090D',
+    dark: true,
+    accent: '#22D3EE',
+    bgPage: '#07090D',
+    cardBg: '#0D1117',
+    textColor: '#E6EDF3',
+  },
+  {
+    // Aether (2026-12-17): Special tier locked palette.
+    id: 'aether',
+    name: 'Aether',
+    hint: 'عطور وعناية — #7C5CBF على #F3EDE3',
+    dark: false,
+    accent: '#7C5CBF',
+    bgPage: '#F3EDE3',
+    cardBg: '#FFFDF8',
+    textColor: '#2A2118',
+  },
+  {
+    // Chrono (2026-12-17): Special tier locked palette.
+    id: 'chrono',
+    name: 'Chrono',
+    hint: 'ساعات ومجوهرات — #C9A227 على #0B0A08',
+    dark: true,
+    accent: '#C9A227',
+    bgPage: '#0B0A08',
+    cardBg: '#161310',
+    textColor: '#F3EBDD',
   },
 ];
 

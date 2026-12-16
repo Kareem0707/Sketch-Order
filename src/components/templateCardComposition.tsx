@@ -140,6 +140,11 @@ import { isSpecialTemplate } from '../../config/template-tiers';
 import {
   LazyInfernoPizza,
   LazyMonolithDrop,
+  LazyAtelierCouture,
+  LazyStrideKinetic,
+  LazyNexusBlueprint,
+  LazyAetherGlass,
+  LazyChronoVault,
   PARADIGM_COMPONENTS,
   type ParadigmComponent,
 } from './storefront/paradigmRegistry';
@@ -4451,7 +4456,14 @@ const InfernoCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, layout }) => {
-  const SpecialCover = theme.template.id === 'monolith' ? LazyMonolithDrop : LazyInfernoPizza;
+  const SpecialCover =
+    theme.template.id === 'monolith' ? LazyMonolithDrop
+    : theme.template.id === 'atelier' ? LazyAtelierCouture
+    : theme.template.id === 'stride' ? LazyStrideKinetic
+    : theme.template.id === 'nexus' ? LazyNexusBlueprint
+    : theme.template.id === 'aether' ? LazyAetherGlass
+    : theme.template.id === 'chrono' ? LazyChronoVault
+    : LazyInfernoPizza;
   return (
   <Suspense
     fallback={
@@ -4478,7 +4490,7 @@ const InfernoCoverFirstFold: React.FC<{
     freeShipThreshold={1000}
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
-    initialLang={theme.template.id === 'monolith' ? 'ar' : 'en'}
+    initialLang={theme.template.id === 'inferno' ? 'en' : 'ar'}
   />
   </Suspense>
   );
@@ -4491,7 +4503,7 @@ export function paradigmCoverComponentFor(
 ): ParadigmComponent | undefined {
   const flag = theme.paradigmFlag;
   // Inferno has its own firstFoldOnly cover extraction above.
-  if (!flag || flag === 'infernoPizza' || flag === 'monolithDrop') return undefined;
+  if (!flag || flag === 'infernoPizza' || flag === 'monolithDrop' || flag === 'atelierCouture' || flag === 'strideKinetic' || flag === 'nexusBlueprint' || flag === 'aetherGlass' || flag === 'chronoVault') return undefined;
   return PARADIGM_COMPONENTS[flag];
 }
 
@@ -4552,7 +4564,7 @@ const CoverFirstFold: React.FC<{
   override?: TemplateOverride;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, override, layout }) => {
-  if (theme.template.id === 'inferno' || theme.template.id === 'monolith') {
+  if (isSpecialTemplate(theme.template.id)) {
     return <InfernoCoverFirstFold theme={theme} layout={layout} />;
   }
   const paradigmComponent = paradigmCoverComponentFor(theme);
@@ -4975,15 +4987,23 @@ export const TemplateLiveStorefront: React.FC<{
   // storefront wired to the demo cart; static covers keep the
   // MiniStorefront (dark menu-6 axes + real products) exactly like
   // every other paradigm template's card.
+  const SpecialDemo =
+    template.id === 'monolith' ? LazyMonolithDrop
+    : template.id === 'atelier' ? LazyAtelierCouture
+    : template.id === 'stride' ? LazyStrideKinetic
+    : template.id === 'nexus' ? LazyNexusBlueprint
+    : template.id === 'aether' ? LazyAetherGlass
+    : template.id === 'chrono' ? LazyChronoVault
+    : null;
   const infernoBody =
-    interactive && (template.id === 'inferno' || template.id === 'monolith') && demo ? (
+    interactive && (template.id === 'inferno' || SpecialDemo) && demo ? (
       <Suspense
         fallback={
           <div className="min-h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
         }
       >
-      {template.id === 'monolith' ? (
-      <LazyMonolithDrop
+      {SpecialDemo ? (
+      <SpecialDemo
         products={theme.products}
         currency="ج.م"
         accent={theme.accent}
@@ -5136,6 +5156,7 @@ export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
   'inferno', // flagship artisan pizza (2026-12-15)
   'monolith', // Special streetwear drop (2026-12-16)
+  'atelier', 'stride', 'nexus', 'aether', 'chrono', // Special five (2026-12-17)
 ]);
 
 // ---------------------------------------------------------------------------
