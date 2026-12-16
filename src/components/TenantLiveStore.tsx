@@ -59,7 +59,7 @@ import {
 import { compressReceiptImage } from '../lib/receiptImage';
 import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { fetchPendingStoreBySlug } from '../hooks/useMyStores';
-import { generateOrderId } from '../lib/orderIds';
+import { generateIdempotencyKey, generateOrderId } from '../lib/orderIds';
 import type { EasyOrdersOptions } from './studioData';
 import { STUDIO_TEMPLATES, storeLayoutFor, resolveStoreLayout, layoutPresetById, layoutFamilyForPreset, paradigmClassFor, designWorldClassFor, designWorldVarsFor, resolveDesignWorld, TEMPLATE_TAGLINES_MAP } from './studioData';
 import { getColorScheme } from './studioColorSchemes';
@@ -101,30 +101,10 @@ import { ColorwaySwitcher } from './storefront/ColorwaySwitcher';
 import { BundleCalculator } from './storefront/BundleCalculator';
 import { BentoHero } from './storefront/BentoHero';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
-// Paradigm storefronts (Batch 14): each template owns its whole viewport.
-import { AtharBlinds } from './storefront/AtharBlinds';
-import { DiyaDualTrack } from './storefront/DiyaDualTrack';
-import { MadarGallery } from './storefront/MadarGallery';
-import { NawahArchive } from './storefront/NawahArchive';
-import { PortOS } from './storefront/PortOS';
-import { MeterOS } from './storefront/MeterOS';
-import { SafoCanvas } from './storefront/SafoCanvas';
-import { RashfaDispenser } from './storefront/RashfaDispenser';
-import { NadaRitual } from './storefront/NadaRitual';
-import { HalProofStage } from './storefront/HalProofStage';
-import { NaseejRunway } from './storefront/NaseejRunway';
-import { ChromaDeck } from './storefront/ChromaDeck';
-import { ArdLookbook } from './storefront/ArdLookbook';
-import { NumoMilestones } from './storefront/NumoMilestones';
-import { VoltLabStack } from './storefront/VoltLabStack';
-import { MihwarBento } from './storefront/MihwarBento';
-import { NasaqBroadsheet } from './storefront/NasaqBroadsheet';
-import { KadrFilmstrip } from './storefront/KadrFilmstrip';
-import { SabkChapters } from './storefront/SabkChapters';
-import { FariqDuel } from './storefront/FariqDuel';
-import { RiwaqRibbons } from './storefront/RiwaqRibbons';
-import { SarhConfigurator } from './storefront/SarhConfigurator';
-import { InfernoPizza } from './storefront/InfernoPizza';
+// Paradigm storefronts (Batch 14): each template owns its whole
+// viewport. BUN-01: lazy registry — only this store's paradigm chunk
+// downloads, never all 23.
+import { ParadigmStorefront, paradigmFlagFor } from './storefront/paradigmRegistry';
 import { SmartStoreImage } from './storefront/SmartStoreImage';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
@@ -272,11 +252,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptError, setReceiptError] = useState('');
  const [checkoutBusy, setCheckoutBusy] = useState(false);
- // CODE-21 idempotency: one stable orderId per checkout fingerprint
- // (cart+customer+method). Retry/double-click reuses it; the server
- // dedupes by display_id and returns the existing order.
- const checkoutAttemptRef = useRef<{ fingerprint: string; orderId: string } | null>(null);
- const codAttemptRef = useRef<{ fingerprint: string; orderId: string } | null>(null);
+ // DB-02/06 idempotency: one stable SECRET key per checkout
+ // fingerprint (cart+customer+method). Retry/double-click reuses
+ // it; the server stores only its hash, mints display_id itself,
+ // and answers a duplicate with a minimal order (no PII). orderId
+ // here is only the offline/local-mode id.
+ const checkoutAttemptRef = useRef<{ fingerprint: string; orderId: string; idempotencyKey: string } | null>(null);
+ const codAttemptRef = useRef<{ fingerprint: string; orderId: string; idempotencyKey: string } | null>(null);
  const [copiedPayNumber, setCopiedPayNumber] = useState(false);
  // Auto-select the first enabled method once the store (and its
  // payment settings) load; keep the shopper's pick while it stays enabled.
@@ -506,6 +488,50 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="text-center space-y-3">
  <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
  <p className="font-bold">{st('جاري تحميل المتجر المستقل...')}</p>
+ </div>
+ </div>
+ );
+ }
+
+ // LIFE-1 (Pass A): TOP-LEVEL status gate — every branch below
+ // (paradigm, product page, standard/easyOrders) is shoppable, so a
+ // non-active store must stop HERE, before any cart/checkout/receipt
+ // upload. Before this, suspended paradigm/product branches sold
+ // normally and the server only rejected at submit — after the
+ // shopper had already transferred money. Pending keeps its holding
+ // page above; suspended/archived/unknown get this Arabic gate.
+ if (store.status !== 'active') {
+ const gateCopy =
+ store.status === 'suspended'
+ ? {
+ title: st('المتجر متوقف مؤقتاً'),
+ body: st('المتجر ده متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي. لو انت صاحب المتجر، راجع إدارة سكتش أوردر لإعادة تفعيله.'),
+ }
+ : store.status === 'archived'
+ ? {
+ title: st('المتجر لم يعد متاحاً'),
+ body: st('المتجر ده اتأرشف ومش بيستقبل طلبات. شكراً لزيارتك — تقدر تتصفح قوالب سكتش أوردر وتطلب متجرك الخاص.'),
+ }
+ : store.status === 'pending'
+ ? {
+ title: st('المتجر قيد التجهيز'),
+ body: st('الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول.'),
+ }
+ : {
+ title: st('المتجر غير متاح حالياً'),
+ body: st('المتجر ده مش مفعّل لاستقبال الطلبات دلوقتي. جرّب تاني بعد شوية أو راجع إدارة سكتش أوردر.'),
+ };
+ return (
+ <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6" dir="rtl" data-store-status-gate={store.status}>
+ <div className="text-center space-y-4 max-w-md">
+ <p className="text-3xl sm:text-4xl font-black leading-snug">{st('متجر')} <Bdi>{store.brandName}</Bdi></p>
+ <p className="text-xl font-black text-[#D9722B]">{gateCopy.title}</p>
+ <p className="font-bold text-zinc-600 leading-relaxed">{gateCopy.body}</p>
+ <div className="flex items-center justify-center gap-2">
+ <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">{st('تحديث الحالة الآن ↻')}</button>
+ <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">{st('الرجوع للرئيسية')}</button>
+ </div>
+ <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
  </div>
  </div>
  );
@@ -786,6 +812,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  : (storeLang === 'en' ? `${Math.floor(toastMinutes / 1440)} d ago` : `قبل ${Math.floor(toastMinutes / 1440)} يوم`);
 
  const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor, qty = 1) => {
+ if (store.status !== 'active') return; // LIFE-1 gate (defense in depth)
  if (isSoldOut(product)) return; // Module 7: نفذت الكمية never enters the cart
  // M5: clamp to tracked stock (variant-aware); untracked = unlimited.
  const tracked = stockOf(product, size, color);
@@ -918,7 +945,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // renders the server's authoritative order. The localStorage
  // path remains only for the fully-offline (no Supabase) mode.
  const submitStoreCheckout = async (payload: {
-   orderId: string;
+   idempotencyKey: string;
    customerName: string;
    customerPhone: string;
    customerGovernorate: string;
@@ -987,6 +1014,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Submit Order
  const handleCompleteOrder = async (e: React.FormEvent) => {
  e.preventDefault();
+ if (store.status !== 'active') return; // LIFE-1: never take a receipt for a dead store
  if (cart.length === 0 || checkoutBusy) return;
  // M5 pre-checkout stock validation against the live catalog:
  // نفذت الكمية / over-stock blocks with a clear message. (The
@@ -1013,7 +1041,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    total: checkoutTotal,
  });
  if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
-   checkoutAttemptRef.current = { fingerprint, orderId: generateOrderId('ORD') };
+   checkoutAttemptRef.current = { fingerprint, orderId: generateOrderId('ORD'), idempotencyKey: generateIdempotencyKey() };
  }
  const orderId = checkoutAttemptRef.current.orderId;
  try {
@@ -1062,7 +1090,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    announceConfirmedOrder(localOrder);
  } else {
    const result = await submitStoreCheckout({
-     orderId,
+     idempotencyKey: checkoutAttemptRef.current.idempotencyKey,
      customerName,
      customerPhone,
      customerGovernorate: customerGov,
@@ -1104,6 +1132,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // (InstaPay / Vodafone Cash untouched). The server re-prices the
  // lines from the catalog; the form's displayed total is advisory.
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+ if (store.status !== 'active') {
+   return { ok: false, error: st('المتجر متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي') };
+ }
  // Module 2: quick-order is COD-only, so it respects the merchant's
  // payment settings — COD off means shoppers use cart checkout.
  if (!paymentSettings.cod.enabled) {
@@ -1123,7 +1154,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    total: order.total,
  });
  if (codAttemptRef.current?.fingerprint !== codFingerprint) {
-   codAttemptRef.current = { fingerprint: codFingerprint, orderId: generateOrderId('ORD') };
+   codAttemptRef.current = { fingerprint: codFingerprint, orderId: generateOrderId('ORD'), idempotencyKey: generateIdempotencyKey() };
  }
  const orderId = codAttemptRef.current.orderId;
  if (!isSupabaseConfigured) {
@@ -1155,7 +1186,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    return { ok: true, orderId };
  }
  const result = await submitStoreCheckout({
-   orderId,
+   idempotencyKey: codAttemptRef.current.idempotencyKey,
    customerName: fields.name,
    customerPhone: fields.phone,
    customerGovernorate: fields.governorate,
@@ -1470,31 +1501,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {st('✓ تمت الإضافة')}
  </div>
  ) : null;
- if (
- features?.accordionBlinds ||
- features?.dualTrack ||
- features?.galleryDock ||
- features?.archiveTable ||
- features?.studioOS ||
- features?.studioOSLight ||
- features?.spatialCanvas ||
- features?.dispenserBox ||
- features?.ritualConcierge ||
- features?.proofStage ||
- features?.runwayRail ||
- features?.cardDeck ||
- features?.lookbookSpread ||
- features?.milestoneTrack ||
- features?.stackTimeline ||
- features?.bentoGrid ||
- features?.broadsheet ||
- features?.filmstrip ||
- features?.luggageChapters ||
- features?.vsDuel ||
- features?.kineticRibbons ||
- features?.monolithConfigurator ||
- features?.infernoPizza
- ) {
+ const paradigmFlag = paradigmFlagFor(features as Record<string, unknown> | undefined);
+ if (paradigmFlag) {
  const paradigmAccent = liveAccent;
  const paradigmProps = {
  products: storeConfig.products,
@@ -1516,31 +1524,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  storeName: storeConfig.storeName,
  onBackToHome,
  };
- let paradigmEl: React.ReactNode = null;
- if (features?.accordionBlinds) paradigmEl = <AtharBlinds {...paradigmProps} />;
- if (features?.dualTrack) paradigmEl = <DiyaDualTrack {...paradigmProps} />;
- if (features?.galleryDock) paradigmEl = <MadarGallery {...paradigmProps} />;
- if (features?.archiveTable) paradigmEl = <NawahArchive {...paradigmProps} />;
- if (features?.studioOS) paradigmEl = <PortOS {...paradigmProps} />;
- if (features?.studioOSLight) paradigmEl = <MeterOS {...paradigmProps} />;
- if (features?.spatialCanvas) paradigmEl = <SafoCanvas {...paradigmProps} />;
- if (features?.dispenserBox) paradigmEl = <RashfaDispenser {...paradigmProps} />;
- if (features?.ritualConcierge) paradigmEl = <NadaRitual {...paradigmProps} />;
- if (features?.proofStage) paradigmEl = <HalProofStage {...paradigmProps} />;
- if (features?.runwayRail) paradigmEl = <NaseejRunway {...paradigmProps} />;
- if (features?.cardDeck) paradigmEl = <ChromaDeck {...paradigmProps} />;
- if (features?.lookbookSpread) paradigmEl = <ArdLookbook {...paradigmProps} />;
- if (features?.milestoneTrack) paradigmEl = <NumoMilestones {...paradigmProps} />;
- if (features?.stackTimeline) paradigmEl = <VoltLabStack {...paradigmProps} />;
- if (features?.bentoGrid) paradigmEl = <MihwarBento {...paradigmProps} />;
- if (features?.broadsheet) paradigmEl = <NasaqBroadsheet {...paradigmProps} />;
- if (features?.filmstrip) paradigmEl = <KadrFilmstrip {...paradigmProps} />;
- if (features?.luggageChapters) paradigmEl = <SabkChapters {...paradigmProps} />;
- if (features?.vsDuel) paradigmEl = <FariqDuel {...paradigmProps} />;
- if (features?.kineticRibbons) paradigmEl = <RiwaqRibbons {...paradigmProps} />;
- if (features?.monolithConfigurator) paradigmEl = <SarhConfigurator {...paradigmProps} />;
- if (features?.infernoPizza) paradigmEl = <InfernoPizza {...paradigmProps} initialLang={storeLang} onLangChange={setCustomerLang} />;
- if (!paradigmEl) paradigmEl = <RashfaDispenser {...paradigmProps} />;
+ const paradigmEl = (
+ <ParadigmStorefront
+ flag={paradigmFlag}
+ fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}
+ props={{
+ ...paradigmProps,
+ ...(paradigmFlag === 'infernoPizza'
+ ? { initialLang: storeLang, onLangChange: setCustomerLang }
+ : {}),
+ }}
+ />
+ );
  return (
  <StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
@@ -1674,11 +1669,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <MotionEffectsOverlays effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
  {/* No platform banner above a live store: the shopper sees the
      store itself from y=0. (Demo PreviewTopBar is untouched.) */}
- {store?.status === 'suspended' && (
-        <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] px-4 py-2 text-center text-xs font-black flex items-center justify-center gap-2" style={{ order: -30 }}>
-          <span>{st('تنبيه: هذا المتجر معطل مؤقتاً بواسطة الإدارة. يُرجى مراجعة إدارة منصة سكتش أوردر لإعادة تفعيله.')}</span>
-        </div>
-      )}
+ {/* LIFE-1: suspended/archived stores never reach this branch —
+     the top-level status gate above returns first. */}
  {/* ======================================================== */}
  {/* 1. STORE HEADER */}
  {/* ======================================================== */}

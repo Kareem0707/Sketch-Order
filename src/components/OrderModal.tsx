@@ -31,6 +31,7 @@ import {
   loadGoogleIdentityScript,
 } from '../services/googleAuthService';
 import { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { fetchStoreSlugTaken } from '../lib/tenantStoreReads';
 import { EGYPT_GOVERNORATES, normalizeGovernorate } from '../lib/governorates';
 import {
   CLIENT_GOOGLE_CHANGE_EVENT,
@@ -667,18 +668,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          if (!cancelled) setSlugCheck({ slug: cleanSubdomain, status: 'unknown' });
          return;
        }
-       const { data, error } = await supabase
-         .from('tenant_stores')
-         .select('subdomain,status')
-         .eq('subdomain', cleanSubdomain)
-         .maybeSingle();
+       // DB-01: no base-table SELECT — slug status via RPC helper.
+       const holds = await fetchStoreSlugTaken(cleanSubdomain);
        if (cancelled) return;
-       const holds = Boolean(
-         data && ['active', 'pending'].includes(String(data.status ?? 'active')),
-       );
        setSlugCheck({
          slug: cleanSubdomain,
-         status: error ? 'unknown' : holds ? 'taken' : 'free',
+         status: holds === null ? 'unknown' : holds ? 'taken' : 'free',
        });
      })();
    }, 450);

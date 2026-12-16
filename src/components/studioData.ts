@@ -13519,11 +13519,11 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
 // AND the merchant already has a live store, the draft is also pushed to
 // that store's record (never creates a phantom store).
 
-export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } | null => {
+export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } | null => {
   try {
     const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
     if (!raw) return null;
-    const parsed = safeJsonParse<{ templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } | null>(raw, null, (v): v is { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
+    const parsed = safeJsonParse<{ templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } | null>(raw, null, (v): v is { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
     if (!parsed || typeof parsed.templateId !== 'string' || !parsed.storeConfig) return null;
     if (!STUDIO_TEMPLATES_CATALOG.some((t) => t.id === parsed.templateId)) return null;
     return parsed;

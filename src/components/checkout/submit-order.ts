@@ -17,6 +17,10 @@
 //   - Retries reuse the same order id (idempotencyKey), so the
 //     server can dedupe a retry after an ambiguous timeout.
 import type { ClientOrderRequest } from '../../types';
+import {
+  MAX_ORDER_PAYLOAD_BYTES,
+  PAYLOAD_TOO_LARGE_AR,
+} from '../../../config/payload-limits';
 import { supabase } from '../../lib/supabase';
 import { safeJsonParse } from '../../lib/safe';
 
@@ -181,6 +185,24 @@ export async function postOrderSubmit(
   payload: CheckoutSubmitPayload,
   timeoutMs: number = ORDER_SUBMIT_TIMEOUT_MS,
 ): Promise<CheckoutSubmitSuccess> {
+  // VER-01 preflight: serialize ONCE and measure UTF-8 bytes before
+  // anything is sent. Over 2.5MB (Studio base64 images + receipt)
+  // the platform would 413 with no Arabic explanation — block here
+  // with guidance instead. 413 = not retryable as-is.
+  const requestBody = JSON.stringify({
+    ...payload.order,
+    orderCode: payload.idempotencyKey,
+    receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`,
+    receiptName: payload.receipt.fileName,
+  });
+  const payloadBytes = new TextEncoder().encode(requestBody).length;
+  if (payloadBytes > MAX_ORDER_PAYLOAD_BYTES) {
+    throw new OrderSubmitError(
+      PAYLOAD_TOO_LARGE_AR,
+      413,
+      `POST ${ORDER_SUBMIT_URL} preflight payloadBytes=${payloadBytes} limit=${MAX_ORDER_PAYLOAD_BYTES}`,
+    );
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res: Response;
@@ -188,7 +210,7 @@ export async function postOrderSubmit(
     res = await fetch(ORDER_SUBMIT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-      body: JSON.stringify({ ...payload.order, orderCode: payload.idempotencyKey, receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`, receiptName: payload.receipt.fileName }),
+      body: requestBody,
       signal: ctrl.signal,
     });
   } catch (err) {

@@ -23,8 +23,8 @@ import { formatNum } from '../../utils/format-numbers';
 import {
   BACKUP_DOMAIN_LABELS_AR,
   BACKUP_TRIGGER_LABELS_AR,
-  backupFileName,
   createBackup,
+  downloadBackupSnapshot,
   deleteBackup,
   getBackupSnapshot,
   listBackups,
@@ -64,15 +64,9 @@ const TRIGGER_TONES: Record<BackupEntry['triggerType'], PillTone> = {
   auto_upgrade_guard: 'amber',
 };
 
-function downloadSnapshot(snapshot: AdminBackupSnapshot): void {
-  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = backupFileName(snapshot);
-  link.click();
-  URL.revokeObjectURL(url);
-}
+// BAK-1: shared helper reports whether the download was actually
+// dispatched; persistence flags come from createBackup itself.
+const downloadSnapshot = downloadBackupSnapshot;
 
 function fmtSize(sizeBytes: number | null): string {
   if (sizeBytes === null) return '—';
@@ -139,12 +133,16 @@ export const BackupsModule: React.FC<BackupsModuleProps> = ({
         trigger: 'manual',
       });
       // Instant JSON download — the file exists even pre-SQL.
-      downloadSnapshot(result.snapshot);
+      const downloaded = downloadSnapshot(result.snapshot);
       setLabel('');
+      const persisted =
+        result.persistedCloud || result.persistedLocal || downloaded;
       onToast(
         result.warningAr ??
-          `اتعملت نسخة احتياطية واتحفظت في السحابة (${fmtSize(result.entry.sizeBytes)}) — وملف JSON نزل على جهازك.`,
-        !result.warningAr,
+          (persisted
+            ? `اتعملت نسخة احتياطية (${fmtSize(result.entry.sizeBytes)}) — ${result.persistedCloud ? 'اتحفظت في السحابة' : result.persistedLocal ? 'اتحفظت محلياً على الجهاز ده' : 'نزلت كملف JSON على جهازك'}.`
+            : 'النسخة اتعملت بس ما اتحفظتش في أي مكان — نزّلها كملف JSON دلوقتي.'),
+        persisted && !result.warningAr,
       );
       await refresh();
     } catch (err) {
