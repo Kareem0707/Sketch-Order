@@ -1,0 +1,21 @@
+/* Special Templates shared primitives (Phase 2, 2026-12-16).
+   Imported only by primitive modules, so it rides the lazy
+   per-template chunk — never the entry/home/templates bundles.
+   GPU-only: transform / opacity / clip-path. Logical properties
+   throughout for RTL/LTR mirroring. */
+.sp-root{--sp-accent:var(--special-accent,#e63926);--sp-accent-strong:var(--special-accent-strong,#e84938);--sp-accent-ink:var(--special-accent-ink,#111);--sp-accent-text:var(--special-accent-text,#ff6b57);--sp-glow:var(--special-glow,rgba(230,57,38,.45));--sp-tint:var(--special-surface-tint,#1a0f0e);--sp-hairline:var(--special-hairline,rgba(230,57,38,.32));--sp-hairline-strong:var(--special-hairline-strong,rgba(230,57,38,.55))}
+@keyframes sp-levitate{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes sp-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+[dir="rtl"] .sp-marquee-track{animation-direction:reverse}
+.sp-levitate{animation:sp-levitate 7s ease-in-out infinite;will-change:transform}
+.sp-marquee-track{display:flex;width:max-content;animation:sp-marquee var(--sp-marquee-duration,28s) linear infinite;will-change:transform}
+.sp-snap-deck{scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sp-snap-deck::-webkit-scrollbar{display:none}
+.sp-snap-item{scroll-snap-align:center;scroll-snap-stop:always}
+.sp-tap{min-width:44px;min-height:44px}
+.sp-tap:active{transform:scale(.96)}
+.sp-focus:focus-visible{outline:2px solid var(--sp-accent-text);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){
+  .sp-levitate,.sp-marquee-track{animation:none!important}
+  .sp-tap:active{transform:none}
+}
