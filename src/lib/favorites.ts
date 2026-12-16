@@ -8,7 +8,7 @@
 // First visit starts EMPTY: the old showcase page pre-liked two templates
 // in memory only, which was demo data, not the user's choice.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 // BUN-02: light facade — statically importing userSync here pulled
 // supabase-js into the entry shell via FloatingBottomNav.
 import { queueSaveFavorites, stampLocalStateOwner } from './cloudQueue';
@@ -70,24 +70,28 @@ export function useFavorites() {
     };
   }, []);
 
-  // Closure-based (not a setState updater) so the toggle event can be
-  // dispatched exactly once per tap with the right `added` value.
-  const toggleFavorite = useCallback(
-    (id: string) => {
-      const added = !favorites.includes(id);
-      const next = added ? [...favorites, id] : favorites.filter((f) => f !== id);
-      saveFavorites(next);
-      setFavorites(next);
-      try {
-        window.dispatchEvent(
-          new CustomEvent(FAVORITE_TOGGLED_EVENT, { detail: { id, added } }),
-        );
-      } catch {
-        // Ignore — the favorite itself is already saved.
-      }
-    },
-    [favorites],
-  );
+  // PERF-01: toggleFavorite has a STABLE identity (ref-read latest
+  // list) so memoised template cards don't all re-render on every
+  // heart tap just because the callback identity changed. Reading
+  // through the ref (updated synchronously below) also closes the
+  // stale-closure toggle loss when two hearts tap in one tick.
+  const favoritesRef = useRef(favorites);
+  favoritesRef.current = favorites;
+  const toggleFavorite = useCallback((id: string) => {
+    const current = favoritesRef.current;
+    const added = !current.includes(id);
+    const next = added ? [...current, id] : current.filter((f) => f !== id);
+    favoritesRef.current = next;
+    saveFavorites(next);
+    setFavorites(next);
+    try {
+      window.dispatchEvent(
+        new CustomEvent(FAVORITE_TOGGLED_EVENT, { detail: { id, added } }),
+      );
+    } catch {
+      // Ignore — the favorite itself is already saved.
+    }
+  }, []);
 
   const isFavorite = useCallback((id: string) => favorites.includes(id), [favorites]);
 

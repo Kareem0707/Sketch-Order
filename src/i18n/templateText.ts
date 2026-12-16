@@ -61,7 +61,7 @@ export const tplTagline = (meta: TemplateMetaLike, t: TFunction): string =>
   getTemplateOverride(meta.id)?.layoutConfig?.taglineAr ??
   pick(t, `templates.${meta.id}.tagline`, meta.tagline ?? meta.description);
 
-/** Localized mockup preview strings (TemplateDualDeviceMockup demo content). */
+/** Localized mockup preview strings (template demo content). */
 export interface MockupUiLike {
   headline: string;
   subhead: string;

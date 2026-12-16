@@ -69,10 +69,21 @@ import {
 } from '../dataLossGuards';
 import { safeLocalSet, safeJsonParse } from '../safe';
 import { fetchAllPaginated } from '../paginated';
+import { withCrossTabLock } from '../crossTabLock';
 
 export const BACKUP_SCHEMA_VERSION = '2.2';
 export const BACKUPS_STORAGE_KEY = 'sketch_admin_backups_v1';
 const LOCAL_BACKUP_CAP = 10;
+/** VER-03: snapshots larger than this are download-only — an
+ *  unbounded JSONB insert / localStorage mirror write would fail
+ *  opaquely (or evict everything else) instead of honestly. */
+export const MAX_BACKUP_SNAPSHOT_BYTES = 8_000_000;
+/** Import/restore hard cap (a bigger file is not a Sketch backup). */
+export const MAX_BACKUP_IMPORT_BYTES = 16_000_000;
+/** Overall collect deadline (BAK-4): expiry => partial, never hang. */
+export const BACKUP_COLLECT_DEADLINE_MS = 90_000;
+/** Overall restore deadline (VER-03). */
+export const BACKUP_RESTORE_DEADLINE_MS = 180_000;
 // cloudSyncEngine.SETTINGS_CACHE_KEY (literal to avoid an import cycle:
 // the sync engine calls maybePreSyncBackup from here).
 const SETTINGS_CACHE_KEY = 'sketch_admin_settings_cache';
@@ -286,6 +297,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * sanitisers and drops malformed order/customer/store records.
  */
 export function validateBackupSnapshot(raw: unknown): ValidateBackupResult {
+  if (isRecord(raw)) {
+    try {
+      if (JSON.stringify(raw).length > MAX_BACKUP_IMPORT_BYTES) {
+        return {
+          ok: false,
+          errorAr: 'ملف النسخة الاحتياطية أكبر من الحد المسموح (16MB) — مش هيتستعاد.',
+        };
+      }
+    } catch {
+      return { ok: false, errorAr: 'الملف مش نسخة احتياطية صالحة.' };
+    }
+  }
   if (!isRecord(raw)) {
     return { ok: false, errorAr: 'الملف مش نسخة احتياطية صالحة — لازم يكون ملف JSON صادر من لوحة الأدمن.' };
   }
@@ -416,25 +439,58 @@ function storageJson<T>(key: string, fallback: T): T {
   }
 }
 
-async function collectSettings(): Promise<Record<string, unknown>> {
+interface CollectSettingsResult {
+  settings: Record<string, unknown>;
+  /** BAK-6: set when the cloud read failed/incomplete and local
+   *  values were substituted — the snapshot is then PARTIAL, never
+   *  silently labelled complete. */
+  partialError: BackupPartialError | null;
+}
+
+async function collectSettings(
+  signal?: AbortSignal,
+): Promise<CollectSettingsResult> {
+  let partialError: BackupPartialError | null = null;
   if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.from('admin_settings').select('key, value');
-      if (!error && data && data.length > 0) {
-        const map: Record<string, unknown> = {};
-        for (const row of data as { key: string; value: unknown }[]) map[row.key] = SECURITY_SETTING_KEYS.has(row.key) ? { redacted: true } : row.value;
-        return map;
+    const client = supabase;
+    const read = await fetchAllPaginated<{ key: string; value: unknown }>(
+      (from, to, pageSignal) =>
+        client
+          .from('admin_settings')
+          .select('key, value')
+          .order('key', { ascending: true })
+          .range(from, to)
+          .abortSignal(pageSignal),
+      { signal },
+    );
+    if (read.complete) {
+      const map: Record<string, unknown> = {};
+      for (const row of read.rows) {
+        map[row.key] = SECURITY_SETTING_KEYS.has(row.key)
+          ? { redacted: true }
+          : row.value;
       }
-    } catch {
-      // Pre-SQL: local settings below.
+      return { settings: map, partialError: null };
     }
+    partialError = {
+      table: 'admin_settings',
+      code: read.error?.code ?? 'read_failed',
+      message:
+        read.error?.message ??
+        'قراءة الإعدادات من السحابة فشلت — اتستخدمت القيم المحلية والنسخة جزئية.',
+    };
   }
   const cached = storageJson<{ settings?: Record<string, unknown> }>(SETTINGS_CACHE_KEY, {});
-  if (cached.settings && Object.keys(cached.settings).length > 0) return cached.settings;
+  if (cached.settings && Object.keys(cached.settings).length > 0) {
+    return { settings: cached.settings, partialError };
+  }
   const local = readLocalNotificationSettings();
   return {
-    notification_email: local.email,
-    auto_notify_admin_email: local.autoNotify,
+    settings: {
+      notification_email: local.email,
+      auto_notify_admin_email: local.autoNotify,
+    },
+    partialError,
   };
 }
 
@@ -505,6 +561,41 @@ export const RAW_CONFLICT_KEYS: Record<string, string> = {
   api_rate_limits: 'key',
 };
 
+/** BAK-3: deterministic collect order per table = its real PK
+ *  (range pagination without ORDER BY duplicates/skips rows past
+ *  1000). tenant_stores' PK is tenant_id, not subdomain. */
+export const RAW_TABLE_ORDER_KEYS: Record<string, string> = {
+  website_orders: 'id',
+  tenant_stores: 'tenant_id',
+  tenant_orders: 'id',
+  admin_orders: 'id',
+  admin_customers: 'id',
+  admin_pricing_plans: 'id',
+  admin_promo_codes: 'id',
+  admin_template_overrides: 'template_slug',
+  admin_settings: 'key',
+  admin_custom_quotes: 'id',
+  plan_upgrade_requests: 'id',
+  admin_audit_logs: 'id',
+  support_conversations: 'id',
+  support_messages: 'id',
+  user_profiles: 'email',
+  user_state: 'email',
+  template_likes_stats: 'slug',
+  template_like_events: 'id',
+  store_products: 'id',
+  store_categories: 'id',
+  store_orders: 'id',
+  inventory_logs: 'id',
+  inventory_ledger: 'id',
+  store_expenses: 'id',
+  store_referrals: 'id',
+  merchant_referrals: 'id',
+  referral_template_claims: 'id',
+  promo_redemptions: 'id',
+  api_rate_limits: 'key',
+};
+
 /** DB-08/BAK-7: FK-safe restore order (parents before children):
  *  tenant_stores before tenant_orders/store_*; tenant_orders before
  *  store_orders; support_conversations before support_messages.
@@ -557,7 +648,7 @@ interface CollectRawResult {
   storageManifest: StorageManifestEntry[];
 }
 
-async function collectRawTables(): Promise<CollectRawResult> {
+async function collectRawTables(signal?: AbortSignal): Promise<CollectRawResult> {
   const out: Record<string, Record<string, unknown>[]> = {};
   const partial_error: BackupPartialError[] = [];
   if (!isSupabaseConfigured || !supabase) {
@@ -572,14 +663,22 @@ async function collectRawTables(): Promise<CollectRawResult> {
     // SEC-18: tenant_stores full rows (owner_email included) are
     // readable only through owner_tenant_stores after Wave 0.
     let source: string = table === 'tenant_stores' ? 'owner_tenant_stores' : table;
-    let result = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
-      client.from(source).select('*').range(from, to),
-    );
+    const orderKey = RAW_TABLE_ORDER_KEYS[table] ?? 'id';
+    const readTable = (src: string) =>
+      fetchAllPaginated<Record<string, unknown>>(
+        (from, to, pageSignal) =>
+          client
+            .from(src)
+            .select('*')
+            .order(orderKey, { ascending: true })
+            .range(from, to)
+            .abortSignal(pageSignal),
+        { signal },
+      );
+    let result = await readTable(source);
     if (!result.complete && source === 'owner_tenant_stores' && result.rows.length === 0) {
       source = 'tenant_stores';
-      result = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
-        client.from(source).select('*').range(from, to),
-      );
+      result = await readTable(source);
     }
     const rows = result.rows;
     if (!result.complete) {
@@ -607,7 +706,25 @@ async function collectRawTables(): Promise<CollectRawResult> {
   for (const bucket of BACKUP_STORAGE_BUCKETS) {
     const queue: string[] = [''];
     let guard = 0;
-    while (queue.length && guard < 500) {
+    while (queue.length) {
+      // BAK-4/5: deadline + BFS guard are PARTIAL errors, never a
+      // silently truncated manifest labelled complete.
+      if (signal?.aborted) {
+        partial_error.push({
+          table: `storage:${bucket}`,
+          code: 'deadline_exceeded',
+          message: 'انتهت مهلة جمع قائمة ملفات التخزين — القائمة جزئية.',
+        });
+        break;
+      }
+      if (guard >= 500) {
+        partial_error.push({
+          table: `storage:${bucket}`,
+          code: 'storage_guard_exceeded',
+          message: `قائمة ملفات ${bucket} عدّت حد 500 مجلد — القائمة جزئية ومش كاملة.`,
+        });
+        break;
+      }
       guard += 1;
       const prefix = queue.shift() as string;
       let listed: { name: string; id: string | null; updated_at?: string | null; metadata?: Record<string, unknown> | null }[] = [];
@@ -615,7 +732,11 @@ async function collectRawTables(): Promise<CollectRawResult> {
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await client.storage
           .from(bucket)
-          .list(prefix, { limit: 1000, offset });
+          .list(
+            prefix,
+            { limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } },
+            signal ? { signal } : undefined,
+          );
         if (error) { listError = error; break; }
         const page = (data ?? []) as typeof listed;
         listed.push(...page);
@@ -658,10 +779,26 @@ export interface CollectInput {
   trigger?: AdminBackupTrigger;
   /** BAK-1: also dispatch a JSON file download (downloadedLocal). */
   download?: boolean;
+  /** Progress stage label (VER-03). */
+  onProgress?: (stageAr: string) => void;
 }
 
 /** Gather every domain from cloud registries + local mirrors. */
 export async function collectSnapshot(input: CollectInput = {}): Promise<AdminBackupSnapshot> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), BACKUP_COLLECT_DEADLINE_MS);
+  try {
+    return await collectSnapshotWithin(input, ctrl.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function collectSnapshotWithin(
+  input: CollectInput,
+  signal: AbortSignal,
+): Promise<AdminBackupSnapshot> {
+  input.onProgress?.('جمع البيانات المحلية والسحابية…');
   const orders =
     input.orders ?? storageJson<ClientOrderRequest[]>('sketch_order_client_requests', []);
   const storesRecord =
@@ -676,8 +813,13 @@ export async function collectSnapshot(input: CollectInput = {}): Promise<AdminBa
     promos: getPricingState().promos,
   }));
   await fetchTemplateOverrides().catch(() => undefined);
-  const settings = await collectSettings();
-  const { rawTables, partial_error, storageManifest } = await collectRawTables();
+  const { settings, partialError: settingsPartial } = await collectSettings(signal);
+  input.onProgress?.('قراءة كل الجداول وقائمة ملفات التخزين…');
+  const { rawTables, partial_error, storageManifest } = await collectRawTables(signal);
+  if (settingsPartial && !partial_error.some((e) => e.table === 'admin_settings')) {
+    partial_error.push(settingsPartial);
+    partial_error.sort((a, b) => a.table.localeCompare(b.table));
+  }
   return buildSnapshot({
     orders,
     customers,
@@ -795,7 +937,13 @@ export interface CreateBackupResult {
  * local mirror; on quota failure the snapshot is still returned so
  * the UI can download it as a file (nothing silently lost).
  */
-export async function createBackup(input: CollectInput = {}): Promise<CreateBackupResult> {
+export function createBackup(input: CollectInput = {}): Promise<CreateBackupResult> {
+  // MT-3/VER-03: one backup creation at a time across tabs (two
+  // presync backups racing would double-write admin_backups).
+  return withCrossTabLock('sketch-backup-create', () => createBackupLocked(input));
+}
+
+async function createBackupLocked(input: CollectInput = {}): Promise<CreateBackupResult> {
   const snapshot = await collectSnapshot(input);
   const sizeBytes = snapshotSizeBytes(snapshot);
   const createdBy = await actorEmail();
@@ -813,8 +961,13 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
   let persistedCloud = false;
   let persistedLocal = false;
   let downloadedLocal = false;
+  // VER-03 size guard: oversized snapshots are download-only.
+  const oversized = sizeBytes > MAX_BACKUP_SNAPSHOT_BYTES;
+  if (oversized) {
+    warningAr = `حجم النسخة ${(sizeBytes / 1_000_000).toFixed(1)}MB عدّى حد الحفظ السحابي/المحلي (8MB) — النسخة هتنزل كملف JSON بس، احتفظ بيه.`;
+  }
 
-  if (isSupabaseConfigured && supabase) {
+  if (!oversized && isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
         .from('admin_backups')
@@ -834,6 +987,7 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
           created_by: createdBy,
         })
         .select('id, created_at')
+        .abortSignal(AbortSignal.timeout(30_000))
         .single();
       if (error) throw error;
       entry = {
@@ -846,11 +1000,11 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
     } catch (err) {
       warningAr = `الحفظ على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — النسخة اتحفظت محلياً على الجهاز ده، وشغّل كود SQL عشان النسخ تتخزن في admin_backups.`;
     }
-  } else {
+  } else if (!oversized) {
     warningAr = 'Supabase مش متوصّل — النسخة اتحفظت محلياً على الجهاز ده بس.';
   }
 
-  if (entry.source === 'local') {
+  if (!oversized && entry.source === 'local') {
     persistedLocal = writeLocalBackups([
       { entry, snapshot },
       ...readLocalBackups(),
@@ -860,7 +1014,7 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
         'مساحة التخزين المحلية مليانة — النسخة مش هتفضل محفوظة هنا، نزّل ملف JSON دلوقتي عشان ما تضيعش.';
     }
   }
-  if (input.download) {
+  if (input.download || oversized) {
     downloadedLocal = downloadBackupSnapshot(snapshot);
   }
 
@@ -900,13 +1054,21 @@ export async function listBackups(): Promise<{ entries: BackupEntry[]; errorAr?:
   const local = readLocalBackups().map((r) => r.entry);
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('admin_backups')
-        .select('id, label, trigger_type, size_bytes, tables_summary, created_by, created_at')
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      const cloud: BackupEntry[] = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      const client = supabase;
+      const read = await fetchAllPaginated<Record<string, unknown>>(
+        (from, to, signal) =>
+          client
+            .from('admin_backups')
+            .select('id, label, trigger_type, size_bytes, tables_summary, created_by, created_at')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to)
+            .abortSignal(signal),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'backups read failed');
+      }
+      const cloud: BackupEntry[] = read.rows.map((row) => ({
         id: String(row.id),
         label: typeof row.label === 'string' ? row.label : null,
         triggerType: (row.trigger_type as AdminBackupTrigger) ?? 'manual',
@@ -951,6 +1113,7 @@ export async function getBackupSnapshot(
       .from('admin_backups')
       .select('snapshot_data')
       .eq('id', entry.id)
+      .abortSignal(AbortSignal.timeout(30_000))
       .single();
     if (error) throw error;
     const validated = validateBackupSnapshot(data?.snapshot_data);
@@ -968,13 +1131,14 @@ export async function getBackupSnapshot(
 export async function deleteBackup(
   entry: BackupEntry,
 ): Promise<{ ok: boolean; errorAr?: string }> {
-  writeLocalBackups(readLocalBackups().filter((r) => r.entry.id !== entry.id));
+  // Cloud first: a failed cloud delete must not also erase the
+  // local mirror copy (VER-03 ordering).
   let cloudOk = entry.source === 'local';
   let errorAr: string | undefined;
   if (entry.source === 'cloud') {
     if (isSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase.from('admin_backups').delete().eq('id', entry.id);
+        const { error } = await supabase.from('admin_backups').delete().eq('id', entry.id).abortSignal(AbortSignal.timeout(15_000));
         if (error) throw error;
         cloudOk = true;
       } catch (err) {
@@ -985,6 +1149,7 @@ export async function deleteBackup(
     }
   }
   if (cloudOk) {
+    writeLocalBackups(readLocalBackups().filter((r) => r.entry.id !== entry.id));
     void logAdminAction(
       'BACKUP_DELETED',
       'backup',
@@ -1012,6 +1177,8 @@ export interface RestoreResult {
   preRestorePersisted?: 'cloud' | 'local' | 'download';
   /** True when the server RPC applied raw tables transactionally. */
   serverRpc?: boolean;
+  /** VER-03: restore stopped at its deadline (partially applied). */
+  deadlineExceeded?: boolean;
 }
 
 export interface RestoreOptions {
@@ -1019,19 +1186,24 @@ export interface RestoreOptions {
   allowPartial?: boolean;
   /** Internal/test only — never from the admin UI. */
   skipPreRestore?: boolean;
+  /** Progress stage label (VER-03). */
+  onProgress?: (stageAr: string) => void;
 }
 
 async function upsertChunks(
   table: string,
   rows: Record<string, unknown>[],
   onConflict: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase || rows.length === 0) return rows.length === 0;
   try {
     for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await supabase
+      if (signal?.aborted) return false;
+      const query = supabase
         .from(table)
         .upsert(rows.slice(i, i + 100), { onConflict });
+      const { error } = await (signal ? query.abortSignal(signal) : query);
       if (error) return false;
     }
     return true;
@@ -1039,6 +1211,19 @@ async function upsertChunks(
     return false;
   }
 }
+
+/** BAK-7: children skipped when their FK parent failed to restore,
+ *  instead of half-applying into FK errors. */
+const RESTORE_DEPENDENCIES: Record<string, readonly string[]> = {
+  tenant_orders: ['tenant_stores'],
+  store_categories: ['tenant_stores'],
+  store_products: ['tenant_stores'],
+  store_orders: ['tenant_stores', 'tenant_orders'],
+  inventory_logs: ['tenant_stores'],
+  inventory_ledger: ['tenant_stores'],
+  store_expenses: ['tenant_stores'],
+  support_messages: ['support_conversations'],
+};
 
 /**
  * Restore a validated snapshot into local registries (exact replace)
@@ -1048,17 +1233,73 @@ async function upsertChunks(
 async function restoreSnapshotStaged(
   snapshot: AdminBackupSnapshot,
   sourceLabel: string,
-  opts: { skipRawTables?: boolean } = {},
+  opts: {
+    skipRawTables?: boolean;
+    signal?: AbortSignal;
+    onProgress?: (stageAr: string) => void;
+  } = {},
 ): Promise<RestoreResult> {
   const warningsAr: string[] = [];
   const cloudDomains: string[] = [];
   const counts = snapshotCounts(snapshot);
+  const deadlineHit = () => Boolean(opts.signal?.aborted);
+  const deadlineResult = (): RestoreResult => {
+    warningsAr.push(
+      'انتهت مهلة الاستعادة قبل اكتمالها — اللي اتطبق قبل المهلة فضل مطبق، والباقي ما اتلمسش. نسخة ما قبل الاستعادة موجودة للرجوع.',
+    );
+    return { counts, cloudDomains, warningsAr, deadlineExceeded: true };
+  };
+
+  // Raw tables (support chats, website_orders, profiles, likes,
+  // quotes, audit, merchant OS…): upsert-only, never wipe.
+  opts.onProgress?.('استعادة الجداول السحابية…');
+  let rawOk = 0;
+  const failedTables = new Set<string>();
+  // DB-08/BAK-7: FK order, aligned conflict keys, generated columns
+  // and security rows stripped — never the snapshot's arbitrary
+  // object order with mismatched keys.
+  for (const table of RESTORE_TABLE_ORDER) {
+    if (opts.skipRawTables) break;
+    const rows = snapshot.rawTables[table];
+    if (!rows?.length) continue;
+    const clean = rows
+      .map((r) => cleanRawRestoreRow(table, r))
+      .filter((r): r is Record<string, unknown> => r !== null);
+    if (!clean.length) continue;
+    const failedParent = (RESTORE_DEPENDENCIES[table] ?? []).find((parent) =>
+      failedTables.has(parent),
+    );
+    if (failedParent) {
+      failedTables.add(table);
+      warningsAr.push(
+        `جدول ${table} اتخطى لأن الجدول الأب ${failedParent} فشل — منعاً لاستعادة نصف مطبقة.`,
+      );
+      continue;
+    }
+    if (await upsertChunks(table, clean, RAW_CONFLICT_KEYS[table] ?? 'id', opts.signal)) rawOk += 1;
+    else {
+      failedTables.add(table);
+      warningsAr.push(`استعادة جدول ${table} فشلت جزئياً أو كلياً.`);
+    }
+  }
+  for (const table of Object.keys(opts.skipRawTables ? {} : snapshot.rawTables)) {
+    if (
+      snapshot.rawTables[table]?.length &&
+      !(RESTORE_TABLE_ORDER as readonly string[]).includes(table)
+    ) {
+      warningsAr.push(`جدول ${table} مش في قائمة الاستعادة المسموحة — ما اتستعادش.`);
+    }
+  }
+  if (rawOk) cloudDomains.push('محادثات الدعم وكل الجداول');
+
+
+  if (deadlineHit()) return deadlineResult();
+  opts.onProgress?.('استعادة الطلبات والعملاء والمتاجر…');
 
   // Orders: local exact replace + admin_orders cloud mirror upsert.
   // allowEmpty: a deliberate restore (pre-restore backup already
   // taken by the caller) is the one path allowed to replace a
   // non-empty local list with an empty snapshot list.
-  saveWebsiteOrdersLocal(snapshot.orders, { allowEmpty: true });
   const orderRows = snapshot.orders.map((o) =>
     adminOrderToRow(
       mapLocalOrder({
@@ -1089,37 +1330,41 @@ async function restoreSnapshotStaged(
       }),
     ),
   );
-  if (await upsertChunks('admin_orders', orderRows, 'order_code')) {
+  if (await upsertChunks('admin_orders', orderRows, 'order_code', opts.signal)) {
     if (orderRows.length) cloudDomains.push('الطلبات');
   } else {
     warningsAr.push('الطلبات اترجعت محلياً بس — رفعها لجدول admin_orders فشل (SQL/جلسة الأدمن).');
   }
+  // VER-03: local exact replace LAST, after the cloud attempt.
+  saveWebsiteOrdersLocal(snapshot.orders, { allowEmpty: true });
 
-  // Customers: local exact replace + admin_customers upsert.
-  replaceLocalCustomers(snapshot.customers);
+  // Customers: cloud upsert first, local exact replace last.
   const withEmail = snapshot.customers.filter((c) => c.email).map(adminCustomerToRow);
-  const customersCloud = await upsertChunks('admin_customers', withEmail, 'email');
+  const customersCloud = await upsertChunks('admin_customers', withEmail, 'email', opts.signal);
+  replaceLocalCustomers(snapshot.customers);
   if (customersCloud) {
     if (withEmail.length) cloudDomains.push('العملاء');
   } else {
     warningsAr.push('العملاء اترجعوا محلياً بس — رفعهم لجدول admin_customers فشل.');
   }
 
-  // Stores: local exact replace + tenant_stores upsert per store.
+  // Stores: tenant_stores upsert per store first, local exact
+  // replace last (VER-03).
   const storesRecord: Record<string, TenantStoreAccount> = {};
   for (const store of snapshot.stores) storesRecord[store.subdomain] = store;
+  // saveTenantStore also returns true for a local-only save when
+  // Supabase is unconfigured — only claim cloud when configured.
+  let storesCloud = snapshot.stores.length > 0 && isSupabaseConfigured;
+  for (const store of snapshot.stores) {
+    if (deadlineHit()) return deadlineResult();
+    if (!(await saveTenantStore(store).catch(() => false))) storesCloud = false;
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       safeLocalSet('sketch_tenant_stores', JSON.stringify(storesRecord));
     }
   } catch {
-    warningsAr.push('حفظ المتاجر محلياً فشل (مساحة التخزين) — الرفع السحابي لسه هيتحاول.');
-  }
-  // saveTenantStore also returns true for a local-only save when
-  // Supabase is unconfigured — only claim cloud when configured.
-  let storesCloud = snapshot.stores.length > 0 && isSupabaseConfigured;
-  for (const store of snapshot.stores) {
-    if (!(await saveTenantStore(store).catch(() => false))) storesCloud = false;
+    warningsAr.push('حفظ المتاجر محلياً فشل (مساحة التخزين).');
   }
   if (storesCloud) cloudDomains.push('المتاجر');
   else if (snapshot.stores.length) {
@@ -1187,7 +1432,7 @@ async function restoreSnapshotStaged(
 
   // Settings: admin_settings upsert + local notification mirror.
   const settingRows = Object.entries(snapshot.settings).filter(([key]) => !SECURITY_SETTING_KEYS.has(key)).map(([key, value]) => ({ key, value }));
-  if (await upsertChunks('admin_settings', settingRows, 'key')) {
+  if (await upsertChunks('admin_settings', settingRows, 'key', opts.signal)) {
     if (settingRows.length) cloudDomains.push('الإعدادات');
   } else {
     warningsAr.push('الإعدادات اترجعت محلياً بس — رفعها لجدول admin_settings فشل.');
@@ -1198,33 +1443,6 @@ async function restoreSnapshotStaged(
     writeLocalNotificationSettings(notifEmail, autoNotify !== false);
   }
 
-
-  // Raw tables (support chats, website_orders, profiles, likes,
-  // quotes, audit, merchant OS…): upsert-only, never wipe.
-  let rawOk = 0;
-  // DB-08/BAK-7: FK order, aligned conflict keys, generated columns
-  // and security rows stripped — never the snapshot's arbitrary
-  // object order with mismatched keys.
-  for (const table of RESTORE_TABLE_ORDER) {
-    if (opts.skipRawTables) break;
-    const rows = snapshot.rawTables[table];
-    if (!rows?.length) continue;
-    const clean = rows
-      .map((r) => cleanRawRestoreRow(table, r))
-      .filter((r): r is Record<string, unknown> => r !== null);
-    if (!clean.length) continue;
-    if (await upsertChunks(table, clean, RAW_CONFLICT_KEYS[table] ?? 'id')) rawOk += 1;
-    else warningsAr.push(`استعادة جدول ${table} فشلت جزئياً أو كلياً.`);
-  }
-  for (const table of Object.keys(opts.skipRawTables ? {} : snapshot.rawTables)) {
-    if (
-      snapshot.rawTables[table]?.length &&
-      !(RESTORE_TABLE_ORDER as readonly string[]).includes(table)
-    ) {
-      warningsAr.push(`جدول ${table} مش في قائمة الاستعادة المسموحة — ما اتستعادش.`);
-    }
-  }
-  if (rawOk) cloudDomains.push('محادثات الدعم وكل الجداول');
 
   void logAdminAction(
     'BACKUP_RESTORED',
@@ -1245,10 +1463,29 @@ async function restoreSnapshotStaged(
  * upserts with per-table warnings. Local registries always restore
  * through the staged path. Never hard-deletes absent rows.
  */
-export async function restoreSnapshot(
+export function restoreSnapshot(
   snapshot: AdminBackupSnapshot,
   sourceLabel: string,
   opts: RestoreOptions = {},
+): Promise<RestoreResult> {
+  // MT-3/VER-03: one restore at a time across tabs, bounded by an
+  // overall deadline with progress stages.
+  return withCrossTabLock('sketch-backup-restore', async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), BACKUP_RESTORE_DEADLINE_MS);
+    try {
+      return await restoreSnapshotLocked(snapshot, sourceLabel, opts, ctrl.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
+async function restoreSnapshotLocked(
+  snapshot: AdminBackupSnapshot,
+  sourceLabel: string,
+  opts: RestoreOptions,
+  signal: AbortSignal,
 ): Promise<RestoreResult> {
   const validation = validateBackupSnapshot(snapshot);
   if (!validation.ok) {
@@ -1265,9 +1502,11 @@ export async function restoreSnapshot(
   let preRestorePersisted: RestoreResult['preRestorePersisted'];
   const preWarnings: string[] = [];
   if (!opts.skipPreRestore) {
+    opts.onProgress?.('أخذ نسخة ما قبل الاستعادة…');
     const pre = await createBackup({
       trigger: 'pre_restore',
       label: `قبل استعادة: ${sourceLabel}`,
+      onProgress: opts.onProgress,
     });
     // BAK-1: entry.id is always minted locally, even when BOTH the
     // cloud insert and the localStorage mirror failed — checking it
@@ -1300,10 +1539,13 @@ export async function restoreSnapshot(
   let skipRawTables = false;
   if (isSupabaseConfigured && supabase && Object.keys(valid.rawTables).length) {
     try {
-      const { data, error } = await supabase.rpc('restore_backup_snapshot', {
-        p_snapshot: valid,
-        p_allow_partial: Boolean(opts.allowPartial),
-      });
+      opts.onProgress?.('الاستعادة الخادمية الذرية…');
+      const { data, error } = await supabase
+        .rpc('restore_backup_snapshot', {
+          p_snapshot: valid,
+          p_allow_partial: Boolean(opts.allowPartial),
+        })
+        .abortSignal(signal);
       if (!error && isRecord(data) && data.ok === true) {
         serverRpc = true;
         skipRawTables = true;
@@ -1342,7 +1584,12 @@ export async function restoreSnapshot(
     }
   }
 
-  const result = await restoreSnapshotStaged(valid, sourceLabel, { skipRawTables });
+  const result = await restoreSnapshotStaged(valid, sourceLabel, {
+    skipRawTables,
+    signal,
+    onProgress: opts.onProgress,
+  });
+  opts.onProgress?.('اكتملت الاستعادة.');
   return {
     ...result,
     warningsAr: [...preWarnings, ...result.warningsAr],

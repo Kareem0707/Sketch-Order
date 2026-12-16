@@ -6,6 +6,7 @@ import { LanguageProvider } from './i18n'
 import { registerServiceWorker } from './lib/register-sw'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { installPreloadErrorRecovery } from './lib/chunkReload'
+import { installTelemetry } from './lib/telemetry'
 import {
   markBuildVersionSeen,
   migrateLegacyLocalStorage,
@@ -46,6 +47,9 @@ registerServiceWorker();
 // instead of white-screening the open tab. Installed before render
 // so even the first route chunk is covered.
 installPreloadErrorRecovery();
+
+// TEL-1: scrubbed client error telemetry (no PII — see telemetry.ts).
+installTelemetry();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

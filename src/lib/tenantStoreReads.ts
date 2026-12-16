@@ -15,7 +15,11 @@
 // storefront; the fallbacks simply stop being reachable once the
 // Pass A revoke lands.
 
-import { supabase } from './supabase';
+// Pass B bundle: PostgREST via fetch (restClient) instead of
+// supabase-js — this module is on the storefront load path and must
+// not drag the ~54KB-gz client library into every store visit.
+import { hasRestSession, restRpc, restSelect } from './restClient';
+import { isSupabaseConfigured } from './supabaseConfig';
 
 /** Columns the sanitized public view/RPC expose. */
 export const TENANT_STORE_PUBLIC_COLUMNS =
@@ -40,7 +44,35 @@ export interface TenantStoreQueryResult {
   error: { code?: string; message?: string } | null;
 }
 
-type QueryBuild = (query: any) => any;
+/** tenant_stores.status vocabulary, incl. the admin archive flow. */
+export type TenantStoreStatus = 'active' | 'pending' | 'suspended' | 'archived';
+
+/**
+ * Structural type for the PostgREST builder handed to `build`
+ * callbacks (TS-2: was `(query: any) => any`, which erased every
+ * filter/order/range mistake at compile time). Only the operations
+ * callers actually use are exposed; runSelect hands them the
+ * restClient builder, which implements exactly this surface.
+ */
+export interface TenantStoreQueryBuilder
+  extends PromiseLike<TenantStoreQueryResult> {
+  eq: (column: string, value: string) => TenantStoreQueryBuilder;
+  ilike: (column: string, pattern: string) => TenantStoreQueryBuilder;
+  or: (filters: string) => TenantStoreQueryBuilder;
+  order: (
+    column: string,
+    opts: { ascending: boolean },
+  ) => TenantStoreQueryBuilder;
+  range: (from: number, to: number) => TenantStoreQueryBuilder;
+  limit: (count: number) => TenantStoreQueryBuilder;
+  abortSignal: (signal: AbortSignal) => TenantStoreQueryBuilder;
+  maybeSingle: () => PromiseLike<TenantStoreQueryResult>;
+  single: () => PromiseLike<TenantStoreQueryResult>;
+}
+
+type QueryBuild = (
+  query: TenantStoreQueryBuilder,
+) => PromiseLike<TenantStoreQueryResult>;
 
 const isMissingColumnError = (
   error: { code?: string; message?: string } | null,
@@ -55,11 +87,11 @@ async function runSelect(
   columns: string,
   build: QueryBuild,
 ): Promise<TenantStoreQueryResult> {
-  if (!supabase) {
+  if (!isSupabaseConfigured) {
     return { data: null, error: { code: 'unconfigured', message: 'Supabase not configured' } };
   }
   try {
-    const { data, error } = await build(supabase.from(source).select(columns));
+    const { data, error } = await build(restSelect(source, columns));
     return { data: data ?? null, error: error ?? null };
   } catch (err) {
     return {
@@ -85,8 +117,7 @@ export async function queryOwnerTenantStores(
   const coreColumns = opts?.coreColumns ?? TENANT_STORE_OWNER_CORE_COLUMNS;
   let hasSession = false;
   try {
-    const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
-    hasSession = !!data.session;
+    hasSession = await hasRestSession();
   } catch {
     hasSession = false;
   }
@@ -142,11 +173,11 @@ export async function fetchPublicStoreBySlug(
   slug: string,
 ): Promise<TenantStoreQueryResult> {
   const clean = slug.trim().toLowerCase();
-  if (!supabase || !clean) {
+  if (!isSupabaseConfigured || !clean) {
     return { data: null, error: { code: 'unconfigured', message: 'Supabase not configured' } };
   }
   try {
-    const { data, error } = await supabase.rpc('get_public_store_by_slug', {
+    const { data, error } = await restRpc('get_public_store_by_slug', {
       p_slug: clean,
     });
     if (!error) return { data: data ?? null, error: null };
@@ -166,9 +197,9 @@ export async function fetchStoreSlugTaken(
   slug: string,
 ): Promise<boolean | null> {
   const clean = slug.trim().toLowerCase();
-  if (!supabase || !clean) return null;
+  if (!isSupabaseConfigured || !clean) return null;
   try {
-    const { data, error } = await supabase.rpc('get_store_slug_status', {
+    const { data, error } = await restRpc('get_store_slug_status', {
       p_slug: clean,
     });
     if (!error && typeof data === 'string') return data === 'taken';
@@ -176,14 +207,13 @@ export async function fetchStoreSlugTaken(
     // RPC absent pre-Pass-A — base fallback below.
   }
   try {
-    const { data, error } = await supabase
-      .from('tenant_stores')
-      .select('subdomain,status')
+    const { data, error } = await restSelect('tenant_stores', 'subdomain,status')
       .eq('subdomain', clean)
       .maybeSingle();
     if (error) return null;
+    const row = data as { status?: string } | null;
     return Boolean(
-      data && ['active', 'pending'].includes(String(data.status ?? 'active')),
+      row && ['active', 'pending'].includes(String(row.status ?? 'active')),
     );
   } catch {
     return null;

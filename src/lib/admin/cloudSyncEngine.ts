@@ -49,6 +49,7 @@ import { applyCloudPlans } from '../pricingPlans';
 import { isEmptyOverwrite } from '../dataLossGuards';
 import { safeLocalSet, safeJsonParse } from '../safe';
 import { fetchAllPaginated, mayReplaceWithRead } from '../paginated';
+import { withCrossTabLock } from '../crossTabLock';
 
 export const PRE_SYNC_SNAPSHOT_KEY = 'sketch_admin_presync_snapshot';
 export const LAST_SYNC_KEY = 'sketch_admin_last_sync_at';
@@ -192,11 +193,13 @@ async function syncOrders(ctx: SyncContext): Promise<DomainOutcome> {
     return { count: 0, detail: { total: 0, upserted: 0, skippedNewer: 0 } };
   }
 
-  const existingRead = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+  const existingRead = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
     client
       .from('admin_orders')
-      .select('order_code, updated_at, admin_notes, email_notified, discount_pct, original_amount_egp')
-      .range(from, to),
+      .select('id, order_code, updated_at, admin_notes, email_notified, discount_pct, original_amount_egp')
+      .order('id', { ascending: true })
+      .range(from, to)
+      .abortSignal(signal),
   );
   if (!existingRead.complete) {
     // Partial read: mirroring blind could clobber admin-only fields
@@ -253,10 +256,13 @@ async function syncStores(): Promise<DomainOutcome> {
   // SEC-18: owner_email is owner-view-only after Wave 0 (admin sees
   // every store through the view); base-table fallback pre-SQL.
   const read = await fetchAllPaginated<{ status: string }>(async (from, to) => {
-    const { data, error } = await queryOwnerTenantStores((q) => q.range(from, to), {
-      columns: 'subdomain,status,plan_tier,owner_email,created_at',
-      coreColumns: 'subdomain,status,plan_tier,owner_email,created_at',
-    });
+    const { data, error } = await queryOwnerTenantStores(
+      (q) => q.order('subdomain', { ascending: true }).range(from, to),
+      {
+        columns: 'subdomain,status,plan_tier,owner_email,created_at',
+        coreColumns: 'subdomain,status,plan_tier,owner_email,created_at',
+      },
+    );
     return { data: (data ?? null) as { status: string }[] | null, error };
   });
   if (!read.complete) throw domainError('stores', 'tenant_stores', read.error ?? { message: 'قراءة جزئية' });
@@ -278,8 +284,8 @@ async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
       'مزامنة العملاء اتخطّت: مفيش طلبات يتبني منها عملاء — بيانات العملاء في السحابة زي ما هي، مش هتتمسح.',
     );
   }
-  const existingRead = await fetchAllPaginated<AdminCustomerRow>((from, to) =>
-    client.from('admin_customers').select('*').range(from, to),
+  const existingRead = await fetchAllPaginated<AdminCustomerRow>((from, to, signal) =>
+    client.from('admin_customers').select('*').order('id', { ascending: true }).range(from, to).abortSignal(signal),
   );
   if (!existingRead.complete) {
     throw domainError('customers', 'admin_customers', existingRead.error ?? { message: 'قراءة جزئية' });
@@ -315,8 +321,8 @@ async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
 /** 4. Pricing: pull admin_pricing_plans into the local cache. */
 async function syncPricing(): Promise<DomainOutcome> {
   const client = requireSupabase('pricing');
-  const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
-    client.from('admin_pricing_plans').select('*').order('sort_order', { ascending: true }).range(from, to),
+  const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
+    client.from('admin_pricing_plans').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true }).range(from, to).abortSignal(signal),
   );
   if (!read.complete) throw domainError('pricing', 'admin_pricing_plans', read.error ?? { message: 'قراءة جزئية' });
   const rows = read.rows;
@@ -339,8 +345,8 @@ async function syncPricing(): Promise<DomainOutcome> {
 /** 5. Template overrides: pull into the local cache (admin sees hidden too). */
 async function syncTemplateOverrides(): Promise<DomainOutcome> {
   const client = requireSupabase('template_overrides');
-  const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
-    client.from('admin_template_overrides').select('*').range(from, to),
+  const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
+    client.from('admin_template_overrides').select('*').order('template_slug', { ascending: true }).range(from, to).abortSignal(signal),
   );
   if (!read.complete && read.rows.length === 0) {
     throw domainError('template_overrides', 'admin_template_overrides', read.error ?? { message: 'قراءة جزئية' });
@@ -372,8 +378,8 @@ async function syncTemplateOverrides(): Promise<DomainOutcome> {
 /** 6. Settings: pull admin_settings into the local cache as a map. */
 async function syncSettings(): Promise<DomainOutcome> {
   const client = requireSupabase('settings');
-  const read = await fetchAllPaginated<{ key: string; value: unknown }>((from, to) =>
-    client.from('admin_settings').select('key, value, updated_at').range(from, to),
+  const read = await fetchAllPaginated<{ key: string; value: unknown }>((from, to, signal) =>
+    client.from('admin_settings').select('key, value, updated_at').order('key', { ascending: true }).range(from, to).abortSignal(signal),
   );
   if (!read.complete && read.rows.length === 0) {
     throw domainError('settings', 'admin_settings', read.error ?? { message: 'قراءة جزئية' });
@@ -576,11 +582,15 @@ async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { co
 let flushInFlight: Promise<{ flushed: number; remaining: number; deadLettered: number }> | null =
   null;
 
+const QUEUE_LOCK_NAME = 'sketch-admin-offline-queue';
+
 /**
- * CODE-26: flush is mutex-guarded (concurrent callers share one
- * run), respects per-mutation backoff, moves exhausted mutations to
- * the visible dead-letter list, and merges mutations enqueued
- * mid-flush instead of overwriting them. Never throws.
+ * CODE-26/MT-3: flush is mutex-guarded per tab AND cross-tab
+ * (Web Locks; localStorage-lease fallback) — two admin tabs can no
+ * longer double-flush, resurrect, or drop each other's mutations.
+ * Respects per-mutation backoff, moves exhausted mutations to the
+ * visible dead-letter list, merges mutations enqueued mid-flush.
+ * Never throws.
  */
 export function flushOfflineQueue(): Promise<{
   flushed: number;
@@ -588,7 +598,19 @@ export function flushOfflineQueue(): Promise<{
   deadLettered: number;
 }> {
   if (flushInFlight) return flushInFlight;
-  flushInFlight = (async () => {
+  flushInFlight = withCrossTabLock(QUEUE_LOCK_NAME, () => flushOfflineQueueLocked()).finally(
+    () => {
+      flushInFlight = null;
+    },
+  );
+  return flushInFlight;
+}
+
+async function flushOfflineQueueLocked(): Promise<{
+  flushed: number;
+  remaining: number;
+  deadLettered: number;
+}> {
     try {
       const queue = getQueuedMutations();
       if (queue.length === 0) return { flushed: 0, remaining: 0, deadLettered: 0 };
@@ -641,35 +663,38 @@ export function flushOfflineQueue(): Promise<{
       saveQueue(finalQueue);
       if (dead.length) saveDeadLetters([...getDeadLetterMutations(), ...dead]);
       return { flushed, remaining: finalQueue.length, deadLettered: dead.length };
-    } finally {
-      flushInFlight = null;
+    } catch {
+      return { flushed: 0, remaining: getQueuedMutations().length, deadLettered: 0 };
     }
-  })();
-  return flushInFlight;
 }
 
-/** Move a dead-letter mutation back to the live queue (attempts reset). */
-export function retryDeadLetter(id: string): boolean {
-  const dead = getDeadLetterMutations();
-  const target = dead.find((m) => m.id === id);
-  if (!target) return false;
-  saveDeadLetters(dead.filter((m) => m.id !== id));
-  const revived: QueuedMutation = {
-    ...target,
-    attempts: 0,
-    nextAttemptAt: undefined,
-    deadLetterAt: undefined,
-  };
-  saveQueue([...getQueuedMutations(), revived]);
-  void flushOfflineQueue();
-  return true;
+/** Move a dead-letter mutation back to the live queue (attempts
+ *  reset). MT-3: read-modify-write + flush under the cross-tab lock. */
+export function retryDeadLetter(id: string): Promise<boolean> {
+  return withCrossTabLock(QUEUE_LOCK_NAME, async () => {
+    const dead = getDeadLetterMutations();
+    const target = dead.find((m) => m.id === id);
+    if (!target) return false;
+    saveDeadLetters(dead.filter((m) => m.id !== id));
+    const revived: QueuedMutation = {
+      ...target,
+      attempts: 0,
+      nextAttemptAt: undefined,
+      deadLetterAt: undefined,
+    };
+    saveQueue([...getQueuedMutations(), revived]);
+    await flushOfflineQueueLocked();
+    return true;
+  });
 }
 
-export function discardDeadLetter(id: string): boolean {
-  const dead = getDeadLetterMutations();
-  if (!dead.some((m) => m.id === id)) return false;
-  saveDeadLetters(dead.filter((m) => m.id !== id));
-  return true;
+export function discardDeadLetter(id: string): Promise<boolean> {
+  return withCrossTabLock(QUEUE_LOCK_NAME, async () => {
+    const dead = getDeadLetterMutations();
+    if (!dead.some((m) => m.id === id)) return false;
+    saveDeadLetters(dead.filter((m) => m.id !== id));
+    return true;
+  });
 }
 
 /**
@@ -678,9 +703,9 @@ export function discardDeadLetter(id: string): boolean {
  * Returns the queued mutation, or null for an invalid empty payload
  * (an empty upsert/update must never reach the cloud).
  */
-export function queueMutation(
+export async function queueMutation(
   input: Omit<QueuedMutation, 'id' | 'queuedAt' | 'attempts'>,
-): QueuedMutation | null {
+): Promise<QueuedMutation | null> {
   if (
     (input.op === 'upsert' || input.op === 'insert' || input.op === 'update') &&
     (!input.payload || Object.keys(input.payload).length === 0)
@@ -703,14 +728,18 @@ export function queueMutation(
     queuedAt: new Date().toISOString(),
     attempts: 0,
   };
-  // Idempotent enqueue: same key replaces the pending copy.
-  const existing = getQueuedMutations().filter(
-    (m) => (m.idempotencyKey ?? mutationIdempotencyKey(m)) !== idempotencyKey,
-  );
-  saveQueue([...existing, mutation]);
-  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-    void flushOfflineQueue();
-  }
+  // MT-3: enqueue + immediate flush under ONE cross-tab lock
+  // acquisition (nested same-name Web Locks would deadlock).
+  await withCrossTabLock(QUEUE_LOCK_NAME, async () => {
+    // Idempotent enqueue: same key replaces the pending copy.
+    const existing = getQueuedMutations().filter(
+      (m) => (m.idempotencyKey ?? mutationIdempotencyKey(m)) !== idempotencyKey,
+    );
+    saveQueue([...existing, mutation]);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      await flushOfflineQueueLocked();
+    }
+  });
   return mutation;
 }
 
@@ -740,6 +769,42 @@ function broadcastSyncComplete(result: CloudSyncResult): void {
   } catch {
     // Broadcast is best-effort; other tabs just will not auto-refresh.
   }
+}
+
+export interface SyncCompleteMessage {
+  type: 'cloud-sync-complete';
+  at: string;
+  ok: boolean;
+  partial: boolean;
+  domains: { domain: string; status: string; count: number }[];
+}
+
+/**
+ * MT-4: subscribe to sync completions from OTHER admin tabs
+ * (BroadcastChannel never fires in the sending tab). Returns an
+ * unsubscribe function.
+ */
+export function subscribeSyncComplete(
+  callback: (message: SyncCompleteMessage) => void,
+): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => undefined;
+  const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+  const handler = (event: MessageEvent) => {
+    const data = event.data as Partial<SyncCompleteMessage> | null;
+    if (!data || data.type !== 'cloud-sync-complete') return;
+    callback({
+      type: 'cloud-sync-complete',
+      at: typeof data.at === 'string' ? data.at : '',
+      ok: Boolean(data.ok),
+      partial: Boolean(data.partial),
+      domains: Array.isArray(data.domains) ? data.domains : [],
+    });
+  };
+  channel.addEventListener('message', handler);
+  return () => {
+    channel.removeEventListener('message', handler);
+    channel.close();
+  };
 }
 
 /**

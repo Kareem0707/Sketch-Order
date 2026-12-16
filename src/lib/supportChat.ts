@@ -9,13 +9,19 @@ import { supabase } from './supabase';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userSync';
 import { safeLocalSet, safeJsonParse } from './safe';
+import { convertImageToWebP, isHeicFile } from '../utils/high-res-uploader';
 
 export const MASCOT_SRC = '/brand/support-mascot.png';
 export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
 export const MAX_ATTACHMENTS = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+// HEIC/HEIF are pickable so Safari can convert them to WebP before
+// upload; where the browser cannot decode them, conversion fails
+// with a clear Arabic error and nothing is uploaded.
 export const ATTACHMENT_ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,image/avif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip';
+  'image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip';
+/** Pre-conversion pick cap for images (converted WebP is far smaller). */
+export const MAX_IMAGE_PICK_BYTES = 25 * 1024 * 1024;
 
 const VISITOR_KEY = 'sketch_support_visitor_id';
 const CONVERSATION_KEY = 'sketch_support_conversation_id';
@@ -75,14 +81,11 @@ export function getVisitorId(): string {
   try {
     const existing = localStorage.getItem(VISITOR_KEY);
     if (existing && /^[A-Za-z0-9][A-Za-z0-9\-_]{7,79}$/.test(existing)) return existing;
-    const id =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `v-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    const id = crypto.randomUUID(); // F9 crypto-only
     safeLocalSet(VISITOR_KEY, id);
     return id;
   } catch {
-    return `v-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    return `v-${Date.now().toString(36)}-${performance.now().toString(36).replace('.', '')}`;
   }
 }
 
@@ -279,9 +282,21 @@ interface UploadTicket extends UploadedAttachment {
 
 export async function uploadSupportFiles(
   owner: { visitorId: string } | { conversationId: string },
-  files: File[],
+  pickedFiles: File[],
   onProgress?: (fileIndex: number, percent: number) => void,
 ): Promise<UploadedAttachment[]> {
+  // Pass B: every image attachment is converted to WebP client-side
+  // (q0.82, <=1920px) BEFORE the upload ticket is minted, so the
+  // ticket, storage key, name and MIME are all `.webp`/`image/webp`
+  // and the server magic check sees RIFF/WEBP bytes. PDFs and
+  // documents upload untouched. An undecodable image (HEIC on
+  // desktop Chrome) throws a clear Arabic error; nothing uploads.
+  const files: File[] = [];
+  for (const file of pickedFiles) {
+    const isImage =
+      file.type.toLowerCase().startsWith('image/') || isHeicFile(file);
+    files.push(isImage ? await convertImageToWebP(file, 'support') : file);
+  }
   const { uploads } = await apiJson<{ uploads: UploadTicket[] }>('/api/support/upload', {
     method: 'POST',
     body: JSON.stringify({
@@ -335,14 +350,18 @@ function putWithProgress(
 export function validateClientFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   const allowed = [
-    'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif',
+    'png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'heif',
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip',
   ];
   if (!allowed.includes(ext)) {
     return `نوع الملف «${file.name}» مش مدعوم — المسموح صور و PDF و Word و Excel و TXT و ZIP.`;
   }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    return `الملف «${file.name}» أكبر من 10MB — صغّره وحاول تاني.`;
+  // Images convert to WebP before upload, so the pick may be larger
+  // than the 10MB stored-attachment cap; documents may not.
+  const isImage = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'heif'].includes(ext);
+  const limit = isImage ? MAX_IMAGE_PICK_BYTES : MAX_ATTACHMENT_BYTES;
+  if (file.size > limit) {
+    return `الملف «${file.name}» أكبر من ${Math.round(limit / (1024 * 1024))}MB — صغّره وحاول تاني.`;
   }
   if (!file.size) return `الملف «${file.name}» فاضي.`;
   return null;

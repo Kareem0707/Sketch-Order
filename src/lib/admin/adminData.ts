@@ -32,6 +32,13 @@ import {
 } from './adminTypes';
 import { safeFiniteNonNeg, safeJsonParse } from '../safe';
 import { fetchAllPaginated } from '../paginated';
+import {
+  cairoDateKey,
+  cairoMonthKey,
+  mondayOfDateKey,
+  parseOrderTimestamp,
+  shiftDateKey,
+} from '../cairoTime';
 
 // ---------------------------------------------------------------------------
 // Row / local shapes (minimal local copies — importing storePersistence
@@ -323,58 +330,18 @@ export function mapTemplateOverrideRow(row: AdminTemplateOverrideRow): AdminTemp
 }
 
 // ---------------------------------------------------------------------------
-// Date parsing (ISO + Arabic locale strings from local orders)
+// Date parsing (ISO UTC + legacy Arabic strings as Cairo wall time)
 // ---------------------------------------------------------------------------
 
-const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-function normalizeDigits(value: string): string {
-  return value.replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d)));
-}
-
 /**
- * Parse an order timestamp: ISO strings (cloud), epoch numbers, and
- * the Arabic locale strings local orders store ("13/12/2026, 6:00 م"
- * in Western digits since M1; pre-M1 Arabic-Indic digits are also
- * accepted — day/month/year). Returns null when the
- * value cannot be understood; analytics treat null as "undated"
- * (counted in totals for range 'all', excluded from dated ranges).
+ * Parse an order timestamp (TZ-1/2): ISO-8601 UTC for current rows;
+ * legacy Arabic display strings parse as Africa/Cairo WALL TIME via
+ * cairoTime — never viewer-local. Returns null when unparseable;
+ * analytics treat null as "undated" (counted in totals for range
+ * 'all', excluded from dated ranges).
  */
 export function parseOrderDate(value: string | number | null | undefined): Date | null {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'number') {
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  const trimmed = value.trim();
-  // ISO / RFC strings parse natively and unambiguously.
-  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-    const d = new Date(trimmed);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  const normalized = normalizeDigits(trimmed)
-    .replace(/[‏‎]/g, '') // bidi marks Arabic-locale output carries
-    .replace(/،/g, ',');
-  const m = normalized.match(
-    /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(ص|م|AM|PM)?)?/i,
-  );
-  if (m) {
-    const day = Number(m[1]);
-    const month = Number(m[2]);
-    const year = Number(m[3]);
-    let hour = m[4] ? Number(m[4]) : 0;
-    const minute = m[5] ? Number(m[5]) : 0;
-    const second = m[6] ? Number(m[6]) : 0;
-    const meridiem = m[7];
-    if (meridiem === 'م' || /^pm$/i.test(meridiem ?? '')) {
-      if (hour < 12) hour += 12;
-    } else if (meridiem === 'ص' || /^am$/i.test(meridiem ?? '')) {
-      if (hour === 12) hour = 0;
-    }
-    const d = new Date(year, month - 1, day, hour, minute, second);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  const fallback = new Date(normalized);
-  return Number.isNaN(fallback.getTime()) ? null : fallback;
+  return parseOrderTimestamp(value);
 }
 
 // ---------------------------------------------------------------------------
@@ -420,12 +387,14 @@ export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
     // CODE-27: paginated — a bare select truncates at 1000 rows and
     // analytics/customers silently under-counted beyond that.
     const client = supabase;
-    const read = await fetchAllPaginated<WebsiteOrderSourceRow>((from, to) =>
+    const read = await fetchAllPaginated<WebsiteOrderSourceRow>((from, to, signal) =>
       client
         .from('website_orders')
         .select('*')
         .order('created_at', { ascending: false })
-        .range(from, to),
+        .order('id', { ascending: false })
+        .range(from, to)
+        .abortSignal(signal),
     );
     if (!read.complete && read.rows.length === 0) {
       throw new Error(read.error?.message ?? 'قراءة الطلبات فشلت');
@@ -443,8 +412,13 @@ export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
       const flagsRead = await fetchAllPaginated<{
         order_code: string | null;
         email_notified: boolean;
-      }>((from, to) =>
-        client.from('admin_orders').select('order_code, email_notified').range(from, to),
+      }>((from, to, signal) =>
+        client
+          .from('admin_orders')
+          .select('id, order_code, email_notified')
+          .order('id', { ascending: true })
+          .range(from, to)
+          .abortSignal(signal),
       );
       if (flagsRead.rows.length) {
         const notified = new Map(
@@ -485,9 +459,12 @@ export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
 // ---------------------------------------------------------------------------
 
 /** Normalize an Egyptian phone for dedupe: +20 1xx… == 01xx… == 1xx… */
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 export function normalizePhoneKey(phone: string | null | undefined): string | null {
   if (!phone) return null;
-  let digits = normalizeDigits(phone).replace(/\D/g, '');
+  let digits = phone
+    .replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d)))
+    .replace(/\D/g, '');
   if (digits.startsWith('0020')) digits = digits.slice(4);
   else if (digits.startsWith('20') && digits.length === 12) digits = digits.slice(2);
   if (digits.startsWith('0')) digits = digits.slice(1);
@@ -636,35 +613,31 @@ export function filterOrdersByRange(
 ): AdminOrder[] {
   if (range === 'all') return [...orders];
   const days = ANALYTICS_RANGES.find((r) => r.id === range)?.days ?? 30;
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - (days - 1));
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
+  // TZ-1: range bounds are Cairo calendar days, not viewer-local.
+  const todayKey = cairoDateKey(now);
+  const startKey = shiftDateKey(todayKey, -(days - 1));
   return orders.filter((order) => {
     const d = parseOrderDate(order.createdAt);
-    return d !== null && d >= start && d <= end;
+    if (!d) return false;
+    const key = cairoDateKey(d);
+    return key >= startKey && key <= todayKey;
   });
 }
 
 export interface TimelineBucket {
-  /** ISO date (yyyy-mm-dd) of the bucket start, local time. */
+  /** ISO date (yyyy-mm-dd) of the bucket start, Africa/Cairo. */
   label: string;
   orders: number;
   approvedRevenueEgp: number;
   pendingRevenueEgp: number;
 }
 
-function bucketLabel(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 /**
  * Timeline buckets for the range: daily for 7d/30d, weekly for 90d,
  * monthly for 'all' (from the earliest dated order to now; a single
  * current-month bucket when there are no dated orders). Empty
- * buckets are included so charts have no gaps.
+ * buckets are included so charts have no gaps. All bucketing is by
+ * Africa/Cairo calendar day (TZ-1), never viewer-local.
  */
 export function timelineBuckets(
   orders: AdminOrder[],
@@ -675,46 +648,38 @@ export function timelineBuckets(
     .map((order) => ({ order, date: parseOrderDate(order.createdAt) }))
     .filter((x): x is { order: AdminOrder; date: Date } => x.date !== null);
 
-  const starts: Date[] = [];
   const keyOf = (d: Date): string => {
-    if (range === 'all') return bucketLabel(new Date(d.getFullYear(), d.getMonth(), 1));
-    if (range === '90d') {
-      const monday = new Date(d);
-      monday.setHours(0, 0, 0, 0);
-      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-      return bucketLabel(monday);
-    }
-    return bucketLabel(d);
+    if (range === 'all') return `${cairoMonthKey(d)}-01`;
+    if (range === '90d') return mondayOfDateKey(cairoDateKey(d));
+    return cairoDateKey(d);
   };
 
+  const labels: string[] = [];
   if (range === 'all') {
     const earliest = dated.length
       ? new Date(Math.min(...dated.map((x) => x.date.getTime())))
       : now;
-    const cursor = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
-    const last = new Date(now.getFullYear(), now.getMonth(), 1);
+    let cursor = `${cairoMonthKey(earliest)}-01`;
+    const last = `${cairoMonthKey(now)}-01`;
     while (cursor <= last) {
-      starts.push(new Date(cursor));
-      cursor.setMonth(cursor.getMonth() + 1);
+      labels.push(cursor);
+      const [y, m] = cursor.split('-').map(Number);
+      cursor = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
     }
   } else {
     const days = ANALYTICS_RANGES.find((r) => r.id === range)?.days ?? 30;
     const step = range === '90d' ? 7 : 1;
-    const cursor = new Date(now);
-    cursor.setHours(0, 0, 0, 0);
-    cursor.setDate(cursor.getDate() - (days - 1));
-    if (range === '90d') cursor.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7));
-    const end = new Date(now);
-    end.setHours(0, 0, 0, 0);
-    while (cursor <= end) {
-      starts.push(new Date(cursor));
-      cursor.setDate(cursor.getDate() + step);
+    const todayKey = cairoDateKey(now);
+    let cursor = shiftDateKey(todayKey, -(days - 1));
+    if (range === '90d') cursor = mondayOfDateKey(cursor);
+    while (cursor <= todayKey) {
+      labels.push(cursor);
+      cursor = shiftDateKey(cursor, step);
     }
   }
 
   const buckets = new Map<string, TimelineBucket>();
-  for (const start of starts) {
-    const label = keyOf(start);
+  for (const label of labels) {
     if (!buckets.has(label)) {
       buckets.set(label, { label, orders: 0, approvedRevenueEgp: 0, pendingRevenueEgp: 0 });
     }
@@ -850,7 +815,7 @@ function csvCell(value: string | number | null | undefined): string {
   let text = value === null || value === undefined ? '' : String(value);
   // Spreadsheet formula-injection guard: a customer name starting
   // with =/+/-/@ must not execute as a formula when opened in Excel.
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too
   if (/[",\n\r]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
   return text;
 }

@@ -144,7 +144,7 @@ export const checkDomainLiveDns = async (domainRaw: string, t?: TFunction): Prom
       message: t ? t('admin.vercel.dnsWrongTarget', { ips: resolvedIps.join(', ') }) : `الدومين موجه حالياً إلى (${resolvedIps.join(', ')}). للربط بسيرفرات فيرسل، يجب تغيير سجل A إلى 76.76.21.21 أو CNAME إلى cname.vercel-dns.com`,
       checkedAt: nowIso,
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error('DNS query error:', err);
     return {
       domain,
@@ -152,7 +152,7 @@ export const checkDomainLiveDns = async (domainRaw: string, t?: TFunction): Prom
       resolvedIps: [],
       cnameTargets: [],
       status: 'error',
-      message: t ? t('admin.vercel.dnsError', { error: err?.message || 'خطأ في الشبكة' }) : `تعذر الاتصال بسيرفر فحص DNS: ${err?.message || 'خطأ في الشبكة'}.`,
+      message: t ? t('admin.vercel.dnsError', { error: err instanceof Error ? err.message : 'خطأ في الشبكة' }) : `تعذر الاتصال بسيرفر فحص DNS: ${err instanceof Error ? err.message : 'خطأ في الشبكة'}.`,
       checkedAt: nowIso,
     };
   }
@@ -163,7 +163,11 @@ export const checkDomainLiveDns = async (domainRaw: string, t?: TFunction): Prom
 /**
  * Test connection to Vercel API with project credentials
  */
-export const testVercelConnection = async (): Promise<{ success: boolean; project?: any; error?: string }> => {
+export const testVercelConnection = async (): Promise<{
+  success: boolean;
+  project?: { name?: string; framework?: string };
+  error?: string;
+}> => {
   return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 
@@ -181,7 +185,7 @@ export const addDomainToVercel = async (
  */
 export const verifyDomainOnVercel = async (
   _domainRaw: string
-): Promise<{ success: boolean; verified?: boolean; data?: any; error?: string }> => {
+): Promise<{ success: boolean; verified?: boolean; data?: unknown; error?: string }> => {
   return { success: false, error: 'ربط الدومين من السيرفر لسه مش مفعّل — طلبك اتسجل وهنكمل الربط معاك.' };
 };
 

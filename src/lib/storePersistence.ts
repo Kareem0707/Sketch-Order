@@ -11,17 +11,25 @@
 // website orders, ORD-XXXX for tenant orders) are NOT uuids, so they are
 // stored in the `display_id` column while `id` stays the uuid primary key.
 import { supabase, isSupabaseConfigured } from './supabase';
-// Template catalog for the live-store product top-up (Task 3):
-// DEFAULT_PRODUCTS_MAP holds each template's REAL 20 products
-// (explicit + niche-pool top-up, deduped by image — built with the
-// 3-argument productsForTemplate). studioData does not import this
-// module, so there is no import cycle.
+// Pass B bundle (BUN-01): bleed sanitize + hydration live in
+// storeSanitize.ts over a compact hashed index — this module no
+// longer statically imports the 144-template catalog, so the
+// storefront load path stays light. Re-exported for existing
+// callers (TenantLiveStore, portal, fixtures).
 import {
-  DEFAULT_CATEGORIES_MAP,
-  DEFAULT_PRODUCTS_MAP,
-  STUDIO_TEMPLATES,
-  TEMPLATE_TAGLINES_MAP,
-} from '../components/studioData';
+  ensureSanitizeIndex,
+  hydrateStore,
+  sanitizeStoreCatalog,
+  sanitizeStoreConfig,
+} from './storeSanitize';
+export {
+  ECONOMY_MAX_CATEGORIES,
+  ECONOMY_MAX_PRODUCTS,
+  capEconomyCategories,
+  foreignTemplateHeroFallback,
+  sanitizeStoreCatalog,
+  sanitizeStoreConfig,
+} from './storeSanitize';
 import { sendNewOrderEmailToOwner } from './emailNotifications';
 import type {
   ClientOrderRequest,
@@ -30,24 +38,41 @@ import type {
   TemplateId,
   CustomStoreConfig,
   CustomProduct,
-  CartItem,
 } from '../types';
 import { effectiveSectionOrder, normalizeStoreSections } from '../types';
-import { formatDateArLatin } from '../utils/format-numbers';
 import { isEmptyOverwrite } from './dataLossGuards';
-import { normalizePaymentSettings, type MerchantPaymentSettings } from './merchantPayments';
 import { normalizeHeroArchetype } from './heroArchetypes';
 import {
   fetchPublicStoreBySlug,
   queryOwnerTenantStores,
   queryPublicTenantStores,
+  type TenantStoreQueryBuilder,
 } from './tenantStoreReads';
-import { safeFiniteNonNeg, safeLocalSet, safeJsonParse } from './safe';
+import { safeLocalSet, safeJsonParse } from './safe';
 import { fetchAllPaginated } from './paginated';
+import { canonicalizeEmail } from '../../config/referral';
+import { uploadReceiptViaServer } from './receiptUpload';
+export { uploadTenantOrderReceipt } from './receiptUpload';
+import {
+  formatStoredTimestamp,
+  readLocalStores,
+  readLocalTenantOrders,
+  tenantOrderRowToCustomerOrder,
+  tenantStoreRowToAccount,
+  writeLocalStores,
+  writeLocalTenantOrders,
+  type TenantOrderRow,
+  type TenantStoreRow,
+} from './storeRowMappers';
+export {
+  shippingSettingsFromColumn,
+  tenantOrderRowToCustomerOrder,
+  tenantStoreRowToAccount,
+  type TenantOrderRow,
+  type TenantStoreRow,
+} from './storeRowMappers';
 
 const ORDERS_KEY = 'sketch_order_client_requests';
-const STORES_KEY = 'sketch_tenant_stores';
-const tenantOrdersKey = (subdomain: string) => `sketch_tenant_orders_${subdomain}`;
 
 // ---------------------------------------------------------------------------
 // Database row shapes (snake_case, as returned by PostgREST)
@@ -92,74 +117,12 @@ export interface WebsiteOrderRow {
   referrer_slug?: string | null;
 }
 
-export interface TenantStoreRow {
-  tenant_id: string;
-  subdomain: string;
-  brand_name: string;
-  owner_name: string;
-  // Absent on public-column reads (SEC-18: owner_phone/owner_email
-  // are owner-view-only after Wave 0); present on owner reads.
-  owner_phone?: string | null;
-  owner_email?: string | null;
-  plan_tier: 'standard' | 'pro' | 'custom';
-  status: 'active' | 'pending' | 'suspended' | 'archived';
-  template_id: string;
-  store_config: CustomStoreConfig;
-  created_at: string;
-  sales_total: number;
-  orders_count: number;
-  custom_domain: string | null;
-  vercel_status: 'verified' | 'pending_dns' | 'not_registered' | null;
-  // Module 2 (supabase/merchant-payments-migration.sql). Optional:
-  // absent on rows read before that SQL runs.
-  payment_settings_json?: MerchantPaymentSettings | null;
-  // FLOW-41: merchant per-governorate shipping fees column. The
-  // server checkout reads it (store-order-core.resolveShippingSettings);
-  // the client must map it too or displayed != charged.
-  shipping_rates_json?: Record<string, unknown> | null;
-  /** MT-2 CAS token (master-cloud-sync / final-closure-pass-a). */
-  updated_at?: string | null;
-}
-
-export interface TenantOrderRow {
-  id: string;
-  display_id: string | null;
-  tenant_subdomain: string;
-  created_at: string;
-  customer_name: string;
-  customer_phone: string;
-  customer_governorate: string;
-  customer_address: string;
-  items: CartItem[];
-  total_amount: number;
-  payment_method: 'cash_on_delivery' | 'instapay' | 'vodafone_cash' | 'card';
-  status: 'new' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
-  notes: string | null;
-  // Module 2 columns (merchant-payments-migration.sql), optional pre-SQL.
-  payment_receipt_url?: string | null;
-  payment_reference?: string | null;
-  // WAVE 1 inventory columns (optional pre-SQL): checkout deducts at
-  // placement and stamps stock_state='deducted'; cancel restores once.
-  stock_applied?: boolean | null;
-  stock_state?: string | null;
-  shipping_fee?: number | null;
-  promo_code?: string | null;
-  discount_amount?: number | null;
-  cogs_total?: number | null;
-  net_profit?: number | null;
-}
-
 // ---------------------------------------------------------------------------
 // Mappers
 // ---------------------------------------------------------------------------
-// Stored/displayed timestamp: Arabic date+time, Western digits (M1).
-// Shape is unchanged from the old Arabic-locale string, so
-// parseOrderDate keeps reading both old and new values.
-const formatStoredTimestamp = (iso: string | null): string => {
-  if (!iso) return '';
-  return formatDateArLatin(iso);
-};
-
+// TZ-2 (Pass B): stored timestamp is ISO-8601 UTC, display formats
+// at render (formatDateArLatin, Cairo). The old Arabic display
+// string reparsed viewer-local and broke analytics/toast ages.
 export function websiteOrderRowToClientOrder(
   row: WebsiteOrderRow,
   receiptSignedUrl?: string,
@@ -253,79 +216,6 @@ function clientOrderToWebsiteOrderRow(
   };
 }
 
-/** Normalize shipping_rates_json (flat fee map or nested
- *  shippingFees/fees/rates + default/threshold) into merchantSettings
- *  fields, mirroring the server resolver exactly. Column wins. */
-export function shippingSettingsFromColumn(
-  column: Record<string, unknown> | null | undefined,
-): { shippingFees?: Record<string, number>; shippingFeeDefault?: number; freeShippingThreshold?: number } {
-  if (!column || typeof column !== 'object') return {};
-  const nested = column.shippingFees ?? column.fees ?? column.rates;
-  const source =
-    nested && typeof nested === 'object' && !Array.isArray(nested)
-      ? (nested as Record<string, unknown>)
-      : column;
-  const fees: Record<string, number> = {};
-  for (const [gov, fee] of Object.entries(source)) {
-    if (['shippingFeeDefault', 'defaultFee', 'default', 'freeShippingThreshold', 'freeThreshold'].includes(gov)) continue;
-    const n = typeof fee === 'number' || typeof fee === 'string' ? Number(fee) : NaN;
-    if (Number.isFinite(n) && n >= 0) fees[gov] = safeFiniteNonNeg(n);
-  }
-  const out: ReturnType<typeof shippingSettingsFromColumn> = {};
-  if (Object.keys(fees).length) out.shippingFees = fees;
-  const defRaw = column.shippingFeeDefault ?? column.defaultFee ?? column.default;
-  if (typeof defRaw === 'number' || typeof defRaw === 'string') {
-    const def = Number(defRaw);
-    if (Number.isFinite(def) && def >= 0) out.shippingFeeDefault = safeFiniteNonNeg(def);
-  }
-  const thrRaw = column.freeShippingThreshold ?? column.freeThreshold;
-  if (typeof thrRaw === 'number' || typeof thrRaw === 'string') {
-    const thr = Number(thrRaw);
-    if (Number.isFinite(thr) && thr > 0) out.freeShippingThreshold = safeFiniteNonNeg(thr);
-  }
-  return out;
-}
-
-export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount {
-  // Module 2: payment_settings_json column wins over the
-  // store_config.paymentSettings mirror; either may be absent pre-SQL.
-  const columnSettings =
-    row.payment_settings_json && Object.keys(row.payment_settings_json).length > 0
-      ? normalizePaymentSettings(row.payment_settings_json)
-      : undefined;
-  const shippingFromColumn = shippingSettingsFromColumn(row.shipping_rates_json);
-  return {
-    tenantId: row.tenant_id,
-    subdomain: row.subdomain,
-    brandName: row.brand_name,
-    ownerName: row.owner_name,
-    ownerPhone: row.owner_phone ?? '',
-    ownerEmail: row.owner_email ?? undefined,
-    planTier: row.plan_tier,
-    status: row.status,
-    templateId: row.template_id as TemplateId,
-    storeConfig: {
-      ...row.store_config,
-      ...(columnSettings ? { paymentSettings: columnSettings } : {}),
-      ...(Object.keys(shippingFromColumn).length
-        ? {
-            merchantSettings: {
-              ...row.store_config?.merchantSettings,
-              ...shippingFromColumn,
-            },
-          }
-        : {}),
-    },
-    paymentSettingsJson: columnSettings ?? row.store_config?.paymentSettings,
-    createdAt: row.created_at,
-    salesTotal: row.sales_total,
-    ordersCount: row.orders_count,
-    customDomain: row.custom_domain ?? undefined,
-    vercelStatus: row.vercel_status ?? undefined,
-    updatedAt: row.updated_at ?? undefined,
-  };
-}
-
 function tenantStoreAccountToRow(
   store: TenantStoreAccount,
   includePaymentColumn = true,
@@ -353,76 +243,6 @@ function tenantStoreAccountToRow(
   };
 }
 
-export function tenantOrderRowToCustomerOrder(row: TenantOrderRow): TenantCustomerOrder {
-  const envelope = parsePaymentReference(row.payment_reference);
-  return {
-    id: row.display_id || row.id,
-    // Keep the row uuid: status updates match on it, never on the
-    // display id alone (2026-12-10 — 4-digit display ids collided).
-    uuid: row.id,
-    tenantSubdomain: row.tenant_subdomain,
-    createdAt: formatStoredTimestamp(row.created_at),
-    customerName: row.customer_name,
-    customerPhone: row.customer_phone,
-    customerGovernorate: row.customer_governorate,
-    customerAddress: row.customer_address,
-    items: row.items ?? [],
-    totalAmount: row.total_amount,
-    paymentMethod: row.payment_method,
-    status: row.status,
-    notes: row.notes ?? undefined,
-    paymentReceiptUrl: row.payment_receipt_url ?? undefined,
-    ...envelope,
-    // Dedicated WAVE 1 columns win over the envelope when present.
-    shippingFee: row.shipping_fee ?? envelope.shippingFee,
-    promoCode: row.promo_code ?? envelope.promoCode,
-    discountAmount: row.discount_amount ?? envelope.discountAmount,
-    cogsTotal: row.cogs_total ?? envelope.cogsTotal,
-    netProfit: row.net_profit ?? envelope.netProfit,
-    stockApplied: row.stock_applied === true,
-    stockState:
-      row.stock_state === 'deducted' || row.stock_state === 'restored' || row.stock_state === 'none'
-        ? row.stock_state
-        : undefined,
-  };
-}
-
-/** payment_reference carries a small JSON envelope ({ref, discount,
- *  codFee}) so discount/COD-fee survive the DB round-trip without
- *  extra columns; a plain string stays a plain reference. */
-function parsePaymentReference(raw: string | null | undefined): {
-  paymentReference?: string;
-  paymentDiscountAmount?: number;
-  codFee?: number;
-  shippingFee?: number;
-  promoCode?: string;
-  discountAmount?: number;
-  cogsTotal?: number;
-  netProfit?: number;
-} {
-  if (!raw) return {};
-  try {
-    const parsed = safeJsonParse(raw) as Record<string, unknown>;
-    if (parsed && typeof parsed === 'object') {
-      const numOrUndef = (v: unknown): number | undefined =>
-        typeof v === 'number' && Number.isFinite(v) ? v : undefined;
-      return {
-        paymentReference: typeof parsed.ref === 'string' && parsed.ref ? parsed.ref : undefined,
-        paymentDiscountAmount:
-          typeof parsed.discount === 'number' && parsed.discount > 0 ? parsed.discount : undefined,
-        codFee: typeof parsed.codFee === 'number' && parsed.codFee > 0 ? parsed.codFee : undefined,
-        // WAVE 1 server-checkout breakdown envelope.
-        shippingFee: numOrUndef(parsed.shippingFee),
-        promoCode: typeof parsed.promoCode === 'string' && parsed.promoCode ? parsed.promoCode : undefined,
-        discountAmount: numOrUndef(parsed.discountAmount) || undefined,
-        cogsTotal: numOrUndef(parsed.cogsTotal),
-        netProfit: numOrUndef(parsed.netProfit),
-      };
-    }
-  } catch { /* plain reference string */ }
-  return { paymentReference: raw };
-}
-
 // ---------------------------------------------------------------------------
 // localStorage helpers (exact previous behavior)
 // ---------------------------------------------------------------------------
@@ -438,43 +258,6 @@ function readLocalOrders(): ClientOrderRequest[] {
 function writeLocalOrders(orders: ClientOrderRequest[]): void {
   try {
     safeLocalSet(ORDERS_KEY, JSON.stringify(orders));
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-function readLocalStores(): Record<string, TenantStoreAccount> {
-  try {
-    const raw = localStorage.getItem(STORES_KEY);
-    return safeJsonParse<Record<string, TenantStoreAccount>>(raw, {}, (v): v is Record<string, TenantStoreAccount> => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalStores(stores: Record<string, TenantStoreAccount>): void {
-  try {
-    safeLocalSet(STORES_KEY, JSON.stringify(stores));
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-function readLocalTenantOrders(subdomain: string): TenantCustomerOrder[] {
-  try {
-    const raw = localStorage.getItem(tenantOrdersKey(subdomain));
-    return safeJsonParse<TenantCustomerOrder[]>(raw, [], Array.isArray);
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalTenantOrders(
-  subdomain: string,
-  orders: TenantCustomerOrder[],
-): void {
-  try {
-    safeLocalSet(tenantOrdersKey(subdomain), JSON.stringify(orders));
   } catch (e) {
     console.error(e);
   }
@@ -598,12 +381,14 @@ export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
   if (!isSupabaseConfigured || !supabase) return readLocalOrders();
   try {
     const client = supabase;
-    const read = await fetchAllPaginated<WebsiteOrderRow>((from, to) =>
+    const read = await fetchAllPaginated<WebsiteOrderRow>((from, to, signal) =>
       client
         .from('website_orders')
         .select('*')
         .order('created_at', { ascending: false })
-        .range(from, to),
+        .order('id', { ascending: false })
+        .range(from, to)
+        .abortSignal(signal),
     );
     if (!read.complete && read.rows.length === 0) {
       throw new Error(read.error?.message ?? 'website_orders read failed');
@@ -759,26 +544,34 @@ export function saveWebsiteOrdersLocal(
 export async function loadTenantStores(
   opts?: { cloudOnly?: boolean },
 ): Promise<Record<string, TenantStoreAccount>> {
+  await ensureSanitizeIndex();
   if (!isSupabaseConfigured || !supabase) return readLocalStores();
   try {
     // Owner/admin list (SEC-18): owner view first (admin sees all,
     // a merchant their own), base-table fallback pre-Wave-0 SQL;
     // an anon caller ends on the public columns (active stores,
     // no owner fields) instead of an error.
-    let { data, error } = await queryOwnerTenantStores((q) =>
-      q.order('created_at', { ascending: false }),
-    );
-    if (error) {
-      ({ data, error } = await queryPublicTenantStores((q) =>
-        q.order('created_at', { ascending: false }),
-      ));
+    const read = await fetchAllPaginated<TenantStoreRow>(async (from, to) => {
+      const build = (q: TenantStoreQueryBuilder) =>
+        q
+          .order('created_at', { ascending: false })
+          .order('tenant_id', { ascending: false })
+          .range(from, to);
+      let result = await queryOwnerTenantStores(build);
+      if (result.error) result = await queryPublicTenantStores(build);
+      return {
+        data: (result.data ?? null) as TenantStoreRow[] | null,
+        error: result.error,
+      };
+    });
+    if (!read.complete && read.rows.length === 0) {
+      throw new Error(read.error?.message ?? 'tenant_stores read failed');
     }
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as TenantStoreRow[];
+    const rows = read.rows;
     const stores: Record<string, TenantStoreAccount> = {};
     // Same runtime product top-up as loadTenantStore, so list/portal
     // counts never disagree with the live storefront.
-    for (const row of rows) stores[row.subdomain] = hydrateStore(tenantStoreRowToAccount(row));
+    for (const row of rows) stores[row.subdomain] = await hydrateStore(tenantStoreRowToAccount(row));
     return stores;
   } catch (err) {
     if (opts?.cloudOnly) {
@@ -801,17 +594,57 @@ export async function loadTenantStoresByOwnerEmail(
 ): Promise<Record<string, TenantStoreAccount>> {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail) return {};
+  await ensureSanitizeIndex();
+  // DB-15: Gmail alias sign-in must find the owner's stores —
+  // match raw, canonical spelling, and the canonical column.
+  const canonicalEmail = canonicalizeEmail(cleanEmail) || cleanEmail;
   if (isSupabaseConfigured && supabase) {
     try {
-      // Owner read (SEC-18): owner_email is only selectable through
-      // owner_tenant_stores after Wave 0; base fallback pre-SQL.
-      const { data, error } = await queryOwnerTenantStores((q) =>
-        q.ilike('owner_email', cleanEmail).order('created_at', { ascending: false }),
-      );
-      if (error) throw error;
-      const rows = (data ?? []) as unknown as TenantStoreRow[];
+      const read = await fetchAllPaginated<TenantStoreRow>(async (from, to) => {
+        const result = await queryOwnerTenantStores((q) =>
+          q
+            .or(
+              `owner_email.ilike.${cleanEmail},owner_email.ilike.${canonicalEmail},owner_canonical_email.eq.${canonicalEmail}`,
+            )
+            .order('created_at', { ascending: false })
+            .order('tenant_id', { ascending: false })
+            .range(from, to),
+        );
+        return {
+          data: (result.data ?? null) as TenantStoreRow[] | null,
+          error: result.error,
+        };
+      });
+      let rows = read.rows;
+      if (!read.complete && rows.length === 0) {
+        // Pre-canonical-column view: retry raw/canonical spellings.
+        const retry = await fetchAllPaginated<TenantStoreRow>(async (from, to) => {
+          const result = await queryOwnerTenantStores((q) =>
+            q
+              .or(
+                `owner_email.ilike.${cleanEmail},owner_email.ilike.${canonicalEmail}`,
+              )
+              .order('created_at', { ascending: false })
+              .order('tenant_id', { ascending: false })
+              .range(from, to),
+          );
+          return {
+            data: (result.data ?? null) as TenantStoreRow[] | null,
+            error: result.error,
+          };
+        });
+        if (!retry.complete && retry.rows.length === 0) {
+          throw new Error(retry.error?.message ?? 'tenant_stores read failed');
+        }
+        rows = retry.rows;
+      }
       const stores: Record<string, TenantStoreAccount> = {};
-      for (const row of rows) stores[row.subdomain] = hydrateStore(tenantStoreRowToAccount(row));
+      for (const row of rows) {
+        const before = sanitizeStoreCatalog(tenantStoreRowToAccount(row));
+        const after = await hydrateStore(before);
+        persistTopUpOnce(before, after);
+        stores[row.subdomain] = after;
+      }
       return stores;
     } catch (err) {
       console.error('Supabase stores-by-owner load failed:', err);
@@ -821,8 +654,11 @@ export async function loadTenantStoresByOwnerEmail(
   const local = readLocalStores();
   const stores: Record<string, TenantStoreAccount> = {};
   for (const [subdomain, store] of Object.entries(local)) {
-    if ((store.ownerEmail || '').trim().toLowerCase() === cleanEmail) {
-      stores[subdomain] = hydrateStore(store);
+    if (
+      canonicalizeEmail(store.ownerEmail || '') ===
+      canonicalizeEmail(cleanEmail)
+    ) {
+      stores[subdomain] = await hydrateStore(store);
     }
   }
   return stores;
@@ -833,9 +669,10 @@ export async function loadTenantStore(
   subdomain: string,
   opts?: { cloudOnly?: boolean },
 ): Promise<TenantStoreAccount | null> {
+  await ensureSanitizeIndex();
   if (!isSupabaseConfigured || !supabase) {
     const local = readLocalStores()[subdomain] ?? null;
-    return local ? hydrateStore(local) : null;
+    return local ? await hydrateStore(local) : null;
   }
   try {
     // Owner view first: a signed-in owner/admin gets the full row
@@ -846,13 +683,20 @@ export async function loadTenantStore(
       q.eq('subdomain', subdomain).maybeSingle(),
     );
     if (!owner.error && owner.data) {
-      return hydrateStore(tenantStoreRowToAccount(owner.data as TenantStoreRow));
+      const before = sanitizeStoreCatalog(
+        tenantStoreRowToAccount(owner.data as TenantStoreRow),
+      );
+      const after = await hydrateStore(before);
+      persistTopUpOnce(before, after);
+      return after;
     }
     // DB-01: sanitized get_public_store_by_slug RPC (view/base
     // fallbacks inside the helper for pre-Pass-A deploys).
     const { data, error } = await fetchPublicStoreBySlug(subdomain);
     if (error || !data) return null;
-    return hydrateStore(tenantStoreRowToAccount(data as TenantStoreRow));
+    return hydrateStore(tenantStoreRowToAccount(data as TenantStoreRow), {
+      topUp: false,
+    });
   } catch (err) {
     if (opts?.cloudOnly) {
       console.error('Supabase store load failed (cloud-only, no local fallback):', err);
@@ -860,378 +704,35 @@ export async function loadTenantStore(
     }
     console.error('Supabase store load failed, falling back to localStorage:', err);
     const local = readLocalStores()[subdomain] ?? null;
-    return local ? hydrateStore(local) : null;
+    return local ? await hydrateStore(local) : null;
   }
 }
 
 // ---------------------------------------------------------------------------
-// Cross-template bleed sanitize (2026-12-15, Worker C)
+// Cross-template bleed sanitize + hydration: storeSanitize.ts
+// (hashed index, Pass B). persistTopUpOnce stays here because it
+// writes through saveTenantStoreDetailed below.
 // ---------------------------------------------------------------------------
-// Root cause of the nbt incident (Nabta economy store showing the Naseem
-// hero, 9 categories = Nabta 4 + Naseem 4 + «الكل», 40 products = 20+20):
-// nothing on the hydration/merge path ever checked that a store_config
-// belongs to the store row's template_id. mergeStoreConfigs unioned
-// products by id across configs (a foreign-template Studio draft pushed
-// into a live store, or an approval stamp merged over the pending row
-// orders-submit created from a different-template config, unions both
-// catalogs), topUpStoreProducts unioned fill categories into whatever
-// categories were already stored, and the incoming tagline won verbatim.
-// A referral ?ref= is never read on any path in this module — the row's
-// template_id is the only template authority and is never overridden by
-// store_config.templateId, a draft, or a query param.
-//
-// sanitizeStoreCatalog is NON-DESTRUCTIVE: it returns a cleaned copy for
-// rendering/counts and never writes. The stored row only changes when a
-// later explicit save (portal edit / Studio autosave / approval stamp via
-// saveTenantStore) persists the sanitized config — that save is the
-// desired end state, same contract as the product top-up below.
-//   - foreign DEFAULT products (id/image from another template's
-//     DEFAULT_PRODUCTS_MAP, or a `<other-template>-pool-*` id) are
-//     dropped; merchant-added products (unknown id/image) are kept.
-//   - foreign DEFAULT categories (in another template's
-//     DEFAULT_CATEGORIES_MAP, not in the own template's) are dropped;
-//     merchant custom categories (in no template's defaults) are kept.
-//   - a tagline that is exactly another template's default hero/tagline/
-//     description/heroLine falls back to the own template's hero line,
-//     then the store name. A merchant-written tagline is untouched.
-//   - FLOW-37 (WAVE 1): NO economy cap here. The old sanitize
-//     destructively sliced products to 40 / categories to 4 on every
-//     load+save, so a stale/absent planTier permanently deleted a
-//     Pro merchant's catalog. Caps are enforced ONLY on ADD actions
-//     (portal product/category add via config/merchant-plans quotas;
-//     the load-time top-up fill below), never by truncating what is
-//     already stored.
-export const ECONOMY_MAX_CATEGORIES = 4;
-export const ECONOMY_MAX_PRODUCTS = 40;
-const ALL_CATEGORY = 'الكل';
-
-const isEconomyPlan = (plan: string | null | undefined): boolean =>
-  plan !== 'pro' && plan !== 'custom' && plan !== 'custom_3d';
-
-const canonicalImage = (url: string | undefined): string =>
-  (url ?? '').split('?')[0].trim();
-
-interface TemplateCatalogIndex {
-  ownCategories: Set<string>;
-  foreignCategories: Set<string>;
-  ownProductIds: Set<string>;
-  ownProductImages: Set<string>;
-  foreignProductIds: Set<string>;
-  foreignProductImages: Set<string>;
-  ownHeroLines: Set<string>;
-  foreignHeroLines: Set<string>;
-  ownHeroFallback: string | undefined;
-  // FLOW-39: foreign hero title/image/designWorld bleed.
-  ownPreviewImages: Set<string>;
-  foreignPreviewImages: Set<string>;
-  ownDesignWorld: string | undefined;
-  foreignDefaultNames: Set<string>;
-  ownDisplayName: string | undefined;
-}
-
-const catalogIndexCache = new Map<string, TemplateCatalogIndex>();
-
-// Defensive accessors: fixture harnesses stub this module's imports with
-// only DEFAULT_PRODUCTS_MAP present; absent maps degrade to "no foreign
-// defaults known" instead of crashing the merge/load paths.
-const categoriesMap = (): Partial<Record<TemplateId, string[]>> =>
-  typeof DEFAULT_CATEGORIES_MAP !== 'undefined' ? DEFAULT_CATEGORIES_MAP : {};
-const taglinesMap = (): Partial<Record<TemplateId, string>> =>
-  typeof TEMPLATE_TAGLINES_MAP !== 'undefined' ? TEMPLATE_TAGLINES_MAP : {};
-const templatesCatalog = (): typeof STUDIO_TEMPLATES =>
-  typeof STUDIO_TEMPLATES !== 'undefined' ? STUDIO_TEMPLATES : [];
-
-function templateCatalogIndex(templateId: string): TemplateCatalogIndex {
-  const cached = catalogIndexCache.get(templateId);
-  if (cached) return cached;
-  const ownCategories = new Set(
-    (categoriesMap()[templateId as TemplateId] ?? []).filter(
-      (c) => c !== ALL_CATEGORY,
-    ),
-  );
-  const foreignCategories = new Set<string>();
-  for (const [id, cats] of Object.entries(categoriesMap())) {
-    if (id === templateId) continue;
-    for (const c of cats ?? []) {
-      if (c !== ALL_CATEGORY && !ownCategories.has(c)) foreignCategories.add(c);
+const topUpPersistAttempted = new Set<string>();
+/** Persist a top-up the owner hydration added, once per session. */
+export function persistTopUpOnce(
+  before: TenantStoreAccount,
+  after: TenantStoreAccount,
+): void {
+  const added =
+    (after.storeConfig?.products?.length ?? 0) >
+    (before.storeConfig?.products?.length ?? 0);
+  if (!added || topUpPersistAttempted.has(after.subdomain)) return;
+  topUpPersistAttempted.add(after.subdomain);
+  void saveTenantStoreDetailed(after, { baseStore: before }).then((r) => {
+    if (!r.ok) {
+      console.error(
+        '[DB-13] top-up persist failed for',
+        after.subdomain,
+        r.messageAr ?? '',
+      );
     }
-  }
-  const ownProducts = DEFAULT_PRODUCTS_MAP[templateId as TemplateId] ?? [];
-  const ownProductIds = new Set(ownProducts.map((p) => p.id));
-  const ownProductImages = new Set(
-    ownProducts.map((p) => canonicalImage(p.imageUrl)).filter(Boolean),
-  );
-  const foreignProductIds = new Set<string>();
-  const foreignProductImages = new Set<string>();
-  for (const [id, products] of Object.entries(DEFAULT_PRODUCTS_MAP)) {
-    if (id === templateId) continue;
-    for (const p of products ?? []) {
-      if (!ownProductIds.has(p.id)) foreignProductIds.add(p.id);
-      const img = canonicalImage(p.imageUrl);
-      if (img && !ownProductImages.has(img)) foreignProductImages.add(img);
-    }
-  }
-  const heroLinesOf = (id: string): string[] => {
-    const meta = templatesCatalog().find((t) => t.id === id);
-    return [
-      taglinesMap()[id as TemplateId],
-      meta?.eo?.heroLine,
-      meta?.description,
-    ].filter((v): v is string => !!v?.trim());
-  };
-  const ownHeroLines = new Set(heroLinesOf(templateId).map((v) => v.trim()));
-  const foreignHeroLines = new Set<string>();
-  for (const meta of templatesCatalog()) {
-    if (meta.id === templateId) continue;
-    for (const line of heroLinesOf(meta.id)) {
-      if (!ownHeroLines.has(line.trim())) foreignHeroLines.add(line.trim());
-    }
-  }
-  const ownMeta = templatesCatalog().find((t) => t.id === templateId);
-  const displayNameOf = (nameEn: string | undefined): string =>
-    (nameEn ?? '').split(' — ')[0]?.trim() ?? '';
-  const ownPreviewImages = new Set(
-    [canonicalImage(ownMeta?.previewImage)].filter(Boolean),
-  );
-  const foreignPreviewImages = new Set<string>();
-  const foreignDefaultNames = new Set<string>();
-  for (const meta of templatesCatalog()) {
-    if (meta.id === templateId) continue;
-    const img = canonicalImage(meta.previewImage);
-    if (img && !ownPreviewImages.has(img)) foreignPreviewImages.add(img);
-    const head = displayNameOf(meta.nameEn);
-    if (head && head !== displayNameOf(ownMeta?.nameEn)) {
-      foreignDefaultNames.add(head);
-    }
-    if (meta.nameEn?.trim()) foreignDefaultNames.add(meta.nameEn.trim());
-  }
-  const index: TemplateCatalogIndex = {
-    ownCategories,
-    foreignCategories,
-    ownProductIds,
-    ownProductImages,
-    foreignProductIds,
-    foreignProductImages,
-    ownHeroLines,
-    foreignHeroLines,
-    ownHeroFallback:
-      taglinesMap()[templateId as TemplateId] ?? ownMeta?.eo?.heroLine,
-    ownPreviewImages,
-    foreignPreviewImages,
-    ownDesignWorld: ownMeta?.designWorld,
-    foreignDefaultNames,
-    ownDisplayName: displayNameOf(ownMeta?.nameEn) || undefined,
-  };
-  catalogIndexCache.set(templateId, index);
-  return index;
-}
-
-const isForeignDefaultProduct = (
-  product: CustomProduct,
-  templateId: string,
-  index: TemplateCatalogIndex,
-): boolean => {
-  if (index.ownProductIds.has(product.id)) return false;
-  if (index.foreignProductIds.has(product.id)) return true;
-  // Pool ids are stamped `<templateId>-pool-<niche>-<n>` (productPools);
-  // a pool id naming another template is foreign even if the catalog
-  // has since changed and the id is no longer in the map.
-  const poolMatch = /^(.+)-pool-/.exec(product.id);
-  if (poolMatch && poolMatch[1] !== templateId) return true;
-  const img = canonicalImage(product.imageUrl);
-  return !!img && index.foreignProductImages.has(img);
-};
-
-/** Hero/tagline guard shared with TenantLiveStore: returns the own
- *  template's fallback when `tagline` is another template's default
- *  hero line, else null (merchant copy / own default — keep as-is). */
-export function foreignTemplateHeroFallback(
-  tagline: string | null | undefined,
-  templateId: string,
-  storeName: string,
-): string | null {
-  const clean = (tagline ?? '').trim();
-  if (!clean) return null;
-  const index = templateCatalogIndex(templateId);
-  if (!index.foreignHeroLines.has(clean)) return null;
-  return index.ownHeroFallback ?? storeName;
-}
-
-/** Economy category cap for ADD paths only (FLOW-37): «الكل» is
- *  virtual and never counted. Never applied to stored data. */
-export function capEconomyCategories(categories: string[]): string[] {
-  const real = categories.filter((c) => c !== ALL_CATEGORY).slice(0, ECONOMY_MAX_CATEGORIES);
-  return categories.includes(ALL_CATEGORY) ? [ALL_CATEGORY, ...real] : real;
-}
-
-export function sanitizeStoreConfig(
-  config: CustomStoreConfig,
-  templateId: string,
-  planTier: string | null | undefined,
-  brandName?: string,
-): CustomStoreConfig {
-  if (!config) return config;
-  const index = templateCatalogIndex(templateId);
-  // FLOW-37: planTier is accepted for signature compatibility but
-  // NEVER truncates stored products/categories (see header). An
-  // over-cap catalog stays whole; only ADD actions refuse beyond
-  // the economy 40/4 limits.
-  void planTier;
-
-  const seenIds = new Set<string>();
-  const products = (config.products ?? []).filter((p) => {
-    if (!p?.id || seenIds.has(p.id)) return false;
-    seenIds.add(p.id);
-    return !isForeignDefaultProduct(p, templateId, index);
   });
-
-  const seenCats = new Set<string>();
-  let categories = (config.categories ?? []).filter((c) => {
-    const clean = (c ?? '').trim();
-    if (!clean || seenCats.has(clean)) return false;
-    seenCats.add(clean);
-    return clean === ALL_CATEGORY || !index.foreignCategories.has(clean);
-  });
-  // Every stored category was foreign (or none stored): fall back to the
-  // own template's defaults so the storefront filter bar still works.
-  if (categories.filter((c) => c !== ALL_CATEGORY).length === 0 && index.ownCategories.size > 0) {
-    categories = [ALL_CATEGORY, ...index.ownCategories];
-  }
-  const heroFallback = foreignTemplateHeroFallback(
-    config.tagline,
-    templateId,
-    config.storeName,
-  );
-  // FLOW-39: foreign hero image / title / designWorld.
-  // - images.hero/banner exactly another template's previewImage
-  //   (and not the own template's) is dropped; merchant uploads
-  //   (unknown URLs) are kept.
-  // - designWorld + storeName are only reset on FOREIGN provenance
-  //   (config claims another template): a merchant who deliberately
-  //   picked another world / name on their own template keeps it.
-  const foreignProvenance =
-    !!config.templateId && config.templateId !== templateId;
-  let images = config.images;
-  if (images) {
-    const cleaned = { ...images };
-    for (const slot of ['hero', 'banner'] as const) {
-      const img = canonicalImage(cleaned[slot]);
-      if (img && index.foreignPreviewImages.has(img)) {
-        delete cleaned[slot];
-      }
-    }
-    images = Object.keys(cleaned).length > 0 ? cleaned : undefined;
-  }
-  const storeName =
-    foreignProvenance &&
-    config.storeName?.trim() &&
-    index.foreignDefaultNames.has(config.storeName.trim())
-      ? brandName?.trim() || index.ownDisplayName || config.storeName
-      : config.storeName;
-  const designWorld =
-    foreignProvenance &&
-    config.designWorld &&
-    index.ownDesignWorld &&
-    config.designWorld !== index.ownDesignWorld
-      ? index.ownDesignWorld
-      : config.designWorld;
-
-  return {
-    ...config,
-    // The row's template_id is authoritative; a config claiming another
-    // template is bleed evidence, never an override.
-    templateId: templateId as TemplateId,
-    storeName,
-    products,
-    categories,
-    images,
-    designWorld: designWorld as CustomStoreConfig['designWorld'],
-    ...(heroFallback ? { tagline: heroFallback } : {}),
-  };
-}
-
-export function sanitizeStoreCatalog(store: TenantStoreAccount): TenantStoreAccount {
-  if (!store?.storeConfig) return store;
-  return {
-    ...store,
-    storeConfig: sanitizeStoreConfig(store.storeConfig, store.templateId, store.planTier, store.brandName),
-  };
-}
-
-/** Load-path hydration: sanitize foreign bleed away first, top up from
- *  the OWN template only (the fill itself respects the economy
- *  category cap as an ADD path), then sanitize again. */
-function hydrateStore(store: TenantStoreAccount): TenantStoreAccount {
-  return sanitizeStoreCatalog(topUpStoreProducts(sanitizeStoreCatalog(store)));
-}
-
-// ---------------------------------------------------------------------------
-// Live-store product top-up (2026-12-10, Task 3)
-// ---------------------------------------------------------------------------
-// Stores approved before the template top-up existed went live with only
-// 4 products and stay at 4 until re-approved. The fix is a RUNTIME
-// top-up on the load path, in memory only: when a loaded store has fewer
-// than 20 products and its template exists, the missing slots are filled
-// from that template's REAL products (DEFAULT_PRODUCTS_MAP — explicit +
-// niche-pool top-up, deduped by image, built with the 3-argument
-// productsForTemplate; calling productsForTemplate with one argument
-// would return only the general-pool fill, so it is never called here).
-// Merchant-edited products are never overwritten or reordered — the fill
-// is appended after them. NOTHING is written back on load: the store row
-// in Supabase/localStorage is untouched. (A later explicit save — a
-// portal product edit, or the Studio autosave — merges the in-memory
-// top-up into the saved config via mergeStoreConfigs; that is a save,
-// not a silent load write, and it is the desired end state: 20
-// products.)
-const LIVE_STORE_PRODUCT_TARGET = 20;
-
-function topUpStoreProducts(store: TenantStoreAccount): TenantStoreAccount {
-  const existing = store.storeConfig?.products ?? [];
-  if (existing.length >= LIVE_STORE_PRODUCT_TARGET) return store;
-  const templateProducts = DEFAULT_PRODUCTS_MAP[store.templateId];
-  if (!templateProducts || templateProducts.length === 0) return store;
-  const seenImages = new Set(existing.map((p) => p.imageUrl));
-  const seenIds = new Set(existing.map((p) => p.id));
-  // Never resurrect a product the merchant deleted from the store.
-  const deleted = new Set(store.storeConfig?.deletedProductIds ?? []);
-  const fill: CustomProduct[] = [];
-  for (const candidate of templateProducts) {
-    if (existing.length + fill.length >= LIVE_STORE_PRODUCT_TARGET) break;
-    if (!candidate?.imageUrl) continue;
-    if (seenImages.has(candidate.imageUrl) || seenIds.has(candidate.id)) continue;
-    if (deleted.has(candidate.id)) continue;
-    seenImages.add(candidate.imageUrl);
-    seenIds.add(candidate.id);
-    fill.push(candidate);
-  }
-  if (fill.length === 0) return store;
-  // Union in the added products' categories so their filter pill exists
-  // (the live storefront filters products by p.category). Bleed guard:
-  // never union a foreign-template category, and an economy store never
-  // exceeds 4 real categories («الكل» virtual) via the top-up — a fill
-  // product whose pill does not fit still shows under «الكل».
-  const index = templateCatalogIndex(store.templateId);
-  const economy = isEconomyPlan(store.planTier ?? store.storeConfig?.planTier);
-  const categories = [...(store.storeConfig?.categories ?? [])];
-  for (const p of fill) {
-    if (!p.category || categories.includes(p.category)) continue;
-    if (index.foreignCategories.has(p.category)) continue;
-    if (
-      economy &&
-      categories.filter((c) => c !== ALL_CATEGORY).length >= ECONOMY_MAX_CATEGORIES
-    ) {
-      continue;
-    }
-    categories.push(p.category);
-  }
-  return {
-    ...store,
-    storeConfig: {
-      ...store.storeConfig,
-      products: [...existing, ...fill],
-      categories,
-    },
-  };
 }
 
 /**
@@ -1786,13 +1287,15 @@ export async function loadTenantOrders(
   if (!isSupabaseConfigured || !supabase) return readLocalTenantOrders(subdomain);
   try {
     const client = supabase;
-    const read = await fetchAllPaginated<TenantOrderRow>((from, to) =>
+    const read = await fetchAllPaginated<TenantOrderRow>((from, to, signal) =>
       client
         .from('tenant_orders')
         .select('*')
         .eq('tenant_subdomain', subdomain)
         .order('created_at', { ascending: false })
-        .range(from, to),
+        .order('id', { ascending: false })
+        .range(from, to)
+        .abortSignal(signal),
     );
     if (!read.complete && read.rows.length === 0) {
       throw new Error(read.error?.message ?? 'tenant_orders read failed');
@@ -1854,55 +1357,6 @@ export async function submitTenantOrder(
     if (store.ownerEmail) void sendNewOrderEmailToOwner(order, store);
   }
   return { savedTo: 'local' };
-}
-
-/**
- * Upload a receipt through POST /api/orders/upload-receipt
- * (WAVE 3 SEC11/21/34): the server magic-byte validates
- * (JPEG/PNG/WebP/PDF), size-caps, and stores under a UUID path in
- * the private order-receipts bucket with the service role. No
- * direct anon storage insert from the browser anywhere.
- * Returns the stored path reference, or null on failure.
- */
-async function uploadReceiptViaServer(
-  payload: Record<string, unknown>,
-  blob: Blob,
-): Promise<string | null> {
-  if (!isSupabaseConfigured) return null;
-  try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
-    const res = await fetch('/api/orders/upload-receipt', {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, dataUrl }),
-    });
-    const data = (await res.json().catch(() => null)) as {
-      ok?: boolean;
-      receiptPath?: string;
-    } | null;
-    if (!res.ok || !data?.ok || !data.receiptPath) {
-      console.error('Receipt upload failed:', data);
-      return null;
-    }
-    return data.receiptPath;
-  } catch (err) {
-    console.error('Receipt upload failed:', err);
-    return null;
-  }
-}
-
-/** Shopper transfer receipt for a tenant store order. */
-export async function uploadTenantOrderReceipt(
-  subdomain: string,
-  blob: Blob,
-): Promise<string | null> {
-  return uploadReceiptViaServer({ kind: 'tenant', subdomain }, blob);
 }
 
 /** Website-order receipt (legacy submit + rejected-order resubmit).

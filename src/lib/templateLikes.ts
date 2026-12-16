@@ -23,6 +23,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { safeLocalSet, safeJsonParse } from './safe';
+import { fetchAllPaginated } from './paginated';
 
 const VISITOR_KEY = 'sketch-visitor-id';
 const LOCAL_KEY = 'sketch-template-likes-v1';
@@ -49,14 +50,14 @@ export function getVisitorId(): string {
   try {
     const existing = localStorage.getItem(VISITOR_KEY);
     if (existing && existing.length >= 8) return existing;
-    const id =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    // F9: crypto-only. A Math.random/shared-ephemeral fallback made
+    // visitor ids guessable/colliding (like + support identity).
+    const id = crypto.randomUUID();
     safeLocalSet(VISITOR_KEY, id);
     return id;
   } catch {
-    return 'visitor-ephemeral';
+    // No crypto/storage: unique-per-call id, never a shared constant.
+    return `v-${Date.now().toString(36)}-${performance.now().toString(36).replace('.', '')}`;
   }
 }
 
@@ -110,12 +111,22 @@ async function fetchRemoteStats(): Promise<void> {
     return;
   }
   try {
-    const { data, error } = await supabase
-      .from('template_likes_stats')
-      .select('slug, base_likes, real_likes');
-    if (error || !data) throw error ?? new Error('no data');
+    const client = supabase;
+    const read = await fetchAllPaginated<{
+      slug: string;
+      base_likes: number;
+      real_likes: number;
+    }>((from, to, signal) =>
+      client
+        .from('template_likes_stats')
+        .select('slug, base_likes, real_likes')
+        .order('slug', { ascending: true })
+        .range(from, to)
+        .abortSignal(signal),
+    );
+    if (!read.complete) throw new Error(read.error?.message ?? 'no data');
     const map: StatsMap = {};
-    for (const row of data as { slug: string; base_likes: number; real_likes: number }[]) {
+    for (const row of read.rows) {
       map[row.slug] = { base: row.base_likes ?? 0, real: row.real_likes ?? 0 };
     }
     remoteStats = map;
@@ -179,27 +190,29 @@ export async function setTemplateLiked(slug: string, liked: boolean): Promise<vo
   }
   emit();
 
-  if (!isSupabaseConfigured || !supabase || remoteFailed) return;
+  if (remoteFailed) return;
   try {
-    const { data, error } = await supabase.rpc('toggle_template_like', {
-      p_slug: slug,
-      p_visitor_id: getVisitorId(),
-      p_liked: liked,
+    // DB-20: API-only toggle (rate-limited, catalog-gated, visitor
+    // identity bound server-side). Direct anon RPC is revoked.
+    const res = await fetch('/api/template-like', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, visitorId: getVisitorId(), liked }),
     });
-    if (error || !data) throw error ?? new Error('no data');
-    const row = (Array.isArray(data) ? data[0] : data) as {
-      liked: boolean;
-      base_likes: number;
-      real_likes: number;
-      total_likes: number;
-    };
-    if (row && typeof row.total_likes === 'number') {
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      baseLikes?: number;
+      realLikes?: number;
+      totalLikes?: number;
+    } | null;
+    if (!res.ok || !data?.ok) throw new Error('like failed');
+    if (typeof data.totalLikes === 'number') {
       remoteStats = {
         ...(remoteStats ?? {}),
-        [slug]: { base: row.base_likes ?? 0, real: row.real_likes ?? 0 },
+        [slug]: { base: data.baseLikes ?? 0, real: data.realLikes ?? 0 },
       };
       const after = loadLocal();
-      after.counts[slug] = row.total_likes;
+      after.counts[slug] = data.totalLikes;
       saveLocal(after);
       emit();
     }

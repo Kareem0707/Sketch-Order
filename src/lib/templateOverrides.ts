@@ -36,7 +36,17 @@
 // motion registry and types. It must never import the admin SQL text
 // (schemaHealth) or admin-only UI.
 import { useSyncExternalStore } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+import { isSupabaseConfigured } from './supabaseConfig';
+// Pass B bundle: overrides ride the minimal REST client so neither
+// the storefront nor the platform entry downloads supabase-js for
+// this registry. Same tables, CAS semantics and error codes.
+import {
+  restDelete,
+  restInsert,
+  restSelect,
+  restUpdate,
+  restUpsert,
+} from './restClient';
 import {
   sanitizeMotionEffects,
   type MotionEffectId,
@@ -401,7 +411,7 @@ export async function fetchTemplateOverrides(
   force = false,
 ): Promise<{ source: 'cloud' | 'local'; count: number; warningAr?: string }> {
   ensureLoadedFlagOnly();
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured) {
     return { source: 'local', count: registry.size };
   }
   if (cloudFetchStarted && !force) {
@@ -409,9 +419,15 @@ export async function fetchTemplateOverrides(
   }
   cloudFetchStarted = true;
   try {
-    const client = supabase;
-    const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
-      client.from('admin_template_overrides').select('*').range(from, to),
+    const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
+      restSelect('admin_template_overrides', '*')
+        .order('template_slug', { ascending: true })
+        .range(from, to)
+        .abortSignal(signal)
+        .then((r) => ({
+          data: (r.data ?? null) as Record<string, unknown>[] | null,
+          error: r.error,
+        })),
     );
     if (!read.complete && read.rows.length === 0) {
       return {
@@ -484,11 +500,11 @@ export async function publishTemplateOverride(
     updated_by: clean.updatedBy,
   };
   let result: OverridePersistResult = { ok: true, source: 'local' };
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     try {
       const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
       if (cas && opts.expectedUpdatedAt === null) {
-        const { error } = await supabase.from('admin_template_overrides').insert(row);
+        const { error } = await restInsert('admin_template_overrides', row);
         if (error?.code === '23505') {
           await fetchTemplateOverrides(true);
           return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
@@ -496,23 +512,23 @@ export async function publishTemplateOverride(
         if (error) throw error;
         result = { ok: true, source: 'cloud' };
       } else if (cas) {
-        const { data, error } = await supabase
-          .from('admin_template_overrides')
-          .update(row)
-          .eq('template_slug', clean.templateSlug)
-          .eq('updated_at', opts.expectedUpdatedAt as string)
-          .select('template_slug, updated_at');
+        const { data, error } = await restUpdate('admin_template_overrides', row, {
+          filters: {
+            template_slug: clean.templateSlug,
+            updated_at: opts.expectedUpdatedAt as string,
+          },
+          select: 'template_slug, updated_at',
+        });
         if (error) throw error;
-        if (!data?.length) {
+        const rows = (data as Array<Record<string, unknown>> | null) ?? [];
+        if (!rows.length) {
           await fetchTemplateOverrides(true);
           return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
         }
-        clean.updatedAt = String(data[0].updated_at ?? clean.updatedAt);
+        clean.updatedAt = String(rows[0].updated_at ?? clean.updatedAt);
         result = { ok: true, source: 'cloud' };
       } else {
-        const { error } = await supabase
-          .from('admin_template_overrides')
-          .upsert(row, { onConflict: 'template_slug' });
+        const { error } = await restUpsert('admin_template_overrides', row, 'template_slug');
         if (error) throw error;
         result = { ok: true, source: 'cloud' };
       }
@@ -545,23 +561,22 @@ export async function resetTemplateOverride(
 ): Promise<OverridePersistResult> {
   ensureLoadedFlagOnly();
   let result: OverridePersistResult = { ok: true, source: 'local' };
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     try {
-      let query = supabase
-        .from('admin_template_overrides')
-        .delete()
-        .eq('template_slug', slug);
       const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
-      if (cas && opts.expectedUpdatedAt) {
-        query = query.eq('updated_at', opts.expectedUpdatedAt);
-      }
-      const { data, error } = await query.select('template_slug');
+      const { data, error } = await restDelete('admin_template_overrides', {
+        filters: {
+          template_slug: slug,
+          ...(cas && opts.expectedUpdatedAt
+            ? { updated_at: opts.expectedUpdatedAt }
+            : {}),
+        },
+        select: 'template_slug',
+      });
       if (error) throw error;
-      if (cas && opts.expectedUpdatedAt && !data?.length) {
+      if (cas && opts.expectedUpdatedAt && !(data as unknown[] | null)?.length) {
         // Row may already be gone (fine) or newer (conflict).
-        const { data: existing } = await supabase
-          .from('admin_template_overrides')
-          .select('template_slug')
+        const { data: existing } = await restSelect('admin_template_overrides', 'template_slug')
           .eq('template_slug', slug)
           .maybeSingle();
         if (existing) {

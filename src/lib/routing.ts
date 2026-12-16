@@ -57,7 +57,11 @@ export function normalizeHashPath(rawHash: string): string {
   return hash;
 }
 
-export function parseRoute(rawHash: string, search: string): ParsedRoute {
+export function parseRoute(
+  rawHash: string,
+  search: string,
+  pathname: string = '/',
+): ParsedRoute {
   const hash = rawHash ?? '';
   if (hash.includes('type=recovery')) return { kind: 'recovery' };
   const path = normalizeHashPath(hash);
@@ -107,6 +111,34 @@ export function parseRoute(rawHash: string, search: string): ParsedRoute {
     // Blog deep links (#blog-<slug>) scroll/open on home.
     if (anchor.startsWith('blog-')) return { kind: 'anchor', name: anchor };
     return { kind: 'not_found', path };
+  }
+
+  // SEO-1: real crawlable paths (/templates, /studio, /privacy,
+  // /store/<slug>, /demo/<slug>) route the same as their hash twins.
+  // An explicit hash above already won; unknown real paths are a
+  // real not_found (vercel.json only rewrites known paths, so truly
+  // unknown URLs get public/404.html before this code ever runs).
+  const realPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (realPath !== '/') {
+    const segments = realPath.split('/').filter(Boolean);
+    const head = (segments[0] ?? '').toLowerCase();
+    if (head === 'store' && segments[1]) return { kind: 'store', slug: decodeSlug(segments.slice(1).join('/')) };
+    if (head === 'demo' && segments[1]) return { kind: 'demo', slug: decodeSlug(segments.slice(1).join('/')) };
+    if (head === 'portal') return { kind: 'portal', slug: segments[1] ? decodeSlug(segments[1]) : '' };
+    switch (realPath.toLowerCase()) {
+      case '/templates':
+        return { kind: 'templates', favoritesOnly: false };
+      case '/studio':
+        return { kind: 'studio' };
+      case '/track':
+        return { kind: 'track' };
+      case '/privacy':
+        return { kind: 'privacy' };
+      case '/admin':
+        return { kind: 'admin' };
+      default:
+        return { kind: 'not_found', path: realPath };
+    }
   }
 
   // No explicit hash: legacy query-param links may route.

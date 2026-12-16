@@ -89,6 +89,14 @@ export const USER_SCOPED_LOCAL_KEYS = [
   'sketch_admin_template_overrides_cache',
   'sketch_admin_customers_v1',
   'sketch_admin_last_sync_at',
+  // F6: remaining re-derivable admin mirrors (notification prefs /
+  // notified markers / presync timestamp) also survive a switch
+  // today. Zero-data-loss keys (backups/audit/offline queue/
+  // presync snapshot/order notes/dead-letter) stay admin-gated.
+  'sketch_admin_auto_notify',
+  'sketch_admin_notification_email',
+  'sketch_admin_email_notified',
+  'sketch_admin_last_presync_backup_at',
 ] as const;
 
 /** Per-store / per-order key families owned by the signed-in client. */

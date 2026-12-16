@@ -797,7 +797,16 @@ export interface ClientOrderRequest {
   // referrer store credited once this order is approved/paid.
   referralCode?: string;
   referrerSlug?: string;
-  status: 'pending_review' | 'approved_building' | 'deployed_live' | 'cancelled';
+  // 'rejected'/'archived' are written by the admin decision/archive
+  // flows (TS-2: they were missing from this union, so status
+  // comparisons against them never type-checked).
+  status:
+    | 'pending_review'
+    | 'approved_building'
+    | 'deployed_live'
+    | 'cancelled'
+    | 'rejected'
+    | 'archived';
   approvedAt?: string;
   // The Studio draft config the client ordered with (template, products,
   // accent, colorSchemeId). Persisted to website_orders.store_config so
@@ -915,7 +924,7 @@ export interface LiveDnsCheckResult {
   resolvedIps: string[];
   cnameTargets: string[];
   status: 'pointing_to_vercel' | 'not_pointing' | 'not_found' | 'error';
-  rawAnswer?: any;
+  rawAnswer?: unknown;
   message: string;
   checkedAt: string;
 }

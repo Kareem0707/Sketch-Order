@@ -50,7 +50,7 @@ export const DEFAULT_GOOGLE_CLIENT_ID = ''; // TODO: Set VITE_GOOGLE_CLIENT_ID i
  // TODO Phase 2: Google sign-in must be verified server-side. Client ID comes from env only.
 export const getActiveGoogleClientId = (): string => {
   try {
-    const envId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID;
+    const envId = import.meta.env?.VITE_GOOGLE_CLIENT_ID as string | undefined;
     if (envId && envId.trim() && !envId.includes('your-google-client-id')) {
       return envId.trim();
     }
@@ -285,6 +285,17 @@ let gsiClientId = '';
 let gsiOnSuccess:
   | ((profile: GoogleUserProfile, rawCredential: string) => void)
   | null = null;
+
+/**
+ * F6: drop the GSI singleton credential callback. Sign-out/switch
+ * must clear it, otherwise a stale surface handler (navbar / order
+ * modal / admin gate from the previous identity) receives the next
+ * credential. initGoogleIdentity re-registers on next surface.
+ */
+export const clearGoogleIdentityCallback = (): void => {
+  gsiOnSuccess = null;
+};
+
 
 export const initGoogleIdentity = (
   onSuccess: (profile: GoogleUserProfile, rawCredential: string) => void,

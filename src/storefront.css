@@ -1,0 +1,1117 @@
+/* Storefront CSS (Pass B BUN-03 split): template-feature/variant
+   rules, the motion-effects engine, design worlds, header/paradigm
+   tokens and fx gating. Imported by TenantLiveStore, DemoStorefront,
+   FullPageStoreStudio, TemplatesShowcasePage and LandingPage (covers
+   mount real storefronts) — a platform-only route never downloads
+   it, and Tailwind utilities stay in the entry (index.css). */
+/* ==========================================================================
+   SECTION VARIANTS (Task 2, 2026-12-06)
+   The Studio offers 10 choices per section. The 42 presets use only the
+   ORIGINAL axis values; the extra values arrive as root classes
+   `sv-<axis>-<value>` (see sectionVariants.ts) on the preview root /
+   live-store root. The sections carry `.store-header` / `.store-hero` /
+   `.store-categories` / `.store-products` / `.store-cart` / `.store-footer`
+   hooks (added in both renderers). All rules here are visual only
+   (color, radius, spacing, transform, opacity) — no layout thrash, and
+   every feature stays reachable in every variant.
+   ========================================================================== */
+
+/* --- Shared template features (templateFeatures map, 2026-12-09) --- */
+/* Mada asymmetric masonry grid: CSS columns (2 / 3 at sm). Children
+   never split across columns; the wrapper keeps the grid's flex slot
+   (flex-1 min-w-0) inside the products row. */
+.tf-masonry {
+  flex: 1 1 0%;
+  min-width: 0;
+  column-count: 2;
+  column-gap: 1rem;
+}
+@media (min-width: 640px) {
+  .tf-masonry { column-count: 3; }
+}
+/* Module 2 independence (2026-12-14): where a @container ancestor
+   exists (framed previews), the FRAME width decides the column count
+   — a 390 phone frame at a desktop viewport must stay 2 cols, the
+   1280 desktop miniature on a phone must get 3. Later + equal
+   specificity, so these win over the @media rule only when a
+   container ancestor exists; live store (no container) is unchanged. */
+@container (min-width: 640px) {
+  .tf-masonry { column-count: 3; }
+}
+@container (max-width: 639.98px) {
+  .tf-masonry { column-count: 2; }
+}
+.tf-masonry > * {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+/* Teko animated grid filtering: the grid re-mounts (key change) when the
+   filter pill changes, so the cards fade + rise in — pure CSS, no new
+   dependency. Respects reduced motion. */
+@keyframes tf-filter-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tf-filter-in > * {
+  animation: tf-filter-in 0.28s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-filter-in > * { animation: none; }
+}
+/* Frame reels feed: hidden scrollbars, smooth touch scrolling. */
+.tf-reels {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tf-reels::-webkit-scrollbar { display: none; }
+
+/* --- Header variants --- */
+.sv-header-centered .store-header { justify-content: center; text-align: center; }
+.sv-header-split-nav .store-header { border-bottom: 3px solid var(--acc, #D9722B); }
+.sv-header-dark-bar .store-header { background-color: #111827 !important; color: #F9FAFB !important; }
+.sv-header-compact .store-header { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+.sv-header-announcement .store-header { border-bottom: 3px solid var(--acc, #D9722B); }
+
+/* --- Hero variants --- */
+.sv-hero-minimal-text .store-hero { padding-top: 1rem; padding-bottom: 1rem; }
+.sv-hero-countdown .store-hero { outline: 2px dashed var(--acc, #D9722B); outline-offset: -6px; }
+.sv-hero-split-reverse .store-hero { flex-direction: row-reverse; }
+.sv-hero-gradient .store-hero { background-image: linear-gradient(135deg, var(--acc, #D9722B), transparent 75%); }
+
+/* --- Categories variants --- */
+.sv-categories-circles .store-categories { justify-content: center; }
+.sv-categories-circles .store-categories button { border-radius: 9999px; border-width: 2px; padding-left: 1rem; padding-right: 1rem; }
+.sv-categories-chips-outline .store-categories button { border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.sv-categories-scroll-cards .store-categories > div { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+.sv-categories-scroll-cards .store-categories > div > * { flex-shrink: 0; scroll-snap-align: start; }
+.sv-categories-vertical .store-categories { border-inline-start: 3px solid var(--acc, #D9722B); padding-inline-start: 0.75rem; }
+
+/* --- Products variants --- */
+@media (min-width: 768px) {
+  .sv-products-grid-4 .store-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sv-products-masonry .store-products { columns: 3; }
+}
+.sv-products-masonry .store-products { columns: 2; column-gap: 0.75rem; }
+.sv-products-masonry .store-products > * { break-inside: avoid; margin-bottom: 0.75rem; }
+/* QA 2026-12-14 (worker C): the real StorefrontCarousel rail owns its
+   geometry (25% desktop / 72% mobile cards + arrows/drag); the legacy
+   85% flex-basis below overrode it to one giant card. Scope the legacy
+   rules to non-rail product containers only. */
+.sv-products-carousel .store-products:not(.storefront-carousel) { display: flex; overflow-x: auto; gap: 1rem; scroll-snap-type: x mandatory; }
+.sv-products-carousel .store-products:not(.storefront-carousel) > * { flex: 0 0 85%; scroll-snap-align: start; }
+.sv-products-compact-rows .store-products > * + * { margin-top: 0.35rem !important; }
+
+/* --- Cart variants --- */
+.sv-cart-floating-pill .store-cart-fab { width: auto; height: auto; border-radius: 9999px; padding: 0.6rem 1.1rem; }
+.sv-cart-mini-bar .store-cart { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+.sv-cart-checkout-bar .store-cart { border-top: 3px solid var(--acc, #D9722B); }
+/* Center-fab: half of the w-11 (2.75rem) floating button, so it stays centred. */
+.sv-cart-center-fab .store-cart-fab { left: 50%; right: auto; margin-left: -1.375rem; }
+
+/* --- Footer variants --- */
+.sv-footer-links-columns .store-footer { border-top: 3px solid var(--acc, #D9722B); }
+.sv-footer-dark .store-footer { background-color: #111827 !important; color: #F9FAFB !important; }
+
+/* ==========================================================================
+   STICKY STUDIO PANEL (Task 3, 2026-12-06)
+   The panel gets lg:sticky + its own internal scroll from the JSX. The
+   global stylesheet hides every scrollbar, so this override re-shows a
+   thin visible one on the panel only, so the merchant can see it scrolls
+   and reach the orange "جاهز تنشر متجرك؟" button.
+   ========================================================================== */
+.studio-panel-scroll { scrollbar-width: thin !important; scrollbar-color: rgba(0, 0, 0, 0.35) transparent !important; }
+.studio-panel-scroll::-webkit-scrollbar { display: block !important; width: 8px; }
+.studio-panel-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.3); border-radius: 8px; }
+.studio-panel-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   SKETCH ACCENTS (Studio redesign, 2026-12-07)
+   Tape strip: a washi-tape tab for cards and photos — the sketch identity's
+   signature instead of a generic gradient or shadow. Slightly rotated
+   where the placement allows (rotate via Tailwind on the element).
+   ========================================================================== */
+.sketch-tape {
+  display: block;
+  width: 84px;
+  height: 22px;
+  background: rgba(245, 214, 110, 0.8);
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.25);
+  border-left: 1px dashed rgba(15, 15, 15, 0.18);
+  border-right: 1px dashed rgba(15, 15, 15, 0.18);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   ANIMATIONS + MOTION (Task 7, 2026-12-06)
+   Transform/opacity only. Everything below is disabled under
+   prefers-reduced-motion.
+   ========================================================================== */
+
+/* Scroll-reveal (storefront products / hero / sections + main site).
+   Elements start hidden and get `.is-visible` from the IntersectionObserver
+   hook (useScrollReveal in utils/reveal.ts). */
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.reveal.is-visible { opacity: 1; transform: none; }
+
+/* Studio editing preview: NEVER hide content behind the reveal (2026-12-06).
+   The merchant must see every edit immediately — a .reveal node that never
+   gets observed (e.g. after a layout/color/font change) used to sit at
+   opacity 0 until a full refresh, i.e. a blank preview. This override
+   (higher specificity than .reveal, and it must stay after it) keeps the
+   editing preview always visible; the fullscreen live preview
+   (idPrefix="live") and the customer storefront keep the fade-in. */
+.studio-no-reveal .reveal { opacity: 1; transform: none; }
+
+/* NO Ken Burns on .store-hero img (HD-media fix, 2026-12-12): the old
+   permanent `kenburns 16s infinite alternate` scale(1 -> 1.08) kept
+   every hero image under a fractional GPU transform at rest, which
+   rasterizes soft/blurry — exactly the pixelated-hero complaint. The
+   live store + demo modal heroes already carried per-image
+   [animation:none] overrides; the only surface still animating was
+   the Studio preview. Removing the rule at source makes full-scale
+   desktop (and mobile/Studio) heroes transform-free at rest, and
+   prefers-reduced-motion is trivially respected (no animation to
+   disable). Paradigm templates with their own scoped motion (e.g.
+   NaseejRunway's .naseej-kenburns, already reduced-motion-guarded)
+   are unaffected. The per-image [animation:none] overrides in
+   SmartHeroBanner/TenantLiveStore are now redundant but harmless —
+   left in place as a guard against future global img animations. */
+
+/* 3D tilt on product cards (desktop hover only). */
+.effect-tilt { transition: transform 0.3s ease; }
+@media (hover: hover) {
+  .effect-tilt:hover { transform: perspective(700px) rotateX(3deg) rotateY(-3deg) translateY(-2px); }
+}
+
+/* Pulsing discount badge — only while a countdown/offer is live
+   (the class is added conditionally in both renderers). */
+.discount-pulse { animation: badge-pulse 1.4s ease-in-out infinite; }
+@keyframes badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+/* Sticky buy bar slide-in (replayed on each add-to-cart via key change)
+   and a one-shot shake. */
+.slide-up-in { animation: slide-up-cart 0.35s ease both; }
+@keyframes slide-up-cart {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.shake-once { animation: shake-x 0.4s ease; }
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Button press feedback in the storefront (scale + slight dim).
+   Worker D 2026-12-10: spring easing + a -2px hover lift, so every
+   storefront button feels like the same family as the site buttons.
+   Transform/opacity only — no layout work. */
+.store-preview button:active, .tenant-store button:active { transform: scale(0.96); }
+.store-preview button, .tenant-store button { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, opacity 0.15s ease; }
+@media (hover: hover) {
+  .store-preview button:hover, .tenant-store button:hover { transform: translateY(-2px); }
+}
+
+/* Variant switch crossfade: the preview root remounts on a variant change
+   (keyed by the variant signature in the Studio) and fades in. */
+.store-preview-swap { animation: variant-swap 0.35s ease; }
+@keyframes variant-swap {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* Main-site entrance: hero + sections + template cards (staggered via
+   inline animation-delay on the cards). Fill mode is `backwards` (not
+   `both`) so the finished animation does not override hover transforms
+   on the cards. */
+.site-reveal { animation: site-fade-up 0.6s ease backwards; }
+@keyframes site-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== WORKER E APPEND-ONLY BLOCK — Motion effects engine (Module 2, 2026-12-12) =====
+   Every rule is scoped under [data-fx-root][data-fx~="<effect-id>"] so a
+   storefront only pays for the effects the merchant enabled, and gallery
+   cards (no data-fx-root) are untouched. Transform/opacity/translate/
+   scale/filter only; entrance hidden states come from JS (.fx-pre/.fx-in,
+   see MotionEffectsEngine.tsx) and always resolve. Individual transform
+   properties (translate/scale) are used deliberately so effects compose
+   instead of overriding each other: magnetic=translate, press=transform,
+   lift=translate, tilt=transform, zoom=scale, parallax=translate. */
+
+[data-fx-root] {
+  overflow-x: clip;
+  --fx-accent: #d9722b;
+}
+
+/* --- 10 scroll-progress-bar --- */
+[data-fx-root] .fx-progress {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  height: 2.5px;
+  margin-bottom: -2.5px;
+  pointer-events: none;
+  background: transparent;
+}
+[data-fx-root] .fx-progress-fill {
+  height: 100%;
+  background: var(--fx-accent);
+  transform: scaleX(0);
+  transform-origin: right center;
+  will-change: transform;
+}
+[data-fx-root]:dir(ltr) .fx-progress-fill {
+  transform-origin: left center;
+}
+
+/* --- 17 infinite-smooth-marquee (engine strip + existing eo marquee) --- */
+[data-fx-root] .fx-marquee {
+  overflow: hidden;
+  background: var(--fx-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 0;
+  position: relative;
+  z-index: 30;
+}
+[data-fx-root] .fx-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fx-marquee-slide 26s linear infinite;
+  will-change: transform;
+}
+[data-fx-root] .fx-marquee-track > span {
+  white-space: nowrap;
+  padding-inline-end: 8px;
+}
+[data-fx-root] .fx-marquee:hover .fx-marquee-track,
+[data-fx-root][data-fx~='infinite-smooth-marquee'] .eo-marquee-track:hover {
+  animation-play-state: paused;
+}
+@keyframes fx-marquee-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+[data-fx-root]:dir(ltr) .fx-marquee-track {
+  animation-name: fx-marquee-slide-ltr;
+}
+@keyframes fx-marquee-slide-ltr {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* --- 16 ambient-spotlight-glow --- */
+[data-fx-root] .fx-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 240px),
+    color-mix(in srgb, var(--fx-accent) 13%, transparent),
+    transparent 65%
+  );
+}
+
+/* --- 19 add-to-cart-spark --- */
+[data-fx-root] .fx-spark-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  overflow: clip;
+}
+[data-fx-root] .fx-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 999px;
+  background: var(--fx-accent);
+  animation: fx-spark-burst 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+[data-fx-root] .fx-spark-check {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  animation: fx-spark-check-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes fx-spark-burst {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--sx, 0), var(--sy, 0)) scale(0.2); opacity: 0; }
+}
+@keyframes fx-spark-check-pop {
+  0% { scale: 0.3; opacity: 0; }
+  35% { scale: 1.15; opacity: 1; }
+  70% { scale: 1; opacity: 1; }
+  100% { scale: 1; opacity: 0; }
+}
+
+/* --- 1 scroll-reveal-fade / 2 stagger / 20 blur-focus / 15 headline ---
+   Shared .fx-pre/.fx-in entrance states; each effect shapes its own
+   from-state. Transition lives on .fx-pre so removing the classes after
+   the entrance (engine cleanup) leaves hover transitions untouched. */
+[data-fx-root][data-fx~='scroll-reveal-fade'] .fx-pre:not([data-fx-card]):not([data-fx-headline]) {
+  opacity: 0;
+  translate: 0 20px;
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Stagger (Module 2 fix 2026-12-13): --fx-i is capped in JS at
+   min(index % 6, 5), so delay tops out at 210ms; 0.28s duration keeps
+   the whole cascade under 0.49s and no card can sit invisible. */
+[data-fx-root][data-fx~='stagger-product-grid'] [data-fx-card].fx-pre {
+  opacity: 0;
+  translate: 0 12px;
+  scale: 0.985;
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--fx-i, 0) * 42ms);
+}
+[data-fx-root][data-fx~='section-blur-focus'] .fx-pre:not([data-fx-card]):not([data-fx-headline]) {
+  filter: blur(10px);
+  scale: 0.94;
+  transition:
+    filter 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-fx-root][data-fx~='masked-headline-reveal'] [data-fx-headline].fx-pre {
+  clip-path: inset(0 0 100% 0);
+  translate: 0 45%;
+  transition:
+    clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    translate 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Specificity must beat the .fx-pre from-state rules above (attr+attr+
+   class+:not(attr)+:not(attr) = 5 class-level) or fx-in never wins and
+   entrances stay invisible until the engine cleanup strips the classes
+   at 4.5s (Darb demo hero void, 2026-12-13). Repeated .fx-in = 6. */
+[data-fx-root][data-fx] .fx-pre.fx-in.fx-in.fx-in {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  filter: blur(0);
+  clip-path: inset(0 0 0 0);
+}
+/* Hard failsafe (engine, 550ms): intersecting but never transitioned —
+   force fully visible with no transition, whatever the from-state was. */
+[data-fx-root][data-fx] .fx-pre.fx-force.fx-force {
+  opacity: 1;
+  translate: none;
+  scale: none;
+  filter: none;
+  clip-path: none;
+  transition: none;
+}
+/* From-state applies INSTANTLY (Module 2 fix): the transition lives on
+   .fx-pre, so without this a replay on already-visible cards fades them
+   OUT over 0.28s and the next-frame .fx-in reverses it before any dip —
+   the cascade is never seen. Suppressing the transition until .fx-in
+   lands makes .fx-pre the true from-state and .fx-in the animated leg. */
+[data-fx-root][data-fx] .fx-pre.fx-pre.fx-pre:not(.fx-in) {
+  transition: none;
+}
+
+/* --- 3 image-hover-zoom (neutralises the mini card's built-in
+   group-hover scale so the two never compound) --- */
+@media (hover: hover) {
+  [data-fx-root][data-fx~='image-hover-zoom'] [data-fx-card] {
+    overflow: hidden;
+  }
+  [data-fx-root][data-fx~='image-hover-zoom'] [data-fx-card] img {
+    transition: scale 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-fx-root][data-fx~='image-hover-zoom'] [data-fx-card]:hover img {
+    scale: 1.06;
+    transform: none;
+  }
+}
+
+/* --- 4 card-elevation-lift --- */
+[data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card] {
+  transition:
+    translate 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  [data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card]:hover {
+    translate: 0 -6px;
+    box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.28);
+  }
+}
+
+/* --- 5 button-tactile-press (+ arrow glide, RTL-aware) --- */
+[data-fx-root][data-fx~='button-tactile-press'] button {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  [data-fx-root][data-fx~='button-tactile-press'] button:hover {
+    transform: scale(1.02);
+  }
+  [data-fx-root][data-fx~='button-tactile-press'] button:hover svg {
+    translate: -4px 0;
+  }
+  [data-fx-root][data-fx~='button-tactile-press']:dir(ltr) button:hover svg {
+    translate: 4px 0;
+  }
+}
+[data-fx-root][data-fx~='button-tactile-press'] button:active {
+  transform: scale(0.96);
+}
+[data-fx-root][data-fx~='button-tactile-press'] button svg {
+  transition: translate 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- 6 sticky-glass-navbar (blur + shadow past 40px scroll; height is
+   left alone on purpose — condensing would thrash layout every scroll) --- */
+[data-fx-root][data-fx~='sticky-glass-navbar'] [data-header-preset],
+[data-fx-root][data-fx~='sticky-glass-navbar'] .store-header {
+  transition:
+    background-color 0.35s ease,
+    box-shadow 0.35s ease,
+    backdrop-filter 0.35s ease;
+}
+[data-fx-root][data-fx~='sticky-glass-navbar'].fx-scrolled [data-header-preset],
+[data-fx-root][data-fx~='sticky-glass-navbar'].fx-scrolled .store-header {
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  background-color: color-mix(in srgb, var(--fx-accent) 7%, rgb(255 255 255 / 0.72));
+  box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.3);
+}
+/* Studio live preview (desktop): the store navbar sits under the 54px
+   preview back bar — no glass ghosting there. The header bar itself is
+   rendered opaque (StorefrontHeader `opaque` prop); neutralise the
+   glass wrapper tint so scrolled content never shows through. */
+[data-live-preview-desktop] [data-fx-root][data-fx~='sticky-glass-navbar'].fx-scrolled .store-header {
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* --- 7 smooth-category-morph (pill colours/shape ease between states;
+   the grid cascade replays via stagger — see engine click handler) --- */
+[data-fx-root][data-fx~='smooth-category-morph'] [data-fx-cat] {
+  transition:
+    background-color 0.35s cubic-bezier(0.34, 1.3, 0.64, 1),
+    color 0.35s ease,
+    border-color 0.35s ease,
+    transform 0.35s cubic-bezier(0.34, 1.3, 0.64, 1),
+    box-shadow 0.35s ease;
+}
+[data-fx-root][data-fx~='smooth-category-morph'] [data-fx-cat]:active {
+  transform: scale(0.95);
+}
+
+/* --- 8 skeleton-shimmer-load (blur-up + shimmer while loading) --- */
+[data-fx-root][data-fx~='skeleton-shimmer-load'] img {
+  transition: filter 0.6s ease, opacity 0.6s ease;
+}
+[data-fx-root][data-fx~='skeleton-shimmer-load'] img.fx-img-loading {
+  filter: blur(8px) saturate(0.7);
+  opacity: 0.55;
+  background: linear-gradient(
+    100deg,
+    rgb(0 0 0 / 0.06) 40%,
+    rgb(255 255 255 / 0.45) 50%,
+    rgb(0 0 0 / 0.06) 60%
+  );
+  background-size: 200% 100%;
+  animation: fx-shimmer 1.3s linear infinite;
+}
+@keyframes fx-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -20% 0; }
+}
+
+/* --- 9 cart-badge-bounce --- */
+[data-fx-root][data-fx~='cart-badge-bounce'] [data-fx-badge].fx-pop {
+  animation: fx-badge-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes fx-badge-pop {
+  0% { scale: 1; }
+  35% { scale: 1.45; }
+  65% { scale: 0.9; }
+  100% { scale: 1; }
+}
+
+/* --- 11 magnetic-cta-buttons (JS drives translate; spring return) --- */
+[data-fx-root][data-fx~='magnetic-cta-buttons'] [data-fx-cta] {
+  transition: translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* --- 12 card-3d-tilt-glare (JS drives transform + --gx/--gy) --- */
+[data-fx-root][data-fx~='card-3d-tilt-glare'] [data-fx-card] {
+  position: relative;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+[data-fx-root][data-fx~='card-3d-tilt-glare'] [data-fx-card]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    320px circle at var(--gx, 50%) var(--gy, 50%),
+    rgb(255 255 255 / 0.28),
+    transparent 55%
+  );
+}
+@media (hover: hover) {
+  [data-fx-root][data-fx~='card-3d-tilt-glare'] [data-fx-card]:hover::after {
+    opacity: 1;
+  }
+}
+
+/* --- 13 button-liquid-sheen (diagonal sweep every 4s + on hover) --- */
+[data-fx-root][data-fx~='button-liquid-sheen'] [data-fx-cta] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+[data-fx-root][data-fx~='button-liquid-sheen'] [data-fx-cta]::after {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    rgb(255 255 255 / 0.42) 50%,
+    transparent 58%
+  );
+  transform: translateX(130%);
+  animation: fx-sheen-sweep 4s ease-in-out infinite;
+}
+[data-fx-root][data-fx~='button-liquid-sheen']:dir(ltr) [data-fx-cta]::after {
+  transform: translateX(-130%);
+  animation-name: fx-sheen-sweep-ltr;
+}
+@media (hover: hover) {
+  [data-fx-root][data-fx~='button-liquid-sheen'] [data-fx-cta]:hover::after {
+    animation-duration: 1.1s;
+  }
+}
+@keyframes fx-sheen-sweep {
+  0%, 55% { transform: translateX(130%); }
+  85%, 100% { transform: translateX(-130%); }
+}
+@keyframes fx-sheen-sweep-ltr {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+
+/* --- 14 hero-depth-parallax (JS drives translate; slight overscale so
+   the shifted image never exposes an edge) --- */
+[data-fx-root][data-fx~='hero-depth-parallax'] .store-hero img,
+[data-fx-root][data-fx~='hero-depth-parallax'] [data-fx-hero] img,
+[data-fx-root][data-fx~='hero-depth-parallax'] [data-smart-hero] img {
+  scale: 1.12;
+  will-change: translate;
+}
+
+/* --- 18 floating-hero-badge --- */
+[data-fx-root][data-fx~='floating-hero-badge'] [data-fx-float] {
+  animation: fx-float-badge 3.8s ease-in-out infinite;
+}
+@keyframes fx-float-badge {
+  0%, 100% { translate: 0 -5px; }
+  50% { translate: 0 5px; }
+}
+
+/* Lift + tilt together: keep both transition lists (later shorthand would
+   otherwise clobber the earlier one). */
+[data-fx-root][data-fx~='card-elevation-lift'][data-fx~='card-3d-tilt-glare'] [data-fx-card] {
+  transition:
+    translate 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Magnetic + press together on CTAs: translate (magnetic) and transform
+   (press) both need their transitions. */
+[data-fx-root][data-fx~='magnetic-cta-buttons'][data-fx~='button-tactile-press'] [data-fx-cta] {
+  transition:
+    translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- 21-30 next-gen effects (2026-12-13) ---
+   GPU-only: transform/translate/scale/opacity/clip-path/filter.
+   Loops are slow + low-opacity; reduced-motion block below kills all. */
+
+/* 21 bento-border-beam: conic beam travelling the card border ring */
+@property --fx-beam-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+[data-fx-root][data-fx~='bento-border-beam'] [data-fx-beam] { position: relative; }
+[data-fx-root][data-fx~='bento-border-beam'] [data-fx-beam]::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--fx-beam-angle), transparent 0 72%, var(--fx-accent) 86%, rgb(255 255 255 / 0.9) 92%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: fx-beam-spin 4.5s linear infinite; opacity: 0.9;
+}
+@keyframes fx-beam-spin { to { --fx-beam-angle: 360deg; } }
+
+/* 22 kinetic-scroll-skew: JS sets --fx-skew from scroll velocity */
+[data-fx-root][data-fx~='kinetic-scroll-skew'] .store-products,
+[data-fx-root][data-fx~='kinetic-scroll-skew'] [data-mini-products],
+[data-fx-root][data-fx~='kinetic-scroll-skew'] .store-hero,
+[data-fx-root][data-fx~='kinetic-scroll-skew'] [data-smart-hero] {
+  transform: skewY(var(--fx-skew, 0deg));
+  will-change: transform;
+}
+
+/* 23 clip-path-image-wipe: card images wipe in (engine .fx-pre/.fx-in) */
+[data-fx-root][data-fx~='clip-path-image-wipe'] [data-fx-card].fx-pre img {
+  clip-path: inset(0 100% 0 0); scale: 1.08;
+  transition: clip-path 0.75s cubic-bezier(0.22,1,0.36,1), scale 0.75s cubic-bezier(0.22,1,0.36,1);
+  transition-delay: calc(var(--fx-i, 0) * 42ms);
+}
+[data-fx-root][data-fx~='clip-path-image-wipe']:dir(ltr) [data-fx-card].fx-pre img { clip-path: inset(0 0 0 100%); }
+[data-fx-root][data-fx~='clip-path-image-wipe'] [data-fx-card].fx-pre.fx-in img { clip-path: inset(0 0 0 0); scale: 1; }
+
+/* 24 split-word-blur-reveal: JS word spans rise from blur */
+[data-fx-root][data-fx~='split-word-blur-reveal'] .fx-word {
+  display: inline-block; opacity: 0; filter: blur(8px); translate: 0 0.35em;
+  transition: opacity 0.55s cubic-bezier(0.22,1,0.36,1), filter 0.55s cubic-bezier(0.22,1,0.36,1), translate 0.55s cubic-bezier(0.22,1,0.36,1);
+  transition-delay: calc(var(--fx-w, 0) * 70ms);
+}
+[data-fx-root][data-fx~='split-word-blur-reveal'] .fx-words-in .fx-word { opacity: 1; filter: blur(0); translate: 0 0; }
+
+/* 25 ambient-mesh-aurora + 30 adaptive-accent-backdrop overlays */
+[data-fx-root] .fx-aurora, [data-fx-root] .fx-accent-backdrop {
+  position: absolute; top: 0; left: 0; right: 0; height: min(100%, 110vh);
+  z-index: 0; pointer-events: none; overflow: clip;
+}
+[data-fx-root] .fx-aurora i {
+  position: absolute; width: 55%; aspect-ratio: 1; border-radius: 999px;
+  filter: blur(44px); opacity: 0.13; will-change: transform;
+}
+[data-fx-root] .fx-aurora i:nth-child(1) { background: var(--fx-accent); top: -12%; inset-inline-start: -8%; animation: fx-aurora-drift 16s ease-in-out infinite alternate; }
+[data-fx-root] .fx-aurora i:nth-child(2) { background: color-mix(in srgb, var(--fx-accent) 55%, #7c5cff); top: 32%; inset-inline-end: -14%; animation: fx-aurora-drift 20s ease-in-out infinite alternate-reverse; }
+[data-fx-root] .fx-aurora i:nth-child(3) { background: color-mix(in srgb, var(--fx-accent) 45%, #22c3aa); bottom: -16%; inset-inline-start: 22%; animation: fx-aurora-drift 24s ease-in-out infinite alternate; }
+@keyframes fx-aurora-drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(9%,7%,0) scale(1.18); } }
+[data-fx-root] .fx-accent-backdrop {
+  height: min(118%, 130vh); top: -9%;
+  background:
+    radial-gradient(560px circle at 82% 22%, color-mix(in srgb, var(--fx-accent) 17%, transparent), transparent 65%),
+    radial-gradient(480px circle at 12% 58%, color-mix(in srgb, var(--fx-accent) 10%, transparent), transparent 65%);
+  transform: translateY(var(--fx-backdrop-shift, 0%));
+  will-change: transform;
+}
+
+/* 26 elastic-cart-drawer: spring overshoot on the (portalled) sheet */
+.fx-elastic-in { animation: fx-elastic-in 0.62s cubic-bezier(0.34,1.56,0.64,1); transform-origin: 50% 100%; }
+@keyframes fx-elastic-in {
+  0% { transform: translateY(56px) scale(0.97); }
+  55% { transform: translateY(-7px) scale(1.008); }
+  78% { transform: translateY(3px) scale(0.998); }
+  100% { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-elastic-in { animation: none !important; } }
+
+/* 27 hover-product-angle-swap: cloned second-angle layer crossfades */
+@media (hover: hover) {
+  [data-fx-root][data-fx~='hover-product-angle-swap'] [data-fx-card] { position: relative; overflow: hidden; }
+  [data-fx-root][data-fx~='hover-product-angle-swap'] .fx-angle-clone {
+    position: absolute; pointer-events: none; z-index: 2; opacity: 0; object-fit: cover;
+    transform: scale(1.12) rotate(-1.6deg); filter: saturate(1.18) contrast(1.06);
+    transition: opacity 0.45s cubic-bezier(0.22,1,0.36,1), transform 0.6s cubic-bezier(0.22,1,0.36,1);
+  }
+  [data-fx-root][data-fx~='hover-product-angle-swap'] [data-fx-card]:hover .fx-angle-clone { opacity: 1; transform: scale(1.04) rotate(0deg); }
+}
+
+/* 28 price-number-roll: rolling digits while JS counts */
+[data-fx-root][data-fx~='price-number-roll'] .fx-price-rolling { display: inline-block; animation: fx-price-roll 0.45s cubic-bezier(0.22,1,0.36,1); }
+@keyframes fx-price-roll { 0% { transform: translateY(0.45em); opacity: 0.25; } 100% { transform: translateY(0); opacity: 1; } }
+
+/* 29 checkout-celebration-burst: confetti layer (canvas-confetti + DOM fallback pieces) */
+[data-fx-root] .fx-celebrate-layer { position: absolute; inset: 0; z-index: 80; pointer-events: none; overflow: clip; }
+[data-fx-root] .fx-confetti-piece { position: absolute; width: 7px; height: 11px; border-radius: 2px; animation: fx-confetti-fall 1.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+@keyframes fx-confetti-fall {
+  0% { transform: translate(0,0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--cx,0), var(--cy,220px)) rotate(var(--cr,540deg)); opacity: 0; }
+}
+
+/* --- Reduced motion: the whole engine is inert (JS also bails) --- */
+@media (prefers-reduced-motion: reduce) {
+  [data-fx-root] *,
+  [data-fx-root] *::before,
+  [data-fx-root] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-fx-root] .fx-pre {
+    opacity: 1 !important;
+    translate: none !important;
+    scale: none !important;
+    filter: none !important;
+    clip-path: none !important;
+  }
+  [data-fx-root] .fx-marquee-track {
+    transform: none !important;
+  }
+}
+/* ===== END WORKER E APPEND-ONLY BLOCK ===== */
+/* ===== DESIGN DNA WORLDS 2026-12-14 =====
+   Shared application rules for the 8 worlds (src/config/design-worlds.ts).
+   Token VALUES arrive as inline CSS vars (--dw-*) on the storefront root
+   next to the dw-<world> class (designWorldClassFor/designWorldVarsFor in
+   studioData.ts, applied in TenantLiveStore + FullPageStoreStudio), so
+   this block holds no per-world values. Geometry only — no colours:
+   borders derive from currentColor inside the token values, so contrast
+   holds on light/dark stores and under colorMode. Placed BEFORE the
+   paradigm block below on purpose: equal specificity + later wins, so an
+   explicitly chosen Module 6 paradigm overrides the template's world. */
+[class*="dw-"] .store-hero {
+  border-radius: var(--dw-radius, 16px) !important;
+}
+[class*="dw-"] .store-products {
+  gap: var(--dw-gap, 1rem) !important;
+}
+[class*="dw-"] .store-products > * {
+  border-radius: var(--dw-radius, 16px) !important;
+  border: var(--dw-card-border, 1px solid transparent);
+  box-shadow: var(--dw-card-shadow, none);
+}
+[class*="dw-"] .store-categories button {
+  border-radius: var(--dw-chip-radius, 9999px) !important;
+}
+[class*="dw-"] .store-footer {
+  border-top: var(--dw-card-border, 1px solid transparent);
+}
+/* Hero display font — only with .dw-font (merchant font pick removes it).
+   Letter-spacing/uppercase are LTR-only: tracking breaks joined Arabic. */
+.dw-font .store-hero h1,
+.dw-font .store-hero h2 {
+  font-family: var(--dw-display-font, inherit);
+}
+.dw-font[dir="ltr"] .store-hero h1,
+.dw-font[dir="ltr"] .store-hero h2 {
+  letter-spacing: var(--dw-hero-tracking, 0);
+  text-transform: var(--dw-hero-transform, none);
+}
+/* ===== END DESIGN DNA WORLDS BLOCK ===== */
+
+/* ===== WORKER H 2026-12-13 (M4 headers + M6 paradigms) =====
+   1) Ticker marquee for announcement-ticker-glass (StorefrontHeader +
+      Tenant strip share .header-ticker-track; two identical halves,
+      translateX -50% loop, RTL-safe because the track is w-max flex).
+   2) sv-header-* tokens: style identity on surfaces that render a
+      legacy structural branch (Tenant header, old-value branches).
+      StorefrontHeader surfaces get real structure in JSX instead.
+   3) sv-paradigm-* tokens: distinguishing radius/border/shadow/spacing
+      per Module 6 paradigm, applied via CSS vars on the root class
+      (paradigmClassFor) to hero/products/categories/footer hooks. */
+@keyframes header-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.header-ticker-track {
+  animation: header-ticker-scroll 22s linear infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-ticker-track { animation: none; }
+}
+
+.sv-header-apple-liquid-glass .store-header {
+  border-radius: 9999px; margin: 0.5rem 0.75rem 0;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.65);
+  backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.sv-header-split-dynamic-island .store-header {
+  border-radius: 9999px; margin: 0.5rem 0.75rem 0;
+  box-shadow: 0 14px 30px -16px rgba(0,0,0,0.4);
+  backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.sv-header-frosted-edge-glass .store-header,
+.sv-header-announcement-ticker-glass .store-header {
+  border-radius: 0; border-bottom: 1px solid rgba(255,255,255,0.4);
+  box-shadow: 0 10px 30px -18px rgba(0,0,0,0.35);
+  backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.sv-header-obsidian-floating-bar .store-header {
+  background-color: rgba(11,11,15,0.94) !important; color: #FFFFFF !important;
+  border-radius: 20px; margin: 0.5rem 0.75rem 0; border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 22px 44px -18px rgba(0,0,0,0.65);
+}
+.sv-header-luxury-centered-editorial .store-header {
+  border-top: 3px double currentColor; border-bottom: 3px double currentColor;
+  letter-spacing: 0.14em; text-transform: uppercase; text-align: center;
+}
+.sv-header-command-search-header .store-header {
+  border-bottom: 2px solid var(--acc, #D9722B);
+  box-shadow: 0 12px 28px -20px rgba(0,0,0,0.4);
+}
+.sv-header-broadsheet-ink-masthead .store-header {
+  border-top: 6px double currentColor; border-bottom: 3px double currentColor;
+  font-family: 'Playfair Display', Georgia, serif; text-align: center;
+}
+.sv-header-transparent-overlay-hero .store-header {
+  background-color: transparent !important; border-bottom-color: transparent;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+.sv-header-minimal-corner-docks .store-header {
+  border-radius: 18px; margin: 0.5rem 0.75rem 0; border: 1px solid rgba(0,0,0,0.1);
+  box-shadow: 0 14px 30px -18px rgba(0,0,0,0.4);
+  backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+
+/* Module 3 mobile header contract: floating sv-header styles carry
+   side margins (0.75rem) for their desktop/legacy floating look — on
+   mobile the header row is w-full h-[52px] px-3, so w-full + margin
+   would overflow 390px. Neutralise margins/padding below the desktop
+   breakpoint (viewport) AND inside a <768px container (Studio phone
+   frame on a wide viewport). Desktop floating look unchanged. */
+@media (max-width: 1023.98px) {
+  .sv-header-apple-liquid-glass .store-header,
+  .sv-header-split-dynamic-island .store-header,
+  .sv-header-obsidian-floating-bar .store-header,
+  .sv-header-minimal-corner-docks .store-header,
+  .sv-header-compact .store-header {
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    max-width: 100%;
+  }
+}
+@container (max-width: 767.98px) {
+  .sv-header-apple-liquid-glass .store-header,
+  .sv-header-split-dynamic-island .store-header,
+  .sv-header-obsidian-floating-bar .store-header,
+  .sv-header-minimal-corner-docks .store-header,
+  .sv-header-compact .store-header {
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    max-width: 100%;
+  }
+}
+
+/* Paradigm tokens — vars per paradigm, shared application rules. */
+[class*="sv-paradigm-"] {
+  --p-radius: 16px; --p-border: 1px solid rgba(0,0,0,0.08);
+  --p-shadow: 0 12px 28px -18px rgba(0,0,0,0.35); --p-gap: 1rem;
+}
+.sv-paradigm-apple-bento-showcase { --p-radius: 28px; --p-shadow: 0 24px 44px -22px rgba(0,0,0,0.4); --p-gap: 1.25rem; }
+.sv-paradigm-luxury-runway-lookbook { --p-radius: 4px; --p-border: 1px solid rgba(0,0,0,0.22); --p-shadow: none; --p-gap: 1.75rem; letter-spacing: 0.02em; }
+.sv-paradigm-vault-drop-brutalist { --p-radius: 0px; --p-border: 2px solid #0B0B0F; --p-shadow: 6px 6px 0 #0B0B0F; --p-gap: 0.75rem; }
+.sv-paradigm-swiss-editorial-grid { --p-radius: 0px; --p-border: 1px solid rgba(0,0,0,0.35); --p-shadow: none; --p-gap: 0.5rem; }
+.sv-paradigm-botanical-organic-soft { --p-radius: 32px 12px 32px 12px; --p-shadow: 0 18px 36px -20px rgba(46,90,50,0.45); --p-gap: 1.25rem; }
+.sv-paradigm-magazine-story-shop { --p-radius: 10px; --p-border: 1px solid rgba(0,0,0,0.18); --p-shadow: 0 10px 24px -16px rgba(0,0,0,0.35); --p-gap: 1.5rem; }
+.sv-paradigm-spatial-liquid-glass { --p-radius: 26px; --p-border: 1px solid rgba(255,255,255,0.45); --p-shadow: 0 26px 48px -24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.6); --p-gap: 1.25rem; }
+.sv-paradigm-neo-brutalist-pop { --p-radius: 12px; --p-border: 2.5px solid #141517; --p-shadow: 5px 5px 0 #141517; --p-gap: 1rem; }
+.sv-paradigm-minimal-zen-commerce { --p-radius: 20px; --p-border: 1px solid transparent; --p-shadow: none; --p-gap: 2.25rem; }
+.sv-paradigm-dark-cinema-theatre { --p-radius: 18px; --p-border: 1px solid rgba(255,255,255,0.14); --p-shadow: 0 30px 56px -24px rgba(0,0,0,0.75); --p-gap: 1.5rem; }
+.sv-paradigm-artisan-craft-market { --p-radius: 14px 4px 14px 4px; --p-border: 1.5px dashed rgba(0,0,0,0.3); --p-shadow: 0 12px 26px -18px rgba(90,60,30,0.45); --p-gap: 1rem; }
+.sv-paradigm-hyper-conversion-pop { --p-radius: 16px; --p-border: 2px solid var(--acc, #D9722B); --p-shadow: 0 16px 32px -16px rgba(0,0,0,0.45); --p-gap: 0.625rem; }
+
+[class*="sv-paradigm-"] .store-hero {
+  border-radius: var(--p-radius) !important;
+  border: var(--p-border);
+  box-shadow: var(--p-shadow);
+  overflow: hidden;
+}
+[class*="sv-paradigm-"] .store-products { gap: var(--p-gap) !important; }
+[class*="sv-paradigm-"] .store-products > * {
+  border-radius: var(--p-radius) !important;
+  border: var(--p-border);
+  box-shadow: var(--p-shadow);
+  overflow: hidden;
+}
+[class*="sv-paradigm-"] .store-categories button {
+  border-radius: var(--p-radius) !important;
+  border: var(--p-border);
+}
+[class*="sv-paradigm-"] .store-footer {
+  border-top: var(--p-border);
+  border-radius: var(--p-radius) var(--p-radius) 0 0;
+}
+.sv-paradigm-dark-cinema-theatre .store-hero { filter: saturate(1.08) contrast(1.05); }
+.sv-paradigm-vault-drop-brutalist .store-products > *,
+.sv-paradigm-neo-brutalist-pop .store-products > * { text-transform: uppercase; }
+.sv-paradigm-minimal-zen-commerce .store-hero { padding-block: 2rem; }
+.sv-paradigm-luxury-runway-lookbook .store-hero { letter-spacing: 0.04em; }
+/* ===== END WORKER H BLOCK ===== */
+
+/* ==========================================================================
+   14-POINT ROOT STABILIZATION (2026-12-13)
+   FIX2 strict gating: every hardcoded animation in the storefront is
+   owned by exactly one toggle. Negation rules below strip the built-in
+   Tailwind/CSS motion when its toggle is OFF; إيقاف الكل (data-fx-off,
+   stamped by motionRootAttrs) is 100% static.
+   ========================================================================== */
+/* إيقاف الكل = 100% static, no exceptions inside the storefront root. */
+[data-fx-root][data-fx-off] *,
+[data-fx-root][data-fx-off] *::before,
+[data-fx-root][data-fx-off] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+[data-fx-root][data-fx-off] *:hover,
+[data-fx-root][data-fx-off] *:active {
+  scale: none !important;
+  translate: none !important;
+}
+/* hover zoom -> image-hover-zoom only */
+[data-fx-root]:not([data-fx~='image-hover-zoom']) [data-fx-card]:hover img,
+[data-fx-root]:not([data-fx~='image-hover-zoom']) .group:hover img {
+  scale: none !important;
+  transform: none !important;
+}
+/* card lift -> card-elevation-lift only, and on the INNER visual (FIX4) */
+[data-fx-root]:not([data-fx~='card-elevation-lift']) [data-fx-card]:hover,
+[data-fx-root]:not([data-fx~='card-elevation-lift']) [data-fx-card-inner]:hover {
+  translate: none !important;
+}
+[data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card]:hover { translate: none; }
+@media (hover: hover) {
+  [data-fx-root][data-fx~='card-elevation-lift'] [data-fx-card]:hover [data-fx-card-inner] {
+    translate: 0 -6px;
+    box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.28);
+  }
+}
+[data-fx-card-inner] { transition: translate 0.35s cubic-bezier(0.22,1,0.36,1), box-shadow 0.35s cubic-bezier(0.22,1,0.36,1), transform 0.25s cubic-bezier(0.22,1,0.36,1); will-change: auto; }
+/* button press -> button-tactile-press only */
+[data-fx-root]:not([data-fx~='button-tactile-press']) button:active,
+[data-fx-root]:not([data-fx~='button-tactile-press']) a:active {
+  scale: none !important;
+  transform: none !important;
+}
+/* marquee -> infinite-smooth-marquee only; otherwise a static centred bar */
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .eo-marquee-track,
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .header-ticker-track,
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .fx-marquee-track {
+  animation: none !important;
+  transform: none !important;
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .eo-marquee-track > span[aria-hidden='true'],
+[data-fx-root]:not([data-fx~='infinite-smooth-marquee']) .header-ticker-track > span[aria-hidden='true'] {
+  display: none;
+}
+/* floating badge -> floating-hero-badge only */
+[data-fx-root]:not([data-fx~='floating-hero-badge']) [data-fx-float] { animation: none !important; }
+/* glass navbar -> sticky-glass-navbar only (solid bar otherwise) */
+[data-fx-root]:not([data-fx~='sticky-glass-navbar']) [data-header-preset] *,
+[data-fx-root]:not([data-fx~='sticky-glass-navbar']) .store-header {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* aurora -> ambient-mesh-aurora only */
+[data-fx-root]:not([data-fx~='ambient-mesh-aurora']) .fx-aurora { display: none !important; }
+/* FIX1: no permanent will-change / fractional scale on native 390 */
+[data-fx-root] * { will-change: auto; }
+[data-fx-root] [data-fx-card]:hover [data-fx-card-inner] { will-change: transform; }
+
+/* FIX9 hero cascade: headline 0ms, description 90ms, CTA 160ms.
+   Fill-mode both ends at opacity 1 — never stuck at opacity 0.
+   Replays when the engine re-arms on an effect toggle (root key change
+   remounts the cascade via data-fx change + animation restart below). */
+@keyframes hero-cascade-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-fx-root]:not([data-fx-off]) .hero-cascade-0 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 0ms both; }
+[data-fx-root]:not([data-fx-off]) .hero-cascade-90 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 90ms both; }
+[data-fx-root]:not([data-fx-off]) .hero-cascade-160 { animation: hero-cascade-in 0.55s cubic-bezier(0.22,1,0.36,1) 160ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-cascade-0, .hero-cascade-90, .hero-cascade-160 { animation: none !important; opacity: 1 !important; }
+}
+
+/* FIX1 compare price: muted, never dark red on black */
+.compare-price { opacity: 0.65; color: inherit; text-decoration: line-through; }
+
+/* FIX10 carousel */
+.storefront-carousel { scrollbar-width: none; -ms-overflow-style: none; cursor: grab; }
+.storefront-carousel::-webkit-scrollbar { display: none; }
+.storefront-carousel.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.storefront-carousel > * { scroll-snap-align: start; }
+
+/* FIX11 header name protection + transparent/floating hero clearance.
+   QA 2026-12-14 (worker C): the 160px floor overlapped the cart pill by
+   ~20px in the four pill/floating mobile headers (apple-liquid-glass,
+   split-dynamic-island, obsidian-floating-bar, minimal-corner-docks) at
+   358px preview width — menu+logo+160px name+search+cart cannot fit.
+   Mobile name now shrinks/truncates into the available flex space
+   (never covered); the 160px floor applies on desktop containers only. */
+[data-store-name] { min-width: 0; }
+@container (min-width: 64rem) {
+  [data-store-name] { min-width: min(160px, 42vw); }
+}
+.store-hero[data-transparent-header='true'] { padding-top: 76px; }
+@container (min-width: 64rem) {
+  .store-hero[data-transparent-header='true'] { padding-top: 92px; }
+  /* FIX6/7 desktop hero proportions */
+  .store-hero { min-height: 480px; }
+}
+@media (min-width: 1280px) {
+  [data-live-preview-desktop] .store-hero, [data-demo-desktop] .store-hero { min-height: 540px; }
+}
+/* Module 2 independence: the desktop miniature's canvas is a true
+   1280px @container on a phone viewport — hero height must match the
+   native desktop preview (540), not drop to the 480 container cap. */
+@container (min-width: 80rem) {
+  [data-live-preview-desktop] .store-hero, [data-demo-desktop] .store-hero { min-height: 540px; }
+}
+
+/* FIX3 product details: dedicated scroll container, never a black void */
+[data-product-details] {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+[data-product-details] .reveal,
+[data-product-details] [data-fx-card] { opacity: 1 !important; }
+
+/* FIX2 residual hardcoded animations owned by toggles */
+[data-fx-root]:not([data-fx~='card-3d-tilt-glare']) .effect-tilt:hover { transform: none !important; }
+[data-fx-root]:not([data-fx~='floating-hero-badge']) .discount-pulse { animation: none !important; }
+[data-fx-root]:not([data-fx~='skeleton-shimmer-load']) .worker-d-hero-shimmer { animation: none !important; }
+
+/* Module 3 — Mobile Studio natural preview (<768): the storefront card
+   scrolls with the page (no bezel), so its sticky store header must
+   stick BELOW the Studio's 2-row header + tabs (52 + 52 + 48 + 2px
+   border = 154px), and the sticky category row below that header.
+   Scoped to the natural card only; frame/desktop previews untouched. */
+@media (max-width: 767px) {
+  [data-studio-natural-preview] .store-header {
+    top: 154px !important;
+  }
+  [data-studio-natural-preview] .store-categories {
+    top: calc(154px + 52px) !important;
+  }
+  [data-studio-natural-preview] [id$="-products"] {
+    scroll-margin-top: 218px;
+  }
+}
+

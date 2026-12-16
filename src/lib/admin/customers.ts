@@ -265,8 +265,8 @@ export async function loadCustomers(orders: AdminOrder[]): Promise<LoadCustomers
   if (isSupabaseConfigured && supabase) {
     try {
       const client = supabase;
-      const read = await fetchAllPaginated<AdminCustomerRow>((from, to) =>
-        client.from('admin_customers').select('*').range(from, to),
+      const read = await fetchAllPaginated<AdminCustomerRow>((from, to, signal) =>
+        client.from('admin_customers').select('*').order('id', { ascending: true }).range(from, to).abortSignal(signal),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'قراءة العملاء فشلت');

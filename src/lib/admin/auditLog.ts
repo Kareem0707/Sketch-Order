@@ -19,6 +19,7 @@ import { supabase, isSupabaseConfigured } from '../supabase';
 import { buildCsv } from './adminData';
 import type { AdminAuditLog, AdminAuditLogRow } from './adminTypes';
 import { safeLocalSet, safeJsonParse } from '../safe';
+import { cairoDateKey, parseOrderTimestamp } from '../cairoTime';
 
 export const AUDIT_STORAGE_KEY = 'sketch_admin_audit_v1';
 const AUDIT_LOCAL_CAP = 500;
@@ -199,6 +200,7 @@ export async function loadAuditLogs(limit = 500): Promise<LoadAuditResult> {
         .from('admin_audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(limit);
       if (error) throw error;
       const cloud = ((data ?? []) as unknown as AdminAuditLogRow[]).map(mapAuditRow);
@@ -303,7 +305,8 @@ export function filterAuditLogs(logs: AdminAuditLog[], filter: AuditFilter): Adm
     if (filter.category && filter.category !== 'all' && auditCategory(log.actionType) !== filter.category) {
       return false;
     }
-    const day = (log.createdAt ?? '').slice(0, 10);
+    const parsedDay = parseOrderTimestamp(log.createdAt);
+    const day = parsedDay ? cairoDateKey(parsedDay) : ''; // TZ-1: Cairo day, not UTC slice
     if (filter.fromDate && day && day < filter.fromDate) return false;
     if (filter.toDate && day && day > filter.toDate) return false;
     if (query) {

@@ -21,7 +21,8 @@ import type {
   MerchantStoreSettings,
   TenantCustomerOrder,
 } from '../types';
-import { formatCurrencyEGP, formatNum, toLatinDigits } from '../utils/format-numbers';
+import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format-numbers';
+import { cairoHour, parseOrderTimestamp, toIsoTimestamp } from './cairoTime';
 import { defaultShippingFeeFor, normalizeGovernorate } from './governorates';
 import { safeFiniteNonNeg, safePct } from './safe';
 import { newsletterPromoDiscount } from '../../config/newsletter-promo';
@@ -300,22 +301,30 @@ export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCust
       governorate: o.customerGovernorate || prev?.governorate || '',
       ordersCount: (prev?.ordersCount ?? 0) + 1,
       totalSpent: (prev?.totalSpent ?? 0) + safeFiniteNonNeg(o.totalAmount),
-      lastOrderAt: prev && prev.lastOrderAt > o.createdAt ? prev.lastOrderAt : o.createdAt,
+      // TZ-2: compare instants, store ISO (legacy Arabic strings
+      // compared lexicographically and sorted wrong).
+      lastOrderAt:
+        prev &&
+        (parseOrderTimestamp(prev.lastOrderAt)?.getTime() ?? 0) >=
+          (parseOrderTimestamp(o.createdAt)?.getTime() ?? 0)
+          ? prev.lastOrderAt
+          : toIsoTimestamp(o.createdAt) || o.createdAt,
     });
   }
   return [...byPhone.values()].sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
-/** Orders per hour of day (0–23), cancelled excluded. createdAt may be
- *  an ISO string or the legacy Arabic locale string — unparseable rows
- *  are skipped, never guessed. */
+/** Orders per hour of day (0–23) in Africa/Cairo (TZ-1 — was the
+ *  viewer's local hour), cancelled excluded. createdAt may be ISO
+ *  UTC or the legacy Arabic display string (Cairo wall time);
+ *  unparseable rows are skipped, never guessed. */
 export function peakHours(orders: TenantCustomerOrder[]): Array<{ hour: number; orders: number }> {
   const counts = new Array<number>(24).fill(0);
   for (const o of orders) {
     if (o.status === 'cancelled') continue;
-    const d = new Date(o.createdAt);
-    if (Number.isNaN(d.getTime())) continue;
-    counts[d.getHours()] += 1;
+    const d = parseOrderTimestamp(o.createdAt);
+    if (!d) continue;
+    counts[cairoHour(d)] += 1;
   }
   return counts.map((n, hour) => ({ hour, orders: n }));
 }
@@ -448,7 +457,7 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
       : order.paymentMethod === 'instapay'
         ? 'إنستاباي'
         : 'فودافون كاش';
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(formatDateArLatin(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p></body></html>`;
 }
 
 /** Orders CSV (UTF-8 BOM so Excel reads Arabic). */
@@ -456,12 +465,12 @@ export function ordersToCsv(orders: TenantCustomerOrder[]): string {
   const head = 'رقم الطلب,التاريخ,العميل,الهاتف,المحافظة,العنوان,المنتجات,الإجمالي,الدفع,الحالة';
   const cell = (v: string | number): string => {
     let text = String(v);
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // formula-injection guard
+    if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too // formula-injection guard
     return `"${text.replace(/"/g, '""')}"`;
   };
   const lines = orders.map((o) =>
     [
-      o.id, toLatinDigits(o.createdAt), o.customerName, o.customerPhone, o.customerGovernorate,
+      o.id, formatDateArLatin(o.createdAt), o.customerName, o.customerPhone, o.customerGovernorate,
       o.customerAddress,
       o.items.map((i) => `${i.name} ×${i.quantity}`).join(' + '),
       o.totalAmount, o.paymentMethod, o.status,
@@ -475,11 +484,11 @@ export function customersToCsv(customers: MerchantCustomer[]): string {
   const head = 'العميل,الهاتف,المحافظة,عدد الطلبات,إجمالي المشتريات,آخر طلب';
   const cell = (v: string | number): string => {
     let text = String(v);
-    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // formula-injection guard
+    if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too // formula-injection guard
     return `"${text.replace(/"/g, '""')}"`;
   };
   const lines = customers.map((c) =>
-    [c.name, c.phone, c.governorate, c.ordersCount, c.totalSpent, toLatinDigits(c.lastOrderAt)]
+    [c.name, c.phone, c.governorate, c.ordersCount, c.totalSpent, formatDateArLatin(c.lastOrderAt)]
       .map(cell)
       .join(','),
   );

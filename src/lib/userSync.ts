@@ -31,6 +31,7 @@
 import { supabase } from './supabase';
 import {
   clearAdminSessionStorage,
+  clearGoogleIdentityCallback,
   decodeGoogleCredentialJwt,
   disableGoogleAutoSelect,
   getStoredGoogleProfile,
@@ -360,6 +361,7 @@ function localStateOwner(): string {
  * and restores on next sign-in.
  */
 export function clearUserCache(): void {
+  clearGoogleIdentityCallback(); // F6 singleton
   authEpoch += 1;
   knownEmail = '';
   wipeMemory();
@@ -374,6 +376,7 @@ export function clearUserCache(): void {
  * the new account is preserved.
  */
 export function wipeForAccountSwitch(nextEmail: string): void {
+  clearGoogleIdentityCallback(); // F6 singleton
   authEpoch += 1;
   knownEmail = nextEmail.trim().toLowerCase();
   wipeMemory();

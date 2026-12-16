@@ -60,7 +60,9 @@ export type WebsiteOrderStatus =
   | 'pending_review'
   | 'approved_building'
   | 'deployed_live'
-  | 'cancelled';
+  | 'cancelled'
+  | 'rejected'
+  | 'archived';
 
 /** Map a website_orders status onto the admin status vocabulary. */
 export function toAdminOrderStatus(status: string | null | undefined): AdminOrderStatus {

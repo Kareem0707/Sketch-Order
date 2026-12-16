@@ -506,14 +506,20 @@ export function effectivePlans(): PublishedPlan[] {
 export async function refreshPricingFromCloud(): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false;
   try {
-    const { data, error } = await supabase
-      .from('admin_pricing_plans')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true });
-    if (error || !data || data.length === 0) return false;
+    const client = supabase;
+    const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
+      client
+        .from('admin_pricing_plans')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to)
+        .abortSignal(signal),
+    );
+    if (!read.complete || read.rows.length === 0) return false;
     const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
-    for (const row of data) {
+    for (const row of read.rows) {
       const plan = sanitizePlan(row);
       if (plan) plans[plan.id] = plan;
     }
@@ -597,14 +603,22 @@ export async function loadPlansForAdmin(): Promise<{
 }> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase
-        .from('admin_pricing_plans')
-        .select('*')
-        .order('sort_order', { ascending: true });
-      if (error) throw error;
-      if (data && data.length > 0) {
+      const client = supabase;
+      const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
+        client
+          .from('admin_pricing_plans')
+          .select('*')
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+          .abortSignal(signal),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'plans read failed');
+      }
+      if (read.rows.length > 0) {
         const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
-        for (const row of data) {
+        for (const row of read.rows) {
           const plan = sanitizePlan(row);
           if (plan) plans[plan.id] = plan;
         }
@@ -633,12 +647,14 @@ export async function loadPromosForAdmin(): Promise<{
   if (isSupabaseConfigured && supabase) {
     try {
       const client = supabase;
-      const read = await fetchAllPaginated<Record<string, unknown>>((from, to) =>
+      const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
         client
           .from('admin_promo_codes')
           .select('*')
           .order('created_at', { ascending: false })
-          .range(from, to),
+          .order('id', { ascending: false })
+          .range(from, to)
+          .abortSignal(signal),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'promo read failed');

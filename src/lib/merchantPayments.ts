@@ -226,3 +226,12 @@ export function legacyPaymentsMirror(s: MerchantPaymentSettings) {
     vodafoneNumber: s.vodafoneCash.walletNumber || undefined,
   };
 }
+
+/** Prepaid (InstaPay / Vodafone Cash) price: pct% off, rounded HALF
+ *  DOWN to whole EGP (moved from templateFeatures, Pass B bundle —
+ *  every store's checkout needs it, not only featured templates;
+ *  templateFeatures re-exports it). Integer math is round-half-down
+ *  for integer totals/pct with no float error. */
+export function prepaidPrice(total: number, pct = 5): number {
+  return Math.floor((total * (100 - pct) + 49) / 100);
+}

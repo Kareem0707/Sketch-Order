@@ -1,0 +1,1858 @@
+/* Platform CSS (Pass B BUN-03 split): sketch/dark theme, studio
+   chrome, depth/gallery/pricing/mascot blocks, drafting engine,
+   unified header + sketch-btn family, windowed-gallery slots.
+   Imported by the platform route chunks (LandingPage,
+   TemplatesShowcasePage, FullPageStoreStudio, OwnerAdminPage,
+   ClientMerchantPortal, DemoStorefront) — a live-store visit never
+   downloads it. Tailwind utilities stay in the entry (index.css). */
+/* Blueprint & Paper Subtle Texture */
+.paper-pattern {
+  background-color: #ffffff;
+  background-image: 
+    radial-gradient(#0f0f0f 0.75px, transparent 0.75px),
+    radial-gradient(#0f0f0f 0.75px, #ffffff 0.75px);
+  background-size: 32px 32px;
+  background-position: 0 0, 16px 16px;
+  opacity: 0.98;
+}
+
+.paper-grid {
+  background-size: 24px 24px;
+  background-image: 
+    linear-gradient(to right, rgba(15, 15, 15, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 15, 15, 0.05) 1px, transparent 1px);
+}
+
+.paper-ruled {
+  background-size: 100% 28px;
+  background-image: linear-gradient(to bottom, transparent 27px, rgba(15, 15, 15, 0.08) 28px);
+}
+
+/* Pencil Sketch Diagonal Striped Hatching (Wireframe Header & Ads) */
+.sketch-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 15, 15, 0.08),
+    rgba(15, 15, 15, 0.08) 3px,
+    transparent 3px,
+    transparent 10px
+  );
+}
+
+.dark .sketch-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0.08) 3px,
+    transparent 3px,
+    transparent 10px
+  );
+}
+
+/* Hand-drawn Irregular Border Geometries */
+.sketch-border-1 {
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+
+.sketch-border-2 {
+  border-radius: 20px 255px 25px 230px / 240px 20px 220px 30px;
+}
+
+.sketch-border-3 {
+  border-radius: 255px 25px 225px 25px / 25px 225px 25px 255px;
+}
+
+.sketch-border-pill {
+  border-radius: 999px 980px 995px 985px / 980px 995px 985px 990px;
+}
+
+.sketch-border-tag {
+  border-radius: 12px 180px 14px 190px / 185px 15px 175px 12px;
+}
+
+.sketch-border-circle {
+  border-radius: 51% 49% 53% 47% / 48% 52% 48% 52%;
+}
+
+/* Comic / Hand-Drawn Hard Offset Shadows (0px blur, strictly RTL bottom-left) */
+.sketch-shadow-sm {
+  box-shadow: -3px 3px 0px #0F0F0F;
+}
+
+.sketch-shadow {
+  box-shadow: -5px 5px 0px #0F0F0F;
+}
+
+.sketch-shadow-lg {
+  box-shadow: -8px 8px 0px #0F0F0F;
+}
+
+.sketch-shadow-xl {
+  box-shadow: -12px 12px 0px #0F0F0F;
+}
+
+.sketch-shadow-pressed {
+  box-shadow: -1px 1px 0px #0F0F0F;
+}
+
+/* Inverted shadow when hovering or active */
+.sketch-shadow-hover {
+  transition: transform 0.1s steps(2, jump-none), box-shadow 0.1s steps(2, jump-none);
+}
+
+.sketch-shadow-hover:hover {
+  transform: translate(2px, -2px);
+  box-shadow: -7px 7px 0px #0F0F0F;
+}
+
+.sketch-shadow-hover:active {
+  transform: translate(-3px, 3px);
+  box-shadow: -1px 1px 0px #0F0F0F;
+}
+
+/* Hand-Drawn Buttons */
+.btn-sketch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  font-weight: 700;
+  border: 2.5px solid #0F0F0F;
+  background-color: #FFFFFF;
+  color: #0F0F0F;
+  box-shadow: -4px 4px 0px #0F0F0F;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.12s steps(3, jump-none);
+}
+
+.btn-sketch:hover {
+  background-color: #0F0F0F;
+  color: #FFFFFF;
+  transform: rotate(-1deg) scale(1.02);
+  box-shadow: -6px 6px 0px #0F0F0F;
+}
+
+.btn-sketch:active {
+  transform: translate(-3px, 3px) rotate(0deg);
+  box-shadow: -1px 1px 0px #0F0F0F;
+}
+
+.btn-sketch-primary {
+  background-color: #0F0F0F;
+  color: #FFFFFF;
+}
+
+.btn-sketch-primary:hover {
+  background-color: #FFFFFF;
+  color: #0F0F0F;
+}
+
+/* Dark Mode Sketch Shadows & Buttons */
+.dark .sketch-shadow-sm {
+  box-shadow: -3px 3px 0px #FAF8F5;
+}
+
+.dark .sketch-shadow {
+  box-shadow: -5px 5px 0px #FAF8F5;
+}
+
+.dark .sketch-shadow-lg {
+  box-shadow: -8px 8px 0px #FAF8F5;
+}
+
+.dark .sketch-shadow-xl {
+  box-shadow: -12px 12px 0px #FAF8F5;
+}
+
+.dark .btn-sketch {
+  border-color: #333333;
+  background-color: #1A1A1A;
+  color: #F8FAFC;
+  box-shadow: -4px 4px 0px #FAF8F5;
+}
+
+.dark .btn-sketch:hover {
+  background-color: #262626;
+  color: #FFFFFF;
+  border-color: #D9722B;
+  box-shadow: -6px 6px 0px #D9722B;
+}
+
+.dark .btn-sketch-primary {
+  background-color: #D9722B;
+  border-color: #C25E1D;
+  color: #0B0F17;
+  box-shadow: -4px 4px 0px #FAF8F5;
+}
+
+.dark .btn-sketch-primary:hover {
+  background-color: #9A3412;
+  color: #FFFFFF;
+  box-shadow: -6px 6px 0px #FAF8F5;
+}
+
+/* Stop-Motion Frame-by-Frame Animations */
+@keyframes stop-motion-wobble {
+  0% { transform: rotate(0deg) translate(0, 0); }
+  25% { transform: rotate(-1deg) translate(-1px, 1px); }
+  50% { transform: rotate(0.8deg) translate(1px, -1px); }
+  75% { transform: rotate(-0.5deg) translate(-1px, -0.5px); }
+  100% { transform: rotate(0deg) translate(0, 0); }
+}
+
+@keyframes frame-jitter {
+  0% { border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+  50% { border-radius: 20px 255px 25px 230px / 240px 20px 220px 30px; }
+  100% { border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+}
+
+@keyframes scribble-strike {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+@keyframes stickman-walk {
+  0% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-4px) rotate(-3deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+  75% { transform: translateY(-4px) rotate(3deg); }
+  100% { transform: translateY(0px) rotate(0deg); }
+}
+
+@keyframes stamp-slam {
+  0% { transform: scale(3) rotate(-15deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+
+.animate-wobble-slow {
+  animation: stop-motion-wobble 2s steps(4, jump-none) infinite;
+}
+
+.animate-wobble-hover:hover {
+  animation: stop-motion-wobble 0.6s steps(3, jump-none) infinite;
+}
+
+.animate-stickman {
+  animation: stickman-walk 0.8s steps(4, jump-none) infinite;
+}
+
+.animate-stamp {
+  animation: stamp-slam 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+/* Custom Checkbox Animation */
+.check-marker {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: draw-check 0.3s steps(5, jump-none) forwards;
+}
+
+@keyframes draw-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Scribble Out Effect */
+.scribble-overlay {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #0F0F0F 0,
+    #0F0F0F 4px,
+    transparent 0,
+    transparent 12px
+  );
+}
+
+/* Cross-hatching pattern for shadows & fills */
+.comic-hatch {
+  background: repeating-linear-gradient(
+    45deg,
+    #0F0F0F,
+    #0F0F0F 1.5px,
+    transparent 1.5px,
+    transparent 6px
+  );
+}
+
+.comic-dots {
+  background-image: radial-gradient(#0F0F0F 1.5px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+
+/* ============================================================ */
+/* DARK THEME: WARM GRAPHITE & CHALK SKETCHBOOK AESTHETIC      */
+/* ============================================================ */
+html.dark {
+  --ink: #F4F4F5;
+  --paper: #111111;
+  --paper-soft: #1C1C1C;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #111111 !important;
+  color: #F4F4F5 !important;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6 {
+  color: #FAFAFA;
+}
+
+html.dark p {
+  color: #D4D4D8;
+}
+
+/* Bought-store surfaces carry their own colors (template scheme /
+   meta.textColor on the root). The platform dark-theme heading rules
+   above would otherwise force light text onto light store cards
+   (e.g. product names/prices on white cards). Inside a store, let
+   headings and paragraphs inherit the color their container sets —
+   the containers already carry the right color (card text, dark hero
+   white, accent panels). Headings that set their own white inline
+   (playful hero) keep it: inline styles beat this rule. */
+html.dark .tenant-store h1,
+html.dark .tenant-store h2,
+html.dark .tenant-store h3,
+html.dark .tenant-store h4,
+html.dark .tenant-store h5,
+html.dark .tenant-store h6,
+html.dark .tenant-store p,
+html.dark .store-preview h1,
+html.dark .store-preview h2,
+html.dark .store-preview h3,
+html.dark .store-preview h4,
+html.dark .store-preview h5,
+html.dark .store-preview h6,
+html.dark .store-preview p {
+  color: inherit;
+}
+
+/* Studio chrome carve-out (Issue 1, 2026-12-07): the Studio sets its
+   own text colour on its root (.studio-chrome, see chromeCls in
+   FullPageStoreStudio.tsx — #0F0F0F light / white dark) and its cards
+   are light in light-Studio mode, so the site-wide `html.dark p`
+   (#D4D4D8, pale zinc-300) and `html.dark h1..h6` (#FAFAFA) rules must
+   NOT leak into it. That leak was the real cause of the pale rail:
+   every rail heading/description is a <p>, so it was forced to
+   #D4D4D8 on a white card — while the <span> labels/numbers kept the
+   inherited #0F0F0F and stayed dark, which is exactly the symptom the
+   smoke check saw. Stripping opacity classes could never fix it: the
+   rail had no pale colour class and no opacity on those <p>s; a
+   directly-matching element rule beats inherited colour (and, being
+   unlayered author CSS, it also beats Tailwind utilities — so explicit
+   text-* classes on the <p>s alone cannot override it either).
+   `color: inherit` is parent-relative, so the nested .store-preview
+   keeps its own template colours: both carve-outs declare the same
+   thing and cannot fight each other. */
+html.dark .studio-chrome h1,
+html.dark .studio-chrome h2,
+html.dark .studio-chrome h3,
+html.dark .studio-chrome h4,
+html.dark .studio-chrome h5,
+html.dark .studio-chrome h6,
+html.dark .studio-chrome p {
+  color: inherit;
+}
+
+/* Custom-quote modal carve-out: the modal sets its own ink/cream (or
+   white/charcoal) colours from isDarkMode; the global html.dark
+   heading/paragraph rules above must not force near-white text onto
+   its cream surface. */
+html.dark [data-custom-quote-modal] h3,
+html.dark [data-custom-quote-modal] h4,
+html.dark [data-custom-quote-modal] p {
+  color: inherit;
+}
+
+/* Warm hand-drawn chalk graphite borders */
+html.dark .border-\[\#0F0F0F\] {
+  border-color: #3F3F46 !important;
+}
+
+/* Background remapping for warm chalkboard paper patterns */
+html.dark .paper-pattern {
+  background-color: #111111 !important;
+  background-image: 
+    radial-gradient(rgba(255, 255, 255, 0.12) 0.85px, transparent 0.85px),
+    radial-gradient(rgba(255, 255, 255, 0.12) 0.85px, #111111 0.85px) !important;
+  opacity: 1 !important;
+}
+
+html.dark .paper-grid {
+  background-color: #111111 !important;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px) !important;
+}
+
+html.dark .paper-ruled {
+  background-color: #111111 !important;
+  background-image: linear-gradient(to bottom, transparent 27px, rgba(255, 255, 255, 0.06) 28px) !important;
+}
+
+/* Comic shadows in dark mode: Deep matte black offset with warm chalk edge */
+html.dark .sketch-shadow-sm {
+  box-shadow: -3px 3px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .sketch-shadow {
+  box-shadow: -5px 5px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .sketch-shadow-lg {
+  box-shadow: -8px 8px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+}
+
+html.dark .sketch-shadow-xl {
+  box-shadow: -12px 12px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
+}
+
+html.dark .sketch-shadow-pressed {
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
+}
+
+html.dark .sketch-shadow-hover:hover {
+  box-shadow: -7px 7px 0px #FAF8F5 !important;
+}
+
+html.dark .sketch-shadow-hover:active {
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
+}
+
+/* Hand-drawn Sketch Buttons in Dark Mode (Rich Warm Graphite & Amber) */
+html.dark .btn-sketch {
+  border: 2px solid #52525B !important;
+  background-color: #1C1C1C !important;
+  color: #F4F4F5 !important;
+  box-shadow: -4px 4px 0px #FAF8F5, 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .btn-sketch:hover {
+  background-color: #262626 !important;
+  color: #FFFFFF !important;
+  border-color: #D9722B !important;
+  box-shadow: -6px 6px 0px #D9722B !important;
+}
+
+html.dark .btn-sketch:active {
+  transform: translate(-2px, 2px) rotate(0deg);
+  box-shadow: -1px 1px 0px #FAF8F5 !important;
+}
+
+html.dark .btn-sketch-primary {
+  background-color: #C2410C !important;
+  border-color: #EA580C !important;
+  color: #FFFFFF !important;
+  font-weight: 900 !important;
+  box-shadow: -4px 4px 0px #FAF8F5, 0 0 0 1px rgba(217, 114, 43, 0.4) !important;
+}
+
+html.dark .btn-sketch-primary:hover {
+  background-color: #9A3412 !important;
+  border-color: #F97316 !important;
+  color: #FFFFFF !important;
+  box-shadow: -6px 6px 0px #FAF8F5 !important;
+}
+
+html.dark .scribble-overlay {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #FFFFFF 0,
+    #FFFFFF 4px,
+    transparent 0,
+    transparent 12px
+  );
+}
+
+html.dark .comic-hatch {
+  background: repeating-linear-gradient(
+    45deg,
+    #262626,
+    #262626 1.5px,
+    transparent 1.5px,
+    transparent 6px
+  );
+}
+
+html.dark .comic-dots {
+  background-image: radial-gradient(#333333 1.5px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+/* Universal Scrollbar Suppression */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar,
+::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.no-scrollbar,
+.scrollbar-none,
+* {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+/* ============================================================
+   PAGE SCROLLBAR (Sketch Order, 2026-12-11 — Kareem: a scroll bar
+   on the right edge to make long scrolling easier, styled to match
+   the site). Two parts that complement each other:
+   1. Styled native page scrollbar — the no-JS fallback. The
+      suppression above hides every scrollbar by default; these
+      html-scoped rules beat it (higher specificity + !important) so
+      ONLY the page bar comes back: slim (10px), rounded, brand
+      orange. Inner scrollers (modal overlays, pill rows,
+      .studio-panel-scroll, .no-scrollbar) keep their own rules and
+      stay bar-less.
+   2. Custom scroll-progress thumb (PageScrollBar.tsx) — slim, fixed
+      to the physical right edge (right, not inset-inline-end: it
+      stays on the right in RTL and LTR). While it is mounted it adds
+      `sk-custom-scroll` to <html>, which hides the native bar again,
+      so only one scrollbar is ever visible.
+   ============================================================ */
+html {
+  scrollbar-width: thin !important;
+  scrollbar-color: #d9722b transparent !important;
+}
+html::-webkit-scrollbar {
+  display: block !important;
+  width: 10px !important;
+  height: 10px !important;
+}
+html::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+html::-webkit-scrollbar-thumb {
+  background: #d9722b !important;
+  border-radius: 999px !important;
+  border: 2px solid transparent !important;
+  background-clip: padding-box !important;
+}
+html::-webkit-scrollbar-thumb:hover {
+  background: #f97316 !important;
+}
+html::-webkit-scrollbar-thumb:active {
+  background: #ea580c !important;
+}
+html.dark {
+  scrollbar-color: #e88b4d transparent !important;
+}
+html.dark::-webkit-scrollbar-thumb {
+  background: #d9722b !important;
+}
+html.dark::-webkit-scrollbar-thumb:hover {
+  background: #e88b4d !important;
+}
+/* Custom thumb mounted → it replaces the native bar. */
+html.sk-custom-scroll {
+  scrollbar-width: none !important;
+}
+html.sk-custom-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Custom page-scroll thumb (PageScrollBar.tsx). Track: fixed right
+   edge, 12px hit area, thumb 6px visual centred in it. top 76px
+   clears the sticky navbar (~64px); bottom 120px clears the split
+   dock (76px) and the mobile thumb dock (up to ~108px with the iPhone
+   home-indicator safe area). z-index 30 sits below the navbar (40),
+   the dock (50) and every modal backdrop (50+). */
+.sk-page-scroll {
+  position: fixed;
+  top: 76px;
+  bottom: 120px;
+  right: 4px;
+  width: 12px;
+  z-index: 30;
+  /* Touch: only the thumb grabs — taps pass through the empty track
+     so it can never block taps on cards at the page edge. */
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  /* Desktop: the whole track is clickable — click jumps to position. */
+  .sk-page-scroll {
+    pointer-events: auto;
+  }
+}
+.sk-page-scroll-thumb {
+  width: 6px;
+  margin-inline: auto;
+  /* Height + translateY are set from JS (live scroll geometry). */
+  border-radius: 999px;
+  background: #d9722b;
+  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.25);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.2s ease, background-color 0.2s ease, width 0.2s ease;
+}
+.sk-page-scroll-thumb:hover {
+  background: #f97316;
+}
+.sk-page-scroll-thumb:active {
+  cursor: grabbing;
+  background: #ea580c;
+}
+.sk-page-scroll-thumb:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+html.dark .sk-page-scroll-thumb {
+  background: #d9722b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+html.dark .sk-page-scroll-thumb:hover {
+  background: #e88b4d;
+}
+/* States toggled from JS (zero React re-renders). */
+.sk-page-scroll.sk-scroll-idle {
+  opacity: 0.45;
+}
+.sk-page-scroll.sk-scroll-hidden {
+  opacity: 0;
+  pointer-events: none !important;
+}
+.sk-page-scroll.sk-scroll-dragging {
+  opacity: 1;
+}
+.sk-page-scroll.sk-scroll-dragging .sk-page-scroll-thumb {
+  width: 8px;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-page-scroll,
+  .sk-page-scroll-thumb {
+    transition: none;
+  }
+}
+
+/* SVG Line Drawing Keyframes */
+@keyframes svg-draw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-svg-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: svg-draw 1.2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* Staggered Pop-In for Chat Messages */
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.85) translateY(12px);
+  }
+  70% {
+    transform: scale(1.03) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-in-1 {
+  animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.1s both;
+}
+.animate-pop-in-2 {
+  animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.35s both;
+}
+.animate-pop-in-3 {
+  animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.6s both;
+}
+.animate-pop-in-4 {
+  animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.85s both;
+}
+
+/* Marquee infinite scroll for social proof */
+@keyframes marquee-rtl {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-rtl 35s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Atmospheric Subtle Depth Lighting & Subtle Motion */
+html.dark body {
+  background-color: #111111;
+  background-image: 
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(217, 114, 43, 0.12), transparent 70%),
+    radial-gradient(circle 1px at center, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+html body {
+  background-image: 
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(217, 114, 43, 0.06), transparent 70%),
+    radial-gradient(circle 1px at center, rgba(15, 15, 15, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+/* Subtle Floating Bob Animation for sketch depth */
+@keyframes float-subtle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(0.5deg);
+  }
+}
+
+.animate-float-subtle {
+  animation: float-subtle 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Slow Gentle Breathing Animation */
+@keyframes breathe-gentle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+}
+
+.animate-breathe {
+  animation: breathe-gentle 5s ease-in-out infinite;
+}
+
+/* ============================================================ */
+/* STUDIO LIGHT THEME (default) — website look for the Studio  */
+/* ============================================================ */
+/* The Studio chrome (header, bars, side panels, admin view) is marked
+   .studio-chrome and wrapped in .studio-light when the Studio theme is
+   light. The dark slate chrome is restyled to the website's cream/paper
+   look with black hand-drawn borders; the phone preview keeps its own
+   template colours (it is NOT inside .studio-chrome). Orange primary
+   buttons keep their white text. */
+.studio-light .studio-chrome {
+  background-color: #faf8f5;
+  color: #0f0f0f;
+}
+.studio-light .studio-chrome .bg-slate-950,
+.studio-light .studio-chrome .bg-slate-900,
+.studio-light .studio-chrome .bg-slate-900\/90,
+.studio-light .studio-chrome .bg-slate-900\/80,
+.studio-light .studio-chrome .bg-slate-800,
+.studio-light .studio-chrome .bg-slate-800\/10 {
+  background-color: #ffffff;
+}
+.studio-light .studio-chrome .bg-\[\#0F1420\],
+.studio-light .studio-chrome .bg-\[\#0B0F19\] {
+  background-color: #faf8f5;
+}
+.studio-light .studio-chrome .bg-slate-950\/60 {
+  background-color: rgba(255, 255, 255, 0.75);
+}
+.studio-light .studio-chrome .text-white,
+.studio-light .studio-chrome .text-slate-100,
+.studio-light .studio-chrome .text-slate-200 {
+  color: #0f0f0f;
+}
+.studio-light .studio-chrome .text-slate-300 {
+  color: #334155;
+}
+.studio-light .studio-chrome .text-slate-400,
+.studio-light .studio-chrome .text-slate-500 {
+  color: #64748b;
+}
+.studio-light .studio-chrome .border-slate-700,
+.studio-light .studio-chrome .border-slate-800 {
+  border-color: rgba(15, 15, 15, 0.25);
+}
+.studio-light .studio-chrome .bg-\[\#D9722B\].text-white {
+  color: #ffffff;
+}
+
+/* Easy-orders marquee bar: duplicated text scrolls seamlessly. */
+.eo-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: eo-marquee 22s linear infinite;
+}
+@keyframes eo-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+
+/* ==========================================================================
+   TEMPLATE CARD ANGLED COLLAGE (Task 6 clarification, 2026-12-06)
+   Tilted desktop frame + overlapping phone frame on an accent-tinted
+   background. Hover straightens the desktop slightly (transform only).
+   ========================================================================== */
+/* Worker D 2026-12-10: layered shadows — the hard sketch offset stays
+   (it is the brand), but a soft ambient shadow underneath it gives the
+   frames real depth instead of a flat cut-out. */
+.template-collage-desktop { transform: rotate(-2.5deg); transition: transform 0.4s ease; box-shadow: 0 1px 2px rgba(15, 15, 15, 0.08), 0 16px 32px -12px rgba(15, 15, 15, 0.30), 0 4px 10px rgba(15, 15, 15, 0.08); }
+.template-collage-phone { transform: rotate(2deg); transition: transform 0.4s ease; box-shadow: 0 2px 4px rgba(15, 15, 15, 0.12), 0 20px 36px -12px rgba(15, 15, 15, 0.38); }
+.template-collage:hover .template-collage-desktop { transform: rotate(0deg) translateY(-2px); }
+.template-collage:hover .template-collage-phone { transform: rotate(0deg) translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .discount-pulse, .slide-up-in, .shake-once,
+  .store-preview-swap, .site-reveal { animation: none; }
+  .effect-tilt, .template-collage-desktop, .template-collage-phone,
+  .store-preview button, .tenant-store button { transition: none; }
+  .template-collage-desktop, .template-collage-phone { transform: none; }
+}
+
+/* ==========================================================================
+   DEPTH + MOTION SYSTEM (Worker D, 2026-12-10)
+   Why: Kareem's complaint was that templates look pale / flat / cheap-2D.
+   The fix is three layers that all stay inside the site palette
+   (orange #D9722B / cream #FAF8F5 / charcoal #0F0F0F) and the hand-drawn
+   sketch identity — the hard offset shadow is NOT removed, it gains a
+   soft ambient shadow underneath it, so a card reads as a real object
+   sitting on the page instead of a flat cut-out.
+
+   RULES (comfort + performance, enforced here, not by convention):
+   - transform / opacity ONLY. No width/height/margin animation, no JS
+     scroll listeners, no layout thrash — everything is GPU-composited.
+   - Short durations (200–300ms) and spring-like cubic-bezier easings
+     (easeOutCubic family + a slight overshoot "spring" curve).
+   - prefers-reduced-motion kills every animation/transition below.
+   - No flashing, no infinite motion on interactive controls; the only
+     infinite animations are the two very slow background drifts.
+   ========================================================================== */
+
+:root {
+  /* Spring with a gentle overshoot (rises a touch past its target, then
+     settles — the "alive" feel). easeOutCubic for plain fades/lifts. */
+  --fx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --fx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-spring-soft: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  /* Split 2026 liquid-glass dock tokens (Worker F, 2026-12-10).
+     The dock's own classes live in FloatingBottomNav.css; the tokens
+     live here next to the fx-* utilities so there is one token system. */
+  --dock-orange: #f97316;
+  --dock-orange-hover: #ea580c;
+  --dock-orange-glow: rgba(249, 115, 22, 0.55);
+  --dock-charcoal: #141517;
+  --dock-muted: #555861;
+  --dock-active-bg: #141517;
+  --dock-active-fg: #ffffff;
+  --dock-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62));
+  --dock-glass-border: rgba(255, 255, 255, 0.9);
+}
+
+html.dark {
+  --dock-active-bg: #faf8f5;
+  --dock-active-fg: #141517;
+  --dock-glass-bg: linear-gradient(180deg, rgba(38, 38, 38, 0.82), rgba(23, 23, 23, 0.66));
+  --dock-glass-border: rgba(255, 255, 255, 0.14);
+}
+
+/* --- Springy button micro-motion ---------------------------------------
+   Every button: hover lifts 2px, press sinks to 0.97. Apply alongside
+   the existing Tailwind classes (active:scale-* still composes — Tailwind
+   v4 uses the separate `scale` property, so both apply). */
+.fx-btn {
+  transition: transform 0.22s var(--fx-ease-out), box-shadow 0.22s var(--fx-ease-out),
+    background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+@media (hover: hover) {
+  .fx-btn:hover { transform: translateY(-2px); }
+}
+.fx-btn:active { transform: translateY(0) scale(0.97); }
+
+/* --- Hover lift for non-button hoverables (chips, small tiles) --------- */
+.fx-lift { transition: transform 0.25s var(--fx-ease-out), box-shadow 0.25s var(--fx-ease-out); }
+@media (hover: hover) {
+  .fx-lift:hover { transform: translateY(-2px); }
+}
+
+/* --- Layered depth surface ----------------------------------------------
+   The sketch identity, evolved: the hard offset shadow stays, a soft
+   ambient shadow + a soft contact shadow sit under it, and a faint
+   top-to-bottom light gradient makes the surface read as lit from above.
+   Use on hero banners / large cards instead of a single hard shadow. */
+.fx-surface {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%);
+  box-shadow:
+    -5px 5px 0 rgba(15, 15, 15, 0.9),
+    0 22px 38px -16px rgba(15, 15, 15, 0.32),
+    0 2px 8px rgba(15, 15, 15, 0.08);
+}
+html.dark .fx-surface {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 42%);
+  box-shadow:
+    -5px 5px 0 rgba(250, 248, 245, 0.9),
+    0 22px 38px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* --- Glass surface (small surfaces only — headers, pills) ---------------
+   Translucent white + a light blur. NEVER full-screen backdrop-filter:
+   this class is for bars and chips, where the blurred area is small. */
+.fx-glass {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.55));
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  border-bottom: 1px solid rgba(15, 15, 15, 0.08);
+  box-shadow: 0 10px 24px -16px rgba(15, 15, 15, 0.25);
+}
+html.dark .fx-glass {
+  background-image: linear-gradient(180deg, rgba(28, 28, 28, 0.78), rgba(17, 17, 17, 0.6));
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+/* --- Fine grain / noise overlay ------------------------------------------
+   A tiny inline SVG feTurbulence texture (no new asset, no fetch) at 5%
+   opacity. It breaks up flat colour fields so surfaces stop looking like
+   a solid print — the "paper" feel. pointer-events: none, so it never
+   blocks a click; it sits above the collage frames but below nothing
+   interactive (the heart/badge are z-20, the grain is a faint wash). */
+.fx-grain { position: relative; }
+.fx-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+html.dark .fx-grain::after { opacity: 0.06; mix-blend-mode: screen; }
+
+/* --- Cursor tilt on template cards ---------------------------------------
+   JS (TemplatesShowcasePage pointer handlers) writes --rx / --ry (max
+   ±2deg) from the pointer position; the card follows the cursor like a
+   physical card being held. Desktop fine-pointer only (the handlers
+   ignore touch), and the tilt is 0deg under reduced motion. will-change
+   only while hovered, so 200+ cards do not all become GPU layers. */
+.fx-tilt-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.3s var(--fx-ease-out), box-shadow 0.3s var(--fx-ease-out);
+}
+@media (hover: hover) {
+  .fx-tilt-card:hover { will-change: transform; }
+}
+@media (hover: none) {
+  .fx-tilt-card { transform: none; }
+}
+
+/* --- Animated site background ---------------------------------------------
+   Applied to each top-level root (App home root, templates page root,
+   Studio root, live-store root) so home + templates + Studio + bought
+   stores all get it. Two layers, both transform/opacity only:
+   ::before — three soft orange gradient orbs (radial gradients, no blur
+     filter) that drift a few px over 70s. ::after — a faint dot grid
+     that drifts diagonally over 90s. The layers sit ABOVE the root's own
+     flat background colour (so they are actually visible) and BELOW all
+     content (isolation + z-index -1), and sections with their own opaque
+     backgrounds simply cover them locally. No JS, no scroll listeners,
+     no full-screen blur, no new assets. Static under reduced motion. */
+.fx-ambient-bg { position: relative; isolation: isolate; }
+.fx-ambient-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(420px 320px at 12% 8%, rgba(217, 114, 43, 0.10), transparent 70%),
+    radial-gradient(520px 380px at 88% 22%, rgba(217, 114, 43, 0.07), transparent 70%),
+    radial-gradient(460px 340px at 50% 88%, rgba(217, 114, 43, 0.06), transparent 70%);
+  background-repeat: no-repeat;
+  animation: fx-orb-drift 70s ease-in-out infinite alternate;
+}
+.fx-ambient-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(15, 15, 15, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  animation: fx-dot-drift 90s linear infinite alternate;
+}
+html.dark .fx-ambient-bg::before {
+  background-image:
+    radial-gradient(420px 320px at 12% 8%, rgba(217, 114, 43, 0.14), transparent 70%),
+    radial-gradient(520px 380px at 88% 22%, rgba(217, 114, 43, 0.10), transparent 70%),
+    radial-gradient(460px 340px at 50% 88%, rgba(232, 139, 77, 0.08), transparent 70%);
+}
+html.dark .fx-ambient-bg::after {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+}
+@keyframes fx-orb-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(2%, 24px, 0); }
+}
+@keyframes fx-dot-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-14px, 14px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ambient-bg::before,
+  .fx-ambient-bg::after { animation: none; }
+  .fx-btn, .fx-lift, .fx-tilt-card { transition: none; }
+  .fx-btn:hover, .fx-lift:hover { transform: none; }
+  .fx-btn:active { transform: none; }
+  .fx-tilt-card { transform: none; }
+}
+
+/* ==========================================================================
+   MARKETPLACE GALLERY (Worker E, 2026-12-10)
+   The "قوالب المتاجر الحية" template marketplace, adapted from the
+   spec's Next.js reference into this Vite/React stack (no new deps):
+   - sliding pills (spec's layoutId) -> a measured absolute pill element
+     (SlidingPillRow in marketplaceControls.tsx), transform/width only.
+   - staggered card wave -> CSS transition-delay via site-reveal.
+   - springs -> the --fx-spring / --fx-ease-out curves above.
+   - counts -> plain text, always derived from STUDIO_TEMPLATES.
+   - vaul sheets / auto-animate -> plain CSS + the existing modal pattern.
+   Tokens: warm dot-grid page #FAF9F6, hairline #E6E3DC, charcoal
+   #141517, Sketch Orange #F97316 (the marketplace's own orange — the
+   site's #D9722B stays everywhere else).
+   RULES: transform / opacity only (one tiny column-gap exception on the
+   dual-phone row, two small elements); hover-only effects live inside
+   @media (hover:hover) and (pointer:fine); reduced motion kills them.
+   ========================================================================== */
+
+:root {
+  --mk-page: #FAF9F6;
+  --mk-hairline: #E6E3DC;
+  --mk-charcoal: #141517;
+  --mk-orange: #F97316;
+  --mk-orange-deep: #EA580C;
+  --mk-card: #FFFFFF;
+  --mk-muted: #6F6E68;
+  --mk-ink: #141517;
+}
+html.dark {
+  --mk-page: #111111;
+  --mk-hairline: #2A2A2A;
+  --mk-card: #1C1C1C;
+  --mk-muted: #A3A29A;
+  --mk-ink: #F5F4F0;
+}
+
+/* --- Warm dot-grid page background ------------------------------------- */
+.mk-dot-grid {
+  background-color: var(--mk-page);
+  background-image: radial-gradient(rgba(20, 21, 23, 0.055) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+html.dark .mk-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+}
+
+/* --- Liquid glass (action capsules, dock, sheets) ------------------------
+   Frosted white + blur. Small surfaces only — never full-screen. */
+.marketplace-liquid-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.64));
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 12px 28px -12px rgba(20, 21, 23, 0.35),
+    0 2px 6px rgba(20, 21, 23, 0.08);
+}
+html.dark .marketplace-liquid-glass {
+  background: linear-gradient(180deg, rgba(28, 28, 28, 0.82), rgba(17, 17, 17, 0.66));
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* --- Hide scrollbars on swipeable pill rows ----------------------------- */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* --- Measured sliding pill (mode switcher + category pills) -------------
+   Positioned by JS (offsetLeft / offsetWidth, physical px, RTL-safe);
+   glides on transform + width with the spring curve. */
+.mk-sliding-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  transition:
+    transform 0.38s var(--fx-spring),
+    width 0.38s var(--fx-spring),
+    opacity 0.2s ease;
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+/* --- Desktop card: scaled 1280px canvas hover pan ----------------------
+   ScaledDesktopPreview renders the storefront on a true 1280px canvas
+   downscaled by transform: scale() on the OUTER div; this INNER child
+   owns the pan translateY so scale and pan never conflict. Hovering
+   the card pans down to --mk-pan (measured content overflow, virtual
+   px) over ~3.4s ease-in-out, revealing the product grid / footer,
+   and glides back on leave. Fine pointers only; will-change is
+   hover-only so 12+ idle cards hold no extra layers. */
+.mk-desktop-pan { transition: transform 1.1s var(--fx-spring); }
+/* No backdrop-blur inside the scaled canvas: the header/cart glass blur
+   is invisible at 0.285 scale but was the dominant scroll-raster cost
+   with 12+ cards (headless median frame 100ms → 33ms without it,
+   16.7ms combined with content-visibility on the card article —
+   research/desktop-card-scaler-2026-12-12/paint-variants.mjs). The
+   glass surfaces keep their translucent backgrounds. */
+.mk-desktop-pan * {
+  /* Order matters: the CSS compiler dedupes the pair keeping the LAST
+     declaration — standard property last, or Chrome keeps the inline
+     blur(20px) (measured: computed backdrop-filter stayed blur). */
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .mk-desktop-pan {
+    transform: translateY(var(--mk-pan, 0px));
+    transition: transform 3.4s cubic-bezier(0.65, 0, 0.35, 1);
+    will-change: transform;
+  }
+}
+
+/* --- Hover action capsule (desktop) --------------------------------------
+   Hidden until the card is hovered / focused-within (fine pointers
+   only); touch gets the always-visible thumb-action row instead.
+   NOT visibility:hidden — that removes the preview/use buttons from
+   the tab order, so a keyboard user on desktop could never reach
+   them (the thumb row is lg:hidden). Opacity + pointer-events keep
+   it invisible/unclickable while Tab can still land on a button,
+   which reveals the capsule via :focus-within below. */
+.mk-action-capsule {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.3s var(--fx-ease-out),
+    transform 0.3s var(--fx-spring);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .mk-action-capsule,
+  .group:focus-within .mk-action-capsule {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+}
+/* Touch: thumb row owns the actions — capsule fully out of tab/AT order
+   instead of duplicating preview/use invisibly. */
+@media (hover: none) {
+  .mk-action-capsule { display: none; }
+}
+/* Keyboard focus reveals it even where hover media does not apply. */
+.group:focus-within .mk-action-capsule {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* --- Touch devices ≥1024px ------------------------------------------------
+   The thumb-action row is `lg:hidden` and the hover capsule needs a fine
+   pointer, so a touch-only tablet/desktop had NO card actions. Show the
+   thumb row whenever the primary pointer cannot hover. */
+@media (hover: none) and (min-width: 1024px) {
+  .mk-thumb-actions { display: grid !important; }
+}
+
+/* --- Gallery dual-phone 3D choreography (mobile mode) -------------------
+   Realistic3DIPhoneFrame card-mini phones in TemplateMobileStage. The
+   stage row owns perspective:1100px; these wrappers carry the pose
+   (the frame's own perspectiveAngle stays flat — no double rotation).
+   Settled geometry: 43% + 43% phones, 2% gap, 88% span, +16px stagger
+   on the left phone, ~32%/~37% bottom crop. Right phone (home,
+   foreground, z-20) turns its left edge toward the viewer; left phone
+   mirrors it. Fine-pointer hover glides both front-facing with a
+   metallic sheen sweep (transform/opacity only, static shadows);
+   touch keeps the static pose. */
+/* Module 2 blur fix (2026-12-15): mini screens render natively crisp
+   — antialiased text, integer 1px borders, no persistent will-change
+   (TemplateMobileStage clears it onAnimationComplete) and no
+   fractional scale downscale of a 390px DOM. */
+[data-mobile-stage] {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+[data-mobile-stage] [data-cover-phone] { will-change: auto; }
+.mk-phone3d { transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1); will-change: auto; }
+.mk-phone3d-home { transform: rotateY(-6deg) rotateX(2deg) translateZ(16px); }
+/* Y stagger is owned by the motion variants in TemplateMobileStage
+   (home y=-14 delay 0, sheet y=+14 delay 0.14) — CSS carries rotate only. */
+.mk-phone3d-sheet { transform: rotateY(6deg) rotateX(2deg); }
+/* Metallic sheen sweep overlay, clipped to the chassis box (1.3cqw
+   gutter inset; radius matches the 12.7cqw chassis corner). */
+.mk-phone3d-sheen {
+  position: absolute;
+  inset: 0.6% 1.3%;
+  border-radius: 12.7% / 5.9%;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.mk-phone3d-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.22) 48%, rgba(255, 255, 255, 0.05) 56%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  /* No will-change here (Module 2 blur fix): a hover-persistent GPU
+     layer kept the mini screens on a soft cached raster. */
+  .group:hover .mk-phone3d-home { transform: rotateY(0deg) rotateX(0deg) translateZ(16px); }
+  .group:hover .mk-phone3d-sheet { transform: rotateY(0deg) rotateX(0deg); }
+  .group:hover .mk-phone3d-sheen { opacity: 1; }
+  .group:hover .mk-phone3d-sheen::before { transform: translateX(120%); }
+}
+
+/* --- Favorite heart pop --------------------------------------------------- */
+@keyframes mk-heart-pop {
+  0% { transform: scale(0.7); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.mk-heart-pop { animation: mk-heart-pop 0.45s var(--fx-spring); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-desktop-pan,
+  .mk-phone3d,
+  .mk-action-capsule,
+  .mk-sliding-pill { transition: none !important; }
+  .group:hover .mk-desktop-pan { transform: none; }
+  /* 3D phones flat, no hover glide; the 28px stagger delta comes from
+     the motion variants' settled positions (no animation). */
+  .mk-phone3d-home,
+  .group:hover .mk-phone3d-home,
+  .mk-phone3d-sheet,
+  .group:hover .mk-phone3d-sheet { transform: none; }
+  .mk-phone3d-sheen { display: none; }
+  .mk-heart-pop { animation: none; }
+}
+
+/* =====================================================================
+   WORKER A — 10-MODULE UPGRADE (2026-12-12) — APPEND-ONLY BLOCK
+   Module 5: Pro price shimmer + popular-badge rim sheen.
+   Do not edit rules above this banner from this batch.
+   ===================================================================== */
+
+/* Pro plan price (2,400): orange-ramp shimmer gradient text. The peak
+   is #FDBA74 (never #FFFFFF — a white peak washed the digit out
+   against the white card, Screenshot__1475). The gradient rests
+   off-canvas (120% / -120%) so the price reads solid orange most
+   of the cycle and flashes once. */
+.pro-price-shimmer {
+  background-image: linear-gradient(110deg, #C2410C 0%, #EA580C 34%, #F97316 46%, #FDBA74 50%, #F97316 54%, #EA580C 66%, #C2410C 100%);
+  background-size: 230% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: proPriceSheen 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 2px 10px rgba(249, 115, 22, 0.24));
+}
+
+@keyframes proPriceSheen {
+  0%, 15% { background-position: 120% 0; }
+  85%, 100% { background-position: -120% 0; }
+}
+
+/* Pricing badge pill (الأكثر طلباً واختياراً / واجهة خاصة بالكامل):
+   specular sheen sweep across the pill face, clipped inside the
+   pill by its overflow:hidden + rounded-full (set in
+   PricingPackages, where the pill is relative inside an absolute
+   centered wrapper). Do NOT add position here: this rule is
+   unlayered, so it would override Tailwind's layered position
+   utilities — that is exactly what turned the old badge into a
+   full-width in-flow black strip (Screenshot__1475). */
+.pro-badge-sheen {
+  overflow: hidden;
+  isolation: isolate;
+}
+.pro-badge-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: proBadgeSheen 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes proBadgeSheen {
+  0%, 55% { transform: translateX(-130%); }
+  90%, 100% { transform: translateX(130%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pro-price-shimmer {
+    animation: none;
+    background-image: none;
+    color: #EA580C;
+    -webkit-text-fill-color: #EA580C;
+    filter: none;
+  }
+  .pro-badge-sheen::after {
+    animation: none;
+    display: none;
+  }
+}
+/* ===== END WORKER A APPEND-ONLY BLOCK ===== */
+
+/* =====================================================================
+   WORKER D APPEND-ONLY BLOCK (Module 11, 2026-12-12): mascot signature
+   seal (.so-seal*) interaction CSS. Append-only; do not edit rules
+   above this banner from this batch.
+   ===================================================================== */
+
+/* Mascot pop-out rest pose + springy hover tilt (hover-capable only). */
+.so-seal-mascot {
+  transform: none;
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Hand-drawn ink underline: faint at rest, draws on hover/focus. */
+.so-seal-ink {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+/* Launch arrow: points up-left (logical end in RTL); mirror in LTR so
+   it always points toward the logical end. */
+.so-seal:dir(ltr) .so-seal-arrow {
+  transform: scaleX(-1);
+}
+
+/* Tooltip rest state — hidden; revealed only for hover-capable fine
+   pointers or keyboard focus, so a mobile tap never sticks it. */
+.so-seal-tip {
+  opacity: 0;
+  visibility: hidden;
+  /* x -50% carries the centering (Tailwind -translate-x-1/2 uses the
+     same `translate` property and would be overridden). */
+  translate: -50% 6px;
+  scale: 0.94;
+  transition:
+    opacity 0.2s ease,
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.2s;
+}
+
+.so-seal:focus-visible .so-seal-tip {
+  opacity: 1;
+  visibility: visible;
+  translate: -50% 0;
+  scale: 1;
+  transition:
+    opacity 0.2s ease,
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.so-seal:focus-visible .so-seal-ink {
+  opacity: 1;
+  animation: soSealInkDraw 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes soSealInkDraw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .so-seal:hover {
+    transform: translateY(-1.5px);
+  }
+  .so-seal:active {
+    transform: translateY(-1.5px) scale(0.97);
+  }
+  .so-seal:hover .so-seal-mascot {
+    transform: translateY(-2.5px) rotate(-6deg) scale(1.18);
+  }
+  .so-seal:hover .so-seal-ink {
+    opacity: 1;
+    animation: soSealInkDraw 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .so-seal:hover .so-seal-arrow {
+    translate: -2px 0;
+  }
+  .so-seal:dir(ltr):hover .so-seal-arrow {
+    translate: 2px 0;
+  }
+  .so-seal:hover .so-seal-tip {
+    opacity: 1;
+    visibility: visible;
+    translate: -50% 0;
+    scale: 1;
+    transition:
+      opacity 0.2s ease,
+      translate 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Reduced motion: no lift/tilt/draw/translate — instant border change
+   (Tailwind hover classes) + tooltip fade only. */
+@media (prefers-reduced-motion: reduce) {
+  .so-seal,
+  .so-seal-mascot,
+  .so-seal-arrow {
+    transition: none;
+  }
+  .so-seal:hover,
+  .so-seal:active {
+    transform: none;
+  }
+  .so-seal:hover .so-seal-mascot {
+    transform: translateY(-1px);
+  }
+  .so-seal:hover .so-seal-arrow,
+  .so-seal:dir(ltr):hover .so-seal-arrow {
+    translate: 0 0;
+  }
+  .so-seal:hover .so-seal-ink,
+  .so-seal:focus-visible .so-seal-ink {
+    animation: none;
+    opacity: 1;
+  }
+  .so-seal-tip {
+    translate: -50% 0;
+    scale: 1;
+    transition:
+      opacity 0.15s ease,
+      visibility 0s linear 0.15s;
+  }
+  .so-seal:hover .so-seal-tip,
+  .so-seal:focus-visible .so-seal-tip {
+    translate: -50% 0;
+    scale: 1;
+    transition: opacity 0.15s ease;
+  }
+  .so-seal-tip .animate-ping {
+    animation: none;
+  }
+}
+/* ===== END WORKER D APPEND-ONLY BLOCK ===== */
+
+/* ===== DRAFTING ENGINE (Modules 4+5, Worker C, 2026-12-13) =====
+   Living drafting pen: blueprint dot-grid, showcase-card hover lift +
+   phone glide, before/after handle halo, mascot spark. Transform /
+   opacity only. Reduced motion freezes all of it. */
+
+/* BlueprintCanvasParallax dot grid (opacity 0.045 set inline). */
+.drafting-dotgrid {
+  background-image: radial-gradient(circle, #141517 1.1px, transparent 1.1px);
+  background-size: 26px 26px;
+}
+.dark .drafting-dotgrid {
+  background-image: radial-gradient(circle, #ffffff 1.1px, transparent 1.1px);
+}
+
+/* Showcase card hover: wrapper lifts, phones glide deeper (the card's
+   own .group:hover glide in templateCardComposition is untouched;
+   these rules only deepen it from the wrapper). */
+.drafting-card-hover {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .drafting-card-hover:hover {
+    transform: translateY(-6px);
+  }
+  .drafting-card-hover:hover .mk-phone3d-home {
+    transform: rotateY(0deg) rotateX(0deg) translateZ(16px);
+  }
+  .drafting-card-hover:hover .mk-phone3d-sheet {
+    transform: rotateY(0deg) rotateX(0deg);
+  }
+}
+
+/* Before/after handle: pulsing orange halo until first grab. */
+@keyframes drafting-halo-pulse {
+  0% { transform: scale(1); opacity: 0.75; }
+  70% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.drafting-halo {
+  animation: drafting-halo-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+/* Hero mascot spark burst (click cycles variants). */
+@keyframes drafting-spark-pop {
+  0% { transform: scale(0.4) rotate(0deg); opacity: 0; }
+  35% { transform: scale(1.25) rotate(20deg); opacity: 1; }
+  100% { transform: scale(1) rotate(45deg); opacity: 0.9; }
+}
+.drafting-spark {
+  animation: drafting-spark-pop 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Mascot happy bounce while a hero CTA is hovered/focused. */
+.drafting-mascot-happy {
+  transform: translateY(-5px) rotate(-4deg) scale(1.08);
+}
+.drafting-mascot {
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drafting-card-hover,
+  .drafting-mascot {
+    transition: none;
+  }
+  .drafting-card-hover:hover,
+  .drafting-mascot-happy {
+    transform: none;
+  }
+  .drafting-card-hover:hover .mk-phone3d-home,
+  .drafting-card-hover:hover .mk-phone3d-sheet {
+    transform: none;
+  }
+  .drafting-halo,
+  .drafting-spark {
+    animation: none;
+  }
+}
+/* ===== END DRAFTING ENGINE ===== */
+
+/* ===== WORKER A 2026-12-13: compact unified header (.sketch-nav-ctrl) =====
+   One control token for every header control (مواقعي pill, language,
+   theme, avatar, admin shield, امتلك متجرك CTA): hand-drawn asymmetric
+   radius, 1.75px ink border, hard 2px offset shadow, tactile
+   hover-lift / active-press. Dark mode: the ink token flips to warm
+   cream (#F5F2EA) so border + shadow stay visible on the charcoal
+   header; the CTA keeps its #141517 fill in both modes and gains the
+   cream outline/shadow in dark. */
+.sketch-nav-ctrl {
+  --sketch-nav-ink: #141517;
+  border: 1.75px solid var(--sketch-nav-ink);
+  border-radius: 10px 15px 11px 14px / 14px 10px 15px 11px;
+  box-shadow: 2px 2px 0 var(--sketch-nav-ink);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.sketch-nav-ctrl:hover {
+  transform: translate(-1px, -1.5px);
+  box-shadow: 3.5px 3.5px 0 var(--sketch-nav-ink);
+}
+.sketch-nav-ctrl:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0.5px 0.5px 0 var(--sketch-nav-ink);
+}
+.sketch-nav-ctrl:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+html.dark .sketch-nav-ctrl {
+  --sketch-nav-ink: #f5f2ea;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketch-nav-ctrl {
+    transition: none;
+  }
+  .sketch-nav-ctrl:hover,
+  .sketch-nav-ctrl:active {
+    transform: none;
+  }
+}
+/* ===== END WORKER A 2026-12-13 HEADER BLOCK ===== */
+
+/* ===== WORKER D 2026-12-13 M1+M2 (fold-in) — zero-delay + desktop symmetry =====
+   M1: hero + first product row mount visible (opacity .92 -> 1, y10, 240ms
+   max, never opacity 0). Below-fold .reveal keeps amount 0.02 (reveal.ts)
+   + 300ms failsafe; its transition is capped at 240ms here. Image slots
+   carry a themed-surface shimmer (warm neutral, never a black void) until
+   the photo paints over it.
+   M2: one rail — max-w 1280 / px-8 at desktop container widths for the
+   interactive storefront (modal + demo route, [data-demo-storefront]):
+   hero mt-5 rounded-24 h-440 (470 at >=80rem), categories mt-10 mb-5 with
+   title at start / pills at end, products px-8, equal-height cards.
+   templateCardComposition is another worker's file: these rules shape its
+   DOM from the owned CSS section instead of editing that renderer. */
+.reveal { transform: translateY(10px); transition: opacity 240ms ease, transform 240ms ease; }
+.reveal-instant { opacity: 1; animation: worker-d-instant 240ms ease-out both; }
+@keyframes worker-d-instant {
+  from { opacity: 0.92; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-demo-storefront] [data-smart-hero],
+[data-demo-storefront] [data-fx-hero] { opacity: 1; animation: worker-d-instant 240ms ease-out both; }
+[data-demo-storefront] [data-demo-products] > * > *:nth-child(-n+4) { opacity: 1; animation: worker-d-instant 240ms ease-out both; }
+/* Themed shimmer placeholder behind every storefront image slot. */
+[data-demo-storefront] img, .tenant-store img, [data-smart-hero] img {
+  background-color: #E8E0D2;
+  background-image: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 70%);
+  background-size: 200% 100%;
+  animation: worker-d-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes worker-d-shimmer { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+.worker-d-hero-shimmer {
+  background-image: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0) 70%);
+  background-size: 200% 100%;
+  animation: worker-d-shimmer 1.4s ease-in-out infinite;
+}
+@container (min-width: 64rem) {
+  [data-demo-storefront] [data-smart-hero],
+  [data-demo-storefront] [data-fx-hero]:has(img) {
+    height: 480px; min-height: 480px; margin-top: 20px; border-radius: 24px;
+    margin-inline: auto; width: calc(100% - 64px); max-width: 1200px;
+  }
+  [data-demo-storefront] [data-demo-categories] {
+    margin-top: 40px; margin-bottom: 20px; margin-inline: auto;
+    width: 100%; max-width: 1200px; padding-inline: 32px;
+    justify-content: flex-end;
+  }
+  [data-demo-storefront] [data-demo-categories]::before {
+    content: "التصنيفات"; margin-inline-end: auto;
+    color: #8A8378; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap;
+  }
+  [data-demo-storefront] [data-demo-products] {
+    margin-inline: auto; width: 100%; max-width: 1200px; padding-inline: 32px;
+  }
+  /* Equal card heights: grid rows stretch, cards fill, price/CTA pinned. */
+  [data-demo-storefront] [data-demo-products] .grid { align-items: stretch; }
+  [data-demo-storefront] [data-demo-products] .grid > * { height: 100%; display: flex; flex-direction: column; }
+  [data-demo-storefront] [data-demo-products] .grid > * > :last-child { margin-top: auto; }
+}
+@container (min-width: 80rem) {
+  [data-demo-storefront] [data-smart-hero], [data-demo-storefront] [data-fx-hero]:has(img) { height: 540px; min-height: 540px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-instant, [data-demo-storefront] [data-smart-hero],
+  [data-demo-storefront] [data-demo-products] > * > *:nth-child(-n+4),
+  [data-demo-storefront] img, .tenant-store img, .worker-d-hero-shimmer { animation: none; }
+}
+/* ===== END WORKER D 2026-12-13 M1+M2 ===== */
+
+/* ===== WORKER G 2026-12-13 (Module 7): unified sketch-btn family =====
+   ONE button family, three scales sharing the same DNA as the stage-1
+   .sketch-nav-ctrl header token above:
+     .sketch-nav-ctrl  header controls   1.75px ink, organic radius
+                       10/15/11/14, hard 2px shadow, h32 mobile/38 desktop
+     .sketch-btn-sm    compact platform  1.75px ink, organic radius
+                       11/16/12/15, hard 3px shadow, min-h 40px
+     .sketch-btn       platform CTA      2px ink, organic radius
+                       14/20/13/18, hard 4px shadow, min-h 48px
+                       (.sketch-btn--lg: min-h 52px)
+   Shared: ink #141517 (warm cream #F5F2EA in dark, same flip as
+   nav-ctrl), asymmetric hand-drawn radius, hard offset shadow that
+   grows on hover (lift up-left) and collapses on active (press
+   down-right), orange focus ring, reduced-motion safe.
+   min-height (never fixed height): long Arabic labels wrap and GROW
+   the pill instead of clipping (footer CTA fix, 2026-12-13).
+   @layer components so Tailwind utilities (w-full, hidden, px-*)
+   still win over these defaults at call sites. */
+@layer components {
+  .sketch-btn,
+  .sketch-btn-sm,
+  .sketch-seg-frame {
+    --sketch-btn-ink: #141517;
+    border-style: solid;
+    border-color: var(--sketch-btn-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sketch-btn {
+    --sketch-btn-shadow: 4px;
+    border-width: 2px;
+    border-radius: 14px 20px 13px 18px / 17px 13px 19px 14px;
+    box-shadow: var(--sketch-btn-shadow) var(--sketch-btn-shadow) 0 var(--sketch-btn-ink);
+    min-height: 48px;
+    padding: 10px 24px;
+    font-size: 14.5px;
+  }
+  .sketch-btn--lg {
+    min-height: 52px;
+    padding: 12px 28px;
+    font-size: 15px;
+  }
+  .sketch-btn-sm {
+    --sketch-btn-shadow: 3px;
+    border-width: 1.75px;
+    border-radius: 11px 16px 12px 15px / 15px 11px 16px 12px;
+    box-shadow: var(--sketch-btn-shadow) var(--sketch-btn-shadow) 0 var(--sketch-btn-ink);
+    min-height: 40px;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+  /* Segmented-switcher frame (gallery/home desktop-mobile, Studio
+     viewport): same border/radius/shadow scale as sketch-btn-sm,
+     no hover lift — the sliding pill inside carries the motion. */
+  .sketch-seg-frame {
+    border-width: 1.75px;
+    border-radius: 11px 16px 12px 15px / 15px 11px 16px 12px;
+    box-shadow: 2px 2px 0 var(--sketch-btn-ink);
+  }
+  .sketch-btn,
+  .sketch-btn-sm {
+    transition:
+      transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sketch-btn:hover:not(:disabled):not([aria-disabled='true']),
+  .sketch-btn-sm:hover:not(:disabled):not([aria-disabled='true']) {
+    transform: translate(-1px, -2px);
+    box-shadow: calc(var(--sketch-btn-shadow) + 2px) calc(var(--sketch-btn-shadow) + 2px) 0 var(--sketch-btn-ink);
+  }
+  .sketch-btn:active:not(:disabled):not([aria-disabled='true']),
+  .sketch-btn-sm:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--sketch-btn-ink);
+  }
+  .sketch-btn:focus-visible,
+  .sketch-btn-sm:focus-visible {
+    outline: 2px solid #f97316;
+    outline-offset: 2px;
+  }
+  .sketch-btn:disabled,
+  .sketch-btn-sm:disabled,
+  .sketch-btn[aria-disabled='true'],
+  .sketch-btn-sm[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  /* Variants — identical shape, only the fill changes. */
+  .sketch-btn--primary {
+    background-color: #141517;
+    color: #fff;
+  }
+  .sketch-btn--primary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #1e2025;
+  }
+  .sketch-btn--secondary {
+    background-color: #fff;
+    color: #141517;
+  }
+  .sketch-btn--secondary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #fff7ed;
+  }
+  .sketch-btn--accent {
+    background-color: #c2410c;
+    color: #fff;
+  }
+  .sketch-btn--accent:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #9a3412;
+  }
+  html.dark .sketch-btn,
+  html.dark .sketch-btn-sm,
+  html.dark .sketch-seg-frame {
+    --sketch-btn-ink: #f5f2ea;
+  }
+  html.dark .sketch-btn--primary {
+    background-color: #faf9f6;
+    color: #141517;
+  }
+  html.dark .sketch-btn--primary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #fff;
+  }
+  html.dark .sketch-btn--secondary {
+    background-color: #1c1c1c;
+    color: #fff;
+  }
+  html.dark .sketch-btn--secondary:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: #262626;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sketch-btn,
+    .sketch-btn-sm {
+      transition: none;
+    }
+    .sketch-btn:hover,
+    .sketch-btn-sm:hover,
+    .sketch-btn:active,
+    .sketch-btn-sm:active {
+      transform: none;
+    }
+  }
+}
+/* ===== END WORKER G 2026-12-13 SKETCH-BTN BLOCK ===== */
+
+/* ==========================================================================
+   TEMPLATES WINDOWED GALLERY (Task C)
+   .tpl-card-slot wraps every gallery card (TemplatesShowcasePage
+   VirtualTemplateCard): cards mount only inside a 600px
+   IntersectionObserver window, first 6 immediately; outside it the slot
+   holds ONE .tpl-card-skeleton node. The slot itself deliberately has
+   NO content-visibility: skipping it would substitute
+   contain-intrinsic-size for the skeleton's locked height and shift
+   scroll. The mounted card article keeps content-visibility:auto +
+   contain-intrinsic-size:auto 320px (templateCardComposition), so
+   mounted-but-offscreen cards still skip rendering.
+   Skeleton geometry mirrors the real card so scroll height is stable
+   before first mount: card = p-3.5 (28px) + 16:10 stage of
+   (slotWidth - 28px) + footer (pt-3 + ~52px) + mobile thumb row
+   (pt-2 + 40px, lg:hidden). Percentage padding-top resolves against
+   the slot WIDTH, so padding-top: calc(62.5% + X) reproduces
+   0.625*slotWidth + X with a single node:
+     mobile: 0.625W - 17.5 + 28 + 64 + 48 = 0.625W + 122.5
+     lg:     0.625W - 17.5 + 28 + 64      = 0.625W + 74.5
+   After a card has mounted once, the slot locks its measured px height
+   inline (height + padding-top:0), which is exact at that width. */
+.tpl-card-slot {
+  min-width: 0;
+}
+.tpl-card-skeleton {
+  height: 0;
+  padding-top: calc(62.5% + 122.5px);
+  border: 1px solid var(--mk-hairline, #e6e3dc);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(249, 115, 22, 0.07), rgba(249, 115, 22, 0) 55%),
+    var(--mk-card, #ffffff);
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .tpl-card-skeleton {
+    padding-top: calc(62.5% + 74.5px);
+  }
+}
+

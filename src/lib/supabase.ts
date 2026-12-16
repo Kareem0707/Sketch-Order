@@ -9,16 +9,19 @@
 // localStorage exactly as before. Nothing imports this module yet;
 // the order flow and admin panel will switch to it in the migration step.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  SUPABASE_ANON_KEY,
+  SUPABASE_URL,
+  isSupabaseConfigured,
+} from './supabaseConfig';
 
-// Optional-chained: non-Vite bundles (the uniqueness auditor) have no
-// import.meta.env — treat as unconfigured instead of crashing.
-const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+// Pass B bundle: config constants live in supabaseConfig.ts (no
+// client library) so light routes can import them without pulling
+// supabase-js; re-exported here for existing callers.
+export { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured } from './supabaseConfig';
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl as string, supabaseAnonKey as string)
+  ? createClient(SUPABASE_URL as string, SUPABASE_ANON_KEY as string)
   : null;
 
 /** Returns the configured client, or throws a clear error when Supabase is not connected yet. */
@@ -31,7 +34,3 @@ export function getSupabase(): SupabaseClient {
   return supabase;
 }
 
-// Kareem's WhatsApp number for order notifications (the number clients
-// message after submitting a website order). International format
-// without '+' and without spaces.
-export const ADMIN_WHATSAPP_NUMBER = '201090678070';
