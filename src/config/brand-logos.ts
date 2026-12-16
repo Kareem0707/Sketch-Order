@@ -255,14 +255,14 @@ export const TEMPLATE_BRAND_MARKS: Record<string, BrandMarkId> = {
 
 /**
  * Solved catalog brand-mark assignment (Wave 5, TPL-9): all 29 marks
- * used, balanced 28 marks x5 templates + nib x4 (=144), zero
+ * used, balanced 29 marks x5 templates (=145, Monolith takes nib's fifth), zero
  * adjacent repeats in pinned catalog order, flagship signature
  * marks preserved, niche-plausible preference solving (0 off-list).
  * Before: hanger 33, prism 29, 47/143 adjacent repeats, 4 marks
  * (eyewear/wheel/apothecary/gem-ring) unused.
  */
 export const CATALOG_BRAND_MARK_ASSIGNMENTS: Readonly<Record<string, BrandMarkId>> = {
-  'naseem-perfume': 'flacon', 'inferno': 'flame', 'codebase-dev': 'prism', 'kicks': 'sneaker',
+  'naseem-perfume': 'flacon', 'inferno': 'flame', 'monolith': 'nib', 'codebase-dev': 'prism', 'kicks': 'sneaker',
   'nabta-plants': 'sprout', 'sitra-modest': 'drape', 'sketch-order': 'nib', 'volt': 'soundwave',
   'quantum-trade': 'book', 'payflow-tech': 'nib', 'aura-store': 'gear', 'cinehome': 'soundwave',
   'all-store': 'basket', 'volt-sport': 'ball', 'bayti-living': 'cloche', 'electra-ev': 'wheel',

@@ -3783,6 +3783,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
       cta: 'تسوق الدروب',
       mode: 'scroll',
     },
+    freeShippingThreshold: 1000,
   },
 };
 

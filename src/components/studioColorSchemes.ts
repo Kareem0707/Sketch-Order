@@ -67,7 +67,8 @@ export type ColorSchemeId =
   | 'fariq'
   | 'riwaq'
   | 'sarh'
-  | 'inferno';
+  | 'inferno'
+  | 'monolith';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -592,6 +593,17 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#080808',
     cardBg: '#121214',
     textColor: '#FFFFFF',
+  },
+  {
+    // Monolith (2026-12-16): streetwear drop, acid on concrete black.
+    id: 'monolith',
+    name: 'Monolith',
+    hint: 'ستريت وير — حمضي #D8FF3D على أسود خرساني #0A0A0B',
+    dark: true,
+    accent: '#D8FF3D',
+    bgPage: '#0A0A0B',
+    cardBg: '#141416',
+    textColor: '#F4F2ED',
   },
 ];
 

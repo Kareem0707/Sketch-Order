@@ -2,7 +2,7 @@
 // Run: node scripts/sanitize-lookup-fixtures.mjs
 // No network. Loads the REAL handler core (api/_lib/handlers/
 // sanitize-lookup.ts) plus the generated client + server indexes
-// via Vite SSR, then for every one of the 144 templates proves:
+// via Vite SSR, then for every one of the 145 templates proves:
 //   1. server index data == client index data (deep equal)
 //   2. lookup verdicts, fed EVERY hash/category in the catalog in
 //      <=400-hash / <=200-category chunks exactly like the client
@@ -49,8 +49,8 @@ const check = (name, fn) => {
 const splitHashes = (s) => (s ? s.split(' ').filter(Boolean) : []);
 const templateIds = Object.keys(clientIndex);
 
-check('144 templates in both indexes, server data deep-equals client', () => {
-  assert.equal(templateIds.length, 144);
+check('145 templates in both indexes, server data deep-equals client', () => {
+  assert.equal(templateIds.length, 145);
   assert.deepEqual(serverIndex, clientIndex);
 });
 
@@ -159,7 +159,7 @@ function lookupForeignSets(templateId) {
   return { sets, own };
 }
 
-check('all 144 templates: lookup foreign sets == full-index foreign sets, own entry identical', () => {
+check('all 145 templates: lookup foreign sets == full-index foreign sets, own entry identical', () => {
   for (const templateId of templateIds) {
     const full = fullForeignSets(templateId);
     const { sets, own } = lookupForeignSets(templateId);

@@ -304,6 +304,8 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   // footer) — the closest fallback shape to the dark-studio paradigm
   // and the cover's menu-family structure.
   inferno: 'menu-6',
+  // Monolith (2026-12-16): dark lookbook fallback shape.
+  monolith: 'lookbook-1',
 };
 
 /**

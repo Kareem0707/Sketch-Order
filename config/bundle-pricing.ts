@@ -125,6 +125,7 @@ export const TEMPLATE_FREE_SHIPPING_THRESHOLDS: Record<string, number> = {
   'home-atelier': 3000,
   'shawarma-spot': 300,
   inferno: 1000,
+  monolith: 1000,
   mariela: 1500,
   'blazity-ecommerce-vercel': 2000,
   goemart: 500,
