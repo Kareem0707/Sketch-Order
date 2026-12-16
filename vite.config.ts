@@ -1,6 +1,35 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+// PWA-02 (Pass B): stamp public/sw.js's __BUILD_VERSION__ placeholder
+// in dist/sw.js with a hash of the emitted asset filenames + the
+// worker source. Any bundle change => new version => fresh versioned
+// caches on activate (previous generation kept for open tabs,
+// PWA-01); no manual SW_VERSION bump to forget. Runs in closeBundle,
+// after the public dir copy has landed in dist.
+const stampServiceWorkerVersion = (): Plugin => ({
+  name: 'stamp-service-worker-version',
+  apply: 'build',
+  closeBundle() {
+    const outDir = join(process.cwd(), 'dist')
+    const swPath = join(outDir, 'sw.js')
+    if (!existsSync(swPath)) return
+    const sw = readFileSync(swPath, 'utf8')
+    if (!sw.includes('__BUILD_VERSION__')) return
+    const assetsDir = join(outDir, 'assets')
+    const assetNames = existsSync(assetsDir) ? readdirSync(assetsDir).sort() : []
+    const version = createHash('sha256')
+      .update(assetNames.join('\n'))
+      .update(sw)
+      .digest('hex')
+      .slice(0, 12)
+    writeFileSync(swPath, sw.replaceAll('__BUILD_VERSION__', `b-${version}`))
+  },
+})
 
 // Task A code splitting (2026-12-16): stable vendor + route chunks.
 // Route components themselves are React.lazy in App.tsx; these groups
@@ -36,7 +65,8 @@ const group = (name: string, test: RegExp, entriesAware = false) => ({
 export default defineConfig({
   plugins: [
     tailwindcss(),
-    react()
+    react(),
+    stampServiceWorkerVersion()
   ],
   build: {
     rolldownOptions: {

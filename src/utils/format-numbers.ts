@@ -10,6 +10,12 @@
 //
 // Arabic month/weekday names and the Arabic percent sign are kept —
 // only the digits are Western.
+//
+// TZ-1/2 (Pass B): dates/times render in Africa/Cairo wall time
+// regardless of the viewer's device zone, and legacy Arabic display
+// strings parse as Cairo wall time (src/lib/cairoTime.ts). Stored
+// timestamps are ISO-8601 UTC; this module is display-only.
+import { cairoParts, parseOrderTimestamp } from '../lib/cairoTime';
 
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
@@ -117,17 +123,19 @@ function pad2(n: number): string {
 }
 
 function toDate(value: Date | string | number): Date | null {
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  return parseOrderTimestamp(value);
 }
 
 /**
  * Arabic date/time with Western digits.
  *
- * No options -> the numeric shape orders have always stored, now in
- * Western digits: "13/12/2026, 6:05:09 م". That shape stays
- * parseable by parseOrderDate (adminData), which also still accepts
- * the pre-M1 Arabic-Indic shape — do not change the default shape.
+ * No options -> the numeric display shape, Western digits, Cairo
+ * wall time: "13/12/2026, 6:05:09 م". Display only — storage is
+ * ISO-8601 UTC (TZ-2); parseOrderTimestamp still reads this shape
+ * back as Cairo wall time for legacy rows.
  *
  * With options, the requested parts render in Arabic order, e.g.
  * { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric',
@@ -147,47 +155,48 @@ export function formatDateArLatin(
   const d = toDate(value);
   if (!d) return typeof value === 'string' ? toLatinDigits(value) : '';
 
+  const parts = cairoParts(d);
   if (!options) {
-    const hour24 = d.getHours();
+    const hour24 = parts.hour;
     const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
     const meridiem = hour24 < 12 ? 'ص' : 'م';
-    return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}, ${hour12}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())} ${meridiem}`;
+    return `${parts.day}/${parts.month}/${parts.year}, ${hour12}:${pad2(parts.minute)}:${pad2(parts.second)} ${meridiem}`;
   }
 
   const dateParts: string[] = [];
-  if (options.weekday) dateParts.push(`${WEEKDAYS_AR[d.getDay()]}،`);
+  if (options.weekday) dateParts.push(`${WEEKDAYS_AR[parts.weekday]}،`);
   const numericDate =
     (options.day ?? 'numeric') !== undefined &&
     (options.month === undefined || options.month === 'numeric' || options.month === '2-digit') &&
     options.weekday === undefined;
   if (options.day || options.month || options.year) {
     if (numericDate && options.month && options.year) {
-      const day = options.day === '2-digit' ? pad2(d.getDate()) : String(d.getDate());
+      const day = options.day === '2-digit' ? pad2(parts.day) : String(parts.day);
       const month =
-        options.month === '2-digit' ? pad2(d.getMonth() + 1) : String(d.getMonth() + 1);
+        options.month === '2-digit' ? pad2(parts.month) : String(parts.month);
       const year =
         options.year === '2-digit'
-          ? pad2(d.getFullYear() % 100)
-          : String(d.getFullYear());
+          ? pad2(parts.year % 100)
+          : String(parts.year);
       dateParts.push(`${day}/${month}/${year}`);
     } else {
       if (options.day) {
-        dateParts.push(options.day === '2-digit' ? pad2(d.getDate()) : String(d.getDate()));
+        dateParts.push(options.day === '2-digit' ? pad2(parts.day) : String(parts.day));
       }
       if (options.month) {
         dateParts.push(
           options.month === 'numeric'
-            ? String(d.getMonth() + 1)
+            ? String(parts.month)
             : options.month === '2-digit'
-              ? pad2(d.getMonth() + 1)
-              : MONTHS_AR[d.getMonth()],
+              ? pad2(parts.month)
+              : MONTHS_AR[parts.month - 1],
         );
       }
       if (options.year) {
         dateParts.push(
           options.year === '2-digit'
-            ? pad2(d.getFullYear() % 100)
-            : String(d.getFullYear()),
+            ? pad2(parts.year % 100)
+            : String(parts.year),
         );
       }
     }
@@ -195,13 +204,13 @@ export function formatDateArLatin(
 
   let timePart = '';
   if (options.hour || options.minute || options.second) {
-    const hour24 = d.getHours();
+    const hour24 = parts.hour;
     const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
     const hour = options.hour === '2-digit' ? pad2(hour12) : String(hour12);
-    const minute = pad2(d.getMinutes());
+    const minute = pad2(parts.minute);
     timePart =
       options.second !== undefined
-        ? `${hour}:${minute}:${pad2(d.getSeconds())} ${hour24 < 12 ? 'ص' : 'م'}`
+        ? `${hour}:${minute}:${pad2(parts.second)} ${hour24 < 12 ? 'ص' : 'م'}`
         : `${hour}:${minute} ${hour24 < 12 ? 'ص' : 'م'}`;
   }
 

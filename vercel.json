@@ -5,7 +5,7 @@
       "destination": "/api/router?__path=$1"
     },
     {
-      "source": "/((?!api/|assets/|brand/|templates/|favicon|site\\.webmanifest|sw\\.js|robots\\.txt|sitemap\\.xml|og-image\\.png|icon-|apple-touch-icon\\.png|sketch-order-logo\\.png|brand-logo-source\\.jpg).*)",
+      "source": "/(templates|studio|privacy|track|admin|store/.+|demo/.+|portal(/.*)?)?",
       "destination": "/index.html"
     }
   ],
@@ -53,6 +53,15 @@
       ]
     },
     {
+      "source": "/assets/features/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/api/(.*)",
       "headers": [
         {
@@ -88,5 +97,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/router.ts": {
+      "maxDuration": 30
+    }
+  }
 }

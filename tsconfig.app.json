@@ -6,6 +6,10 @@
     "module": "esnext",
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
+    /* TS-1: strict on. skipLibCheck stays true deliberately:
+       third-party .d.ts (vite/supabase/motion) ship errors we
+       cannot fix here; our own code is fully checked. */
+    "strict": true,
     "skipLibCheck": true,
 
     /* Bundler mode */
