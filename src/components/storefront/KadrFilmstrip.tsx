@@ -487,7 +487,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   aria-pressed={selected?.id === p.id}
                   aria-label={`كادر ${frameNo(i)} — ${p.name}`}
                 >
-                  <img src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover @[40rem]:h-36" loading="lazy" />
+                  <img decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover @[40rem]:h-36" loading="lazy" />
                   <div className="p-1.5">
                     <p className="text-[10px] font-black" style={{ color: '#D9A441' }}>كادر {frameNo(i)}</p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] font-bold leading-snug">{p.name}</p>
@@ -689,7 +689,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                         className="overflow-hidden rounded-2xl text-right"
                         aria-label={`فحص ${p.name}`}
                       >
-                        <img src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover" loading="lazy" />
+                        <img decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover" loading="lazy" />
                         <p className="mt-1.5 line-clamp-1 px-0.5 text-[11px] font-bold">{p.name}</p>
                         <p className="px-0.5 text-[11px] font-black" style={{ color: '#D9A441' }}>{formatPrice(p.price)}</p>
                       </button>
@@ -739,7 +739,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
           </div>
           {/* denim feature strip */}
           <article className="kadr-card mt-3 flex items-center gap-3 rounded-3xl p-3">
-            <img src={denim.imageUrl} alt={denim.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
+            <img decoding="async" src={denim.imageUrl} alt={denim.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-black">{denim.name}</p>
               <p className="text-[11px] font-bold leading-relaxed" style={{ color: '#B9AE9C' }}>
@@ -798,7 +798,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                     className="block w-full overflow-hidden rounded-2xl"
                     aria-label={`فحص ${p.name} بالعدسة`}
                   >
-                    <img src={p.imageUrl} alt={p.name} className="h-36 w-full object-cover transition-transform duration-300 hover:scale-[1.03]" loading="lazy" />
+                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full object-cover transition-transform duration-300 hover:scale-[1.03]" loading="lazy" />
                   </button>
                   <p className="mt-2 text-[10px] font-black" style={{ color: '#D9A441' }}>{p.category}</p>
                   <h3 className="mt-0.5 line-clamp-2 min-h-[2.2em] text-sm font-black leading-snug">{p.name}</h3>
@@ -959,7 +959,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                 <div className="mt-3 rounded-2xl p-3" style={{ backgroundColor: 'rgba(242,237,227,0.08)' }}>
                   <div className="flex items-center gap-2">
                     {order.lines.slice(0, 3).map((l) => (
-                      <img
+                      <img loading="lazy" decoding="async"
                         key={l.product.id}
                         src={l.product.imageUrl}
                         alt={l.product.name}

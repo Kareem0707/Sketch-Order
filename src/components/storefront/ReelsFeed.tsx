@@ -56,7 +56,7 @@ const ReelCard: React.FC<{
           imgClassName="w-full h-full object-cover"
         />
       ) : (
-        <img src={product.imageUrl} alt={product.name} className="absolute inset-0 w-full h-full object-cover" />
+        <img loading="lazy" decoding="async" src={product.imageUrl} alt={product.name} className="absolute inset-0 w-full h-full object-cover" />
       )}
       <span className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 text-[11px] font-black backdrop-blur-sm">
         <Play className="w-3 h-3 fill-white" />

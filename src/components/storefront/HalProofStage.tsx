@@ -566,7 +566,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
         </div>
         {cardIdx === 0 && (
           <>
-            <img
+            <img decoding="async"
               src={gadgetProduct.imageUrl}
               alt={gadgetProduct.name}
               className="w-full h-36 object-cover rounded-2xl"
@@ -1092,7 +1092,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
   ) : (
     <form onSubmit={submitOrder} className="p-4 space-y-4">
       <div className="flex items-start gap-3">
-        <img
+        <img loading="lazy" decoding="async"
           src={gadgetProduct.imageUrl}
           alt={gadgetProduct.name}
           className="w-14 h-14 rounded-2xl object-cover shrink-0"

@@ -57,6 +57,7 @@ import type {
   CodSubmitResult,
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
+import { useShippingSettings } from './shippingSettingsContext';
 
 export interface DiyaDualTrackProps {
   products: CustomProduct[];
@@ -1340,6 +1341,7 @@ const CodPanel: React.FC<{
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [governorate, setGovernorate] = useState(GOVERNORATES[0]);
+  const { settings: merchantSettings } = useShippingSettings();
   const [area, setArea] = useState('');
   const [address, setAddress] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -1357,7 +1359,7 @@ const CodPanel: React.FC<{
     };
     if (!option || option.qty <= 1) {
       const subtotal = product.price;
-      const shipping = codShipping(subtotal, freeShipThreshold, false);
+      const shipping = codShipping(subtotal, freeShipThreshold, false, { governorate, settings: merchantSettings });
       return {
         linesOut: [base],
         subtotal,
@@ -1376,7 +1378,7 @@ const CodPanel: React.FC<{
             { ...base, qty: remainder, unitPrice: unitFloor + 1 },
             { ...base, qty: option.qty - remainder, unitPrice: unitFloor },
           ];
-    const shipping = codShipping(total, freeShipThreshold, option.freeShip ?? false);
+    const shipping = codShipping(total, freeShipThreshold, option.freeShip ?? false, { governorate, settings: merchantSettings });
     return {
       linesOut,
       subtotal: total,
@@ -1384,7 +1386,7 @@ const CodPanel: React.FC<{
       total: total + shipping,
       note: `خصم باقة ${option.saveAmount ?? 0} ج.م + شحن مؤمّن مجاني`,
     };
-  }, [qtyIdx, product, kelvin, freeShipThreshold]);
+  }, [qtyIdx, product, kelvin, freeShipThreshold, governorate, merchantSettings]);
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
@@ -1773,7 +1775,7 @@ const DIYASTYLE = `
 .diya-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .diya-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:800}
 .diya-field-wide{grid-column:1/-1}
-.diya-field input,.diya-field select,.diya-field .sketch-select-trigger{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--diya-hair);background:var(--diya-card);font-size:13px;font-weight:700;color:var(--diya-ink)}
+.diya-field input,.diya-field select,.diya-field .sketch-select-trigger{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--diya-hair);background:var(--diya-card);font-size:16px;font-weight:700;color:var(--diya-ink)}
 .diya-field input:focus,.diya-field select:focus,.diya-field .sketch-select-trigger:focus{outline:2px solid var(--diya-terra);outline-offset:1px;border-color:transparent}
 .diya-field-err{font-size:11px;font-weight:800;color:#B3261E}
 .diya-trust{display:flex;flex-wrap:wrap;gap:8px}
@@ -1817,7 +1819,7 @@ const DIYASTYLE = `
 .diya-search-overlay{position:fixed;inset:0;z-index:60;background:rgba(20,20,19,.55);backdrop-filter:blur(3px);display:flex;justify-content:center;padding:12vh 16px 16px;align-items:flex-start}
 .diya-search-box{width:100%;max-width:520px;background:var(--diya-card);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:diya-fade-in .2s ease both}
 .diya-search-input-row{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--diya-hair)}
-.diya-search-input-row input{flex:1;border:none;background:none;font-size:15px;font-weight:700;color:var(--diya-ink);outline:none;min-width:0}
+.diya-search-input-row input{flex:1;border:none;background:none;font-size:16px;font-weight:700;color:var(--diya-ink);outline:none;min-width:0}
 .diya-search-input-row kbd{font-size:11px;font-weight:800;border:1px solid var(--diya-hair);border-radius:6px;padding:2px 6px;color:rgba(20,20,19,.55)}
 .diya-search-results{max-height:50vh;overflow-y:auto;padding:6px}
 .diya-search-row{display:flex;align-items:center;gap:11px;width:100%;text-align:start;padding:8px;border-radius:12px}

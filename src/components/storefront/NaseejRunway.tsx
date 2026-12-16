@@ -191,7 +191,7 @@ const NASEEJ_CSS = `
 .naseej-length-pill-btn{padding:9px 14px;border-radius:999px;border:1px solid rgba(232,218,203,.3);background:transparent;color:#E8DACB;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;transition:background .2s,color .2s}
 .naseej-length-pill-btn-on{background:var(--naseej-accent,#C69766);border-color:var(--naseej-accent,#C69766);color:#141715}
 .naseej-length-custom{display:flex;align-items:center;gap:8px;margin-top:8px}
-.naseej-length-input{width:96px;padding:9px 10px;border-radius:12px;border:1px solid rgba(232,218,203,.3);background:rgba(20,23,21,.5);color:#E8DACB;font-weight:900;font-size:14px;font-family:inherit;text-align:center;outline:none}
+.naseej-length-input{width:96px;padding:9px 10px;border-radius:12px;border:1px solid rgba(232,218,203,.3);background:rgba(20,23,21,.5);color:#E8DACB;font-weight:900;font-size:16px;font-family:inherit;text-align:center;outline:none}
 .naseej-length-input:focus{border-color:var(--naseej-accent,#C69766)}
 .naseej-length-readout{font-size:13px;font-weight:900;color:var(--naseej-accent,#C69766)}
 .naseej-free-note{font-size:11.5px;font-weight:800;color:#9CC8A8;margin:8px 0 0;display:flex;align-items:center;gap:5px}
@@ -218,7 +218,7 @@ const NASEEJ_CSS = `
 .naseej-copy-hint{font-size:11px;font-weight:700;color:rgba(232,218,203,.65);margin:6px 0 0}
 .naseej-form{display:flex;flex-direction:column;gap:10px}
 .naseej-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:800}
-.naseej-field input,.naseej-field select,.naseej-field .sketch-select-trigger{width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(232,218,203,.3);background:rgba(20,23,21,.55);color:#E8DACB;font-weight:800;font-size:13px;font-family:inherit;outline:none}
+.naseej-field input,.naseej-field select,.naseej-field .sketch-select-trigger{width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(232,218,203,.3);background:rgba(20,23,21,.55);color:#E8DACB;font-weight:800;font-size:16px;font-family:inherit;outline:none}
 .naseej-field input:focus,.naseej-field select:focus,.naseej-field .sketch-select-trigger:focus{border-color:var(--naseej-accent,#C69766)}
 .naseej-field select option{background:#122B25;color:#E8DACB}
 .naseej-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}

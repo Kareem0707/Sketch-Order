@@ -55,6 +55,7 @@ import type {
   CodSubmitResult,
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
+import { useShippingSettings } from './shippingSettingsContext';
 
 // Tokens — paper-tech / chalk / carbon / signal orange.
 const PAPER = '#F2F1ED';
@@ -204,6 +205,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
 
   // --- expanded-row COD terminal ----------------------------------------
   const [codFields, setCodFields] = useState<CodFields>(emptyFields);
+  const { settings: merchantSettings } = useShippingSettings();
   const [codErrors, setCodErrors] = useState<Partial<Record<keyof CodFields, string>>>({});
   const [codTouched, setCodTouched] = useState(false);
   const [bundleSel, setBundleSel] = useState<BundleSel>('single');
@@ -578,14 +580,14 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     const price = expandedRow.product.price;
     if (expandedIsBundleEligible && bundleSel === 'bundle') {
       const subtotal = NAWAH_CONFIG.bundlePrice; // 3,790
-      const shipping = codShipping(subtotal, shipThreshold, true); // free shipping in the bundle
+      const shipping = codShipping(subtotal, shipThreshold, true, { governorate: codFields.governorate, settings: merchantSettings }); // free shipping in the bundle
       return { subtotal, shipping, total: subtotal + shipping, isCombo: true as const };
     }
     const qty = bundleSel === 'bundle' ? 2 : 1;
     const subtotal = price * qty;
-    const shipping = codShipping(subtotal, shipThreshold, false);
+    const shipping = codShipping(subtotal, shipThreshold, false, { governorate: codFields.governorate, settings: merchantSettings });
     return { subtotal, shipping, total: subtotal + shipping, isCombo: false as const };
-  }, [expandedRow, expandedIsBundleEligible, bundleSel, shipThreshold]);
+  }, [expandedRow, expandedIsBundleEligible, bundleSel, shipThreshold, codFields.governorate, merchantSettings]);
 
   const buildCodOrder = (): CodOrder | null => {
     if (!expandedRow || !codPricing) return null;

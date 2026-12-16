@@ -53,6 +53,7 @@ import type { OSWindowDef, StudioOSHandle, StudioOSTheme } from './StudioOSShell
 import { METER_CONFIG, codShipping, recommendMeterSize } from '../templateFeatures';
 import type { BundleResult, MeterSku } from '../templateFeatures';
 import type { CodFields, CodLineInput, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useShippingSettings } from './shippingSettingsContext';
 import type { CartItem, CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
 
@@ -193,6 +194,7 @@ function useMeterCore(props: MeterOSProps): MeterCore {
   const [bundleSel, setBundleSelState] = useState<BundleSel>('single');
   const [checkoutSource, setCheckoutSource] = useState<CheckoutSource>('active');
   const [cod, setCod] = useState<CodFormState>({ name: '', phone: '', governorate: GOVERNORATES[0], address: '' });
+  const { settings: merchantSettings } = useShippingSettings();
   const [codErrors, setCodErrors] = useState<Partial<Record<keyof CodFormState, string>>>({});
   const [execPhase, setExecPhase] = useState<'idle' | 'running' | 'done'>('idle');
   const [execSteps, setExecSteps] = useState<string[]>([]);
@@ -341,7 +343,7 @@ function useMeterCore(props: MeterOSProps): MeterCore {
     }
     const p = activeProduct;
     if (!p) return { lines: [], total: 0, sku: activeSku.sku };
-    const shipping = codShipping(p.price, threshold, false);
+    const shipping = codShipping(p.price, threshold, false, { governorate: cod.governorate, settings: merchantSettings });
     return {
       lines: [{ product: p, size, color: '', qty: 1, unitPrice: p.price }],
       total: p.price + shipping,
@@ -1861,7 +1863,7 @@ const METER_CSS = `
 .meter-cod-form { display: flex; flex-direction: column; gap: 10px; }
 .meter-cod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .meter-field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 700; color: #5B6270; }
-.meter-field input, .meter-field select, .meter-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #CFD5DF; background: #FFFFFF; color: #111318; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
+.meter-field input, .meter-field select, .meter-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #CFD5DF; background: #FFFFFF; color: #111318; font-family: inherit; font-size: 16px; font-weight: 700; outline: none; }
 .meter-field input:focus, .meter-field select:focus, .meter-field .sketch-select-trigger:focus { border-color: #254BFF; }
 .meter-field-error { font-size: 10.5px; color: #D92D20; font-weight: 700; }
 .meter-form-error { margin: 0; font-size: 12px; font-weight: 800; color: #D92D20; }
@@ -1932,7 +1934,7 @@ const METER_CSS = `
 .meter-cart-count { margin: 0; text-align: center; font-size: 10.5px; color: #8C94A4; }
 .meter-spot { display: flex; flex-direction: column; max-height: 70vh; }
 .meter-spot-input-row { display: flex; align-items: center; gap: 10px; padding: 14px; border-block-end: 1px solid #E2E7EF; color: #5B6270; }
-.meter-spot-input-row input { flex: 1; border: 0; outline: none; background: transparent; color: #111318; font-family: inherit; font-size: 14px; min-width: 0; }
+.meter-spot-input-row input { flex: 1; border: 0; outline: none; background: transparent; color: #111318; font-family: inherit; font-size: 16px; min-width: 0; }
 .meter-spot-input-row kbd { font-size: 10px; color: #8C94A4; border: 1px solid #E2E7EF; border-radius: 5px; padding: 2px 6px; }
 .meter-spot-results { overflow-y: auto; padding: 6px; }
 .meter-spot-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: #111318; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: start; }

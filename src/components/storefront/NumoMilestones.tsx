@@ -558,7 +558,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ابحث عن لعبة…"
-            style={{ width: '100%', padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(28,34,45,.16)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(28,34,45,.16)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
           />
         </div>
       )}
@@ -1273,7 +1273,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       value={parentName}
                       onChange={(e) => setParentName(e.target.value)}
                       placeholder="اسم ولي الأمر بالكامل"
-                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
                   </label>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
@@ -1284,7 +1284,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
-                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', textAlign: 'right' }}
+                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', textAlign: 'right' }}
                     />
                   </label>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
@@ -1297,7 +1297,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       aria-label="المحافظة"
                       menuFontFamily="var(--store-font-family, inherit)"
                       accentColor={accent}
-                      triggerStyle={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                      triggerStyle={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
                   </label>
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
@@ -1307,7 +1307,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="اسم الشارع، رقم المبنى، الشقة"
-                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
                   </label>
                   <label
@@ -1328,7 +1328,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       value={childName}
                       onChange={(e) => setChildName(e.target.value)}
                       placeholder="اسم الطفل كما يظهر على كارت الهدية"
-                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 13, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                      style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
                   </label>
                 </div>

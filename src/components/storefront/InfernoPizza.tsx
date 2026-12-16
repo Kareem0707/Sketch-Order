@@ -35,7 +35,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   Check,
   ChevronDown,
   Clock,
@@ -53,6 +52,12 @@ import { INFERNO_CONFIG } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
+import { SketchSelect } from '../ui/SketchSelect';
+import { EGYPT_GOVERNORATES } from '../../lib/governorates';
+import { useShippingSettings } from './shippingSettingsContext';
+import { codShipping } from '../templateFeatures';
+import { safeFiniteNonNeg } from '../../lib/safe';
+import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
 
 export interface InfernoPizzaProps {
   products: CustomProduct[];
@@ -359,15 +364,22 @@ const COPY = {
   },
 } as const;
 
-const GOVERNORATES: { value: string; en: string }[] = [
-  { value: 'الجيزة', en: 'Giza' },
-  { value: 'القاهرة', en: 'Cairo' },
-  { value: 'الإسكندرية', en: 'Alexandria' },
-  { value: 'المنصورة', en: 'Mansoura' },
-  { value: 'طنطا', en: 'Tanta' },
-  { value: 'الشرقية', en: 'Sharqia' },
-  { value: 'أسيوط', en: 'Asyut' },
-];
+const GOVERNORATE_EN: Record<string, string> = {
+  'القاهرة': 'Cairo', 'الجيزة': 'Giza', 'القليوبية': 'Qalyubia',
+  'الإسكندرية': 'Alexandria', 'البحيرة': 'Beheira', 'مطروح': 'Matrouh',
+  'الغربية': 'Gharbia', 'المنوفية': 'Monufia', 'الدقهلية': 'Dakahlia',
+  'كفر الشيخ': 'Kafr El Sheikh', 'دمياط': 'Damietta', 'بورسعيد': 'Port Said',
+  'الإسماعيلية': 'Ismailia', 'السويس': 'Suez', 'الشرقية': 'Sharqia',
+  'شمال سيناء': 'North Sinai', 'جنوب سيناء': 'South Sinai', 'الفيوم': 'Faiyum',
+  'بني سويف': 'Beni Suef', 'المنيا': 'Minya', 'أسيوط': 'Asyut',
+  'سوهاج': 'Sohag', 'قنا': 'Qena', 'الأقصر': 'Luxor', 'أسوان': 'Aswan',
+  'البحر الأحمر': 'Red Sea', 'الوادي الجديد': 'New Valley',
+};
+// All 27 governorates (single source: lib/governorates) — the old
+// 7-entry native select is gone (Wave 5 FLOW-15/40).
+const GOVERNORATES: { value: string; en: string }[] = EGYPT_GOVERNORATES.map(
+  (value) => ({ value, en: GOVERNORATE_EN[value] ?? value }),
+);
 
 const INFERNO_CSS = `
 @keyframes inferno-float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-14px) rotate(1.2deg)}}
@@ -392,6 +404,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     cartSubtotal,
     shippingFee,
     grandTotal,
+    bundleResult,
+    freeShipThreshold,
     onCodSubmit,
     storeName,
     initialLang,
@@ -420,6 +434,11 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   }, [ctx.lang]);
   const t = COPY[lang];
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+  // Heritage serif accent loads on demand (Task B core-only index).
+  useEffect(() => {
+    ensureGoogleFontLoaded(FONT_SERIF);
+  }, []);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollTo = (key: 'home' | 'story' | 'menu') => {
@@ -507,11 +526,23 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const [fields, setFields] = useState<CodFields>({
     name: '',
     phone: '',
-    governorate: GOVERNORATES[0].value,
+    governorate: 'الجيزة',
     address: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [doneId, setDoneId] = useState<string | null>(null);
+  // FLOW-40/41: fee/total follow the SELECTED governorate + merchant
+  // shipping_rates_json, not the parent's default-governorate fee.
+  const { settings: merchantSettings, codExtraFeeEgp } = useShippingSettings();
+  const discountedSubtotal = safeFiniteNonNeg(grandTotal - shippingFee);
+  const localShippingFee = codShipping(
+    discountedSubtotal,
+    freeShipThreshold,
+    bundleResult?.freeShipping ?? false,
+    { governorate: fields.governorate, settings: merchantSettings },
+  );
+  const localGrandTotal =
+    discountedSubtotal + localShippingFee + safeFiniteNonNeg(codExtraFeeEgp);
   const [error, setError] = useState<string | null>(null);
 
   const submitOrder = async (e: React.FormEvent) => {
@@ -535,7 +566,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             qty: item.quantity,
             unitPrice: item.price,
           })),
-          total: grandTotal,
+          total: localGrandTotal,
+          codFeeIncluded: true,
         },
       );
       if (res.ok && res.orderId) setDoneId(res.orderId);
@@ -792,7 +824,11 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             maskImage:
               'radial-gradient(ellipse 82% 72% at 50% 40%, black 48%, transparent 78%)',
           }}
-          loading="eager"
+          // Hero eager only (Task B): store/preview LCP gets high
+          // priority; cover cards stay lazy so the gallery never
+          // competes with the page hero.
+          loading={isCover ? 'lazy' : 'eager'}
+          fetchPriority={isCover ? 'auto' : 'high'}
         />
         <div
           aria-hidden="true"
@@ -910,13 +946,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             ))}
           </div>
           <div className={`relative ${desktop ? 'h-[520px]' : 'h-[400px]'}`}>
-            <img
+            <img decoding="async"
               src={OVEN_IMG}
               alt="Brick oven fire"
               className="absolute start-0 top-0 h-[72%] w-[74%] rounded-3xl border border-white/[0.07] object-cover"
               loading="lazy"
             />
-            <img
+            <img decoding="async"
               src={SLICE_IMG}
               alt="Sliced Inferno pizza"
               className="absolute bottom-0 end-0 h-[64%] w-[66%] rounded-3xl border border-white/10 object-cover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
@@ -981,7 +1017,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#121214] text-start transition-colors hover:border-white/20"
               >
                 <span className="relative block aspect-[4/3] overflow-hidden">
-                  <img
+                  <img decoding="async"
                     src={p.imageUrl}
                     alt={productName(p)}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -1061,7 +1097,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               rel="noreferrer"
               className="group relative mt-4 block overflow-hidden rounded-2xl border border-white/[0.07]"
             >
-              <img
+              <img decoding="async"
                 src={MAP_IMG}
                 alt={t.locationLine}
                 className="aspect-[16/10] w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
@@ -1117,7 +1153,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                   onChange={(e) => setNewsletter(e.target.value)}
                   placeholder={t.emailPlaceholder}
                   aria-label={t.emailPlaceholder}
-                  className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-[13px] text-white outline-none placeholder:text-white/40"
+                  className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-base text-white outline-none placeholder:text-white/40"
                 />
                 <button
                   type="submit"
@@ -1141,7 +1177,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       {/* ---------- Customizer modal ---------- */}
       {active && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className={`fixed inset-0 z-50 flex justify-center bg-black/70 backdrop-blur-sm ${desktop ? 'items-center p-4' : 'items-end p-0'}`}
           role="dialog"
           aria-modal="true"
           aria-label={productName(active)}
@@ -1149,7 +1185,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         >
           <div
             data-inferno-customizer
-            className="max-h-[92dvh] w-full max-w-[520px] overflow-y-auto rounded-t-3xl border border-white/10 bg-[#121214] sm:rounded-3xl"
+            className={`max-h-[92dvh] w-full max-w-[520px] overflow-y-auto border border-white/10 bg-[#121214] ${desktop ? 'rounded-3xl' : 'rounded-t-3xl'}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-[16/10] overflow-hidden">
@@ -1369,7 +1405,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                         key={`${item.id}-${item.selectedSize ?? ''}-${item.selectedColor ?? ''}-${index}`}
                         className="flex gap-3 rounded-2xl border border-white/[0.07] bg-[#121214] p-3"
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={item.imageUrl}
                           alt={productName(item)}
                           className="h-16 w-16 shrink-0 rounded-xl object-cover"
@@ -1430,13 +1466,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     <div className="flex justify-between">
                       <dt style={{ color: MUTED }}>{t.shipping}</dt>
                       <dd className="font-bold text-white">
-                        {shippingFee === 0 ? t.free : money(shippingFee)}
+                        {localShippingFee === 0 ? t.free : money(localShippingFee)}
                       </dd>
                     </div>
                     <div className="flex justify-between text-base">
                       <dt className="font-extrabold text-white">{t.total}</dt>
                       <dd className="font-extrabold" style={{ color: BASIL }}>
-                        {money(grandTotal)}
+                        {money(localGrandTotal)}
                       </dd>
                     </div>
                   </dl>
@@ -1451,7 +1487,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       onChange={(e) => setFields({ ...fields, name: e.target.value })}
                       placeholder={t.fullName}
                       aria-label={t.fullName}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
                     <input
                       required
@@ -1461,32 +1497,31 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       onChange={(e) => setFields({ ...fields, phone: e.target.value })}
                       placeholder="01xxxxxxxxx"
                       aria-label={t.phone}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
-                    <div className="relative">
-                      <select
-                        value={fields.governorate}
-                        onChange={(e) =>
-                          setFields({ ...fields, governorate: e.target.value })
-                        }
-                        aria-label={t.governorate}
-                        className="w-full appearance-none rounded-xl border border-white/15 bg-[#121214] px-4 py-3 text-sm text-white outline-none focus:border-white/40"
-                      >
-                        {GOVERNORATES.map((g) => (
-                          <option key={g.value} value={g.value}>
-                            {lang === 'ar' ? g.value : g.en}
-                          </option>
-                        ))}
-                      </select>
-                      <ArrowDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" />
-                    </div>
+                    <SketchSelect
+                      value={fields.governorate}
+                      onChange={(governorate) => setFields({ ...fields, governorate })}
+                      options={GOVERNORATES.map((g) => ({
+                        value: g.value,
+                        label: lang === 'ar' ? g.value : g.en,
+                      }))}
+                      aria-label={t.governorate}
+                      theme="dark"
+                      dir={dir}
+                      accentColor={CRIMSON}
+                      searchPlaceholder={lang === 'ar' ? 'ابحث عن محافظتك…' : 'Search governorate…'}
+                      emptyLabel={lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching governorate'}
+                      className="rounded-xl border border-white/15 px-4 py-3 text-sm focus:border-white/40"
+                      triggerStyle={{ backgroundColor: '#121214', color: '#FFFFFF' }}
+                    />
                     <input
                       required
                       value={fields.address}
                       onChange={(e) => setFields({ ...fields, address: e.target.value })}
                       placeholder={t.address}
                       aria-label={t.address}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
                     {error && (
                       <p className="text-[13px] font-bold" style={{ color: CRIMSON }}>
@@ -1502,7 +1537,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     >
                       {submitting
                         ? t.placing
-                        : `${t.confirmOrder} · ${money(grandTotal)}`}
+                        : `${t.confirmOrder} · ${money(localGrandTotal)}`}
                     </button>
                   </form>
                 </>

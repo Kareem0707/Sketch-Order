@@ -72,7 +72,7 @@ export const LookbookStrip: React.FC<LookbookStripProps> = ({
             onClick={() => onOpenProduct(p)}
           >
             <div className="relative aspect-square bg-slate-100 overflow-hidden">
-              <img src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+              <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
               {p.originalPrice && p.originalPrice > p.price && (
                 <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black">
                   خصم {Math.round((1 - p.price / p.originalPrice) * 100)}%

@@ -80,7 +80,7 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
           />
         ) : (
           <div className="relative aspect-video overflow-hidden bg-[#0B162C]">
-            <img
+            <img loading="lazy" decoding="async"
               src={productImage}
               alt={productName}
               className="w-full h-full object-cover opacity-90"

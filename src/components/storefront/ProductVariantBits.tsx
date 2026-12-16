@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { Flame } from 'lucide-react';
 import type { CustomProduct, ProductColorVariant } from '../../types';
 import { SmartStoreImage } from './SmartStoreImage';
 import {
@@ -141,7 +142,7 @@ export const VariantSwatchRow: React.FC<{
   );
 };
 
-/** Promo badge pill (الأكثر مبيعاً / جديد 🔥 / عرض خاص / شحن مجاني). */
+/** Promo badge pill (الأكثر مبيعاً / جديد / عرض خاص / شحن مجاني). */
 export const PromoBadge: React.FC<{ product: CustomProduct; className?: string }> = ({
   product,
   className,
@@ -151,8 +152,9 @@ export const PromoBadge: React.FC<{ product: CustomProduct; className?: string }
   return (
     <span
       data-promo-badge={product.promoBadge}
-      className={`inline-flex max-w-full items-center truncate rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
+      className={`inline-flex max-w-full items-center gap-1 truncate rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-amber-950 shadow-sm ${className ?? ''}`}
     >
+      {product.promoBadge === 'new' && <Flame className="h-3 w-3 shrink-0" aria-hidden="true" />}
       {label}
     </span>
   );

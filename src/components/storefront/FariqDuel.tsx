@@ -394,7 +394,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             {p.name}
           </h2>
           <div className="relative mt-3 overflow-hidden rounded-2xl">
-            <img
+            <img decoding="async"
               src={p.imageUrl}
               alt={p.name}
               className="h-56 w-full object-cover @[40rem]:h-64"
@@ -731,7 +731,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                 <React.Fragment key={p.id}>
                   {i > 0 && <Plus className="h-5 w-5 shrink-0" style={{ color: MUTED }} />}
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <img src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
+                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-black">{p.name}</p>
                       <p className="text-xs font-bold" style={{ color: MUTED }}>{formatPrice(p.price)}</p>
@@ -794,7 +794,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                 const inCart = ci >= 0;
                 return (
                   <article key={p.id} className="fariq-card rounded-3xl p-3">
-                    <img src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
+                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
                     <h3 className="mt-2 min-h-10 text-sm font-black leading-snug">{p.name}</h3>
                     <div className="mt-2 flex items-center justify-between gap-1">
                       <span className="text-sm font-black" style={{ color: VOLT }}>{formatPrice(p.price)}</span>
@@ -902,7 +902,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                 <ul className="mt-4 space-y-2.5">
                   {cart.map((c, i) => (
                     <li key={`${c.id}-${i}`} className="flex items-center gap-2.5 rounded-2xl p-2.5" style={{ backgroundColor: CARD }}>
-                      <img src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                      <img loading="lazy" decoding="async" src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-black">{c.name}</p>
                         <p className="text-xs font-bold" style={{ color: MUTED }}>{formatPrice(c.price)}</p>
@@ -1029,7 +1029,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                 <div className="mt-3 rounded-2xl p-3" style={{ backgroundColor: CARD }}>
                   <div className="flex items-center gap-2">
                     {orderLines.map((l) => (
-                      <img
+                      <img loading="lazy" decoding="async"
                         key={l.product.id}
                         src={l.product.imageUrl}
                         alt={l.product.name}

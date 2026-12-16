@@ -31,7 +31,7 @@ export const Hotspots: React.FC<HotspotsProps> = ({
   const active = activeIndex ?? hovered;
   return (
     <div className={`relative overflow-hidden ${className ?? ''}`}>
-      <img src={imageUrl} alt={alt} className="w-full h-full object-cover" />
+      <img loading="lazy" decoding="async" src={imageUrl} alt={alt} className="w-full h-full object-cover" />
       {hotspots.map((h, i) => (
         <button
           key={`${h.label}-${i}`}

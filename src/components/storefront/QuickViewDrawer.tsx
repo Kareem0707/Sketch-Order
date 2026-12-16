@@ -175,7 +175,7 @@ export const QuickViewDrawer: React.FC = () => {
                   className="h-full w-full overflow-hidden"
                 >
                   {angle === 'context' && theme ? (
-                    <img src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
                   ) : (
                     <CrossfadeStoreImage
                       src={gallery[Math.min(galleryIdx, gallery.length - 1)] ?? product.imageUrl}
@@ -257,7 +257,7 @@ export const QuickViewDrawer: React.FC = () => {
                       className="h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all"
                       style={{ boxShadow: galleryIdx === i ? `0 0 0 2px ${cardBg}, 0 0 0 4px ${accent}` : undefined, opacity: galleryIdx === i ? 1 : 0.65 }}
                     >
-                      <img src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                      <img loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                     </button>
                   ))}
                 </div>

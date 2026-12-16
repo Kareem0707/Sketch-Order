@@ -110,7 +110,7 @@ export const OutfitBuilder: React.FC<OutfitBuilderProps> = ({
               >
                 {selected[i] && <Check className="w-4 h-4" />}
               </button>
-              <img src={p.imageUrl} alt={p.name} className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100" />
+              <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100" />
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-black truncate" dir="auto">
                   {i + 1}. {p.name}

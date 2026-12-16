@@ -1272,7 +1272,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث باسم الإطار أو الوزن أو شكل الوجه..."
-              className="flex-1 bg-transparent outline-none font-bold text-sm min-w-0"
+              className="flex-1 bg-transparent outline-none font-bold text-base min-w-0"
             />
             <kbd className="hidden @[48rem]:block text-[10px] font-black bg-black/5 rounded-md px-1.5 py-0.5">
               ESC

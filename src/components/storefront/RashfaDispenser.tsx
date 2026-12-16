@@ -60,6 +60,8 @@ import type {
   CodSubmitResult,
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
+import { useShippingSettings } from './shippingSettingsContext';
+import { codShipping } from '../templateFeatures';
 
 export interface RashfaDispenserProps {
   products: CustomProduct[];
@@ -168,7 +170,7 @@ const RASHFA_CSS = `
 .rashfa-mpills .rashfa-pill{padding:7px 12px}
 .rashfa-mpills .rashfa-pill-on{background:#2B1810;color:#FBF7F0}
 .rashfa-search-row{padding:8px 12px 0;flex-shrink:0}
-.rashfa-search-input{width:100%;padding:10px 14px;border-radius:999px;border:1px solid rgba(43,24,16,.16);background:#fff;font-weight:700;font-size:13px;color:#2B1810;font-family:inherit;outline:none}
+.rashfa-search-input{width:100%;padding:10px 14px;border-radius:999px;border:1px solid rgba(43,24,16,.16);background:#fff;font-weight:700;font-size:16px;color:#2B1810;font-family:inherit;outline:none}
 .rashfa-search-input:focus{border-color:#2E7D32}
 
 /* --- stage / shelves --- */
@@ -316,7 +318,7 @@ const RASHFA_CSS = `
 .rashfa-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rashfa-form-stack{grid-template-columns:1fr}
 .rashfa-form label{display:block;font-size:12px;font-weight:800;color:#2B1810}
-.rashfa-form input,.rashfa-form select,.rashfa-form .sketch-select-trigger{width:100%;margin-top:5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(43,24,16,.2);background:#fff;font-weight:700;font-size:13px;color:#2B1810;font-family:inherit;outline:none;box-sizing:border-box}
+.rashfa-form input,.rashfa-form select,.rashfa-form .sketch-select-trigger{width:100%;margin-top:5px;padding:11px 12px;border-radius:12px;border:1px solid rgba(43,24,16,.2);background:#fff;font-weight:700;font-size:16px;color:#2B1810;font-family:inherit;outline:none;box-sizing:border-box}
 .rashfa-form input:focus,.rashfa-form select:focus,.rashfa-form .sketch-select-trigger:focus{border-color:#2E7D32}
 .rashfa-err{display:block;font-size:11px;font-weight:800;color:#B3261E;margin-top:4px}
 .rashfa-err-center{text-align:center}
@@ -530,7 +532,11 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     0,
   );
   const freeShip = packed.length >= rule.freeShipAt;
-  const shipping = freeShip ? 0 : 50;
+  const { settings: merchantSettings } = useShippingSettings();
+  const shipping = codShipping(paidSum, undefined, freeShip, {
+    governorate: fields.governorate,
+    settings: merchantSettings,
+  });
   const whiskPrice = whisk ? RASHFA_CONFIG.whiskUpsell.price : 0;
   // COD total (box default): paid sum + whisk + shipping (0 once 2+).
   const gross = paidSum + whiskPrice + shipping;

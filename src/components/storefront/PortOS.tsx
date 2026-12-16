@@ -47,6 +47,7 @@ import type { OSWindowDef, StudioOSHandle, StudioOSTheme } from './StudioOSShell
 import { PORT_CONFIG, codShipping } from '../templateFeatures';
 import type { BundleResult, PortColorway, PortSku } from '../templateFeatures';
 import type { CodFields, CodLineInput, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useShippingSettings } from './shippingSettingsContext';
 import type { CartItem, CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
 
@@ -196,6 +197,7 @@ function usePortCore(props: PortOSProps): PortCore {
   const [compareId, setCompareId] = useState('port-2');
   const [spotQuery, setSpotQuery] = useState('');
   const [cod, setCod] = useState<CodFormState>({ name: '', phone: '', governorate: GOVERNORATES[0], address: '' });
+  const { settings: merchantSettings } = useShippingSettings();
   const [codErrors, setCodErrors] = useState<Partial<Record<keyof CodFormState, string>>>({});
   const [execPhase, setExecPhase] = useState<'idle' | 'running' | 'done'>('idle');
   const [execSteps, setExecSteps] = useState<string[]>([]);
@@ -314,7 +316,7 @@ function usePortCore(props: PortOSProps): PortCore {
     const p = activeProduct;
     if (!p) return { lines: [], total: 0, sku: activeSku.sku };
     const subtotal = p.price;
-    const shipping = codShipping(subtotal, threshold, false);
+    const shipping = codShipping(subtotal, threshold, false, { governorate: cod.governorate, settings: merchantSettings });
     return {
       lines: [{ product: p, size: '', color: colorway?.name ?? '', qty: 1, unitPrice: p.price }],
       total: subtotal + shipping,
@@ -1729,7 +1731,7 @@ const PORT_CSS = `
 .port-cod-form { display: flex; flex-direction: column; gap: 10px; }
 .port-cod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .port-field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 700; color: #98A0B0; }
-.port-field input, .port-field select, .port-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #262A35; background: #0E1015; color: #F3F5F7; font-family: inherit; font-size: 12.5px; font-weight: 700; outline: none; }
+.port-field input, .port-field select, .port-field .sketch-select-trigger { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid #262A35; background: #0E1015; color: #F3F5F7; font-family: inherit; font-size: 16px; font-weight: 700; outline: none; }
 .port-field input:focus, .port-field select:focus, .port-field .sketch-select-trigger:focus { border-color: #00E599; }
 .port-field-error { font-size: 10.5px; color: #FF6B6B; font-weight: 700; }
 .port-form-error { margin: 0; font-size: 12px; font-weight: 800; color: #FF6B6B; }
@@ -1794,7 +1796,7 @@ const PORT_CSS = `
 .port-cart-count { margin: 0; text-align: center; font-size: 10.5px; color: #5F6778; }
 .port-spot { display: flex; flex-direction: column; max-height: 70vh; }
 .port-spot-input-row { display: flex; align-items: center; gap: 10px; padding: 14px; border-block-end: 1px solid #262A35; color: #98A0B0; }
-.port-spot-input-row input { flex: 1; border: 0; outline: none; background: transparent; color: #F3F5F7; font-family: inherit; font-size: 14px; min-width: 0; }
+.port-spot-input-row input { flex: 1; border: 0; outline: none; background: transparent; color: #F3F5F7; font-family: inherit; font-size: 16px; min-width: 0; }
 .port-spot-input-row kbd { font-size: 10px; color: #5F6778; border: 1px solid #262A35; border-radius: 5px; padding: 2px 6px; }
 .port-spot-results { overflow-y: auto; padding: 6px; }
 .port-spot-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: #F3F5F7; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: start; }
