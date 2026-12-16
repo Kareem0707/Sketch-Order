@@ -74,20 +74,27 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { StudioTemplateMeta, StoreLayout } from './studioData';
+import type { StudioTemplateMeta } from './studioData';
+// Phase 1.6 catalog-lite: this composition must NOT import the
+// 144-template catalog (studioData) — the templates gallery loads
+// each card's data from ./galleryLite/<id>.ts and passes it in as
+// TemplateCardData; hosts that already carry the catalog (modal /
+// demo / admin / home strip / studio) register it once via
+// catalogCardData.ts. Layout/design-world resolution uses the
+// lite equivalents studioData itself wraps (storeLayoutLite +
+// design-worlds), so covers resolve byte-identically.
 import {
-  DEFAULT_CATEGORIES_MAP,
-  DEFAULT_PRODUCTS_MAP,
-  TEMPLATE_NICHES_MAP,
-  TEMPLATE_TAGLINES_MAP,
-  buildFallbackProducts,
-  designWorldOf,
   layoutFamilyForPreset,
   layoutPresetById,
-  resolveStoreLayout,
-  storeLayoutFor,
-  templateDisplayName,
-} from './studioData';
+  resolveStoreLayoutLite,
+  storeLayoutForLite,
+  type StoreLayout,
+} from './storeLayoutLite';
+import { templateDisplayName } from './studioDataLite';
+import {
+  designWorldForTraits,
+  type DesignWorldId,
+} from '../config/design-worlds';
 import { storeNicheForTemplate } from './storeCategories';
 import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
@@ -103,7 +110,6 @@ import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { StoreLanguagePill, StoreLanguageProvider, storeT, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { motion, useAnimationControls, useReducedMotion, type Variants } from 'motion/react';
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { SmartStoreImage, type SmartStoreImageProps } from './storefront/SmartStoreImage';
@@ -131,12 +137,16 @@ import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import {
   LazyInfernoPizza,
   PARADIGM_COMPONENTS,
-  paradigmFlagFor,
   type ParadigmComponent,
 } from './storefront/paradigmRegistry';
-import { codShipping, getTemplateFeatures } from './templateFeatures';
+import type { ParadigmFlag } from './storefront/paradigmFlag';
+import { codShipping } from '../lib/codShipping';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
-import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate } from '../lib/heroArchetypes';
+import {
+  heroArchetypeForTemplate,
+  heroPolarityForTemplate,
+} from '../lib/heroArchetypeLite';
+import { displayFontForTemplate } from '../config/industry-architectures';
 import type { CartItem } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -218,6 +228,42 @@ export interface TemplateCardTheme {
   products: CustomProduct[];
   /** Real categories without the 'الكل' catch-all (≥1). */
   categories: string[];
+  /** Catalog niche (TEMPLATE_NICHES_MAP value), when known. */
+  niche?: string;
+  /** Catalog tagline (TEMPLATE_TAGLINES_MAP value), when known. */
+  tagline?: string;
+  /** Paradigm flag from the template's features, when known. */
+  paradigmFlag: ParadigmFlag | null;
+  /** Design DNA world (meta stamp, else derived — designWorldOf). */
+  designWorld: DesignWorldId;
+}
+
+/**
+ * Per-template card data the catalog maps used to supply inline
+ * (Phase 1.6). The gallery passes the generated galleryLite data;
+ * catalog-carrying hosts register a provider (catalogCardData.ts)
+ * so their existing templateCardTheme(template) calls resolve the
+ * exact same products/categories/niche/tagline/flag as before.
+ */
+export interface TemplateCardData {
+  products: CustomProduct[];
+  categories?: string[] | null;
+  niche?: string | null;
+  tagline?: string | null;
+  paradigmFlag?: ParadigmFlag | null;
+}
+
+type CatalogCardDataProvider = (
+  template: StudioTemplateMeta,
+) => TemplateCardData | undefined;
+
+let catalogCardDataProvider: CatalogCardDataProvider | null = null;
+
+/** Register the catalog-backed card-data provider (idempotent). */
+export function registerCatalogCardDataProvider(
+  provider: CatalogCardDataProvider,
+): void {
+  catalogCardDataProvider = provider;
 }
 
 /** Resolve everything a showcase card needs from the template meta alone.
@@ -230,20 +276,25 @@ export interface TemplateCardTheme {
 export function templateCardTheme(
   templateIn: StudioTemplateMeta,
   override: TemplateOverride | undefined = getTemplateOverride(templateIn.id),
+  data?: TemplateCardData,
 ): TemplateCardTheme {
   const cfg = override?.layoutConfig;
   const template = applyOverrideToMeta(templateIn, override);
-  const presetId = cfg?.layoutPreset ?? storeLayoutFor(template.id);
+  // studioData.storeLayoutFor/resolveStoreLayout are exactly these
+  // lite calls with the catalog meta's category (see studioData.ts).
+  const presetId =
+    cfg?.layoutPreset ?? storeLayoutForLite(template.id, template.category);
   const family = layoutFamilyForPreset(presetId);
   const axes = cfg?.layoutPreset || cfg?.layoutOverrides
     ? {
-        ...(layoutPresetById(presetId)?.axes ?? resolveStoreLayout(null, template.id)),
+        ...(layoutPresetById(presetId)?.axes ??
+          resolveStoreLayoutLite(null, template.id, template.category)),
         ...(cfg?.layoutOverrides ?? {}),
       }
-    : resolveStoreLayout(null, template.id);
-  const products =
-    cfg?.products ?? DEFAULT_PRODUCTS_MAP[template.id] ?? buildFallbackProducts(template);
-  const rawCats = cfg?.categories ?? DEFAULT_CATEGORIES_MAP[template.id] ?? [template.categoryBadge];
+    : resolveStoreLayoutLite(null, template.id, template.category);
+  const cardData = data ?? catalogCardDataProvider?.(template);
+  const products = cfg?.products ?? cardData?.products ?? [];
+  const rawCats = cfg?.categories ?? cardData?.categories ?? [template.categoryBadge];
   const categories = rawCats.filter((c) => c !== 'الكل');
   const palette = deriveSafePalette({
     accent: template.accentColor,
@@ -276,6 +327,10 @@ export function templateCardTheme(
     previewImage: template.previewImage,
     products,
     categories: categories.length > 0 ? categories : [template.categoryBadge],
+    niche: cardData?.niche ?? undefined,
+    tagline: cardData?.tagline ?? undefined,
+    paradigmFlag: cardData?.paradigmFlag ?? null,
+    designWorld: template.designWorld ?? designWorldForTraits(template),
   };
 }
 
@@ -1409,7 +1464,21 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
 const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill }) => {
   const { st } = useStoreLanguage();
   const demo = useDemoStore();
-  const [animParent] = useAutoAnimate();
+  // Phase 1.6: auto-animate loads lazily on mount (interactive
+  // demo/modal path only — gallery covers never use it). Filtering
+  // transitions animate once it lands, exactly as before.
+  const animParent = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void import('@formkit/auto-animate')
+      .then((m) => {
+        if (!cancelled && animParent.current) m.default(animParent.current);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const { axes } = theme;
   const prods = demo?.visibleProducts ?? theme.products;
   const gap = 'gap-[clamp(6px,3cqw,12px)] @[22rem]:gap-3';
@@ -1701,7 +1770,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         className="sticky top-0 z-40"
         storeName={theme.storeName}
         templateSlug={theme.template.id}
-        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        niche={theme.niche}
         category={theme.template.category}
         tagline={theme.template.tag}
         categories={live ? demo.filterableCategories : theme.categories}
@@ -1811,7 +1880,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
     <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
       <BrandLogoMark
         templateSlug={theme.template.id}
-        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        niche={theme.niche}
         category={theme.template.category}
         storeName={theme.storeName}
         size={20}
@@ -1897,7 +1966,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
           style={{ backgroundColor: '#111111' }}
         >
           <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
-            <BrandLogoMark templateSlug={theme.template.id} niche={TEMPLATE_NICHES_MAP[theme.template.id]} category={theme.template.category} storeName={theme.storeName} size={20} background={theme.accentStrong} color={theme.onAccent} />
+            <BrandLogoMark templateSlug={theme.template.id} niche={theme.niche} category={theme.template.category} storeName={theme.storeName} size={20} background={theme.accentStrong} color={theme.onAccent} />
             <span className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:text-[15px]">{theme.storeName}</span>
           </span>
           {endCluster(true)}
@@ -3254,7 +3323,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         themeMode={theme.dark ? 'dark' : 'light'}
         storeSlug={theme.template.id}
         templateSlug={theme.template.id}
-        niche={TEMPLATE_NICHES_MAP[theme.template.id]}
+        niche={theme.niche}
         category={theme.template.category}
         storeName={theme.storeName}
         taglineAr={theme.template.description}
@@ -3326,7 +3395,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
       // Background depth: covers/demo carry no merchant config, so the
       // absent-config default (world/soft) paints the same recipe the
       // Studio preview and bought store start from.
-      className={`@container relative flex flex-col dw-${designWorldOf(theme.template)} ${resolveStoreBackground(null).className} ${live ? 'grow shrink-0' : 'min-h-0 flex-1'}`}
+      className={`@container relative flex flex-col dw-${theme.designWorld} ${resolveStoreBackground(null).className} ${live ? 'grow shrink-0' : 'min-h-0 flex-1'}`}
       style={{ backgroundColor: theme.bgPage, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
       {...(live ? { 'data-demo-storefront': '' } : {})}
     >
@@ -4175,9 +4244,9 @@ const DESKTOP_CANVAS_W = 1280;
 const DESKTOP_CHROME_H = 22;
 const DESKTOP_PAN_MAX = 680;
 
-export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
+export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride; cardData?: TemplateCardData }> = ({ template, override, cardData }) => {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template, override);
+  const theme = templateCardTheme(template, override, cardData);
   const stageRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<HTMLDivElement>(null);
   // 360×225 is the typical card stage; the layout effect below measures
@@ -4324,13 +4393,13 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
   const headline =
     taglineAr ??
     theme.template.eo?.heroLine ??
-    TEMPLATE_TAGLINES_MAP[theme.template.id] ??
+    theme.tagline ??
     coverHeadline(theme.template.description, 48);
   const featured = theme.products[0];
   return {
     name: theme.storeName,
     slug: theme.template.id,
-    niche: TEMPLATE_NICHES_MAP[theme.template.id],
+    niche: theme.niche,
     heroImage: theme.previewImage,
     accent: theme.accent,
     headline,
@@ -4345,9 +4414,13 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
       originalPrice: p.originalPrice,
     })),
     categories: theme.categories,
-    variant: heroArchetypeForTemplate(theme.template.id),
-    polarity: heroPolarityForTemplate(theme.template.id),
-    displayFont: displayFontForCatalogTemplate(theme.template.id),
+    variant: heroArchetypeForTemplate(theme.template.id, theme.niche),
+    polarity: heroPolarityForTemplate(theme.template.id, theme.niche),
+    displayFont: displayFontForTemplate(
+      theme.template.id,
+      theme.niche,
+      theme.template.category,
+    ),
     ctaLabel: heroCtaLabel(theme),
     headerPreset: headerPresetForAxis(theme.axes.header),
     cardBg: theme.cardBg,
@@ -4405,13 +4478,11 @@ const InfernoCoverFirstFold: React.FC<{
 );
 
 
-/** Template id -> lazy paradigm cover component (undefined = generic). */
+/** Theme -> lazy paradigm cover component (undefined = generic). */
 export function paradigmCoverComponentFor(
-  templateId: string,
+  theme: TemplateCardTheme,
 ): ParadigmComponent | undefined {
-  const flag = paradigmFlagFor(
-    getTemplateFeatures(templateId) as Record<string, unknown> | undefined,
-  );
+  const flag = theme.paradigmFlag;
   // Inferno has its own firstFoldOnly cover extraction above.
   if (!flag || flag === 'infernoPizza') return undefined;
   return PARADIGM_COMPONENTS[flag];
@@ -4437,7 +4508,7 @@ const ParadigmCoverFirstFold: React.FC<{
   <div
     dir="rtl"
     data-paradigm-cover={theme.template.id}
-    className={`pointer-events-none h-full w-full overflow-hidden select-none dw-${designWorldOf(theme.template)} ${resolveStoreBackground(null).className}`}
+    className={`pointer-events-none h-full w-full overflow-hidden select-none dw-${theme.designWorld} ${resolveStoreBackground(null).className}`}
     style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
   >
     <Suspense
@@ -4477,7 +4548,7 @@ const CoverFirstFold: React.FC<{
   if (theme.template.id === 'inferno') {
     return <InfernoCoverFirstFold theme={theme} layout={layout} />;
   }
-  const paradigmComponent = paradigmCoverComponentFor(theme.template.id);
+  const paradigmComponent = paradigmCoverComponentFor(theme);
   if (paradigmComponent) {
     return (
       <ParadigmCoverFirstFold theme={theme} layout={layout} component={paradigmComponent} />
@@ -4590,7 +4661,7 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
 function coverFontStacks(theme: TemplateCardTheme): string[] {
   const stacks = [
     theme.template.fontFamily,
-    displayFontForCatalogTemplate(theme.template.id),
+    displayFontForTemplate(theme.template.id, theme.niche, theme.template.category),
   ];
   if (theme.axes.header === 'broadsheet-ink-masthead' || theme.template.id === 'inferno') {
     stacks.push("'Playfair Display', 'Amiri', serif");
@@ -4598,8 +4669,8 @@ function coverFontStacks(theme: TemplateCardTheme): string[] {
   return stacks;
 }
 
-export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
-  const theme = templateCardTheme(template, override);
+export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride; cardData?: TemplateCardData }> = ({ template, override, cardData }) => {
+  const theme = templateCardTheme(template, override, cardData);
   return (
     <div className="absolute inset-0 flex flex-col overflow-hidden rounded-[16px] border border-[#141517]/15 bg-[#080808]">
       <div
@@ -4700,8 +4771,9 @@ export const TemplateMobileStage: React.FC<{
   /** Grid position: the first 3 cards animate on mount, the rest on
    *  whileInView. Omitted (admin draft) = whileInView. */
   coverIndex?: number;
-}> = ({ template, override, coverIndex }) => {
-  const theme = templateCardTheme(template, override);
+  cardData?: TemplateCardData;
+}> = ({ template, override, coverIndex, cardData }) => {
+  const theme = templateCardTheme(template, override, cardData);
   const reduceMotion = useReducedMotion();
   const animateOnMount = coverIndex !== undefined && coverIndex < 3;
   // Blur fix: once a phone's entrance/hover animation completes, drop
@@ -4955,7 +5027,11 @@ export const TemplateLiveStorefront: React.FC<{
   // template whose meta font is not Cairo). Gallery card covers use
   // MiniStorefront directly and are untouched.
   const demoFontFamily = theme.template.fontFamily;
-  const demoDisplayFont = displayFontForCatalogTemplate(template.id);
+  const demoDisplayFont = displayFontForTemplate(
+    template.id,
+    theme.niche,
+    template.category,
+  );
   useEffect(() => {
     // Preview/demo on demand (Task B): meta stack + catalog display
     // font + Playfair (broadsheet masthead / Inferno serif accent),
@@ -5108,6 +5184,9 @@ export interface TemplateMarketplaceCardProps {
   /** Grid position for the dual-phone cover choreography: first 3
    *  cards animate on mount, the rest whileInView (mobile stage). */
   coverIndex?: number;
+  /** Phase 1.6 gallery data (products/categories/niche/tagline/
+   *  flag). Catalog hosts omit it and use the registered provider. */
+  cardData?: TemplateCardData;
 }
 
 // Memoised (Task C virtualization): the gallery windows 144 cards in/out
@@ -5128,13 +5207,14 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
     override,
     showLikes = true,
     coverIndex,
+    cardData,
   }: TemplateMarketplaceCardProps) {
   const { t } = useLanguage();
-  const theme = templateCardTheme(template, override);
+  const theme = templateCardTheme(template, override, cardData);
   const effectiveOverride = override ?? getTemplateOverride(template.id);
   const niche =
     effectiveOverride?.layoutConfig?.nicheId ??
-    storeNicheForTemplate(TEMPLATE_NICHES_MAP[template.id], template.category, template.id);
+    storeNicheForTemplate(theme.niche, template.category, template.id);
   // Catalog tier is derived from the id (Phase 3: جديد > Pro > مجاني);
   // the isNew prop stays in the interface for the existing call sites
   // but the tier function is the single source of truth.
@@ -5177,9 +5257,9 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
       {/* Locked 16:10 preview stage. */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
         {previewMode === 'desktop' ? (
-          <TemplateDesktopStage template={template} override={override} />
+          <TemplateDesktopStage template={template} override={override} cardData={cardData} />
         ) : (
-          <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} />
+          <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} cardData={cardData} />
         )}
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}

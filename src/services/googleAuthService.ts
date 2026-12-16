@@ -130,6 +130,15 @@ export const supabaseUserToGoogleProfile = (user: User): GoogleUserProfile => {
 };
 
 /**
+ * Fired whenever the signed-in Google account changes (sign-in,
+ * sign-out, switch). Phase 1.6: the constant lives in this light
+ * module so the Navbar shell can listen without importing the
+ * sign-in component (and supabase-js behind it);
+ * ClientGoogleSignIn re-exports it for existing importers.
+ */
+export const CLIENT_GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
+
+/**
  * Retrieve the saved Google user profile from localStorage
  */
 export const getStoredGoogleProfile = (): GoogleUserProfile | null => {

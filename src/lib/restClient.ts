@@ -287,6 +287,8 @@ export interface RestWriteOptions {
   select?: string;
   /** Upsert conflict target column. */
   onConflict?: string;
+  /** Upsert: keep the existing row on conflict (ignoreDuplicates). */
+  ignoreDuplicates?: boolean;
 }
 
 async function restWrite(
@@ -309,7 +311,13 @@ async function restWrite(
   if (opts.select) params.set('select', opts.select);
   const prefer = [
     opts.select ? 'return=representation' : 'return=minimal',
-    ...(opts.onConflict ? ['resolution=merge-duplicates'] : []),
+    ...(opts.onConflict
+      ? [
+          opts.ignoreDuplicates
+            ? 'resolution=ignore-duplicates'
+            : 'resolution=merge-duplicates',
+        ]
+      : []),
   ].join(',');
   try {
     const res = await fetch(
@@ -339,16 +347,18 @@ async function restWrite(
 export function restInsert(
   table: string,
   row: Record<string, unknown>,
+  opts: RestWriteOptions = {},
 ): Promise<RestResult> {
-  return restWrite('POST', table, row);
+  return restWrite('POST', table, row, opts);
 }
 
 export function restUpsert(
   table: string,
   row: Record<string, unknown>,
   onConflict: string,
+  opts: RestWriteOptions = {},
 ): Promise<RestResult> {
-  return restWrite('POST', table, row, { onConflict });
+  return restWrite('POST', table, row, { ...opts, onConflict });
 }
 
 export function restUpdate(

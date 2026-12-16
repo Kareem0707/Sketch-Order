@@ -10,6 +10,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Grid } from 'lucide-react';
 import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard } from './templateCardComposition';
+import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { STUDIO_TEMPLATES, type StudioTemplateMeta } from './studioData';
 import {

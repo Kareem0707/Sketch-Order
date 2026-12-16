@@ -10,6 +10,7 @@ import {
   disableGoogleAutoSelect,
   isGoogleSdkReady,
   loadGoogleIdentityScript,
+  CLIENT_GOOGLE_CHANGE_EVENT,
 } from '../services/googleAuthService';
 import { supabase } from '../lib/supabase';
 import {
@@ -45,7 +46,7 @@ import { useLanguage } from '../i18n';
  * consent screen is published to Production (a Google Cloud console
  * step, done separately from code).
  */
-export const CLIENT_GOOGLE_CHANGE_EVENT = 'sketch-client-google-change';
+export { CLIENT_GOOGLE_CHANGE_EVENT };
 
 /**
  * Sign the client out of Google (shared by this component's own

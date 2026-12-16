@@ -18,7 +18,6 @@
 import '../../platform.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
   MASCOT_FALLBACK_SRC,
@@ -79,8 +78,14 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   );
 };
 
-export const SupportChatWidget: React.FC = () => {
-  const [open, setOpen] = useState(false);
+export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
+  autoOpen = false,
+}) => {
+  // Phase 1.6: the light SupportLauncher shell owns first paint;
+  // this widget chunk loads on launcher click and opens straight
+  // into the panel (autoOpen). Direct mounts keep the old closed
+  // launcher behaviour.
+  const [open, setOpen] = useState(autoOpen);
   // Module 1: the orb/panel (z-70/z-80) must never overlap a modal.
   // Any mounted [data-sketch-overlay] (checkout OrderModal — the
   // template quick-preview layers above it) hides the whole widget;
@@ -229,24 +234,38 @@ export const SupportChatWidget: React.FC = () => {
   }, []);
 
   // Realtime attempt (admin replies land instantly when the session
-  // is allowed to receive them; polling covers guests).
+  // is allowed to receive them; polling covers guests). Phase 1.6:
+  // supabase-js loads dynamically here — only a visitor who already
+  // has a conversation downloads it, never the home/templates
+  // first paint (polling covers everyone until it lands).
   useEffect(() => {
-    if (!supabase || !conversation?.id) return;
-    const channel = supabase
-      .channel(`support-${conversation.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'support_messages',
-          filter: `conversation_id=eq.${conversation.id}`,
-        },
-        () => void refresh(),
-      )
-      .subscribe();
+    if (!conversation?.id) return;
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+    void import('../../lib/supabase')
+      .then(({ supabase }) => {
+        if (cancelled || !supabase) return;
+        const channel = supabase
+          .channel(`support-${conversation.id}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'support_messages',
+              filter: `conversation_id=eq.${conversation.id}`,
+            },
+            () => void refresh(),
+          )
+          .subscribe();
+        cleanup = () => {
+          void supabase.removeChannel(channel);
+        };
+      })
+      .catch(() => undefined);
     return () => {
-      void supabase?.removeChannel(channel);
+      cancelled = true;
+      cleanup?.();
     };
   }, [conversation?.id, refresh]);
 
@@ -271,6 +290,19 @@ export const SupportChatWidget: React.FC = () => {
     },
     [],
   );
+
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    const fresh = readSupportIdentity();
+    if (fresh.fromGoogle && !identity.fromGoogle) {
+      setIdentity(fresh);
+      setIdentityDraft(fresh);
+    }
+    // identity read once at auto-open, like openPanel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
 
   const openPanel = () => {
     setOpen(true);

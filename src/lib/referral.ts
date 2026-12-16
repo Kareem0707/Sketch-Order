@@ -13,7 +13,12 @@
 // same verified identity as user sync (Supabase session Bearer and/or
 // the tab-session GIS credential — a bare email is never sent as proof).
 import { useCallback, useEffect, useState } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+// Phase 1.6 bundle: PostgREST directly (restClient) instead of
+// supabase-js — referral validation is reachable from the home
+// pricing path and must not drag the supabase vendor chunk.
+// Same RPC + same stored-session Bearer token.
+import { isSupabaseConfigured } from './supabaseConfig';
+import { getRestAccessToken, restRpc } from './restClient';
 import { fetchPublicStoreBySlug } from './tenantStoreReads';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
@@ -101,10 +106,10 @@ export async function validateReferralCode(
     // API unreachable — public fallbacks below.
   }
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     // SECURITY DEFINER RPC (referral-system.sql): active store -> ok.
     try {
-      const { data, error } = await supabase.rpc('validate_referral_code', {
+      const { data, error } = await restRpc('validate_referral_code', {
         p_code: code,
       });
       if (!error && Array.isArray(data) && data.length > 0) {
@@ -237,11 +242,9 @@ async function authPayload(): Promise<{
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   let hasIdentity = false;
   try {
-    const { data } = (await supabase?.auth.getSession()) ?? {
-      data: { session: null },
-    };
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`;
+    const accessToken = await getRestAccessToken();
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
       hasIdentity = true;
     }
   } catch {

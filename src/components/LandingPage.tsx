@@ -9,16 +9,93 @@
 
 import '../platform.css';
 import '../storefront.css';
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Navbar } from './Navbar';
 import { HeroSection } from './HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './FloatingBottomNav';
 import { PageScrollBar } from './ScrollBar';
-import { SplitSimulator } from './SplitSimulator';
-import { PricingPackages } from './PricingPackages';
-import { FaqSection } from './FaqSection';
 import { CoreFeaturesSection } from './CoreFeaturesSection';
-import { Footer } from './Footer';
+// Phase 1.6: below-fold sections load away from first paint —
+// mounted when they approach the viewport (800px margin), at
+// idle, or immediately when their anchor is targeted, whichever
+// comes first. The persistent wrapper keeps the section id (the
+// mobile pill's IntersectionObserver target + anchor jumps) and
+// reserves approximate height so mounting never shifts layout.
+const SplitSimulator = React.lazy(() =>
+  import('./SplitSimulator').then((m) => ({ default: m.SplitSimulator })),
+);
+const PricingPackages = React.lazy(() =>
+  import('./PricingPackages').then((m) => ({ default: m.PricingPackages })),
+);
+const FaqSection = React.lazy(() =>
+  import('./FaqSection').then((m) => ({ default: m.FaqSection })),
+);
+const Footer = React.lazy(() =>
+  import('./Footer').then((m) => ({ default: m.Footer })),
+);
+
+const LazyBelowFold: React.FC<{
+  id?: string;
+  placeholderClassName: string;
+  children: React.ReactNode;
+}> = ({ id, placeholderClassName, children }) => {
+  const [mounted, setMounted] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (mounted) return;
+    const mount = () => setMounted(true);
+    if (id && window.location.hash === `#${id}`) {
+      mount();
+      return;
+    }
+    const onHash = () => {
+      if (id && window.location.hash === `#${id}`) mount();
+    };
+    window.addEventListener('hashchange', onHash);
+    let observer: IntersectionObserver | null = null;
+    if (wrapRef.current && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) mount();
+        },
+        { rootMargin: '800px 0px' },
+      );
+      observer.observe(wrapRef.current);
+    } else {
+      mount();
+    }
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+    if (idleWindow.requestIdleCallback) {
+      idleId = idleWindow.requestIdleCallback(mount, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(mount, 1200);
+    }
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      observer?.disconnect();
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, [mounted, id]);
+  return (
+    <div ref={wrapRef} id={id} className={id ? 'scroll-mt-28' : undefined}>
+      {mounted ? (
+        <Suspense
+          fallback={<div aria-hidden="true" className={placeholderClassName} />}
+        >
+          {children}
+        </Suspense>
+      ) : (
+        <div aria-hidden="true" className={placeholderClassName} />
+      )}
+    </div>
+  );
+};
 import { Hammer, ArrowLeft, Grid, Check } from 'lucide-react';
 import type { TemplateId } from '../types';
 import { useLanguage } from '../i18n';
@@ -34,10 +111,10 @@ import {
   MobileSectionPill,
 } from './motion/MobileScrollExperience';
 
-// Mascot support chat: lazy (capsule streams in after first paint;
-// the panel code never blocks the landing chunk).
-const SupportChatWidget = React.lazy(() =>
-  import('./support/SupportChatWidget').then((m) => ({ default: m.SupportChatWidget })),
+// Mascot support chat: light launcher shell streams in after first
+// paint; the full widget chunk loads on launcher click (Phase 1.6).
+const SupportLauncher = React.lazy(() =>
+  import('./support/SupportLauncher').then((m) => ({ default: m.SupportLauncher })),
 );
 
 interface LandingPageProps {
@@ -233,36 +310,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* Section: Split-Page Simulator (Before & After) */}
-        <DraftingSheetReveal>
-          <SplitSimulator />
-        </DraftingSheetReveal>
+        <LazyBelowFold
+          id="split-simulator"
+          placeholderClassName="min-h-[980px] lg:min-h-[820px]"
+        >
+          <DraftingSheetReveal>
+            <SplitSimulator />
+          </DraftingSheetReveal>
+        </LazyBelowFold>
 
         {/* Section: Official 3 Pricing Packages */}
-        <PricingPackages onSelectPlan={handleOpenOrderWithPlan} />
+        <LazyBelowFold
+          id="pricing-plans"
+          placeholderClassName="min-h-[1680px] lg:min-h-[940px]"
+        >
+          <PricingPackages onSelectPlan={handleOpenOrderWithPlan} />
+        </LazyBelowFold>
 
         {/* Section: Live Mini Store Simulator */}
-        
+
 
         {/* FAQs */}
-        <FaqSection />
+        <LazyBelowFold placeholderClassName="min-h-[720px] lg:min-h-[620px]">
+          <FaqSection />
+        </LazyBelowFold>
       </main>
       </MotionConfig>
       </LazyMotion>
 
       {/* Footer */}
-      <Footer
-        onOpenOrderModal={onOpenOrder}
-        onOpenStudio={openFullStudio}
-      />
+      <LazyBelowFold placeholderClassName="min-h-[520px] md:min-h-[420px]">
+        <Footer
+          onOpenOrderModal={onOpenOrder}
+          onOpenStudio={openFullStudio}
+        />
+      </LazyBelowFold>
 
       {/* Item 10 — floating bottom nav (all screen sizes, Item E);
           replaces the old dark pill dock that used to render inside
           HeroSection. */}
       <FloatingBottomNav activeTab="home" onSelectTab={handleSelectBottomTab} />
 
-      {/* M7 mascot support chat (capsule/orb + panel). */}
+      {/* M7 mascot support chat (light launcher shell; widget on click). */}
       <Suspense fallback={null}>
-        <SupportChatWidget />
+        <SupportLauncher />
       </Suspense>
 
       {/* Page scrollbar (right-edge progress thumb). */}

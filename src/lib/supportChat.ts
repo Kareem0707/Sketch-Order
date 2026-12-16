@@ -5,7 +5,11 @@
 // reloads; identity auto-fills from the stored Google profile and
 // the server verifies the credential/session when present — the
 // profile alone is never trusted server-side.
-import { supabase } from './supabase';
+// Phase 1.6 bundle: no supabase-js here — the only use was reading
+// the session Bearer token, which restClient reads (and refreshes)
+// from the same stored session. Keeps the supabase vendor chunk
+// out of the support widget closure on home/templates.
+import { getRestAccessToken } from './restClient';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userScope';
 import { safeLocalSet, safeJsonParse } from './safe';
@@ -154,15 +158,13 @@ async function authHeaders(): Promise<Record<string, string>> {
   } catch {
     // ignore
   }
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.access_token) {
-        headers.Authorization = `Bearer ${data.session.access_token}`;
-      }
-    } catch {
-      // guest flow continues without a session
+  try {
+    const accessToken = await getRestAccessToken();
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
     }
+  } catch {
+    // guest flow continues without a session
   }
   return headers;
 }

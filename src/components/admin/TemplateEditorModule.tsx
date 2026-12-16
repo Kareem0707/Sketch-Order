@@ -45,6 +45,7 @@ import {
 import { STORE_CATEGORIES, storeNicheForTemplate } from '../storeCategories';
 import { COLOR_SCHEMES } from '../studioColorSchemes';
 import { TemplateMarketplaceCard, TemplateLiveStorefront } from '../templateCardComposition';
+import '../catalogCardData'; // Phase 1.6: register catalog card-data provider
 import { Realistic3DIPhoneFrame } from '../hardware/Realistic3DIPhoneFrame';
 import { ProProductEditor } from '../ProProductEditor';
 import { SketchSelect } from '../ui/SketchSelect';

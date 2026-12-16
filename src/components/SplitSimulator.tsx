@@ -72,7 +72,7 @@ export const SplitSimulator: React.FC = () => {
  };
 
  return (
- <section id="split-simulator" className="scroll-mt-28 py-16 paper-ruled relative overflow-hidden select-none dark:bg-[#111111] transition-colors">
+ <section className="scroll-mt-28 py-16 paper-ruled relative overflow-hidden select-none dark:bg-[#111111] transition-colors">
  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
  
  {/* Header & Explanation */}

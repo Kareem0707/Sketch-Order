@@ -58,21 +58,41 @@ import {
   X,
 } from 'lucide-react';
 import type { TemplateId } from '../types';
-import { STUDIO_TEMPLATES, TEMPLATE_CATALOG_INDEX, TEMPLATE_NICHES_MAP, type StudioTemplateMeta } from './studioData';
+import type { StudioTemplateMeta } from './studioData';
+// Phase 1.6 catalog-lite: the gallery list runs on the generated
+// index (filter/search/order fields only); each card's full data
+// (meta + products) loads from ./galleryLite/<id>.ts when its slot
+// mounts. The 144-template catalog chunk never downloads for the
+// gallery first paint; covers stay verbatim (byte-identical data,
+// scripts/verify-gallery-lite.ts).
+import { GALLERY_INDEX, type GalleryIndexEntry } from './galleryIndexLite';
+import {
+  loadGalleryCardData,
+  type GalleryCardData,
+} from './galleryLite';
 import { STORE_CATEGORIES, storeNicheForTemplate, type StoreNicheId } from './storeCategories';
 import {
   NEW_TEMPLATE_IDS,
   TemplateMarketplaceCard,
-  templateCardTheme,
-  type TemplateMarketplaceCardProps,
 } from './templateCardComposition';
+import type { TemplateOverride } from '../lib/templateOverrides';
 import { ModeSwitcher, SlidingPillRow, type PreviewMode } from './marketplaceControls';
 // Task A: live preview modal loads on first preview only.
 const TemplateLivePreviewModal = React.lazy(() =>
   import('./TemplateLivePreviewModal').then((m) => ({ default: m.TemplateLivePreviewModal })),
 );
-import { interleaveWithFlagshipPins } from '../utils/interleave-templates';
-import { displayFontForCatalogTemplate, heroArchetypeForTemplate } from '../lib/heroArchetypes';
+import {
+  FLAGSHIP_TOP_TEMPLATE_IDS,
+  interleaveWithFlagshipPins,
+} from '../utils/interleave-templates';
+
+// Phase 1.6: start the eager row's per-card data downloads as
+// soon as this page chunk evaluates (parallel with first render),
+// so flagship covers paint with the page instead of popping in
+// after it. Cached promises — VirtualTemplateCard reuses them.
+for (const id of FLAGSHIP_TOP_TEMPLATE_IDS.slice(0, 6)) {
+  void loadGalleryCardData(id);
+}
 import { brandMarkFor } from '../config/brand-logos';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
@@ -178,7 +198,20 @@ const observeSlot = (el: Element, cb: SlotCallback): (() => void) => {
   };
 };
 
-interface VirtualTemplateCardProps extends TemplateMarketplaceCardProps {
+interface VirtualTemplateCardProps {
+  /** Gallery index entry (filter/search/order fields). */
+  entry: GalleryIndexEntry;
+  previewMode: PreviewMode;
+  isFavorite: boolean;
+  isNew: boolean;
+  isDarkMode: boolean;
+  animationDelayMs?: number;
+  coverIndex?: number;
+  override?: TemplateOverride;
+  showLikes?: boolean;
+  onPreview: (template: StudioTemplateMeta) => void;
+  onUseTemplate: (templateId: TemplateId) => void;
+  onToggleFavorite: (id: string) => void;
   /** Above-the-fold slot: mount immediately, no IO wait. A boolean
    *  (not the grid index) so filtering/search reorders don't change
    *  every card's props and defeat the memo below (PERF-01). */
@@ -191,13 +224,29 @@ interface VirtualTemplateCardProps extends TemplateMarketplaceCardProps {
 // comparing them re-rendered every mounted card on any filter/search
 // reorder. Everything that changes what the card SHOWS is compared.
 const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
-  function VirtualTemplateCard({ eager, ...cardProps }) {
+  function VirtualTemplateCard({ eager, entry, ...cardProps }) {
     const slotRef = useRef<HTMLDivElement | null>(null);
     const everMountedRef = useRef(eager);
     const [mounted, setMounted] = useState(eager);
     const [lockedHeight, setLockedHeight] = useState<number | null>(null);
-    const templateId = cardProps.template.id;
+    // Phase 1.6: per-card gallery data, loaded when the slot
+    // mounts (eager row immediately, windowed cards at the 250px
+    // IO margin — the same moment the card itself used to mount).
+    // Until it lands the slot shows the existing height-locked
+    // skeleton, so the cover never flashes wrong content.
+    const [cardData, setCardData] = useState<GalleryCardData | null>(null);
+    const templateId = entry.id;
     const previewMode = cardProps.previewMode;
+    useEffect(() => {
+      if (!mounted || cardData) return;
+      let cancelled = false;
+      void loadGalleryCardData(templateId).then((data) => {
+        if (!cancelled && data) setCardData(data);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [mounted, cardData, templateId]);
     // Frozen mount-time choreography (see compare note above).
     const frozenDelayRef = useRef(cardProps.animationDelayMs);
     const frozenCoverIndexRef = useRef(cardProps.coverIndex);
@@ -266,9 +315,19 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
 
     return (
       <div ref={slotRef} data-template-slot={templateId} className="tpl-card-slot">
-        {mounted ? (
+        {mounted && cardData ? (
           <TemplateMarketplaceCard
-            {...cardProps}
+            template={cardData.meta}
+            cardData={cardData}
+            previewMode={cardProps.previewMode}
+            isFavorite={cardProps.isFavorite}
+            isNew={cardProps.isNew}
+            isDarkMode={cardProps.isDarkMode}
+            override={cardProps.override}
+            showLikes={cardProps.showLikes}
+            onPreview={cardProps.onPreview}
+            onUseTemplate={(tmpl) => cardProps.onUseTemplate(tmpl.id)}
+            onToggleFavorite={cardProps.onToggleFavorite}
             coverIndex={frozenCoverIndexRef.current}
             // Entrance stagger only on the very first mount; a card
             // windowed back in must appear instantly, not replay it.
@@ -291,7 +350,7 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
   },
   (prev, next) =>
     prev.eager === next.eager &&
-    prev.template === next.template &&
+    prev.entry === next.entry &&
     prev.previewMode === next.previewMode &&
     prev.isFavorite === next.isFavorite &&
     prev.isNew === next.isNew &&
@@ -353,7 +412,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // M6: published template overrides (hidden / display_order / niche /
   // copy) merge live; zero overrides = the exact pre-M6 gallery.
   const templateOverrides = useTemplateOverrides();
-  const publicCount = visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides);
+  const publicCount = visibleTemplateCount(GALLERY_INDEX, templateOverrides);
 
   const changeMode = useCallback((next: PreviewMode) => {
     setPreviewMode(next);
@@ -396,9 +455,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // resolves to exactly one niche via storeNicheForTemplate() (legacy niche
   // map -> curated overrides -> meta category -> id heuristics). Only
   // non-empty niches get a pill; each pill shows its template count.
-  const nicheOf = (tmpl: (typeof STUDIO_TEMPLATES)[number]): StoreNicheId =>
+  const nicheOf = (tmpl: GalleryIndexEntry): StoreNicheId =>
     (templateOverrides.get(tmpl.id)?.layoutConfig?.nicheId as StoreNicheId | undefined) ??
-    storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id);
+    storeNicheForTemplate(tmpl.niche ?? undefined, tmpl.category, tmpl.id);
 
   // Per-template search index (built once per language): niche, layout
   // family ("paradigm") and one lowercase haystack covering nameAr,
@@ -406,13 +465,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // instant search is a single substring test per template.
   const searchIndex = useMemo(
     () =>
-      STUDIO_TEMPLATES.filter((tmpl) => isTemplateVisible(tmpl.id, templateOverrides)).map((tmpl) => {
+      GALLERY_INDEX.filter((tmpl) => isTemplateVisible(tmpl.id, templateOverrides)).map((tmpl) => {
         const niche = nicheOf(tmpl);
-        // One theme resolution per template: family + dark drive both the
-        // search haystack (family label) and the default-order interleave
-        // (family fallback + stage theme) below.
-        const theme = templateCardTheme(tmpl);
-        const family = theme.family;
+        // Family + dark are baked into the gallery index from the
+        // same resolvers templateCardTheme used (layout family of
+        // the assigned preset; hexLuminance(bgPage) < 0.4).
+        const family = tmpl.family;
         const haystack = [
           tmpl.id,
           tmpl.name,
@@ -430,7 +488,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           .join(' ')
           .toLowerCase();
         const normalizedHaystack = normalizeSearchText(haystack);
-        return { tmpl, niche, family, dark: theme.dark, haystack: normalizedHaystack };
+        return { tmpl, niche, family, dark: tmpl.dark, haystack: normalizedHaystack };
       }),
     // nicheOf reads templateOverrides; t changes with the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -530,7 +588,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       // effective display_order (Darb defaults to 144, last) instead
       // of the diversity interleave.
       if (templateOverrides.size > 0) {
-        const defaultIndex = new Map(STUDIO_TEMPLATES.map((tmpl, i) => [tmpl.id, i] as const));
+        const defaultIndex = new Map(GALLERY_INDEX.map((tmpl, i) => [tmpl.id, i] as const));
         return [...out]
           .sort((a, b) => {
             const diff =
@@ -553,11 +611,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           // Wave 5 (TPL-9/10): sequential adjacency axes — no adjacent
           // repeat of category / hero architecture / font / logo mark.
           category: tmpl.category,
-          arch: heroArchetypeForTemplate(tmpl.id),
-          font: displayFontForCatalogTemplate(tmpl.id),
+          arch: tmpl.arch,
+          font: tmpl.displayFont,
           mark: brandMarkFor({
             templateSlug: tmpl.id,
-            niche: TEMPLATE_NICHES_MAP[tmpl.id] ?? niche,
+            niche: tmpl.niche ?? niche,
             category: tmpl.category,
             storeName: tmpl.name,
           }),
@@ -569,11 +627,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
     // raw catalog order (STUDIO_TEMPLATES itself is flagship-pinned, so
     // restore catalog position explicitly — Darb is not forced last
     // inside its own category).
-    out.sort(
-      (a, b) =>
-        (TEMPLATE_CATALOG_INDEX.get(a.tmpl.id) ?? 0) -
-        (TEMPLATE_CATALOG_INDEX.get(b.tmpl.id) ?? 0),
-    );
+    out.sort((a, b) => a.tmpl.catalogIndex - b.tmpl.catalogIndex);
     // Most-used sorts largest niche first (stable: catalog order inside
     // a niche is kept).
     if (selectedCategoryFilter === 'most-used') {
@@ -607,9 +661,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // render); route through a ref so useTemplate itself never changes.
   const onSelectTemplateRef = useRef(onSelectTemplateToStudio);
   onSelectTemplateRef.current = onSelectTemplateToStudio;
-  const useTemplate = useCallback((tmpl: StudioTemplateMeta) => {
+  const useTemplate = useCallback((templateId: TemplateId) => {
     playClick();
-    onSelectTemplateRef.current(tmpl.id);
+    onSelectTemplateRef.current(templateId);
   }, []);
 
   // Search input rendered in the expandable bar below the header row.
@@ -871,7 +925,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 <VirtualTemplateCard
                   key={tmpl.id}
                   eager={idx < eagerCardCount}
-                  template={tmpl}
+                  entry={tmpl}
                   previewMode={previewMode}
                   isFavorite={isFavorite(tmpl.id)}
                   isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}

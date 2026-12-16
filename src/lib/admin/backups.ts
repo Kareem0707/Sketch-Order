@@ -498,7 +498,18 @@ async function collectSettings(
 /** Every platform table except admin_backups (no recursion).
  *  Wave 4 (FLOW-55): referral tables + promo redemptions +
  *  inventory ledger + rate limits included — a backup that omits
- *  referral credit state is not a backup of everything. */
+ *  referral credit state is not a backup of everything.
+ *  Phase 1.6 (2026-12-16, Kareem approved): store_abuse_reports
+ *  added — it was the only user-data table missing (inventory of
+ *  supabase/*.sql CREATE TABLEs vs this list: 31 created, the
+ *  other absentee is admin_backups itself). Readable by the
+ *  platform-admin authenticated client (select grant + "admin
+ *  manages store_abuse_reports" policy in
+ *  final-fortress-hardening.sql); a missing/unreadable table is a
+ *  named partial_error via collectRawTables, never a failed or
+ *  silently-complete backup. Restore counterpart:
+ *  supabase/phase16-backup-abuse-reports.sql (RPC allowlist) —
+ *  both sides must land together. */
 export const BACKUP_RAW_TABLES = [
   'website_orders','tenant_stores','tenant_orders','admin_orders',
   'admin_customers','admin_pricing_plans','admin_promo_codes',
@@ -509,7 +520,7 @@ export const BACKUP_RAW_TABLES = [
   'template_like_events','store_products','store_categories',
   'store_orders','inventory_logs','inventory_ledger','store_expenses',
   'store_referrals','merchant_referrals','referral_template_claims',
-  'promo_redemptions','api_rate_limits',
+  'promo_redemptions','api_rate_limits','store_abuse_reports',
 ] as const;
 
 export const BACKUP_STORAGE_BUCKETS = [
@@ -519,7 +530,9 @@ export const BACKUP_STORAGE_BUCKETS = [
 ] as const;
 
 /** DB-08: restore conflict keys, aligned 1:1 with the server RPC in
- *  supabase/final-closure-pass-a.sql (Pass A section 2). Every key is
+ *  supabase/phase16-backup-abuse-reports.sql (Phase 1.6 successor of
+ *  final-closure-pass-a.sql Pass A section 2; store_abuse_reports
+ *  conflicts on its uuid PK id). Every key is
  *  a real PK/UNIQUE in the schema — the old map pointed
  *  template_likes_stats at the non-existent template_slug (real PK:
  *  slug) and api_rate_limits at id (real PK: key), so those tables
@@ -559,6 +572,7 @@ export const RAW_CONFLICT_KEYS: Record<string, string> = {
   referral_template_claims: 'owner_email',
   promo_redemptions: 'id',
   api_rate_limits: 'key',
+  store_abuse_reports: 'id',
 };
 
 /** BAK-3: deterministic collect order per table = its real PK
@@ -594,6 +608,7 @@ export const RAW_TABLE_ORDER_KEYS: Record<string, string> = {
   referral_template_claims: 'id',
   promo_redemptions: 'id',
   api_rate_limits: 'key',
+  store_abuse_reports: 'id',
 };
 
 /** DB-08/BAK-7: FK-safe restore order (parents before children):
@@ -610,6 +625,9 @@ export const RESTORE_TABLE_ORDER = [
   'tenant_orders', 'store_categories', 'store_products', 'store_orders',
   'inventory_logs', 'inventory_ledger', 'store_expenses',
   'support_conversations', 'support_messages',
+  // Phase 1.6: no FK (store_subdomain is plain text), any slot is
+  // FK-safe; kept with the other admin-triage tables.
+  'store_abuse_reports',
   'store_referrals', 'merchant_referrals', 'referral_template_claims',
   'promo_redemptions', 'api_rate_limits', 'admin_audit_logs',
 ] as const;
@@ -1571,7 +1589,7 @@ async function restoreSnapshotLocked(
           );
         }
         preWarnings.push(
-          `الاستعادة الخادمية (RPC) مش متاحة (${error.message}) — اتطبقت الاستعادة المرحلية من المتصفح. شغّل supabase/final-closure-pass-a.sql للاستعادة الذرية.`,
+          `الاستعادة الخادمية (RPC) مش متاحة (${error.message}) — اتطبقت الاستعادة المرحلية من المتصفح. شغّل supabase/phase16-backup-abuse-reports.sql للاستعادة الذرية (تشمل store_abuse_reports).`,
         );
       }
     } catch (err) {

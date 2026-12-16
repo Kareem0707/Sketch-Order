@@ -39,6 +39,7 @@ import {
   templateCardTheme,
   TemplateLiveStorefront,
 } from './templateCardComposition';
+import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import {
   StoreCartProvider,
   useDemoStore,

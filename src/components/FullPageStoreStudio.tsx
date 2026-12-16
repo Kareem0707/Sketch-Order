@@ -340,6 +340,7 @@ import {
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
 import { contrastTextOn, templateCardTheme } from './templateCardComposition';
+import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import {
   Realistic3DIPhoneFrame,
 } from './hardware/Realistic3DIPhoneFrame';

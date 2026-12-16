@@ -64,7 +64,8 @@ try {
   const backups = await server.ssrLoadModule('/src/lib/admin/backups.ts');
   const {
     BACKUP_RAW_TABLES, BACKUP_SCHEMA_VERSION, RAW_CONFLICT_KEYS,
-    RESTORE_TABLE_ORDER, buildSnapshot, cleanRawRestoreRow,
+    RAW_TABLE_ORDER_KEYS, RESTORE_TABLE_ORDER, buildSnapshot,
+    cleanRawRestoreRow,
     snapshotCounts, validateBackupSnapshot,
   } = backups;
 
@@ -188,6 +189,43 @@ try {
           is_read_by_admin: true,
           is_read_by_customer: true,
           created_at: '2026-12-16T09:35:00.000Z',
+        },
+      ],
+      // Phase 1.6: abuse reports (final-fortress-hardening shape).
+      store_abuse_reports: [
+        {
+          id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+          store_subdomain: 'dryrun-test-store',
+          store_brand_name: 'Dryrun Store',
+          category: 'fraud',
+          details: 'synthetic abuse report details one',
+          reporter_name: 'Synthetic Reporter',
+          reporter_email: 'reporter@example.test',
+          reporter_phone: '+201000000003',
+          page_url: 'https://sketchorder.vercel.app/#/store/dryrun-test-store',
+          status: 'reviewed',
+          reviewed_by: 'kelshafie8743@gmail.com',
+          reviewed_at: '2026-12-16T12:00:00.000Z',
+          resolution_note: 'synthetic resolution',
+          created_at: '2026-12-16T11:30:00.000Z',
+          updated_at: '2026-12-16T12:00:00.000Z',
+        },
+        {
+          id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          store_subdomain: 'dryrun-other-store',
+          store_brand_name: null,
+          category: 'other',
+          details: 'synthetic abuse report details two',
+          reporter_name: null,
+          reporter_email: null,
+          reporter_phone: null,
+          page_url: null,
+          status: 'new',
+          reviewed_by: null,
+          reviewed_at: null,
+          resolution_note: null,
+          created_at: '2026-12-16T12:30:00.000Z',
+          updated_at: '2026-12-16T12:30:00.000Z',
         },
       ],
     },
@@ -340,6 +378,58 @@ try {
     assert.ok(fn.includes("'support_messages'"), 'messages not allowlisted');
     assert.ok(fn.includes('"support_conversations": "id"'), 'conv conflict key missing');
     assert.ok(fn.includes('"support_messages": "id"'), 'msg conflict key missing');
+  });
+  // Phase 1.6: store_abuse_reports must survive backup/restore
+  // intact and be wired into every registry + the phase16 RPC
+  // allowlist, with support coverage unchanged (checked above).
+  check('abuse report rows round-trip identical (counts/ids/status)', () => {
+    assert.equal(validated.ok, true);
+    const reports = validated.snapshot.rawTables.store_abuse_reports;
+    assert.equal(reports.length, 2);
+    assert.deepEqual(reports, synthetic.rawTables.store_abuse_reports);
+    assert.deepEqual(
+      reports.map((r) => [r.id, r.store_subdomain, r.status]),
+      synthetic.rawTables.store_abuse_reports.map(
+        (r) => [r.id, r.store_subdomain, r.status],
+      ),
+    );
+    // Counted in the raw-tables total (no dedicated count field).
+    assert.equal(
+      validated.snapshot.counts.rawTables,
+      Object.values(validated.snapshot.rawTables)
+        .reduce((n, rows) => n + rows.length, 0),
+    );
+    assert.equal(validated.snapshot.counts.supportConversations, 2);
+    assert.equal(validated.snapshot.counts.supportMessages, 3);
+  });
+  check('store_abuse_reports in BACKUP/RESTORE/conflict/order registries', () => {
+    assert.ok(BACKUP_RAW_TABLES.includes('store_abuse_reports'));
+    assert.ok(RESTORE_TABLE_ORDER.includes('store_abuse_reports'));
+    assert.equal(RAW_CONFLICT_KEYS.store_abuse_reports, 'id');
+    assert.equal(RAW_TABLE_ORDER_KEYS.store_abuse_reports, 'id');
+    assert.equal(BACKUP_RAW_TABLES.length, 30);
+    assert.equal(RESTORE_TABLE_ORDER.length, 30);
+    // Clean row passes through untouched (no generated columns).
+    assert.deepEqual(
+      cleanRawRestoreRow('store_abuse_reports',
+        synthetic.rawTables.store_abuse_reports[0]),
+      synthetic.rawTables.store_abuse_reports[0],
+    );
+  });
+  check('phase16 RPC SQL allowlists abuse reports + support, upsert-only', () => {
+    const rpcSql = readFileSync(
+      new URL('../supabase/phase16-backup-abuse-reports.sql', import.meta.url),
+      'utf8',
+    );
+    const fnAt = rpcSql.indexOf('create or replace function public.restore_backup_snapshot');
+    assert.ok(fnAt !== -1, 'restore_backup_snapshot not in phase16 SQL');
+    const fn = rpcSql.slice(fnAt);
+    assert.ok(fn.includes("'store_abuse_reports'"), 'abuse reports not in order');
+    assert.ok(fn.includes('"store_abuse_reports": "id"'), 'abuse conflict key missing');
+    assert.ok(fn.includes("'support_conversations'"), 'support conversations dropped');
+    assert.ok(fn.includes("'support_messages'"), 'support messages dropped');
+    assert.ok(!/delete\s+from/i.test(rpcSql), 'phase16 SQL must never delete');
+    assert.ok(fn.includes('on conflict'), 'restore must stay upsert-only');
   });
   check('static: no delete against support tables in src/ + api/', () => {
     const root = new URL('..', import.meta.url).pathname;

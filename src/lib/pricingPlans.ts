@@ -23,7 +23,21 @@
 //     browser never increments used_count.
 //   - This module must never import admin-only UI or the admin SQL.
 import { useSyncExternalStore } from 'react';
-import { supabase, isSupabaseConfigured } from './supabase';
+// Phase 1.6 bundle: PostgREST directly (restClient, like
+// templateLikes in Phase 1.5) instead of supabase-js — the pricing
+// section is on the home first-paint path and must not drag the
+// ~53KB-gz supabase vendor chunk with it. Same tables, columns,
+// order, pagination and RLS (restClient forwards the stored
+// session token for admin writes, anon key otherwise).
+import { isSupabaseConfigured } from './supabaseConfig';
+import {
+  restDelete,
+  restInsert,
+  restRpc,
+  restSelect,
+  restUpdate,
+  restUpsert,
+} from './restClient';
 import type { PricingPlan } from '../types';
 import { formatCurrencyEGP } from '../utils/format-numbers';
 import {
@@ -504,18 +518,19 @@ export function effectivePlans(): PublishedPlan[] {
 
 /** Fetch published plans from the cloud once; failure keeps local. */
 export async function refreshPricingFromCloud(): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
+  if (!isSupabaseConfigured) return false;
   try {
-    const client = supabase;
     const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-      client
-        .from('admin_pricing_plans')
-        .select('*')
-        .eq('is_active', true)
+      restSelect('admin_pricing_plans', '*')
+        .eq('is_active', 'true')
         .order('sort_order', { ascending: true })
         .order('id', { ascending: true })
         .range(from, to)
-        .abortSignal(signal),
+        .abortSignal(signal)
+        .then((r) => ({
+          data: (r.data ?? null) as Record<string, unknown>[] | null,
+          error: r.error,
+        })),
     );
     if (!read.complete || read.rows.length === 0) return false;
     const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
@@ -576,14 +591,16 @@ export async function publishPlan(plan: PublishedPlan): Promise<PersistResult> {
   state = { ...state, plans: { ...state.plans, [clean.id]: clean } };
   persistPlans();
   emit();
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured) {
     return { cloud: false, errorAr: 'Supabase مش متوصّل — النشر محلي على الجهاز ده بس.' };
   }
   try {
-    const { error } = await supabase
-      .from('admin_pricing_plans')
-      .upsert(planToRow(clean), { onConflict: 'id' });
-    if (error) throw error;
+    const { error } = await restUpsert(
+      'admin_pricing_plans',
+      planToRow(clean),
+      'id',
+    );
+    if (error) throw new Error(error.message ?? 'upsert failed');
     state = { ...state, source: 'cloud' };
     emit();
     return { cloud: true };
@@ -601,17 +618,18 @@ export async function loadPlansForAdmin(): Promise<{
   source: 'cloud' | 'local' | 'defaults';
   errorAr?: string;
 }> {
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     try {
-      const client = supabase;
       const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-        client
-          .from('admin_pricing_plans')
-          .select('*')
+        restSelect('admin_pricing_plans', '*')
           .order('sort_order', { ascending: true })
           .order('id', { ascending: true })
           .range(from, to)
-          .abortSignal(signal),
+          .abortSignal(signal)
+          .then((r) => ({
+            data: (r.data ?? null) as Record<string, unknown>[] | null,
+            error: r.error,
+          })),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'plans read failed');
@@ -644,17 +662,18 @@ export async function loadPromosForAdmin(): Promise<{
   source: 'cloud' | 'local';
   errorAr?: string;
 }> {
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     try {
-      const client = supabase;
       const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-        client
-          .from('admin_promo_codes')
-          .select('*')
+        restSelect('admin_promo_codes', '*')
           .order('created_at', { ascending: false })
           .order('id', { ascending: false })
           .range(from, to)
-          .abortSignal(signal),
+          .abortSignal(signal)
+          .then((r) => ({
+            data: (r.data ?? null) as Record<string, unknown>[] | null,
+            error: r.error,
+          })),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'promo read failed');
@@ -679,12 +698,12 @@ export async function loadPromosForAdmin(): Promise<{
           // in the cloud yet, so their local used_count is the
           // historical count; an existing cloud row is never
           // overwritten from a stale local mirror (FLOW-54).
-          await supabase
-            .from('admin_promo_codes')
-            .upsert(promoToRow(promo, { includeUsedCount: true }), {
-              onConflict: 'code',
-              ignoreDuplicates: true,
-            });
+          await restUpsert(
+            'admin_promo_codes',
+            promoToRow(promo, { includeUsedCount: true }),
+            'code',
+            { ignoreDuplicates: true },
+          );
         } catch {
           // Keep it local; the next load retries.
         }
@@ -712,7 +731,7 @@ export async function savePromo(promo: PromoCode): Promise<PersistResult> {
   state = { ...state, promos: [clean, ...rest] };
   persistPromos();
   emit();
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured) {
     return { cloud: false, errorAr: 'Supabase مش متوصّل — الكود محلي على الجهاز ده بس.' };
   }
   try {
@@ -720,21 +739,24 @@ export async function savePromo(promo: PromoCode): Promise<PersistResult> {
     // (server-owned); only a genuinely new code INSERTs, carrying
     // its initial used_count. A plain upsert cannot tell the two
     // apart and used to rewind the count from stale drafts.
-    const updated = await supabase
-      .from('admin_promo_codes')
-      .update(promoToRow(clean))
-      .eq('code', clean.code)
-      .select('id, used_count');
-    if (updated.error) throw updated.error;
-    let row = Array.isArray(updated.data) ? updated.data[0] : null;
+    const updated = await restUpdate('admin_promo_codes', promoToRow(clean), {
+      filters: { code: clean.code },
+      select: 'id, used_count',
+    });
+    if (updated.error) throw new Error(updated.error.message ?? 'update failed');
+    let row = (Array.isArray(updated.data) ? updated.data[0] : null) as
+      | { id?: string | null; used_count?: number }
+      | null;
     if (!row) {
-      const inserted = await supabase
-        .from('admin_promo_codes')
-        .insert(promoToRow(clean, { includeUsedCount: true }))
-        .select('id, used_count')
-        .single();
-      if (inserted.error) throw inserted.error;
-      row = inserted.data;
+      const inserted = await restInsert(
+        'admin_promo_codes',
+        promoToRow(clean, { includeUsedCount: true }),
+        { select: 'id, used_count' },
+      );
+      if (inserted.error) throw new Error(inserted.error.message ?? 'insert failed');
+      row = (Array.isArray(inserted.data) ? inserted.data[0] : null) as
+        | { id?: string | null; used_count?: number }
+        | null;
     }
     if (row?.id) {
       const serverUsedCount =
@@ -743,7 +765,7 @@ export async function savePromo(promo: PromoCode): Promise<PersistResult> {
         ...state,
         promos: state.promos.map((p) =>
           p.code === clean.code
-            ? { ...p, id: row.id, usedCount: serverUsedCount }
+            ? { ...p, id: row.id ?? p.id, usedCount: serverUsedCount }
             : p,
         ),
       };
@@ -765,15 +787,14 @@ export async function deletePromo(code: string): Promise<PersistResult> {
   state = { ...state, promos: state.promos.filter((p) => p.code !== normalized) };
   persistPromos();
   emit();
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured) {
     return { cloud: false, errorAr: 'Supabase مش متوصّل — اتمسح محلياً بس.' };
   }
   try {
-    const { error } = await supabase
-      .from('admin_promo_codes')
-      .delete()
-      .eq('code', normalized);
-    if (error) throw error;
+    const { error } = await restDelete('admin_promo_codes', {
+      filters: { code: normalized },
+    });
+    if (error) throw new Error(error.message ?? 'delete failed');
     return { cloud: true };
   } catch (err) {
     return {
@@ -814,9 +835,9 @@ export async function validatePromoCode(
   const code = normalizePromoCode(rawCode);
   if (!code) return { status: 'not_found', code, discountPct: null, source: 'none' };
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured) {
     try {
-      const { data, error } = await supabase.rpc('validate_promo_code', { p_code: code });
+      const { data, error } = await restRpc('validate_promo_code', { p_code: code });
       if (!error && Array.isArray(data) && data.length > 0) {
         const row = data[0] as { status?: string; discount_pct?: number | string | null };
         const status = (['ok', 'not_found', 'inactive', 'expired', 'exhausted'].includes(
@@ -835,9 +856,7 @@ export async function validatePromoCode(
       // RPC missing (SQL not run yet) — fall through to SELECT/local.
     }
     try {
-      const { data, error } = await supabase
-        .from('admin_promo_codes')
-        .select('*')
+      const { data, error } = await restSelect('admin_promo_codes', '*')
         .eq('code', code)
         .maybeSingle();
       if (!error && data) {

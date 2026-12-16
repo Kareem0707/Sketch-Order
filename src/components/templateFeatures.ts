@@ -27,9 +27,7 @@
 // colorway falls back to the product's own photo (see resolveKicksPhoto).
 // ---------------------------------------------------------------------------
 
-import type { CartItem, CustomProduct, MerchantStoreSettings } from '../types';
-import { safeFiniteNonNeg } from '../lib/safe';
-import { shippingFeeFor } from '../lib/merchantOs';
+import type { CartItem, CustomProduct } from '../types';
 
 export type FeaturedTemplateId =
   | 'frame'
@@ -330,25 +328,10 @@ export type BundleResult = SharedBundleResult<CartItem>;
 // (k) COD shipping + (c) hotspots + outfit / combo / upsell resolution
 // ---------------------------------------------------------------------------
 
-/**
- * COD shipping (FLOW-41): merchant/governorate fee from
- * shipping_rates_json (via merchantSettings) — NOT flat 50.
- * Falls back to the per-governorate default table inside
- * shippingFeeFor when the merchant set no override.
- */
-export function codShipping(
-  subtotal: number,
-  freeShippingThreshold: number | undefined,
-  freeShipIncluded = false,
-  opts?: { governorate?: string; settings?: MerchantStoreSettings },
-): number {
-  const safeSubtotal = safeFiniteNonNeg(subtotal);
-  if (safeSubtotal <= 0) return 0;
-  if (freeShipIncluded) return 0;
-  const threshold = freeShippingThreshold == null ? 0 : safeFiniteNonNeg(freeShippingThreshold);
-  if (threshold > 0 && safeSubtotal >= threshold) return 0;
-  return shippingFeeFor(opts?.settings, opts?.governorate ?? 'القاهرة', safeSubtotal, threshold || undefined);
-}
+// Phase 1.6: codShipping lives in lib/codShipping.ts (gallery
+// card must not import this features table for one fee helper);
+// re-exported here so existing importers keep working.
+export { codShipping } from '../lib/codShipping';
 
 export interface HotspotDef {
   /** Percent across the outfit photo (0–100). */

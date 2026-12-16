@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Store,
@@ -11,19 +11,39 @@ import {
   CircleUserRound,
   Loader2,
 } from 'lucide-react';
-import { AccountMenuContent } from './MobileMenuDrawer';
 import { playClick } from '../utils/soundEffects';
+// Phase 1.6 Navbar-lite: the shell imports NO identity code
+// (useMyStores / MyStoreCard / Google sign-in / account menu all
+// drag supabase-js + userSync). It paints from localStorage hints
+// (stored profile below + badge-count hint) and lazy-loads
+// ./NavbarIdentity — immediately after mount when signed in, at
+// idle when signed out, instantly on dropdown interaction.
 import {
-  ClientGoogleSignIn,
   CLIENT_GOOGLE_CHANGE_EVENT,
-  signOutClientGoogleAccount,
-  switchGoogleAccount,
-} from './ClientGoogleSignIn';
-import { getStoredGoogleProfile } from '../services/googleAuthService';
+  getStoredGoogleProfile,
+} from '../services/googleAuthService';
 import type { GoogleUserProfile } from '../types';
-import { useMyStores, myStoresBadgeCount } from '../hooks/useMyStores';
-import { MyStoreCard } from './merchant/MyStoreLifecycle';
-import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
+import type { NavbarIdentityData } from './NavbarIdentity';
+
+type NavbarIdentityModule = typeof import('./NavbarIdentity');
+
+/** Badge hint written by the identity chunk (see NavbarIdentity). */
+const readBadgeHint = (profileEmail: string): number => {
+  try {
+    const raw = localStorage.getItem('sketch_my_stores_badge_hint_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { email?: unknown; count?: unknown };
+    const hintEmail =
+      typeof parsed.email === 'string' ? parsed.email.trim().toLowerCase() : '';
+    // A hint from a different signed-in account must never paint.
+    if (profileEmail && hintEmail && hintEmail !== profileEmail) return 0;
+    return typeof parsed.count === 'number' && parsed.count > 0
+      ? Math.floor(parsed.count)
+      : 0;
+  } catch {
+    return 0;
+  }
+};
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
@@ -137,13 +157,68 @@ export const Navbar: React.FC<NavbarProps> = ({
   // localStorage merge); a local pending order missing from cloud
   // shows only as the collapsible unsynced notice below, never as a
   // card and never in the badge. Anonymous = legacy local+direct.
-  const { entries: myStores, unsyncedLocalOrders, loading: myStoresLoading, error: myStoresError, refresh: refreshMyStores } = useMyStores();
+  const [identityMod, setIdentityMod] = useState<NavbarIdentityModule | null>(null);
+  const [identityData, setIdentityData] = useState<NavbarIdentityData | null>(null);
+  const identityLoadStartedRef = useRef(false);
+  const loadIdentity = useCallback(() => {
+    if (identityLoadStartedRef.current) return;
+    identityLoadStartedRef.current = true;
+    void import('./NavbarIdentity')
+      .then((m) => setIdentityMod(m))
+      .catch(() => {
+        identityLoadStartedRef.current = false;
+      });
+  }, []);
+  // Signed-in hint: load right after mount (chunk streams in
+  // parallel with first paint; avatar/name/badge already painted
+  // from hints). Signed out: idle (2s cap, same as App's identity
+  // boot) so first paint never contends with supabase-js; any
+  // dropdown interaction loads instantly via loadIdentity below.
+  const hasProfileHint = Boolean(clientProfile?.email);
+  useEffect(() => {
+    if (hasProfileHint) {
+      loadIdentity();
+      return;
+    }
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const idleId = idleWindow.requestIdleCallback(loadIdentity, { timeout: 2000 });
+      return () => idleWindow.cancelIdleCallback?.(idleId);
+    }
+    const timeoutId = window.setTimeout(loadIdentity, 200);
+    return () => window.clearTimeout(timeoutId);
+  }, [hasProfileHint, loadIdentity]);
+  const handleIdentityData = useCallback((data: NavbarIdentityData) => {
+    setIdentityData((prev) =>
+      prev &&
+      prev.entries === data.entries &&
+      prev.unsyncedLocalOrders === data.unsyncedLocalOrders &&
+      prev.loading === data.loading &&
+      prev.error === data.error
+        ? prev
+        : data,
+    );
+  }, []);
+  const myStores = identityData?.entries ?? [];
+  const unsyncedLocalOrders = identityData?.unsyncedLocalOrders ?? [];
+  const myStoresLoading = identityData ? identityData.loading : true;
+  const myStoresError = identityData?.error ?? null;
+  const refreshMyStores = useCallback(async () => {
+    loadIdentity();
+    await identityData?.refresh().catch(() => undefined);
+  }, [identityData, loadIdentity]);
+  const badgeCount = identityData
+    ? identityData.entries.length
+    : readBadgeHint(profileEmail);
   const [mySitesOpen, setMySitesOpen] = useState(false);
   useEffect(() => {
-    const open = () => { setMySitesOpen(true); void refreshMyStores(); };
+    const open = () => { loadIdentity(); setMySitesOpen(true); void refreshMyStores(); };
     window.addEventListener('sketch_open_my_sites', open);
     return () => window.removeEventListener('sketch_open_my_sites', open);
-  }, [refreshMyStores]);
+  }, [loadIdentity, refreshMyStores]);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   // «تبديل الحساب» loading/error: the menu stays open showing
@@ -255,8 +330,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleAccountSignOut = () => {
     playClick();
     setAccountMenuOpen(false);
-    signOutClientGoogleAccount();
     setClientProfile(null);
+    void import('./NavbarIdentity')
+      .then((m) => m.signOutClientGoogleAccount())
+      .catch(() => undefined);
   };
 
   const handleSwitchAccount = () => {
@@ -264,12 +341,18 @@ export const Navbar: React.FC<NavbarProps> = ({
     playClick();
     setSwitchingAccount(true);
     setSwitchAccountError(null);
-    void switchGoogleAccount().then((result) => {
-      if (result.ok) return; // navigating to Google's chooser
-      setSwitchingAccount(false);
-      setClientProfile(null);
-      setSwitchAccountError(result.messageAr ?? null);
-    });
+    void import('./NavbarIdentity')
+      .then((m) => m.switchGoogleAccount())
+      .then((result) => {
+        if (result.ok) return; // navigating to Google's chooser
+        setSwitchingAccount(false);
+        setClientProfile(null);
+        setSwitchAccountError(result.messageAr ?? null);
+      })
+      .catch(() => {
+        setSwitchingAccount(false);
+        setSwitchAccountError(null);
+      });
   };
 
   // ---- Compact unified header controls (Module 1, 2026-12-13) ----
@@ -373,6 +456,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <button
         onClick={() => {
           playClick();
+          loadIdentity();
           setLangMenuOpen(false);
           setAccountMenuOpen(false);
           setMySitesOpen((prev) => !prev);
@@ -384,7 +468,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         <Store className="w-[15px] h-[15px]" strokeWidth={1.9} />
         <span className="hidden lg:inline">{t('nav.005')}</span>
-        <span className={countPill}>{myStoresBadgeCount(myStores)}</span>
+        <span className={countPill}>{badgeCount}</span>
       </button>
 
       {mySitesOpen &&
@@ -399,7 +483,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="px-2 py-3 text-center space-y-2">
                 <p className="text-xs font-bold opacity-70 leading-relaxed">{t('nav.029')}</p>
                 <div className="flex justify-center py-1">
-                  <ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
+                  {identityMod ? (
+                    <identityMod.ClientGoogleSignIn width={240} onAuthChange={setClientProfile} />
+                  ) : (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#C2410C] dark:text-[#E88B4D]" aria-hidden="true" />
+                  )}
                 </div>
               </div>
             )}
@@ -428,20 +516,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >{t('nav.031')}</button>
               </div>
             )}
-            {myStores.map((entry) => (
-              <MyStoreCard
-                key={entry.key}
-                entry={entry}
+            {identityMod &&
+              myStores.map((entry) => (
+                <identityMod.MyStoreCard
+                  key={entry.key}
+                  entry={entry}
+                  isDarkMode={isDarkMode}
+                  onOpenPortal={(slug) => handleOpenStorePortal(slug)}
+                  onChanged={() => void refreshMyStores()}
+                />
+              ))}
+            {identityMod && (
+              <identityMod.UnsyncedLocalOrderNotices
+                orders={unsyncedLocalOrders}
                 isDarkMode={isDarkMode}
-                onOpenPortal={(slug) => handleOpenStorePortal(slug)}
                 onChanged={() => void refreshMyStores()}
               />
-            ))}
-            <UnsyncedLocalOrderNotices
-              orders={unsyncedLocalOrders}
-              isDarkMode={isDarkMode}
-              onChanged={() => void refreshMyStores()}
-            />
+            )}
             <a
               href="#/track"
               onClick={() => { playClick(); setMySitesOpen(false); }}
@@ -564,6 +655,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         type="button"
         onClick={() => {
           playClick();
+          loadIdentity();
           setMySitesOpen(false);
           setLangMenuOpen(false);
           setAccountMenuOpen((prev) => !prev);
@@ -604,8 +696,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
                 <p className="text-xs font-black">{t('auth.005')}</p>
               </div>
-            ) : clientProfile ? (
-              <AccountMenuContent
+            ) : clientProfile && identityMod ? (
+              <identityMod.AccountMenuContent
                 profile={clientProfile}
                 isAdmin={isAdminSignedIn}
                 onOpenAdmin={handleOpenAdminFromMenu}
@@ -615,6 +707,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 switchingAccount={switchingAccount}
                 switchAccountError={switchAccountError}
               />
+            ) : clientProfile ? (
+              <div className="px-2 py-4 text-center" aria-busy="true">
+                <Loader2 className="w-5 h-5 mx-auto animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
+              </div>
             ) : (
               <div className="px-2 py-2 text-center space-y-2">
                 <p className="text-[11px] font-black opacity-60">{t('nav.018')}</p>
@@ -622,7 +718,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <p className="text-[11px] font-bold text-red-700 dark:text-red-400 leading-relaxed">{switchAccountError}</p>
                 )}
                 <div className="flex justify-center py-1">
-                  <ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
+                  {identityMod ? (
+                    <identityMod.ClientGoogleSignIn width={260} onAuthChange={setClientProfile} />
+                  ) : (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#C2410C] dark:text-[#E88B4D]" aria-hidden="true" />
+                  )}
                 </div>
               </div>
             )}
@@ -689,6 +789,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       )}
+      {identityMod ? (
+        <identityMod.MyStoresBridge onData={handleIdentityData} />
+      ) : null}
     </header>
   );
 };

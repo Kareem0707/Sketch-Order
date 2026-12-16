@@ -31,9 +31,19 @@ import {
   DEFAULT_PRODUCTS_MAP,
   DEFAULT_CATEGORIES_MAP,
   TEMPLATE_TAGLINES_MAP,
+  TEMPLATE_NICHES_MAP,
+  TEMPLATE_CATALOG_INDEX,
+  buildFallbackProducts,
+  storeLayoutFor,
+  layoutFamilyForPreset,
 } from '../src/components/studioData';
 import { getTemplateFeatures } from '../src/components/templateFeatures';
-import { displayFontForCatalogTemplate } from '../src/lib/heroArchetypes';
+import {
+  displayFontForCatalogTemplate,
+  heroArchetypeForTemplate,
+} from '../src/lib/heroArchetypes';
+import { paradigmFlagFor } from '../src/components/storefront/paradigmFlag';
+import { hexLuminance } from '../src/utils/theme-contrast';
 
 // Must match fnvHash in src/lib/storeSanitize.ts exactly. 6-char
 // base36 (36^6 = 2.18B): a foreign-set false positive needs a hash
@@ -147,6 +157,88 @@ writeFileSync(
   ),
 );
 
+// ---------------------------------------------------------------------------
+// Phase 1.6 catalog-lite gallery data.
+//
+//   src/components/galleryLite/<id>.ts — ONE template's full card
+//     data (meta verbatim + the exact products/categories/niche/
+//     tagline/paradigm flag templateCardTheme resolves from the
+//     catalog maps today). The templates gallery loads a card's
+//     module when its slot mounts (windowed grid), so first paint
+//     never downloads the 144-template catalog chunk; covers stay
+//     verbatim because the data is byte-identical to the catalog
+//     resolution (probe: scripts/verify-gallery-lite.ts).
+//   src/components/galleryIndexLite.ts — the gallery list index:
+//     only the fields filtering/search/order/count/interleave need,
+//     in STUDIO_TEMPLATES (flagship-pinned) order, with family /
+//     dark / hero architecture / display font baked from the same
+//     resolvers the page used against the catalog.
+// ---------------------------------------------------------------------------
+const galleryDir = join(root, 'src/components/galleryLite');
+mkdirSync(galleryDir, { recursive: true });
+
+for (const meta of STUDIO_TEMPLATES) {
+  const data = {
+    meta,
+    products: DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta),
+    categories: DEFAULT_CATEGORIES_MAP[meta.id] ?? null,
+    niche: TEMPLATE_NICHES_MAP[meta.id] ?? null,
+    tagline: TEMPLATE_TAGLINES_MAP[meta.id] ?? null,
+    paradigmFlag: paradigmFlagFor(
+      getTemplateFeatures(meta.id) as Record<string, unknown> | undefined,
+    ),
+  };
+  writeFileSync(
+    join(galleryDir, `${meta.id}.ts`),
+    `${header}export default ${JSON.stringify(data)};\n`,
+  );
+}
+
+const galleryIndex = STUDIO_TEMPLATES.map((meta) => ({
+  id: meta.id,
+  name: meta.name,
+  nameEn: meta.nameEn,
+  category: meta.category,
+  categoryBadge: meta.categoryBadge,
+  tag: meta.tag,
+  description: meta.description,
+  bgPage: meta.bgPage,
+  accentColor: meta.accentColor,
+  cardBg: meta.cardBg,
+  textColor: meta.textColor,
+  previewImage: meta.previewImage,
+  fontFamily: meta.fontFamily,
+  heroStyle: meta.heroStyle,
+  cardStyle: meta.cardStyle,
+  // templateCardTheme().dark === deriveSafePalette().dark ===
+  // hexLuminance(bgPage) < 0.4 (theme-contrast.ts).
+  dark: hexLuminance(meta.bgPage) < 0.4,
+  designWorld: meta.designWorld ?? null,
+  niche: TEMPLATE_NICHES_MAP[meta.id] ?? null,
+  catalogIndex: TEMPLATE_CATALOG_INDEX.get(meta.id) ?? 0,
+  family: layoutFamilyForPreset(storeLayoutFor(meta.id)),
+  arch: heroArchetypeForTemplate(meta.id),
+  displayFont: displayFontForCatalogTemplate(meta.id),
+}));
+
+writeFileSync(
+  join(root, 'src/components/galleryIndexLite.ts'),
+  `${header}` +
+    `// Gallery list index (Phase 1.6): filter/search/order fields only;\n` +
+    `// full card data loads per template from ./galleryLite/<id>.ts.\n` +
+    `export interface GalleryIndexEntry {\n` +
+    `  id: string; name: string; nameEn: string; category: string;\n` +
+    `  categoryBadge: string; tag: string; description: string;\n` +
+    `  bgPage: string; accentColor: string; cardBg: string;\n` +
+    `  textColor: string; previewImage: string; fontFamily: string;\n` +
+    `  heroStyle: string; cardStyle: string; dark: boolean;\n` +
+    `  designWorld: string | null; niche: string | null;\n` +
+    `  catalogIndex: number; family: string; arch: string;\n` +
+    `  displayFont: string;\n` +
+    `}\n` +
+    `export const GALLERY_INDEX: GalleryIndexEntry[] = ${JSON.stringify(galleryIndex)};\n`,
+);
+
 console.log(
-  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index (client + server)`,
+  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index (client + server) + gallery lite data/index`,
 );

@@ -75,8 +75,10 @@ const OrderModal = React.lazy(() =>
 const SecretAdminGateModal = React.lazy(() =>
   import('./components/SecretAdminGateModal').then((m) => ({ default: m.SecretAdminGateModal })),
 );
-const SupportChatWidget = React.lazy(() =>
-  import('./components/support/SupportChatWidget').then((m) => ({ default: m.SupportChatWidget })),
+// Phase 1.6: light launcher shell streams in after first paint;
+// the full widget chunk loads on launcher click (auto-open).
+const SupportLauncher = React.lazy(() =>
+  import('./components/support/SupportLauncher').then((m) => ({ default: m.SupportLauncher })),
 );
 
 /** Route loading shell: platform theme colours, no layout jump. */
@@ -739,9 +741,9 @@ export const App: React.FC = () => {
           />
         </Suspense>
 
-        {/* M7 mascot support chat (capsule/orb + panel). */}
+        {/* M7 mascot support chat (light launcher shell; widget on click). */}
         <Suspense fallback={null}>
-          <SupportChatWidget />
+          <SupportLauncher />
         </Suspense>
 
         {/* Page scrollbar (right-edge progress thumb). Mounted once per
