@@ -403,6 +403,123 @@ const CloudDiagnosticsSection: React.FC<{
 // ---------------------------------------------------------------------------
 type ProviderStatus = 'loading' | 'resend' | 'emailjs' | 'none' | 'unavailable';
 
+// ---------------------------------------------------------------------------
+// Module 1+2 security status card: Turnstile configuration/mode and
+// the payment-link allowlist, from the admin-only /api/health report
+// (booleans + host names only — secret values never leave the server).
+// ---------------------------------------------------------------------------
+const SecurityStatusSection: React.FC = () => {
+  const [report, setReport] = React.useState<CloudHealthReport | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  React.useEffect(() => {
+    let cancelled = false;
+    void fetchCloudHealth().then((next) => {
+      if (cancelled) return;
+      setReport(next);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const security = report?.security;
+  const turnstile = security?.turnstile;
+  const clientSiteKey = Boolean(
+    ((import.meta.env?.VITE_TURNSTILE_SITE_KEY as string | undefined) ?? '').trim(),
+  );
+  const modeLabel =
+    !turnstile || turnstile.mode === 'off'
+      ? 'مش مفعّل — لسه ما اتهيّأش'
+      : turnstile.mode === 'monitor'
+        ? 'وضع المراقبة (بيتحقق ويسجّل بس، مش بيمنع)'
+        : 'مفعّل وبيمنع الطلبات المشبوهة';
+  return (
+    <section className={`${cardPrimary} p-4 sm:p-6 space-y-4`} aria-label="حالة الحماية" data-security-status-card>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] pb-4">
+        <div>
+          <h2 className="font-black text-lg text-[#141517] flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#C2410C]" strokeWidth={1.75} />
+            حالة الحماية — Turnstile وروابط الدفع
+          </h2>
+          <p className="text-xs font-bold text-[#5A5E68] mt-1 leading-relaxed">
+            التحقق الأمني على تسجيل دخول الأدمن والطلبات والدعم والتتبع ودفع المتاجر،
+            وقائمة دومينات الدفع المعتمدة اللي روابط التجار لازم تكون عليها.
+          </p>
+        </div>
+        {loading ? (
+          <Pill tone="neutral">جاري الفحص…</Pill>
+        ) : turnstile?.mode === 'enforce' ? (
+          <Pill tone="emerald">
+            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+            الحماية شغالة
+          </Pill>
+        ) : (
+          <Pill tone="rose">
+            <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />
+            {modeLabel}
+          </Pill>
+        )}
+      </div>
+      {security && turnstile ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone={turnstile.secretConfigured ? 'emerald' : 'rose'}>
+              TURNSTILE_SECRET_KEY: {turnstile.secretConfigured ? 'متعيّن' : 'مش متعيّن'}
+            </Pill>
+            <Pill tone={clientSiteKey || turnstile.siteKeyConfigured ? 'emerald' : 'rose'}>
+              VITE_TURNSTILE_SITE_KEY: {clientSiteKey || turnstile.siteKeyConfigured ? 'متعيّن' : 'مش متعيّن'}
+            </Pill>
+            <Pill tone={turnstile.mode === 'enforce' ? 'emerald' : 'neutral'}>
+              الوضع: {modeLabel}
+            </Pill>
+          </div>
+          {turnstile.enforcedActions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+              {turnstile.enforcedActions.map((action) => (
+                <Pill key={action} tone="emerald">
+                  <span>{action}</span>
+                </Pill>
+              ))}
+            </div>
+          ) : null}
+          <p className="text-[11px] font-bold text-[#5A5E68] leading-relaxed">
+            الدومينات المسموحة للتحقق:{' '}
+            <span dir="ltr">{turnstile.allowedHostnames.join('، ')}</span>
+            {' — '}للتحكم في الإطلاق التدريجي استخدم{' '}
+            <span dir="ltr">TURNSTILE_ENFORCE</span> (monitor للمراقبة، أو قائمة
+            أكشنز مفصولة بفواصل، أو احذفه للتفعيل الكامل).
+          </p>
+          <div className="space-y-1.5">
+            <p className="text-xs font-black text-[#141517]">دومينات الدفع المعتمدة</p>
+            <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+              {security.paymentAllowlist.instapayHosts.map((host) => (
+                <Pill key={host} tone="emerald">
+                  <span>{host}</span>
+                </Pill>
+              ))}
+              {security.paymentAllowlist.gatewayHosts.map((host) => (
+                <Pill key={host} tone="neutral">
+                  <span>{host}</span>
+                </Pill>
+              ))}
+            </div>
+            <p className="text-[11px] font-bold text-[#5A5E68] leading-relaxed">
+              أي رابط دفع برّه القائمة دي (أو http أو IP أو دومين مقنّع) بيترفض وقت
+              الحفظ وبيتشال قبل ما يوصل للزبون.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs font-bold text-[#5A5E68] leading-relaxed" role="status">
+          {loading
+            ? 'جاري قراءة حالة الحماية من السيرفر…'
+            : 'حالة الحماية مش متاحة من السيرفر دلوقتي — النشر الحالي أقدم من وحدة الحماية، أو خدمة الفحص مش شغالة.'}
+        </p>
+      )}
+    </section>
+  );
+};
+
 const EmailNotificationsSection: React.FC<{
   onToast?: (message: string, ok: boolean) => void;
 }> = ({ onToast }) => {
@@ -954,6 +1071,9 @@ export const IntegrationsModule: React.FC<IntegrationsModuleProps> = (props) => 
     <div className="space-y-4">
       {/* 0) Cloud diagnostics (M1): /api/health bar + copy master SQL */}
       <CloudDiagnosticsSection onToast={props.onToast} />
+
+      {/* 0b) Module 1+2 security status (Turnstile + payment allowlist) */}
+      <SecurityStatusSection />
 
       {/* 1) Email notifications */}
       <EmailNotificationsSection onToast={props.onToast} />

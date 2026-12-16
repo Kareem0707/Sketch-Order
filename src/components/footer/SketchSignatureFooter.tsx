@@ -35,14 +35,15 @@
 // handles (pills without a real href render as plain pills), InstaPay
 // discount tag only when instapayDiscountPct is actually set,
 // signatureMode 'whitelabel' renders null, logical RTL/LTR properties.
-import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
+import { useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, Flag } from 'lucide-react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import { safeUrl } from '../../utils/safe-url';
 import { BrandLogoMark } from '../storefront/BrandLogoMark';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
 import { SketchBadge } from './SketchBadge';
+import { ReportAbuseModal } from '../storefront/ReportAbuseModal';
 import type { SketchOrderSealMode } from './SketchOrderSeal';
 
 export type SignatureFooterVariant = 'storefront' | 'platform';
@@ -166,6 +167,10 @@ export interface SignatureFooterProps {
   /** One of the 10 footer styles, or a 42-layout footer-axis value.
    *  Undefined = signature layout (platform / legacy callers). */
   footerStyle?: FooterStyle | FooterAxisValue;
+  /** Module 3: show «إبلاغ عن مخالفة» + report modal. Opt-in —
+   *  ONLY the live store passes true; Studio/demo previews never
+   *  offer reporting a store that does not exist yet. */
+  enableAbuseReport?: boolean;
   /** Explicit mobile flag from the host preview (Studio/modal device
    *  mode). Undefined = container queries decide from render width
    *  (live store: mobile below 1024px, desktop at/above). */
@@ -269,13 +274,13 @@ const PLATFORM_SHOP_LINKS: SignatureFooterShopLink[] = [
 const DEFAULT_POLICY_LINKS: SignatureFooterPolicyLink[] = [
   { label: 'الشحن والتوصيل', href: '#/privacy' },
   { label: 'الاستبدال والاسترجاع', href: '#/privacy' },
-  { label: 'الشروط والأحكام', href: '#/privacy' },
+  { label: 'الشروط والأحكام', href: '#/terms' },
   { label: 'سياسة الخصوصية', href: '#/privacy' },
 ];
 
 const PLATFORM_POLICY_LINKS: SignatureFooterPolicyLink[] = [
   { label: 'سياسة الخصوصية', href: '#/privacy' },
-  { label: 'الشروط والأحكام', href: '#/privacy' },
+  { label: 'الشروط والأحكام', href: '#/terms' },
   { label: 'الشحن والتوصيل', href: '#/privacy' },
   { label: 'الاستبدال والاسترجاع', href: '#/privacy' },
 ];
@@ -396,10 +401,12 @@ export function SketchSignatureFooter({
   className,
   footerStyle,
   isMobileView,
+  enableAbuseReport = false,
 }: SignatureFooterProps) {
   // Storefront variant follows the store language (ar|en); the platform
   // footer keeps its Arabic copy regardless (ft = identity there).
   const { st } = useStoreLanguage();
+  const [abuseReportOpen, setAbuseReportOpen] = useState(false);
   const ft = variant === 'platform' ? (x: string) => x : st;
   if (signatureMode === 'whitelabel') return null;
 
@@ -698,6 +705,18 @@ export function SketchSignatureFooter({
         >
           © {year} {storeName}
         </p>
+        <span className="flex shrink-0 items-center gap-2">
+        {enableAbuseReport && !isPlatform && storeSlug ? (
+          <button
+            type="button"
+            onClick={() => setAbuseReportOpen(true)}
+            data-footer-report-abuse
+            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border ${BORDER} ${SURFACE} px-3 text-xs font-bold ${FOCUS}`}
+          >
+            <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{ft('إبلاغ عن مخالفة')}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={handleBackToTop}
@@ -708,6 +727,7 @@ export function SketchSignatureFooter({
           <ChevronUp className="h-4 w-4" aria-hidden="true" />
           <span>{ft('للأعلى')}</span>
         </button>
+        </span>
       </div>
       <div
         data-legal-row="b"
@@ -1019,6 +1039,13 @@ export function SketchSignatureFooter({
               {body}
             </div>
           </footer>
+          {abuseReportOpen && storeSlug ? (
+            <ReportAbuseModal
+              storeSlug={storeSlug}
+              storeName={storeName}
+              onClose={() => setAbuseReportOpen(false)}
+            />
+          ) : null}
         </div>
       </MotionConfig>
     </LazyMotion>

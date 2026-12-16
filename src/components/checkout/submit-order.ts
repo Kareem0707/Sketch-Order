@@ -48,8 +48,12 @@ export interface CheckoutSubmitPayload {
     /** English one-word template display name (Kareem's rule). */
     templateNameEn: string;
     storeType: string;
+    /** Required terms checkbox (Module 4) — server rejects false. */
+    termsAccepted: boolean;
   };
   receipt: CheckoutReceiptPayload;
+  /** Module 1 Turnstile token (order_submit), when configured. */
+  turnstileToken?: string;
 }
 
 export interface OrderPriceBreakdown {
@@ -191,6 +195,7 @@ export async function postOrderSubmit(
   // with guidance instead. 413 = not retryable as-is.
   const requestBody = JSON.stringify({
     ...payload.order,
+    turnstileToken: payload.turnstileToken,
     orderCode: payload.idempotencyKey,
     receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`,
     receiptName: payload.receipt.fileName,

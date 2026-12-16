@@ -176,7 +176,7 @@ export const StoresModule: React.FC<StoresModuleProps> = ({
                       }
                     >
                       <Power className="w-4 h-4" strokeWidth={1.75} />
-                      {isActive ? 'إيقاف المتجر' : 'إعادة تفعيل'}
+                      {isActive ? 'إيقاف فوري (Kill Switch)' : 'إعادة تفعيل'}
                     </button>
                     )}
                     <button

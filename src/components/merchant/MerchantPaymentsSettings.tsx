@@ -4,7 +4,11 @@
 // card logos render monochrome. Validation + persistence live in the
 // portal save handler (lib/merchantPayments.validatePaymentSettings).
 import React from 'react';
-import { Banknote, CreditCard, Landmark, Smartphone } from 'lucide-react';
+import { Banknote, CreditCard, Landmark, ShieldCheck, Smartphone } from 'lucide-react';
+import {
+  checkPaymentUrl,
+  type PaymentLinkKind,
+} from '../../utils/payment-url-guard';
 import type {
   AcceptedCard,
   MerchantPaymentSettings,
@@ -115,6 +119,32 @@ const ReceiptToggle: React.FC<{
   </label>
 );
 
+/** Module 2: live allowlist verdict under a payment-link input —
+ *  green verified-host pill, or the exact Arabic rejection. */
+const PaymentHostPill: React.FC<{ value: string; kind: PaymentLinkKind }> = ({
+  value,
+  kind,
+}) => {
+  if (!value.trim()) return null;
+  const verdict = checkPaymentUrl(value, kind);
+  if (!verdict.ok) {
+    return (
+      <span role="alert" data-payment-host-pill="rejected" className="mt-1.5 block text-[11px] font-black leading-relaxed text-red-600 dark:text-red-400">
+        {verdict.messageAr}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-payment-host-pill="verified"
+      className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300"
+    >
+      <ShieldCheck className="h-3.5 w-3.5" />
+      دومين دفع معتمد: <span dir="ltr">{verdict.host}</span>
+    </span>
+  );
+};
+
 const CARD_LABELS: Array<[AcceptedCard, string]> = [
   ['visa', 'Visa'],
   ['mastercard', 'Mastercard'],
@@ -197,6 +227,7 @@ export const MerchantPaymentsSettings: React.FC<Props> = ({ value, onChange, dar
               onChange={(e) => set({ instapay: { ...value.instapay, paymentLink: e.target.value } })}
               className={`${inputCls} text-left`}
             />
+            <PaymentHostPill value={value.instapay.paymentLink ?? ''} kind="instapay" />
           </label>
           <NumField
             label="خصم الدفع المسبق % (0 - 20)"
@@ -287,6 +318,7 @@ export const MerchantPaymentsSettings: React.FC<Props> = ({ value, onChange, dar
               onChange={(e) => set({ onlineGateway: { ...og, checkoutUrl: e.target.value } })}
               className={`${inputCls} text-left`}
             />
+            <PaymentHostPill value={og.checkoutUrl ?? ''} kind="gateway" />
           </label>
           <label className="block sm:col-span-2">
             <span className={labelCls}>رقم التاجر / المفتاح العام عند البوابة (اختياري)</span>

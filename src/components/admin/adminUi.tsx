@@ -25,6 +25,7 @@ export type AdminSectionId =
   | 'backups'
   | 'audit'
   | 'integrations'
+  | 'security'
   | 'support';
 
 export const ADMIN_SECTION_TITLES: Record<AdminSectionId, string> = {
@@ -37,6 +38,7 @@ export const ADMIN_SECTION_TITLES: Record<AdminSectionId, string> = {
   backups: 'النسخ الاحتياطية',
   audit: 'سجل التدقيق',
   integrations: 'التكاملات والإشعارات والأمان',
+  security: 'الأمان والصيانة',
   support: 'رسائل الدعم',
 };
 

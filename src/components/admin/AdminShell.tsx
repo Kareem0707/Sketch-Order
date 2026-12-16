@@ -24,6 +24,7 @@ import {
   ScrollText,
   Search,
   Settings2,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Tags,
@@ -129,6 +130,7 @@ const NAV_GROUPS: {
       { id: 'backups', label: 'النسخ الاحتياطية', icon: <Archive className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
       { id: 'audit', label: 'سجل التدقيق', icon: <ScrollText className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
       { id: 'integrations', label: 'التكاملات والإشعارات والأمان', icon: <Settings2 className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
+      { id: 'security', label: 'الأمان والصيانة', icon: <ShieldCheck className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
     ],
   },
 ];

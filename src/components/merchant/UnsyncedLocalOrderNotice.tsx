@@ -10,7 +10,7 @@
 //   «حذف»              — drop the quarantined local record.
 // Rendered by Navbar (مواقعي dropdown), OrderTrackingPage (طلباتي)
 // and ClientMerchantPortal (pending screen + dashboard).
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronDown, CloudUpload, Loader2, Trash2 } from 'lucide-react';
 import {
   deleteUnsyncedLocalOrder,
@@ -18,6 +18,11 @@ import {
   type UnsyncedLocalOrder,
 } from '../../lib/userSync';
 import { playClick } from '../../utils/soundEffects';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../../utils/turnstile-loader';
 
 export const UnsyncedLocalOrderNotice: React.FC<{
   order: UnsyncedLocalOrder;
@@ -28,13 +33,25 @@ export const UnsyncedLocalOrderNotice: React.FC<{
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<'upload' | 'delete' | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  // Module 1 Turnstile (order_resend) — widget mounts when the
+  // notice is opened, so the script stays lazy.
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
 
   const handleUpload = async () => {
     if (busy) return;
+    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      setNote({ ok: false, text: TURNSTILE_WAIT_AR });
+      return;
+    }
     playClick();
     setBusy('upload');
     setNote(null);
-    const result = await uploadUnsyncedLocalOrder(order.orderCode);
+    const result = await uploadUnsyncedLocalOrder(
+      order.orderCode,
+      turnstileTokenRef.current ?? undefined,
+    );
+    turnstileResetRef.current?.();
     setBusy(null);
     if (result.ok) {
       onChanged?.();
@@ -94,6 +111,16 @@ export const UnsyncedLocalOrderNotice: React.FC<{
             ) : null}
             . ابعته عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
           </p>
+          <TurnstileWidget
+            action="order_resend"
+            onToken={(token) => {
+              turnstileTokenRef.current = token;
+            }}
+            resetRef={turnstileResetRef}
+            theme={isDarkMode ? 'dark' : 'light'}
+            language="ar"
+            className="flex justify-center"
+          />
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"

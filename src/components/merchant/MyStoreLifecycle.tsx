@@ -32,6 +32,11 @@ import { compressReceiptImage, isImageFile } from '../../utils/compress-receipt'
 import { supabase } from '../../lib/supabase';
 import { safeLocalSet } from '../../lib/safe';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../../utils/turnstile-loader';
 
 /** English one-word template name for an entry, never Arabic. */
 export function entryTemplateNameEn(entry: MyStoreEntry): string {
@@ -177,6 +182,9 @@ export const ResendOrderButton: React.FC<{
     Math.ceil(resendCooldownLeftMs(entry) / 1000),
   );
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
+  // Module 1 Turnstile (order_resend).
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -190,6 +198,10 @@ export const ResendOrderButton: React.FC<{
 
   const doResend = async (receiptUrl: string) => {
     if (busy) return;
+    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      setNote({ ok: false, text: TURNSTILE_WAIT_AR });
+      return;
+    }
     setBusy(true);
     setNote(null);
     try {
@@ -213,6 +225,7 @@ export const ResendOrderButton: React.FC<{
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({
+          turnstileToken: turnstileTokenRef.current ?? undefined,
           orderCode: entry.orderCode ?? '',
           storeName: entry.brandName,
           storeSlug: entry.slug,
@@ -228,6 +241,7 @@ export const ResendOrderButton: React.FC<{
           studioConfig: entry.studioConfig ?? null,
         }),
       });
+      turnstileResetRef.current?.();
       const body = (await res.json().catch(() => null)) as ResendResponse | null;
       if (!res.ok || !body?.ok) {
         const failure = new Error(
@@ -326,6 +340,16 @@ export const ResendOrderButton: React.FC<{
           void handleReceiptPick(e.target.files?.[0]);
           e.target.value = '';
         }}
+      />
+      <TurnstileWidget
+        action="order_resend"
+        onToken={(token) => {
+          turnstileTokenRef.current = token;
+        }}
+        resetRef={turnstileResetRef}
+        theme={isDarkMode ? 'dark' : 'light'}
+        language="ar"
+        className="flex justify-center"
       />
       <button
         type="button"
