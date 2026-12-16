@@ -320,7 +320,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث بالاسم أو الرقم (#39)..."
-              className="w-full pr-8 pl-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-white placeholder-slate-500 outline-none focus:border-[#38BDF8] transition-colors"
+              className="w-full pr-8 pl-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-base text-white placeholder-slate-500 outline-none focus:border-[#38BDF8] transition-colors"
             />
           </div>
         </div>
@@ -585,7 +585,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   value={trackingCode}
                   onChange={(e) => setTrackingCode(e.target.value)}
                   placeholder="مثال: #1042 أو 01012345678"
-                  className="w-full p-2.5 sm:p-3 rounded-2xl bg-white/5 border border-white/15 text-xs sm:text-sm text-white font-mono outline-none focus:border-[#38BDF8]"
+                  className="w-full p-2.5 sm:p-3 rounded-2xl bg-white/5 border border-white/15 text-base text-white font-mono outline-none focus:border-[#38BDF8]"
                 />
               </div>
               <button

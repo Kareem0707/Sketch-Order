@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 
 // SketchSelect — the ONE dropdown (Module 6; storefront audit C
 // 2026-12-15). Replaces every native select element on platform
@@ -17,12 +17,19 @@ import { Check, ChevronDown } from 'lucide-react';
 // Behaviour contract:
 // - Mobile (<640px): bottom sheet — fixed inset-x-3 bottom-3,
 //   max-h-55dvh, z-100 over a dim backdrop, drag-handle bar on top.
-// - Desktop: menu anchored to the trigger (same width), max-h-240px;
-//   flips UP above the trigger when less than 240px is free below it.
+// - Desktop: menu anchored to the trigger (same width), max-h-240px
+//   list; flips UP above the trigger when less than 240px is free.
 // - The menu is portalled to <body> so modal/toolbar overflow can
 //   never clip it; position recomputes on scroll/resize while open.
 // - Keyboard: arrows move, Enter/Space pick, Esc closes and returns
 //   focus to the trigger. role=listbox/option with aria-selected.
+// - Long lists (>12 options, e.g. the 27 governorates) get a search
+//   box (Wave 5, FLOW-16): Arabic-normalized filtering (أ/إ/آ→ا,
+//   ة→ه, ى→ي, diacritics/tatweel stripped), Enter picks the first
+//   match, ArrowDown moves into the list. `searchable` overrides.
+// - Option identity is index-unique (Wave 5, FLOW-16): duplicate
+//   values (same value in two groups) get distinct React keys,
+//   refs and keyboard targets instead of colliding on `value`.
 // - theme: 'auto' follows the site .dark class; 'light'/'dark' pin
 //   the menu for surfaces with their own theme (admin is always
 //   light, Studio/quote modal carry an independent dark flag).
@@ -60,6 +67,10 @@ export interface SketchSelectProps {
   /** Inline style for the trigger (hosts whose field styling is an
    *  inline style object, e.g. VoltLab/Numo COD forms). */
   triggerStyle?: React.CSSProperties;
+  /** Search box in the menu. Default: on when options.length > 12. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  emptyLabel?: string;
 }
 
 type MenuPlacement =
@@ -68,6 +79,27 @@ type MenuPlacement =
 
 const MENU_MAX_HEIGHT = 240;
 const MENU_GAP = 6;
+const SEARCH_THRESHOLD = 12;
+
+/** Arabic-insensitive search normalization (also lowercases Latin). */
+export function normalizeSelectSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .trim();
+}
+
+interface IndexedOption {
+  option: SketchSelectOption;
+  /** Index-unique identity — never the (possibly duplicated) value. */
+  uid: string;
+  index: number;
+}
 
 export const SketchSelect: React.FC<SketchSelectProps> = ({
   value,
@@ -86,16 +118,36 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
   accentColor,
   menuFontFamily,
   triggerStyle,
+  searchable,
+  searchPlaceholder = 'ابحث…',
+  emptyLabel = 'لا توجد نتائج مطابقة',
 }) => {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [placement, setPlacement] = useState<MenuPlacement>({ mode: 'below', left: 0, width: 0, top: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
   const listboxId = useId();
 
-  const selected = options.find((o) => o.value === value);
+  const showSearch = searchable ?? options.length > SEARCH_THRESHOLD;
+  const indexed = useMemo<IndexedOption[]>(
+    () => options.map((option, index) => ({ option, index, uid: `${index}:${option.group ?? ''}:${option.value}` })),
+    [options],
+  );
+  const selectedEntry = indexed.find((e) => e.option.value === value);
+  const selected = selectedEntry?.option;
   const triggerLabel = selected?.label ?? (value ? value : placeholder ?? '');
+  const filtered = useMemo(() => {
+    const q = normalizeSelectSearch(query);
+    if (!showSearch || !q) return indexed;
+    return indexed.filter(
+      (e) =>
+        normalizeSelectSearch(e.option.label).includes(q) ||
+        normalizeSelectSearch(e.option.value).includes(q),
+    );
+  }, [indexed, query, showSearch]);
 
   const computePlacement = useCallback((): MenuPlacement => {
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches) {
@@ -118,12 +170,14 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
 
   const openMenu = useCallback(() => {
     if (disabled) return;
+    setQuery('');
     setPlacement(computePlacement());
     setOpen(true);
   }, [computePlacement, disabled]);
 
   const closeMenu = useCallback((refocus = false) => {
     setOpen(false);
+    setQuery('');
     if (refocus) triggerRef.current?.focus();
   }, []);
 
@@ -140,13 +194,17 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
     };
   }, [open, computePlacement]);
 
-  // Focus the selected option (or the first enabled one) on open.
+  // Focus the search box (long lists) or the selected option (or the
+  // first enabled one) on open.
   useLayoutEffect(() => {
     if (!open) return;
-    const firstEnabled = options.find((o) => !o.disabled)?.value;
-    const target =
-      optionRefs.current.get(value) ??
-      (firstEnabled !== undefined ? optionRefs.current.get(firstEnabled) : undefined);
+    if (showSearch) {
+      searchRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const firstEnabled = indexed.find((e) => !e.option.disabled);
+    const targetUid = selectedEntry?.uid ?? firstEnabled?.uid;
+    const target = targetUid ? optionRefs.current.get(targetUid) : undefined;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +214,13 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
     if (option.disabled) return;
     onChange(option.value);
     closeMenu(true);
+  };
+
+  const focusEntry = (entry: IndexedOption | undefined) => {
+    if (!entry) return;
+    const el = optionRefs.current.get(entry.uid);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'nearest' });
   };
 
   const handleMenuKeyDown = (e: React.KeyboardEvent) => {
@@ -168,21 +233,32 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
       closeMenu();
       return;
     }
+    const fromSearch = document.activeElement === searchRef.current;
+    if (fromSearch && e.key === 'Enter') {
+      e.preventDefault();
+      const first = filtered.find((entry) => !entry.option.disabled);
+      if (first) pick(first.option);
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
-    const enabled = options.filter((o) => !o.disabled);
+    const enabled = filtered.filter((entry) => !entry.option.disabled);
     if (!enabled.length) return;
-    const currentValue = (document.activeElement as HTMLElement | null)?.dataset?.sketchOptionValue;
-    const currentIndex = enabled.findIndex((o) => o.value === currentValue);
+    if (fromSearch) {
+      focusEntry(e.key === 'ArrowUp' || e.key === 'End' ? enabled[enabled.length - 1] : enabled[0]);
+      return;
+    }
+    const currentUid = (document.activeElement as HTMLElement | null)?.dataset?.sketchOptionUid;
+    const currentIndex = enabled.findIndex((entry) => entry.uid === currentUid);
     let nextIndex: number;
     if (e.key === 'Home') nextIndex = 0;
     else if (e.key === 'End') nextIndex = enabled.length - 1;
     else if (e.key === 'ArrowDown') nextIndex = Math.min(enabled.length - 1, currentIndex + 1);
-    else nextIndex = Math.max(0, currentIndex - 1);
-    const next = enabled[nextIndex];
-    const el = next ? optionRefs.current.get(next.value) : undefined;
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: 'nearest' });
+    else if (currentIndex <= 0 && showSearch) {
+      searchRef.current?.focus({ preventScroll: true });
+      return;
+    } else nextIndex = Math.max(0, currentIndex - 1);
+    focusEntry(enabled[nextIndex]);
   };
 
   const menuTheme =
@@ -260,9 +336,6 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
             />
             <div
               ref={menuRef}
-              id={listboxId}
-              role="listbox"
-              aria-label={ariaLabel}
               dir={dir}
               onKeyDown={handleMenuKeyDown}
               style={{
@@ -278,63 +351,97 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
               }}
               className={
                 placement.mode === 'sheet'
-                  ? `fixed inset-x-3 bottom-3 z-[100] max-h-[55dvh] overflow-y-auto overscroll-contain rounded-2xl border-2 p-1.5 shadow-2xl ${menuTheme}`
-                  : `fixed z-[100] max-h-[240px] overflow-y-auto overscroll-contain rounded-xl border-2 p-1 shadow-xl ${menuTheme}`
+                  ? `fixed inset-x-3 bottom-3 z-[100] flex max-h-[55dvh] flex-col rounded-2xl border-2 p-1.5 shadow-2xl ${menuTheme}`
+                  : `fixed z-[100] flex flex-col rounded-xl border-2 p-1 shadow-xl ${menuTheme}`
               }
             >
               {placement.mode === 'sheet' && (
-                <div aria-hidden="true" className="mx-auto mb-1.5 mt-1 h-1.5 w-10 rounded-full bg-current opacity-20" />
+                <div aria-hidden="true" className="mx-auto mb-1.5 mt-1 h-1.5 w-10 shrink-0 rounded-full bg-current opacity-20" />
               )}
-              {options.map((option) => {
-                const showGroup = option.group !== undefined && option.group !== lastGroup;
-                lastGroup = option.group;
-                const isSelected = option.value === value;
-                return (
-                  <React.Fragment key={`${option.group ?? ''}:${option.value}`}>
-                    {showGroup && (
-                      <div className="px-3 pb-1 pt-2.5 text-[11px] font-black uppercase tracking-wide opacity-50">
-                        {option.group}
-                      </div>
-                    )}
-                    <button
-                      ref={(el) => {
-                        if (el) optionRefs.current.set(option.value, el);
-                        else optionRefs.current.delete(option.value);
-                      }}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      disabled={option.disabled}
-                      data-sketch-option-value={option.value}
-                      onClick={() => pick(option)}
-                      style={
-                        isSelected && accentColor
-                          ? {
-                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
-                            }
-                          : undefined
-                      }
-                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:py-2 ${
-                        isSelected
-                          ? `${accentColor ? '' : 'bg-[#D9722B]/[0.07]'} font-black`
-                          : `font-bold ${optionHover}`
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1 leading-snug">{option.label}</span>
-                      {isSelected && (
-                        <Check
-                          className={`h-4 w-4 shrink-0 ${accentColor ? '' : 'text-[#D9722B]'}`}
-                          style={accentColor ? { color: accentColor } : undefined}
-                          aria-hidden="true"
-                        />
+              {showSearch && (
+                <div className="relative shrink-0 px-1 pb-1.5 pt-0.5">
+                  <Search
+                    className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-[calc(50%+2px)] opacity-50"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    data-sketch-select-search
+                    className="w-full rounded-lg border border-current/20 bg-transparent py-2 pe-3 ps-9 text-base font-bold outline-none placeholder:opacity-50 focus:border-[var(--sketch-select-accent,#D9722B)]"
+                    style={
+                      accentColor
+                        ? ({ '--sketch-select-accent': accentColor } as React.CSSProperties)
+                        : undefined
+                    }
+                  />
+                </div>
+              )}
+              <div
+                id={listboxId}
+                role="listbox"
+                aria-label={ariaLabel}
+                className="min-h-0 overflow-y-auto overscroll-contain"
+                style={placement.mode === 'sheet' ? undefined : { maxHeight: MENU_MAX_HEIGHT }}
+              >
+                {filtered.map(({ option, uid }) => {
+                  const showGroup = option.group !== undefined && option.group !== lastGroup;
+                  lastGroup = option.group;
+                  const isSelected = selectedEntry?.uid === uid;
+                  return (
+                    <React.Fragment key={uid}>
+                      {showGroup && (
+                        <div className="px-3 pb-1 pt-2.5 text-[11px] font-black uppercase tracking-wide opacity-50">
+                          {option.group}
+                        </div>
                       )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
-              {options.length === 0 && (
-                <div className="px-3 py-2.5 text-sm font-bold opacity-50">—</div>
-              )}
+                      <button
+                        ref={(el) => {
+                          if (el) optionRefs.current.set(uid, el);
+                          else optionRefs.current.delete(uid);
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={option.disabled}
+                        data-sketch-option-value={option.value}
+                        data-sketch-option-uid={uid}
+                        onClick={() => pick(option)}
+                        style={
+                          isSelected && accentColor
+                            ? {
+                                backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+                              }
+                            : undefined
+                        }
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:py-2 ${
+                          isSelected
+                            ? `${accentColor ? '' : 'bg-[#D9722B]/[0.07]'} font-black`
+                            : `font-bold ${optionHover}`
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1 leading-snug">{option.label}</span>
+                        {isSelected && (
+                          <Check
+                            className={`h-4 w-4 shrink-0 ${accentColor ? '' : 'text-[#D9722B]'}`}
+                            style={accentColor ? { color: accentColor } : undefined}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+                {filtered.length === 0 && (
+                  <div className="px-3 py-2.5 text-sm font-bold opacity-50" data-sketch-select-empty>
+                    {options.length === 0 ? '—' : emptyLabel}
+                  </div>
+                )}
+              </div>
             </div>
           </>,
           document.body,

@@ -14,10 +14,12 @@
 //    A local pending order missing from the cloud response surfaces
 //    ONLY as unsyncedLocalOrders (collapsible notice, not a card,
 //    not in the badge). Sync failure = empty list + error note.
-//  - ANONYMOUS (no Google profile/session; sketch_client_email is
-//    only a typed-email hint from the order form): behavior is
-//    unchanged — local device records + direct canonical-table reads
-//    (admin_orders / tenant_stores / website_orders) by that email.
+//  - ANONYMOUS (FLOW-24, Wave 2): مواقعي is auth-only for cloud
+//    data. A typed sketch_client_email hint NEVER queries remote
+//    tables (anyone could type someone else's email and enumerate
+//    their stores/orders) and never opens a realtime subscription.
+//    Anonymous sees only this device's own local records; the
+//    navbar prompts Google sign-in for the cloud list.
 //
 // Freshness: 20s visibility-aware polling (authenticated polls are
 // throttled syncs; manual/realtime refreshes sync immediately),
@@ -35,6 +37,11 @@ import {
   type UnsyncedLocalOrder,
 } from '../lib/userSync';
 import { cloudSyncEntryRows } from '../lib/userScope';
+import {
+  queryOwnerTenantStores,
+  queryPublicTenantStores,
+} from '../lib/tenantStoreReads';
+import { safeJsonParse } from '../lib/safe';
 
 export type { UnsyncedLocalOrder } from '../lib/userSync';
 
@@ -333,69 +340,11 @@ const TABLE_SPECS: {
 ];
 
 /** Missing table/column = source not deployed yet, not a user error. */
-function isMissingSchemaError(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  const code = error.code ?? '';
-  const msg = error.message ?? '';
-  return (
-    code === '42P01' || // undefined_table
-    code === '42703' || // undefined_column
-    code === 'PGRST205' || // table not in schema cache
-    code === 'PGRST204' || // column not in schema cache
-    /does not exist|could not find the table|schema cache/i.test(msg)
-  );
-}
-
-async function queryTableByIdentity(
-  spec: (typeof TABLE_SPECS)[number],
-  identity: MyStoresIdentity,
-): Promise<{ rows: Row[]; hardError: boolean }> {
-  if (!supabase) return { rows: [], hardError: false };
-  const seen = new Set<string>();
-  const rows: Row[] = [];
-  let attempts = 0;
-  let hardErrors = 0;
-  const run = async (build: (q: any) => any) => {
-    attempts += 1;
-    try {
-      const { data, error } = await build(supabase!.from(spec.table).select('*'));
-      if (error) {
-        if (!isMissingSchemaError(error)) hardErrors += 1;
-        return;
-      }
-      for (const row of (data ?? []) as Row[]) {
-        const id = str(row.id) ?? str(row.tenant_id) ?? JSON.stringify(row);
-        if (!seen.has(id)) {
-          seen.add(id);
-          rows.push(row);
-        }
-      }
-    } catch {
-      hardErrors += 1;
-    }
-  };
-  if (identity.email) {
-    for (const col of spec.emailCols) {
-      // ilike without wildcards = case-insensitive equality. Escape
-      // LIKE wildcards in the email itself (% _ \) so a crafted
-      // address can never widen the match.
-      const escaped = identity.email.replace(/[%_\\]/g, (c) => `\\${c}`);
-      await run((q) => q.ilike(col, escaped));
-    }
-  }
-  if (identity.userId) {
-    for (const col of spec.userCols) {
-      await run((q) => q.eq(col, identity.userId));
-    }
-  }
-  return { rows, hardError: attempts > 0 && hardErrors === attempts && rows.length === 0 };
-}
-
 function readLocalJson(key: string): unknown {
   try {
     if (typeof localStorage === 'undefined') return null;
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? safeJsonParse(raw) : null;
   } catch {
     return null;
   }
@@ -433,48 +382,9 @@ export function localMyStoreEntries(identity: MyStoresIdentity): MyStoreEntry[] 
       if (entry) entries.push(entry);
     }
   }
-  // M4 cloud-sync cache (written by /api/user/sync hydrate): the
-  // owner's stores+orders from ANY device. Only trusted when the
-  // cache belongs to the current identity; archived rows are
-  // already excluded server-side and filtered again here.
-  const stateCache = readLocalJson('sketch_user_state_cache') as Row | null;
-  const cacheEmail = (str(stateCache?.email) ?? '').toLowerCase();
-  if (email && cacheEmail === email) {
-    const syncedOrders = readLocalJson('sketch_user_orders_cache');
-    if (Array.isArray(syncedOrders)) {
-      for (const order of syncedOrders as Row[]) {
-        if (!order || typeof order !== 'object') continue;
-        if (str(order.status) === 'archived') continue;
-        const entry = rowToMyStoreEntry(
-          {
-            ...order,
-            subdomain: order.slug,
-            display_id: order.orderCode,
-            status:
-              order.status === 'approved'
-                ? 'deployed_live'
-                : order.status === 'rejected'
-                  ? 'rejected'
-                  : 'pending_review',
-          },
-          'website_orders',
-        );
-        if (entry) entries.push(entry);
-      }
-    }
-    const syncedStores = readLocalJson('sketch_user_stores_cache');
-    if (Array.isArray(syncedStores)) {
-      for (const store of syncedStores as Row[]) {
-        if (!store || typeof store !== 'object') continue;
-        if (str(store.status) === 'archived') continue;
-        const entry = rowToMyStoreEntry(
-          { ...store, subdomain: store.slug },
-          'tenant_stores',
-        );
-        if (entry) entries.push(entry);
-      }
-    }
-  }
+  // FLOW-24: the /api/user/sync caches belong to a signed-in
+  // identity and are wiped on sign-out — anonymous local entries
+  // never resurrect them by typed-email match.
   return entries;
 }
 
@@ -511,45 +421,20 @@ export async function fetchMyStores(
       error:
         syncError?.email === email
           ? syncError.messageAr
-          : 'تعذّر تحميل متاجرك من السحابة دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
+          : 'تعذّر تحميل متاجرك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».',
       failedSources: ['/api/user/sync'],
     };
   }
 
-  const entries: MyStoreEntry[] = [...localMyStoreEntries({ ...identity, email })];
-  const failedSources: string[] = [];
-  let remoteAttempted = false;
-  let remoteHardFailed = 0;
-  let remoteOk = 0;
-
-  if (isSupabaseConfigured && supabase && (email || identity.userId)) {
-    const results = await Promise.all(
-      TABLE_SPECS.map(async (spec) => ({ spec, ...(await queryTableByIdentity(spec, { email, userId: identity.userId })) })),
-    );
-    for (const { spec, rows, hardError } of results) {
-      remoteAttempted = true;
-      if (hardError) {
-        remoteHardFailed += 1;
-        failedSources.push(spec.table);
-      } else {
-        remoteOk += 1;
-      }
-      for (const row of rows) {
-        const entry = rowToMyStoreEntry(row, spec.source);
-        if (entry) entries.push(entry);
-      }
-    }
-  }
-
-  const merged = mergeMyStoreEntries(entries);
-  // Surface an error only when we have an identity, Supabase is
-  // configured, EVERY remote source hard-failed, and we have nothing
-  // real to show — a partial failure still renders the real rows.
-  const error =
-    remoteAttempted && remoteOk === 0 && remoteHardFailed > 0 && merged.length === 0
-      ? 'تعذّر تحميل متاجرك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».'
-      : null;
-  return { entries: merged, unsyncedLocalOrders: [], error, failedSources };
+  // FLOW-24: anonymous = this device's local records only. No
+  // remote typed-email queries, ever.
+  const entries = localMyStoreEntries({ ...identity, email });
+  return {
+    entries: mergeMyStoreEntries(entries),
+    unsyncedLocalOrders: [],
+    error: null,
+    failedSources: [],
+  };
 }
 
 /**
@@ -613,13 +498,24 @@ export async function fetchPendingStoreBySlug(
     tenant_stores: ['subdomain'],
   };
   for (const spec of TABLE_SPECS) {
+    // FLOW-24: anonymous holding-page lookup touches only the
+    // public tenant-store view; order tables (select '*') are
+    // authenticated-owner reads under RLS.
+    if (!authenticated && spec.table !== 'tenant_stores') continue;
     for (const col of slugCols[spec.table]) {
       try {
-        const { data, error } = await supabase
-          .from(spec.table)
-          .select('*')
-          .ilike(col, slug.replace(/[%_\\]/g, (c) => `\\${c}`))
-          .limit(5);
+        // SEC-18: tenant_stores via owner view (a signed-in owner
+        // sees their pending store) with a public-columns fallback;
+        // never select('*') on the base table.
+        const build = (q: any) =>
+          q.ilike(col, slug.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(5);
+        let { data, error } =
+          spec.table === 'tenant_stores'
+            ? await queryOwnerTenantStores(build)
+            : await build(supabase.from(spec.table).select('*'));
+        if (spec.table === 'tenant_stores' && error) {
+          ({ data, error } = await queryPublicTenantStores(build));
+        }
         if (error || !data) continue;
         for (const row of data as Row[]) {
           const entry = rowToMyStoreEntry(row, spec.source);
@@ -665,37 +561,55 @@ export async function resubmitReceipt(
   }
   try {
     const processed = await processImageForSlot(file, 'product');
-    const ext = processed.mime === 'image/webp' ? 'webp' : (file.name.split('.').pop() || 'jpg');
-    const folder = entry.rowId ?? entry.orderCode ?? entry.slug;
-    const receiptPath = `receipts/${folder}/${Date.now()}-resubmit.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from('receipts')
-      .upload(receiptPath, processed.blob, { upsert: false, contentType: processed.mime });
-    if (uploadError) throw uploadError;
+    // WAVE 3 (SEC11/21/34): upload through the server endpoint
+    // (magic-byte validated, private order-receipts bucket) — the
+    // anon storage-insert policy is gone. The endpoint keys the
+    // object by order code, so a code-less entry cannot resubmit
+    // here and falls back to WhatsApp honestly.
+    if (!entry.orderCode) {
+      return {
+        ok: false,
+        errorAr: 'مش لاقيين رقم الطلب (SK-XXXXXX) عشان نربط الإيصال بيه — ابعته واتساب للإدارة مع اسم المتجر.',
+      };
+    }
+    // Task A: storePersistence (and the catalog chunk behind it) loads
+    // on demand — this hook also feeds the Navbar on the landing route.
+    const { uploadWebsiteOrderReceipt } = await import('../lib/storePersistence');
+    const receiptPath = await uploadWebsiteOrderReceipt(entry.orderCode, processed.blob);
+    if (!receiptPath) {
+      return {
+        ok: false,
+        errorAr: 'تعذّر رفع الإيصال دلوقتي — اتأكد من الاتصال أو ابعته واتساب للإدارة.',
+      };
+    }
 
     const nowIso = new Date().toISOString();
-    let updated = 0;
-    const tryUpdate = async (table: string, patch: Row, match: (q: any) => any) => {
+    // FLOW-21/22: match strictly by order_code (display_id /
+    // order_code), never subdomain. Success requires BOTH the
+    // receipt linked AND a status flip rejected -> pending.
+    let receiptLinked = false;
+    let statusFlipped = false;
+    const tryUpdate = async (
+      table: string,
+      patch: Row,
+      match: (q: any) => any,
+    ): Promise<boolean> => {
       try {
         const { error, count } = await match(
           supabase!.from(table).update(patch, { count: 'exact' }),
         );
-        if (!error && (count ?? 0) > 0) updated += 1;
+        return !error && (count ?? 0) > 0;
       } catch {
-        // Table/column/policy absent — other sources may still land.
+        return false;
       }
     };
-
-    // website_orders: receipt columns are customer-updatable under
-    // current grants; the status flip needs its own attempt (it
-    // lands once an owner-update policy exists).
-    const websiteMatch = (q: any) =>
-      entry.rowId && entry.source === 'website_orders'
-        ? q.eq('id', entry.rowId)
-        : entry.orderCode
-          ? q.eq('display_id', entry.orderCode)
-          : q.eq('subdomain', entry.slug);
-    await tryUpdate(
+    const websiteMatch = (q: any) => {
+      const byCode = q.eq('display_id', entry.orderCode);
+      return entry.rowId && entry.source === 'website_orders'
+        ? byCode.eq('id', entry.rowId)
+        : byCode;
+    };
+    receiptLinked = await tryUpdate(
       'website_orders',
       {
         receipt_path: receiptPath,
@@ -704,32 +618,45 @@ export async function resubmitReceipt(
       },
       websiteMatch,
     );
-    await tryUpdate('website_orders', { status: 'pending_review' }, websiteMatch);
+    statusFlipped = await tryUpdate(
+      'website_orders',
+      { status: 'pending_review', rejection_reason: null },
+      websiteMatch,
+    );
+    if (!statusFlipped) {
+      statusFlipped = await tryUpdate(
+        'website_orders',
+        { status: 'pending_review' },
+        websiteMatch,
+      );
+    }
 
-    // admin_orders mirror: pending + new receipt. The table has no
-    // rejection_reason column today (admin-schema.sql) — try with
-    // it, then without, so the status flip still lands either way.
-    const adminMatch = (q: any) =>
-      entry.orderCode ? q.eq('order_code', entry.orderCode) : q.eq('store_slug', entry.slug);
-    const beforeAdmin = updated;
-    await tryUpdate(
+    const adminMatch = (q: any) => q.eq('order_code', entry.orderCode);
+    const adminFlipped = await tryUpdate(
       'admin_orders',
       { status: 'pending', receipt_url: receiptPath, rejection_reason: null },
       adminMatch,
     );
-    if (updated === beforeAdmin) {
-      await tryUpdate(
+    if (adminFlipped) {
+      statusFlipped = true;
+      receiptLinked = true;
+    } else {
+      const retry = await tryUpdate(
         'admin_orders',
         { status: 'pending', receipt_url: receiptPath },
         adminMatch,
       );
+      if (retry) {
+        statusFlipped = true;
+        receiptLinked = true;
+      }
     }
 
-    if (updated === 0) {
+    if (!receiptLinked || !statusFlipped) {
       return {
         ok: false,
         errorAr:
-          'الإيصال اترفع بس تعذّر ربطه بالطلب تلقائياً — ابعته واتساب للإدارة مع كود الطلب.',
+          'الإيصال اترفع بس تعذّر ربطه بالطلب وإرجاعه للمراجعة تلقائياً — ابعته واتساب للإدارة مع كود الطلب.',
       };
     }
 
@@ -957,6 +884,8 @@ export function useMyStores(): UseMyStores {
   // Subscription failure is silent — polling covers it.
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
+    // FLOW-24: no anonymous realtime subscription on a typed email.
+    if (!identity.authenticated) return;
     if (!identity.email && !identity.userId) return;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     try {

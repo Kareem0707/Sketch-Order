@@ -1,9 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ar } from './locales/ar';
-import { en } from './locales/en';
-import { fr } from './locales/fr';
-import { de } from './locales/de';
-import { es } from './locales/es';
+import { safeLocalSet } from '../lib/safe';
+
+// Task A code splitting (2026-12-16): Arabic (the default) ships in the
+// entry; en/fr/de/es are lazy chunks loaded on demand. Returning
+// non-Arabic users get a brief theme shell instead of an Arabic flash;
+// switching language loads the dictionary first, then flips, so the UI
+// never shows a half-translated mix. Storefront forced providers
+// (ar|en) read the module cache synchronously once loaded and trigger
+// the load otherwise (t() falls back to Arabic until it lands — App
+// preloads en on store/demo/studio routes so this is normally warm).
 
 export type Language = 'ar' | 'en' | 'fr' | 'de' | 'es';
 export type LocaleDict = Record<string, string>;
@@ -17,7 +23,31 @@ export const LANGUAGES: { code: Language; nativeName: string; dir: 'rtl' | 'ltr'
   { code: 'es', nativeName: 'Español', dir: 'ltr' },
 ];
 
-const LOCALES: Record<Language, LocaleDict> = { ar, en, fr, de, es };
+const loadedDicts: Partial<Record<Language, LocaleDict>> = { ar };
+const pendingDicts: Partial<Record<Language, Promise<LocaleDict>>> = {};
+
+/** Load (once) and cache a locale dictionary. Arabic is always ready. */
+export function loadLocale(lang: Language): Promise<LocaleDict> {
+  const cached = loadedDicts[lang];
+  if (cached) return Promise.resolve(cached);
+  const pending = pendingDicts[lang];
+  if (pending) return pending;
+  const loaders: Record<Exclude<Language, 'ar'>, () => Promise<{ [k: string]: LocaleDict }>> = {
+    en: () => import('./locales/en'),
+    fr: () => import('./locales/fr'),
+    de: () => import('./locales/de'),
+    es: () => import('./locales/es'),
+  };
+  const promise = loaders[lang as Exclude<Language, 'ar'>]()
+    .then((mod) => {
+      const dict = mod[lang] ?? ar;
+      loadedDicts[lang] = dict;
+      return dict;
+    })
+    .catch(() => ar);
+  pendingDicts[lang] = promise;
+  return promise;
+}
 
 export const LANG_STORAGE_KEY = 'sketch-lang';
 
@@ -51,6 +81,30 @@ export const LanguageProvider: React.FC<{
 }> = ({ children, forcedLang }) => {
   const [ownLang, setLangState] = useState<Language>(detectInitialLang);
   const lang = forcedLang ?? ownLang;
+  // Bump when a lazy dictionary lands so t()/hasKey re-read the cache.
+  const [, setDictVersion] = useState(0);
+  // Root provider only: hold first paint (theme shell) until a saved
+  // non-Arabic dictionary is ready — no Arabic flash for returning
+  // en/fr/de/es users. Forced (storefront) providers never block.
+  const [initialReady, setInitialReady] = useState<boolean>(
+    () => Boolean(forcedLang) || Boolean(loadedDicts[detectInitialLang()]),
+  );
+
+  useEffect(() => {
+    if (loadedDicts[lang]) {
+      setInitialReady(true);
+      return;
+    }
+    let cancelled = false;
+    void loadLocale(lang).then(() => {
+      if (cancelled) return;
+      setDictVersion((v) => v + 1);
+      setInitialReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
 
   useEffect(() => {
     if (forcedLang) return;
@@ -58,18 +112,28 @@ export const LanguageProvider: React.FC<{
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
     try {
-      localStorage.setItem(LANG_STORAGE_KEY, lang);
+      safeLocalSet(LANG_STORAGE_KEY, lang);
     } catch {}
   }, [lang, forcedLang]);
 
   const setLang = useCallback((next: Language) => {
-    setLangState(next);
+    if (loadedDicts[next]) {
+      setLangState(next);
+      return;
+    }
+    // Load first, flip after: the UI stays fully in the old language
+    // until the new dictionary is ready (no mixed-language flash).
+    void loadLocale(next).then(() => {
+      setDictVersion((v) => v + 1);
+      setLangState(next);
+    });
   }, []);
+
+  const dict = loadedDicts[lang];
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number | undefined>): string => {
-      const dict = LOCALES[lang];
-      let value = dict[key] ?? ar[key];
+      let value = dict?.[key] ?? ar[key];
       if (value == null) return key;
       if (vars) {
         for (const [name, v] of Object.entries(vars)) {
@@ -78,18 +142,27 @@ export const LanguageProvider: React.FC<{
       }
       return value;
     },
-    [lang],
+    [dict],
   );
 
   const hasKey = useCallback(
-    (key: string) => LOCALES[lang][key] != null || ar[key] != null,
-    [lang],
+    (key: string) => dict?.[key] != null || ar[key] != null,
+    [dict],
   );
 
   const value = useMemo(
     () => ({ lang, setLang, t, hasKey }),
     [lang, setLang, t, hasKey],
   );
+
+  if (!initialReady) {
+    return (
+      <div
+        aria-hidden="true"
+        className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D0F12]"
+      />
+    );
+  }
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };

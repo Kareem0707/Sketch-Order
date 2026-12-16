@@ -252,6 +252,53 @@ export const TEMPLATE_BRAND_MARKS: Record<string, BrandMarkId> = {
   'darb-bikes': 'gear', darb: 'gear',
 };
 
+/**
+ * Solved catalog brand-mark assignment (Wave 5, TPL-9): all 29 marks
+ * used, balanced 28 marks x5 templates + nib x4 (=144), zero
+ * adjacent repeats in pinned catalog order, flagship signature
+ * marks preserved, niche-plausible preference solving (0 off-list).
+ * Before: hanger 33, prism 29, 47/143 adjacent repeats, 4 marks
+ * (eyewear/wheel/apothecary/gem-ring) unused.
+ */
+export const CATALOG_BRAND_MARK_ASSIGNMENTS: Readonly<Record<string, BrandMarkId>> = {
+  'naseem-perfume': 'flacon', 'inferno': 'flame', 'codebase-dev': 'prism', 'kicks': 'sneaker',
+  'nabta-plants': 'sprout', 'sitra-modest': 'drape', 'sketch-order': 'nib', 'volt': 'soundwave',
+  'quantum-trade': 'book', 'payflow-tech': 'nib', 'aura-store': 'gear', 'cinehome': 'soundwave',
+  'all-store': 'basket', 'volt-sport': 'ball', 'bayti-living': 'cloche', 'electra-ev': 'wheel',
+  'sanaa-handmade': 'flower', 'palette-studio': 'star-block', 'daftar-paper': 'book', 'playzone-gaming': 'paw',
+  'roast-coffee': 'coffee', 'decora-home': 'arch', 'frame': 'drape', 'kaset': 'eyewear',
+  'set': 'tote', 'cero': 'hanger', 'mada': 'flacon', 'kode': 'drape',
+  'teko': 'wrench', 'athar': 'flacon', 'diya': 'wrench', 'madar': 'sneaker',
+  'nawah': 'gear', 'port': 'soundwave', 'meter': 'eyewear', 'safo': 'droplet',
+  'rashfa': 'cloche', 'nada': 'droplet', 'hal': 'coffee', 'naseej': 'hanger',
+  'chroma': 'chip', 'ard': 'arch', 'numo': 'ball', 'voltlab': 'wheel',
+  'mihwar': 'soundwave', 'nasaq': 'diamond', 'kadr': 'eyewear', 'sabk': 'hanger',
+  'fariq': 'chip', 'riwaq': 'spark', 'sarh': 'coffee', 'oversized-tees': 'spark',
+  'hoodie-store': 'eyewear', 'joggers-pants': 'drape', 'cargo-pants': 'diamond', 'basic-tees': 'flower',
+  'youth-shirts': 'eyewear', 'summer-shorts': 'gem-ring', 'bomber-jackets': 'flacon', 'tracksuits': 'flower',
+  'graphic-tees': 'spark', 'clean-boutique': 'gem-ring', 'warm-basics': 'tote', 'active-wear': 'ball',
+  'kaira-fashion': 'tote', 'stardesign-fashion': 'diamond', 'sneaker-soul': 'sneaker', 'gloria-fashion': 'diamond',
+  'swanky-fashion': 'drape', 'denim-store': 'tote', 'stylish-shoes': 'sneaker', 'modimal-fashion': 'diamond',
+  'ourfit-streetwear': 'hanger', 'kiddo-fashion': 'gem-ring', 'ultras-fashion': 'sneaker', 'watch-studio': 'star-block',
+  'electronics-eshop': 'chip', 'cryonix-saas': 'soundwave', 'yousuf-beauty': 'droplet', 'restaurant-dscode': 'flame',
+  '3legant-furniture': 'arch', 'kids-toys-figma': 'paw', 'baby-toys': 'star-block', 'protein-mart': 'ball',
+  'chilso-jewelers': 'gem-ring', 'shopery-grocery': 'flame', 'beanie-coffee': 'cloche', 'monito-pets': 'paw',
+  'coldrose-perfume': 'flacon', 'plantly-plants': 'sprout', 'delicious-bakery': 'cloche', 'booksaw-books': 'book',
+  'glowy-skincare': 'droplet', 'skate-store': 'wheel', 'pedalhub-bikes': 'ball', 'wingtea-tea': 'coffee',
+  'ceramic-pottery': 'flower', 'vaso-decor': 'arch', 'faucet-fixtures': 'wrench', 'flower-delivery': 'sprout',
+  'shoplite-store': 'star-block', 'handmade-craft': 'flower', 'pet-world': 'paw', 'rose-beauty': 'apothecary',
+  'burger-house': 'coffee', 'home-atelier': 'wrench', 'shawarma-spot': 'cloche', 'sushi-asian': 'flame',
+  'oriental-sweets': 'sprout', 'juice-smoothie': 'flame', 'ecomus': 'tote', 'glowify': 'droplet',
+  'mariela': 'arch', 'toystore': 'paw', 'store-starter': 'star-block', 'lens': 'hanger',
+  'sveltekit-commerce-vercel': 'basket', 'nuxt-commerce-vercel': 'apothecary', 'blazity-ecommerce-vercel': 'basket', 'catalyst-bigcommerce-vercel': 'sprout',
+  'wix-events-vercel': 'basket', 'wamjewelry-ui8': 'gem-ring', 'kardone': 'wheel', 'goemart': 'spark',
+  'magicmart': 'gear', 'detailed-car-care': 'wheel', 'focal-point': 'basket', 'movers-framer': 'apothecary',
+  'helexa': 'prism', 'cluster-webflow': 'spark', 'woodland': 'wrench', 'massively': 'book',
+  'stellar': 'gear', 'mosaic-lite': 'apothecary', 'felix-cruip': 'book', 'argon-cruip': 'prism',
+  'podcast-cruip': 'nib', 'pocket-tailwindplus': 'prism', 'compass-tailwindplus': 'nib', 'transmit-tailwindplus': 'chip',
+  'flexi-ui8': 'apothecary', 'swiper-fintech-ui8': 'prism', 'synctra-ui8': 'chip', 'darb-bikes': 'gear',
+};
+
 /** Niche -> mark (keys = CustomStoreConfig['niche'] values). */
 export const NICHE_BRAND_MARKS: Record<string, BrandMarkId> = {
   plants: 'sprout',
@@ -332,6 +379,7 @@ export function brandMarkFor(opts: {
   storeName?: string | null;
 }): BrandMarkId {
   const slug = (opts.templateSlug ?? '').trim().toLowerCase();
+  if (slug && CATALOG_BRAND_MARK_ASSIGNMENTS[slug]) return CATALOG_BRAND_MARK_ASSIGNMENTS[slug];
   if (slug && TEMPLATE_BRAND_MARKS[slug]) return TEMPLATE_BRAND_MARKS[slug];
   const niche = (opts.niche ?? '').trim().toLowerCase();
   if (niche && NICHE_BRAND_MARKS[niche]) return NICHE_BRAND_MARKS[niche];

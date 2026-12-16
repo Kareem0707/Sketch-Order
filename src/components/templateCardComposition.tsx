@@ -48,7 +48,7 @@
 // under prefers-reduced-motion.
 
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ensureGoogleFontLoaded, storeThemeVars } from '../utils/dynamic-fonts';
+import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import {
   ArrowLeft,
   ArrowUpLeft,
@@ -124,6 +124,31 @@ import {
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
 import { InfernoPizza } from './storefront/InfernoPizza';
+// Wave 5 (TPL-13): real paradigm components for verbatim covers.
+import { AtharBlinds } from './storefront/AtharBlinds';
+import { DiyaDualTrack } from './storefront/DiyaDualTrack';
+import { MadarGallery } from './storefront/MadarGallery';
+import { NawahArchive } from './storefront/NawahArchive';
+import { PortOS } from './storefront/PortOS';
+import { MeterOS } from './storefront/MeterOS';
+import { SafoCanvas } from './storefront/SafoCanvas';
+import { RashfaDispenser } from './storefront/RashfaDispenser';
+import { NadaRitual } from './storefront/NadaRitual';
+import { HalProofStage } from './storefront/HalProofStage';
+import { NaseejRunway } from './storefront/NaseejRunway';
+import { ChromaDeck } from './storefront/ChromaDeck';
+import { ArdLookbook } from './storefront/ArdLookbook';
+import { NumoMilestones } from './storefront/NumoMilestones';
+import { VoltLabStack } from './storefront/VoltLabStack';
+import { MihwarBento } from './storefront/MihwarBento';
+import { NasaqBroadsheet } from './storefront/NasaqBroadsheet';
+import { KadrFilmstrip } from './storefront/KadrFilmstrip';
+import { SabkChapters } from './storefront/SabkChapters';
+import { FariqDuel } from './storefront/FariqDuel';
+import { RiwaqRibbons } from './storefront/RiwaqRibbons';
+import { SarhConfigurator } from './storefront/SarhConfigurator';
+import { codShipping, getTemplateFeatures, type BundleResult } from './templateFeatures';
+import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate } from '../lib/heroArchetypes';
 import type { CartItem } from '../types';
@@ -972,7 +997,8 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
 };
 
 /** Newsletter subscribe (Fix 4): real local form — submitting swaps to
- *  the WELCOME10 confirmation state. Rendered in interactive mode for
+ *  the subscribed confirmation state (no discount code is promised —
+ *  CODE-18). Rendered in interactive mode for
  *  every footer axis (the 'newsletter' footer axis carries it inside
  *  MiniFooter; the others get this strip above the footer, mirroring
  *  the Studio/live signature footer's in-footer strip). */
@@ -987,7 +1013,7 @@ const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> 
         data-newsletter-confirmation
         role="status"
       >
-        {st('✓ تم الاشتراك بنجاح — كود الخصم:')} <span dir="ltr" className="ms-1">WELCOME10</span>
+        {st('تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓')}
       </div>
     );
   }
@@ -3040,7 +3066,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
         >
           <span className="flex items-center gap-1.5 text-[8px] font-black @[22rem]:text-[11px]">
             <ShoppingBag className="h-3.5 w-3.5 @[22rem]:h-4 @[22rem]:w-4" style={{ color: theme.priceColor }} />
-            <span>🛍 02</span>
+            <span>02</span>
           </span>
           <span className="tabular-nums text-[8px] font-black tabular-nums @[22rem]:text-[11px]" style={{ color: theme.priceColor }}>
             {cartTotal} ج.م
@@ -3325,7 +3351,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
           className="px-4 py-3 text-center text-sm font-black"
           style={{ backgroundColor: theme.cardBg, color: theme.textColor }}
         >
-          ✓ تم الاشتراك بنجاح — كود الخصم: <span dir="ltr">WELCOME10</span>
+          تم الاشتراك بنجاح — أهلاً بيك في نشرة المتجر ✓
         </p>
       )}
     </div>
@@ -4416,10 +4442,9 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
 /**
  * Inferno cover first fold: the REAL InfernoPizza header + blended
  * hero (firstFoldOnly extraction), handlers disabled via isCover.
- * Every other paradigm template's cover is architecture-rendered with
- * its own data (mounting 22 full paradigm storefronts per card is not
- * lightweight); generic templates are exact — same StorefrontFirstFold
- * the live store renders.
+ * Generic templates are exact — same StorefrontFirstFold the live
+ * store renders. Paradigm templates mount their REAL component
+ * (ParadigmCoverFirstFold below, Wave 5 TPL-13).
  */
 const InfernoCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
@@ -4449,6 +4474,110 @@ const InfernoCoverFirstFold: React.FC<{
   />
 );
 
+/** Common paradigm props contract (identical across all 22). */
+interface ParadigmCoverProps {
+  products: CustomProduct[];
+  currency: string;
+  accent: string;
+  onAccText: string;
+  formatPrice: (n: number) => string;
+  layout: 'desktop' | 'mobile';
+  cart: CartItem[];
+  onAddToCart: (p: CustomProduct, size?: string, color?: string) => void;
+  onUpdateQty: (index: number, delta: number) => void;
+  onRemoveFromCart: (index: number) => void;
+  bundleResult: BundleResult;
+  cartSubtotal: number;
+  shippingFee: number;
+  grandTotal: number;
+  freeShipThreshold?: number;
+  onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
+  storeName: string;
+  onBackToHome?: () => void;
+}
+
+const PARADIGM_COVER_COMPONENTS: Record<string, React.FC<ParadigmCoverProps>> = {
+  accordionBlinds: AtharBlinds,
+  dualTrack: DiyaDualTrack,
+  galleryDock: MadarGallery,
+  archiveTable: NawahArchive,
+  studioOS: PortOS,
+  studioOSLight: MeterOS,
+  spatialCanvas: SafoCanvas,
+  dispenserBox: RashfaDispenser,
+  ritualConcierge: NadaRitual,
+  proofStage: HalProofStage,
+  runwayRail: NaseejRunway,
+  cardDeck: ChromaDeck,
+  lookbookSpread: ArdLookbook,
+  milestoneTrack: NumoMilestones,
+  stackTimeline: VoltLabStack,
+  bentoGrid: MihwarBento,
+  broadsheet: NasaqBroadsheet,
+  filmstrip: KadrFilmstrip,
+  luggageChapters: SabkChapters,
+  vsDuel: FariqDuel,
+  kineticRibbons: RiwaqRibbons,
+  monolithConfigurator: SarhConfigurator,
+};
+
+/** Template id -> paradigm cover component (undefined = generic). */
+export function paradigmCoverComponentFor(
+  templateId: string,
+): React.FC<ParadigmCoverProps> | undefined {
+  const features = getTemplateFeatures(templateId);
+  if (!features) return undefined;
+  for (const [flag, component] of Object.entries(PARADIGM_COVER_COMPONENTS)) {
+    if ((features as Record<string, unknown>)[flag]) return component;
+  }
+  return undefined;
+}
+
+/**
+ * Paradigm cover first fold (Wave 5, TPL-13): mounts the template's
+ * REAL paradigm storefront at native size inside the scaled stage,
+ * inert (pointer-events-none via the stage canvas) and cropped to
+ * the first fold by the stage height — the cover is the actual
+ * component top, not an architecture-rendered approximation. The
+ * stage lazy-mounts near the viewport, so a 144-card gallery never
+ * mounts all 22 at once. Honest caveat: components sized in dvh
+ * resolve against the viewer's viewport height, so the crop point
+ * can differ a few % from a specific device — the composition,
+ * header, hero, products and copy are the real ones.
+ */
+const ParadigmCoverFirstFold: React.FC<{
+  theme: TemplateCardTheme;
+  layout: 'desktop' | 'mobile';
+  component: React.FC<ParadigmCoverProps>;
+}> = ({ theme, layout, component: Component }) => (
+  <div
+    dir="rtl"
+    data-paradigm-cover={theme.template.id}
+    className="pointer-events-none h-full w-full overflow-hidden select-none"
+    style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily }}
+  >
+    <Component
+      products={theme.products}
+      currency="ج.م"
+      accent={theme.accent}
+      onAccText={theme.onAccent}
+      formatPrice={(n) => `${n.toLocaleString('en-US')} ج.م`}
+      layout={layout}
+      cart={[]}
+      onAddToCart={() => {}}
+      onUpdateQty={() => {}}
+      onRemoveFromCart={() => {}}
+      bundleResult={{ lines: [], discount: 0, applied: false }}
+      cartSubtotal={0}
+      shippingFee={0}
+      grandTotal={0}
+      freeShipThreshold={1000}
+      onCodSubmit={async () => ({ ok: false, error: 'cover' })}
+      storeName={theme.storeName}
+    />
+  </div>
+);
+
 /** Cover first fold at native size (1280 desktop / 390 mobile). */
 const CoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
@@ -4457,6 +4586,12 @@ const CoverFirstFold: React.FC<{
 }> = ({ theme, override, layout }) => {
   if (theme.template.id === 'inferno') {
     return <InfernoCoverFirstFold theme={theme} layout={layout} />;
+  }
+  const paradigmComponent = paradigmCoverComponentFor(theme.template.id);
+  if (paradigmComponent) {
+    return (
+      <ParadigmCoverFirstFold theme={theme} layout={layout} component={paradigmComponent} />
+    );
   }
   return (
     <StorefrontFirstFold
@@ -4558,6 +4693,21 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
  * is kept exported for the preview modal path; the card stage no
  * longer renders the scaled 1280px MiniStorefront.
  */
+/** Font stacks a cover canvas renders in: template meta stack +
+ *  catalog display font (+ Playfair for the broadsheet masthead /
+ *  Inferno serif). Handed to ScaledFirstFoldStage, which loads them
+ *  batched when the card nears the viewport (Task B). */
+function coverFontStacks(theme: TemplateCardTheme): string[] {
+  const stacks = [
+    theme.template.fontFamily,
+    displayFontForCatalogTemplate(theme.template.id),
+  ];
+  if (theme.axes.header === 'broadsheet-ink-masthead' || theme.template.id === 'inferno') {
+    stacks.push("'Playfair Display', 'Amiri', serif");
+  }
+  return stacks;
+}
+
 export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; override?: TemplateOverride }> = ({ template, override }) => {
   const theme = templateCardTheme(template, override);
   return (
@@ -4585,7 +4735,7 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; over
         {/* Real first fold at native 1280x800, scaled by
             cardWidth/1280 into the 16:10 browser frame (bottom crops
             under the chrome strip like a real browser viewport). */}
-        <ScaledFirstFoldStage nativeWidth={1280} nativeHeight={800} placeholderBg={theme.bgPage}>
+        <ScaledFirstFoldStage nativeWidth={1280} nativeHeight={800} placeholderBg={theme.bgPage} fontStacks={coverFontStacks(theme)}>
           <CoverFirstFold theme={theme} override={override} layout="desktop" />
         </ScaledFirstFoldStage>
       </div>
@@ -4741,7 +4891,7 @@ export const TemplateMobileStage: React.FC<{
               {/* Real mobile first fold at native 390x844 scaled to
                   the phone width; 32px native safe-area spacer clears
                   the frame's status-bar/notch overlay. */}
-              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage}>
+              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage} fontStacks={coverFontStacks(theme)}>
                 <div className="flex h-full w-full flex-col" style={{ backgroundColor: theme.bgPage }}>
                   <div aria-hidden="true" className="h-8 shrink-0" />
                   <div className="min-h-0 flex-1">
@@ -4768,7 +4918,7 @@ export const TemplateMobileStage: React.FC<{
               statusBarBg={theme.bgPage}
             >
               {/* Real products section at native 390x844, scaled. */}
-              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage}>
+              <ScaledFirstFoldStage nativeWidth={390} nativeHeight={844} placeholderBg={theme.bgPage} fontStacks={coverFontStacks(theme)}>
                 <div className="flex h-full w-full flex-col" style={{ backgroundColor: theme.bgPage }}>
                   <div aria-hidden="true" className="h-8 shrink-0" />
                   <div className="min-h-0 flex-1">
@@ -4886,8 +5036,8 @@ export const TemplateLiveStorefront: React.FC<{
         }}
         bundleResult={{ lines: [], discount: 0, applied: false }}
         cartSubtotal={demo.subtotal}
-        shippingFee={demo.subtotal === 0 || demo.subtotal >= 1000 ? 0 : 50}
-        grandTotal={demo.subtotal + (demo.subtotal === 0 || demo.subtotal >= 1000 ? 0 : 50)}
+        shippingFee={codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
+        grandTotal={demo.subtotal + codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
         freeShipThreshold={1000}
         onCodSubmit={async () => {
           // Demo simulation only — never a real order (DemoStoreContext).
@@ -4909,9 +5059,17 @@ export const TemplateLiveStorefront: React.FC<{
   // template whose meta font is not Cairo). Gallery card covers use
   // MiniStorefront directly and are untouched.
   const demoFontFamily = theme.template.fontFamily;
+  const demoDisplayFont = displayFontForCatalogTemplate(template.id);
   useEffect(() => {
-    ensureGoogleFontLoaded(demoFontFamily);
-  }, [demoFontFamily]);
+    // Preview/demo on demand (Task B): meta stack + catalog display
+    // font + Playfair (broadsheet masthead / Inferno serif accent),
+    // one batched CSS2 request.
+    ensureGoogleFontsLoaded(
+      demoFontFamily,
+      demoDisplayFont,
+      "'Playfair Display', 'Amiri', serif",
+    );
+  }, [demoFontFamily, demoDisplayFont]);
   const rootThemeStyle = {
     backgroundColor: theme.bgPage,
     '--acc': theme.accentStrong,
@@ -5056,19 +5214,25 @@ export interface TemplateMarketplaceCardProps {
   coverIndex?: number;
 }
 
-export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = ({
-  template,
-  previewMode,
-  isFavorite,
-  isDarkMode,
-  animationDelayMs,
-  onPreview,
-  onUseTemplate,
-  onToggleFavorite,
-  override,
-  showLikes = true,
-  coverIndex,
-}) => {
+// Memoised (Task C virtualization): the gallery windows 144 cards in/out
+// of the DOM; a mounted card must not re-render when the page re-renders
+// (search keystroke, favorite toggle elsewhere) as long as its own props
+// are unchanged. Call sites pass stable callbacks (useCallback in the
+// showcase page) so the shallow compare actually holds.
+export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = React.memo(
+  function TemplateMarketplaceCard({
+    template,
+    previewMode,
+    isFavorite,
+    isDarkMode,
+    animationDelayMs,
+    onPreview,
+    onUseTemplate,
+    onToggleFavorite,
+    override,
+    showLikes = true,
+    coverIndex,
+  }: TemplateMarketplaceCardProps) {
   const { t } = useLanguage();
   const theme = templateCardTheme(template, override);
   const effectiveOverride = override ?? getTemplateOverride(template.id);
@@ -5219,4 +5383,4 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = (
         </div>
     </article>
   );
-};
+});

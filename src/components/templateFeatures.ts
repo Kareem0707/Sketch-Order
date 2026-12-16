@@ -27,7 +27,9 @@
 // colorway falls back to the product's own photo (see resolveKicksPhoto).
 // ---------------------------------------------------------------------------
 
-import type { CartItem, CustomProduct } from '../types';
+import type { CartItem, CustomProduct, MerchantStoreSettings } from '../types';
+import { safeFiniteNonNeg, safePct } from '../lib/safe';
+import { shippingFeeFor } from '../lib/merchantOs';
 
 export type FeaturedTemplateId =
   | 'frame'
@@ -343,30 +345,38 @@ const matchesKeywords = (p: CustomProduct, keywords: string[]): boolean => {
   return keywords.some((k) => hay.includes(k.toLowerCase()));
 };
 
-/** Spread a total discount across lines, proportional to line totals,
- *  integer EGP, remainder on the last line — so the sum is exact. */
-function spreadDiscount(
+/** Spread a total discount across lines, proportional to line
+ *  totals, integer EGP shares with remainder on the last line.
+ *  CODE-20: unit price stays EXACT (fractional when needed, like
+ *  secondHalf) — rounding the unit price broke the exact sum
+ *  (measured 201 vs 200). Line totals now sum to subtotal−discount
+ *  to the piastre. Exported for probes. */
+export function spreadDiscount(
   lines: CartItem[],
   indices: number[],
   totalDiscount: number,
 ): CartItem[] {
-  if (indices.length === 0 || totalDiscount <= 0) return lines;
+  const discount = safeFiniteNonNeg(totalDiscount);
+  if (indices.length === 0 || discount <= 0) return lines;
   const out = lines.map((l) => ({ ...l }));
-  const totals = indices.map((i) => out[i].price * out[i].quantity);
+  const lineTotalOf = (i: number) =>
+    safeFiniteNonNeg(out[i].price) * Math.floor(safeFiniteNonNeg(out[i].quantity));
+  const totals = indices.map(lineTotalOf);
   const sum = totals.reduce((a, b) => a + b, 0);
   if (sum <= 0) return lines;
-  let remaining = totalDiscount;
+  const capped = Math.min(Math.round(discount), Math.round(sum));
+  let remaining = capped;
   indices.forEach((idx, k) => {
     const line = out[idx];
-    const lineTotal = line.price * line.quantity;
+    const qty = Math.max(1, Math.floor(safeFiniteNonNeg(line.quantity)));
+    const lineTotal = lineTotalOf(idx);
     let share =
       k === indices.length - 1
         ? remaining
-        : Math.round((totalDiscount * lineTotal) / sum);
-    share = Math.min(share, lineTotal);
+        : Math.round((capped * lineTotal) / sum);
+    share = Math.max(0, Math.min(share, lineTotal, remaining));
     remaining -= share;
-    const unitDiscount = share / line.quantity;
-    line.price = Math.max(0, Math.round(line.price - unitDiscount));
+    line.price = safeFiniteNonNeg((lineTotal - share) / qty);
   });
   return out;
 }
@@ -396,7 +406,7 @@ export function applyBundlePricing(
     if (!tier) return base;
     const lines = items.map((l) => {
       const hit = rule.keywords ? matchesKeywords(l, rule.keywords ?? []) : true;
-      return hit ? { ...l, price: Math.round(l.price * (1 - tier.percent / 100)) } : l;
+      return hit ? { ...l, price: Math.round(safeFiniteNonNeg(l.price) * (1 - safePct(tier.percent) / 100)) } : l;
     });
     const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
     return {
@@ -526,7 +536,7 @@ export function applyBundlePricing(
   }
   const lines = items.map((l, i) =>
     firstIdxPerGroup.includes(i)
-      ? { ...l, price: Math.round(l.price * (1 - rule.percent / 100)) }
+      ? { ...l, price: Math.round(safeFiniteNonNeg(l.price) * (1 - safePct(rule.percent) / 100)) }
       : l,
   );
   const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
@@ -542,16 +552,24 @@ export function applyBundlePricing(
 // (k) COD shipping + (c) hotspots + outfit / combo / upsell resolution
 // ---------------------------------------------------------------------------
 
-/** COD shipping: 50 EGP unless free shipping is reached / included. */
+/**
+ * COD shipping (FLOW-41): merchant/governorate fee from
+ * shipping_rates_json (via merchantSettings) — NOT flat 50.
+ * Falls back to the per-governorate default table inside
+ * shippingFeeFor when the merchant set no override.
+ */
 export function codShipping(
   subtotal: number,
   freeShippingThreshold: number | undefined,
   freeShipIncluded = false,
+  opts?: { governorate?: string; settings?: MerchantStoreSettings },
 ): number {
-  if (subtotal <= 0) return 0;
+  const safeSubtotal = safeFiniteNonNeg(subtotal);
+  if (safeSubtotal <= 0) return 0;
   if (freeShipIncluded) return 0;
-  if (freeShippingThreshold && freeShippingThreshold > 0 && subtotal >= freeShippingThreshold) return 0;
-  return 50;
+  const threshold = freeShippingThreshold == null ? 0 : safeFiniteNonNeg(freeShippingThreshold);
+  if (threshold > 0 && safeSubtotal >= threshold) return 0;
+  return shippingFeeFor(opts?.settings, opts?.governorate ?? 'القاهرة', safeSubtotal, threshold || undefined);
 }
 
 export interface HotspotDef {
@@ -1566,7 +1584,7 @@ export const PORT_CONFIG: PortConfig = {
       sku: 'PORT-PRO',
       nameAr: 'كيبورد بورت PRO ميكانيكي',
       nameEn: 'PRO',
-      category: 'كيبوردات Rapid Trigger',
+      category: 'كيبوردات وسماعات',
       weight: '980g',
       polling: '8000Hz',
       sensor: 'Rapid Trigger',
@@ -1579,7 +1597,7 @@ export const PORT_CONFIG: PortConfig = {
       sku: 'PORT-HD1',
       nameAr: 'سماعة بورت استوديو',
       nameEn: 'HD1',
-      category: 'سماعات استوديو',
+      category: 'كيبوردات وسماعات',
       weight: '320g',
       polling: '—',
       sensor: 'صوت محيطي',
@@ -1605,7 +1623,7 @@ export const PORT_CONFIG: PortConfig = {
       sku: 'PORT-TKL',
       nameAr: 'كيبورد بورت TKL',
       nameEn: 'TKL',
-      category: 'كيبوردات Rapid Trigger',
+      category: 'كيبوردات وسماعات',
       weight: '850g',
       polling: '8000Hz',
       sensor: 'تكتايل',
@@ -1618,7 +1636,7 @@ export const PORT_CONFIG: PortConfig = {
       sku: 'PORT-HD2',
       nameAr: 'سماعة بورت لاسلكية',
       nameEn: 'HD2',
-      category: 'سماعات استوديو',
+      category: 'كيبوردات وسماعات',
       weight: '280g',
       polling: '—',
       sensor: 'بلوتوث',
@@ -2720,13 +2738,13 @@ export const NASAQ_CONFIG: NasaqConfig = {
   bundlePercent: 15,
   prepaidDiscountPct: 5,
   freeShipThreshold: 2000,
+  // Wave 5 (TPL-3): consolidated from 6 sections to the template's
+  // 4 categories (DEFAULT_CATEGORIES_MAP.nasaq + CATEGORY_ALIASES).
   sections: [
     { id: 'all', labelAr: 'الكل' },
-    { id: 'معاطف شتوية', labelAr: 'معاطف شتوية' },
-    { id: 'جواكت', labelAr: 'جواكت' },
+    { id: 'معاطف وجواكت', labelAr: 'معاطف وجواكت' },
     { id: 'سويترات', labelAr: 'سويترات' },
-    { id: 'شنط جلد', labelAr: 'شنط جلد' },
-    { id: 'أحذية شتوية', labelAr: 'أحذية شتوية' },
+    { id: 'شنط وأحذية', labelAr: 'شنط وأحذية' },
     { id: 'إكسسوارات شتوية', labelAr: 'إكسسوارات شتوية' },
   ],
   issueLabel: 'العدد الأول — شتاء 2026',
@@ -3683,7 +3701,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
         { qty: 3, thirdHalf: true, freeShip: true },
       ],
     },
-    freeShippingThreshold: 999,
+    freeShippingThreshold: 1500,
     upsell: { title: 'كمل باقتك', keywords: ['كابل', 'جراب', 'حافظة', 'شاحن'], maxPrice: 200 },
   },
   athar: {

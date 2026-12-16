@@ -227,7 +227,7 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
   'codebase-dev': 'Changa',
   kicks: 'Lalezar',
   'nabta-plants': 'El Messiri',
-  'sitra-modest': 'El Messiri',
+  'sitra-modest': 'Amiri',
   'sketch-order': 'IBM Plex Sans Arabic',
   volt: 'Changa',
   'sanaa-handmade': 'El Messiri',
@@ -246,12 +246,62 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
   mada: 'El Messiri',
 };
 
+/**
+ * Solved catalog display-font assignment (Wave 5, TPL-10): all 8
+ * Arabic display fonts balanced at exactly 18 templates each
+ * (144/8), zero adjacent repeats in pinned catalog order, flagship
+ * pins preserved (Sitra moved El Messiri -> Amiri to break the
+ * Nabta/Sitra repeat; Darb Lalezar to break Synctra/Darb Changa).
+ * Preference-solved per niche (86/144 first-choice, 0 off-list).
+ * Before: Changa 47 + El Messiri 43 = 62.5%, Cairo unused, 50/143
+ * adjacent repeats.
+ */
+export const CATALOG_FONT_ASSIGNMENTS: Readonly<Record<string, DisplayFont>> = {
+  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
+  'nabta-plants': 'El Messiri', 'sitra-modest': 'Amiri', 'sketch-order': 'IBM Plex Sans Arabic', 'volt': 'Changa',
+  'quantum-trade': 'Cairo', 'payflow-tech': 'IBM Plex Sans Arabic', 'aura-store': 'Changa', 'cinehome': 'Cairo',
+  'all-store': 'IBM Plex Sans Arabic', 'volt-sport': 'Lalezar', 'bayti-living': 'Reem Kufi', 'electra-ev': 'Changa',
+  'sanaa-handmade': 'Reem Kufi', 'palette-studio': 'Cairo', 'daftar-paper': 'IBM Plex Sans Arabic', 'playzone-gaming': 'Marhey',
+  'roast-coffee': 'Lalezar', 'decora-home': 'Reem Kufi', 'frame': 'Amiri', 'kaset': 'El Messiri',
+  'set': 'Amiri', 'cero': 'El Messiri', 'mada': 'Amiri', 'kode': 'El Messiri',
+  'teko': 'Changa', 'athar': 'Reem Kufi', 'diya': 'Changa', 'madar': 'Amiri',
+  'nawah': 'Changa', 'port': 'IBM Plex Sans Arabic', 'meter': 'Reem Kufi', 'safo': 'Marhey',
+  'rashfa': 'Lalezar', 'nada': 'Marhey', 'hal': 'Reem Kufi', 'naseej': 'El Messiri',
+  'chroma': 'Changa', 'ard': 'Reem Kufi', 'numo': 'Marhey', 'voltlab': 'Lalezar',
+  'mihwar': 'Changa', 'nasaq': 'El Messiri', 'kadr': 'Amiri', 'sabk': 'El Messiri',
+  'fariq': 'Changa', 'riwaq': 'Reem Kufi', 'sarh': 'Cairo', 'oversized-tees': 'Reem Kufi',
+  'hoodie-store': 'El Messiri', 'joggers-pants': 'Amiri', 'cargo-pants': 'El Messiri', 'basic-tees': 'Amiri',
+  'youth-shirts': 'El Messiri', 'summer-shorts': 'Reem Kufi', 'bomber-jackets': 'El Messiri', 'tracksuits': 'Amiri',
+  'graphic-tees': 'El Messiri', 'clean-boutique': 'Amiri', 'warm-basics': 'El Messiri', 'active-wear': 'Lalezar',
+  'kaira-fashion': 'Amiri', 'stardesign-fashion': 'Reem Kufi', 'sneaker-soul': 'Lalezar', 'gloria-fashion': 'El Messiri',
+  'swanky-fashion': 'Reem Kufi', 'denim-store': 'Amiri', 'stylish-shoes': 'Lalezar', 'modimal-fashion': 'El Messiri',
+  'ourfit-streetwear': 'Amiri', 'kiddo-fashion': 'El Messiri', 'ultras-fashion': 'Cairo', 'watch-studio': 'IBM Plex Sans Arabic',
+  'electronics-eshop': 'Changa', 'cryonix-saas': 'IBM Plex Sans Arabic', 'yousuf-beauty': 'Marhey', 'restaurant-dscode': 'Lalezar',
+  '3legant-furniture': 'Reem Kufi', 'kids-toys-figma': 'Lalezar', 'baby-toys': 'Marhey', 'protein-mart': 'Changa',
+  'chilso-jewelers': 'Amiri', 'shopery-grocery': 'Marhey', 'beanie-coffee': 'Lalezar', 'monito-pets': 'Marhey',
+  'coldrose-perfume': 'Amiri', 'plantly-plants': 'Marhey', 'delicious-bakery': 'Lalezar', 'booksaw-books': 'IBM Plex Sans Arabic',
+  'glowy-skincare': 'Marhey', 'skate-store': 'Lalezar', 'pedalhub-bikes': 'Changa', 'wingtea-tea': 'Lalezar',
+  'ceramic-pottery': 'Marhey', 'vaso-decor': 'Reem Kufi', 'faucet-fixtures': 'Changa', 'flower-delivery': 'Marhey',
+  'shoplite-store': 'Cairo', 'handmade-craft': 'Reem Kufi', 'pet-world': 'Marhey', 'rose-beauty': 'El Messiri',
+  'burger-house': 'Marhey', 'home-atelier': 'Reem Kufi', 'shawarma-spot': 'Marhey', 'sushi-asian': 'Lalezar',
+  'oriental-sweets': 'Marhey', 'juice-smoothie': 'Lalezar', 'ecomus': 'El Messiri', 'glowify': 'Marhey',
+  'mariela': 'Reem Kufi', 'toystore': 'Marhey', 'store-starter': 'Cairo', 'lens': 'Amiri',
+  'sveltekit-commerce-vercel': 'Cairo', 'nuxt-commerce-vercel': 'IBM Plex Sans Arabic', 'blazity-ecommerce-vercel': 'Cairo', 'catalyst-bigcommerce-vercel': 'IBM Plex Sans Arabic',
+  'wix-events-vercel': 'Cairo', 'wamjewelry-ui8': 'Amiri', 'kardone': 'Changa', 'goemart': 'Cairo',
+  'magicmart': 'Changa', 'detailed-car-care': 'Cairo', 'focal-point': 'IBM Plex Sans Arabic', 'movers-framer': 'Cairo',
+  'helexa': 'IBM Plex Sans Arabic', 'cluster-webflow': 'Cairo', 'woodland': 'Reem Kufi', 'massively': 'IBM Plex Sans Arabic',
+  'stellar': 'Changa', 'mosaic-lite': 'Cairo', 'felix-cruip': 'IBM Plex Sans Arabic', 'argon-cruip': 'Cairo',
+  'podcast-cruip': 'IBM Plex Sans Arabic', 'pocket-tailwindplus': 'Cairo', 'compass-tailwindplus': 'IBM Plex Sans Arabic', 'transmit-tailwindplus': 'Changa',
+  'flexi-ui8': 'IBM Plex Sans Arabic', 'swiper-fintech-ui8': 'Cairo', 'synctra-ui8': 'IBM Plex Sans Arabic', 'darb-bikes': 'Lalezar',
+};
+
 export function displayFontForTemplate(
   templateId: string,
   niche?: string,
   category?: string,
 ): DisplayFont {
   const id = templateId.trim().toLowerCase();
+  if (CATALOG_FONT_ASSIGNMENTS[id]) return CATALOG_FONT_ASSIGNMENTS[id];
   if (FONT_PINS[id]) return FONT_PINS[id];
   for (const [prefix, font] of Object.entries(FONT_PINS)) {
     if (id.startsWith(`${prefix}-`)) return font;
