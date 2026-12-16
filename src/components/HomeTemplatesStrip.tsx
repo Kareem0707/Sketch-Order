@@ -28,6 +28,8 @@ import { SketchButton } from './ui/SketchButton';
 import { SketchBadge } from './ui/SketchBadge';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
+import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
+import { motion, useReducedMotion, type Variants } from 'motion/react';
 
 const TemplateLivePreviewModal = React.lazy(() =>
   import('./TemplateLivePreviewModal').then((m) => ({
@@ -103,69 +105,130 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
     </div>
   );
   if (mode === 'desktop') return heroFold;
-  return (
+  return <LiteMobileStage tpl={tpl} heroFold={heroFold} />;
+};
+
+/** Mobile stage: the SAME realistic dual-iPhone presentation as the
+ *  gallery TemplateMobileStage — titanium chassis, notch, status bar,
+ *  side buttons, glass sheen, 3D pose, staggered entrance (right
+ *  phone settles -14px first, left +14px at 0.14s, 28px step), crop-
+ *  to-fill bottom edge fade. Lite data only; hardware identical. */
+const LITE_SPRING = { type: 'spring', stiffness: 260, damping: 24, mass: 0.9 } as const;
+const LITE_HOME_VARIANTS: Variants = {
+  hidden: { y: 14, opacity: 0 },
+  show: { y: -14, opacity: 1, transition: { ...LITE_SPRING, delay: 0 } },
+  hover: { y: -20, opacity: 1, transition: { ...LITE_SPRING, delay: 0 } },
+};
+const LITE_SHEET_VARIANTS: Variants = {
+  hidden: { y: 42, opacity: 0 },
+  show: { y: 14, opacity: 1, transition: { ...LITE_SPRING, delay: 0.14 } },
+  hover: { y: 8, opacity: 1, transition: { ...LITE_SPRING, delay: 0 } },
+};
+const LiteMobileStage: React.FC<{ tpl: HomeFlagshipLite; heroFold: React.ReactNode }> = ({ tpl, heroFold }) => {
+  const inferno = tpl.id === 'inferno';
+  const reduceMotion = useReducedMotion();
+  const productsFold = (
     <div
-      className="flex h-full w-full items-center justify-center gap-3 overflow-hidden px-4 py-3"
-      style={{ backgroundColor: tpl.bg }}
-      aria-hidden="true"
+      className="flex h-full w-full flex-col overflow-hidden"
+      style={{ backgroundColor: tpl.bg, color: tpl.text }}
+      dir={inferno ? 'ltr' : 'rtl'}
     >
-      {/* Right phone (RTL first): hero fold, raised. */}
-      <div className="h-full w-[42%] -translate-y-1.5 overflow-hidden rounded-[1.3rem] border-4 border-black shadow-xl">
-        {heroFold}
+      <div aria-hidden="true" className="h-[8.2cqw] shrink-0" />
+      <p className="shrink-0 px-2.5 pt-1 text-[12px] font-black">
+        {inferno ? 'The Menu' : 'المنتجات'}
+      </p>
+      <div className="flex shrink-0 gap-1 overflow-hidden px-2.5 pt-1.5">
+        {tpl.cats.slice(0, 3).map((c, i) => (
+          <span
+            key={c}
+            className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black whitespace-nowrap"
+            style={i === 0 ? { backgroundColor: tpl.accent, color: '#fff' } : { backgroundColor: tpl.card }}
+          >
+            {c}
+          </span>
+        ))}
       </div>
-      {/* Left phone: products fold, lowered (stagger contract). */}
-      <div
-        className="flex h-full w-[42%] translate-y-1.5 flex-col overflow-hidden rounded-[1.3rem] border-4 border-black shadow-xl"
-        style={{ backgroundColor: tpl.bg, color: tpl.text }}
-        dir={inferno ? 'ltr' : 'rtl'}
-      >
-        <p className="shrink-0 px-2.5 pt-2.5 text-[12px] font-black">
-          {inferno ? 'The Menu' : 'المنتجات'}
-        </p>
-        <div className="flex shrink-0 gap-1 overflow-hidden px-2.5 pt-1.5">
-          {tpl.cats.slice(0, 3).map((c, i) => (
-            <span
-              key={c}
-              className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black whitespace-nowrap"
-              style={
-                i === 0
-                  ? { backgroundColor: tpl.accent, color: '#fff' }
-                  : { backgroundColor: tpl.card }
-              }
-            >
-              {c}
+      <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-hidden p-2.5">
+        {tpl.products.map((prod) => (
+          <div key={prod.n} className="flex flex-col gap-1 rounded-xl p-1.5" style={{ backgroundColor: tpl.card }}>
+            <img src={prod.img} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-lg object-cover" />
+            <p className="line-clamp-2 min-h-[2.2em] text-[9px] leading-tight font-black">{prod.n}</p>
+            <span className="text-[10px] font-black tabular-nums" style={{ color: tpl.accent }}>
+              {prod.p.toLocaleString('en-US')} {inferno ? 'EGP' : 'ج.م'}
             </span>
-          ))}
-        </div>
-        <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-hidden p-2.5">
-          {tpl.products.map((prod) => (
-            <div
-              key={prod.n}
-              className="flex flex-col gap-1 rounded-xl p-1.5"
-              style={{ backgroundColor: tpl.card }}
-            >
-              <img
-                src={prod.img}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="aspect-[4/5] w-full rounded-lg object-cover"
-              />
-              <p className="line-clamp-2 min-h-[2.2em] text-[9px] leading-tight font-black">
-                {prod.n}
-              </p>
-              <span
-                className="text-[10px] font-black tabular-nums"
-                style={{ color: tpl.accent }}
-              >
-                {prod.p.toLocaleString('en-US')} {inferno ? 'EGP' : 'ج.م'}
-              </span>
-            </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
     </div>
   );
+  const heroWithSafeArea = (
+    <div className="flex h-full w-full flex-col" style={{ backgroundColor: tpl.bg }}>
+      <div aria-hidden="true" className="h-[8.2cqw] shrink-0" />
+      <div className="min-h-0 flex-1">{heroFold}</div>
+    </div>
+  );
+  return (
+    <div
+      data-mobile-stage
+      className="absolute inset-0 overflow-hidden antialiased"
+      style={{
+        background: `radial-gradient(90% 75% at 50% 38%, ${tpl.accent}${tpl.dark ? '6b' : '4d'}, transparent 70%), radial-gradient(130% 100% at 50% 0%, ${tpl.accent}${tpl.dark ? '4d' : '33'}, ${tpl.bg} 72%)`,
+      }}
+      aria-hidden="true"
+    >
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: tpl.dark
+            ? 'radial-gradient(65% 55% at 50% 42%, rgba(255,255,255,0.16), transparent 70%), radial-gradient(120% 120% at 50% 50%, transparent 52%, rgba(0,0,0,0.42) 100%)'
+            : `radial-gradient(65% 55% at 50% 42%, rgba(255,255,255,0.5), transparent 70%), radial-gradient(120% 120% at 50% 50%, transparent 55%, ${tpl.accent}29 100%)`,
+        }}
+      />
+      <motion.div
+        dir="ltr"
+        data-cover-row
+        className="absolute inset-x-0 top-0 flex items-start justify-center gap-[2%] pt-[14px]"
+        style={{ perspective: '1100px' }}
+        initial={reduceMotion ? 'show' : 'hidden'}
+        whileInView="show"
+        viewport={{ once: true, amount: 0.15 }}
+        whileHover={reduceMotion ? undefined : 'hover'}
+      >
+        <motion.div
+          data-cover-phone="home"
+          variants={LITE_HOME_VARIANTS}
+          className="relative z-20 order-2 w-[46%]"
+          transformTemplate={({ y }) => `translateY(${Math.round(Number(y ?? 0))}px)`}
+        >
+          <div className="mk-phone3d mk-phone3d-home relative">
+            <Realistic3DIPhoneFrame variant="card-mini" statusBarTheme={tpl.dark ? 'dark' : 'light'} statusBarBg={tpl.bg}>
+              {heroWithSafeArea}
+            </Realistic3DIPhoneFrame>
+            <span aria-hidden="true" className="mk-phone3d-sheen" />
+          </div>
+        </motion.div>
+        <motion.div
+          data-cover-phone="spotlight"
+          variants={LITE_SHEET_VARIANTS}
+          className="relative z-10 order-1 w-[46%]"
+          transformTemplate={({ y }) => `translateY(${Math.round(Number(y ?? 0))}px)`}
+        >
+          <div className="mk-phone3d mk-phone3d-sheet relative">
+            <Realistic3DIPhoneFrame variant="card-mini" statusBarTheme={tpl.dark ? 'dark' : 'light'} statusBarBg={tpl.bg}>
+              {productsFold}
+            </Realistic3DIPhoneFrame>
+            <span aria-hidden="true" className="mk-phone3d-sheen" />
+          </div>
+        </motion.div>
+      </motion.div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[26px]"
+        style={{ background: `linear-gradient(to top, ${tpl.bg}, transparent)` }}
+      />
+    </div>
+  );
+
 };
 
 export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => {

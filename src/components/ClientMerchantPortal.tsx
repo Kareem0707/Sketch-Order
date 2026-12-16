@@ -2810,6 +2810,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  );
  const renderPortalSideMenu = () => (
    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4" data-portal-side-menu>
+    {/* Return to site — TOP of the right sidebar (Kareem 2026-12-16) */}
+    <button
+      type="button"
+      data-portal-back-to-site
+      onClick={() => { playClick(); setPortalNavOpen(false); onBackToHome(); }}
+      className="flex w-full items-center gap-2 rounded-xl border-2 border-black/15 dark:border-white/20 px-3 py-2.5 text-xs font-black hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
+    >
+      <ArrowRight className="h-4 w-4 shrink-0" />
+      العودة للموقع
+    </button>
      {/* Store switcher — ONE dropdown, never a chip pile */}
      <div className="space-y-1.5">
        <p className="text-[11px] font-black opacity-60">متاجرك</p>
@@ -2887,14 +2897,6 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
              : `ادفع فرق الباقة بس (${formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro`}
          </p>
        )}
-       <button
-         type="button"
-         onClick={() => { playClick(); onBackToHome(); }}
-         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-black opacity-75 hover:opacity-100"
-       >
-         <ArrowRight className="h-4 w-4" />
-         العودة للموقع
-       </button>
      </div>
    </div>
  );

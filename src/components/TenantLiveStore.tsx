@@ -1540,7 +1540,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    className={`flex items-center gap-3 rounded-2xl border p-3 cursor-pointer hover:shadow-md transition-shadow ${
     isDarkTemplate ? 'bg-[#131A29] border-slate-800' : 'bg-white border-slate-200'
    }`}
-   style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+   style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
   >
    <span className="w-20 shrink-0"><CrossfadeStoreImage slot="thumbnail" src={cardViews(prod).src} alt={prod.name} className="w-20 h-20 rounded-xl object-cover" /></span>
    <div className="flex-1 min-w-0">
@@ -1934,7 +1934,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#090D16]/95 border-slate-800 text-white'
  : 'bg-white/95 border-slate-200 text-slate-900'
  }`}
- style={{ ...(eoHeaderAccent ? { backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' } : liveCardBg ? { backgroundColor: liveCardBg } : {}), order: -10 }}
+ style={{ ...(eoHeaderAccent ? { backgroundColor: 'var(--acc, #D9722B)', color: 'var(--on-acc, #FFFFFF)' } : liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : {}), order: -10 }}
  >
  {mobileHeaderRow}
  {isHeaderStandard && eoHeaderCentered && (
@@ -2371,7 +2371,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {axes.categories === 'tabs' && (activePage === 'home' || activePage === 'products') && isSectionOn(storeConfig, 'categoriesBar') && (
  <div
  className="store-categories sticky z-20 border-b"
- style={{ ...(liveCardBg ? { backgroundColor: liveCardBg } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }), order: liveOrderOf('categoriesBar'), top: showOverlayHeader ? 0 : liveHeaderH }}
+ style={{ ...(liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }), order: liveOrderOf('categoriesBar'), top: showOverlayHeader ? 0 : liveHeaderH }}
  >
  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
  {showOverlayHeader && (
@@ -2591,7 +2591,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className={`rounded-3xl border p-6 sm:p-8 space-y-4 ${
  isDarkTemplate ? 'bg-[#131A29] border-slate-800' : 'bg-white border-slate-200'
  }`}
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  >
  <h2 className="text-xl sm:text-2xl font-black font-heading">{st('عن')} <Bdi>{storeConfig.storeName}</Bdi></h2>
  <p className="text-sm font-bold leading-relaxed opacity-80 break-words">{displayTagline}</p>
@@ -2791,7 +2791,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  key={prod.id}
  onClick={() => openProduct(prod)}
  className="effect-tilt bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer hover:-translate-y-1 hover:shadow-xl transition-all duration-300 border border-slate-200"
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  >
  <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[16/10]' : 'aspect-[4/5]'} bg-slate-100 overflow-hidden`}>
  {renderCardImage(prod, 'w-full h-full object-cover')}
@@ -2906,7 +2906,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#131A29] border-slate-800'
  : 'bg-white border-slate-200'
  }`}
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  >
  {/* Image Container */}
  <div className={`relative ${isProductsGallery ? (prodIdx % 2 === 0 ? 'aspect-square' : 'aspect-[4/5]') : isProductsLargeCards ? 'aspect-[4/3]' : 'aspect-square lg:aspect-[4/5] lg:h-auto'} bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center`}>
@@ -3026,7 +3026,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 hidden lg:block" style={{ order: liveOrderOf('benefits') }}>
  <div
  className="rounded-[24px] border px-6 py-4 hidden lg:grid grid-cols-4 gap-4"
- style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  data-desktop-trust-bar
  >
  {[
@@ -3048,7 +3048,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      has no genuinely discounted product. */}
  {activePage === 'home' && isSectionOn(storeConfig, 'flashSale') && offerProducts.length > 0 && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('flashSale') }}>
- <div className="rounded-3xl border border-black/10 overflow-hidden" style={liveCardBg ? { backgroundColor: liveCardBg } : undefined}>
+ <div className="rounded-3xl border border-black/10 overflow-hidden" style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}>
  {storeBannerImg ? (
  <SmartStoreImage slot="product-card" sizes="(max-width: 1024px) 100vw, 1280px" src={storeBannerImg} alt={storeConfig.storeName} className="w-full h-20 object-cover" />
  ) : null}
@@ -3162,7 +3162,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  } ${
  isDarkTemplate ? 'bg-[#111827] text-white' : 'bg-white text-slate-900'
  }`}
- panelStyle={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ panelStyle={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  panelProps={{
  onTouchStart: features?.cartResponsive ? (e) => { cartTouchStartY.current = e.touches[0].clientY; } : undefined,
  onTouchEnd: features?.cartResponsive ? (e) => { const start = cartTouchStartY.current; cartTouchStartY.current = null; if (start !== null && e.changedTouches[0].clientY - start > 70) setIsCartOpen(false); } : undefined,
@@ -3322,7 +3322,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? 'bg-[#111827] border-slate-700 text-white'
  : 'bg-white border-slate-200 text-slate-900'
  }`}
- panelStyle={liveCardBg ? { backgroundColor: liveCardBg } : undefined}
+ panelStyle={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  >
  <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
  <h3 className="font-heading font-black text-base">{st('إتمام طلبك من')} <Bdi>{storeConfig.storeName}</Bdi></h3>
