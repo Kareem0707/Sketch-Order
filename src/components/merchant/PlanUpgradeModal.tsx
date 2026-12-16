@@ -20,9 +20,10 @@ import {
 } from 'lucide-react';
 import { effectivePlan, usePricingState } from '../../lib/pricingPlans';
 import { MERCHANT_PLAN_PRICE_EGP } from '../../config/merchant-plans';
-import { compressReceiptImage } from '../../utils/compress-receipt';
+import { compressReceiptImage, isImageFile } from '../../utils/compress-receipt';
 import { formatNum } from '../../utils/format-numbers';
 import { useBodyScrollLock } from '../../utils/bodyScrollLock';
+import { AccessibleModal } from '../ui/AccessibleModal';
 
 export const UPGRADE_INSTAPAY_NUMBER = '01116610361';
 export const UPGRADE_VODAFONE_CASH_NUMBER = '01090678070';
@@ -175,7 +176,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
   };
 
   const handleReceiptFile = async (file: File) => {
-    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+    if (!isImageFile(file) && file.type !== 'application/pdf') {
       setErrorAr('الإيصال لازم يكون صورة (سكرين شوت التحويل) أو PDF.');
       return;
     }
@@ -204,8 +205,12 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
       const compressed = await compressReceiptImage(file);
       setReceiptDataUrl(compressed.dataUrl);
       setReceiptName(compressed.file.name);
-    } catch {
-      setErrorAr('تعذّرت قراءة صورة الإيصال — جرّب صورة تانية.');
+    } catch (err) {
+      setErrorAr(
+        err instanceof Error && err.name === 'ImageConversionError'
+          ? err.message
+          : 'تعذّرت قراءة صورة الإيصال — جرّب صورة تانية.',
+      );
     } finally {
       setReceiptBusy(false);
     }
@@ -272,21 +277,16 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
   const inner = dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-black/15 bg-white';
 
   return (
-    <div
+    <AccessibleModal
+      label="ترقية للباقة الاحترافية"
+      onClose={() => { if (!submitting) onClose(); }}
+      closeOnEscape={!submitting}
+      closeOnBackdrop={!submitting}
+      dir="rtl"
       className="fixed inset-0 z-[95] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="ترقية للباقة الاحترافية"
-      data-plan-upgrade-modal
-      onClick={() => {
-        if (!submitting) onClose();
-      }}
+      dataAttrs={{ 'data-plan-upgrade-modal': '' }}
+      panelClassName={`max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-2 p-5 shadow-2xl [font-family:Cairo,sans-serif] sm:rounded-3xl ${card}`}
     >
-      <div
-        dir="rtl"
-        className={`max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-2 p-5 shadow-2xl [font-family:Cairo,sans-serif] sm:rounded-3xl ${card}`}
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
@@ -623,7 +623,6 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
             </p>
           </div>
         )}
-      </div>
-    </div>
+      </AccessibleModal>
   );
 };

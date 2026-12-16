@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { AdminAuditLog } from '../../lib/admin/adminTypes';
+import { cairoDateKey } from '../../lib/cairoTime'; // TZ-4: Cairo date, not UTC
 import {
   AUDIT_CATEGORIES,
   auditActionLabelAr,
@@ -129,7 +130,7 @@ export const AuditModule: React.FC<{
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sketch-order-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `sketch-order-audit-${cairoDateKey()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     onToast(`اتصدّر ${fmtNum(filtered.length)} سجل CSV.`, true);

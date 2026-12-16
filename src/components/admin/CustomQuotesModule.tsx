@@ -13,6 +13,7 @@ import { CUSTOM_QUOTE_LOCAL_KEY } from '../CustomQuoteModal';
 import { EmptyState, Pill, btnGhost, cardPrimary, fmtOrderDate, waLink, type PillTone } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
 import { safeLocalSet, safeJsonParse } from '../../lib/safe';
+import { fetchAllPaginated } from '../../lib/paginated';
 
 export type CustomQuoteStatus =
   | 'pending'
@@ -76,13 +77,20 @@ export const CustomQuotesModule: React.FC = () => {
       return;
     }
     try {
-      const { data, error } = await supabase
-        .from('admin_custom_quotes')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      const remote = (data ?? []) as AdminCustomQuote[];
+      const client = supabase;
+      const read = await fetchAllPaginated<AdminCustomQuote>((from, to, signal) =>
+        client
+          .from('admin_custom_quotes')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to)
+          .abortSignal(signal),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'quotes read failed');
+      }
+      const remote = read.rows;
       const remoteCodes = new Set(remote.map((q) => q.quote_code));
       // Local mirror entries not yet in the DB (same-device submits
       // before the schema ran) stay visible, marked محلي.

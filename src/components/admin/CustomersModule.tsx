@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { TenantStoreAccount } from '../../types';
+import { cairoDateKey } from '../../lib/cairoTime'; // TZ-4: Cairo date, not UTC
 import { buildCustomersCsv } from '../../lib/admin/adminData';
 import { logAdminAction } from '../../lib/admin/auditLog';
 import {
@@ -275,7 +276,7 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `sketch-order-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `sketch-order-customers-${cairoDateKey()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     onToast(`اتصدّر ${fmtNum(visible.length)} عميل CSV (UTF-8).`, true);

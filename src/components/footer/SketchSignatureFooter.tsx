@@ -39,6 +39,7 @@ import type { ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
 import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp } from 'lucide-react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
+import { safeUrl } from '../../utils/safe-url';
 import { BrandLogoMark } from '../storefront/BrandLogoMark';
 import { DraftingSeamDivider } from './DraftingSeamDivider';
 import { SketchBadge } from './SketchBadge';
@@ -430,9 +431,9 @@ export function SketchSignatureFooter({
   const waDigits = (whatsappNumber ?? '').replace(/\D/g, '').replace(/^0/, '20');
   const socialEntries = (
     [
-      { key: 'instagram', label: ft('انستجرام'), href: socials?.instagram, Icon: InstagramIcon },
-      { key: 'facebook', label: ft('فيسبوك'), href: socials?.facebook, Icon: FacebookIcon },
-      { key: 'tiktok', label: ft('تيك توك'), href: socials?.tiktok, Icon: TikTokIcon },
+      { key: 'instagram', label: ft('انستجرام'), href: safeUrl(socials?.instagram) || undefined, Icon: InstagramIcon },
+      { key: 'facebook', label: ft('فيسبوك'), href: safeUrl(socials?.facebook) || undefined, Icon: FacebookIcon },
+      { key: 'tiktok', label: ft('تيك توك'), href: safeUrl(socials?.tiktok) || undefined, Icon: TikTokIcon },
     ] as const
   ).filter((s) => !!s.href);
 
@@ -669,7 +670,7 @@ export function SketchSignatureFooter({
           className="ft-newsform mx-auto mt-4 flex max-w-md flex-col items-stretch gap-2"
         >
           <input
-            type="email"
+            type="email" dir="ltr"
             required
             placeholder={ft('البريد الإلكتروني أو رقم الواتساب')}
             aria-label={ft('البريد الإلكتروني أو رقم الواتساب للنشرة')}
@@ -773,9 +774,9 @@ export function SketchSignatureFooter({
 
     case 'social-focus': {
       const pills = [
-        { key: 'instagram', label: ft('انستجرام'), href: socials?.instagram, Icon: InstagramIcon },
-        { key: 'facebook', label: ft('فيسبوك'), href: socials?.facebook, Icon: FacebookIcon },
-        { key: 'tiktok', label: ft('تيك توك'), href: socials?.tiktok, Icon: TikTokIcon },
+        { key: 'instagram', label: ft('انستجرام'), href: safeUrl(socials?.instagram) || undefined, Icon: InstagramIcon },
+        { key: 'facebook', label: ft('فيسبوك'), href: safeUrl(socials?.facebook) || undefined, Icon: FacebookIcon },
+        { key: 'tiktok', label: ft('تيك توك'), href: safeUrl(socials?.tiktok) || undefined, Icon: TikTokIcon },
         {
           key: 'whatsapp',
           label: ft('واتساب'),

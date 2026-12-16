@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
   MASCOT_FALLBACK_SRC,
   MASCOT_SRC,
@@ -37,6 +38,8 @@ import { SupportAttachments } from '../support/SupportAttachments';
 import { SupportComposer, type ComposerFile } from '../support/SupportComposer';
 import { cardSoft, fmtNum, inputCls } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
+import { formatDateArLatin } from '../../utils/format-numbers';
+import { cairoDateKey, parseOrderTimestamp } from '../../lib/cairoTime';
 
 const STATUS_LABEL: Record<SupportStatus, string> = {
   open: 'مفتوحة',
@@ -44,27 +47,22 @@ const STATUS_LABEL: Record<SupportStatus, string> = {
   closed: 'مغلقة',
 };
 
+// TZ-1: Cairo wall time + Cairo same-day, never viewer-local.
 const whenLabel = (iso: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  return sameDay
-    ? d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' })
-    : d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' });
+  const d = parseOrderTimestamp(iso);
+  if (!d) return '';
+  return cairoDateKey(d) === cairoDateKey()
+    ? formatDateArLatin(d, { hour: 'numeric', minute: '2-digit' })
+    : formatDateArLatin(d, { day: 'numeric', month: 'short' });
 };
 
-const fullWhen = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('ar-EG-u-nu-latn', {
+const fullWhen = (iso: string): string =>
+  formatDateArLatin(iso, {
     day: 'numeric',
     month: 'short',
     hour: 'numeric',
     minute: '2-digit',
   });
-};
 
 
 const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
@@ -134,13 +132,13 @@ export const SupportInboxModule: React.FC<{
   }, []);
 
   // List + polling (8s) and filter/search changes.
+  // MT-5: hidden tabs don't poll; returning fires immediately.
   useEffect(() => {
     void refreshList();
-    const tick = window.setInterval(() => {
-      void refreshList();
-      if (selectedRef.current) void refreshThread(selectedRef.current);
+    return startVisibilityPoll(async () => {
+      await refreshList();
+      if (selectedRef.current) await refreshThread(selectedRef.current);
     }, 8000);
-    return () => window.clearInterval(tick);
   }, [refreshList, refreshThread]);
 
   useEffect(() => {
@@ -368,6 +366,9 @@ export const SupportInboxModule: React.FC<{
                           <CustomerAvatar url={c.customerAvatarUrl} name={c.customerName || c.customerEmail || 'زائر'} size={36} />
                           <span className="min-w-0 flex-1 truncate text-[13px] font-black text-[#141517]">
                             {c.customerName || c.customerEmail || c.customerPhone || 'زائر'}
+                            {c.identitySource !== 'google' ? (
+                              <span className="ms-1.5 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-black text-[#92400E]">زائر — غير موثّق</span>
+                            ) : null}
                           </span>
                           <span className="shrink-0 text-[11px] font-bold text-[#5A5E68]">
                             {whenLabel(c.lastMessageAt ?? c.createdAt)}

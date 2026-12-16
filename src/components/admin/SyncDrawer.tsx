@@ -13,6 +13,7 @@ import {
   getQueuedMutations,
   retryDeadLetter,
   runCloudSync,
+  subscribeSyncComplete,
 } from '../../lib/admin/cloudSyncEngine';
 import { ADMIN_SCHEMA_SQL, ADMIN_SCHEMA_INSTRUCTIONS_AR } from '../../lib/admin/schemaHealth';
 import {
@@ -101,6 +102,12 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
     }
     if (!open) startedForOpenRef.current = false;
   }, [open, startSync]);
+
+  // MT-4: another tab finished a sync — refresh queue counts.
+  useEffect(
+    () => subscribeSyncComplete(() => setQueueTick((t) => t + 1)),
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -241,8 +248,8 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
                   {m.lastError ? `: ${m.lastError}` : ''}
                 </p>
                 <span className="flex gap-1 shrink-0">
-                  <button type="button" className={btnGhost} onClick={() => { retryDeadLetter(m.id); setQueueTick((t) => t + 1); }}>إعادة</button>
-                  <button type="button" className={btnGhost} onClick={() => { discardDeadLetter(m.id); setQueueTick((t) => t + 1); }}>تجاهل</button>
+                  <button type="button" className={btnGhost} onClick={() => { void retryDeadLetter(m.id).then(() => setQueueTick((t) => t + 1)); }}>إعادة</button>
+                  <button type="button" className={btnGhost} onClick={() => { void discardDeadLetter(m.id).then(() => setQueueTick((t) => t + 1)); }}>تجاهل</button>
                 </span>
               </div>
             ))}

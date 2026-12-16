@@ -17,6 +17,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { AdminOrder } from '../../lib/admin/adminTypes';
+import { cairoDateKey } from '../../lib/cairoTime'; // TZ-4: Cairo date, not UTC
 import {
   ANALYTICS_RANGES,
   buildOrdersCsv,
@@ -53,7 +54,7 @@ function downloadCsv(orders: AdminOrder[], range: AnalyticsRange) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `sketch-order-orders-${range}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `sketch-order-orders-${range}-${cairoDateKey()}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -28,9 +28,10 @@ import {
 import { templateDisplayNameForSlug } from '../templateNamesLite';
 import { templateDisplayName } from '../studioDataLite';
 import { playClick } from '../../utils/soundEffects';
-import { compressReceiptImage } from '../../utils/compress-receipt';
+import { compressReceiptImage, isImageFile } from '../../utils/compress-receipt';
 import { supabase } from '../../lib/supabase';
 import { safeLocalSet } from '../../lib/safe';
+import { startVisibilityPoll } from '../../lib/visibilityPoll';
 
 /** English one-word template name for an entry, never Arabic. */
 export function entryTemplateNameEn(entry: MyStoreEntry): string {
@@ -179,10 +180,10 @@ export const ResendOrderButton: React.FC<{
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
-    const timer = window.setInterval(() => {
+    // MT-5: ticker pauses hidden; recomputes from wall clock on return.
+    return startVisibilityPoll(() => {
       setCooldownSec(Math.ceil(resendCooldownLeftMs(entry) / 1000));
     }, 500);
-    return () => window.clearInterval(timer);
     // entry identity is stable per card; cooldownSec>0 arms the ticker.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cooldownSec > 0]);
@@ -294,15 +295,21 @@ export const ResendOrderButton: React.FC<{
 
   const handleReceiptPick = async (file: File | undefined) => {
     if (!file || busy) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       setNote({ ok: false, text: 'أرفق صورة إيصال التحويل لإعادة الإرسال' });
       return;
     }
     try {
       const compressed = await compressReceiptImage(file);
       await doResend(compressed.dataUrl);
-    } catch {
-      setNote({ ok: false, text: 'تعذّر تجهيز صورة الإيصال — جرّب صورة تانية.' });
+    } catch (err) {
+      setNote({
+        ok: false,
+        text:
+          err instanceof Error && err.name === 'ImageConversionError'
+            ? err.message
+            : 'تعذّر تجهيز صورة الإيصال — جرّب صورة تانية.',
+      });
     }
   };
 
