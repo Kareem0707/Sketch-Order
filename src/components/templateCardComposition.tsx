@@ -131,6 +131,9 @@ import {
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
+// Dual-tier templates (Phase 1): special templates (Inferno) carry a
+// 'Special' pill instead of the catalog tier pill (see TierBadge).
+import { isSpecialTemplate } from '../../config/template-tiers';
 // Wave 5 (TPL-13): real paradigm components for verbatim covers.
 // BUN-01: via the lazy registry — a gallery card downloads only its
 // own paradigm chunk when its cover nears the viewport, never all 23.
@@ -5144,9 +5147,39 @@ export function templateTierFor(id: string): TemplateTier {
   return 'free';
 }
 
-/** Catalog tier pill: مجاني subtle | برو ink | جديد accent (no emoji), compact h-26. */
-export const TierBadge: React.FC<{ tier: TemplateTier }> = ({ tier }) => {
+/**
+ * Dual-tier 'Special' pill (Phase 1): premium dark-ink gradient with an
+ * accent dot + hairline, English label, compact h-26 to sit in the
+ * single-row card footer exactly where the catalog tier pill sat.
+ * HomeTemplatesStrip duplicates this markup inline (importing this
+ * module would pull the marketplace card chunk onto the home page).
+ */
+export const SpecialTemplateBadge: React.FC = () => (
+  <span
+    dir="ltr"
+    data-special-template-badge=""
+    className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-[#F97316]/45 bg-gradient-to-b from-[#26262B] to-[#101013] px-2.5 text-[11.5px] font-black leading-none tracking-wide whitespace-nowrap text-white shadow-[0_4px_14px_-6px_rgba(249,115,22,0.55)] select-none"
+  >
+    <span
+      aria-hidden="true"
+      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
+    />
+    Special
+  </span>
+);
+
+/** Catalog tier pill: مجاني subtle | برو ink | جديد accent (no emoji), compact h-26.
+ *  Special-tier templates (config/template-tiers) REPLACE the catalog
+ *  pill with the Special pill — the footer is a single row, so the two
+ *  never stack; likes/heart beside it are untouched. */
+export const TierBadge: React.FC<{ tier: TemplateTier; templateId?: string }> = ({
+  tier,
+  templateId,
+}) => {
   const { t } = useLanguage();
+  if (isSpecialTemplate(templateId)) {
+    return <SpecialTemplateBadge />;
+  }
   if (tier === 'new') {
     return (
       <PlatformBadge variant="accent" size="compact">{t('gallery.tierNew')}</PlatformBadge>
@@ -5314,7 +5347,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-          <TierBadge tier={tier} />
+          <TierBadge tier={tier} templateId={template.id} />
           {showLikes ? (
             <TemplateLikeButton
               slug={template.id}

@@ -180,6 +180,11 @@ export interface StoreTemplate {
   priceTier?: 'standard' | 'pro' | 'custom';
   layout?: string;
   heroStyle?: string;
+  // Dual-tier templates (Phase 1, config/template-tiers.ts):
+  // 'special' = locked-design flagship (design overrides are
+  // stripped from its store config everywhere); absent =
+  // 'flexible', the freely restylable default.
+  tier?: 'flexible' | 'special';
 }
 
 // ---------------------------------------------------------------------------

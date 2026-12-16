@@ -107,6 +107,10 @@ import {
   type DesignWorldId,
 } from '../config/design-worlds';
 import { safeJsonParse } from '../lib/safe';
+import {
+  templateTierKind,
+  type TemplateTierKind,
+} from '../../config/template-tiers';
 import { STUDIO_DRAFT_KEY, templateDisplayName } from './studioDataLite';
 // Task A: pure helpers/constants live in studioDataLite.ts so light
 // callers never pull the full catalog; re-exported here for compat.
@@ -118,6 +122,7 @@ export {
 } from './studioDataLite';
 
 export type { DesignWorldId } from '../config/design-worlds';
+export type { TemplateTierKind } from '../../config/template-tiers';
 export { DESIGN_WORLDS, DESIGN_WORLD_LIST } from '../config/design-worlds';
 
 export type HeroStyle = 'overlay' | 'split' | 'centered' | 'banner' | 'giant' | 'playful' | 'full-bleed';
@@ -271,6 +276,14 @@ export interface StudioTemplateMeta {
   // exported catalog always read a world; designWorldOf() computes it
   // for any meta that lacks the stamp.
   designWorld?: DesignWorldId;
+  // Dual-tier templates (Phase 1, config/template-tiers.ts):
+  // 'special' = locked-design flagship — Studio/portal hide the
+  // design controls and locked config overrides are stripped
+  // client- and server-side. Catalog literals set it ONLY on
+  // special templates (Inferno); absent = 'flexible'. The
+  // exported STUDIO_TEMPLATES stamps the resolved tier on every
+  // entry, so consumers of the exported catalog always read one.
+  tier?: TemplateTierKind;
 }
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
@@ -4568,6 +4581,10 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
     // pill + Studio setting switch to ar/RTL. Display name is the
     // English one-word 'Inferno' everywhere.
     id: 'inferno',
+    // Phase 1 dual-tier: the one special (locked-design)
+    // template — keep in sync with SPECIAL_TEMPLATE_IDS in
+    // config/template-tiers.ts.
+    tier: 'special',
     name: 'Inferno',
     nameEn: 'Inferno — Artisan Pizza Dark Studio',
     category: 'food',
@@ -6025,9 +6042,24 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
 // its own category.
 // Design DNA Worlds (2026-12-14): every exported entry also carries
 // its designWorld stamp (designWorldForTraits over the meta traits).
+// Dual-tier (Phase 1): every exported entry likewise carries its
+// resolved tier stamp — the literal's tier when set (Inferno
+// 'special'), else templateTierKind(id) ('flexible' for the other
+// 143) — so consumers never re-derive it.
 export const STUDIO_TEMPLATES: StudioTemplateMeta[] = pinFlagshipTemplates(
   STUDIO_TEMPLATES_CATALOG,
-).map((meta) => ({ ...meta, designWorld: designWorldForTraits(meta) }));
+).map((meta) => ({
+  ...meta,
+  designWorld: designWorldForTraits(meta),
+  tier: meta.tier ?? templateTierKind(meta.id),
+}));
+
+/** The dual-tier kind of a template id ('flexible' if unknown). */
+export function tierOfTemplate(
+  templateId: string | null | undefined,
+): TemplateTierKind {
+  return templateTierKind(templateId);
+}
 
 /** The Design DNA World of a template meta (stamp, else derived). */
 export function designWorldOf(meta: StudioTemplateMeta): DesignWorldId {

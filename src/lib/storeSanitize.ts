@@ -49,6 +49,7 @@ import type {
   TemplateId,
 } from '../types';
 import type { TemplateSanitizeEntry } from './templateSanitizeIndex';
+import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 
 export const ECONOMY_MAX_CATEGORIES = 4;
 export const ECONOMY_MAX_PRODUCTS = 40;
@@ -498,7 +499,7 @@ export function sanitizeStoreConfig(
       ? index.ownDesignWorld
       : config.designWorld;
 
-  return {
+  const result: CustomStoreConfig = {
     ...config,
     // The row's template_id is authoritative; a config claiming
     // another template is bleed evidence, never an override.
@@ -510,6 +511,17 @@ export function sanitizeStoreConfig(
     designWorld: designWorld as CustomStoreConfig['designWorld'],
     ...(heroFallback ? { tagline: heroFallback } : {}),
   };
+  // Dual-tier (Phase 1): a special template's locked design
+  // overrides never survive load/save/merge — stripped here so
+  // every sanitize path (owner, public lookup, hydration)
+  // enforces it. Flexible templates return `result` untouched
+  // (same reference, byte-identical behavior). Record cast:
+  // `sections` stays required in the type; at runtime a special
+  // config simply has no locked keys (see config/template-tiers).
+  return stripSpecialLockedOverrides(
+    result as unknown as Record<string, unknown>,
+    templateId,
+  ) as unknown as CustomStoreConfig;
 }
 
 export function sanitizeStoreCatalog(

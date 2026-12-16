@@ -30,6 +30,9 @@ import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
+// Dual-tier templates (Phase 1): tiny dependency-free helper, safe for
+// the lite home bundle (unlike templateCardComposition).
+import { isSpecialTemplate } from '../../config/template-tiers';
 
 const TemplateLivePreviewModal = React.lazy(() =>
   import('./TemplateLivePreviewModal').then((m) => ({
@@ -397,11 +400,31 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                      <span className="inline-flex h-[26px] items-center rounded-full bg-[#FFF1E6] px-2.5 text-[11px] font-black text-[#9A3412] dark:bg-[#2A1A10] dark:text-[#FDBA74]">
-                        {tpl.id === 'inferno'
-                          ? t('gallery.tierNew')
-                          : t('gallery.tierFree')}
-                      </span>
+                      {/* Dual-tier (Phase 1): the special flagship
+                          (Inferno) swaps its catalog pill for the
+                          premium 'Special' pill — same h-26 slot, so
+                          the footer row never shifts. Markup mirrors
+                          SpecialTemplateBadge in
+                          templateCardComposition (not imported here:
+                          that module is the heavy marketplace chunk
+                          this lite strip exists to avoid). */}
+                      {isSpecialTemplate(tpl.id) ? (
+                        <span
+                          dir="ltr"
+                          data-special-template-badge=""
+                          className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-[#F97316]/45 bg-gradient-to-b from-[#26262B] to-[#101013] px-2.5 text-[11.5px] font-black leading-none tracking-wide whitespace-nowrap text-white shadow-[0_4px_14px_-6px_rgba(249,115,22,0.55)] select-none"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
+                          />
+                          Special
+                        </span>
+                      ) : (
+                        <span className="inline-flex h-[26px] items-center rounded-full bg-[#FFF1E6] px-2.5 text-[11px] font-black text-[#9A3412] dark:bg-[#2A1A10] dark:text-[#FDBA74]">
+                          {t('gallery.tierFree')}
+                        </span>
+                      )}
                       {likesArmed ? (
                         <Suspense fallback={heartFallback}>
                           <TemplateLikeButton

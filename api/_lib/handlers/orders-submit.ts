@@ -119,6 +119,7 @@ import {
   validateReferralCode as validateReferral,
 } from '../referral.ts';
 import { canonicalizeEmail, isReferralCodeShape } from '../../../config/referral.ts';
+import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import {
   isTerminalOrderStatus,
   normalizeGovernorateStrict,
@@ -299,12 +300,19 @@ export function validate(body: Record<string, unknown>): {
   if (Object.keys(errors).length || !plan || !paymentMethod) return { order: null, errors };
 
   const storeConfigRaw = body.customStoreConfig ?? body.storeConfig ?? body.store_config;
-  const storeConfig = sanitizeStoreConfigPaymentUrls(
-    storeConfigRaw && typeof storeConfigRaw === 'object'
-      ? { ...(storeConfigRaw as Record<string, unknown>), ...(governorate ? { governorate } : {}) }
-      : governorate
-        ? { governorate }
-        : {},
+  // Dual-tier (Phase 1): a special template's locked design
+  // overrides are stripped server-side at submit, so a crafted
+  // payload can never restyle a locked-design store. Flexible
+  // templates pass through unchanged.
+  const storeConfig = stripSpecialLockedOverrides(
+    sanitizeStoreConfigPaymentUrls(
+      storeConfigRaw && typeof storeConfigRaw === 'object'
+        ? { ...(storeConfigRaw as Record<string, unknown>), ...(governorate ? { governorate } : {}) }
+        : governorate
+          ? { governorate }
+          : {},
+    ),
+    templateId,
   );
   const storeConfigOrNull = Object.keys(storeConfig).length ? storeConfig : null;
 

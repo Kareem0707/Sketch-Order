@@ -35,7 +35,11 @@
 // 121 مجاني while ENABLE_PRO_TIER=false). The set lives in
 // templateCardComposition.tsx (NEW_TEMPLATE_IDS / templateTierFor,
 // next to the shared TemplateMarketplaceCard); Pro data stays intact
-// behind the flag and no Pro pill renders while it is off.
+// behind the flag and no Pro pill renders while it is off. Dual-tier
+// Phase 1 (2026-12-16): Inferno's جديد pill is replaced by the
+// 'Special' pill (config/template-tiers) and, in the default view
+// only, its card moves into the premium Special Templates section
+// above the grid — counts/order otherwise unchanged.
 //
 // "الأقسام الأكبر" (gallery.mostUsed) — no usage telemetry exists
 // anywhere in the codebase (no order counts per template are read
@@ -94,6 +98,9 @@ for (const id of FLAGSHIP_TOP_TEMPLATE_IDS.slice(0, 6)) {
   void loadGalleryCardData(id);
 }
 import { brandMarkFor } from '../config/brand-logos';
+// Dual-tier templates (Phase 1): special templates get a premium
+// dedicated section above the grid in the default view (below).
+import { isSpecialTemplate } from '../../config/template-tiers';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
@@ -638,6 +645,26 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   const isFiltered =
     favoritesOnly || selectedCategoryFilter !== 'all' || deferredSearchQuery.trim() !== '';
+
+  // Dual-tier templates (Phase 1) — premium 'Special Templates'
+  // section, DEFAULT view only (الكل + no favorites + empty search;
+  // the deferred query keeps it in lockstep with filteredTemplates,
+  // so a special card can never appear twice while typing/clearing).
+  // Special templates are lifted OUT of the flexible grid below into
+  // the section; every filtered/search/category/favorites view is
+  // byte-identical to before (Inferno still appears there). Derived
+  // from filteredTemplates, so admin-hidden specials stay hidden and
+  // the header counter (filteredTemplates.length / publicCount) is
+  // untouched — the section + grid together still show every
+  // template exactly once, Darb still last in the flexible grid.
+  const isDefaultView = !isFiltered;
+  const specialTemplates = isDefaultView
+    ? filteredTemplates.filter((tmpl) => isSpecialTemplate(tmpl.id))
+    : [];
+  const gridTemplates =
+    specialTemplates.length > 0
+      ? filteredTemplates.filter((tmpl) => !isSpecialTemplate(tmpl.id))
+      : filteredTemplates;
   // Label-only half of the count badge; the numbers render in the
   // badge's orange numeric segment (shown/total when filtered).
   const counterLabel = isFiltered
@@ -875,6 +902,81 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         {/* Zone 3 — TEMPLATE GRID (locked 16:10 stages) */}
         {/* ======================================================== */}
         <section className="pt-5 pb-8">
+          {/* Dual-tier (Phase 1) — premium Special Templates panel,
+              default view only (specialTemplates is [] otherwise).
+              Static gradients only (no blur/animation), so it is
+              GPU-cheap and reduced-motion safe; overflow-hidden +
+              min-w-0 keep it inside 390px. The card inside is the
+              SAME VirtualTemplateCard (verbatim cover, iPhone frame,
+              likes) as the flexible grid. */}
+          {specialTemplates.length > 0 && (
+            <div
+              data-special-templates-section=""
+              className={`relative mb-6 overflow-hidden rounded-[24px] border p-4 sm:p-6 lg:p-7 ${
+                isDarkMode
+                  ? 'border-[#3A2A1E] bg-[linear-gradient(135deg,#1D1712_0%,#121214_55%,#22150B_100%)] shadow-[0_24px_48px_-24px_rgba(0,0,0,0.8)]'
+                  : 'border-[#2A2018] bg-[linear-gradient(135deg,#17130F_0%,#0F0F12_55%,#1C120A_100%)] shadow-[0_24px_48px_-24px_rgba(20,12,4,0.55)]'
+              }`}
+            >
+              {/* Accent hairline + soft corner glow (static paint). */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(249,115,22,0.8),transparent)]"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(420px_220px_at_85%_0%,rgba(249,115,22,0.16),transparent_70%)]"
+              />
+              <div className="relative mb-5 flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_10px_rgba(249,115,22,0.9)]"
+                  />
+                  <h2
+                    dir="ltr"
+                    className="min-w-0 truncate text-xl font-black tracking-tight text-white sm:text-2xl"
+                  >
+                    Special Templates
+                  </h2>
+                  <span
+                    aria-hidden="true"
+                    className="h-px min-w-6 flex-1 bg-[linear-gradient(90deg,rgba(249,115,22,0.45),transparent)]"
+                  />
+                </div>
+                <p className="max-w-2xl text-[13px] leading-relaxed font-bold text-[#D6CFC7] sm:text-sm">
+                  قوالب توقيعية بإخراج فني خاص لكل قالب، وتخصيص مُنتقى بعناية
+                  يحافظ على شخصية التصميم الأصلية.
+                </p>
+              </div>
+              {/* Same responsive grid as the flexible gallery, so a
+                  future set of 6 specials fills 3 columns; with one
+                  special the card caps at a sensible 560px and
+                  centres instead of stretching full-bleed. */}
+              <div className="relative grid grid-cols-1 justify-items-center gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+                {specialTemplates.map((tmpl, idx) => (
+                  <div
+                    key={tmpl.id}
+                    className="w-full min-w-0 max-w-[560px] rounded-[20px] shadow-[0_20px_40px_-18px_rgba(0,0,0,0.65)]"
+                  >
+                    <VirtualTemplateCard
+                      eager
+                      entry={tmpl}
+                      previewMode={previewMode}
+                      isFavorite={isFavorite(tmpl.id)}
+                      isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}
+                      isDarkMode={isDarkMode}
+                      animationDelayMs={idx * 60}
+                      coverIndex={idx}
+                      onPreview={openPreview}
+                      onUseTemplate={useTemplate}
+                      onToggleFavorite={toggleFavorite}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {filteredTemplates.length === 0 ? (
             favoritesOnly ? (
               /* Item 8 — favorites empty state: the heart is the section's
@@ -921,7 +1023,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             )
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-              {filteredTemplates.map((tmpl, idx) => (
+              {/* gridTemplates = filteredTemplates minus the specials
+                  lifted into the panel above (default view only);
+                  indices shift by the special count — mount
+                  choreography only (eager row / stagger / coverIndex). */}
+              {gridTemplates.map((tmpl, idx) => (
                 <VirtualTemplateCard
                   key={tmpl.id}
                   eager={idx < eagerCardCount}

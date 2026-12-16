@@ -58,6 +58,10 @@ import { useShippingSettings } from './shippingSettingsContext';
 import { codShipping } from '../templateFeatures';
 import { safeFiniteNonNeg } from '../../lib/safe';
 import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
+import {
+  deriveSpecialAccentTokens,
+  specialAccentVars,
+} from '../../utils/special-color-tokens';
 
 export interface InfernoPizzaProps {
   products: CustomProduct[];
@@ -408,6 +412,20 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   // Primary is the derived value directly (not var(--store-accent)) so
   // the pair can never split if a root binds a stale accent var.
   const CRIMSON = palette.primary;
+  // Special-tier colour tokens (Phase 1 Dual-Tier): every
+  // accent-as-text spot uses accentText (>= 4.5:1 on the #080808
+  // page and #121214 card) and every text-on-accent surface uses
+  // accentStrong + accentInk, so ANY merchant accent (white,
+  // pure blue, neon) stays readable. Raw CRIMSON remains only
+  // for decorative dots/bars/glows. Cover, preview and live all
+  // render this component, so the derivation covers all three.
+  // Default #E63926: accentText #E7412F (one blend step — raw
+  // crimson is 4.44:1 on the card), accentStrong #E84937 with
+  // #111111 ink (white on raw crimson is only 4.22:1).
+  const specialTokens = deriveSpecialAccentTokens(palette.primary, {
+    bg: '#080808',
+    card: '#121214',
+  });
   const BASIL = `var(--store-accent-secondary, ${palette.secondary})`;
   const BASIL_SOFT = `var(--store-accent-secondary-soft, ${withAlphaHex(palette.secondary, 0.16)})`;
   const ctx = useStoreLanguage();
@@ -586,7 +604,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       ) : (
         <>
           <span className="block text-white">
-            القضمة <span style={{ color: CRIMSON }}>المثالية.</span>
+            القضمة <span style={{ color: specialTokens.accentText }}>المثالية.</span>
           </span>
           <span className="block text-white">طازجة من فرن الطوب.</span>
         </>
@@ -601,7 +619,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     ) : (
       <>
         <span className="block text-white">
-          The Perfect <span style={{ color: CRIMSON }}>Bite.</span>
+          The Perfect <span style={{ color: specialTokens.accentText }}>Bite.</span>
         </span>
         <span className="block text-white">Fresh Out of the Brick Oven.</span>
       </>
@@ -614,15 +632,17 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       dir={dir}
       lang={lang}
       data-inferno-root
+      data-special-tier="special"
       data-inferno-accent={palette.primary}
       data-inferno-secondary={palette.secondary}
       data-inferno-accent-changed={palette.merchantChanged || undefined}
       data-store-language={lang}
       className={`relative w-full overflow-x-clip bg-[#080808] text-white ${firstFoldOnly ? 'flex h-full flex-col' : ''}`}
       style={{
+        ...specialAccentVars(specialTokens),
         fontFamily:
           "var(--store-font-family, 'Plus Jakarta Sans', 'Inter', 'IBM Plex Sans Arabic', 'Cairo', sans-serif)",
-      }}
+      } as React.CSSProperties}
     >
       <style>{INFERNO_CSS}</style>
 
@@ -635,6 +655,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       <header
         data-inferno-header={desktop ? 'desktop' : 'mobile'}
         className="sticky top-0 z-40 w-full overflow-hidden border-b border-white/[0.07] bg-black/85 backdrop-blur-md"
+        style={{ borderBottomColor: 'var(--special-hairline)' }}
       >
         {desktop ? (
           <div className="mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 px-8">
@@ -675,7 +696,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 {cartCount > 0 && (
                   <span
                     className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white"
-                    style={{ backgroundColor: CRIMSON }}
+                    style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
                   >
                     {cartCount}
                   </span>
@@ -715,7 +736,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 {cartCount > 0 && (
                   <span
                     className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[10px] font-extrabold text-white"
-                    style={{ backgroundColor: CRIMSON }}
+                    style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
                   >
                     {cartCount}
                   </span>
@@ -918,7 +939,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               {t.heritageTitleB}{' '}
               <span
                 className="font-medium italic"
-                style={{ fontFamily: FONT_SERIF, color: CRIMSON }}
+                style={{ fontFamily: FONT_SERIF, color: specialTokens.accentText }}
               >
                 {t.heritageTitleHand}
               </span>
@@ -949,7 +970,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             <span
               className="absolute bottom-6 start-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white backdrop-blur"
             >
-              <Flame className="h-3.5 w-3.5" style={{ color: CRIMSON }} />
+              <Flame className="h-3.5 w-3.5" style={{ color: specialTokens.accentText }} />
               450°C · 72H
             </span>
           </div>
@@ -1073,7 +1094,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           </div>
           <div>
             <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
-              <MapPin className="h-4 w-4" style={{ color: CRIMSON }} />
+              <MapPin className="h-4 w-4" style={{ color: specialTokens.accentText }} />
               {t.location}
             </p>
             <p className="mt-3 text-[13px]" style={{ color: MUTED }}>
@@ -1209,7 +1230,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                         ? 'border-transparent text-white'
                         : 'border-white/15 text-white/75 hover:border-white/40'
                     }`}
-                    style={stuffed ? { backgroundColor: CRIMSON } : undefined}
+                    style={
+                      stuffed
+                        ? {
+                            backgroundColor: specialTokens.accentStrong,
+                            color: specialTokens.accentInk,
+                          }
+                        : undefined
+                    }
                   >
                     <span className="flex items-center gap-2 text-sm font-extrabold">
                       {stuffed && <Check className="h-4 w-4" />}
@@ -1252,7 +1280,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 onClick={addActiveToCart}
                 data-inferno-add
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98]"
-                style={{ backgroundColor: justAdded ? BASIL : CRIMSON }}
+                style={{
+                  backgroundColor: justAdded ? BASIL : specialTokens.accentStrong,
+                  color: justAdded ? '#FFFFFF' : specialTokens.accentInk,
+                }}
               >
                 {justAdded ? (
                   t.added
@@ -1283,7 +1314,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           >
             <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <h3 className="flex items-center gap-2 text-base font-extrabold text-white">
-                <ShoppingBag className="h-5 w-5" style={{ color: CRIMSON }} />
+                <ShoppingBag className="h-5 w-5" style={{ color: specialTokens.accentText }} />
                 {t.yourCart}
                 {cartCount > 0 && <span style={{ color: MUTED }}>({cartCount})</span>}
               </h3>
@@ -1320,14 +1351,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       setCartOpen(false);
                     }}
                     className="mt-6 rounded-full px-6 py-3 text-sm font-extrabold text-white"
-                    style={{ backgroundColor: CRIMSON }}
+                    style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
                   >
                     {t.continueShopping}
                   </button>
                 </div>
               ) : cart.length === 0 ? (
                 <div className="py-14 text-center">
-                  <Flame className="mx-auto h-9 w-9" style={{ color: CRIMSON }} />
+                  <Flame className="mx-auto h-9 w-9" style={{ color: specialTokens.accentText }} />
                   <p className="mt-3 text-sm font-bold" style={{ color: MUTED }}>
                     {t.cartEmpty}
                   </p>
@@ -1455,7 +1486,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       aria-label={t.governorate}
                       theme="dark"
                       dir={dir}
-                      accentColor={CRIMSON}
+                      accentColor={specialTokens.accentText}
                       searchPlaceholder={lang === 'ar' ? 'ابحث عن محافظتك…' : 'Search governorate…'}
                       emptyLabel={lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching governorate'}
                       className="rounded-xl border border-white/15 px-4 py-3 text-sm focus:border-white/40"
@@ -1470,7 +1501,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
                     {error && (
-                      <p className="text-[13px] font-bold" style={{ color: CRIMSON }}>
+                      <p className="text-[13px] font-bold" style={{ color: specialTokens.accentText }}>
                         {error}
                       </p>
                     )}
@@ -1479,7 +1510,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       disabled={submitting}
                       data-inferno-confirm
                       className="w-full rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
-                      style={{ backgroundColor: CRIMSON }}
+                      style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
                     >
                       {submitting
                         ? t.placing

@@ -60,6 +60,7 @@ import {
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
+import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
@@ -276,10 +277,18 @@ async function stampTenantStore(
   // Module 2: payment links are allowlist-sanitized at stamp time
   // too (config mirror + payment_settings_json column below), so a
   // non-allowlisted link can never go live with the store.
-  const mergedConfig = sanitizeStoreConfigPaymentUrls(
-    snapshot && !ownerEpochChanged
-      ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
-      : stampedConfig,
+  // Dual-tier (Phase 1): locked design overrides are stripped at
+  // stamp too — the merge with a previous same-owner snapshot must
+  // not resurrect them on a special template. Row template
+  // authority (same expression as template_id below): the order's
+  // template wins over the stamp payload. Flexible = unchanged.
+  const mergedConfig = stripSpecialLockedOverrides(
+    sanitizeStoreConfigPaymentUrls(
+      snapshot && !ownerEpochChanged
+        ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
+        : stampedConfig,
+    ),
+    str(order.template_id, 80) || str(stamp?.templateId, 80),
   );
   const now = new Date().toISOString();
   const row: Row = {

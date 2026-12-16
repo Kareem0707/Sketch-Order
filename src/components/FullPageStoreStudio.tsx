@@ -122,6 +122,7 @@ import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/prod
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import { ButtonStylePicker } from './ButtonStylePicker';
 import { buttonStyleClass, resolveButtonStyle } from '../config/button-styles';
+import { isSpecialTemplate } from '../../config/template-tiers';
 import {
   BACKGROUND_INTENSITIES,
   BACKGROUND_STYLES,
@@ -3680,6 +3681,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const baseMeta: StudioTemplateMeta =
     STUDIO_TEMPLATES.find((t) => t.id === selectedTemplateId) || STUDIO_TEMPLATES.find((t) => t.id === 'kaira-fashion') || STUDIO_TEMPLATES[0];
   const meta: StudioTemplateMeta = applyOverrideToMeta(baseMeta, getTemplateOverride(baseMeta.id));
+  // Phase 1 Dual-Tier: Special templates get Curated Customization in
+  // the Studio — layout/typography/spacing/animation are locked art
+  // direction; only identity/copy/images/accent/products/contact (and
+  // colour polarity + store language) stay editable. Panels/controls
+  // below hide on isSpecial and the writers early-return as defense in
+  // depth. Existing locked values in the draft are NOT deleted here —
+  // sanitize/stamp strips them at save/order time.
+  const isSpecial = isSpecialTemplate(selectedTemplateId);
 
   // The scheme overrides the template's own colours in the preview:
   // accent (also written into storeConfig) + light/dark tone
@@ -3727,6 +3736,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   };
 
   const applyColorScheme = (id: string | null) => {
+    if (isSpecial) return; // Curated: schemes locked on Special templates
     playClick();
     const scheme = getColorScheme(id);
     setSelectedSchemeId(scheme ? scheme.id : null);
@@ -3750,6 +3760,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // come from the runtime lookup above; absent template -> no-op.
   const sketchTokens = sketchOrderStyleTokens();
   const applySketchOrderStyle = () => {
+    if (isSpecial) return; // Curated: style preset locked on Special templates
     const tokens = sketchOrderStyleTokens();
     if (!tokens) return;
     playClick();
@@ -3811,6 +3822,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   };
 
   const handleToggleSection = (key: StoreSectionKey) => {
+    if (isSpecial) return; // Curated: sections locked on Special templates
     playClick();
     const turningOn = !isSectionOn(storeConfig, key);
     setStoreConfig((prev) => ({
@@ -3874,6 +3886,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // click itself, or by a zero-timeout when no click follows (cancel).
   const suppressNextToggle = useRef(false);
   const onSectionDragStart = (e: React.PointerEvent, key: OrderableSectionKey) => {
+    if (isSpecial) return; // Curated: section order locked on Special templates
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     dragPointer.current = { key, startX: e.clientX, startY: e.clientY, active: false };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -4180,12 +4193,33 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     paradigmFeatures?.kineticRibbons || paradigmFeatures?.monolithConfigurator ||
     paradigmFeatures?.infernoPizza
   );
-  const paradigmNotice = isParadigmTemplate ? (
+  const paradigmNotice = isParadigmTemplate && !isSpecial ? (
     <p className="text-[11px] font-bold leading-relaxed rounded-xl border-2 border-dashed border-[#D9722B]/60 bg-[#D9722B]/10 px-3 py-2">
       {lang === 'ar'
         ? 'القالب ده له هيكل خاص ثابت — الأقسام والهيكل وصور الهيرو/البانر مش هتغيّر شكله. الألوان والخط والمنتجات والاسم بتتطبق عادي.'
         : 'This template has a fixed signature structure — sections, layout and hero/banner images will not reshape it. Colours, font, products and name still apply.'}
     </p>
+  ) : null;
+  // Curated Customization notice (Special tier): same dashed-orange
+  // family as paradigmNotice but solid-bordered with a premium label
+  // row, so the two locks never read as the same thing. Text inherits
+  // the Studio chrome colour (dark-safe); the label stays English per
+  // the tier name, the explanation follows the Studio language.
+  const specialNotice = isSpecial ? (
+    <div
+      data-studio-special-notice
+      className="rounded-xl border-2 border-[#D9722B] bg-[#D9722B]/15 px-3 py-2.5 shadow-[3px_3px_0_rgba(217,114,43,0.45)]"
+    >
+      <p className="flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#D9722B]">
+        <Flame className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+        <span dir="ltr">Special Templates</span>
+      </p>
+      <p className="mt-1 text-[11px] font-bold leading-relaxed">
+        {lang === 'ar'
+          ? 'القالب ده من القوالب الخاصة — الهيكل والخطوط والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والمنتجات وبيانات التواصل بس.'
+          : 'This is a Special template — layout, typography, spacing and animation are locked art direction. Only brand, copy, images, accent colour, products and contact details are editable.'}
+      </p>
+    </div>
   ) : null;
   // Item 7 — is the draft already wearing the Sketch Order style?
   // (Used for the preset button's active ring.)
@@ -4217,13 +4251,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // layoutOverrides into storeConfig; the draft autosave persists them
   // wholesale and resolveStoreLayout applies them to the preview). ----
   const selectLayoutPreset = (id: string) => {
-    if (layoutLocked) return;
+    if (layoutLocked || isSpecial) return;
     playClick();
     setStoreConfig((p) => ({ ...p, layoutPreset: id, layoutOverrides: undefined }));
     focusPreview('top');
   };
   const setLayoutAxis = <K extends keyof LayoutAxes>(axis: K, value: LayoutAxes[K]) => {
-    if (layoutLocked) return;
+    if (layoutLocked || isSpecial) return;
     playClick();
     setStoreConfig((p) => {
       const base =
@@ -4235,7 +4269,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     });
   };
   const resetLayoutOverrides = () => {
-    if (layoutLocked) return;
+    if (layoutLocked || isSpecial) return;
     playClick();
     setStoreConfig((p) => ({ ...p, layoutOverrides: undefined }));
   };
@@ -4266,6 +4300,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const activeMotionEffects = resolveMotionEffects(storeConfig);
   const activeMotionPreset = motionPresetFor(activeMotionEffects);
   const toggleMotionEffect = (id: MotionEffectId) => {
+    if (isSpecial) return; // Curated: motion locked on Special templates
     playClick();
     setStoreConfig((p) => {
       const current = resolveMotionEffects(p);
@@ -4283,6 +4318,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     );
   };
   const applyMotionPreset = (effects: readonly MotionEffectId[]) => {
+    if (isSpecial) return; // Curated: motion locked on Special templates
     playClick();
     setStoreConfig((p) => ({ ...p, motionEffects: [...effects] }));
   };
@@ -4884,6 +4920,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
         <div data-studio-controls className="studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-3 lg:[scrollbar-gutter:stable]">
+          {specialNotice}
           <Panel
             title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
@@ -4935,6 +4972,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
           </Panel>
 
+          {!isSpecial && (
           <Panel
             title={t('studio.102')}
             icon={<Sparkles className="w-4 h-4" />}
@@ -4993,6 +5031,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
             <p className="text-[11px] font-bold opacity-60 leading-relaxed">{t('studio.155')}</p>
           </Panel>
+          )}
 
           <Panel
             title={t('studio.103')}
@@ -5041,6 +5080,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 the bought store like colorMode. Swatches render the
                 real .store-bg recipe for this template's design world
                 at the picked intensity, over the preview bgPage. */}
+            {!isSpecial && (
             <div>
               <span className="block text-xs font-black mb-1">عمق الخلفية</span>
               <div className="grid grid-cols-4 gap-2" role="group" aria-label="عمق الخلفية">
@@ -5055,6 +5095,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       title={s.descAr}
                       onClick={() => {
                         playClick();
+                        if (isSpecial) return;
                         setStoreConfig((p) => ({ ...p, backgroundStyle: s.id }));
                       }}
                       className={`overflow-hidden rounded-xl border-2 text-[11px] font-black transition-all ${
@@ -5088,6 +5129,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       disabled={disabled}
                       onClick={() => {
                         playClick();
+                        if (isSpecial) return;
                         setStoreConfig((p) => ({ ...p, backgroundIntensity: i.id }));
                       }}
                       className={`px-2 py-1.5 rounded-xl border-2 text-[11px] font-black transition-all disabled:opacity-40 ${
@@ -5106,6 +5148,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {' — وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.'}
               </p>
             </div>
+            )}
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.156')}</span>
               <div className="flex flex-wrap gap-2">
@@ -5130,6 +5173,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <p className="text-xs font-bold opacity-70 mt-1.5">{t('studio.157')}{' '}<span dir="ltr">{storeConfig.accentColor}</span>
               </p>
             </div>
+            {!isSpecial && (
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.158')}</span>
               <div className="grid grid-cols-2 gap-2">
@@ -5138,6 +5182,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => {
+                      if (isSpecial) return;
                       playClick();
                       setSelectedFont(f.id);
                       setFontTouched(true);
@@ -5163,12 +5208,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ))}
               </div>
             </div>
+            )}
             {/* Sketch Order style preset (Item 7): one click applies the
                 site's own style — colour scheme + accent + font + layout
                 — to ANY template's draft. Runtime lookup; hidden entirely
                 while the 'sketch-order' template is absent from the
                 catalog. */}
-            {sketchTokens && (
+            {!isSpecial && sketchTokens && (
               <div>
                 <span className="block text-xs font-black mb-1">نمط سكتش أوردر</span>
                 <button
@@ -5198,6 +5244,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
             {/* Button sounds (Task 7): merchant toggle, stored in the
                 config and travelling end-to-end to the live store. */}
+            {!isSpecial && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border-2 border-black/15 px-3 py-2">
               <span className="flex items-center gap-2 text-xs font-black">
                 {storeConfig.soundsEnabled !== false ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -5206,6 +5253,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (isSpecial) return;
                   playClick();
                   const next = storeConfig.soundsEnabled === false;
                   setStoreConfig((p) => ({ ...p, soundsEnabled: next }));
@@ -5218,6 +5266,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 {storeConfig.soundsEnabled !== false ? t('studio.206') : t('studio.207')}
               </button>
             </div>
+            )}
             {/* Storefront language (ar|en): merchant toggle, stored in
                 config.storeLanguage and travelling Studio -> order ->
                 approval -> live store. The preview re-renders in the
@@ -5235,14 +5284,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {/* Inline word/phrase styler (Module 4): rules live in
                 config.textHighlights and travel with the order;
                 applying one re-renders the preview in the same tick. */}
-            <RichTextHighlightEditor
-              storeName={storeConfig.storeName}
-              tagline={storeConfig.tagline}
-              rules={storeConfig.textHighlights}
-              onChange={(next) => setStoreConfig((p) => ({ ...p, textHighlights: next }))}
-            />
+            {!isSpecial && (
+              <RichTextHighlightEditor
+                storeName={storeConfig.storeName}
+                tagline={storeConfig.tagline}
+                rules={storeConfig.textHighlights}
+                onChange={(next) => setStoreConfig((p) => ({ ...p, textHighlights: next }))}
+              />
+            )}
           </Panel>
 
+          {!isSpecial && (
           <Panel
             title={t('studio.104')}
             icon={<Layers className="w-4 h-4" />}
@@ -5372,7 +5424,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               );
             })}
           </Panel>
+          )}
 
+          {!isSpecial && (
           <Panel
             title={t('layoutChooser.title')}
             icon={<Layers className="w-4 h-4" />}
@@ -5418,6 +5472,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       onClick={() => {
                         if (layoutLocked || isParadigmTemplate || paradigmFeatures?.bentoHero) return;
                         playClick();
+                        if (isSpecial) return;
                         setStoreConfig((p) => ({ ...p, heroArchetype: a.id }));
                         focusPreview('hero');
                       }}
@@ -5541,6 +5596,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 accent={storeConfig.accentColor}
                 lang={lang}
                 onSelect={(id) => {
+                  if (isSpecial) return;
                   playClick();
                   setStoreConfig((p) => ({ ...p, buttonStyle: id }));
                   focusPreview('products');
@@ -5548,12 +5604,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </div>
           </Panel>
+          )}
 
           {/* Motion effects (Module 2 + 21-30): 30 toggleable effects in
               two groups + presets. Writes config.motionEffects (draft ->
               order -> approval -> live store). جرّب fires a micro-trigger
               into the preview engine; hover/pointer effects preview live
               the moment they are toggled on. */}
+          {!isSpecial && (
           <Panel
             title={`${t('motion.title')} · ${t('motion.badge', { n: activeMotionEffects.length })}`}
             icon={<Sparkles className="w-4 h-4" strokeWidth={1.75} />}
@@ -5651,6 +5709,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             ))}
             <p className="text-[11px] font-bold opacity-60">{t('motion.reducedNote')}</p>
           </Panel>
+          )}
 
           <Panel
             title={t('studio.193', { count: storeConfig.products.length })}
@@ -5744,7 +5803,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           shared default) and saved into storeConfig.sizeGuide so it
           travels Studio -> order -> approval -> live store. Reset clears
           the override and falls back to the template/default guide. */}
-          {isClothingNiche(storeConfig.niche) && (
+          {!isSpecial && isClothingNiche(storeConfig.niche) && (
             <Panel
               title="دليل المقاسات"
               icon={<Ruler className="w-4 h-4" />}
