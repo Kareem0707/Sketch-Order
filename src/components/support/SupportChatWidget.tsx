@@ -40,6 +40,11 @@ import { SupportAttachments } from './SupportAttachments';
 import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
 import { SupportComposer, type ComposerFile } from './SupportComposer';
 import { formatDateArLatin } from '../../utils/format-numbers';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../../utils/turnstile-loader';
 
 const QUICK_CHIPS = [
   'عايز أعمل متجر لمنتجاتي',
@@ -113,6 +118,10 @@ export const SupportChatWidget: React.FC = () => {
   const [files, setFiles] = useState<ComposerFile[]>([]);
   // WAVE 3 (SEC10) honeypot: hidden field humans never fill.
   const [honeypot, setHoneypot] = useState('');
+  // Module 1 Turnstile (support_guest_send): guests only; a Google
+  // identity is verified server-side and skips the captcha.
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +312,14 @@ export const SupportChatWidget: React.FC = () => {
       setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول عشان نعرف نرد عليك.');
       return false;
     }
+    if (
+      !identity.fromGoogle &&
+      turnstileClientConfigured() &&
+      !turnstileTokenRef.current
+    ) {
+      setError(TURNSTILE_WAIT_AR);
+      return false;
+    }
     setBusy(true);
     setError(null);
     const epoch = epochRef.current;
@@ -331,7 +348,9 @@ export const SupportChatWidget: React.FC = () => {
         body: text,
         attachments,
         honeypot,
+        turnstileToken: turnstileTokenRef.current ?? undefined,
       });
+      turnstileResetRef.current?.();
       if (epoch !== epochRef.current) return false; // switched mid-send
       setFiles([]);
       setConversation(result.conversation);
@@ -359,6 +378,7 @@ export const SupportChatWidget: React.FC = () => {
       }
       return true;
     } catch (err) {
+      turnstileResetRef.current?.();
       if (epoch !== epochRef.current) return false;
       setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
@@ -635,7 +655,22 @@ export const SupportChatWidget: React.FC = () => {
               </div>
             </form>
           ) : (
-            <SupportComposer
+            <>
+              {!identity.fromGoogle && (
+                <div className="px-3 pt-2">
+                  <TurnstileWidget
+                    action="support_guest_send"
+                    onToken={(token) => {
+                      turnstileTokenRef.current = token;
+                    }}
+                    resetRef={turnstileResetRef}
+                    theme="auto"
+                    language="ar"
+                    className="flex justify-center"
+                  />
+                </div>
+              )}
+              <SupportComposer
               placeholder="اكتب رسالتك هنا…"
               busy={busy}
               files={files}
@@ -643,7 +678,8 @@ export const SupportChatWidget: React.FC = () => {
               onSend={(text) => handleSend(text)}
               onError={setError}
               autoFocus
-            />
+              />
+            </>
           )}
         </section>
       ) : null}
