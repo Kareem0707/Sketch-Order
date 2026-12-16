@@ -36,12 +36,11 @@
 export type TemplateTierKind = 'flexible' | 'special';
 
 /**
- * Template ids on the 'special' (locked-design) tier. Phase 1
- * ships exactly one: 'inferno'. Adding a special template =
+ * Template ids on the 'special' (locked-design) tier. Phase 1 shipped 'inferno'; Phase 3 adds 'monolith'. Adding a special template =
  * add its slug here in the same change that stamps
  * `tier: 'special'` on its studioData meta entry.
  */
-export const SPECIAL_TEMPLATE_IDS: ReadonlySet<string> = new Set(['inferno']);
+export const SPECIAL_TEMPLATE_IDS: ReadonlySet<string> = new Set(['inferno', 'monolith']);
 
 /**
  * The tier of a template id. Unknown / empty / non-string ids

@@ -1,11 +1,11 @@
 // Sketch Order — template catalog slugs (DB-26).
 // Server-side allowlist for order submission: a templateId must be
 // a real catalog template, not any slug-shaped string. Keep in
-// sync with the 144-template catalog (src/components/studioData.ts
+// sync with the 145-template catalog (src/components/studioData.ts
 // STUDIO_TEMPLATES / supabase/template-likes.sql seed). Adding a
 // template = add its slug here in the same change.
 export const TEMPLATE_CATALOG_SLUGS: ReadonlySet<string> = new Set([
-  'naseem-perfume', 'inferno', 'sitra-modest', 'kicks',
+  'naseem-perfume', 'inferno', 'monolith', 'sitra-modest', 'kicks',
   'codebase-dev', 'nabta-plants', 'sketch-order', 'quantum-trade',
   'payflow-tech', 'aura-store', 'cinehome', 'all-store',
   'volt-sport', 'bayti-living', 'electra-ev', 'sanaa-handmade',

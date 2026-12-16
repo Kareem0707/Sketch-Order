@@ -286,6 +286,7 @@ export const DESIGN_WORLD_PINS: Readonly<Record<string, DesignWorldId>> = {
   // Top-8 showcase flagships.
   'naseem-perfume': 'editorial-serif',
   inferno: 'dark-cinema', // flagship artisan pizza, pitch-black studio
+  monolith: 'neo-brutalist-pop', // Special streetwear drop, chamfered slabs
   'maskan-furniture': 'artisan-market',
   'codebase-dev': 'swiss-grid',
   kicks: 'neo-brutalist-pop',

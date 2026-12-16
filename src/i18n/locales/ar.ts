@@ -2065,6 +2065,8 @@ export const ar: LocaleDict = {
   "templates.sarh.name": "Sarh",
   "templates.inferno.description": "بيتزا حرفية باستوديو داكن — عجينة مخمرة 72 ساعة من فرن الطوب وموزاريلا ذائبة، منيو سيجنتشر وكلاسيك بأسعار تبدأ من 140 ج.م.",
   "templates.inferno.name": "Inferno",
+  "templates.monolith.description": "ستريت وير بروتاليست بدروبات محدودة — هوديز ثقيلة وتيشيرتات أوفرسايز وكارجو وجاكيتات بأسعار تبدأ من 320 ج.م.",
+  "templates.monolith.name": "Monolith",
   "templates.sneaker-soul.badge": "كوتشيات ستريت وير",
   "templates.sneaker-soul.description": "ستريت وير جريء من تصميم Bien Studio: تايبوغرافي أسود ضخم على أبيض، صور سنيكرز كبيرة، وتباين حاد — مجاني للاستخدام التجاري والشخصي.",
   "templates.sneaker-soul.name": "سنيكر سول (SNEAKER SOUL)",

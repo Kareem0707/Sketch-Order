@@ -31,7 +31,7 @@ try {
     '/src/components/storefront/FullBleedHeroSystem.tsx',
   );
   const templates = data.STUDIO_TEMPLATES;
-  check('144 templates', templates.length === 144, `got ${templates.length}`);
+  check('145 templates', templates.length === 145, `got ${templates.length}`);
   check('10 architectures', hero.HERO_ARCHETYPES.length === 10);
 
   const rows = templates.map((/** @type {{id: string}} */ t) => ({

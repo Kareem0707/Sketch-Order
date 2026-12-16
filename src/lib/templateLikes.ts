@@ -35,6 +35,10 @@ interface LocalLikes {
   counts: Record<string, number>;
   /** slugs this visitor liked (mirrors favorites for liked ones). */
   liked: string[];
+  /** slug -> seeded baseline last confirmed by the server
+   *  (base_likes), so the un-like floor survives reload even when
+   *  the server base differs from the local seed hash. */
+  bases?: Record<string, number>;
 }
 
 /** Deterministic seed in [24, 186] — mirrors the SQL seed range. */
@@ -65,7 +69,7 @@ export function getVisitorId(): string {
 function loadLocal(): LocalLikes {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) return { counts: {}, liked: [] };
+    if (!raw) return { counts: {}, liked: [], bases: {} };
     const parsed = safeJsonParse(raw) as Partial<LocalLikes>;
     return {
       counts:
@@ -73,9 +77,11 @@ function loadLocal(): LocalLikes {
       liked: Array.isArray(parsed.liked)
         ? parsed.liked.filter((v): v is string => typeof v === 'string')
         : [],
+      bases:
+        parsed.bases && typeof parsed.bases === 'object' ? parsed.bases : {},
     };
   } catch {
-    return { counts: {}, liked: [] };
+    return { counts: {}, liked: [], bases: {} };
   }
 }
 
@@ -91,8 +97,23 @@ function saveLocal(local: LocalLikes): void {
 type StatsMap = Record<string, { base: number; real: number }>;
 let remoteStats: StatsMap | null = null;
 let remoteFailed = false;
+/** Supabase env absent: the API toggle can never work, skip it.
+ *  A transient stats-read failure is NOT this — the toggle API may
+ *  still answer, so un-liking must still reach the server. */
+let remoteUnconfigured = false;
 let fetchStarted = false;
 const listeners = new Set<() => void>();
+
+/** Slugs toggled this session -> latest known entry (optimistic or
+ *  API-reconciled). The one-shot stats fetch starts on first card
+ *  mount; a tap landing before it resolves must not be clobbered by
+ *  its pre-toggle snapshot when it lands (the count bounced back
+ *  and un-liking looked broken). */
+const sessionToggles = new Map<string, { base: number; real: number }>();
+/** Per-slug toggle sequence: only the LATEST toggle's API response
+ *  may reconcile — a slow like response landing after a fast
+ *  unlike must not resurrect the liked total. */
+const toggleSeq = new Map<string, number>();
 
 function emit(): void {
   listeners.forEach((fn) => fn());
@@ -108,6 +129,7 @@ async function fetchRemoteStats(): Promise<void> {
   fetchStarted = true;
   if (!isSupabaseConfigured) {
     remoteFailed = true;
+    remoteUnconfigured = true;
     emit();
     return;
   }
@@ -137,7 +159,11 @@ async function fetchRemoteStats(): Promise<void> {
     for (const row of read.rows) {
       map[row.slug] = { base: row.base_likes ?? 0, real: row.real_likes ?? 0 };
     }
+    // Session toggles are fresher than this snapshot (it may have
+    // been read before their RPC landed): overlay them.
+    for (const [slug, entry] of sessionToggles) map[slug] = entry;
     remoteStats = map;
+    remoteFailed = false;
   } catch {
     // Table not applied yet / offline: local fallback counts apply.
     remoteFailed = true;
@@ -171,17 +197,53 @@ export function useTemplateLikeCount(slug: string): number {
 }
 
 /**
- * Optimistic like/unlike. `liked` is the DESIRED state (the favorites
- * heart already flipped). Updates the displayed count immediately,
+ * Optimistic like/unlike. `liked` is the DESIRED state and
+ * `wasFavorite` the heart state BEFORE the tap (the favorites heart
+ * already flipped). Updates the displayed count immediately,
  * persists the local fallback, then reconciles with the RPC total
  * when the backend is live. Never throws.
+ *
+ * The delta comes from the heart TRANSITION, not from the local
+ * likes mirror alone: the mirror (sketch-template-likes-v1) is
+ * wiped on sign-out/account-switch/hydrate while cloud favorites
+ * are restored, and the homepage's pre-arm fallback heart flips
+ * favorites without touching this store — in both cases the heart
+ * is filled but the mirror is empty, and mirror-derived delta made
+ * un-liking decrement by 0 (Kareem, 2026-12-16). The mirror still
+ * guards the like side: if this device's like is already counted,
+ * re-liking must not add a second +1. Un-liking is floored at the
+ * seeded baseline (remote base_likes when known, else the local
+ * seed) so a favorite that was never counted can never push the
+ * count below baseline — seeded likes are never modified.
  */
-export async function setTemplateLiked(slug: string, liked: boolean): Promise<void> {
+export async function setTemplateLiked(
+  slug: string,
+  liked: boolean,
+  wasFavorite: boolean = !liked,
+): Promise<void> {
+  const seq = (toggleSeq.get(slug) ?? 0) + 1;
+  toggleSeq.set(slug, seq);
+
   const local = loadLocal();
-  const wasLiked = local.liked.includes(slug);
+  const mirrorLiked = local.liked.includes(slug);
   const current = likeCountFor(slug);
-  const delta = liked === wasLiked ? 0 : liked ? 1 : -1;
-  const optimistic = Math.max(0, current + delta);
+  // Baseline: server base when known (live or last reconciled);
+  // else the local seed — unless a stored total below the seed
+  // proves the count came from a lower server base, in which case
+  // flooring at the seed would block the decrement entirely.
+  const seed = seededBaseLikes(slug);
+  const baseline =
+    remoteStats?.[slug]?.base ??
+    local.bases?.[slug] ??
+    (typeof local.counts[slug] === 'number' && local.counts[slug] < seed
+      ? 0
+      : seed);
+  const delta =
+    wasFavorite === liked ? 0 : liked ? (mirrorLiked ? 0 : 1) : -1;
+  const optimistic =
+    delta < 0
+      ? Math.max(Math.min(baseline, current), current + delta)
+      : current + delta;
 
   local.liked = liked
     ? Array.from(new Set([...local.liked, slug]))
@@ -189,16 +251,15 @@ export async function setTemplateLiked(slug: string, liked: boolean): Promise<vo
   local.counts[slug] = optimistic;
   saveLocal(local);
 
+  const entryBase = Math.min(baseline, optimistic);
+  const entry = { base: entryBase, real: optimistic - entryBase };
+  sessionToggles.set(slug, entry);
   if (remoteStats) {
-    const prev = remoteStats[slug] ?? { base: seededBaseLikes(slug), real: 0 };
-    remoteStats = {
-      ...remoteStats,
-      [slug]: { base: prev.base, real: Math.max(0, prev.real + delta) },
-    };
+    remoteStats = { ...remoteStats, [slug]: entry };
   }
   emit();
 
-  if (remoteFailed) return;
+  if (remoteUnconfigured) return;
   try {
     // DB-20: API-only toggle (rate-limited, catalog-gated, visitor
     // identity bound server-side). Direct anon RPC is revoked.
@@ -214,20 +275,27 @@ export async function setTemplateLiked(slug: string, liked: boolean): Promise<vo
       totalLikes?: number;
     } | null;
     if (!res.ok || !data?.ok) throw new Error('like failed');
+    // A newer tap on this slug superseded this response.
+    if (toggleSeq.get(slug) !== seq) return;
     if (typeof data.totalLikes === 'number') {
-      remoteStats = {
-        ...(remoteStats ?? {}),
-        [slug]: { base: data.baseLikes ?? 0, real: data.realLikes ?? 0 },
+      const reconciled = {
+        base: data.baseLikes ?? 0,
+        real: data.realLikes ?? 0,
       };
+      sessionToggles.set(slug, reconciled);
+      remoteStats = { ...(remoteStats ?? {}), [slug]: reconciled };
       const after = loadLocal();
       after.counts[slug] = data.totalLikes;
+      after.bases = { ...(after.bases ?? {}), [slug]: reconciled.base };
       saveLocal(after);
       emit();
     }
   } catch {
-    // Backend vanished mid-session: the optimistic local count stays.
-    remoteFailed = true;
-    emit();
+    // Backend unreachable / rate-limited: the optimistic local
+    // count stays, and the NEXT tap retries the API — one failure
+    // must not poison the whole session (it left un-likes unsynced
+    // and re-likes inflating the local count).
+    if (toggleSeq.get(slug) === seq) emit();
   }
 }
 
@@ -239,4 +307,5 @@ export const __likesDebug = {
   get remoteLoaded() {
     return remoteStats !== null;
   },
+  fetchRemoteStats,
 };

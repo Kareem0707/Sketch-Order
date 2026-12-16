@@ -61,7 +61,8 @@ export type FeaturedTemplateId =
   | 'fariq'
   | 'riwaq'
   | 'sarh'
-  | 'inferno';
+  | 'inferno'
+  | 'monolith';
 
 // ---------------------------------------------------------------------------
 // (a) Size calculator
@@ -3241,7 +3242,17 @@ export interface TemplateFeatures {
    *  cart drawer with 1-step COD checkout). English-first: default
    *  storeLanguage 'en', header [EN/ع] pill flips to ar/RTL. */
   infernoPizza?: InfernoConfig;
+  /** Monolith streetwear drop (Special tier, replaces whole home:
+   *  diagonal split hero, index rail, velocity ticker, snap deck +
+   *  bottom-sheet quick-add, cart sheet + 1-step COD). */
+  monolithDrop?: MonolithConfig;
 }
+
+export interface MonolithConfig {
+  dropLabel: string;
+}
+
+export const MONOLITH_CONFIG: MonolithConfig = { dropLabel: 'DROP 001' };
 
 /** Inferno (2026-12-15): customizer upcharges in EGP, owned by the
  *  component (storefront/InfernoPizza.tsx). */
@@ -3764,6 +3775,14 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
       mode: 'scroll',
     },
     freeShippingThreshold: 1000,
+  },
+  monolith: {
+    monolithDrop: MONOLITH_CONFIG,
+    bundleBanner: {
+      text: 'دروب 001 متاح دلوقتي — كمية محدودة ومش بيرجع',
+      cta: 'تسوق الدروب',
+      mode: 'scroll',
+    },
   },
 };
 

@@ -244,6 +244,7 @@ export const TEMPLATE_BRAND_MARKS: Record<string, BrandMarkId> = {
   'nabta-plants': 'sprout', nabta: 'sprout',
   'naseem-perfume': 'flacon', naseem: 'flacon',
   inferno: 'flame',
+  monolith: 'prism',
   kicks: 'sneaker',
   'sitra-modest': 'drape', sitra: 'drape',
   codebase: 'prism', 'codebase-dev': 'prism',

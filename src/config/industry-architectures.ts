@@ -85,6 +85,7 @@ export const LEGACY_ARCHITECTURE_MAP: Readonly<Record<string, IndustryArchitectu
 
 export const ARCHITECTURE_PINS: Readonly<Record<string, IndustryArchitectureId>> = {
   inferno: 'fullbleed-cinema-center',
+  monolith: 'street-poster-brutalist',
   // Naseem: no 50/50 in the 10 — espresso/gold bold colorblock, Amiri serif.
   'naseem-perfume': 'bold-colorblock-editorial',
   'nabta-plants': 'focal-centered-layered',
@@ -233,6 +234,7 @@ const NICHE_DISPLAY_FONT: Readonly<Record<string, DisplayFont>> = {
 const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
   'naseem-perfume': 'Amiri',
   inferno: 'Lalezar',
+  monolith: 'Changa',
   'codebase-dev': 'Changa',
   kicks: 'Lalezar',
   'nabta-plants': 'El Messiri',
@@ -266,7 +268,7 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
  * adjacent repeats.
  */
 export const CATALOG_FONT_ASSIGNMENTS: Readonly<Record<string, DisplayFont>> = {
-  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
+  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'monolith': 'Changa', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
   'nabta-plants': 'El Messiri', 'sitra-modest': 'Amiri', 'sketch-order': 'IBM Plex Sans Arabic', 'volt': 'Changa',
   'quantum-trade': 'Cairo', 'payflow-tech': 'IBM Plex Sans Arabic', 'aura-store': 'Changa', 'cinehome': 'Cairo',
   'all-store': 'IBM Plex Sans Arabic', 'volt-sport': 'Lalezar', 'bayti-living': 'Reem Kufi', 'electra-ev': 'Changa',
@@ -331,6 +333,7 @@ export function displayFontStack(font: DisplayFont): string {
 export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [IndustryArchitectureId, HeroPolarity]>> = {
   'naseem-perfume': ['bold-colorblock-editorial', 'rich'],
   'inferno': ['fullbleed-cinema-center', 'dark'],
+  'monolith': ['street-poster-brutalist', 'dark'],
   'codebase-dev': ['dark-bento-tech-grid', 'dark'],
   'kicks': ['street-poster-brutalist', 'light'],
   'nabta-plants': ['focal-centered-layered', 'warm'],
@@ -438,7 +441,7 @@ export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [Industr
   'shawarma-spot': ['fullbleed-cinema-center', 'dark'],
   'sushi-asian': ['focal-centered-layered', 'rich'],
   'oriental-sweets': ['fullbleed-cinema-center', 'dark'],
-  'juice-smoothie': ['focal-centered-layered', 'warm'],
+  'juice-smoothie': ['runway-3-panel-lookbook', 'warm'], // arch swap 2026-12-16: Monolith insertion shifted dist-3 adjacency
   'ecomus': ['runway-3-panel-lookbook', 'light'],
   'glowify': ['focal-centered-layered', 'rich'],
   'mariela': ['interactive-look-checklist', 'light'],

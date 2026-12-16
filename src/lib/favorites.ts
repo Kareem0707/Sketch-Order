@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // BUN-02: light facade — statically importing userSync here pulled
 // supabase-js into the entry shell via FloatingBottomNav.
 import { queueSaveFavorites, stampLocalStateOwner } from './cloudQueue';
+import { ACCOUNT_SWITCHED_EVENT } from './userScope';
 import { safeLocalSet, safeJsonParse } from './safe';
 
 export const FAVORITES_STORAGE_KEY = 'sketch-favorites';
@@ -23,6 +24,43 @@ const FAVORITES_CHANGED_EVENT = 'sketch-favorites-changed';
     detail: { id, added }. Dispatched from toggleFavorite — the single
     choke point every heart in the app goes through. */
 export const FAVORITE_TOGGLED_EVENT = 'sketch:favorite-toggled';
+
+// --- stale cloud-response guard -------------------------------------
+// A signed-in un-heart writes locally at once, but a cloud sync/save
+// response that was already in flight (hydrate on sign-in/boot, or
+// the debounced save-state) carries the pre-toggle list and
+// applyMergedState (userSync) writes it straight back over
+// localStorage — the removed favorite resurrects seconds later and
+// un-liking looks broken. Remember each local toggle briefly; a
+// sync that contradicts a recent deliberate toggle is corrected
+// (and re-saved, which re-pushes the un-heart to the cloud).
+// Account switch/sign-out clears the memory so the next account's
+// restored favorites are never fought.
+const RECENT_TOGGLE_MS = 15_000;
+const recentToggles = new Map<string, { added: boolean; at: number }>();
+
+export function noteFavoriteToggle(id: string, added: boolean): void {
+  recentToggles.set(id, { added, at: Date.now() });
+}
+
+/** Apply still-fresh local toggles over an externally written list
+ *  (cloud response / other tab). Returns `loaded` unchanged when
+ *  nothing contradicts a recent toggle. */
+export function reconcileExternalFavorites(
+  loaded: string[],
+  now: number = Date.now(),
+): string[] {
+  let out = loaded;
+  for (const [id, toggle] of recentToggles) {
+    if (now - toggle.at > RECENT_TOGGLE_MS) {
+      recentToggles.delete(id);
+      continue;
+    }
+    if (toggle.added && !out.includes(id)) out = [...out, id];
+    if (!toggle.added && out.includes(id)) out = out.filter((f) => f !== id);
+  }
+  return out;
+}
 
 export function loadFavorites(): string[] {
   try {
@@ -61,12 +99,26 @@ export function useFavorites() {
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites());
 
   useEffect(() => {
-    const sync = () => setFavorites(loadFavorites());
+    const sync = () => {
+      const loaded = loadFavorites();
+      const corrected = reconcileExternalFavorites(loaded);
+      if (corrected !== loaded) {
+        // Stale external write contradicted a deliberate toggle:
+        // persist the correction (also re-pushes it to the cloud).
+        // saveFavorites re-dispatches the changed event; the
+        // corrected list no longer contradicts, so this terminates.
+        saveFavorites(corrected);
+      }
+      setFavorites(corrected);
+    };
+    const clearRecent = () => recentToggles.clear();
     window.addEventListener('storage', sync);
     window.addEventListener(FAVORITES_CHANGED_EVENT, sync);
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, clearRecent);
     return () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener(FAVORITES_CHANGED_EVENT, sync);
+      window.removeEventListener(ACCOUNT_SWITCHED_EVENT, clearRecent);
     };
   }, []);
 
@@ -81,6 +133,7 @@ export function useFavorites() {
     const current = favoritesRef.current;
     const added = !current.includes(id);
     const next = added ? [...current, id] : current.filter((f) => f !== id);
+    noteFavoriteToggle(id, added);
     favoritesRef.current = next;
     saveFavorites(next);
     setFavorites(next);

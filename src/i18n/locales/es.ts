@@ -2113,6 +2113,8 @@ export const es: LocaleDict = {
   "templates.sarh.name": "Sarh",
   "templates.inferno.description": "Pizza artesanal en estudio oscuro — masa fermentada 72 horas en horno de ladrillo con mozzarella fundida, menús signature y clásico desde 140 EGP.",
   "templates.inferno.name": "Inferno",
+  "templates.monolith.description": "Streetwear brutalista en drops limitados — sudaderas pesadas, camisetas oversize, cargos y chaquetas desde 320 EGP.",
+  "templates.monolith.name": "Monolith",
   "templates.sneaker-soul.badge": "Zapatillas streetwear",
   "templates.sneaker-soul.description": "Streetwear atrevido de Bien Studio: tipografía negra enorme sobre blanco, fotos grandes de zapatillas y contraste marcado — gratis para uso comercial y personal.",
   "templates.sneaker-soul.name": "Sneaker Soul",

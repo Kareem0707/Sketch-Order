@@ -143,6 +143,7 @@ export type TemplateId =
   | 'riwaq'                // Riwaq — Kinetic Architectural Ribbons Homeware (original, رِواق)
   | 'sarh'                 // Sarh — Luxury Espresso Machine Monolith Configurator (original, صَرْح)
   | 'inferno'              // Inferno — Artisan Pizza Dark Studio (original, English-first)
+  | 'monolith'             // Monolith — Special streetwear drop (original, locked design)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

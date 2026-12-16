@@ -2,9 +2,9 @@
 //
 // Asserts the catalog quality contract over the REAL data path
 // (STUDIO_TEMPLATES + DEFAULT_PRODUCTS_MAP + DEFAULT_CATEGORIES_MAP):
-//   - 144 templates x 20 products = 2,880
+//   - 145 templates x 20 products = 2,900
 //   - 0 «— إصدار N» duplicate products; titles distinct per template
-//     AND globally across all 144 templates (CAT-1: 2,880 distinct)
+//     AND globally across all 145 templates (CAT-1: 2,900 distinct)
 //   - 100% descriptions, one Arabic sentence each (Inferno's 20
 //     explicit English menu descriptions are the documented exception:
 //     its Arabic copy lives in the paradigm component)
@@ -173,12 +173,12 @@ for (const meta of STUDIO_TEMPLATES) {
   }
 }
 
-if (STUDIO_TEMPLATES.length !== 144) fail(`templates ${STUDIO_TEMPLATES.length}, expected 144`);
-if (total !== 2880) fail(`total products ${total}, expected 2880`);
+if (STUDIO_TEMPLATES.length !== 145) fail(`templates ${STUDIO_TEMPLATES.length}, expected 145`);
+if (total !== 2900) fail(`total products ${total}, expected 2900`);
 if (issar !== 0) fail(`issar duplicates ${issar}, expected 0`);
 if (withDesc !== total) fail(`descriptions ${withDesc}/${total}, expected 100%`);
-if (photoSlots !== 3024 || photoKeys.size !== 3024) {
-  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3024/3024`);
+if (photoSlots !== 3045 || photoKeys.size !== 3045) {
+  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3045/3045`);
 }
 // CAT-1: global title uniqueness — the per-template check above let
 // 14 exact cross-template duplicates through (2,866/2,880 distinct).
@@ -224,4 +224,4 @@ if (failures.length) {
   if (failures.length > 80) console.log(`  ... and ${failures.length - 80} more`);
   process.exit(1);
 }
-console.log('\nPASS: catalog contract holds (0 إصدار, 2880 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3024 unique images).');
+console.log('\nPASS: catalog contract holds (0 إصدار, 2900 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3045 unique images).');

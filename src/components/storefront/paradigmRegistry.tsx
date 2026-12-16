@@ -93,6 +93,7 @@ export const PARADIGM_COMPONENTS: Record<string, ParadigmComponent> = {
     'SarhConfigurator',
   ),
   infernoPizza: lazyParadigm(() => import('./InfernoPizza'), 'InfernoPizza'),
+  monolithDrop: lazyParadigm(() => import('./MonolithDrop'), 'MonolithDrop'),
 };
 
 /**
@@ -119,3 +120,7 @@ export const ParadigmStorefront: React.FC<{
 /** Inferno alone (cover extraction + interactive demo surfaces). */
 export const LazyInfernoPizza: ParadigmComponent =
   PARADIGM_COMPONENTS.infernoPizza;
+
+/** Monolith alone (cover extraction + interactive demo surfaces). */
+export const LazyMonolithDrop: ParadigmComponent =
+  PARADIGM_COMPONENTS.monolithDrop;

@@ -570,7 +570,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
   }, [draft, meta.id, overrides]);
 
   const nameValid = draft ? isValidEnglishDisplayName(draft.displayNameEn) : false;
-  const orderValid = draft ? draft.displayOrder >= 1 && draft.displayOrder <= 144 : false;
+  const orderValid = draft ? draft.displayOrder >= 1 && draft.displayOrder <= 145 : false;
   const previewOverride = useMemo(
     () => (draft ? draftPreviewOverride(meta, draft) : undefined),
     [meta, draft],
@@ -692,8 +692,8 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
   const saveOrder = async (slug: string) => {
     const raw = orderEdits[slug];
     const value = raw === undefined ? NaN : Number(raw);
-    if (!Number.isInteger(value) || value < 1 || value > 144) {
-      onToast('ترتيب العرض لازم يكون رقم صحيح من 1 لـ 144.', false);
+    if (!Number.isInteger(value) || value < 1 || value > 145) {
+      onToast('ترتيب العرض لازم يكون رقم صحيح من 1 لـ 145.', false);
       return;
     }
     const tmpl = STUDIO_TEMPLATES.find((t) => t.id === slug);
@@ -858,7 +858,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                     <input
                       type="number"
                       min={1}
-                      max={144}
+                      max={145}
                       value={orderEdits[tmpl.id] ?? String(order)}
                       onChange={(e) => setOrderEdits((prev) => ({ ...prev, [tmpl.id]: e.target.value }))}
                       className="w-20 px-2 py-1 text-xs font-black border border-[#E6E3DC] rounded-lg outline-none focus:border-[#F97316]"
@@ -916,7 +916,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
             ) : null}
             {!orderValid ? (
               <p className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2">
-                ترتيب العرض لازم يكون من 1 لـ 144.
+                ترتيب العرض لازم يكون من 1 لـ 145.
               </p>
             ) : null}
             {duplicateImages.length > 0 ? (
@@ -945,11 +945,11 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                       className={`${inputCls} text-left ${nameValid ? '' : 'border-neutral-300'}`}
                     />
                   </Field>
-                  <Field label="ترتيب العرض في «الكل» (1–144)">
+                  <Field label="ترتيب العرض في «الكل» (1–145)">
                     <input
                       type="number"
                       min={1}
-                      max={144}
+                      max={145}
                       value={draft.displayOrder}
                       onChange={(e) => patch({ displayOrder: Number(e.target.value) })}
                       className={inputCls}

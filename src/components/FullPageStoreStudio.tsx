@@ -1424,7 +1424,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         fallback={<div className="h-full w-full" style={{ backgroundColor: meta.bgPage }} aria-hidden="true" />}
         props={{
           ...paradigmProps,
-          ...(paradigmFlag === 'infernoPizza' ? { initialLang: previewLang } : {}),
+          ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' ? { initialLang: previewLang } : {}),
         }}
       />
     );
@@ -4191,7 +4191,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     paradigmFeatures?.broadsheet || paradigmFeatures?.filmstrip ||
     paradigmFeatures?.luggageChapters || paradigmFeatures?.vsDuel ||
     paradigmFeatures?.kineticRibbons || paradigmFeatures?.monolithConfigurator ||
-    paradigmFeatures?.infernoPizza
+    paradigmFeatures?.infernoPizza || paradigmFeatures?.monolithDrop
   );
   const paradigmNotice = isParadigmTemplate && !isSpecial ? (
     <p className="text-[11px] font-bold leading-relaxed rounded-xl border-2 border-dashed border-[#D9722B]/60 bg-[#D9722B]/10 px-3 py-2">

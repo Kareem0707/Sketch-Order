@@ -3,7 +3,7 @@
 // No network. Imports the REAL config/template-tiers.ts (Node
 // >=22.6 strips the erasable types natively; verified on
 // v24.22.1) and asserts the tier contract end to end:
-//   1. 'inferno' is the one and only special template
+//   1. 'inferno' + 'monolith' are the special templates
 //   2. sample catalog ids / unknown / empty are flexible
 //   3. strip removes EVERY locked key, keeps every editable key
 //   4. flexible + null configs pass through untouched (same ref)
@@ -40,8 +40,8 @@ check('inferno is special (trim/case tolerant)', () => {
   assert.equal(isSpecialTemplate('inferno'), true);
 });
 
-check('SPECIAL_TEMPLATE_IDS holds exactly inferno', () => {
-  assert.deepEqual([...SPECIAL_TEMPLATE_IDS], ['inferno']);
+check('SPECIAL_TEMPLATE_IDS holds inferno + monolith', () => {
+  assert.deepEqual([...SPECIAL_TEMPLATE_IDS], ['inferno', 'monolith']);
 });
 
 check('sample others + unknown + empty are flexible', () => {
@@ -132,18 +132,19 @@ check('special config with no locked keys keeps every key', () => {
   assert.deepEqual(stripped, editable);
 });
 
-check("studioData: tier:'special' exactly once, on Inferno", () => {
+check("studioData: tier:'special' exactly twice, on Inferno + Monolith", () => {
   const src = readFileSync(
     new URL('../src/components/studioData.ts', import.meta.url),
     'utf8',
   );
   const occurrences = src.match(/tier:\s*'special'/g) ?? [];
-  assert.equal(occurrences.length, 1);
+  assert.equal(occurrences.length, 2);
   // The single stamp sits inside the Inferno meta entry.
-  const infernoAt = src.indexOf("id: 'inferno',");
-  const tierAt = src.indexOf("tier: 'special'");
-  assert.ok(infernoAt !== -1 && tierAt > infernoAt);
-  assert.ok(tierAt - infernoAt < 400, 'tier stamp not in Inferno entry');
+  for (const id of ['inferno', 'monolith']) {
+    const at = src.indexOf(`id: '${id}',`);
+    const tierAt = src.indexOf("tier: 'special'", at);
+    assert.ok(at !== -1 && tierAt > at && tierAt - at < 400, `tier stamp not in ${id} entry`);
+  }
 });
 
 check('studioData: exported map stamps resolved tier + helper', () => {

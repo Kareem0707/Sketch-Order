@@ -5,10 +5,21 @@
 // likes with arbitrary slugs/visitor ids, unlimited. Pass B SQL
 // revokes anon/authenticated EXECUTE; this handler is the only
 // door: same-origin, rate-limited (separate IP + identity buckets,
-// F2), slug must exist in template_likes_stats (seeded catalog —
-// arbitrary slugs mint nothing), and the stored visitor identity
-// is a server-side hash bound to IP + UA + visitorId, so rotating
-// the client visitorId alone cannot mint fresh likers.
+// F2 — rotating visitorId still hits the IP bucket), and slug must
+// exist in template_likes_stats (seeded catalog — arbitrary slugs
+// mint nothing).
+//
+// Stored visitor identity is a server-side hash of the visitorId
+// ALONE (stable per device/browser). It was previously bound to
+// IP + UA + visitorId, which broke un-liking: a like made on one
+// IP (home Wi-Fi) could not be removed from another (mobile data /
+// rotated CGNAT address) — the RPC found no event, returned the
+// undecremented total, and the client reconcile bounced the count
+// back up with the heart already empty (Kareem, 2026-12-16). Each
+// toggle also clears the legacy IP+UA-bound event for the current
+// IP/UA, migrating pre-fix likes onto the stable identity instead
+// of double-counting them. Likes orphaned under an old IP/UA are
+// indistinguishable from other visitors' and cannot be reclaimed.
 import { createHash } from 'node:crypto';
 import {
   envNotConfiguredBody,
@@ -99,25 +110,38 @@ export default async function handler(
       });
       return;
     }
-    const boundVisitor = `v-${createHash('sha256')
-      .update(
-        `${clientIp(req)}|${header(req, 'user-agent').slice(0, 200)}|${visitorId}`,
-      )
-      .digest('hex')
-      .slice(0, 48)}`;
-    const rpc = await supabaseRest(
-      cfg,
-      'rpc/toggle_template_like',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          p_slug: slug,
-          p_visitor_id: boundVisitor,
-          p_liked: liked,
-        }),
-      },
-      5000,
+    const hashId = (raw: string) =>
+      `v-${createHash('sha256').update(raw).digest('hex').slice(0, 48)}`;
+    const stableVisitor = hashId(`visitor:${visitorId}`);
+    const legacyVisitor = hashId(
+      `${clientIp(req)}|${header(req, 'user-agent').slice(0, 200)}|${visitorId}`,
     );
+    const toggleRpc = (visitor: string, state: boolean) =>
+      supabaseRest(
+        cfg,
+        'rpc/toggle_template_like',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            p_slug: slug,
+            p_visitor_id: visitor,
+            p_liked: state,
+          }),
+        },
+        5000,
+      );
+    // Migrate/clear any pre-fix IP+UA-bound event first, so a
+    // re-like does not double-count and an un-like removes both.
+    const legacy = await toggleRpc(legacyVisitor, false);
+    if (!legacy.ok) {
+      res.status(502).json({
+        ok: false,
+        errorCode: 'likes_unavailable',
+        messageAr: 'الإعجاب مش متاح دلوقتي — حاول تاني.',
+      });
+      return;
+    }
+    const rpc = await toggleRpc(stableVisitor, liked);
     if (!rpc.ok) {
       res.status(502).json({
         ok: false,

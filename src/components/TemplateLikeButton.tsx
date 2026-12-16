@@ -42,7 +42,10 @@ export const TemplateLikeButton: React.FC<TemplateLikeButtonProps> = ({
     playClick();
     const next = !isFavorite;
     onToggleFavorite(slug);
-    void setTemplateLiked(slug, next);
+    // Pass the pre-tap heart state: the count delta must follow the
+    // heart transition even when the local likes mirror was wiped
+    // (sign-out/hydrate) while the favorite itself was restored.
+    void setTemplateLiked(slug, next, isFavorite);
   };
 
   const surface =

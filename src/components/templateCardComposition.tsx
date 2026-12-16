@@ -139,6 +139,7 @@ import { isSpecialTemplate } from '../../config/template-tiers';
 // own paradigm chunk when its cover nears the viewport, never all 23.
 import {
   LazyInfernoPizza,
+  LazyMonolithDrop,
   PARADIGM_COMPONENTS,
   type ParadigmComponent,
 } from './storefront/paradigmRegistry';
@@ -4449,13 +4450,15 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
 const InfernoCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
-}> = ({ theme, layout }) => (
+}> = ({ theme, layout }) => {
+  const SpecialCover = theme.template.id === 'monolith' ? LazyMonolithDrop : LazyInfernoPizza;
+  return (
   <Suspense
     fallback={
       <div className="h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
     }
   >
-  <LazyInfernoPizza
+  <SpecialCover
     firstFoldOnly
     isCover
     products={theme.products}
@@ -4475,10 +4478,11 @@ const InfernoCoverFirstFold: React.FC<{
     freeShipThreshold={1000}
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
-    initialLang="en"
+    initialLang={theme.template.id === 'monolith' ? 'ar' : 'en'}
   />
   </Suspense>
-);
+  );
+};
 
 
 /** Theme -> lazy paradigm cover component (undefined = generic). */
@@ -4487,7 +4491,7 @@ export function paradigmCoverComponentFor(
 ): ParadigmComponent | undefined {
   const flag = theme.paradigmFlag;
   // Inferno has its own firstFoldOnly cover extraction above.
-  if (!flag || flag === 'infernoPizza') return undefined;
+  if (!flag || flag === 'infernoPizza' || flag === 'monolithDrop') return undefined;
   return PARADIGM_COMPONENTS[flag];
 }
 
@@ -4548,7 +4552,7 @@ const CoverFirstFold: React.FC<{
   override?: TemplateOverride;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, override, layout }) => {
-  if (theme.template.id === 'inferno') {
+  if (theme.template.id === 'inferno' || theme.template.id === 'monolith') {
     return <InfernoCoverFirstFold theme={theme} layout={layout} />;
   }
   const paradigmComponent = paradigmCoverComponentFor(theme);
@@ -4972,12 +4976,34 @@ export const TemplateLiveStorefront: React.FC<{
   // MiniStorefront (dark menu-6 axes + real products) exactly like
   // every other paradigm template's card.
   const infernoBody =
-    interactive && template.id === 'inferno' && demo ? (
+    interactive && (template.id === 'inferno' || template.id === 'monolith') && demo ? (
       <Suspense
         fallback={
           <div className="min-h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
         }
       >
+      {template.id === 'monolith' ? (
+      <LazyMonolithDrop
+        products={theme.products}
+        currency="ج.م"
+        accent={theme.accent}
+        onAccText={theme.onAccent}
+        formatPrice={(n) => `${n} ج.م`}
+        layout={fill || compact ? 'mobile' : 'desktop'}
+        cart={demo.lines.map((l): CartItem => ({ ...l.product, quantity: l.qty, selectedSize: l.size, selectedColor: l.color ?? '' }))}
+        onAddToCart={(prod, size, color) => demo.addItem(prod, { size: size || 'L', color: color || null })}
+        onUpdateQty={(index, delta) => { const line = demo.lines[index]; if (line) demo.updateQty(line.key, delta); }}
+        onRemoveFromCart={(index) => { const line = demo.lines[index]; if (line) demo.removeItem(line.key); }}
+        bundleResult={{ lines: [], discount: 0, applied: false }}
+        cartSubtotal={demo.subtotal}
+        shippingFee={codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
+        grandTotal={demo.subtotal + codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
+        onCodSubmit={async () => { demo.clearCart(); demo.showToast('محاكاة طلب تجريبي ناجحة ✓'); return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` }; }}
+        storeName={theme.storeName}
+        initialLang={storeLangHint ?? 'ar'}
+        onLangChange={onStoreLangChange}
+      />
+      ) : (
       <LazyInfernoPizza
         products={theme.products}
         currency="ج.م"
@@ -5019,6 +5045,7 @@ export const TemplateLiveStorefront: React.FC<{
         initialLang={storeLangHint ?? 'en'}
         onLangChange={onStoreLangChange}
       />
+      )}
       </Suspense>
     ) : null;
   const body = infernoBody ?? (
@@ -5108,6 +5135,7 @@ export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh', 'nada',
   'hal', 'naseej', 'chroma', 'ard', 'numo', 'voltlab',
   'inferno', // flagship artisan pizza (2026-12-15)
+  'monolith', // Special streetwear drop (2026-12-16)
 ]);
 
 // ---------------------------------------------------------------------------
