@@ -5,7 +5,43 @@
       "destination": "/api/router?__path=$1"
     },
     {
-      "source": "/(templates|studio|privacy|terms|track|admin|store/.+|demo/.+|portal(/.*)?)?",
+      "source": "/templates",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/studio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/track",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/store/:path+",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo/:path+",
       "destination": "/index.html"
     }
   ],
@@ -71,7 +107,16 @@
       ]
     },
     {
-      "source": "/(site.webmanifest|sw.js)",
+      "source": "/site.webmanifest",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
       "headers": [
         {
           "key": "Cache-Control",
