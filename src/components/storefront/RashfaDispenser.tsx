@@ -195,14 +195,14 @@ const RASHFA_CSS = `
 }
 .rashfa-recoil{animation:rashfa-recoil .14s ease-out}
 .rashfa-ledge{width:104%;height:12px;border-radius:999px;background:linear-gradient(180deg,#FFFFFF 0%,#EFE9DF 65%,#E0D7C9 100%);box-shadow:0 6px 14px -6px rgba(43,24,16,.35);margin-top:-4px;position:relative}
-.rashfa-add{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;border-radius:999px;padding:8px 16px;font-weight:900;font-size:13px;color:#2B1810;cursor:pointer;font-family:inherit;min-height:36px;white-space:nowrap}
+.rashfa-add{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;border-radius:999px;padding:8px 16px;font-weight:900;font-size:13px;color:#2B1810;cursor:pointer;font-family:inherit;min-height:44px;min-width:44px;white-space:nowrap}
 .rashfa-add:disabled{opacity:.45;cursor:default}
 .rashfa-add:active{transform:translate(-50%,-50%) scale(.94)}
 
 /* --- tasting notes popover --- */
 .rashfa-pop-backdrop{position:fixed;inset:0;z-index:30;background:transparent}
-.rashfa-popover{position:fixed;z-index:35;width:264px;border-radius:18px;padding:14px;background:linear-gradient(135deg,rgba(255,253,249,.96),rgba(246,240,230,.92));box-shadow:0 24px 48px -16px rgba(43,24,16,.35);animation:rashfa-fade-up .22s ease-out}
-.rashfa-pop-close{position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(43,24,16,.08);color:#2B1810;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rashfa-popover{position:fixed;z-index:35;width:min(264px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box;border-radius:18px;padding:14px;background:linear-gradient(135deg,rgba(255,253,249,.96),rgba(246,240,230,.92));box-shadow:0 24px 48px -16px rgba(43,24,16,.35);animation:rashfa-fade-up .22s ease-out}
+.rashfa-pop-close{position:absolute;top:4px;inset-inline-end:4px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;border:0;background:rgba(43,24,16,.08);color:#2B1810;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .rashfa-pop-name{font-weight:900;font-size:15px;margin:0 0 2px;padding-inline-end:26px}
 .rashfa-pop-en{font-size:10.5px;letter-spacing:.16em;font-weight:800;color:#725D52;margin:0 0 10px;text-transform:uppercase}
 .rashfa-pop-rows{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12px;font-weight:700;margin:0 0 10px}
@@ -454,6 +454,8 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     id: string;
     x: number;
     y: number;
+    /** VIS-2: flip below the anchor when there is no room above. */
+    below: boolean;
   } | null>(null);
   const [ghost, setGhost] = useState<FlightGhostState | null>(null);
   const [landedSlot, setLandedSlot] = useState<number | null>(null);
@@ -775,9 +777,24 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     }
     const r = anchor?.getBoundingClientRect();
     const vw = window.innerWidth;
-    const x = r ? Math.min(Math.max(8, r.left + r.width / 2 - 132), vw - 272) : 8;
-    const y = r ? Math.max(8, r.top - 8) : 8;
-    setPopover({ id: p.id, x, y });
+    const vh = window.innerHeight;
+    // VIS-2 viewport clamp: width shrinks on narrow phones, x never
+    // goes negative (vw-272 did), and the popover flips below the
+    // anchor instead of sliding off the top edge (translateY(-100%)
+    // from a near-top anchor). Estimated height ~300px; CSS also
+    // caps max-height with internal scroll as the backstop.
+    const width = Math.min(264, Math.max(0, vw - 16));
+    const x = r
+      ? Math.min(Math.max(8, r.left + r.width / 2 - width / 2), Math.max(8, vw - width - 8))
+      : 8;
+    const estHeight = 300;
+    const below = r ? r.top - 8 - estHeight < 8 && vh - r.bottom > r.top : false;
+    const y = r
+      ? below
+        ? Math.min(r.bottom + 8, Math.max(8, vh - 8))
+        : Math.min(Math.max(8 + estHeight, r.top - 8), Math.max(8 + estHeight, vh - 8))
+      : 8 + estHeight;
+    setPopover({ id: p.id, x, y, below });
   };
 
   // --- shelf item (standing container on a ceramic ledge) ---
@@ -849,7 +866,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             style={{
               left: popover.x,
               top: popover.y,
-              transform: 'translateY(-100%)',
+              transform: popover.below ? undefined : 'translateY(-100%)',
             }}
           >
             <button
