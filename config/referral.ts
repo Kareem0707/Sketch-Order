@@ -91,3 +91,28 @@ export function parseReferralCode(raw: unknown): string {
 export function isReferralCodeShape(raw: unknown): boolean {
   return parseReferralCode(raw) !== '';
 }
+
+/**
+ * SEC-9/24 (Wave 2): canonical identity email for referral
+ * self-referral / credit decisions. Gmail ignores dots in the local
+ * part and everything after '+', and googlemail.com is gmail.com —
+ * so `k.a.r+eem@googlemail.com` and `kar@gmail.com` are ONE person
+ * and can never refer themselves. Non-Gmail domains keep dots/plus
+ * (other providers may treat them as distinct mailboxes); only
+ * trim + lower-case applies. '' when not email-shaped.
+ */
+export function canonicalizeEmail(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim().toLowerCase();
+  const at = s.lastIndexOf('@');
+  if (at < 1 || at === s.length - 1) return '';
+  let local = s.slice(0, at);
+  let domain = s.slice(at + 1);
+  if (!/^[^\s@]+$/.test(local) || !/^[^\s@]+\.[^\s@]+$/.test(domain)) return '';
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    local = (local.split('+')[0] ?? '').replace(/\./g, '');
+    domain = 'gmail.com';
+    if (!local) return '';
+  }
+  return `${local}@${domain}`;
+}

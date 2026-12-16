@@ -19,8 +19,15 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
+import {
+  deleteStoredObject,
+  fetchStoredHead,
+  sniffMatchesDeclared,
+} from '../upload-validation.ts';
 import {
   MAX_BODY_CHARS,
+  SUPPORT_BUCKET,
   conversationView,
   fetchConversation,
   insertMessage,
@@ -44,6 +51,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const admin = await verifySupportAdmin(req, body);
   if (!admin.ok) {
     res.status(admin.status).json({ ok: false, errorCode: admin.errorCode, messageAr: admin.messageAr });
+    return;
+  }
+  // WAVE 3 (SEC10): bound admin-reply bursts per IP + admin email.
+  if (
+    !(await enforceRateLimit(req, res, {
+      bucket: 'admin-support-reply',
+      limit: 60,
+      windowSec: 60,
+      identity: admin.email,
+    }))
+  ) {
     return;
   }
   const cfg = supabaseServiceConfig();
@@ -80,6 +98,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (!claimed.ok) {
     res.status(400).json({ ok: false, errorCode: 'bad_attachment', messageAr: claimed.messageAr });
     return;
+  }
+  // WAVE 3 (SEC11/21/34): magic bytes decide, not the declared
+  // mime — same claim check support-send applies to customers.
+  // A mismatch deletes the stored object and refuses the claim.
+  for (const attachment of claimed.attachments) {
+    const head = await fetchStoredHead(cfg, SUPPORT_BUCKET, attachment.path);
+    if (!head || !sniffMatchesDeclared(head, attachment.mime)) {
+      await deleteStoredObject(cfg, SUPPORT_BUCKET, attachment.path);
+      res.status(400).json({
+        ok: false,
+        errorCode: 'bad_attachment_type',
+        messageAr: `محتوى الملف «${attachment.name}» مش مطابق لنوعه — ارفع الملف الأصلي وحاول تاني.`,
+      });
+      return;
+    }
   }
 
   const inserted = await insertMessage(cfg, {

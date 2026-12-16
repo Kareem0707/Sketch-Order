@@ -111,7 +111,7 @@ export function validateDeclaredFile(file: {
   size?: unknown;
 }): string | null {
   const name = str(file.name, 200);
-  const mime = str(file.mime, 120).toLowerCase().split(';')[0].trim();
+  const mime = str(file.mime, 120).toLowerCase().split(';')[0]?.trim() ?? '';
   const size = typeof file.size === 'number' ? file.size : Number(file.size);
   if (!name) return 'في ملف من غير اسم — اختار الملف تاني.';
   const spec = ATTACHMENT_TYPES[fileExtension(name)];
@@ -367,7 +367,7 @@ export async function storedObjectMeta(
     );
     if (!res.ok) return null;
     const size = Number(res.headers.get('content-length'));
-    const mime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    const mime = (res.headers.get('content-type') ?? '').split(';')[0]?.trim() ?? ''.toLowerCase();
     if (!Number.isFinite(size) || size <= 0) return null;
     return { size, mime };
   } catch {
@@ -395,7 +395,7 @@ export async function validateClaimedAttachments(
   for (const item of raw as Row[]) {
     const path = str(item?.path, 500);
     const name = str(item?.name, 200);
-    const mime = str(item?.mime, 120).toLowerCase().split(';')[0].trim();
+    const mime = str(item?.mime, 120).toLowerCase().split(';')[0]?.trim() ?? '';
     const size = typeof item?.size === 'number' ? item.size : Number(item?.size);
     const declaredError = validateDeclaredFile({ name, mime, size });
     if (declaredError) return { ok: false, messageAr: declaredError };
@@ -560,7 +560,7 @@ export async function patchConversation(
 export const messagePreview = (body: string, attachments: SupportAttachment[]): string => {
   const text = body.trim().replace(/\s+/g, ' ').slice(0, 140);
   if (text) return text;
-  if (attachments.length) return `📎 ${attachments[0].name}${attachments.length > 1 ? ` +${attachments.length - 1}` : ''}`;
+  if (attachments.length) return `📎 ${attachments[0]?.name ?? 'ملف'}${attachments.length > 1 ? ` +${attachments.length - 1}` : ''}`;
   return '';
 };
 

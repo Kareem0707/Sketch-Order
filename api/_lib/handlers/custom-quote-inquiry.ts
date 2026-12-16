@@ -24,6 +24,11 @@
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
 import { markEmailNotified } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
+import {
+  enforceRateLimit,
+  isHoneypotTripped,
+  verifyTurnstile,
+} from '../rate-limit.ts';
 
 interface ApiRequest {
   method?: string;
@@ -285,6 +290,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       body = req.body as Record<string, unknown>;
     } else {
       res.status(400).json({ ok: false, errorAr: 'بيانات الطلب مش سليمة.' });
+      return;
+    }
+
+    // WAVE 3 (SEC10): honeypot silently drops bots (generic
+    // success, nothing saved/emailed); Turnstile enforced only
+    // when TURNSTILE_SECRET_KEY is configured.
+    if (isHoneypotTripped(body)) {
+      res.status(200).json({ ok: true, saved: false, provider: 'none', confirmationSent: false });
+      return;
+    }
+    if (
+      !(await enforceRateLimit(req as never, res as never, {
+        bucket: 'custom-quote-inquiry',
+        limit: 5,
+        windowSec: 3600,
+        identity: str(body.email, 200).toLowerCase() || undefined,
+      }))
+    ) {
+      return;
+    }
+    if (!(await verifyTurnstile(req as never, body))) {
+      res.status(403).json({ ok: false, errorAr: 'التحقق الأمني فشل — حدّث الصفحة وحاول تاني.' });
       return;
     }
 

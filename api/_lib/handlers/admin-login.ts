@@ -43,22 +43,27 @@ import {
   syncSupabaseAuthAdminUser,
   writeAdminCredentials,
 } from '../admin-credentials.ts';
-import { mintAdminSessionToken } from '../admin-session.ts';
+import {
+  mintAdminSessionToken,
+  readAdminSessionVersion,
+} from '../admin-session.ts';
+import { checkDurableRateLimit } from '../durable-rate-limit.ts';
 import { logAdminAudit } from '../admin-guard.ts';
 
-// Best-effort in-memory throttle (serverless instances are
-// ephemeral — this slows bursts on a warm instance; the real gate
-// is the scrypt verify + single-email lock).
+// SEC-22/29 (Wave 2): DURABLE throttle (Postgres RPC, cross-
+// instance) checked BEFORE any scrypt work. Identity is the
+// trusted Vercel edge IP only (x-vercel-forwarded-for — the plain
+// x-forwarded-for header is client-spoofable and never used here).
+// Fail policy: RPC unreachable degrades to the helper's in-memory
+// window (still enforced per instance); with
+// DURABLE_RATE_LIMIT_REQUIRED=1 in env it fails CLOSED (503)
+// instead, once the Wave 2 SQL is applied.
 const RATE_LIMIT_MAX = 10;
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const attempts = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_SEC = 15 * 60;
 
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const recent = (attempts.get(key) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  recent.push(now);
-  attempts.set(key, recent);
-  return recent.length > RATE_LIMIT_MAX;
+function trustedIp(req: ApiRequest): string {
+  const raw = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
+  return /^[0-9a-fA-F:.]{3,45}$/.test(raw) ? raw.toLowerCase() : 'unknown';
 }
 
 /** Length-hiding constant-time compare for the bootstrap secret. */
@@ -85,9 +90,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const throttleKey =
-    str(header(req, 'x-forwarded-for'), 80).split(',')[0].trim() || 'unknown';
-  if (rateLimited(throttleKey)) {
+  const throttle = await checkDurableRateLimit(
+    `admin-login:${trustedIp(req)}`,
+    RATE_LIMIT_MAX,
+    RATE_LIMIT_WINDOW_SEC,
+  );
+  if (
+    throttle.backend === 'memory' &&
+    (env().DURABLE_RATE_LIMIT_REQUIRED ?? '').trim() === '1'
+  ) {
+    res.status(503).json({
+      ok: false,
+      errorCode: 'rate_limit_unavailable',
+      messageAr: 'خدمة حماية تسجيل الدخول مش متاحة دلوقتي — حاول تاني بعد شوية.',
+    });
+    return;
+  }
+  if (!throttle.allowed) {
+    res.setHeader('Retry-After', String(Math.max(1, throttle.retryAfterSec)));
     res.status(429).json({
       ok: false,
       errorCode: 'rate_limited',
@@ -100,13 +120,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     via: 'cloud' | 'bootstrap_supabase' | 'bootstrap_env' | 'google',
     extra: Record<string, unknown> = {},
   ): Promise<void> => {
-    const minted = mintAdminSessionToken(PLATFORM_ADMIN_EMAIL);
+    const version = await readAdminSessionVersion();
+    const minted = version.ok
+      ? mintAdminSessionToken(PLATFORM_ADMIN_EMAIL, version.version)
+      : null;
     if (!minted) {
       res.status(500).json({
         ok: false,
         stage: 'admin_session',
         code: 'session_secret_missing',
-        message: 'No ADMIN_SESSION_SECRET / ADMIN_API_SECRET / service-role key to sign the admin session token',
+        message: 'Admin session mint failed: signing secret missing or session_version unreadable',
         details: '',
         hint: 'Set SUPABASE_SERVICE_ROLE_KEY (or ADMIN_SESSION_SECRET) in Vercel env and redeploy.',
         messageAr: 'تسجيل الدخول نجح بس إنشاء جلسة الأدمن فشل — إعدادات السيرفر ناقصة (SUPABASE_SERVICE_ROLE_KEY أو ADMIN_SESSION_SECRET).',

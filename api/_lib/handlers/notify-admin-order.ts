@@ -43,6 +43,7 @@ import {
 } from '../email.ts';
 import { adminOrderUrl, markEmailNotified } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 
 interface ApiRequest {
   method?: string;
@@ -293,7 +294,7 @@ async function fetchWebsiteOrder(orderCode: string): Promise<AdminOrderPayload |
   try {
     const rows = (await res.json()) as Record<string, unknown>[];
     if (!rows.length) return null;
-    const row = rows[0];
+    const row = rows[0] ?? {};
     const cfg = (row.store_config ?? {}) as { governorate?: string };
     return normalizeOrder({ ...row, governorate: cfg.governorate ?? '' });
   } catch {
@@ -326,6 +327,120 @@ async function testModeAuthorized(req: ApiRequest): Promise<boolean> {
     return Boolean(user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
   } catch {
     return false;
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// WAVE 3 (SEC10): existence + CAS notification claim.
+// The client payload is NEVER trusted for order details any more:
+// the order must exist in website_orders/admin_orders and the
+// email is built from the stored row. Sending is claimed with a
+// compare-and-swap on admin_notified_at (email_notified=false CAS
+// as the pre-SQL fallback), so concurrent/replayed calls send at
+// most once. A verified platform admin (resend button) may force.
+// ---------------------------------------------------------------------------
+interface NotifyClaim {
+  state: 'claimed' | 'already' | 'missing' | 'unavailable';
+  table: 'admin_orders' | 'website_orders' | '';
+  keyColumn: 'order_code' | 'display_id' | '';
+  claimedAt: string;
+  via: 'admin_notified_at' | 'email_notified' | '';
+  adminRow: Record<string, unknown> | null;
+}
+
+async function fetchRowByCode(
+  table: 'admin_orders' | 'website_orders',
+  keyColumn: 'order_code' | 'display_id',
+  code: string,
+): Promise<Record<string, unknown> | null> {
+  const res = await supabaseRest(
+    `${table}?${keyColumn}=eq.${encodeURIComponent(code)}&select=*&limit=1`,
+  );
+  if (!res || !res.ok) return null;
+  try {
+    const rows = (await res.json()) as Record<string, unknown>[];
+    return rows[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function casPatch(
+  table: string,
+  keyColumn: string,
+  code: string,
+  condition: string,
+  patch: Record<string, unknown>,
+): Promise<'claimed' | 'already' | 'error'> {
+  const res = await supabaseRest(
+    `${table}?${keyColumn}=eq.${encodeURIComponent(code)}${condition}`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!res || !res.ok) return 'error';
+  try {
+    const rows = (await res.json()) as unknown[];
+    return Array.isArray(rows) && rows.length > 0 ? 'claimed' : 'already';
+  } catch {
+    return 'error';
+  }
+}
+
+async function claimNotification(code: string, force: boolean): Promise<NotifyClaim> {
+  const base: NotifyClaim = {
+    state: 'unavailable', table: '', keyColumn: '', claimedAt: '', via: '', adminRow: null,
+  };
+  if (!supabaseConfig()) return base;
+  const [adminRow, websiteRow] = await Promise.all([
+    fetchRowByCode('admin_orders', 'order_code', code),
+    fetchRowByCode('website_orders', 'display_id', code),
+  ]);
+  if (!adminRow && !websiteRow) return { ...base, state: 'missing' };
+  const table = adminRow ? 'admin_orders' : 'website_orders';
+  const keyColumn = adminRow ? 'order_code' : 'display_id';
+  const row = (adminRow ?? websiteRow) as Record<string, unknown>;
+  const claimedAt = new Date().toISOString();
+  const claim: NotifyClaim = {
+    ...base, table, keyColumn, claimedAt, adminRow,
+  };
+  if (!force && (row.admin_notified_at || row.email_notified === true)) {
+    return { ...claim, state: 'already' };
+  }
+  // Primary CAS: admin_notified_at IS NULL -> now.
+  const primary = await casPatch(
+    table, keyColumn, code,
+    force ? '' : '&admin_notified_at=is.null',
+    { admin_notified_at: claimedAt },
+  );
+  if (primary !== 'error') {
+    return { ...claim, state: primary, via: 'admin_notified_at' };
+  }
+  // Pre-SQL fallback CAS: email_notified = false -> true.
+  const fallback = await casPatch(
+    table, keyColumn, code,
+    force ? '' : '&email_notified=eq.false',
+    { email_notified: true },
+  );
+  if (fallback !== 'error') {
+    return { ...claim, state: fallback, via: 'email_notified' };
+  }
+  return { ...claim, state: 'unavailable' };
+}
+
+async function releaseClaim(claim: NotifyClaim, code: string): Promise<void> {
+  if (claim.state !== 'claimed' || !claim.table || !claim.keyColumn) return;
+  if (claim.via === 'admin_notified_at') {
+    await casPatch(
+      claim.table, claim.keyColumn, code,
+      `&admin_notified_at=eq.${encodeURIComponent(claim.claimedAt)}`,
+      { admin_notified_at: null },
+    );
+  } else if (claim.via === 'email_notified') {
+    await casPatch(claim.table, claim.keyColumn, code, '', { email_notified: false });
   }
 }
 
@@ -440,7 +555,7 @@ async function sendEmail(
   const result = await sendNotificationEmail({
     to,
     copyToOwner,
-    attachments: receiptMatch ? [{ filename: order?.receiptName || 'transfer-receipt.webp', content: receiptMatch[2], contentType: receiptMatch[1], contentId: 'transfer-receipt' }] : [],
+    attachments: receiptMatch ? [{ filename: order?.receiptName || 'transfer-receipt.webp', content: receiptMatch[2] ?? '', contentType: receiptMatch[1] ?? 'application/octet-stream', contentId: 'transfer-receipt' }] : [],
     subject,
     html,
     text,
@@ -497,6 +612,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     if (req.method === 'GET') {
+      if (!(await enforceRateLimit(req as never, res as never, { bucket: 'notify-admin-order-status', limit: 60, windowSec: 60 }))) return;
       const providers = configuredProviders();
       const fromEnv = str(env().ADMIN_NOTIFICATION_EMAIL, 200);
       res.status(200).json({
@@ -536,6 +652,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     // --- Test mode ---------------------------------------------------
     if (body.test === true) {
+      if (!(await enforceRateLimit(req as never, res as never, { bucket: 'notify-admin-order-test', limit: 5, windowSec: 600 }))) return;
       if (!(await testModeAuthorized(req))) {
         res.status(403).json({ ok: false, provider: 'none', errorAr: 'الإيميل التجريبي للأدمن بس.' });
         return;
@@ -570,40 +687,72 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    // WAVE 3: code only from the client; details come from the DB.
     const rawOrder =
       body.order && typeof body.order === 'object'
         ? (body.order as Record<string, unknown>)
         : body;
-    // A bare { orderCode } (admin resend contract) carries no order
-    // details — it must fetch them, not email an empty shell.
-    const hasDetails = Boolean(
-      str(rawOrder.customerName ?? rawOrder.clientName ?? rawOrder.customer_name) ||
-        str(rawOrder.storeName ?? rawOrder.brandName ?? rawOrder.brand_name) ||
-        str(rawOrder.whatsapp ?? rawOrder.whatsappNumber ?? rawOrder.whatsapp_number),
-    );
-    let order = hasDetails ? normalizeOrder(rawOrder) : null;
-    if (!order) {
-      const code = str(body.orderCode ?? rawOrder.orderCode, 40).toUpperCase();
-      if (!ORDER_CODE_RE.test(code)) {
-        res.status(400).json({
-          ok: false,
-          provider: 'none',
-          errorAr: 'رقم الطلب مش سليم — لازم يكون بصيغة SK-XXXXXX.',
-        });
-        return;
-      }
-      order = await fetchWebsiteOrder(code);
-      if (!order) {
-        res.status(200).json({
-          ok: false,
-          provider: configuredProviders()[0] ?? 'none',
-          errorAr:
-            'مش قادر أجيب تفاصيل الطلب من السيرفر (محتاج SUPABASE_SERVICE_ROLE_KEY في Vercel) — جرّب إعادة الإرسال من لوحة الأدمن.',
-        });
-        return;
-      }
+    const code = str(body.orderCode ?? rawOrder.orderCode ?? rawOrder.id, 40).toUpperCase();
+    if (!ORDER_CODE_RE.test(code)) {
+      res.status(400).json({
+        ok: false,
+        provider: 'none',
+        errorAr: 'رقم الطلب مش سليم — لازم يكون بصيغة SK-XXXXXX.',
+      });
+      return;
     }
-
+    if (
+      !(await enforceRateLimit(req as never, res as never, {
+        bucket: 'notify-admin-order',
+        limit: 10,
+        windowSec: 600,
+        identity: code,
+      }))
+    ) {
+      return;
+    }
+    const isAdmin = (await verifyAdminRequest(req as never).catch(() => null))?.ok === true;
+    const claim = await claimNotification(code, isAdmin);
+    if (claim.state === 'missing') {
+      res.status(404).json({
+        ok: false,
+        provider: 'none',
+        errorCode: 'order_not_found',
+        errorAr: 'الطلب ده مش موجود على السيرفر — مش هنبعت إشعار لطلب غير مسجل.',
+      });
+      return;
+    }
+    if (claim.state === 'unavailable') {
+      res.status(503).json({
+        ok: false,
+        provider: 'none',
+        errorCode: 'notify_unavailable',
+        errorAr: 'خدمة الإشعارات مش متاحة دلوقتي — الطلب محفوظ وسليم.',
+      });
+      return;
+    }
+    if (claim.state === 'already') {
+      res.status(200).json({
+        ok: true,
+        provider: configuredProviders()[0] ?? 'none',
+        skipped: true,
+        alreadyNotified: true,
+        orderCode: code,
+      });
+      return;
+    }
+    const order =
+      (await fetchWebsiteOrder(code)) ??
+      (claim.adminRow ? normalizeOrder(claim.adminRow) : null);
+    if (!order) {
+      await releaseClaim(claim, code);
+      res.status(502).json({
+        ok: false,
+        provider: 'none',
+        errorAr: 'مش قادر أجيب تفاصيل الطلب من السيرفر — جرّب إعادة الإرسال من لوحة الأدمن.',
+      });
+      return;
+    }
     const result = await sendEmail(
       recipient.email,
       emailSubject(order),
@@ -611,6 +760,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       orderText(order),
       order,
     );
+    if (!result.ok) await releaseClaim(claim, code);
     await markEmailNotified('admin_orders', 'order_code', order.orderCode, result.ok, result.provider);
     res.status(200).json({ ...result, orderCode: order.orderCode });
   } catch {

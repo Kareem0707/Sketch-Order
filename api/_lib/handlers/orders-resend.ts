@@ -28,15 +28,41 @@
 //      never a public URL), reply_to customer, top CTA deep-links
 //      to the order in the admin panel.
 //
-// Data merge precedence: website_orders > admin_orders > payload.
-// A bare { orderCode } works when the order is in the DB; a full
-// payload (same aliases as /api/orders/submit) can resurrect an
-// order that never reached the DB.
+// Data merge precedence: website_orders > admin_orders > payload
+// for identity fields. MONEY NEVER COMES FROM THE PAYLOAD (SEC-3,
+// Wave 1): amount/original/discount are read from the DB rows, or
+// re-derived from admin_pricing_plans + a DB-verified promo/
+// referral when rebuilding an order that never reached the DB
+// (same authoritative helpers as /api/orders/submit, incl. the
+// atomic promo claim bound to the rebuilt order). Client-sent
+// amountEgp/discountPct/etc. are ignored entirely.
 //
-// Auth: same-origin; when an Authorization bearer token is sent it
-// must belong to THE platform admin (verifyAdminRequest) or 403.
-// (No token = same-origin only, same residual as notify-admin-order;
-// the frontend should send the admin session token when it has one.)
+// Auth (SEC-3): same-origin AND one of —
+//   * platform admin (verifyAdminRequest: HMAC session token or
+//     kelshafie8743 Supabase JWT), cooldown-exempt, or
+//   * the order owner: Supabase JWT verified via auth.getUser whose
+//     email matches the order's owner_email (website_orders.
+//     customer_email, else admin_orders.customer_email, else —
+//     rebuild only — the payload email the JWT must match).
+// No credential / mismatched owner = 401/403, fail closed. There is
+// no HMAC order-token infra to accept instead (admin-session HMAC
+// is admin-only). Knowing an order code alone grants nothing:
+// no receipt replacement (existing receipt is never overwritten),
+// no money changes, no email spam (atomic CAS 60s cooldown below).
+//
+// Receipt: payload receipt may be a data URL (uploaded to the
+// PRIVATE buckets, backfill only when the order has none), a
+// private-bucket path for THIS order (order-receipts
+// SK-XXXXXX/<file> or receipts/<id>/<file>), or an HTTPS URL on
+// THIS project's Supabase storage for the order-receipts/receipts
+// buckets. Anything else is rejected 400 — arbitrary URLs are
+// never mirrored/emailed/fetched.
+//
+// Cooldown: customer resends claim the slot with an atomic
+// conditional UPDATE (CAS on last_resent_at older than 60s or
+// null, resend_count compare-and-swap) BEFORE any mutation/email;
+// losing the race or a missing last_resent_at column fails closed
+// (429 / 503 with a clear Arabic error), never open.
 //
 // Contract:
 //   POST { orderCode, order?: {...submit aliases}, receiptDataUrl? }
@@ -82,7 +108,32 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
+import {
+  createSupabaseAdminClient,
+  createSupabaseAnonClient,
+} from '../supabase-admin.ts';
+import { normalizeEmail } from '../normalize.ts';
+import {
+  REFERRAL_DISCOUNT_PCT,
+  recordReferralForOrder,
+  validateReferralCode as validateReferral,
+} from '../referral.ts';
+import { isReferralCodeShape } from '../../../config/referral.ts';
+import {
+  isTerminalOrderStatus,
+  normalizeGovernorateStrict,
+  priceBreakdown,
+  slugValidationError,
+  templateIdValidationError,
+} from '../order-validation.ts';
+import {
+  authoritativePlanPrice,
+  claimPromoUse,
+  releasePromoUse,
+  type PromoClaim,
+} from './orders-submit.ts';
 
 const PLAN_NAMES: Record<string, string> = {
   standard: 'الأساسية (Standard)',
@@ -112,6 +163,9 @@ interface MergedOrder {
   originalAmount: number | null;
   discountPct: number | null;
   promoCode: string;
+  referralCode: string;
+  referrerSlug: string;
+  referrerOwnerEmail: string;
   templateId: string;
   templateName: string;
   paymentMethod: string; // instapay | vodafone_cash
@@ -156,6 +210,72 @@ async function fetchOne(
   return { row, failed: false, status: res.status, data: res.data };
 }
 
+/** Verified Supabase JWT email via auth.getUser (never decode-trust). */
+async function jwtEmail(req: ApiRequest): Promise<string> {
+  const auth = header(req, 'authorization').trim();
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+  if (bearer.length <= 20) return '';
+  const client = createSupabaseAnonClient() ?? createSupabaseAdminClient();
+  if (!client) return '';
+  try {
+    const { data, error } = await client.auth.getUser(bearer);
+    if (error) return '';
+    return normalizeEmail(data?.user?.email ?? '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Receipt allowlist (SEC-3). Returns the normalized private-bucket
+ * path / own-storage HTTPS URL, '' for empty, or null to reject.
+ * Data URLs are handled by the caller (uploaded, never mirrored
+ * as a URL). HTTPS must be this project's Supabase storage object
+ * URL for the order-receipts or receipts bucket.
+ */
+function allowlistedReceiptRef(
+  cfg: SupabaseConfig,
+  raw: string,
+  orderCode: string,
+): string | null {
+  const value = raw.trim();
+  if (!value) return '';
+  if (value.length > 500) return null;
+  if (value.startsWith('https://')) {
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      return null;
+    }
+    let base: URL;
+    try {
+      base = new URL(cfg.url);
+    } catch {
+      return null;
+    }
+    if (url.origin !== base.origin) return null;
+    const m = /^\/storage\/v1\/object\/(?:public|sign|authenticated)\/(order-receipts|receipts)\/(.+)$/.exec(
+      url.pathname,
+    );
+    if (!m) return null;
+    const objectPath = decodeURIComponent(m[2] ?? '');
+    // Order-receipts objects are keyed by order code; a receipt URL
+    // for a DIFFERENT order is not this order's receipt.
+    if (m[1] === 'order-receipts' && !objectPath.startsWith(`${orderCode}/`)) return null;
+    if (objectPath.includes('..')) return null;
+    return value;
+  }
+  if (value.startsWith('http://') || value.startsWith('//') || value.includes('://')) {
+    return null;
+  }
+  // Private-bucket paths: order-receipts SK-XXXXXX/<file> (this
+  // order only) or legacy receipts/<id>/<file>.
+  if (new RegExp(`^${orderCode}/[A-Za-z0-9._-]+$`).test(value)) return value;
+  if (/^receipts\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(value)) return value;
+  return null;
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   let orderCodeForError = '';
   try {
@@ -174,22 +294,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
-    // A sent credential must be THE platform admin's (HMAC login
-    // token or kelshafie8743@gmail.com Supabase JWT — M3 lock);
-    // no credential = same-origin only (customer resend path).
-    const isAdminResend =
-      Boolean(header(req, 'authorization') || header(req, 'x-admin-session')) &&
-      (await verifyAdminRequest(req)).ok;
-    if (
-      (header(req, 'authorization') || header(req, 'x-admin-session')) &&
-      !isAdminResend
-    ) {
-      res.status(403).json({
-        ok: false, stage: 'auth', code: 'not_admin', details: 'Bearer token is not a platform admin',
-        errorCode: 'not_admin', messageAr: 'إعادة الإرسال للأدمن بس.',
-      });
-      return;
-    }
+    // Authz runs AFTER the order rows load (owner match needs the
+    // stored owner_email) and BEFORE any mutation/email. See the
+    // SEC-3 block below the row loads.
     const body = parseBody(req);
     if (!body) {
       res.status(400).json({
@@ -210,6 +317,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
     orderCodeForError = orderCode;
+    // WAVE 3 (SEC10): durable rate limit before row loads/emails.
+    if (
+      !(await enforceRateLimit(req, res, {
+        bucket: 'orders-resend',
+        limit: 10,
+        windowSec: 600,
+        identity: orderCode,
+      }))
+    ) {
+      return;
+    }
 
     const cfg = getAdminSupabase();
     if (!cfg) {
@@ -240,25 +358,39 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const w = website.row;
     const a = admin.row;
 
-    // Server-side 60s cooldown (QA Stage2 — the client cooldown in
-    // MyStoreLifecycle is bypassable by a direct call). Platform
-    // admin resends are exempt (healing a stuck order).
-    const RESEND_COOLDOWN_MS = 60_000;
-    if (!isAdminResend && (w || a)) {
-      const lastResentAt = Math.max(
-        Date.parse(str(w?.last_resent_at, 40)) || 0,
-        Date.parse(str(a?.last_resent_at, 40)) || 0,
-      );
-      const waitMs = lastResentAt + RESEND_COOLDOWN_MS - Date.now();
-      if (lastResentAt > 0 && waitMs > 0) {
-        res.status(429).json({
-          ok: false, stage: 'cooldown', code: 'resend_cooldown',
-          errorCode: 'resend_cooldown', orderCode,
-          retryAfterSeconds: Math.ceil(waitMs / 1000),
-          messageAr: `إعادة الإرسال متاحة بعد ${Math.ceil(waitMs / 1000)} ثانية.`,
-        });
-        return;
-      }
+    // --- Authz (SEC-3): admin OR verified order owner -------------
+    const payloadEmail = normalizeEmail(
+      str(payload.customerEmail ?? payload.email ?? payload.customer_email, 200),
+    );
+    const ownerEmail =
+      normalizeEmail(str(w?.customer_email, 200)) ||
+      normalizeEmail(str(a?.customer_email, 200)) ||
+      // Rebuild only: no stored row, so the payload email is the
+      // claimed owner and the JWT must match it exactly.
+      payloadEmail;
+    const hasCredential = Boolean(
+      header(req, 'authorization') || header(req, 'x-admin-session'),
+    );
+    const isAdminResend = hasCredential && (await verifyAdminRequest(req)).ok;
+    let isOwnerResend = false;
+    if (!isAdminResend) {
+      const email = await jwtEmail(req);
+      isOwnerResend = Boolean(email && ownerEmail && email === ownerEmail);
+    }
+    if (!isAdminResend && !isOwnerResend) {
+      res.status(hasCredential ? 403 : 401).json({
+        ok: false, stage: 'auth',
+        code: hasCredential ? 'not_owner' : 'auth_required',
+        details: hasCredential
+          ? 'Credential is neither the platform admin nor the order owner'
+          : 'No Authorization credential sent',
+        errorCode: hasCredential ? 'not_owner' : 'auth_required',
+        messageAr: hasCredential
+          ? 'إعادة الإرسال متاحة لصاحب الطلب بس — سجّل دخولك بنفس إيميل الطلب وحاول تاني.'
+          : 'لازم تسجّل دخولك بنفس إيميل الطلب عشان تعيد إرساله.',
+        orderCode,
+      });
+      return;
     }
 
     // --- Merge: website_orders > admin_orders > payload ------------
@@ -290,10 +422,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         str(w?.plan_name ?? payload.planName ?? payload.plan_name, 120) ||
         PLAN_NAMES[plan] ||
         str(payload.planName, 120),
-      amount: numOrNull(w?.amount ?? a?.amount_egp ?? payload.amount ?? payload.amountEgp),
-      originalAmount: numOrNull(w?.original_amount ?? a?.original_amount_egp ?? payload.originalAmount),
-      discountPct: numOrNull(w?.discount_pct ?? a?.discount_pct ?? payload.discountPct),
-      promoCode: str(w?.promo_code ?? payload.promoCode ?? payload.promo_code, 60),
+      // SEC-3: money fields are DB-only. Payload amount/amountEgp/
+      // originalAmount/discountPct are never read. Null here means
+      // "re-derive from admin_pricing_plans" in the money block
+      // below (rebuild, or an existing row that never stored one).
+      amount: numOrNull(w?.amount ?? a?.amount_egp),
+      originalAmount: numOrNull(w?.original_amount ?? a?.original_amount_egp),
+      discountPct: numOrNull(w?.discount_pct ?? a?.discount_pct),
+      // Existing order: promo identity is whatever was saved with
+      // it. Rebuild: the payload code is a claim to validate
+      // authoritatively below, never a discount by itself.
+      promoCode: str(
+        w?.promo_code ?? (w || a ? '' : payload.promoCode ?? payload.promo_code),
+        60,
+      ).toUpperCase(),
+      referralCode: str(w?.referral_code, 60).toUpperCase(),
+      referrerSlug: str(w?.referrer_slug, 80),
+      referrerOwnerEmail: '',
       templateId: str(w?.template_id ?? a?.template_slug ?? payload.templateId ?? payload.template_id ?? payload.templateSlug, 80),
       templateName: str(w?.template_name ?? payload.templateName ?? payload.template_name, 80),
       paymentMethod: paymentRaw === 'vodafone_cash' ? 'vodafone_cash' : 'instapay',
@@ -306,14 +451,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       storeConfig,
     };
     if (!order.templateName) order.templateName = order.templateId;
+    order.governorate = normalizeGovernorateStrict(order.governorate) || order.governorate;
+    // FLOW-21: a rejected/cancelled order resubmitted by its owner
+    // returns to pending with the NEW receipt — matched strictly by
+    // order_code (the lookups above), never by subdomain.
+    const isRejectedResubmit =
+      isTerminalOrderStatus(str(w?.status, 40)) ||
+      isTerminalOrderStatus(str(a?.status, 40));
+    if (order.plan === 'custom') {
+      order.promoCode = '';
+      order.referralCode = '';
+      order.referrerSlug = '';
+    }
     if (order.customerEmail && !EMAIL_RE.test(order.customerEmail)) order.customerEmail = '';
 
     const rebuildable =
       order.clientName.length >= 2 &&
       order.brandName.length >= 2 &&
-      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(order.subdomain) &&
+      !slugValidationError(order.subdomain) &&
       Boolean(order.plan) &&
-      Boolean(order.templateId) &&
+      !templateIdValidationError(order.templateId.toLowerCase()) &&
+      Boolean(normalizeGovernorateStrict(order.governorate)) &&
       order.whatsapp.replace(/\D/g, '').length >= 11;
     if (!w && !a && !rebuildable) {
       res.status(404).json({
@@ -330,6 +488,130 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       warnings.push('بيانات الطلب ناقصة لإعادة بناء السجل الأساسي — هنحدّث المرآة ونبعت الإيميل بس.');
     }
 
+    // --- Money re-derivation (SEC-3) -------------------------------
+    // Existing order with a stored amount: DB amount stands (the
+    // historical charged price — never re-priced, never payload).
+    // Rebuild (no DB row) or amount-less row: derive from
+    // admin_pricing_plans; a rebuild promo is validated/claimed
+    // authoritatively exactly like submit. Custom stays null.
+    const isRebuild = !w && !a;
+    let promoClaim: PromoClaim | null = null;
+    if (order.plan && order.plan !== 'custom' && order.amount === null) {
+      const pricing = await authoritativePlanPrice(
+        cfg,
+        order.plan as 'standard' | 'pro' | 'custom',
+      );
+      if (!pricing.ok) {
+        if (isRebuild) {
+          // Cannot create an order without an authoritative amount.
+          res.status(pricing.status).json({
+            ok: false, stage: 'pricing', code: pricing.code,
+            details: pricing.detail, errorCode: pricing.code,
+            messageAr: pricing.messageAr, orderCode,
+          });
+          return;
+        }
+        warnings.push(
+          'مبلغ الطلب مش متسجل ومش قادرين نشتقه من أسعار الباقات حالياً — الإيميل هيتبعت من غير مبلغ مؤكد.',
+        );
+      } else {
+        const basePrice = pricing.price as number;
+        if (isRebuild && order.promoCode) {
+          const peek = await supabaseRest(
+            cfg,
+            `admin_promo_codes?code=eq.${encodeURIComponent(order.promoCode)}&select=code&limit=1`,
+          );
+          if (!peek.ok) {
+            const err = dbError('admin_promo_codes_lookup', peek);
+            res.status(502).json({
+              ok: false, stage: 'promo', code: 'promo_unavailable',
+              details: formatDbError(err), errorCode: 'promo_unavailable',
+              messageAr: 'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
+              orderCode,
+            });
+            return;
+          }
+          const isAdminPromo = Array.isArray(peek.data) && peek.data.length > 0;
+          if (isAdminPromo) {
+            // Claim is deferred until after slug + cooldown checks
+            // (below, just before the rebuild insert) so a rejected
+            // resend burns nothing; price with the DB pct now via a
+            // read, claim re-validates it atomically.
+            const read = await supabaseRest(
+              cfg,
+              `admin_promo_codes?code=eq.${encodeURIComponent(order.promoCode)}&select=discount_pct,is_active,expires_at,max_uses,used_count&limit=1`,
+            );
+            const promo = read.ok && Array.isArray(read.data) && read.data.length
+              ? (read.data[0] as Record<string, unknown>)
+              : null;
+            const pct = promo ? numOrNull(promo.discount_pct) : null;
+            const expired = promo?.expires_at
+              ? new Date(String(promo.expires_at)).getTime() <= Date.now()
+              : false;
+            const exhausted =
+              promo?.max_uses != null &&
+              Number(promo.used_count ?? 0) >= Number(promo.max_uses);
+            if (!promo || promo.is_active === false || expired || exhausted || !pct) {
+              res.status(400).json({
+                ok: false, stage: 'validation', code: 'promo_invalid',
+                errorCode: 'promo_invalid',
+                messageAr: 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+                orderCode,
+              });
+              return;
+            }
+            order.discountPct = pct;
+            order.originalAmount = basePrice;
+            order.amount = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
+          } else if (isReferralCodeShape(order.promoCode)) {
+            const referral = await validateReferral(cfg, order.promoCode, {
+              slug: order.subdomain,
+              email: order.customerEmail,
+            });
+            if (!referral.valid) {
+              res.status(400).json({
+                ok: false, stage: 'validation', code: 'referral_invalid',
+                errorCode: 'referral_invalid',
+                messageAr:
+                  referral.reason === 'self_referral'
+                    ? 'ما ينفعش تستخدم كود إحالة متجرك على طلبك نفسه — شيله وحاول تاني.'
+                    : referral.reason === 'store_not_active'
+                      ? 'كود الإحالة ده لمتجر مش مفعّل حالياً — شيله وحاول تاني.'
+                      : 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+                orderCode,
+              });
+              return;
+            }
+            order.referralCode = referral.code;
+            order.referrerSlug = referral.referrerSlug;
+            order.referrerOwnerEmail = referral.referrerOwnerEmail;
+            order.discountPct = REFERRAL_DISCOUNT_PCT;
+            order.originalAmount = basePrice;
+            order.amount = Math.max(
+              0,
+              Math.round(basePrice * (1 - REFERRAL_DISCOUNT_PCT / 100)),
+            );
+          } else {
+            res.status(400).json({
+              ok: false, stage: 'validation', code: 'promo_invalid',
+              errorCode: 'promo_invalid',
+              messageAr: 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+              orderCode,
+            });
+            return;
+          }
+        } else {
+          // No (new) promo to price: stored discount fields, if any,
+          // already came from the DB; amount is the plan price less
+          // a DB-stored discount pct when one exists.
+          order.originalAmount = order.discountPct ? basePrice : order.originalAmount;
+          order.amount = order.discountPct
+            ? Math.max(0, Math.round(basePrice * (1 - order.discountPct / 100)))
+            : basePrice;
+        }
+      }
+    }
+
     // --- Payload receipt: parse + upload to PRIVATE buckets -------
     // receiptUrl (flat frontend) may be a data URL, a private-bucket
     // storage path, or a short https URL; receiptDataUrl is data only.
@@ -344,17 +626,130 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const payloadReceiptDataUrl = payloadReceiptRaw.startsWith('data:')
       ? payloadReceiptRaw
       : '';
+    if (
+      payloadReceiptDataUrl &&
+      !/^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(
+        payloadReceiptDataUrl,
+      )
+    ) {
+      res.status(400).json({
+        ok: false, stage: 'validation', code: 'receipt_invalid',
+        errorCode: 'receipt_invalid',
+        messageAr: 'صورة الإيصال لازم تكون صورة أو PDF بصيغة base64.',
+        orderCode,
+      });
+      return;
+    }
+    // SEC-3 allowlist: non-data receipt refs must be a private-
+    // bucket path for this order or an own-Supabase-storage HTTPS
+    // URL for the order-receipts/receipts buckets. Anything else
+    // (arbitrary https, other projects, other orders) is rejected,
+    // never mirrored/emailed.
+    const receiptRef = payloadReceiptDataUrl
+      ? ''
+      : allowlistedReceiptRef(cfg, payloadReceiptRaw, orderCode);
+    if (receiptRef === null) {
+      res.status(400).json({
+        ok: false, stage: 'validation', code: 'receipt_not_allowlisted',
+        errorCode: 'receipt_not_allowlisted',
+        messageAr: 'رابط الإيصال مش مقبول — ارفع صورة الإيصال نفسها وحاول تاني.',
+        orderCode,
+      });
+      return;
+    }
     const payloadReceiptPath =
-      payloadReceiptRaw &&
-      !payloadReceiptDataUrl &&
-      !payloadReceiptRaw.startsWith('https://') &&
-      payloadReceiptRaw.length <= 500
-        ? payloadReceiptRaw
-        : '';
+      receiptRef && !receiptRef.startsWith('https://') ? receiptRef : '';
     const payloadReceiptHttps =
-      payloadReceiptRaw.startsWith('https://') && payloadReceiptRaw.length <= 500
-        ? payloadReceiptRaw
-        : '';
+      receiptRef && receiptRef.startsWith('https://') ? receiptRef : '';
+    // --- Atomic 60s cooldown claim (SEC-3, customer resends) -------
+    // Conditional UPDATE (CAS): only succeeds when last_resent_at is
+    // null or older than 60s AND resend_count still equals the value
+    // we read. Two concurrent resends: exactly one wins; the loser
+    // gets 429. Missing last_resent_at/resend_count column (wave-0
+    // SQL not applied) FAILS CLOSED with a clear 503 — cooldown is
+    // never silently skipped. Platform admin is exempt (healing).
+    // Rebuild (no row yet): the insert itself stamps last_resent_at,
+    // and a concurrent duplicate rebuild hits the unique code/slug.
+    const prevCount = Math.max(
+      Number(w?.resend_count) || 0,
+      Number(a?.resend_count) || 0,
+    );
+    const resendCount = prevCount + 1;
+    const lastResentAt = new Date().toISOString();
+    let cooldownClaimedOn: 'website_orders' | 'admin_orders' | null = null;
+    if (!isAdminResend && (w || a)) {
+      const table = w ? 'website_orders' : 'admin_orders';
+      const keyCol = w ? 'display_id' : 'order_code';
+      const rowPrevCount = Number((w ?? a)?.resend_count) || 0;
+      const cutoff = new Date(Date.now() - 60_000).toISOString();
+      const claim = await supabaseRest(
+        cfg,
+        `${table}?${keyCol}=eq.${encodeURIComponent(orderCode)}` +
+          `&resend_count=eq.${rowPrevCount}` +
+          `&or=(last_resent_at.is.null,last_resent_at.lt.${encodeURIComponent(cutoff)})`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            resend_count: rowPrevCount + 1,
+            last_resent_at: lastResentAt,
+          }),
+        },
+      );
+      if (!claim.ok) {
+        const err = dbError(`${table}_cooldown_claim`, claim);
+        const columnMissing = ['PGRST204', '42703'].includes(err.code);
+        res.status(columnMissing ? 503 : 502).json({
+          ok: false, stage: 'cooldown',
+          code: columnMissing ? 'cooldown_schema_missing' : 'cooldown_claim_failed',
+          details: formatDbError(err),
+          errorCode: columnMissing ? 'cooldown_schema_missing' : 'resend_failed',
+          messageAr: columnMissing
+            ? 'إعادة الإرسال متوقفة مؤقتاً لحد ما تحديث قاعدة البيانات (عمود last_resent_at) يتطبق — كلّمنا واتساب وهنساعدك فوراً.'
+            : 'تعذّر حجز إعادة الإرسال من السيرفر — حاول تاني بعد لحظات.',
+          orderCode,
+        });
+        return;
+      }
+      if (!Array.isArray(claim.data) || claim.data.length !== 1) {
+        // Lost the race or still inside the 60s window: fresh read
+        // for an honest retryAfter, then 429 fail-closed.
+        const fresh = await fetchOne(
+          cfg,
+          `${table}?${keyCol}=eq.${encodeURIComponent(orderCode)}&select=last_resent_at&limit=1`,
+        );
+        const lastMs = Date.parse(str(fresh.row?.last_resent_at, 40)) || Date.now();
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((lastMs + 60_000 - Date.now()) / 1000),
+        );
+        res.status(429).json({
+          ok: false, stage: 'cooldown', code: 'resend_cooldown',
+          errorCode: 'resend_cooldown', orderCode, retryAfterSeconds,
+          messageAr: `إعادة الإرسال متاحة بعد ${retryAfterSeconds} ثانية.`,
+        });
+        return;
+      }
+      cooldownClaimedOn = table;
+    }
+
+    // Existing receipt is never replaced by a plain resend (SEC-3);
+    // a REJECTED order's resubmit is the exception — replacing the
+    // receipt is the whole point (FLOW-21).
+    const existingReceiptRef =
+      str(w?.receipt_path, 500) ||
+      (str(a?.receipt_url, 500) && !str(a?.receipt_url, 500).startsWith('data:')
+        ? str(a?.receipt_url, 500)
+        : '');
+    const hasExistingReceipt = Boolean(
+      existingReceiptRef || str(a?.receipt_url, 20).startsWith('data:'),
+    );
+    // Payload receipt refs are usable ONLY as backfill.
+    const mayReplaceReceipt = isRejectedResubmit || !hasExistingReceipt;
+    const usablePayloadDataUrl = mayReplaceReceipt ? payloadReceiptDataUrl : '';
+    const usablePayloadPath = mayReplaceReceipt ? payloadReceiptPath : '';
+    const usablePayloadHttps = mayReplaceReceipt ? payloadReceiptHttps : '';
+
     // Upload a fresh payload receipt into the private buckets (same
     // layout as submit) so the mirror stores a storage PATH, not a
     // multi-hundred-KB data URL. Failure is an exact warning; the
@@ -365,13 +760,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       /^data:(image\/(?:png|jpeg|jpg|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
         payloadReceiptDataUrl,
       );
-    if (receiptMatch) {
-      const mime = receiptMatch[1] === 'image/jpg' ? 'image/jpeg' : receiptMatch[1];
-      const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
+    if (receiptMatch && mayReplaceReceipt) {
+      const mime = receiptMatch[1] === 'image/jpg' ? 'image/jpeg' : (receiptMatch[1] ?? 'image/jpeg');
+      const ext = mime === 'application/pdf' ? 'pdf' : (mime.split('/')[1] ?? 'jpg');
       const safeName =
         (order.receiptName || `receipt.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) ||
         `receipt.${ext}`;
-      const bytes = new Uint8Array(Buffer.from(receiptMatch[2], 'base64'));
+      const bytes = new Uint8Array(Buffer.from(receiptMatch[2] ?? '', 'base64'));
       const primaryPath = `${orderCode}/${safeName}`;
       const legacyPath = `receipts/${orderCode}/${safeName}`;
       const [primary, legacy] = await Promise.all([
@@ -392,22 +787,38 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
     }
 
-    const prevCount = Math.max(
-      Number(w?.resend_count) || 0,
-      Number(a?.resend_count) || 0,
-    );
-    const resendCount = prevCount + 1;
-    const lastResentAt = new Date().toISOString();
+    // FLOW-11: a supplied receipt that stored nowhere = no success,
+    // especially on rejected resubmit where it is the correction.
+    if (
+      payloadReceiptDataUrl &&
+      mayReplaceReceipt &&
+      !uploadedReceiptPath &&
+      !uploadedLegacyPath
+    ) {
+      res.status(502).json({
+        ok: false, stage: 'receipt_storage', code: 'receipt_storage_failed',
+        errorCode: 'receipt_storage_failed',
+        messageAr: 'رفع إيصال التحويل فشل في التخزين الخاص — إعادة الإرسال لم تتم، حاول تاني.',
+        orderCode, warnings,
+      });
+      return;
+    }
+
     const sync = {
       websiteOrders: false, adminOrders: false, tenantStore: false,
       customer: false, userProfile: false,
     };
+    let statusFlipped = false;
     let resendCountPersisted = false;
 
     // --- 1. website_orders (truth) ---------------------------------
     if (w) {
       // Patch ONLY the resend bookkeeping; status/fields untouched.
-      const patch = await supabaseRest(
+      // Customer resends already claimed it atomically in the CAS
+      // cooldown above — patching again would double-count.
+      const patch = cooldownClaimedOn === 'website_orders'
+        ? { ok: true, status: 200, data: null }
+        : await supabaseRest(
         cfg,
         `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
         {
@@ -425,10 +836,49 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           `عدّاد إعادة الإرسال ما اتسجلش في الطلب الأساسي ${formatDbError(err)} — شغّل supabase/fix-orders-and-storage.sql.`,
         );
       }
-      // Backfill the legacy receipt path when this resend brought a
-      // receipt the truth row never had (never overwrite an existing
-      // one). Best-effort with the exact error as a warning.
-      if (uploadedLegacyPath && !str(w.receipt_path, 500)) {
+      if (isRejectedResubmit) {
+        // FLOW-21: rejected/cancelled -> pending_review, matched by
+        // display_id=orderCode only, new receipt linked, reason cleared.
+        const flipBody: Record<string, unknown> = {
+          status: 'pending_review',
+          rejection_reason: null,
+          ...(uploadedLegacyPath
+            ? { receipt_path: uploadedLegacyPath, receipt_name: order.receiptName || null }
+            : {}),
+        };
+        let flip = await supabaseRest(
+          cfg,
+          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(flipBody),
+          },
+        );
+        if (!flip.ok) {
+          // rejection_reason column may not exist pre-migration.
+          delete flipBody.rejection_reason;
+          flip = await supabaseRest(
+            cfg,
+            `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify(flipBody),
+            },
+          );
+        }
+        if (flip.ok && Array.isArray(flip.data) && flip.data.length === 1) {
+          statusFlipped = true;
+          order.status = 'pending_review';
+        } else {
+          const err = dbError('website_orders_status_flip', flip);
+          warnings.push(`إرجاع الطلب لحالة المراجعة فشل ${formatDbError(err)}.`);
+        }
+      }
+      // Backfill/replace the legacy receipt path (replace only on
+      // rejected resubmit — handled in the flip patch above).
+      if (uploadedLegacyPath && !str(w.receipt_path, 500) && !isRejectedResubmit) {
         const receiptPatch = await supabaseRest(
           cfg,
           `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
@@ -448,19 +898,48 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
     } else if (rebuildable) {
       // Slug owned by a DIFFERENT order? Never steal it.
-      const slugOwner = await fetchOne(
+      const slugOwners = await supabaseRest(
         cfg,
-        `website_orders?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=display_id&limit=1`,
+        `website_orders?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=display_id,status&limit=50`,
       );
-      if (slugOwner.row && str(slugOwner.row.display_id).toUpperCase() !== orderCode) {
+      const activeOwner = slugOwners.ok && Array.isArray(slugOwners.data)
+        ? (slugOwners.data as Record<string, unknown>[]).find(
+            (r) =>
+              str(r.display_id).toUpperCase() !== orderCode &&
+              !isTerminalOrderStatus(str(r.status, 40)),
+          )
+        : null;
+      if (activeOwner) {
         res.status(409).json({
           ok: false, stage: 'website_orders_lookup', code: 'slug_taken',
-          details: `subdomain ${order.subdomain} belongs to ${str(slugOwner.row.display_id)}`,
+          details: `subdomain ${order.subdomain} belongs to ${str(activeOwner.display_id)}`,
           errorCode: 'slug_taken',
           messageAr: 'رابط المتجر ده محجوز لطلب تاني — ما ينفعش إعادة بناء الطلب عليه.',
           orderCode,
         });
         return;
+      }
+      // Atomic promo claim bound to the rebuilt order (same helper
+      // as submit); released below if the insert fails. Referral
+      // orders claim nothing — tracking row recorded after insert.
+      if (order.promoCode && !order.referralCode) {
+        const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct);
+        if (!claimed.ok) {
+          res.status(claimed.status).json({
+            ok: false, stage: 'promo', code: claimed.code,
+            details: claimed.detail, errorCode: claimed.code,
+            messageAr: claimed.messageAr, orderCode,
+          });
+          return;
+        }
+        promoClaim = claimed.claim;
+        order.discountPct = claimed.claim.discountPct;
+        if (order.originalAmount) {
+          order.amount = Math.max(
+            0,
+            Math.round(order.originalAmount * (1 - claimed.claim.discountPct / 100)),
+          );
+        }
       }
       const full: Row = {
         display_id: orderCode,
@@ -480,6 +959,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         receipt_name: order.receiptName || null,
         notes: order.notes || null,
         promo_code: order.promoCode || null,
+        referral_code: order.referralCode || null,
+        referrer_slug: order.referrerSlug || null,
         original_amount: order.originalAmount,
         discount_pct: order.discountPct,
         status: 'pending_review',
@@ -511,6 +992,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         warnings.push('الطلب الأساسي اتعاد بناؤه بالبيانات الأساسية بس (المايجريشن لسه ما اتطبقش).');
       }
       if (!inserted.result.ok) {
+        // Rebuilt order did not land: release the promo claim so a
+        // failed resend never burns a use.
+        if (promoClaim) await releasePromoUse(cfg, promoClaim);
         const err = dbError('website_orders_insert', inserted.result);
         console.error(`[orders/resend] website_orders rebuild failed order=${orderCode} code=${err.code} details=${err.details}`);
         res.status(inserted.result.status === 409 || err.code === '23505' ? 409 : 502).json(
@@ -518,6 +1002,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
         return;
       }
+    }
+
+    // Referral tracking for a rebuilt order (pending; credited on
+    // approval). Existing orders already recorded theirs at submit.
+    if (isRebuild && sync.websiteOrders && order.referralCode && order.referrerSlug) {
+      const recorded = await recordReferralForOrder(cfg, {
+        orderCode,
+        referredSlug: order.subdomain,
+        referredOwnerEmail: order.customerEmail,
+        referrerSlug: order.referrerSlug,
+        referrerOwnerEmail: order.referrerOwnerEmail,
+        couponCode: order.referralCode,
+      });
+      if (recorded.warningAr) warnings.push(recorded.warningAr);
     }
 
     // --- 2. admin_orders mirror (+ resend bookkeeping) -------------
@@ -535,16 +1033,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       original_amount_egp: order.originalAmount,
       discount_pct: order.discountPct,
       payment_method: order.paymentMethod,
-      receipt_url:
-        uploadedReceiptPath ||
-        (adminReceiptUrl && adminReceiptUrl.length <= 500 ? adminReceiptUrl : '') ||
-        payloadReceiptDataUrl ||
-        payloadReceiptHttps ||
-        adminReceiptUrl ||
-        payloadReceiptPath ||
-        null,
-      // Preserve an existing workflow status; only new mirrors pend.
-      ...(a ? {} : { status: 'pending' }),
+      // Existing receipt wins — a resend never replaces it (SEC-3).
+      // Payload receipt (uploaded path / allowlisted ref / data-URL
+      // fallback when storage upload failed) only backfills.
+      receipt_url: isRejectedResubmit
+        ? uploadedReceiptPath ||
+          uploadedLegacyPath ||
+          usablePayloadHttps ||
+          usablePayloadPath ||
+          (adminReceiptUrl && adminReceiptUrl.length <= 500 ? adminReceiptUrl : '') ||
+          null
+        : (adminReceiptUrl && adminReceiptUrl.length <= 500 ? adminReceiptUrl : '') ||
+          uploadedReceiptPath ||
+          usablePayloadHttps ||
+          usablePayloadPath ||
+          usablePayloadDataUrl ||
+          adminReceiptUrl ||
+          null,
+      // Preserve workflow status, EXCEPT rejected resubmit -> pending.
+      ...(isRejectedResubmit ? { status: 'pending', rejection_reason: null } : a ? {} : { status: 'pending' }),
       resend_count: resendCount,
       last_resent_at: lastResentAt,
     };
@@ -559,7 +1066,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       template_slug: order.templateId || null,
       amount_egp: order.amount,
       payment_method: order.paymentMethod,
-      ...(a ? {} : { status: 'pending' }),
+      ...(isRejectedResubmit ? { status: 'pending' } : a ? {} : { status: 'pending' }),
     };
     const adminUpsert = await supabaseInsertResilient(
       cfg, 'admin_orders?on_conflict=order_code', adminFull, adminMinimal,
@@ -574,6 +1081,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const err = dbError('admin_orders_upsert', adminUpsert.result);
       warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحدّثتش ${formatDbError(err)} — الطلب الأساسي سليم.`);
     }
+    if (isRejectedResubmit && sync.adminOrders) statusFlipped = true;
 
     // --- 3. tenant_stores (insert-ignore; never downgrade) ---------
     if (order.subdomain && order.plan && order.templateId) {
@@ -602,6 +1110,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         { prefer: 'resolution=ignore-duplicates,return=minimal' },
       );
       sync.tenantStore = storeUpsert.result.ok;
+      if (isRejectedResubmit && sync.tenantStore) {
+        // Suspended/archived store from the rejected order returns
+        // to pending; an active store is never downgraded.
+        await supabaseRest(
+          cfg,
+          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=in.(suspended,archived)`,
+          {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify({ status: 'pending' }),
+          },
+        ).catch(() => null);
+      }
       if (!sync.tenantStore) {
         const err = dbError('tenant_stores_upsert', storeUpsert.result);
         warnings.push(`سجل المتجر (tenant_stores) ما اتأكدش ${formatDbError(err)} — هيتعمل وقت الاعتماد.`);
@@ -640,20 +1161,30 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    if (isRejectedResubmit && !statusFlipped) {
+      res.status(502).json({
+        ok: false, stage: 'resend_status', code: 'status_flip_failed',
+        errorCode: 'resend_failed',
+        messageAr: 'إعادة الإرسال ما رجّعتش الطلب لحالة المراجعة — حاول تاني أو كلّمنا واتساب.',
+        orderCode, sync, warnings,
+      });
+      return;
+    }
+
     // --- 5. Receipt bytes for the CID attachment -------------------
     let receipt: { dataUrl?: string; base64?: string; contentType?: string; filename?: string } | null =
       null;
-    if (payloadReceiptDataUrl.startsWith('data:')) {
-      receipt = { dataUrl: payloadReceiptDataUrl, filename: order.receiptName || undefined };
+    if (usablePayloadDataUrl.startsWith('data:')) {
+      receipt = { dataUrl: usablePayloadDataUrl, filename: order.receiptName || undefined };
     } else if (adminReceiptUrl.startsWith('data:')) {
       receipt = { dataUrl: adminReceiptUrl, filename: order.receiptName || undefined };
     } else {
       const candidates: [string, string][] = [];
-      if (payloadReceiptPath) {
-        // Flat receiptUrl path: bucket unknown (admin mirror uses
-        // order-receipts, website_orders.receipt_path uses receipts).
-        candidates.push(['order-receipts', payloadReceiptPath]);
-        candidates.push(['receipts', payloadReceiptPath]);
+      if (usablePayloadPath) {
+        // Allowlisted private-bucket path (order-receipts keyed by
+        // order code, or legacy receipts/<id>/<file>).
+        candidates.push(['order-receipts', usablePayloadPath]);
+        candidates.push(['receipts', usablePayloadPath]);
       }
       if (adminReceiptUrl && !adminReceiptUrl.startsWith('https://')) {
         candidates.push(['order-receipts', adminReceiptUrl]);
@@ -716,6 +1247,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     res.status(200).json({
       ok: true,
+      auth: isAdminResend ? 'admin' : 'owner',
       orderCode,
       resendCount,
       lastResentAt,
@@ -727,6 +1259,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         deliveredTo: email.deliveredTo,
         receiptAttached: email.receiptAttached,
       },
+      status: isRejectedResubmit ? 'pending_review' : order.status,
+      resubmitted: isRejectedResubmit,
+      breakdown: priceBreakdown({
+        plan: order.plan ?? '',
+        originalAmount: order.originalAmount,
+        discountPct: order.discountPct,
+        amount: order.amount,
+        promoCode: order.promoCode,
+        referralCode: order.referralCode,
+        governorate: order.governorate,
+        slug: order.subdomain,
+        orderCode,
+        status: isRejectedResubmit ? 'pending_review' : order.status,
+      }),
       // Flat aliases the مواقعي ResendOrderButton reads.
       emailSent: email.ok,
       messageAr: email.ok
@@ -743,7 +1289,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ok: false,
         stage: 'resend',
         code: 'unexpected_error',
-        details: err instanceof Error ? err.message.slice(0, 300) : 'unknown error',
         errorCode: 'resend_failed',
         messageAr: 'حصلت مشكلة أثناء إعادة إرسال الطلب — حاول تاني.',
         ...(orderCodeForError ? { orderCode: orderCodeForError } : {}),

@@ -46,12 +46,26 @@ import {
   notifyAdminSupportMessage,
   ownsConversation,
   patchConversation,
+  SUPPORT_BUCKET,
   conversationView,
   validateClaimedAttachments,
   type Row,
 } from '../support.ts';
+import {
+  enforceRateLimit,
+  isHoneypotTripped,
+  safeApiError,
+  verifyTurnstile,
+} from '../rate-limit.ts';
+import {
+  deleteStoredObject,
+  fetchStoredHead,
+  sniffMatchesDeclared,
+} from '../upload-validation.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  try {
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'الطريقة دي مش مدعومة.' });
     return;
@@ -74,6 +88,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const visitorId = str(body.visitorId, 80);
   if (!isValidVisitorId(visitorId)) {
     res.status(400).json({ ok: false, errorCode: 'bad_visitor', messageAr: 'جلسة الدعم مش صالحة — حدّث الصفحة وحاول تاني.' });
+    return;
+  }
+  // WAVE 3 (SEC10): honeypot silently drops bots; Turnstile is
+  // enforced only when TURNSTILE_SECRET_KEY is configured.
+  if (isHoneypotTripped(body)) {
+    res.status(200).json({ ok: true, dropped: true });
+    return;
+  }
+  if (
+    !(await enforceRateLimit(req, res, {
+      bucket: 'support-send',
+      limit: 20,
+      windowSec: 600,
+      identity: visitorId,
+    }))
+  ) {
+    return;
+  }
+  if (!(await verifyTurnstile(req, body))) {
+    res.status(403).json({ ok: false, errorCode: 'captcha_failed', messageAr: 'التحقق الأمني فشل — حدّث الصفحة وحاول تاني.' });
     return;
   }
   const text = str(body.body, MAX_BODY_CHARS + 1);
@@ -106,6 +140,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (!claimed.ok) {
     res.status(400).json({ ok: false, errorCode: 'bad_attachment', messageAr: claimed.messageAr });
     return;
+  }
+  // WAVE 3 (SEC11/21/34): magic bytes decide, not the declared
+  // mime. A mismatch deletes the stored object and refuses claim.
+  for (const attachment of claimed.attachments) {
+    const head = await fetchStoredHead(cfg, SUPPORT_BUCKET, attachment.path);
+    if (!head || !sniffMatchesDeclared(head, attachment.mime)) {
+      await deleteStoredObject(cfg, SUPPORT_BUCKET, attachment.path);
+      res.status(400).json({
+        ok: false,
+        errorCode: 'bad_attachment_type',
+        messageAr: `محتوى الملف «${attachment.name}» مش مطابق لنوعه — ارفع الملف الأصلي وحاول تاني.`,
+      });
+      return;
+    }
   }
 
   // --- resolve / create the caller's own conversation -------------
@@ -262,4 +310,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     isNewConversation,
     emailNotified,
   });
+  } catch (err) {
+    safeApiError(err, res, { scope: 'support/send', status: 502 });
+  }
 }

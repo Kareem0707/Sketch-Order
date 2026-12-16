@@ -62,13 +62,13 @@ export function normalizeSlug(raw: unknown): string {
   if (!s) return '';
   // Hash-route store link anywhere inside a pasted URL/text.
   const hashStore = s.match(/#\/store\/(.+)$/);
-  if (hashStore) s = hashStore[1].split(/[?#]/)[0];
+  if (hashStore) s = (hashStore[1] ?? '').split(/[?#]/)[0] ?? '';
   else {
     s = s.replace(/^https?:\/\//, '');
     // subdomain form: <slug>.sketchorder.* / <slug>.store
     const sub = s.match(/^([a-z0-9-]+)\.(?:sketchorder\.(?:com|store|vercel\.app)|store)(?:[/?#]|$)/);
-    if (sub) s = sub[1];
-    else s = s.split(/[/?#]/)[0];
+    if (sub) s = sub[1] ?? '';
+    else s = s.split(/[/?#]/)[0] ?? '';
   }
   try {
     s = decodeURIComponent(s);

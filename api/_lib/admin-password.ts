@@ -64,7 +64,7 @@ export function verifyAdminPasswordHash(password: string, stored: unknown): bool
     if (typeof stored !== 'string' || !password) return false;
     const parts = stored.split(':');
     if (parts.length !== 2) return false;
-    const [saltHex, derivedHex] = parts;
+    const [saltHex = '', derivedHex = ''] = parts;
     if (!HEX_RE.test(saltHex) || !HEX_RE.test(derivedHex)) return false;
     if (saltHex.length % 2 !== 0 || derivedHex.length % 2 !== 0) return false;
     const salt = Buffer.from(saltHex, 'hex');

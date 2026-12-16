@@ -33,6 +33,7 @@ import {
   patchConversation,
   type Row,
 } from '../support.ts';
+import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
 
 async function resolveOwnConversation(
   cfg: SupabaseConfig,
@@ -53,6 +54,8 @@ async function resolveOwnConversation(
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  try {
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'الطريقة دي مش مدعومة.' });
     return;
@@ -76,6 +79,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
+  if (
+    !(await enforceRateLimit(req, res, {
+      bucket: 'support-messages',
+      limit: 120,
+      windowSec: 60,
+      identity: visitorId,
+    }))
+  ) {
+    return;
+  }
   const verified = await verifyUser(req, body).catch(() => null);
   const { conversation, forbidden } = await resolveOwnConversation(
     cfg,
@@ -137,4 +150,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ? conversation.unread_for_customer
         : 0,
   });
+  } catch (err) {
+    safeApiError(err, res, { scope: 'support/messages', status: 502 });
+  }
 }

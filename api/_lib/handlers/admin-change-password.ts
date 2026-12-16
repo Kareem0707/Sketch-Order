@@ -22,13 +22,18 @@
 import { PLATFORM_ADMIN_EMAIL } from '../../../config/admin-auth.ts';
 import {
   dbErrorBody,
+  env,
   envNotConfiguredBody,
+  header,
   isSameOrigin,
   parseBody,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { bumpAdminSessionVersion } from '../admin-session.ts';
+import { checkDurableRateLimit } from '../durable-rate-limit.ts';
 import {
   adminAuthFailure,
   logAdminAudit,
@@ -37,24 +42,33 @@ import {
 import {
   ADMIN_PASSWORD_MAX_BYTES,
   ADMIN_PASSWORD_MIN_LENGTH,
+  verifyAdminPasswordHash,
 } from '../admin-password.ts';
 import {
+  readAdminCredentials,
+  supabaseAdminPasswordSignIn,
   syncSupabaseAuthAdminUser,
   writeAdminCredentials,
 } from '../admin-credentials.ts';
 
-// Best-effort in-memory throttle (warm-instance burst brake; the
-// real gate is the verified admin credential).
+// SEC-22/29 (Wave 2): durable cross-instance throttle, checked
+// BEFORE the current-password scrypt verify. Trusted IP only
+// (x-vercel-forwarded-for); fail-closed when
+// DURABLE_RATE_LIMIT_REQUIRED=1 and the RPC is unreachable.
 const RATE_LIMIT_MAX = 10;
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const attempts = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_SEC = 15 * 60;
 
-function rateLimited(actorEmail: string): boolean {
-  const now = Date.now();
-  const recent = (attempts.get(actorEmail) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  recent.push(now);
-  attempts.set(actorEmail, recent);
-  return recent.length > RATE_LIMIT_MAX;
+function trustedIp(req: ApiRequest): string {
+  const raw = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
+  return /^[0-9a-fA-F:.]{3,45}$/.test(raw) ? raw.toLowerCase() : 'unknown';
+}
+
+/** Length-hiding constant-time compare for the bootstrap secret. */
+function secretEquals(presented: string, expected: string): boolean {
+  if (!presented || !expected) return false;
+  const a = createHash('sha256').update(presented).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -101,6 +115,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     });
     return;
   }
+  // SEC-7/58 (Wave 2): re-authentication — the CURRENT password is
+  // required and verified (scrypt + timingSafeEqual) before any
+  // change. A stolen session token alone can no longer rotate the
+  // password and lock the owner out.
+  const currentPassword =
+    typeof body.currentPassword === 'string'
+      ? body.currentPassword
+      : typeof body.current_password === 'string'
+        ? body.current_password
+        : '';
+  if (!currentPassword) {
+    res.status(400).json({
+      ok: false,
+      errorCode: 'current_password_required',
+      messageAr: 'اكتب كلمة السر الحالية الأول عشان تأكد التغيير.',
+    });
+    return;
+  }
+  if (currentPassword === newPassword) {
+    res.status(400).json({
+      ok: false,
+      errorCode: 'password_unchanged',
+      messageAr: 'كلمة السر الجديدة زي الحالية — اختار واحدة مختلفة.',
+    });
+    return;
+  }
   if (confirmPassword === null || confirmPassword !== newPassword) {
     res.status(400).json({
       ok: false,
@@ -116,7 +156,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(failure.status).json(failure.body);
     return;
   }
-  if (rateLimited(adminEmail)) {
+  const throttle = await checkDurableRateLimit(
+    `admin-change-password:${trustedIp(req)}:${adminEmail}`,
+    RATE_LIMIT_MAX,
+    RATE_LIMIT_WINDOW_SEC,
+  );
+  if (
+    throttle.backend === 'memory' &&
+    (env().DURABLE_RATE_LIMIT_REQUIRED ?? '').trim() === '1'
+  ) {
+    res.status(503).json({
+      ok: false,
+      errorCode: 'rate_limit_unavailable',
+      messageAr: 'خدمة حماية تغيير كلمة السر مش متاحة دلوقتي — حاول تاني بعد شوية.',
+    });
+    return;
+  }
+  if (!throttle.allowed) {
+    res.setHeader('Retry-After', String(Math.max(1, throttle.retryAfterSec)));
     res.status(429).json({
       ok: false,
       errorCode: 'rate_limited',
@@ -131,6 +188,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // The cloud record is the single source — without the service
       // key there is nowhere honest to write it. Exact 500.
       res.status(500).json(envNotConfiguredBody({ stage: 'env' }));
+      return;
+    }
+
+    // 0) Re-auth: verify the current password against the cloud
+    // hash (scrypt + timingSafeEqual). Bootstrap state (no row yet)
+    // verifies against Supabase Auth / bootstrap env, exactly like
+    // login; corrupt/unreadable rows fail closed.
+    const credentials = await readAdminCredentials(cfg);
+    if (credentials.state === 'error') {
+      res.status(500).json(dbErrorBody(credentials.error, { errorCode: 'credentials_read_failed' }));
+      return;
+    }
+    if (credentials.state === 'corrupt') {
+      res.status(500).json({
+        ok: false,
+        errorCode: 'credentials_corrupt',
+        messageAr: 'سجل بيانات الأدمن في السحابة مش سليم — تغيير كلمة السر موقوف لحد ما يتصلّح.',
+      });
+      return;
+    }
+    const currentOk =
+      credentials.state === 'present'
+        ? verifyAdminPasswordHash(currentPassword, credentials.record.password_hash)
+        : (await supabaseAdminPasswordSignIn(cfg, currentPassword)) ||
+          secretEquals(currentPassword, (env().ADMIN_BOOTSTRAP_PASSWORD || '').trim());
+    if (!currentOk) {
+      res.status(401).json({
+        ok: false,
+        errorCode: 'current_password_wrong',
+        messageAr: 'كلمة السر الحالية غلط — تغيير كلمة السر ما تمش.',
+      });
       return;
     }
 
@@ -156,6 +244,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       );
     }
 
+    // 2b) SEC-7/29: revoke every outstanding admin token.
+    const bumped = await bumpAdminSessionVersion(cfg);
+    if (!bumped.ok) {
+      warnings.push('كلمة السر اتغيّرت، بس إلغاء جلسات الأدمن القديمة فشل — اعمل تسجيل خروج يدوياً من كل الأجهزة.');
+    }
+
     // 3) Audit (never carries password/hash).
     const auditLogged = await logAdminAudit(
       req,
@@ -170,6 +264,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         method: 'cloud_credentials',
         targetEmail: PLATFORM_ADMIN_EMAIL,
         hashStored: true,
+        sessionsRevoked: bumped.ok,
         authSynced: authSync.ok,
         authAction: authSync.action,
         ...(degraded ? { authReason: authSync.reason, authStatus: authSync.status } : {}),
@@ -185,6 +280,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       degraded,
       targetEmail: PLATFORM_ADMIN_EMAIL,
       hashStored: true,
+      sessionsRevoked: bumped.ok,
       authSynced: authSync.ok,
       authAction: authSync.action,
       auditLogged,

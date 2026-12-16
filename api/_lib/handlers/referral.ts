@@ -38,11 +38,13 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import {
+  checkSecondStoreSlugAvailable,
   claimFreeTemplate,
   claimReferralReward,
   referralStatusForOwner,
   validateReferralCode,
 } from '../referral.ts';
+import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
@@ -62,6 +64,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     const action =
       str(body.action, 40).toLowerCase().replace(/_/g, '-') || 'validate';
+    // WAVE 3 (SEC10): public validate is the enumeration surface;
+    // authenticated actions get a higher but still bounded limit.
+    if (
+      !(await enforceRateLimit(req, res, {
+        bucket: `referral-${action}`,
+        limit: action === 'validate' ? 30 : 20,
+        windowSec: 600,
+        identity: str(body.code, 80).toUpperCase() || undefined,
+      }))
+    ) {
+      return;
+    }
     if (!['validate', 'status', 'claim', 'claim-reward'].includes(action)) {
       res.status(400).json({ ok: false, errorCode: 'unknown_action', messageAr: 'الإجراء ده مش مدعوم — المتاح: validate / status / claim / claim-reward.' });
       return;
@@ -108,6 +122,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    // FLOW-34: slug availability for the 2nd-store fulfilment
+    // modal. Authenticated only (enumeration brake); the create
+    // path re-checks atomically, so this is UX, not the guard.
+    if (action === 'slug-available') {
+      const slug = str(body.newStoreSlug ?? body.slug, 80);
+      if (!slug) {
+        res.status(400).json({
+          ok: false,
+          errorCode: 'slug_required',
+          messageAr: 'اكتب رابط المتجر الجديد الأول.',
+        });
+        return;
+      }
+      const result = await checkSecondStoreSlugAvailable(cfg, slug);
+      res.status(200).json({ ok: true, ...result });
+      return;
+    }
     if (action === 'status') {
       const status = await referralStatusForOwner(cfg, user.email);
       res.status(200).json({ ok: true, referral: status });
@@ -157,11 +188,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       reward: claim.reward,
       referral: claim.status,
     });
-  } catch {
-    res.status(502).json({
-      ok: false,
-      errorCode: 'server_error',
-      messageAr: 'حصلت مشكلة على السيرفر — حاول تاني.',
-    });
+  } catch (err) {
+    safeApiError(err, res, { scope: 'referral', status: 502 });
   }
 }

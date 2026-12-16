@@ -581,7 +581,7 @@ export async function supabaseStorageUploadDetailed(
           'Content-Type': contentType,
           'x-upsert': 'false',
         },
-        body: bytes as BodyInit,
+        body: bytes as Parameters<typeof fetch>[1] extends { body?: infer B } ? B : never,
       },
       12000,
     );
@@ -907,11 +907,16 @@ async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> 
     const user = (await res.json()) as {
       id?: string;
       email?: string;
+      email_confirmed_at?: string | null;
       user_metadata?: Record<string, unknown>;
     };
     const email = (user.email ?? '').trim().toLowerCase();
     if (!EMAIL_RE.test(email)) return null;
     const meta = user.user_metadata ?? {};
+    // SEC-6: an unconfirmed Supabase email is not a verified
+    // identity (password signup with someone else's address must
+    // never resolve to that person's stores/orders).
+    if (!user.email_confirmed_at && meta.email_verified !== true) return null;
     return {
       email,
       source: 'supabase',
@@ -938,11 +943,16 @@ async function verifyGoogleCredential(credential: string): Promise<VerifiedUser 
     const info = (await res.json()) as Record<string, unknown>;
     const iss = str(info.iss, 100);
     if (iss !== 'accounts.google.com' && iss !== 'https://accounts.google.com') return null;
+    // SEC-6 (Wave 2) FAIL CLOSED: without a configured client id the
+    // audience cannot be checked, so NO Google credential verifies
+    // (previously any Google-issued token for any app passed).
     const clientId = googleClientIdFromEnv();
-    if (clientId && str(info.aud, 200) !== clientId) return null;
+    if (!clientId || str(info.aud, 200) !== clientId) return null;
     if (String(info.email_verified) !== 'true') return null;
     const exp = Number(info.exp);
-    if (Number.isFinite(exp) && exp * 1000 < Date.now()) return null;
+    if (!Number.isFinite(exp) || exp * 1000 <= Date.now()) return null;
+    const iat = Number(info.iat);
+    if (Number.isFinite(iat) && iat * 1000 > Date.now() + 5 * 60 * 1000) return null;
     const email = str(info.email, 200).toLowerCase();
     if (!EMAIL_RE.test(email)) return null;
     return {

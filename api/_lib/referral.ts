@@ -34,6 +34,7 @@
 // and claim-reward answers schema_missing honestly
 // (status.rewardSchemaMissing) instead of pretending to grant.
 import {
+  canonicalizeEmail,
   REFERRAL_DISCOUNT_PCT,
   REFERRAL_UNLOCK_THRESHOLD,
   normalizeReferralCode,
@@ -56,6 +57,7 @@ import { appendPurchasedTemplate } from './purchased-templates.ts';
 import { logAdminAudit } from './admin-guard.ts';
 
 export {
+  canonicalizeEmail,
   REFERRAL_DISCOUNT_PCT,
   REFERRAL_UNLOCK_THRESHOLD,
   referralMilestonesEarned,
@@ -173,10 +175,13 @@ export async function validateReferralCode(
   };
   if (store.status !== 'active') return { ...found, reason: 'store_not_active' };
   const buyerSlug = normalizeSlug(buyer.slug ?? '');
-  const buyerEmail = normalizeEmail(buyer.email ?? '');
+  // SEC-9: canonical identity — Gmail dots/plus aliases of the
+  // referrer owner are the same person (self-referral).
+  const buyerEmail = canonicalizeEmail(buyer.email ?? '');
+  const ownerCanonical = canonicalizeEmail(store.ownerEmail);
   if (
     (buyerSlug && buyerSlug === store.slug) ||
-    (buyerEmail && store.ownerEmail && buyerEmail === store.ownerEmail)
+    (buyerEmail && ownerCanonical && buyerEmail === ownerCanonical)
   ) {
     return { ...found, reason: 'self_referral' };
   }
@@ -190,6 +195,13 @@ export interface RecordReferralInput {
   referrerSlug: string;
   referrerOwnerEmail: string;
   couponCode: string;
+  /**
+   * SEC-9/24: true ONLY when the server verified the buyer's
+   * identity for this order (verifyUser email == order email).
+   * Credit requires it; a client-claimed isGoogleVerified never
+   * sets it. Callers that cannot prove it omit it (pending only).
+   */
+  serverVerified?: boolean;
 }
 
 /**
@@ -203,7 +215,13 @@ export async function recordReferralForOrder(
   cfg: SupabaseConfig,
   input: RecordReferralInput,
 ): Promise<{ recorded: boolean; schemaMissing: boolean; warningAr: string }> {
-  const row = {
+  const referrerCanonical = canonicalizeEmail(input.referrerOwnerEmail);
+  const referredCanonical = canonicalizeEmail(input.referredOwnerEmail);
+  if (referrerCanonical && referredCanonical && referrerCanonical === referredCanonical) {
+    // SEC-9: alias self-referral is never even recorded.
+    return { recorded: false, schemaMissing: false, warningAr: '' };
+  }
+  const row: Record<string, unknown> = {
     referrer_slug: input.referrerSlug,
     referrer_owner_email: input.referrerOwnerEmail || null,
     referred_slug: input.referredSlug,
@@ -212,36 +230,53 @@ export async function recordReferralForOrder(
     coupon_code: input.couponCode,
     discount_pct: REFERRAL_DISCOUNT_PCT,
     status: 'pending',
+    // Wave 2 columns; stripped + retried pre-migration below.
+    server_verified: input.serverVerified === true,
+    referrer_canonical_email: referrerCanonical || null,
+    referred_canonical_email: referredCanonical || null,
+  };
+  const stripWave2 = (r: Record<string, unknown>): Record<string, unknown> => {
+    const { server_verified, referrer_canonical_email, referred_canonical_email, ...rest } = r;
+    void server_verified; void referrer_canonical_email; void referred_canonical_email;
+    return rest;
   };
   // A referred store has ONE tracking row ever. If an earlier order
   // for it was rejected/never approved, that row is still pending and
   // points at the old order — re-point it at this newest order so
   // approving THIS order credits the referrer. A credited row is
   // never touched (no double credit).
-  const repoint = await supabaseRest(
-    cfg,
-    `store_referrals?referred_slug=eq.${encodeURIComponent(input.referredSlug)}&status=neq.credited`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ ...row, credited_at: null }),
-    },
-    8000,
-  );
-  const repointed =
-    repoint.ok && Array.isArray(repoint.data) && repoint.data.length > 0;
-  const insert = repointed
-    ? repoint
-    : await supabaseRest(
-        cfg,
-        'store_referrals?on_conflict=referred_slug',
-        {
-          method: 'POST',
-          headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-          body: JSON.stringify(row),
-        },
-        8000,
-      );
+  const writeRow = async (payload: Record<string, unknown>) => {
+    const repoint = await supabaseRest(
+      cfg,
+      `store_referrals?referred_slug=eq.${encodeURIComponent(input.referredSlug)}&status=eq.pending`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ ...payload, credited_at: null }),
+      },
+      8000,
+    );
+    if (repoint.ok && Array.isArray(repoint.data) && repoint.data.length > 0) {
+      return repoint;
+    }
+    if (!repoint.ok && isMissingSchema(repoint)) return repoint;
+    return supabaseRest(
+      cfg,
+      'store_referrals?on_conflict=referred_slug',
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify(payload),
+      },
+      8000,
+    );
+  };
+  let insert = await writeRow(row);
+  if (!insert.ok && isMissingSchema(insert)) {
+    // Pre-Wave-2 schema: retry without the new columns (credit
+    // stays gated on website_orders.server_verified once it lands).
+    insert = await writeRow(stripWave2(row));
+  }
   // Stamp the order row too (columns land with the same SQL file;
   // promo_code already carries the code either way).
   await supabaseRest(
@@ -269,45 +304,28 @@ export async function recordReferralForOrder(
 }
 
 /**
- * Credit the referral behind an approved/paid order. Idempotent:
- * only a not-yet-credited row flips, credited_at stamps once. When
- * the tracking row is missing (order placed before the SQL ran) it
- * is rebuilt from the order's promo/referral code and credited in
- * the same pass. Best-effort — approval never fails on this.
+ * Credit the referral behind an approved/paid order.
+ *
+ * SEC-9/24 (Wave 2) gates, ALL required:
+ *  - the order is approved/deployed (pending transition guard);
+ *  - the buyer's identity was SERVER-verified for this order:
+ *    website_orders.server_verified (stamped only after verifyUser
+ *    matched the order email), or store_referrals.server_verified
+ *    together with the order's is_google_verified. A client-claimed
+ *    flag alone never credits — the row stays pending (zero data
+ *    loss; it credits later once verification is stamped);
+ *  - canonical referred != canonical referrer (Gmail alias
+ *    self-referral never credits).
+ * The flip itself is an atomic conditional UPDATE
+ * (status='pending' -> 'credited', representation checked), so
+ * concurrent approvals credit exactly once. A missing tracking row
+ * is rebuilt from the order ONLY under the same gates.
  */
 export async function creditReferralForOrder(
   cfg: SupabaseConfig,
   orderCode: string,
 ): Promise<{ credited: boolean; referrerSlug: string; warningAr: string }> {
   const now = new Date().toISOString();
-  const patch = await supabaseRest(
-    cfg,
-    `store_referrals?referred_order_code=eq.${encodeURIComponent(orderCode)}&status=neq.credited`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ status: 'credited', credited_at: now }),
-    },
-    8000,
-  );
-  if (patch.ok && Array.isArray(patch.data) && patch.data.length) {
-    return {
-      credited: true,
-      referrerSlug: str((patch.data[0] as Row).referrer_slug, 80),
-      warningAr: '',
-    };
-  }
-  if (!patch.ok && isMissingSchema(patch)) {
-    return {
-      credited: false,
-      referrerSlug: '',
-      warningAr:
-        'الاعتماد تم — الإحالة هتتحسب لصاحبها تلقائياً.',
-    };
-  }
-  // No pending row flipped: either already credited, no referral on
-  // this order, or the row was never recorded. Rebuild from the
-  // order itself when it carries a referral code.
   const orderRes = await supabaseRest(
     cfg,
     `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=*&limit=1`,
@@ -319,6 +337,10 @@ export async function creditReferralForOrder(
       ? (orderRes.data[0] as Row)
       : null;
   if (!order) return { credited: false, referrerSlug: '', warningAr: '' };
+  const orderStatus = str(order.status, 40).toLowerCase();
+  if (orderStatus !== 'deployed_live' && orderStatus !== 'approved_building') {
+    return { credited: false, referrerSlug: '', warningAr: '' };
+  }
   const code = normalizeReferralCode(
     str(order.referral_code, 80) || str(order.promo_code, 80),
   );
@@ -327,51 +349,113 @@ export async function creditReferralForOrder(
   if (!referrerSlug || !referredSlug || referrerSlug === referredSlug) {
     return { credited: false, referrerSlug: '', warningAr: '' };
   }
-  // Pending row exists but points at an older order code for the same
-  // referred store: credit that row instead of colliding with the
-  // unique referred_slug on insert.
-  const bySlug = await supabaseRest(
+
+  // Existing tracking row (by order code, else by referred slug).
+  const existingRes = await supabaseRest(
     cfg,
-    `store_referrals?referred_slug=eq.${encodeURIComponent(referredSlug)}&status=neq.credited`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({
-        status: 'credited',
-        credited_at: now,
-        referred_order_code: orderCode,
-      }),
-    },
+    `store_referrals?or=(referred_order_code.eq.${encodeURIComponent(orderCode)},referred_slug.eq.${encodeURIComponent(referredSlug)})&select=*&limit=1`,
+    {},
     8000,
   );
-  if (bySlug.ok && Array.isArray(bySlug.data) && bySlug.data.length) {
+  if (!existingRes.ok && isMissingSchema(existingRes)) {
     return {
-      credited: true,
-      referrerSlug: str((bySlug.data[0] as Row).referrer_slug, 80) || referrerSlug,
+      credited: false,
+      referrerSlug: '',
+      warningAr: 'الاعتماد تم — الإحالة هتتحسب لصاحبها تلقائياً.',
+    };
+  }
+  const existing =
+    existingRes.ok && Array.isArray(existingRes.data) && existingRes.data.length
+      ? (existingRes.data[0] as Row)
+      : null;
+  if (existing && str(existing.status, 40).toLowerCase() === 'credited') {
+    return { credited: false, referrerSlug, warningAr: '' }; // already credited once
+  }
+
+  const referrer = await lookupReferrerStore(cfg, referrerSlug);
+  const referredCanonical = canonicalizeEmail(str(order.customer_email, 200));
+  const referrerCanonical = canonicalizeEmail(
+    referrer?.ownerEmail || str(existing?.referrer_owner_email, 200),
+  );
+  if (referredCanonical && referrerCanonical && referredCanonical === referrerCanonical) {
+    return { credited: false, referrerSlug: '', warningAr: '' };
+  }
+
+  const serverVerified =
+    order.server_verified === true ||
+    (existing?.server_verified === true && order.is_google_verified === true);
+  if (!serverVerified) {
+    return {
+      credited: false,
+      referrerSlug: '',
+      warningAr:
+        'الإحالة مستنية تأكيد هوية صاحب المتجر الجديد (تسجيل دخول Google بنفس الإيميل) قبل ما تتحسب لصاحب الكوبون.',
+    };
+  }
+
+  if (existing) {
+    // Atomic pending -> credited flip; representation proves we won.
+    const patch = await supabaseRest(
+      cfg,
+      `store_referrals?id=eq.${encodeURIComponent(str(existing.id, 80))}&status=eq.pending`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({
+          status: 'credited',
+          credited_at: now,
+          referred_order_code: orderCode,
+        }),
+      },
+      8000,
+    );
+    const flipped = patch.ok && Array.isArray(patch.data) && patch.data.length > 0;
+    return {
+      credited: flipped,
+      referrerSlug: flipped ? referrerSlug : '',
       warningAr: '',
     };
   }
-  const referrer = await lookupReferrerStore(cfg, referrerSlug);
-  const insert = await supabaseRest(
+
+  // Rebuild a missing tracking row already-credited (same gates).
+  const insertRow: Record<string, unknown> = {
+    referrer_slug: referrerSlug,
+    referrer_owner_email: referrer?.ownerEmail || null,
+    referred_slug: referredSlug,
+    referred_owner_email: normalizeEmail(str(order.customer_email, 200)) || null,
+    referred_order_code: orderCode,
+    coupon_code: code || referralCodeForSlug(referrerSlug),
+    discount_pct: REFERRAL_DISCOUNT_PCT,
+    status: 'credited',
+    credited_at: now,
+    server_verified: true,
+    referrer_canonical_email: referrerCanonical || null,
+    referred_canonical_email: referredCanonical || null,
+  };
+  let insert = await supabaseRest(
     cfg,
     'store_referrals?on_conflict=referred_slug',
     {
       method: 'POST',
       headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
-      body: JSON.stringify({
-        referrer_slug: referrerSlug,
-        referrer_owner_email: referrer?.ownerEmail || null,
-        referred_slug: referredSlug,
-        referred_owner_email: normalizeEmail(str(order.customer_email, 200)) || null,
-        referred_order_code: orderCode,
-        coupon_code: code || referralCodeForSlug(referrerSlug),
-        discount_pct: REFERRAL_DISCOUNT_PCT,
-        status: 'credited',
-        credited_at: now,
-      }),
+      body: JSON.stringify(insertRow),
     },
     8000,
   );
+  if (!insert.ok && isMissingSchema(insert)) {
+    const { server_verified, referrer_canonical_email, referred_canonical_email, ...rest } = insertRow;
+    void server_verified; void referrer_canonical_email; void referred_canonical_email;
+    insert = await supabaseRest(
+      cfg,
+      'store_referrals?on_conflict=referred_slug',
+      {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+        body: JSON.stringify(rest),
+      },
+      8000,
+    );
+  }
   const inserted =
     insert.ok && Array.isArray(insert.data) && insert.data.length > 0;
   return {
@@ -379,6 +463,51 @@ export async function creditReferralForOrder(
     referrerSlug: inserted ? referrerSlug : '',
     warningAr: '',
   };
+}
+
+const RESERVED_SECOND_STORE_SLUGS = new Set([
+  'admin', 'secret-admin', 'studio', 'templates', 'template', 'store',
+  'stores', 'api', 'www', 'sketchorder', 'sketch-order', 'support',
+  'track', 'privacy', 'login', 'dashboard', 'portal', 'my-sites',
+  'mysites', 'checkout', 'order', 'orders', 'home', 'index',
+]);
+
+/**
+ * FLOW-34: second-store slug availability for the fulfilment modal.
+ * Taken = a tenant store with that slug (case-insensitive) OR a
+ * live/pending website order reserving it. Reserved platform slugs
+ * and malformed slugs are unavailable with a reason.
+ */
+export async function checkSecondStoreSlugAvailable(
+  cfg: SupabaseConfig,
+  rawSlug: string,
+): Promise<{ slug: string; available: boolean; reason: string }> {
+  const slug = normalizeSlug(rawSlug);
+  if (!slug || slug.length < 3) return { slug, available: false, reason: 'invalid' };
+  if (RESERVED_SECOND_STORE_SLUGS.has(slug)) {
+    return { slug, available: false, reason: 'reserved' };
+  }
+  const escaped = slug.replace(/[%_\\]/g, (c) => `\\${c}`);
+  const tenant = await supabaseRest(
+    cfg,
+    `tenant_stores?subdomain=ilike.${encodeURIComponent(escaped)}&select=subdomain&limit=1`,
+    {},
+    8000,
+  );
+  if (tenant.ok && Array.isArray(tenant.data) && tenant.data.length) {
+    return { slug, available: false, reason: 'slug_taken' };
+  }
+  const order = await supabaseRest(
+    cfg,
+    `website_orders?subdomain=ilike.${encodeURIComponent(escaped)}&status=not.in.(rejected,cancelled,archived)&select=display_id&limit=1`,
+    {},
+    8000,
+  );
+  if (order.ok && Array.isArray(order.data) && order.data.length) {
+    return { slug, available: false, reason: 'slug_taken' };
+  }
+  if (!tenant.ok || !order.ok) return { slug, available: false, reason: 'check_failed' };
+  return { slug, available: true, reason: 'ok' };
 }
 
 export interface ReferralStoreStatus {
@@ -492,15 +621,38 @@ export async function referralStatusForOwner(
   rawEmail: string,
 ): Promise<ReferralStatus> {
   const email = normalizeEmail(rawEmail);
+  const canonical = canonicalizeEmail(rawEmail);
   const isAdmin = isPlatformAdminEmail(email);
-  const storeRows = email
-    ? await fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
-        select:
-          'subdomain,brand_name,owner_email,owner_name,owner_phone,status,template_id,plan_tier,created_at',
-        idKey: 'subdomain',
-        limit: 50,
-      })
-    : [];
+  // SEC-9: a Gmail-alias sign-in still finds the owner's stores —
+  // fetch by the raw normalized email AND its canonical form, and
+  // (post-Wave-2 SQL) by the generated owner_canonical_email column.
+  const storeRowBySlug = new Map<string, Row>();
+  if (email) {
+    const select =
+      'subdomain,brand_name,owner_email,owner_name,owner_phone,status,template_id,plan_tier,created_at';
+    const batches = await Promise.all([
+      fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
+        select, idKey: 'subdomain', limit: 50,
+      }),
+      canonical && canonical !== email
+        ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', canonical, {
+            select, idKey: 'subdomain', limit: 50,
+          })
+        : Promise.resolve([] as Row[]),
+      canonical
+        ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_canonical_email', canonical, {
+            select, idKey: 'subdomain', limit: 50,
+          }).catch(() => [] as Row[])
+        : Promise.resolve([] as Row[]),
+    ]);
+    for (const batch of batches) {
+      for (const row of batch) {
+        const slug = str(row.subdomain, 80).toLowerCase();
+        if (slug && !storeRowBySlug.has(slug)) storeRowBySlug.set(slug, row);
+      }
+    }
+  }
+  const storeRows = [...storeRowBySlug.values()];
   const stores: ReferrerStore[] = storeRows.map((row) => ({
     slug: str(row.subdomain, 80).toLowerCase(),
     brandName: str(row.brand_name, 120),
@@ -587,12 +739,26 @@ export async function referralStatusForOwner(
   let rewardHistory: ReferralRewardHistoryEntry[] = [];
   let rewardSchemaMissing = false;
   if (email) {
-    const claimRes = await supabaseRest(
+    let claimRes = await supabaseRest(
       cfg,
       `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}&select=*&order=claimed_at.desc&limit=1`,
       {},
       8000,
     );
+    if (
+      claimRes.ok &&
+      Array.isArray(claimRes.data) &&
+      !claimRes.data.length &&
+      canonical &&
+      canonical !== email
+    ) {
+      claimRes = await supabaseRest(
+        cfg,
+        `referral_template_claims?owner_email=eq.${encodeURIComponent(canonical)}&select=*&order=claimed_at.desc&limit=1`,
+        {},
+        8000,
+      );
+    }
     if (!claimRes.ok && isMissingSchema(claimRes)) schemaMissing = true;
     if (claimRes.ok && Array.isArray(claimRes.data) && claimRes.data.length) {
       const row = claimRes.data[0] as Row;
@@ -993,7 +1159,7 @@ export async function claimFreeTemplate(
     return claimFail('validation', 'بيانات الاستلام ناقصة — اختار القالب وحاول تاني.');
   }
   const store = await lookupReferrerStore(cfg, storeSlug);
-  if (!store || store.ownerEmail !== email) {
+  if (!store || canonicalizeEmail(store.ownerEmail) !== canonicalizeEmail(email)) {
     return claimFail('not_owner', 'المتجر ده مش بتاع حسابك — الاستلام لصاحب المتجر بس.');
   }
   if (store.status !== 'active') {
@@ -1177,7 +1343,7 @@ async function createSecondStore(
   const after = await lookupReferrerStore(cfg, newStoreSlug);
   if (
     !after ||
-    after.ownerEmail !== email ||
+    canonicalizeEmail(after.ownerEmail) !== canonicalizeEmail(email) ||
     after.status !== 'active' ||
     !isEconomyPlanTier(after.planTier)
   ) {
@@ -1292,7 +1458,7 @@ export async function claimReferralReward(
   let store: ReferrerStore | null = null;
   if (requestedStoreSlug) {
     store = await lookupReferrerStore(cfg, requestedStoreSlug);
-    if (!store || store.ownerEmail !== email) {
+    if (!store || canonicalizeEmail(store.ownerEmail) !== canonicalizeEmail(email)) {
       return claimFail('not_owner', 'المتجر ده مش بتاع حسابك — الاستلام لصاحب المتجر بس.', { status });
     }
   } else {
@@ -1303,7 +1469,7 @@ export async function claimReferralReward(
         : active[0];
     if (pick) store = await lookupReferrerStore(cfg, pick.slug);
   }
-  if (!store || store.ownerEmail !== email) {
+  if (!store || canonicalizeEmail(store.ownerEmail) !== canonicalizeEmail(email)) {
     return claimFail('no_active_store', 'ما لقيناش متجر مفعّل على حسابك — المكافأة بعد تفعيل متجرك.', { status });
   }
   if (store.status !== 'active') {
@@ -1525,25 +1691,28 @@ async function fulfilPendingSecondStore(
     .reverse()
     .find((e) => e.rewardType === 'second_economy_store' && !e.newStoreSlug);
   const source = entry ? await lookupReferrerStore(cfg, entry.storeSlug) : null;
-  if (!source || source.ownerEmail !== email) {
+  if (!source || canonicalizeEmail(source.ownerEmail) !== canonicalizeEmail(email)) {
     return claimFail('not_owner', 'المتجر الأصلي للمكافأة مش على حسابك — كلّمنا واتساب.', { status });
   }
   if (newStoreSlug === source.slug || (await lookupReferrerStore(cfg, newStoreSlug))) {
     return claimFail('slug_taken', 'اللينك ده مستخدم لمتجر تاني — اختار لينك مختلف وحاول تاني.', { status });
   }
+  // FLOW-34 modal may re-pick the template at fulfilment time.
+  const fulfilTemplate =
+    str(input.templateSlug, 80).toLowerCase() || pending.templateSlug;
   const created = await createSecondStore(
     cfg,
     source,
     email,
     newStoreSlug,
     str(input.storeName, 120),
-    pending.templateSlug,
+    fulfilTemplate,
   );
   if (!created.ok) return claimFail(created.errorCode, created.messageAr, { status });
 
   const history = status.rewardHistory.map((e) =>
     e.milestone === pending.milestone && e.rewardType === 'second_economy_store'
-      ? { ...e, newStoreSlug }
+      ? { ...e, newStoreSlug, templateSlug: fulfilTemplate }
       : e,
   );
   const patch = await supabaseRest(
@@ -1555,7 +1724,7 @@ async function fulfilPendingSecondStore(
       body: JSON.stringify({
         reward_history: history,
         store_slug: newStoreSlug,
-        template_slug: pending.templateSlug,
+        template_slug: fulfilTemplate,
       }),
     },
     8000,
@@ -1574,7 +1743,7 @@ async function fulfilPendingSecondStore(
     orderCode: `REFERRAL-STORE-${pending.milestone}-${newStoreSlug.toUpperCase()}`,
     storeSlug: newStoreSlug,
     storeName: str(input.storeName, 120) || source.brandName,
-    templateSlug: pending.templateSlug,
+    templateSlug: fulfilTemplate,
     planId: 'standard',
     status: 'approved',
     purchasedAt: new Date().toISOString(),
@@ -1600,7 +1769,7 @@ async function fulfilPendingSecondStore(
       rewardType: 'second_economy_store',
       milestone: pending.milestone,
       storeSlug: source.slug,
-      templateSlug: pending.templateSlug,
+      templateSlug: fulfilTemplate,
       newStoreSlug,
       planTier: 'standard',
       entitlementPending: false,

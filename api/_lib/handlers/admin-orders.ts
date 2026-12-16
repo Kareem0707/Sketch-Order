@@ -3,13 +3,17 @@
 //   GET  /api/admin/orders
 //        -> merged admin_orders + website_orders list (website_orders
 //           is the source of truth; admin mirror overlays its fields).
-//   POST /api/admin/orders { action:'approve', orderCode }
-//        -> atomic status flip via approve_order_sync RPC
-//           (supabase/orders-sync-migration.sql): admin_orders
-//           'approved', website_orders 'deployed_live' + approved_at,
-//           tenant_stores status='active' / is_live=true. Before the
-//           migration runs, falls back to sequential service-role
-//           updates and says so (atomic:false).
+//   POST /api/admin/orders { action:'approve', orderCode, stamp? }
+//        -> FLOW-48 ordering: (1) stamp + activate tenant_stores
+//           server-side (the admin client sends the stamped tenant
+//           it built from the template defaults + ordered config;
+//           without a stamp payload the order's own store_config
+//           is stamped), (2) mark approved (approve_order_sync RPC
+//           when migrated, sequential fallback otherwise), verify
+//           by readback, and ONLY THEN (3) referral credit
+//           (idempotent on referred_order_code) + customer email.
+//           A failure in (1)/(2) rolls the stamp/statuses back and
+//           neither credit nor email fires.
 //   POST { action:'reject', orderCode, reason? }
 //        -> reject_order_sync RPC (cloud-sync-m4-m5-migration.sql):
 //           website 'rejected' + reason, admin 'rejected' + reason,
@@ -22,10 +26,9 @@
 //           customer lists (مواقعي / tracking / user sync). This is
 //           the safe E2E test-cleanup path; rows remain for audit.
 //   POST { action:'delete', orderCode, confirmCode }
-//        -> delete_order_sync RPC: hard-removes tenant_orders,
-//           tenant_stores, admin_orders, website_orders for the
-//           code, freeing slug + code. confirmCode must equal the
-//           normalized orderCode or the call is refused.
+//        -> SOFT-ARCHIVE (CODE-23): order + store archived,
+//           tenant_orders untouched, nothing hard-deleted.
+//           confirmCode must equal the normalized orderCode.
 //
 // AUTH: HMAC login token (POST /api/admin/login) or Supabase
 // session Bearer whose email is THE platform admin
@@ -34,12 +37,13 @@
 // SUPABASE_SERVICE_ROLE_KEY -> 503 missing_service_role (honest,
 // never fake data).
 //
-// APPROVAL STAMPING STAYS CLIENT-SIDE: building the live store's
-// store_config (products/categories/tagline/layout/images top-up)
-// lives in OwnerAdminPage.handleApproveAndDeploy + saveTenantStore.
-// This endpoint flips statuses only and returns stampingRequired:
-// true — the admin client must still run its stamping flow, or the
-// store goes live with the pending row's raw Studio config.
+// The stamped store_config is still BUILT client-side
+// (OwnerAdminPage.handleApproveAndDeploy: template defaults under
+// the ordered config), but it is now SENT with the approve call
+// and WRITTEN server-side before anything else — the old flow
+// emailed/credited first and stamped after, so a stamping failure
+// left a credited referral + congrats email for a store that
+// never went live (FLOW-48).
 
 import {
   isSameOrigin,
@@ -164,11 +168,299 @@ interface ApproveOutcome {
   storeSlug: string;
   warnings: string[];
   notFound?: boolean;
+  /** FLOW-49: order is not in a pending state — no transition ran. */
+  notPending?: boolean;
+  currentStatus?: string;
+  alreadyApproved?: boolean;
+  emailAlreadyNotified?: boolean;
 }
 
-async function approveOrder(cfg: SupabaseConfig, orderCode: string): Promise<ApproveOutcome> {
-  // Atomic path: one SECURITY DEFINER RPC, service-role only
-  // (orders-sync-migration.sql). Returns jsonb verdict.
+const asObj = (v: unknown): Row =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {};
+
+/** Merge the stamped config over the existing tenant row's config:
+ *  products by id (stamp wins, existing-only kept unless the stamp
+ *  tombstoned it, existing tombstones always win), portal-managed
+ *  merchantSettings/paymentSettings preserved when the stamp lacks
+ *  them. Mirrors the core of storePersistence.mergeStoreConfigs. */
+function mergeStampedConfig(existing: Row, stamped: Row): Row {
+  const existingProducts = Array.isArray(existing.products) ? (existing.products as Row[]) : [];
+  const stampedProducts = Array.isArray(stamped.products) ? (stamped.products as Row[]) : [];
+  const existingTombstones = new Set(
+    Array.isArray(existing.deletedProductIds) ? (existing.deletedProductIds as string[]) : [],
+  );
+  const stampedTombstones = new Set(
+    Array.isArray(stamped.deletedProductIds) ? (stamped.deletedProductIds as string[]) : [],
+  );
+  const merged: Row[] = [];
+  const seen = new Set<string>();
+  for (const product of stampedProducts) {
+    const id = str(product.id, 160);
+    if (!id || seen.has(id) || existingTombstones.has(id)) continue;
+    seen.add(id);
+    merged.push(product);
+  }
+  for (const product of existingProducts) {
+    const id = str(product.id, 160);
+    if (!id || seen.has(id) || stampedTombstones.has(id) || existingTombstones.has(id)) continue;
+    seen.add(id);
+    merged.push(product);
+  }
+  const tombstones = new Set([...existingTombstones, ...stampedTombstones]);
+  for (const product of merged) tombstones.delete(str(product.id, 160));
+  return {
+    ...existing,
+    ...stamped,
+    products: merged,
+    categories: Array.isArray(stamped.categories) ? stamped.categories : existing.categories,
+    deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
+    merchantSettings: stamped.merchantSettings ?? existing.merchantSettings,
+    paymentSettings: stamped.paymentSettings ?? existing.paymentSettings,
+    configUpdatedAt: new Date().toISOString(),
+  };
+}
+
+interface StampResult {
+  ok: boolean;
+  /** Pre-stamp tenant row (null when the stamp created it). */
+  snapshot: Row | null;
+  warnings: string[];
+}
+
+/**
+ * Step 1 of approve: write the stamped tenant_stores row and
+ * activate it. Nothing else (order status, referral, email) has
+ * happened yet, so a failure here is a clean no-op for the rest.
+ */
+async function stampTenantStore(
+  cfg: SupabaseConfig,
+  order: Row,
+  stamp: Row | null,
+): Promise<StampResult> {
+  const warnings: string[] = [];
+  const storeSlug = str(order.subdomain, 80);
+  const existingRes = await supabaseRest(
+    cfg,
+    `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}&select=*&limit=1`,
+  );
+  const snapshot =
+    existingRes.ok && Array.isArray(existingRes.data) && existingRes.data.length
+      ? (existingRes.data[0] as Row)
+      : null;
+
+  const stampedConfig = stamp ? asObj(stamp.storeConfig) : asObj(order.store_config);
+  const mergedConfig = snapshot
+    ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
+    : stampedConfig;
+  const now = new Date().toISOString();
+  const row: Row = {
+    subdomain: storeSlug,
+    brand_name: str(stamp?.brandName, 160) || str(order.brand_name, 160),
+    owner_name: str(stamp?.ownerName, 160) || str(order.client_name, 160),
+    owner_phone: str(stamp?.ownerPhone, 60) || str(order.whatsapp_number, 60),
+    owner_email: str(stamp?.ownerEmail, 200) || str(order.customer_email, 200) || null,
+    plan_tier: str(stamp?.planTier, 40) || str(order.selected_plan, 40) || 'standard',
+    status: 'active',
+    is_live: true,
+    approved_at: str(snapshot?.approved_at, 60) || now,
+    // Row template authority: the order's template wins over the payload.
+    template_id: str(order.template_id, 80) || str(stamp?.templateId, 80),
+    store_config: mergedConfig,
+    // Counters: preserve a live store's, start a new one at 0.
+    ...(snapshot
+      ? {}
+      : { sales_total: 0, orders_count: 0 }),
+    ...(mergedConfig.paymentSettings
+      ? { payment_settings_json: mergedConfig.paymentSettings }
+      : {}),
+  };
+  let upsert = await supabaseRest(cfg, 'tenant_stores?on_conflict=subdomain', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify(row),
+  });
+  // Pre-migration columns: strip and retry (status='active' alone
+  // still activates; is_live mirrors it via trigger once migrated).
+  for (const column of ['payment_settings_json', 'is_live', 'approved_at']) {
+    if (upsert.ok || !JSON.stringify(upsert.data ?? '').includes(column)) continue;
+    delete row[column];
+    warnings.push(`عمود ${column} لسه مش موجود في قاعدة البيانات — الاعتماد كمل من غيره.`);
+    upsert = await supabaseRest(cfg, 'tenant_stores?on_conflict=subdomain', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(row),
+    });
+  }
+  if (!upsert.ok) {
+    return { ok: false, snapshot, warnings: [...warnings, 'حفظ/تفعيل متجر العميل (tenant_stores) فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
+  }
+  // Readback verify: the store really is active with the stamp.
+  const verify = await supabaseRest(
+    cfg,
+    `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}&select=subdomain,status,store_config&limit=1`,
+  );
+  const verified =
+    verify.ok && Array.isArray(verify.data) && verify.data.length
+      ? (verify.data[0] as Row)
+      : null;
+  if (!verified || str(verified.status, 40) !== 'active') {
+    return { ok: false, snapshot, warnings: [...warnings, 'التحقق بعد تفعيل المتجر فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
+  }
+  return { ok: true, snapshot, warnings };
+}
+
+/** Undo a stamp (and any partial status flip) after a later step
+ *  failed: restore the snapshot row, or remove a row the stamp
+ *  created; restore website/admin statuses to their prior values. */
+async function rollbackApproval(
+  cfg: SupabaseConfig,
+  orderCode: string,
+  storeSlug: string,
+  snapshot: Row | null,
+  prevWebsiteStatus: string,
+  prevAdminStatus: string,
+): Promise<string[]> {
+  const warnings: string[] = [];
+  if (snapshot) {
+    const restore: Row = {
+      brand_name: snapshot.brand_name,
+      owner_name: snapshot.owner_name,
+      owner_phone: snapshot.owner_phone,
+      owner_email: snapshot.owner_email ?? null,
+      plan_tier: snapshot.plan_tier,
+      status: snapshot.status,
+      template_id: snapshot.template_id,
+      store_config: snapshot.store_config,
+    };
+    if ('is_live' in snapshot) restore.is_live = snapshot.is_live;
+    if ('approved_at' in snapshot) restore.approved_at = snapshot.approved_at;
+    const res = await supabaseRest(
+      cfg,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+      { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(restore) },
+    );
+    if (!res.ok) warnings.push('الرجوع بسجل المتجر لحالته قبل الاعتماد فشل — راجعه يدوياً.');
+  } else if (storeSlug) {
+    const res = await supabaseRest(
+      cfg,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+      { method: 'DELETE', headers: { Prefer: 'return=minimal' } },
+    );
+    if (!res.ok) warnings.push('حذف سجل المتجر اللي الاعتماد أنشأه فشل — راجعه يدوياً.');
+  }
+  if (prevWebsiteStatus && prevWebsiteStatus !== 'deployed_live') {
+    const res = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=eq.deployed_live`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ status: prevWebsiteStatus }),
+      },
+    );
+    if (!res.ok) warnings.push('الرجوع بحالة الطلب الأساسي فشل — راجعها يدوياً.');
+  }
+  if (prevAdminStatus && prevAdminStatus !== 'approved') {
+    const res = await supabaseRest(
+      cfg,
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&status=eq.approved`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ status: prevAdminStatus }),
+      },
+    );
+    if (!res.ok) warnings.push('الرجوع بحالة نسخة الأدمن فشل — راجعها يدوياً.');
+  }
+  return warnings;
+}
+
+/**
+ * FLOW-48 approve: stamp/activate FIRST, mark approved second,
+ * verify, and only then let the caller credit the referral and
+ * email the customer. `stamp` is the admin client's stamped
+ * tenant (validated against the order); absent = stamp from the
+ * order's own store_config.
+ */
+async function approveOrder(
+  cfg: SupabaseConfig,
+  orderCode: string,
+  stamp: Row | null,
+): Promise<ApproveOutcome> {
+  const found = await supabaseRest(
+    cfg,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=*&limit=1`,
+  );
+  const order =
+    found.ok && Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
+  if (!order) {
+    return { ok: false, atomic: false, storeSlug: '', warnings: [], notFound: true };
+  }
+  const storeSlug = str(order.subdomain, 80);
+  const prevWebsiteStatus = str(order.status, 40);
+  const adminFound = await supabaseRest(
+    cfg,
+    `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=status,email_notified&limit=1`,
+  );
+  const adminRow =
+    adminFound.ok && Array.isArray(adminFound.data) && adminFound.data.length
+      ? (adminFound.data[0] as Row)
+      : null;
+  const prevAdminStatus = str(adminRow?.status, 40);
+
+  // FLOW-49: approve only from pending states. A rejected/
+  // cancelled/archived order must never be resurrected by a stale
+  // admin tab — no stamp, no credit, no email.
+  if (['rejected', 'cancelled', 'archived'].includes(prevWebsiteStatus)) {
+    return {
+      ok: false,
+      atomic: true,
+      storeSlug,
+      warnings: [],
+      notPending: true,
+      currentStatus: prevWebsiteStatus,
+    };
+  }
+
+  // Already live: the stamp already happened on the first approve.
+  // Report it so the caller does not re-email/re-credit (unless the
+  // congrats email never landed — then it may still fire).
+  if (prevWebsiteStatus === 'deployed_live') {
+    const tenant = await supabaseRest(
+      cfg,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}&select=status&limit=1`,
+    );
+    const tenantRow =
+      tenant.ok && Array.isArray(tenant.data) && tenant.data.length
+        ? (tenant.data[0] as Row)
+        : null;
+    if (tenantRow && str(tenantRow.status, 40) === 'active') {
+      return {
+        ok: true,
+        atomic: true,
+        storeSlug,
+        warnings: [],
+        alreadyApproved: true,
+        emailAlreadyNotified:
+          adminRow?.email_notified === true || order.email_notified === true,
+      };
+    }
+    // Order says live but the store is not active: fall through and
+    // re-stamp (self-heal) before any credit/email.
+  }
+
+  // 1) Stamp + activate the tenant store.
+  const stamped = await stampTenantStore(cfg, order, stamp);
+  if (!stamped.ok) {
+    return { ok: false, atomic: false, storeSlug, warnings: stamped.warnings };
+  }
+  const warnings = [...stamped.warnings];
+
+  // 2) Mark approved: atomic RPC when migrated (its tenant flip is
+  // a no-op over our stamp; the referral trigger it fires is safe
+  // now that the store is live), sequential fallback otherwise.
+  let atomic = false;
+  let marked = false;
   const rpc = await supabaseRest(cfg, 'rpc/approve_order_sync', {
     method: 'POST',
     body: JSON.stringify({ p_order_code: orderCode }),
@@ -176,88 +468,78 @@ async function approveOrder(cfg: SupabaseConfig, orderCode: string): Promise<App
   if (rpc.ok && rpc.data && typeof rpc.data === 'object') {
     const verdict = rpc.data as Row;
     if (verdict.ok === true) {
-      return { ok: true, atomic: true, storeSlug: str(verdict.store_slug, 80), warnings: [] };
+      atomic = true;
+      marked = true;
+    } else if (verdict.error === 'not_found') {
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      return { ok: false, atomic: true, storeSlug, warnings, notFound: true };
+    } else if (verdict.error === 'not_pending') {
+      // FLOW-49: atomic verdict — never fall through to sequential.
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      return {
+        ok: false,
+        atomic: true,
+        storeSlug,
+        warnings,
+        notPending: true,
+        currentStatus: str(verdict.status, 40),
+      };
     }
-    if (verdict.error === 'not_found') {
-      return { ok: false, atomic: true, storeSlug: '', warnings: [], notFound: true };
+  }
+  if (!marked) {
+    warnings.push('مايجريشن المزامنة لسه ما اتطبقش — الاعتماد اتعمل بخطوات متتابعة مش ذرّية.');
+    const now = new Date().toISOString();
+    const websiteUpdate = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=in.(pending_review,approved_building)`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ status: 'deployed_live', approved_at: now }),
+      },
+    );
+    if (
+      websiteUpdate.ok &&
+      Array.isArray(websiteUpdate.data) &&
+      websiteUpdate.data.length === 0
+    ) {
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      return { ok: false, atomic: false, storeSlug, warnings, notPending: true };
     }
+    if (!websiteUpdate.ok) {
+      warnings.push('تحديث حالة الطلب الأساسي فشل — الاعتماد اترجع بالكامل.');
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      return { ok: false, atomic: false, storeSlug, warnings };
+    }
+    const adminUpdate = await supabaseRest(
+      cfg,
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ status: 'approved' }),
+      },
+    );
+    if (!adminUpdate.ok) warnings.push('تحديث نسخة الأدمن (admin_orders) فشل.');
+    marked = true;
   }
 
-  // Pre-migration fallback: sequential updates, honestly non-atomic.
-  const warnings = ['مايجريشن المزامنة لسه ما اتطبقش — الاعتماد اتعمل بخطوات متتابعة مش ذرّية.'];
-  const found = await supabaseRest(
+  // 3) Verify by readback before credit/email.
+  const verify = await supabaseRest(
     cfg,
-    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=*&limit=1`,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=status,subdomain&limit=1`,
   );
-  const order =
-    found.ok && Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
-  if (!order) return { ok: false, atomic: false, storeSlug: '', warnings, notFound: true };
-  const storeSlug = str(order.subdomain, 80);
-  const now = new Date().toISOString();
-
-  const websiteUpdate = await supabaseRest(
-    cfg,
-    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ status: 'deployed_live', approved_at: now }),
-    },
-  );
-  if (!websiteUpdate.ok) {
-    return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'تحديث حالة الطلب الأساسي فشل.'] };
+  const verifiedOrder =
+    verify.ok && Array.isArray(verify.data) && verify.data.length
+      ? (verify.data[0] as Row)
+      : null;
+  if (!verifiedOrder || str(verifiedOrder.status, 40) !== 'deployed_live') {
+    warnings.push('التحقق بعد الاعتماد فشل — الاعتماد اترجع قبل أي إيميل.');
+    warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+    return { ok: false, atomic, storeSlug, warnings };
   }
 
-  const adminUpdate = await supabaseRest(
-    cfg,
-    `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ status: 'approved' }),
-    },
-  );
-  if (!adminUpdate.ok) warnings.push('تحديث نسخة الأدمن (admin_orders) فشل.');
-
-  // tenant_stores: flip pending -> active; create from the order if
-  // the pending row never landed. is_live patched separately so a
-  // pre-migration DB (no column) still approves on status alone.
-  const storeUpdate = await supabaseRest(
-    cfg,
-    `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ status: 'active' }),
-    },
-  );
-  const storeRows = storeUpdate.ok && Array.isArray(storeUpdate.data) ? storeUpdate.data : [];
-  if (!storeRows.length) {
-    const storeInsert = await supabaseRest(cfg, 'tenant_stores', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({
-        subdomain: storeSlug,
-        brand_name: str(order.brand_name, 120),
-        owner_name: str(order.client_name, 120),
-        owner_phone: str(order.whatsapp_number, 40),
-        owner_email: str(order.customer_email, 200) || null,
-        plan_tier: str(order.selected_plan, 40) || 'standard',
-        status: 'active',
-        template_id: str(order.template_id, 80),
-        store_config:
-          order.store_config && typeof order.store_config === 'object' ? order.store_config : {},
-      }),
-    });
-    if (!storeInsert.ok) warnings.push('إنشاء سجل المتجر (tenant_stores) فشل — شغّل اعتماد الواجهة.');
-  }
-  await supabaseRest(cfg, `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ is_live: true, approved_at: now }),
-  });
-
-  return { ok: true, atomic: false, storeSlug, warnings };
+  return { ok: true, atomic, storeSlug, warnings };
 }
 
 type AdminAction = 'reject' | 'archive' | 'delete';
@@ -268,6 +550,8 @@ interface ActionOutcome {
   storeSlug: string;
   warnings: string[];
   notFound?: boolean;
+  notPending?: boolean;
+  currentStatus?: string;
 }
 
 const ACTION_RPC: Record<AdminAction, string> = {
@@ -290,14 +574,21 @@ async function runAdminAction(
   orderCode: string,
   reason: string,
 ): Promise<ActionOutcome> {
-  const rpcBody =
-    action === 'reject'
-      ? { p_order_code: orderCode, p_reason: reason || null }
-      : { p_order_code: orderCode };
-  const rpc = await supabaseRest(cfg, ACTION_RPC[action], {
-    method: 'POST',
-    body: JSON.stringify(rpcBody),
-  });
+  // CODE-23: delete is SOFT-ARCHIVE only. The pre-Wave-4
+  // delete_order_sync RPC hard-deleted tenant_orders + the store,
+  // so it is never called from here; wave4-data-safety.sql replaces
+  // it with a soft-archive version for any other caller.
+  const rpc =
+    action === 'delete'
+      ? { ok: false, status: 0, data: null }
+      : await supabaseRest(cfg, ACTION_RPC[action], {
+          method: 'POST',
+          body: JSON.stringify(
+            action === 'reject'
+              ? { p_order_code: orderCode, p_reason: reason || null }
+              : { p_order_code: orderCode },
+          ),
+        });
   if (rpc.ok && rpc.data && typeof rpc.data === 'object') {
     const verdict = rpc.data as Row;
     if (verdict.ok === true) {
@@ -306,9 +597,24 @@ async function runAdminAction(
     if (verdict.error === 'not_found') {
       return { ok: false, atomic: true, storeSlug: '', warnings: [], notFound: true };
     }
+    if (verdict.error === 'not_pending') {
+      // FLOW-49/50: explicit atomic verdict — no sequential retry,
+      // no rejection email (caller only emails on ok).
+      return {
+        ok: false,
+        atomic: true,
+        storeSlug: str(verdict.store_slug, 80),
+        warnings: [],
+        notPending: true,
+        currentStatus: str(verdict.status, 40),
+      };
+    }
   }
 
-  const warnings = ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
+  const warnings =
+    action === 'delete'
+      ? ['الحذف بقى أرشفة آمنة (soft-archive): الطلب والمتجر اتأرشفوا وطلبات عملاء المتجر ما اتمسحتش.']
+      : ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
   const found = await supabaseRest(
     cfg,
     `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status&limit=1`,
@@ -329,34 +635,57 @@ async function runAdminAction(
     return { ok: false, atomic: false, storeSlug: '', warnings, notFound: true };
   }
   const storeSlug = str(order?.subdomain, 80) || str(mirror?.store_slug, 80);
+  // FLOW-49 fallback guards (pre-RPC schema): reject only from
+  // pending_review; archive is idempotent when already archived.
+  const currentStatus = str(order?.status, 40);
+  if (action === 'reject' && order && currentStatus !== 'pending_review') {
+    return { ok: false, atomic: false, storeSlug, warnings: [], notPending: true, currentStatus };
+  }
+  if (action === 'archive' && order && currentStatus === 'archived') {
+    return { ok: true, atomic: false, storeSlug, warnings: [] };
+  }
   const patch = (path: string, body: Row) =>
     supabaseRest(cfg, path, {
       method: 'PATCH',
       headers: { Prefer: 'return=minimal' },
       body: JSON.stringify(body),
     });
-  const del = (path: string) =>
-    supabaseRest(cfg, path, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
 
   if (action === 'delete') {
-    if (storeSlug) {
-      await del(`tenant_orders?tenant_subdomain=eq.${encodeURIComponent(storeSlug)}`);
-      const storeDel = await del(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`);
-      if (!storeDel.ok) warnings.push('حذف سجل المتجر (tenant_stores) فشل.');
+    // Soft-archive: website + admin order -> archived, store ->
+    // archived/not-live. Tenant (customer) orders are NEVER touched.
+    if (order) {
+      let websiteUpdate = await patch(
+        `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+        { status: 'archived' },
+      );
+      if (!websiteUpdate.ok) {
+        websiteUpdate = await patch(
+          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+          { status: 'cancelled' },
+        );
+      }
+      if (!websiteUpdate.ok) {
+        return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'أرشفة الطلب الأساسي فشلت.'] };
+      }
     }
-    const adminDel = await del(`admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`);
-    if (!adminDel.ok) warnings.push('حذف نسخة الأدمن (admin_orders) فشل.');
-    const websiteDel = await del(`website_orders?display_id=eq.${encodeURIComponent(orderCode)}`);
-    if (!websiteDel.ok) {
-      return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'حذف الطلب الأساسي فشل.'] };
-    }
-    // Readback verify: the code must be gone from the source of truth.
-    const verify = await supabaseRest(
-      cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id&limit=1`,
+    const adminUpdate = await patch(
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}`,
+      { status: 'archived' },
     );
-    if (verify.ok && Array.isArray(verify.data) && verify.data.length) {
-      return { ok: false, atomic: false, storeSlug, warnings: [...warnings, 'التحقق بعد الحذف لقى الطلب لسه موجود.'] };
+    if (!adminUpdate.ok && mirror) warnings.push('أرشفة نسخة الأدمن (admin_orders) فشلت.');
+    if (storeSlug) {
+      let storeUpdate = await patch(
+        `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+        { status: 'archived', is_live: false },
+      );
+      if (!storeUpdate.ok) {
+        storeUpdate = await patch(
+          `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+          { status: 'suspended' },
+        );
+      }
+      if (!storeUpdate.ok) warnings.push('أرشفة سجل المتجر (tenant_stores) فشلت.');
     }
     return { ok: true, atomic: false, storeSlug, warnings };
   }
@@ -365,17 +694,34 @@ async function runAdminAction(
   const websiteStatus = action === 'reject' ? 'rejected' : 'archived';
   const adminStatus = action === 'reject' ? 'rejected' : 'archived';
   if (order) {
-    let websiteUpdate = await patch(
-      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
-      action === 'reject'
-        ? { status: websiteStatus, rejection_reason: reason || null }
-        : { status: websiteStatus },
+    const guard =
+      action === 'reject' ? '&status=eq.pending_review' : '&status=neq.archived';
+    let websiteUpdate = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${guard}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(
+          action === 'reject'
+            ? { status: websiteStatus, rejection_reason: reason || null }
+            : { status: websiteStatus },
+        ),
+      },
     );
+    if (
+      websiteUpdate.ok &&
+      Array.isArray(websiteUpdate.data) &&
+      websiteUpdate.data.length === 0
+    ) {
+      return { ok: false, atomic: false, storeSlug, warnings: [], notPending: true, currentStatus };
+    }
     if (!websiteUpdate.ok) {
       // Pre-migration check constraint / missing column: old spelling.
-      websiteUpdate = await patch(`website_orders?display_id=eq.${encodeURIComponent(orderCode)}`, {
-        status: 'cancelled',
-      });
+      websiteUpdate = await patch(
+        `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${guard}`,
+        { status: 'cancelled' },
+      );
       if (websiteUpdate.ok) {
         warnings.push('حالة الطلب اتسجلت cancelled (قيد الحالة القديم) — هتبقى rejected/archived بعد المايجريشن.');
       }
@@ -647,6 +993,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         });
         return;
       }
+      if (result.notPending) {
+        res.status(409).json({
+          ok: false,
+          errorCode: 'not_pending',
+          messageAr: 'الطلب ده مش بانتظار المراجعة خلاص — حدّث الصفحة عشان تشوف حالته الحالية.',
+          orderCode,
+          status: result.currentStatus ?? '',
+        });
+        return;
+      }
       if (!result.ok) {
         res.status(502).json({
           ok: false,
@@ -658,7 +1014,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
       const statusAr =
-        action === 'reject' ? 'اترفض' : action === 'archive' ? 'اتأرشف ومش هيظهر للعميل' : 'اتحذف نهائياً واتحرر رابطه';
+        action === 'reject' ? 'اترفض' : action === 'archive' ? 'اتأرشف ومش هيظهر للعميل' : 'اتأرشف بأمان (طلبات عملاء المتجر محفوظة)';
       // Reject -> customer decision email (reason + re-upload/track
       // link), non-blocking, recorded on email_notified/error.
       const customerEmail =
@@ -674,7 +1030,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         action,
         orderCode,
         storeSlug: result.storeSlug,
-        status: action === 'reject' ? 'rejected' : action === 'archive' ? 'archived' : 'deleted',
+        status: action === 'reject' ? 'rejected' : 'archived',
         atomic: result.atomic,
         ...(customerEmail ? { customerEmail } : {}),
         messageAr: `طلب ${orderCode} ${statusAr}.`,
@@ -683,7 +1039,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    const outcome = await approveOrder(cfg, orderCode);
+    // FLOW-48: the stamped tenant travels WITH the approve call
+    // and is written server-side before credit/email. Validate its
+    // shape here; approveOrder validates it against the order row
+    // (slug/template come from the order, never the payload alone).
+    let stamp: Row | null = null;
+    if (body.stamp !== undefined && body.stamp !== null) {
+      const rawStamp = asObj(body.stamp);
+      const stampConfig = asObj(rawStamp.storeConfig);
+      const stampBytes = JSON.stringify(rawStamp).length;
+      if (
+        Object.keys(stampConfig).length === 0 ||
+        stampBytes > 4_000_000 ||
+        (Array.isArray(stampConfig.products) && stampConfig.products.length > 500)
+      ) {
+        res.status(400).json({
+          ok: false,
+          errorCode: 'stamp_invalid',
+          messageAr: 'بيانات تجهيز المتجر مش سليمة أو كبيرة أوي — الاعتماد ما اتنفذش.',
+          orderCode,
+        });
+        return;
+      }
+      stamp = rawStamp;
+    }
+    const outcome = await approveOrder(cfg, orderCode, stamp);
     if (outcome.notFound) {
       res.status(404).json({
         ok: false,
@@ -693,30 +1073,43 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    if (outcome.notPending) {
+      res.status(409).json({
+        ok: false,
+        errorCode: 'not_pending',
+        messageAr: 'الطلب ده مش بانتظار المراجعة خلاص — حدّث الصفحة عشان تشوف حالته الحالية.',
+        orderCode,
+        status: outcome.currentStatus ?? '',
+        warnings: outcome.warnings,
+      });
+      return;
+    }
     if (!outcome.ok) {
       res.status(502).json({
         ok: false,
         errorCode: 'approve_failed',
-        messageAr: 'اعتماد الطلب فشل على السيرفر — حاول تاني من لوحة الأدمن.',
+        messageAr: 'اعتماد الطلب فشل على السيرفر — ما اتبعتش إيميل ولا اتحسبت إحالة، حاول تاني من لوحة الأدمن.',
         orderCode,
         warnings: outcome.warnings,
       });
       return;
     }
-    // M5: purchased_templates append (approved) on the customer
-    // profile, deduped against the submit-time pending entry.
-    const purchased = await syncPurchasedOnApprove(cfg, orderCode);
+    // Store is stamped, active and verified live. ONLY NOW:
+    // purchased-template sync, referral credit (idempotent on
+    // referred_order_code), congrats email. A repeat approve of an
+    // already-live store does not re-credit/re-email unless the
+    // email never landed.
     const warnings = [...outcome.warnings];
+    const purchased = await syncPurchasedOnApprove(cfg, orderCode);
     if (!purchased.synced && purchased.warningAr) warnings.push(purchased.warningAr);
-    // Referral credit: approval = paid+approved, so the referrer's
-    // pending referral flips to credited (idempotent; the SQL
-    // trigger on website_orders does the same for non-API approvals,
-    // and status reads reconcile anything missed).
-    const referralCredit = await creditReferralForOrder(cfg, orderCode);
+    const skipCreditEmail = outcome.alreadyApproved && outcome.emailAlreadyNotified;
+    const referralCredit = skipCreditEmail
+      ? { credited: false, referrerSlug: '', warningAr: '' }
+      : await creditReferralForOrder(cfg, orderCode);
     if (referralCredit.warningAr) warnings.push(referralCredit.warningAr);
-    // Approve -> customer congrats email (live store + dashboard
-    // links + order code), non-blocking, recorded email_notified.
-    const customerEmail = await fireCustomerDecisionEmail(cfg, orderCode, 'approved');
+    const customerEmail = skipCreditEmail
+      ? { notified: true, provider: 'already', errorAr: '' }
+      : await fireCustomerDecisionEmail(cfg, orderCode, 'approved');
     if (!customerEmail.notified && customerEmail.errorAr) warnings.push(customerEmail.errorAr);
     res.status(200).json({
       ok: true,
@@ -724,14 +1117,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       storeSlug: outcome.storeSlug,
       status: 'approved',
       atomic: outcome.atomic,
-      // Full store_config stamping lives in the admin client
-      // (OwnerAdminPage.handleApproveAndDeploy) — it must still run.
-      stampingRequired: true,
+      // Stamping happened server-side inside this call (FLOW-48);
+      // the admin client must NOT stamp again after the fact.
+      stamped: true,
+      stampingRequired: false,
+      alreadyApproved: outcome.alreadyApproved === true,
       purchasedTemplateSynced: purchased.synced,
       referralCredited: referralCredit.credited,
       referrerSlug: referralCredit.referrerSlug || null,
       customerEmail,
-      messageAr: 'الطلب اتعتمد والمتجر بقى لايف — كمّل خطوة تجهيز المتجر من لوحة الأدمن.',
+      messageAr: outcome.alreadyApproved
+        ? 'الطلب معتمد والمتجر لايف أصلاً — ما اتكررش إيميل ولا إحالة.'
+        : 'الطلب اتعتمد والمتجر بقى لايف.',
       warnings,
     });
   } catch {

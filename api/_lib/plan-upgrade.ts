@@ -269,13 +269,13 @@ export async function storeUpgradeReceipt(
 ): Promise<{ receiptUrl: string; warning?: string }> {
   const match = RECEIPT_DATA_URL_RE.exec(receipt.dataUrl);
   if (!match) return { receiptUrl: receipt.dataUrl };
-  const mime = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
-  const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
+  const mime = match[1] === 'image/jpg' ? 'image/jpeg' : (match[1] ?? 'image/jpeg');
+  const ext = mime === 'application/pdf' ? 'pdf' : (mime.split('/')[1] ?? 'jpg');
   const safeName =
     (receipt.name || `receipt.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) ||
     `receipt.${ext}`;
   const path = `plan-upgrades/${requestCode}/${safeName}`;
-  const bytes = new Uint8Array(Buffer.from(match[2], 'base64'));
+  const bytes = new Uint8Array(Buffer.from(match[2] ?? '', 'base64'));
   const upload = await supabaseStorageUploadDetailed(
     cfg,
     'order-receipts',

@@ -19,3 +19,26 @@ export const isPlatformAdminEmail = (
 ): boolean =>
   typeof email === 'string' &&
   email.trim().toLowerCase() === PLATFORM_ADMIN_EMAIL;
+
+/**
+ * CODE-1 (Wave 2): the ONE admin-session storage key, shared by the
+ * gate (mint/store), googleAuthService (wipe on account switch) and
+ * every reader. Before this, clearAdminSessionStorage removed the
+ * legacy 'sketch_admin_token' while the gate stored the HMAC token
+ * under 'sketch_admin_session_token', so the token survived an
+ * account switch and revived the admin panel for the next account.
+ */
+export const ADMIN_SESSION_STORAGE_KEY = 'sketch_admin_session_token';
+export const ADMIN_AUTH_FLAG_STORAGE_KEY = 'sketch_admin_authenticated';
+export const ADMIN_EMAIL_STORAGE_KEY = 'sketch_admin_email';
+export const ADMIN_AUTH_EXPIRES_STORAGE_KEY = 'sketch_admin_auth_expires';
+/** Pre-CODE-1 key spellings that must also be wiped (never read). */
+export const LEGACY_ADMIN_SESSION_STORAGE_KEYS = ['sketch_admin_token'] as const;
+/** Every key a full admin-session wipe removes from BOTH storages. */
+export const ADMIN_SESSION_STORAGE_KEYS = [
+  ADMIN_SESSION_STORAGE_KEY,
+  ADMIN_AUTH_FLAG_STORAGE_KEY,
+  ADMIN_EMAIL_STORAGE_KEY,
+  ADMIN_AUTH_EXPIRES_STORAGE_KEY,
+  ...LEGACY_ADMIN_SESSION_STORAGE_KEYS,
+] as const;

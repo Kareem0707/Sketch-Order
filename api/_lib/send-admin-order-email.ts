@@ -117,8 +117,8 @@ function receiptAttachment(
   if (receipt.dataUrl) {
     const match = RECEIPT_DATA_URL_RE.exec(receipt.dataUrl.trim());
     if (!match) return null;
-    contentType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
-    base64 = match[2].replace(/\s/g, '');
+    contentType = match[1] === 'image/jpg' ? 'image/jpeg' : (match[1] ?? '');
+    base64 = (match[2] ?? '').replace(/\s/g, '');
   } else if (receipt.base64) {
     base64 = receipt.base64.replace(/\s/g, '');
     if (!/^[A-Za-z0-9+/=]+$/.test(base64)) return null;

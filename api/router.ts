@@ -6,6 +6,7 @@
 import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
+import adminLogout from './_lib/handlers/admin-logout.ts';
 import adminOrders from './_lib/handlers/admin-orders.ts';
 import adminPlanUpgrades from './_lib/handlers/admin-plan-upgrades.ts';
 import adminSettings from './_lib/handlers/admin-settings.ts';
@@ -14,12 +15,15 @@ import adminSupportConversations from './_lib/handlers/admin-support-conversatio
 import adminSupportReply from './_lib/handlers/admin-support-reply.ts';
 import customQuoteInquiry from './_lib/handlers/custom-quote-inquiry.ts';
 import health from './_lib/handlers/health.ts';
+import merchantOrderStatus from './_lib/handlers/merchant-order-status.ts';
 import notifyAdminOrder from './_lib/handlers/notify-admin-order.ts';
 import ordersResend from './_lib/handlers/orders-resend.ts';
 import ordersSubmit from './_lib/handlers/orders-submit.ts';
 import ordersTrack from './_lib/handlers/orders-track.ts';
+import ordersUploadReceipt from './_lib/handlers/orders-upload-receipt.ts';
 import planUpgradeSubmit from './_lib/handlers/plan-upgrade-submit.ts';
 import referral from './_lib/handlers/referral.ts';
+import storeCheckout from './_lib/handlers/store-checkout.ts';
 import supportMessages from './_lib/handlers/support-messages.ts';
 import supportSend from './_lib/handlers/support-send.ts';
 import supportUpload from './_lib/handlers/support-upload.ts';
@@ -31,6 +35,7 @@ type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 export const ROUTES: Record<string, Handler> = {
   'admin/change-password': adminChangePassword,
   'admin/login': adminLogin,
+  'admin/logout': adminLogout,
   'admin/orders': adminOrders,
   'admin/plan-upgrades': adminPlanUpgrades,
   'admin/settings': adminSettings,
@@ -39,12 +44,15 @@ export const ROUTES: Record<string, Handler> = {
   'admin/support/reply': adminSupportReply,
   'custom-quote-inquiry': customQuoteInquiry,
   health,
+  'merchant/order-status': merchantOrderStatus,
   'notify-admin-order': notifyAdminOrder,
   'orders/resend': ordersResend,
   'orders/submit': ordersSubmit,
   'orders/track': ordersTrack,
+  'orders/upload-receipt': ordersUploadReceipt,
   'plan-upgrade/submit': planUpgradeSubmit,
   referral,
+  'store/checkout': storeCheckout,
   'support/messages': supportMessages,
   'support/send': supportSend,
   'support/upload': supportUpload,
@@ -69,22 +77,77 @@ export function routePathOf(req: ApiRequest & { url?: string }): string {
   return raw.replace(/^\/+|\/+$/g, '').replace(/\.ts$/, '');
 }
 
+// WAVE 3 (SEC23): CORS allowlist — never '*'. Production origins
+// only; localhost (any port) is honoured outside production so
+// local dev keeps working. Same-origin requests need no CORS
+// headers at all; these exist for the www/apex pair and dev.
+const CORS_ORIGINS = new Set([
+  'https://sketchorder.vercel.app',
+  'https://www.sketchorder.vercel.app',
+]);
+
+function corsOrigin(req: ApiRequest): string | null {
+  const raw = req.headers.origin;
+  const origin = (Array.isArray(raw) ? (raw[0] ?? '') : (raw ?? '')).trim();
+  if (!origin) return null;
+  if (CORS_ORIGINS.has(origin)) return origin;
+  const e = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env ?? {};
+  const isProd = e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
+  if (!isProd && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    return origin;
+  }
+  return null;
+}
+
 export default async function handler(
   req: ApiRequest & { url?: string },
   res: ApiResponse,
 ): Promise<void> {
+  // Every API response is private/dynamic: no-store, always
+  // (handlers may set it too; the router guarantees it).
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  const origin = corsOrigin(req);
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization, x-admin-session, x-google-credential, x-turnstile-token',
+    );
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if ((req.method ?? '').toUpperCase() === 'OPTIONS') {
+    res.status(origin ? 204 : 403).json(
+      origin ? {} : { ok: false, errorCode: 'cross_origin', messageAr: 'طلب من مصدر غير مسموح.' },
+    );
+    return;
+  }
   const path = routePathOf(req);
   const target = ROUTES[path];
   if (!target) {
-    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.status(404).json({
       ok: false,
       errorCode: 'route_not_found',
       messageAr: 'المسار المطلوب غير موجود.',
-      path,
     });
     return;
   }
   if (req.query) delete req.query.__path;
-  await target(req, res);
+  try {
+    await target(req, res);
+  } catch (err) {
+    // SEC13: last-resort safe error — internals stay in server logs.
+    try {
+      console.error(
+        `[api ${path}] unhandled ${err instanceof Error ? err.message.slice(0, 300) : 'unknown'}`,
+      );
+    } catch { /* logging never breaks the response */ }
+    res.status(500).json({
+      ok: false,
+      errorCode: 'server_error',
+      messageAr: 'حصلت مشكلة على السيرفر — حاول تاني بعد شوية.',
+    });
+  }
 }

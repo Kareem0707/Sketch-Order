@@ -26,7 +26,7 @@ import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-a
 import { env, header, type ApiRequest } from './server.ts';
 import {
   isAdminSessionTokenShape,
-  verifyAdminSessionToken,
+  verifyAdminSessionTokenCurrent,
 } from './admin-session.ts';
 import {
   createSupabaseAdminClient,
@@ -108,7 +108,9 @@ export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminRe
   // 1) HMAC session token (login-minted), either header.
   for (const candidate of [sessionHeader, bearer]) {
     if (candidate && isAdminSessionTokenShape(candidate)) {
-      const claims = verifyAdminSessionToken(candidate);
+      // SEC-7/29: sv must equal admin_settings session_version
+      // (password change / logout revoke every outstanding token).
+      const claims = await verifyAdminSessionTokenCurrent(candidate);
       if (!claims) {
         return { ok: false, email: null, via: null, reason: 'invalid_admin_session_token' };
       }

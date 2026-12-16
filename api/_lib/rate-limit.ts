@@ -1,0 +1,134 @@
+// Sketch Order — WAVE 3 (SEC10) public-endpoint abuse guards:
+// durable rate limiting (durable-rate-limit.ts), optional
+// Cloudflare Turnstile verification, and honeypot detection for
+// the quote/support forms. Shared by every public handler so the
+// limits and the 429 shape live in ONE place.
+import {
+  env,
+  fetchWithTimeout,
+  header,
+  type ApiRequest,
+  type ApiResponse,
+} from './server.ts';
+import { checkDurableRateLimit } from './durable-rate-limit.ts';
+
+export { checkDurableRateLimit } from './durable-rate-limit.ts';
+export { safeApiError } from './safe-error.ts';
+
+/**
+ * Caller IP for rate-limit identity. Vercel sets x-forwarded-for /
+ * x-real-ip at the edge; the FIRST forwarded hop is the client.
+ * Falls back to a shared bucket so a missing header never disables
+ * limiting entirely.
+ */
+export function clientIp(req: ApiRequest): string {
+  const forwarded = header(req, 'x-forwarded-for').split(',')[0]?.trim();
+  const real = header(req, 'x-real-ip').trim();
+  const ip = (forwarded || real || '').slice(0, 64);
+  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : 'unknown';
+}
+
+export interface EnforceRateLimitOptions {
+  /** Stable bucket name, e.g. 'orders-track'. */
+  bucket: string;
+  limit: number;
+  windowSec: number;
+  /** Extra identity (email/phone/code/visitorId); hashed downstream. */
+  identity?: string;
+  messageAr?: string;
+}
+
+/**
+ * Count this request; when over the limit, answer 429 + Retry-After
+ * and return false (caller must stop). Returns true to proceed.
+ */
+export async function enforceRateLimit(
+  req: ApiRequest,
+  res: ApiResponse,
+  opts: EnforceRateLimitOptions,
+): Promise<boolean> {
+  const identity = `${clientIp(req)}${opts.identity ? `|${opts.identity.slice(0, 160)}` : ''}`;
+  const result = await checkDurableRateLimit(
+    `${opts.bucket}:${identity}`,
+    opts.limit,
+    opts.windowSec,
+  );
+  res.setHeader('X-RateLimit-Limit', String(opts.limit));
+  if (result.remaining >= 0) {
+    res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+  }
+  if (result.allowed) return true;
+  res.setHeader('Retry-After', String(result.retryAfterSec));
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.status(429).json({
+    ok: false,
+    errorCode: 'rate_limited',
+    messageAr:
+      opts.messageAr ?? 'طلبات كتير في وقت قصير — استنى شوية وحاول تاني.',
+    retryAfterSec: result.retryAfterSec,
+  });
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Turnstile (optional hook): enforced ONLY when TURNSTILE_SECRET_KEY
+// is configured server-side. Until Kareem creates the (free)
+// Cloudflare widget and the client renders it, this is a no-op —
+// honeypot + rate limits carry the anti-bot load. Once the secret
+// exists, a missing/invalid token fails closed.
+// ---------------------------------------------------------------------------
+export async function verifyTurnstile(
+  req: ApiRequest,
+  body: Record<string, unknown> | null,
+): Promise<boolean> {
+  const secret = (env().TURNSTILE_SECRET_KEY || '').trim();
+  if (!secret) return true;
+  const token = (
+    (typeof body?.turnstileToken === 'string' && body.turnstileToken) ||
+    (typeof body?.['cf-turnstile-response'] === 'string' &&
+      (body['cf-turnstile-response'] as string)) ||
+    header(req, 'x-turnstile-token') ||
+    ''
+  ).trim();
+  if (!token) return false;
+  try {
+    const form = new URLSearchParams({
+      secret,
+      response: token,
+      remoteip: clientIp(req),
+    });
+    const res = await fetchWithTimeout(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+      },
+      5000,
+    );
+    if (!res.ok) return false;
+    const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+    return data?.success === true;
+  } catch {
+    return false;
+  }
+}
+
+export function turnstileConfigured(): boolean {
+  return Boolean((env().TURNSTILE_SECRET_KEY || '').trim());
+}
+
+/**
+ * Honeypot: forms render a hidden `sk_hp_website` field humans
+ * never fill. A non-empty value (or the legacy aliases) = bot.
+ * Callers silently drop the submission with a generic success so
+ * the bot learns nothing.
+ */
+export function isHoneypotTripped(body: Record<string, unknown> | null): boolean {
+  if (!body) return false;
+  for (const field of ['sk_hp_website', 'honeypot', '_hp']) {
+    const v = body[field];
+    if (typeof v === 'string' && v.trim().length > 0) return true;
+  }
+  return false;
+}

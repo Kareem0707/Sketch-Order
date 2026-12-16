@@ -31,7 +31,9 @@
 // no row counts, no customer data — env NAMES and error codes only.
 // Cache-Control: no-store (a cached green light is a lie).
 import { configuredProviders, type EmailProvider } from '../email.ts';
-import { str, type ApiRequest, type ApiResponse } from '../server.ts';
+import { header, str, type ApiRequest, type ApiResponse } from '../server.ts';
+import { verifyAdminRequest } from '../auth-verify.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 import {
   createSupabaseDiagnosticsClient,
   resolveSupabaseAdminEnv,
@@ -256,10 +258,10 @@ export async function buildHealthReport(): Promise<HealthReport> {
       Promise.all(HEALTH_BUCKETS.map((bucket) => probeBucket(client, bucket))),
     ]);
     HEALTH_TABLES.forEach((table, i) => {
-      tables[table] = tableResults[i];
+      tables[table] = tableResults[i] ?? notProbed('probe missing');
     });
     HEALTH_BUCKETS.forEach((bucket, i) => {
-      buckets[bucket] = bucketResults[i];
+      buckets[bucket] = bucketResults[i] ?? { ...notProbed('probe missing'), exists: false, private: null };
     });
     if (!usingServiceRole) {
       // Anon probes can prove a table is missing, but a permission
@@ -337,13 +339,49 @@ export async function buildHealthReport(): Promise<HealthReport> {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   if ((req.method ?? 'GET').toUpperCase() !== 'GET') {
-    res.status(405).json({ ok: false, error: 'Method not allowed — use GET /api/health' });
+    res.status(405).json({ ok: false, status: 'method_not_allowed' });
+    return;
+  }
+  // WAVE 3 (SEC12): unauthenticated callers get ONLY { ok, status }.
+  // The full diagnostics report (tables/buckets/env names/errors)
+  // is platform-admin only.
+  // Task C (fast unauth): unauthenticated callers also no longer pay
+  // for — or trigger — the full probe suite (6 table probes + 2
+  // bucket probes against Supabase on every anonymous hit). Their
+  // `ok` is a cheap, network-free config-liveness check (service-role
+  // env present with the right key role + an email provider
+  // configured); the honest deep verdict is the admin report below.
+  // Requests carrying no credentials at all skip even the auth check.
+  const fastUnauth = () => {
+    const ok =
+      resolveSupabaseAdminEnv().configured && configuredProviders().length > 0;
+    res.status(200).json({ ok, status: ok ? 'ok' : 'degraded' });
+  };
+  const hasCredentials = Boolean(
+    header(req, 'authorization').trim() || header(req, 'x-admin-session').trim(),
+  );
+  if (!hasCredentials) {
+    // No credentials: answer immediately. No auth check, no probes,
+    // and no durable rate-limit write either (that is itself a DB
+    // round-trip per hit, and this response touches nothing).
+    fastUnauth();
+    return;
+  }
+  // Credentialed requests keep the rate limit: verifying a JWT costs
+  // a Supabase Auth call, so guessing must stay throttled.
+  if (!(await enforceRateLimit(req, res, { bucket: 'health', limit: 60, windowSec: 60 }))) {
+    return;
+  }
+  const isAdmin = (await verifyAdminRequest(req).catch(() => null))?.ok === true;
+  if (!isAdmin) {
+    fastUnauth();
     return;
   }
   try {
-    res.status(200).json(await buildHealthReport());
+    const report = await buildHealthReport();
+    res.status(200).json(report);
   } catch (err) {
     // A diagnostics endpoint must still answer with exact errors.
     res.status(200).json({

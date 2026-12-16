@@ -54,7 +54,13 @@
 //     migration has run (sequential fallback, atomic:false stated),
 //     and the saved row is readback-verified by id before success.
 //   - Idempotent retry: same orderCode + subdomain already saved ->
-//     ok:true, duplicate:true, no second row.
+//     ok:true, duplicate:true, no second row, no second promo claim
+//     (the duplicate check runs before pricing/promo).
+//   - Wave 1 money integrity: price ONLY from admin_pricing_plans
+//     (missing/inactive/unpriced plan rejects — SEC-33, no fallback
+//     prices); admin promo use claimed by atomic conditional UPDATE
+//     bound to this order and released if the write fails
+//     (FLOW-2/3); client amount/discountPct never trusted.
 //
 // Payload (aliases accepted): { orderCode?/id?, clientName/
 // customerName, customerEmail/email, whatsappNumber/whatsapp,
@@ -88,12 +94,15 @@ import {
   supabaseStorageDownloadBase64,
   supabaseStorageUploadDetailed,
   syncCustomerRecords,
+  verifyUser,
   withTimeout,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
+import { decodeBase64Upload, sniffReceiptType, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
 import {
   normalizeEmail,
@@ -106,11 +115,21 @@ import {
   recordReferralForOrder,
   validateReferralCode as validateReferral,
 } from '../referral.ts';
-import { isReferralCodeShape } from '../../../config/referral.ts';
+import { canonicalizeEmail, isReferralCodeShape } from '../../../config/referral.ts';
+import {
+  isTerminalOrderStatus,
+  normalizeGovernorateStrict,
+  priceBreakdown,
+  slugValidationError,
+  storeHoldsSlug,
+  templateIdValidationError,
+} from '../order-validation.ts';
 
-// Known live pricing (admin_pricing_plans seed): used only when the
-// client omits amount for a fixed-price plan. Custom = null amount.
-const PLAN_PRICES: Record<string, number | null> = { standard: 1250, pro: 2400, custom: null };
+// Wave 1 (SEC-33/FLOW-2/3): NO fallback prices anywhere. The charged
+// amount derives ONLY from the published admin_pricing_plans row
+// (must exist and be active) minus a DB-verified promo/referral.
+// A missing/inactive/unpriced plan row rejects the order — selling
+// at a stale hardcoded price is never the fallback.
 const PLAN_NAMES: Record<string, string> = {
   standard: 'الأساسية (Standard)',
   pro: 'الاحترافية (Pro)',
@@ -210,13 +229,13 @@ export function validate(body: Record<string, unknown>): {
   // Slug canonical form: lower-case, spaces/underscores -> '-',
   // pasted store URLs unwrapped (see _lib/normalize.ts).
   const subdomain = normalizeSlug(str(body.subdomain ?? body.storeSlug ?? body.slug, 300));
-  if (!subdomain) {
-    errors.subdomain = 'رابط المتجر لازم حروف إنجليزية صغيرة وأرقام وشرطات بس.';
-  }
+  const slugError = slugValidationError(subdomain);
+  if (slugError) errors.subdomain = slugError;
   const plan = normalizePlan(str(body.selectedPlan ?? body.plan ?? body.plan_id, 40));
   if (!plan) errors.selectedPlan = 'الباقة مش معروفة.';
-  const templateId = str(body.templateId ?? body.template_id ?? body.templateSlug, 80);
-  if (!templateId) errors.templateId = 'القالب مطلوب.';
+  const templateId = str(body.templateId ?? body.template_id ?? body.templateSlug, 80).toLowerCase();
+  const templateError = templateIdValidationError(templateId);
+  if (templateError) errors.templateId = templateError;
   const paymentRaw = str(body.paymentMethod ?? body.payment_method, 40).toLowerCase();
   const paymentMethod =
     paymentRaw === 'vodafone_cash' ? 'vodafone_cash' : paymentRaw === 'instapay' ? 'instapay' : null;
@@ -246,28 +265,27 @@ export function validate(body: Record<string, unknown>): {
     errors.receipt = 'إيصال التحويل لازم يترفع كصورة — رابط خارجي مش مقبول.';
   }
 
-  // Amount is NEVER trusted from the client (QA Stage2): fixed plans
-  // derive from PLAN_PRICES here; the handler re-derives from the
-  // published admin_pricing_plans price + a DB-verified promo before
-  // saving. A promo claim must at least be arithmetically consistent
-  // with the plan price, else it is rejected outright.
+  // Amount is NEVER trusted from the client and NEVER derived here:
+  // the handler prices the order from admin_pricing_plans + a
+  // DB-verified promo/referral (authoritative, Wave 1). The client's
+  // discountPct is kept only as a display claim — if it disagrees
+  // with the DB percentage the order is rejected so the charged
+  // total can never silently drift from the total the buyer saw.
   const promoCode = str(body.promoCode ?? body.promo_code, 60).toUpperCase().replace(/\s+/g, '');
-  const discountPct = numOrNull(body.discountPct ?? body.discount_pct);
-  let amount: number | null = plan ? PLAN_PRICES[plan] : null;
-  let originalAmount: number | null = null;
-  if (plan && plan !== 'custom' && promoCode) {
-    if (!discountPct || discountPct <= 0 || discountPct > 100) {
-      errors.promoCode = 'كود الخصم مش صالح.';
-    } else {
-      originalAmount = PLAN_PRICES[plan];
-      amount = Math.max(0, Math.round((originalAmount ?? 0) * (1 - discountPct / 100)));
-    }
+  const claimedPct = numOrNull(body.discountPct ?? body.discount_pct);
+  const discountPct =
+    claimedPct && claimedPct > 0 && claimedPct <= 100 ? claimedPct : null;
+  const amount: number | null = null;
+  const originalAmount: number | null = null;
+  const governorateRaw = str(body.governorate, 80);
+  const governorate = normalizeGovernorateStrict(governorateRaw);
+  if (!governorate) {
+    errors.governorate = 'المحافظة لازم تكون واحدة من محافظات مصر الـ27.';
   }
 
   if (Object.keys(errors).length || !plan || !paymentMethod) return { order: null, errors };
 
   const storeConfigRaw = body.customStoreConfig ?? body.storeConfig ?? body.store_config;
-  const governorate = str(body.governorate, 80);
   const storeConfig =
     storeConfigRaw && typeof storeConfigRaw === 'object'
       ? { ...(storeConfigRaw as Record<string, unknown>), ...(governorate ? { governorate } : {}) }
@@ -285,7 +303,7 @@ export function validate(body: Record<string, unknown>): {
       brandName,
       subdomain,
       plan,
-      planName: str(body.planName ?? body.plan_name, 120) || PLAN_NAMES[plan],
+      planName: str(body.planName ?? body.plan_name, 120) || (PLAN_NAMES[plan] ?? plan),
       amount,
       templateId,
       templateName: str(body.templateName ?? body.template_name, 80) || templateId,
@@ -313,11 +331,11 @@ export function validate(body: Record<string, unknown>): {
 // ---------------------------------------------------------------------------
 
 interface ReceiptResult {
-  /** admin_orders.receipt_url: order-receipts path, https URL, or data-URL fallback. */
   adminReceiptUrl: string;
-  /** website_orders.receipt_path: legacy receipts-bucket path, or null. */
   websiteReceiptPath: string | null;
   warning?: string;
+  /** FLOW-11: receipt supplied but stored NOWHERE — no success. */
+  failed?: boolean;
 }
 
 async function storeReceipt(
@@ -334,13 +352,13 @@ async function storeReceipt(
     };
   }
   const match = RECEIPT_DATA_URL_RE.exec(order.receiptDataUrl);
-  if (!match) return { adminReceiptUrl: order.receiptDataUrl, websiteReceiptPath: null };
-  const mime = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
-  const ext = mime === 'application/pdf' ? 'pdf' : mime.split('/')[1];
+  if (!match) return { adminReceiptUrl: '', websiteReceiptPath: null, failed: true, warning: 'صيغة الإيصال غير صالحة.' };
+  const mime = match[1] === 'image/jpg' ? 'image/jpeg' : (match[1] ?? 'image/jpeg');
+  const ext = mime === 'application/pdf' ? 'pdf' : (mime.split('/')[1] ?? 'jpg');
   const safeName =
     (order.receiptName || `receipt.${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) ||
     `receipt.${ext}`;
-  const bytes = new Uint8Array(Buffer.from(match[2], 'base64'));
+  const bytes = new Uint8Array(Buffer.from(match[2] ?? '', 'base64'));
 
   const orderReceiptsPath = `${order.orderCode}/${safeName}`;
   const legacyPath = `receipts/${rowUuid}/${safeName}`;
@@ -361,15 +379,21 @@ async function storeReceipt(
           }),
     };
   }
-  // Storage unavailable (bucket not created yet / upload rejected):
-  // keep the compressed data URL on the admin mirror so the receipt
-  // survives; the legacy viewer simply has no signed URL for it.
-  // The warning carries the EXACT storage error (e.g. Bucket not
-  // found) — never a blanket permissions claim.
+  if (legacy.ok) {
+    // Receipt IS stored (legacy bucket) — success with warning.
+    return {
+      adminReceiptUrl: legacyPath,
+      websiteReceiptPath: legacyPath,
+      warning: `رفع الإيصال لـ order-receipts فشل [${primary.code}]: ${primary.message} — اتحفظ في receipts.`,
+    };
+  }
+  // FLOW-11: both buckets failed. A data-URL in a DB column is not
+  // durable receipt storage — the order must NOT report success.
   return {
-    adminReceiptUrl: order.receiptDataUrl,
-    websiteReceiptPath: legacy.ok ? legacyPath : null,
-    warning: `رفع الإيصال للتخزين الخاص (order-receipts) فشل [${primary.code}]: ${primary.message} — اتحفظت نسخة مضغوطة مع الطلب في لوحة الأدمن.`,
+    adminReceiptUrl: '',
+    websiteReceiptPath: null,
+    failed: true,
+    warning: `رفع إيصال التحويل فشل في التخزين الخاص [${primary.code}]: ${primary.message} — الطلب لم يُحفظ، حاول تاني.`,
   };
 }
 
@@ -413,6 +437,232 @@ async function receiptForEmail(
   return null;
 }
 
+
+// ---------------------------------------------------------------------------
+// Authoritative pricing + atomic promo claim (Wave 1: SEC-33,
+// FLOW-2/3, SEC-8). Exported for orders-resend, which must re-derive
+// money the same way and never trust client money fields.
+// ---------------------------------------------------------------------------
+
+export interface PlanPriceResult {
+  ok: boolean;
+  /** Published price for fixed plans; null for custom (quoted). */
+  price: number | null;
+  /** HTTP status to answer when !ok. */
+  status: number;
+  code: string;
+  messageAr: string;
+  detail: string;
+}
+
+/**
+ * The ONLY price source: the admin_pricing_plans row for the plan.
+ * Missing row, inactive plan (SEC-33), unreadable table, or a fixed
+ * plan with no positive published price all FAIL CLOSED — there is
+ * no hardcoded fallback price to sell at.
+ */
+export async function authoritativePlanPrice(
+  cfg: SupabaseConfig,
+  plan: 'standard' | 'pro' | 'custom',
+): Promise<PlanPriceResult> {
+  const fail = (status: number, code: string, messageAr: string, detail: string): PlanPriceResult => ({
+    ok: false, price: null, status, code, messageAr, detail,
+  });
+  const res = await supabaseRest(
+    cfg,
+    `admin_pricing_plans?id=eq.${ADMIN_PLAN_IDS[plan]}&select=current_price_egp,is_active,is_custom_price&limit=1`,
+  );
+  if (!res.ok) {
+    const err = dbError('admin_pricing_plans_lookup', res);
+    return fail(
+      502, 'pricing_unavailable',
+      'تعذّر التأكد من سعر الباقة من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
+      formatDbError(err),
+    );
+  }
+  const row = Array.isArray(res.data) && res.data.length
+    ? (res.data[0] as Record<string, unknown>)
+    : null;
+  if (!row) {
+    return fail(
+      409, 'plan_unavailable',
+      'الباقة دي مش متاحة للشراء حالياً — اختار باقة تانية أو كلّمنا واتساب.',
+      `admin_pricing_plans row ${ADMIN_PLAN_IDS[plan]} not found`,
+    );
+  }
+  if (row.is_active === false) {
+    return fail(
+      409, 'plan_inactive',
+      'الباقة دي موقوفة حالياً ومش متاحة للشراء — اختار باقة تانية أو كلّمنا واتساب.',
+      `admin_pricing_plans row ${ADMIN_PLAN_IDS[plan]} is_active=false`,
+    );
+  }
+  if (plan === 'custom') {
+    return { ok: true, price: null, status: 200, code: '', messageAr: '', detail: '' };
+  }
+  const price = numOrNull(row.current_price_egp);
+  if (!price) {
+    return fail(
+      409, 'plan_unpriced',
+      'سعر الباقة دي مش منشور حالياً — كلّمنا واتساب لإتمام الطلب.',
+      `admin_pricing_plans row ${ADMIN_PLAN_IDS[plan]} current_price_egp missing/invalid`,
+    );
+  }
+  return { ok: true, price, status: 200, code: '', messageAr: '', detail: '' };
+}
+
+export interface PromoClaim {
+  code: string;
+  discountPct: number;
+  /** used_count value this claim incremented TO (CAS anchor). */
+  claimedUsedCount: number;
+}
+
+export type PromoClaimResult =
+  | { ok: true; claim: PromoClaim }
+  | { ok: false; status: number; code: string; messageAr: string; detail: string };
+
+const PROMO_INVALID_AR = 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.';
+
+/**
+ * Atomically claim ONE use of an admin promo code, bound to the
+ * order being saved (the caller stores promo_code on the order row
+ * and releases the claim if the order write ultimately fails).
+ *
+ * Mechanism: conditional UPDATE (compare-and-swap on used_count)
+ * via PostgREST — PATCH ...?code=eq.X&is_active=eq.true
+ * &used_count=eq.<observed>&or=(expires_at.is.null,
+ * expires_at.gt.<now>) SET used_count=<observed>+1 with
+ * return=representation. Exactly one concurrent claim can win a
+ * given observed value; losers re-read (bounded) and either claim
+ * the next value or see the code exhausted/inactive/expired.
+ * FLOW-3 exhaustion race and FLOW-2 double-redeem (client redeem
+ * deleted; idempotent order retry returns before this is reached)
+ * are both closed by construction. A DB error fails CLOSED: the
+ * order is never saved discounted-but-uncounted.
+ *
+ * claimedPct (what the buyer saw) must match the DB percentage, so
+ * charged total == displayed total; pass null to accept the DB pct.
+ */
+export async function claimPromoUse(
+  cfg: SupabaseConfig,
+  rawCode: string,
+  claimedPct: number | null,
+): Promise<PromoClaimResult> {
+  const code = rawCode.trim().toUpperCase();
+  const fail = (status: number, errCode: string, messageAr: string, detail: string): PromoClaimResult => ({
+    ok: false, status, code: errCode, messageAr, detail,
+  });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const read = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=discount_pct,is_active,expires_at,max_uses,used_count&limit=1`,
+    );
+    if (!read.ok) {
+      const err = dbError('admin_promo_codes_lookup', read);
+      return fail(
+        502, 'promo_unavailable',
+        'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
+        formatDbError(err),
+      );
+    }
+    const promo = Array.isArray(read.data) && read.data.length
+      ? (read.data[0] as Record<string, unknown>)
+      : null;
+    const pct = promo ? numOrNull(promo.discount_pct) : null;
+    const expired = promo?.expires_at
+      ? new Date(String(promo.expires_at)).getTime() <= Date.now()
+      : false;
+    const usedCount = Math.max(0, Math.floor(Number(promo?.used_count ?? 0)) || 0);
+    const maxUses = promo?.max_uses == null ? null : Number(promo.max_uses);
+    const exhausted = maxUses != null && Number.isFinite(maxUses) && usedCount >= maxUses;
+    if (!promo || promo.is_active === false || expired || exhausted || !pct || pct > 100) {
+      return fail(400, 'promo_invalid', PROMO_INVALID_AR, `promo ${code} not claimable`);
+    }
+    if (claimedPct !== null && claimedPct !== pct) {
+      return fail(
+        400, 'promo_changed',
+        'نسبة خصم الكود اتغيّرت — راجع الإجمالي الجديد وحاول تاني.',
+        `promo ${code} db pct ${pct} != claimed ${claimedPct}`,
+      );
+    }
+    const nowIso = new Date().toISOString();
+    const patch = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(code)}` +
+        `&is_active=eq.true&used_count=eq.${usedCount}` +
+        `&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(nowIso)})`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ used_count: usedCount + 1 }),
+      },
+    );
+    if (!patch.ok) {
+      const err = dbError('admin_promo_codes_claim', patch);
+      return fail(
+        502, 'promo_unavailable',
+        'تعذّر تسجيل استخدام كود الخصم — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
+        formatDbError(err),
+      );
+    }
+    if (Array.isArray(patch.data) && patch.data.length === 1) {
+      return { ok: true, claim: { code, discountPct: pct, claimedUsedCount: usedCount + 1 } };
+    }
+    // 0 rows: a concurrent claim/edit won this used_count value.
+    // Re-read and retry against the fresh value (bounded above).
+  }
+  return fail(
+    409, 'promo_busy',
+    'كود الخصم عليه ضغط حالياً — حاول تاني بعد لحظات.',
+    `promo ${code} CAS contention after 5 attempts`,
+  );
+}
+
+/**
+ * Release a claim whose order write ultimately failed, so a failed
+ * submit never burns a promo use. CAS on the claimed value: if a
+ * later claim already moved used_count past it, this decrement is
+ * still exact only when our value is current — otherwise we retry
+ * against the fresh value a bounded number of times (decrement by
+ * one, never below 0). Best-effort with exact logging; the order
+ * failure response is never masked by a release failure.
+ */
+export async function releasePromoUse(
+  cfg: SupabaseConfig,
+  claim: PromoClaim,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const read = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(claim.code)}&select=used_count&limit=1`,
+    );
+    if (!read.ok || !Array.isArray(read.data) || !read.data.length) return false;
+    const current = Math.max(
+      0,
+      Math.floor(Number((read.data[0] as Record<string, unknown>).used_count ?? 0)) || 0,
+    );
+    if (current === 0) return true;
+    const patch = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(claim.code)}&used_count=eq.${current}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ used_count: current - 1 }),
+      },
+    );
+    if (patch.ok && Array.isArray(patch.data) && patch.data.length === 1) return true;
+    if (!patch.ok) {
+      const err = dbError('admin_promo_codes_release', patch);
+      console.error(`[promo] release failed code=${claim.code} ${formatDbError(err)}`);
+      return false;
+    }
+  }
+  console.error(`[promo] release contention code=${claim.code}`);
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Handler — zero unhandled 500s: the whole body is wrapped and every
 // failure answers structured JSON { ok:false, stage, code, details,
@@ -421,6 +671,10 @@ async function receiptForEmail(
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   let orderCodeForError = '';
+  // Set once a promo use is claimed; the outer catch releases it if
+  // an unexpected failure escapes after the claim (order-absent
+  // probe inside decides — a landed order keeps its claim).
+  let releaseClaimOnFailure: (() => Promise<void>) | null = null;
   try {
     res.setHeader('Cache-Control', 'no-store');
     if (!isSameOrigin(req)) {
@@ -445,6 +699,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    // WAVE 3 (SEC10): durable rate limit before any DB/email work.
+    if (
+      !(await enforceRateLimit(req, res, {
+        bucket: 'orders-submit',
+        limit: 10,
+        windowSec: 600,
+        identity: str(body.customerEmail ?? body.email ?? body.customer_email, 200).toLowerCase() || undefined,
+      }))
+    ) {
+      return;
+    }
     const { order, errors } = validate(body);
     if (!order) {
       res.status(400).json({
@@ -459,6 +724,33 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
     orderCodeForError = order.orderCode;
+    // SEC-9/24: server_verified is stamped ONLY when a verified
+    // identity (Supabase JWT / Google credential) matches the order
+    // email canonically. A client-claimed isGoogleVerified never
+    // sets it; guests simply stay unverified (referral pending).
+    const verifiedIdentity = await verifyUser(req, body).catch(() => null);
+    const identityServerVerified = Boolean(
+      verifiedIdentity &&
+        canonicalizeEmail(verifiedIdentity.email) &&
+        canonicalizeEmail(verifiedIdentity.email) ===
+          canonicalizeEmail(order.customerEmail),
+    );
+    // WAVE 3 (SEC11/21/34): receipt bytes must sniff as
+    // JPEG/PNG/WebP/PDF and match the declared data-URL mime.
+    if (order.receiptDataUrl) {
+      const decoded = decodeBase64Upload(order.receiptDataUrl, MAX_RECEIPT_BYTES);
+      const sniffed = decoded ? sniffReceiptType(decoded.bytes) : null;
+      const declared = (decoded?.declaredMime ?? '').replace('image/jpg', 'image/jpeg');
+      if (!sniffed || (declared && declared !== sniffed.mime)) {
+        res.status(400).json({
+          ok: false, stage: 'validation', code: 'bad_receipt_type',
+          errorCode: 'validation',
+          messageAr: 'الإيصال لازم يكون صورة JPG أو PNG أو WebP أو ملف PDF سليم.',
+          orderCode: order.orderCode,
+        });
+        return;
+      }
+    }
 
     const cfg = getAdminSupabase();
     if (!cfg) {
@@ -470,86 +762,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     const warnings: string[] = [];
 
-    // Authoritative pricing (QA Stage2): published plan price wins
-    // over the static fallback, and a promo code must exist in
-    // admin_promo_codes (active, unexpired, uses left) with the exact
-    // discount claimed — a fabricated code is a 400, never a discount.
-    if (order.plan !== 'custom') {
-      const planRow = await supabaseRest(
-        cfg,
-        `admin_pricing_plans?id=eq.${ADMIN_PLAN_IDS[order.plan]}&select=current_price_egp,is_active&limit=1`,
-      );
-      const published = Array.isArray(planRow.data) ? (planRow.data[0] as Record<string, unknown>) : null;
-      const publishedPrice = published && published.is_active !== false
-        ? numOrNull(published.current_price_egp)
-        : null;
-      const basePrice = publishedPrice ?? PLAN_PRICES[order.plan] ?? 0;
-      if (order.promoCode) {
-        const promoRow = await supabaseRest(
-          cfg,
-          `admin_promo_codes?code=eq.${encodeURIComponent(order.promoCode)}&select=discount_pct,is_active,expires_at,max_uses,used_count&limit=1`,
-        );
-        const promo = Array.isArray(promoRow.data) ? (promoRow.data[0] as Record<string, unknown>) : null;
-        const pct = promo ? numOrNull(promo.discount_pct) : null;
-        const expired = promo?.expires_at ? new Date(String(promo.expires_at)).getTime() <= Date.now() : false;
-        const exhausted = promo?.max_uses != null && Number(promo.used_count ?? 0) >= Number(promo.max_uses);
-        const adminPromoOk = Boolean(
-          promo && promo.is_active !== false && !expired && !exhausted && pct && pct === order.discountPct,
-        );
-        if (adminPromoOk && pct) {
-          order.originalAmount = basePrice;
-          order.amount = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
-        } else if (isReferralCodeShape(order.promoCode)) {
-          // Referral coupon {SLUG}SK: 10% when the referrer store is
-          // active and it is not a self-referral (api/_lib/referral).
-          // Admin promos win first (above) so a created code ending
-          // in SK keeps its own discount.
-          const referral = await validateReferral(cfg, order.promoCode, {
-            slug: order.subdomain,
-            email: order.customerEmail,
-          });
-          if (!referral.valid || order.discountPct !== REFERRAL_DISCOUNT_PCT) {
-            res.status(400).json({
-              ok: false, savedToCloud: false, stage: 'validation', code: 'referral_invalid',
-              errorCode: 'referral_invalid',
-              messageAr:
-                referral.reason === 'self_referral'
-                  ? 'ما ينفعش تستخدم كود إحالة متجرك على طلبك نفسه — شيله وحاول تاني.'
-                  : referral.reason === 'store_not_active'
-                    ? 'كود الإحالة ده لمتجر مش مفعّل حالياً — شيله وحاول تاني.'
-                    : 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
-              orderCode: order.orderCode,
-            });
-            return;
-          }
-          order.referralCode = referral.code;
-          order.referrerSlug = referral.referrerSlug;
-          order.referrerOwnerEmail = referral.referrerOwnerEmail;
-          order.originalAmount = basePrice;
-          order.amount = Math.max(
-            0,
-            Math.round(basePrice * (1 - REFERRAL_DISCOUNT_PCT / 100)),
-          );
-        } else {
-          res.status(400).json({
-            ok: false, savedToCloud: false, stage: 'validation', code: 'promo_invalid',
-            errorCode: 'promo_invalid',
-            messageAr: 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
-            orderCode: order.orderCode,
-          });
-          return;
-        }
-      } else {
-        order.amount = basePrice;
-        order.originalAmount = null;
-        order.discountPct = null;
-      }
-    }
-
-    // Idempotent retry / slug-taken checks against the source of truth.
+    // Idempotent retry FIRST (FLOW-2): a retry of an already-saved
+    // order returns duplicate:true before pricing/promo, so it can
+    // never re-claim a promo use, re-price, or double-write — even
+    // if the promo has since been exhausted/deactivated or the plan
+    // price changed after the original save.
     const byCode = await supabaseRest(
       cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id,display_id,subdomain,status&limit=1`,
+      `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id,display_id,subdomain,status,customer_email,referral_code,referrer_slug,selected_plan,amount,original_amount,discount_pct,promo_code,store_config&limit=1`,
     );
     if (!byCode.ok && byCode.status >= 400) {
       const err = dbError('website_orders_lookup', byCode);
@@ -567,12 +787,54 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         : null;
     if (existingByCode) {
       if (str(existingByCode.subdomain) === order.subdomain) {
+        // Heal a referral row whose recording failed on the first
+        // attempt (unique on referred slug/code — safe to replay).
+        const existingReferral = str(existingByCode.referral_code, 60);
+        const existingReferrer = str(existingByCode.referrer_slug, 80);
+        if (existingReferral && existingReferrer) {
+          await recordReferralForOrder(cfg, {
+            orderCode: order.orderCode,
+            referredSlug: order.subdomain,
+            referredOwnerEmail: str(existingByCode.customer_email, 200) || order.customerEmail,
+            referrerSlug: existingReferrer,
+            referrerOwnerEmail: '',
+            couponCode: existingReferral,
+            serverVerified: identityServerVerified,
+          }).catch(() => null);
+        }
+        if (identityServerVerified) {
+          // Heal the stamp on an idempotent retry that now carries
+          // proof (best-effort; pre-Wave-2-SQL the column is absent).
+          await supabaseRest(
+            cfg,
+            `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}`,
+            {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: JSON.stringify({ server_verified: true }),
+            },
+            8000,
+          ).catch(() => null);
+        }
+        const dupConfig = existingByCode.store_config as Record<string, unknown> | null;
         res.status(200).json({
           ok: true,
           savedToCloud: true,
           duplicate: true,
           orderCode: order.orderCode,
           sync: { websiteOrders: true },
+          breakdown: priceBreakdown({
+            plan: str(existingByCode.selected_plan, 40) || order.plan,
+            originalAmount: numOrNull(existingByCode.original_amount),
+            discountPct: numOrNull(existingByCode.discount_pct),
+            amount: numOrNull(existingByCode.amount),
+            promoCode: str(existingByCode.promo_code, 60),
+            referralCode: existingReferral,
+            governorate: str(dupConfig?.governorate, 80) || order.governorate,
+            slug: order.subdomain,
+            orderCode: order.orderCode,
+            status: str(existingByCode.status, 40) || 'pending_review',
+          }),
           warnings: ['الطلب ده كان محفوظ قبل كده بنفس الرقم — ما اتعملش نسخة تانية.'],
         });
         return;
@@ -586,9 +848,127 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+
+    // Authoritative pricing (Wave 1, SEC-33): admin_pricing_plans is
+    // the only price source; missing/inactive/unpriced plan rejects.
+    // Promo/referral percentages come from the DB, never the client.
+    // The promo use itself is claimed atomically AFTER the slug
+    // check, immediately before the order write, and released if
+    // that write ultimately fails (see claimPromoUse).
+    let promoClaim: PromoClaim | null = null;
+    let promoClaimSettled = false;
+    const releaseClaimIfOrderAbsent = async (): Promise<void> => {
+      if (!promoClaim || promoClaimSettled) return;
+      promoClaimSettled = true;
+      // Ambiguous write outcomes: if the order row actually landed,
+      // the claim belongs to it and must NOT be released.
+      const probe = await supabaseRest(
+        cfg,
+        `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id&limit=1`,
+        {},
+        10000,
+      ).catch(() => null);
+      const landed =
+        probe?.ok && Array.isArray(probe.data) && probe.data.length > 0;
+      if (!landed) await releasePromoUse(cfg, promoClaim);
+    };
+    releaseClaimOnFailure = releaseClaimIfOrderAbsent;
+    const pricing = await authoritativePlanPrice(cfg, order.plan);
+    if (!pricing.ok) {
+      res.status(pricing.status).json({
+        ok: false, savedToCloud: false, stage: 'pricing', code: pricing.code,
+        details: pricing.detail, errorCode: pricing.code,
+        messageAr: pricing.messageAr, orderCode: order.orderCode,
+      });
+      return;
+    }
+    if (order.plan !== 'custom') {
+      const basePrice = pricing.price as number;
+      if (!order.promoCode) {
+        order.amount = basePrice;
+        order.originalAmount = null;
+        order.discountPct = null;
+      } else {
+        // Admin promo first (a created code ending in SK keeps its
+        // own discount); referral shape is the fallback. We only
+        // PEEK here to decide which path prices the order — the
+        // authoritative claim (admin) / validation (referral) runs
+        // after the slug check so a slug rejection burns nothing.
+        const peek = await supabaseRest(
+          cfg,
+          `admin_promo_codes?code=eq.${encodeURIComponent(order.promoCode)}&select=code&limit=1`,
+        );
+        if (!peek.ok) {
+          const err = dbError('admin_promo_codes_lookup', peek);
+          res.status(502).json({
+            ok: false, savedToCloud: false, stage: 'promo', code: 'promo_unavailable',
+            details: formatDbError(err), errorCode: 'promo_unavailable',
+            messageAr: 'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
+            orderCode: order.orderCode,
+          });
+          return;
+        }
+        const isAdminPromo = Array.isArray(peek.data) && peek.data.length > 0;
+        if (!isAdminPromo && isReferralCodeShape(order.promoCode)) {
+          const referral = await validateReferral(cfg, order.promoCode, {
+            slug: order.subdomain,
+            email: order.customerEmail,
+          });
+          if (
+            !referral.valid ||
+            (order.discountPct !== null && order.discountPct !== REFERRAL_DISCOUNT_PCT)
+          ) {
+            res.status(400).json({
+              ok: false, savedToCloud: false, stage: 'validation', code: 'referral_invalid',
+              errorCode: 'referral_invalid',
+              messageAr:
+                referral.reason === 'self_referral'
+                  ? 'ما ينفعش تستخدم كود إحالة متجرك على طلبك نفسه — شيله وحاول تاني.'
+                  : referral.reason === 'store_not_active'
+                    ? 'كود الإحالة ده لمتجر مش مفعّل حالياً — شيله وحاول تاني.'
+                    : 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+              orderCode: order.orderCode,
+            });
+            return;
+          }
+          order.referralCode = referral.code;
+          order.referrerSlug = referral.referrerSlug;
+          order.referrerOwnerEmail = referral.referrerOwnerEmail;
+          order.discountPct = REFERRAL_DISCOUNT_PCT;
+          order.originalAmount = basePrice;
+          order.amount = Math.max(
+            0,
+            Math.round(basePrice * (1 - REFERRAL_DISCOUNT_PCT / 100)),
+          );
+        } else if (isAdminPromo) {
+          // Priced at claim time below (DB pct, CAS-incremented).
+          order.originalAmount = basePrice;
+        } else {
+          res.status(400).json({
+            ok: false, savedToCloud: false, stage: 'validation', code: 'promo_invalid',
+            errorCode: 'promo_invalid',
+            messageAr: 'كود الخصم مش صالح أو منتهي — شيله وحاول تاني.',
+            orderCode: order.orderCode,
+          });
+          return;
+        }
+      }
+    } else {
+      // Custom = quoted later; no promo, no amount (validate()
+      // already strips promoCode for custom).
+      order.amount = null;
+      order.originalAmount = null;
+      order.discountPct = null;
+    }
+
+    // FLOW-7: rejected/cancelled/archived orders do NOT hold the
+    // slug forever; an active/pending tenant store does. (The DB
+    // partial unique index in wave4-data-safety.sql enforces the
+    // same rule; pre-SQL the old unique(subdomain) may still 23505,
+    // surfaced honestly as slug_taken below.)
     const bySlug = await supabaseRest(
       cfg,
-      `website_orders?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=display_id&limit=1`,
+      `website_orders?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=display_id,status&limit=50`,
     );
     if (!bySlug.ok && bySlug.status >= 400) {
       const err = dbError('website_orders_lookup', bySlug);
@@ -599,30 +979,99 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       );
       return;
     }
-    if (bySlug.ok && Array.isArray(bySlug.data) && bySlug.data.length) {
+    const slugOrders = bySlug.ok && Array.isArray(bySlug.data)
+      ? (bySlug.data as Record<string, unknown>[])
+      : [];
+    if (slugOrders.some((r) => !isTerminalOrderStatus(str(r.status, 40)))) {
       res.status(409).json({
         ok: false, savedToCloud: false, stage: 'website_orders_lookup',
-        code: 'slug_taken', details: `subdomain ${order.subdomain} already has an order`,
+        code: 'slug_taken', details: `subdomain ${order.subdomain} has an active order`,
         errorCode: 'slug_taken',
         messageAr: 'رابط المتجر ده محجوز لطلب تاني — اختار رابط مختلف.',
         orderCode: order.orderCode,
       });
       return;
     }
+    const byStore = await supabaseRest(
+      cfg,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=subdomain,status&limit=1`,
+    );
+    const existingStore = byStore.ok && Array.isArray(byStore.data) && byStore.data.length
+      ? (byStore.data[0] as Record<string, unknown>)
+      : null;
+    if (existingStore && storeHoldsSlug(str(existingStore.status, 40))) {
+      res.status(409).json({
+        ok: false, savedToCloud: false, stage: 'tenant_stores_lookup',
+        code: 'slug_taken', details: `tenant store ${order.subdomain} is ${str(existingStore.status, 40)}`,
+        errorCode: 'slug_taken',
+        messageAr: 'رابط المتجر ده مستخدم لمتجر موجود — اختار رابط مختلف.',
+        orderCode: order.orderCode,
+      });
+      return;
+    }
+    const reusableStore = Boolean(existingStore);
+
+    // Atomic promo claim (FLOW-2/3), bound to this order: from here
+    // every failure return must release the claim (unless the order
+    // row landed) and success keeps it — used_count moves exactly
+    // once per saved discounted order.
+    if (order.plan !== 'custom' && order.promoCode && !order.referralCode) {
+      const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct);
+      if (!claimed.ok) {
+        res.status(claimed.status).json({
+          ok: false, savedToCloud: false, stage: 'promo', code: claimed.code,
+          details: claimed.detail, errorCode: claimed.code,
+          messageAr: claimed.messageAr, orderCode: order.orderCode,
+        });
+        return;
+      }
+      promoClaim = claimed.claim;
+      order.discountPct = claimed.claim.discountPct;
+      order.amount = Math.max(
+        0,
+        Math.round((order.originalAmount ?? 0) * (1 - claimed.claim.discountPct / 100)),
+      );
+    }
 
     const rowUuid = globalThis.crypto.randomUUID();
-    // Receipt upload is NON-FATAL: any storage failure falls back to
-    // the compressed data URL on the admin mirror (storeReceipt) and
-    // the order still saves.
+    // FLOW-11: receipt failure = no success. A supplied receipt that
+    // stored nowhere (or a pre-uploaded path that does not exist)
+    // aborts BEFORE the order write and releases the promo claim.
     let receipt: ReceiptResult;
     try {
       receipt = await storeReceipt(cfg, order, rowUuid);
-    } catch {
+    } catch (err) {
       receipt = {
-        adminReceiptUrl: order.receiptDataUrl || order.receiptPath,
+        adminReceiptUrl: '',
         websiteReceiptPath: null,
-        warning: 'رفع الإيصال للتخزين فشل — اتحفظت نسخة مضغوطة مع الطلب في لوحة الأدمن.',
+        failed: Boolean(order.receiptDataUrl),
+        warning: `رفع إيصال التحويل فشل (${err instanceof Error ? err.message : 'خطأ تخزين'}) — الطلب لم يُحفظ، حاول تاني.`,
       };
+    }
+    if (!order.receiptDataUrl && order.receiptPath) {
+      const bucket = order.receiptPath.startsWith('receipts/') ? 'receipts' : 'order-receipts';
+      const objectPath = order.receiptPath.startsWith('receipts/')
+        ? order.receiptPath.slice('receipts/'.length)
+        : order.receiptPath;
+      const exists = await supabaseStorageDownloadBase64(cfg, bucket, objectPath).catch(() => null);
+      if (!exists) {
+        receipt = {
+          ...receipt,
+          failed: true,
+          warning: 'إيصال التحويل المرفوع مش موجود في التخزين — ارفعه تاني وحاول.',
+        };
+      }
+    }
+    if (receipt.failed) {
+      await releaseClaimIfOrderAbsent();
+      res.status(502).json({
+        ok: false, savedToCloud: false, stage: 'receipt_storage',
+        code: 'receipt_storage_failed', errorCode: 'receipt_storage_failed',
+        messageAr: receipt.warning ?? 'رفع إيصال التحويل فشل — الطلب لم يُحفظ، حاول تاني.',
+        orderCode: order.orderCode,
+        warnings: [receipt.warning].filter(Boolean),
+      });
+      return;
     }
     if (receipt.warning) warnings.push(receipt.warning);
 
@@ -654,6 +1103,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       discount_pct: order.discountPct,
       status: 'pending_review',
       store_config: order.storeConfig,
+      // Only ever true with verified-identity proof (above); omitted
+      // otherwise so the column default (false) stands.
+      ...(identityServerVerified ? { server_verified: true } : {}),
     };
     // Minimal core payload (original schema.sql columns only) for the
     // schema-resilient retry when the live DB is behind the code.
@@ -738,7 +1190,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const sync = {
       websiteOrders: false, adminOrders: false, merchantStore: false,
       customer: false, userProfile: false, purchasedTemplate: false,
-      referral: false,
+      referral: false, promo: Boolean(promoClaim),
     };
     let atomic = false;
     const rpcWrite = await supabaseRest(
@@ -762,6 +1214,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!atomic && !rpcWrite.ok) {
       const rpcErr = dbError('submit_order_sync', rpcWrite);
       if (rpcWrite.status === 409 || rpcErr.code === '23505') {
+        await releaseClaimIfOrderAbsent();
         res.status(409).json(
           dbErrorBody(rpcErr, {
             savedToCloud: false,
@@ -820,6 +1273,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         console.error(
           `[orders/submit] website_orders insert failed order=${order.orderCode} http=${insert.status} code=${err.code} details=${err.details}`,
         );
+        await releaseClaimIfOrderAbsent();
         const conflict = insert.status === 409 || err.code === '23505';
         const paymentConstraint = err.code === '23514' && /payment_method/.test(err.message + err.details);
         res.status(conflict ? 409 : 502).json(
@@ -889,6 +1343,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         str(savedRow.subdomain, 80) === order.subdomain,
     );
     if (!verified) {
+      // Release only when no row with OUR id landed; a row under a
+      // different id is someone else's order and must not keep (or
+      // be charged) this claim.
+      if (!savedRow || str(savedRow.id, 60) !== rowUuid) {
+        promoClaimSettled = true;
+        if (promoClaim) await releasePromoUse(cfg, promoClaim);
+      }
       console.error(
         `[orders/submit] readback verify failed order=${order.orderCode} http=${readback.status}`,
       );
@@ -908,6 +1369,50 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         warnings,
       });
       return;
+    }
+
+    if (identityServerVerified) {
+      // The atomic submit_order_sync RPC writes a fixed column list
+      // and ignores server_verified in the jsonb payload, so stamp
+      // it explicitly now that the row is readback-verified.
+      // Best-effort: pre-Wave-2-SQL the column does not exist yet
+      // and referral credit stays pending by design.
+      await supabaseRest(
+        cfg,
+        `website_orders?id=eq.${encodeURIComponent(rowUuid)}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ server_verified: true }),
+        },
+        8000,
+      ).catch(() => null);
+    }
+
+    if (reusableStore) {
+      // Slug reused after rejection: the suspended/archived store row
+      // becomes THIS order's pending store (new owner/config), never
+      // left suspended pointing at the old rejected order.
+      const revive = await supabaseRest(
+        cfg,
+        `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            brand_name: order.brandName,
+            owner_name: order.clientName,
+            owner_phone: order.whatsapp,
+            owner_email: order.customerEmail || null,
+            plan_tier: order.plan,
+            status: 'pending',
+            template_id: order.templateId,
+            store_config: order.storeConfig ?? {},
+          }),
+        },
+      ).catch(() => null);
+      if (revive?.ok) sync.merchantStore = true;
+      else warnings.push('سجل المتجر القديم (الموقوف) ما اتفعّلش كمعلّق للطلب الجديد — هيتعمل وقت الاعتماد.');
     }
 
     // admin_customers (counters bumped — this is a NEW order) +
@@ -952,6 +1457,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         referrerSlug: order.referrerSlug,
         referrerOwnerEmail: order.referrerOwnerEmail,
         couponCode: order.referralCode,
+        serverVerified: identityServerVerified,
       });
       sync.referral = recorded.recorded;
       if (recorded.warningAr) warnings.push(recorded.warningAr);
@@ -1025,6 +1531,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       atomic,
       verified: true,
       sync,
+      ...(promoClaim
+        ? {
+            promo: {
+              code: promoClaim.code,
+              discountPct: promoClaim.discountPct,
+              usedCount: promoClaim.claimedUsedCount,
+            },
+          }
+        : {}),
       ...(order.referralCode
         ? {
             referral: {
@@ -1035,6 +1550,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             },
           }
         : {}),
+      breakdown: priceBreakdown({
+        plan: order.plan,
+        originalAmount: order.originalAmount,
+        discountPct: order.discountPct,
+        amount: order.amount,
+        promoCode: order.promoCode,
+        referralCode: order.referralCode,
+        governorate: order.governorate,
+        slug: order.subdomain,
+        orderCode: order.orderCode,
+        status: 'pending_review',
+      }),
       email: {
         notified: email.ok,
         provider: email.provider,
@@ -1049,13 +1576,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     console.error(
       `[orders/submit] unexpected failure order=${orderCodeForError}: ${err instanceof Error ? err.message : 'unknown'}`,
     );
+    if (releaseClaimOnFailure) {
+      await releaseClaimOnFailure().catch(() => null);
+    }
     try {
       res.status(502).json({
         ok: false,
         savedToCloud: false,
         stage: 'submit',
         code: 'unexpected_error',
-        details: err instanceof Error ? err.message.slice(0, 300) : 'unknown error',
         errorCode: 'save_failed',
         messageAr: 'حصلت مشكلة أثناء حفظ الطلب على السيرفر — حاول تاني.',
         ...(orderCodeForError ? { orderCode: orderCodeForError } : {}),

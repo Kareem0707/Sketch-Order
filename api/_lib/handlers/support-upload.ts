@@ -29,13 +29,16 @@ import {
   createSignedUpload,
   fetchConversation,
   isValidVisitorId,
-  newAttachmentPath,
   validateDeclaredFile,
   verifySupportAdmin,
   type Row,
 } from '../support.ts';
+import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { uuidObjectPath } from '../upload-validation.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  try {
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'الطريقة دي مش مدعومة.' });
     return;
@@ -55,6 +58,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
+  if (
+    !(await enforceRateLimit(req, res, {
+      bucket: 'support-upload',
+      limit: 20,
+      windowSec: 600,
+      identity: str(body.visitorId, 80) || str(body.conversationId, 60) || undefined,
+    }))
+  ) {
+    return;
+  }
   const files = Array.isArray(body.files) ? (body.files as Row[]) : [];
   if (!files.length) {
     res.status(400).json({ ok: false, errorCode: 'no_files', messageAr: 'اختار ملف الأول.' });
@@ -104,9 +117,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const uploads: Record<string, unknown>[] = [];
   for (const file of files) {
     const name = str(file.name, 200);
-    const mime = str(file.mime, 120).toLowerCase().split(';')[0].trim();
+    const mime = str(file.mime, 120).toLowerCase().split(';')[0]?.trim() ?? '';
     const size = typeof file.size === 'number' ? file.size : Number(file.size);
-    const path = newAttachmentPath(prefix, name);
+    // WAVE 3: UUID path only — the client file name is metadata,
+    // never part of the storage key. Bytes are magic-checked at
+    // claim time in support/send (signed PUT bypasses this fn).
+    const ext = name.includes('.') ? name.split('.').pop() ?? '' : '';
+    const path = uuidObjectPath(prefix.replace(/\/+$/, ''), ext);
     const signed = await createSignedUpload(cfg, path);
     if (!signed) {
       res.status(502).json({
@@ -127,4 +144,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
 
   res.status(200).json({ ok: true, uploads });
+  } catch (err) {
+    safeApiError(err, res, { scope: 'support/upload', status: 502 });
+  }
 }

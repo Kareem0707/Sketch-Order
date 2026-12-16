@@ -45,6 +45,7 @@ import {
   validateUpgradeReceipt,
 } from '../plan-upgrade.ts';
 import { sendNotificationEmail } from '../email.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 
 const PAYMENT_LABEL: Record<string, string> = {
   instapay: 'InstaPay — 01116610361',
@@ -74,6 +75,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ok: false, errorCode: 'owner_login_required',
         messageAr: 'سجّل دخول بحساب جوجل صاحب المتجر عشان تطلب الترقية.',
       });
+      return;
+    }
+
+    // WAVE 3 (SEC10): durable rate limit — submits carry a receipt
+    // upload + admin email, status reads are cheap but bounded.
+    if (
+      !(await enforceRateLimit(req, res, {
+        bucket: req.method === 'POST' ? 'plan-upgrade-submit' : 'plan-upgrade-status',
+        limit: req.method === 'POST' ? 5 : 30,
+        windowSec: req.method === 'POST' ? 600 : 60,
+        identity: user.email,
+      }))
+    ) {
       return;
     }
 
@@ -242,7 +256,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           `<p>المتجر: <b>${esc(store.brandName)}</b> (${esc(slug)})</p>` +
           `<p>المالك: ${esc(store.ownerName)} — ${esc(store.ownerEmail)} — ${esc(store.ownerPhone)}</p>` +
           `<p>فرق الترقية: <b>${pricing.diffEgp} ج.م</b> (الاحترافية ${pricing.proEgp} − الاقتصادية ${pricing.economyEgp})</p>` +
-          `<p>الدفع: ${esc(PAYMENT_LABEL[paymentMethod])}</p>` +
+          `<p>الدفع: ${esc(PAYMENT_LABEL[paymentMethod] ?? paymentMethod)}</p>` +
           `<p>راجع الإيصال واعتمد من لوحة الأدمن ← طلبات المتاجر ← طلبات الترقية. ` +
           `<a href="https://sketchorder.vercel.app/#secret-admin">فتح لوحة الأدمن</a></p></div>`,
         text:

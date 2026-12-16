@@ -1,14 +1,17 @@
-// Sketch Order — M5 order tracking (2026-12-13, Worker C).
-// GET /api/orders/track?q=<anything the client pastes>
-// Accepts an order code ('#SK-ABC123', 'sk-abc123', a deep link), a
-// store slug or store URL, an email, or an Egyptian phone in any
-// spelling — sanitizes it to ONE canonical lookup and returns
-// sanitized orders (status + timeline + store link; masked contact
-// hints; NEVER receipt/transaction/admin data). Archived orders are
-// excluded, exactly like the customer lists.
+// Sketch Order — order tracking (M5; WAVE 3 FLOW18/SEC16 hardening).
+// GET /api/orders/track?code=SK-XXXXXX&verify=<email|phone>
+// GET /api/orders/track?q=<code + email/phone pasted together>
+// A bare code, slug, email or phone is NEVER enough (enumeration):
+// tracking requires the order code PLUS a second factor matching
+// the order (customer email or Egyptian WhatsApp), OR a verified
+// JWT/Google identity whose email owns the order(s). The answer is
+// ONE redacted summary (status/timeline/store link/masked contact
+// hints — no amount, payment, receipt or admin data), rate limited
+// to 15 requests / 10 minutes per IP. Mismatch and not-found are
+// indistinguishable. Archived orders are excluded.
 //
-// 200 { ok, kind:'code'|'slug'|'email'|'phone', query, orders[] }
-// 400 unrecognizable query · 404 no matching order · 503 env missing
+// 200 { ok, order, orders:[order] } · 400 second factor missing ·
+// 404 no match · 429 rate limited · 503 env missing
 import {
   envNotConfiguredBody,
   fetchRowsByEmail,
@@ -16,17 +19,18 @@ import {
   str,
   supabaseRest,
   supabaseServiceConfig,
+  verifyUser,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
+import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
 import {
   asciiDigits,
   normalizeEmail,
   normalizeOrderCode,
   normalizePhoneEg,
   normalizeSlug,
-  phoneVariants,
 } from '../normalize.ts';
 import {
   isCustomerVisible,
@@ -139,66 +143,98 @@ function assemble(
     .slice(0, 10);
 }
 
-async function findOrders(cfg: SupabaseConfig, query: TrackQuery): Promise<SanitizedOrder[]> {
-  if (query.kind === 'email') {
-    const [website, admin, stores] = await Promise.all([
-      fetchRowsByEmail(cfg, 'website_orders', 'customer_email', query.value, { select: WEBSITE_SELECT }),
-      fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', query.value, { select: ADMIN_SELECT }),
-      fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', query.value, {
-        select: STORE_SELECT,
-        idKey: 'tenant_id',
-      }),
-    ]);
-    return assemble(website, admin, stores);
-  }
+interface CodeLookup {
+  orders: SanitizedOrder[];
+  emails: string[];
+  phones: string[];
+}
 
-  if (query.kind === 'phone') {
-    const variants = phoneVariants(query.value)
-      .map((v) => `"${v}"`)
-      .join(',');
-    const [website, admin] = await Promise.all([
-      queryRows(cfg, 'website_orders', WEBSITE_SELECT, `whatsapp_number=in.(${encodeURIComponent(variants)})`),
-      queryRows(cfg, 'admin_orders', ADMIN_SELECT, `customer_phone=in.(${encodeURIComponent(variants)})`),
-    ]);
-    const slugs = [
-      ...new Set(
-        [...website.map((r) => str(r.subdomain, 80)), ...admin.map((r) => str(r.store_slug, 80))]
-          .filter(Boolean)
-          .map((s) => `"${s.toLowerCase()}"`),
-      ),
-    ];
-    const stores = slugs.length
-      ? await queryRows(cfg, 'tenant_stores', STORE_SELECT, `subdomain=in.(${encodeURIComponent(slugs.join(','))})`)
-      : [];
-    return assemble(website, admin, stores);
-  }
-
-  if (query.kind === 'code') {
-    const code = encodeURIComponent(query.value);
-    const [website, admin] = await Promise.all([
-      queryRows(cfg, 'website_orders', WEBSITE_SELECT, `display_id=eq.${code}`),
-      queryRows(cfg, 'admin_orders', ADMIN_SELECT, `order_code=eq.${code}`),
-    ]);
-    const slug =
-      str(website[0]?.subdomain, 80) || str(admin[0]?.store_slug, 80);
-    const stores = slug
-      ? await queryRows(cfg, 'tenant_stores', STORE_SELECT, `subdomain=eq.${encodeURIComponent(slug.toLowerCase())}`)
-      : [];
-    return assemble(website, admin, stores);
-  }
-
-  // slug
-  const slug = encodeURIComponent(query.value);
-  const [website, admin, stores] = await Promise.all([
-    queryRows(cfg, 'website_orders', WEBSITE_SELECT, `subdomain=eq.${slug}`),
-    queryRows(cfg, 'admin_orders', ADMIN_SELECT, `store_slug=eq.${slug}`),
-    queryRows(cfg, 'tenant_stores', STORE_SELECT, `subdomain=eq.${slug}`),
+async function findByCode(cfg: SupabaseConfig, code: string): Promise<CodeLookup> {
+  const encoded = encodeURIComponent(code);
+  const [website, admin] = await Promise.all([
+    queryRows(cfg, 'website_orders', WEBSITE_SELECT, `display_id=eq.${encoded}`),
+    queryRows(cfg, 'admin_orders', ADMIN_SELECT, `order_code=eq.${encoded}`),
   ]);
-  return assemble(website, admin, stores);
+  const slug = str(website[0]?.subdomain, 80) || str(admin[0]?.store_slug, 80);
+  const stores = slug
+    ? await queryRows(cfg, 'tenant_stores', STORE_SELECT, `subdomain=eq.${encodeURIComponent(slug.toLowerCase())}`)
+    : [];
+  return {
+    orders: assemble(website, admin, stores),
+    emails: [...website, ...admin]
+      .map((r) => normalizeEmail(str(r.customer_email, 200)))
+      .filter(Boolean),
+    phones: [
+      ...website.map((r) => normalizePhoneEg(str(r.whatsapp_number, 40))),
+      ...admin.map((r) => normalizePhoneEg(str(r.customer_phone, 40))),
+    ].filter(Boolean),
+  };
+}
+
+async function findByOwnerEmail(cfg: SupabaseConfig, email: string): Promise<SanitizedOrder[]> {
+  const [website, admin, stores] = await Promise.all([
+    fetchRowsByEmail(cfg, 'website_orders', 'customer_email', email, { select: WEBSITE_SELECT }),
+    fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', email, { select: ADMIN_SELECT }),
+    fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
+      select: STORE_SELECT,
+      idKey: 'tenant_id',
+    }),
+  ]);
+  return assemble(website, admin, stores).slice(0, 5);
+}
+
+/** Redacted public summary — the ONLY shape tracking ever returns. */
+function redactedSummary(order: SanitizedOrder): Record<string, unknown> {
+  return {
+    orderCode: order.orderCode,
+    slug: order.slug,
+    brandName: order.brandName,
+    status: order.status,
+    planName: order.planName,
+    createdAt: order.createdAt,
+    storeLive: order.storeLive,
+    storeUrl: order.storeUrl,
+    timeline: order.timeline,
+    rejectionReason: order.status === 'rejected' ? order.rejectionReason : null,
+    emailMasked: order.emailMasked ?? '',
+    phoneMasked: order.phoneMasked ?? '',
+  };
+}
+
+const queryParam = (req: ApiRequest, names: string[]): string => {
+  for (const name of names) {
+    const v = req.query?.[name];
+    const value = Array.isArray(v) ? v[0] : v;
+    if (value && value.trim()) return value.trim().slice(0, 500);
+  }
+  return '';
+};
+
+/**
+ * Extract { code, factor } from explicit params or one pasted blob
+ * ("SK-ABC123 01012345678", "رقم الطلب SK-ABC123 الإيميل a@b.com").
+ */
+export function parseTrackRequest(req: ApiRequest): { code: string; factor: string } {
+  const blob = [queryParam(req, ['q', 'query']), queryParam(req, ['code', 'orderCode'])]
+    .filter(Boolean)
+    .join(' ');
+  const explicitFactor = queryParam(req, ['verify', 'factor', 'email', 'phone', 'contact']);
+  const codeMatch = asciiDigits(blob).toUpperCase().match(/(?<![A-Z0-9])SK-([A-Z0-9]{4,12})(?![A-Z0-9])/);
+  const code = codeMatch ? `SK-${codeMatch[1]}` : '';
+  let factor = explicitFactor;
+  if (!factor && blob) {
+    const emailMatch = blob.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+    if (emailMatch) factor = emailMatch[0];
+    else {
+      const phoneMatch = asciiDigits(blob).match(/(?:\+?20|0)?1[0125]\d{8}/);
+      if (phoneMatch) factor = phoneMatch[0];
+    }
+  }
+  return { code, factor };
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   try {
     if (!isSameOrigin(req)) {
       res.status(403).json({ ok: false, errorCode: 'cross_origin', messageAr: 'طلب من مصدر غير مسموح.' });
@@ -208,14 +244,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.status(405).json({ ok: false, errorCode: 'method_not_allowed', messageAr: 'طريقة الطلب مش مدعومة.' });
       return;
     }
-    const rawQ = req.query?.q ?? req.query?.query ?? req.query?.code;
-    const query = sanitizeTrackQuery(Array.isArray(rawQ) ? rawQ[0] : rawQ);
-    if (!query) {
-      res.status(400).json({
-        ok: false,
-        errorCode: 'validation',
-        messageAr: 'اكتب رقم الطلب (SK-XXXXXX) أو رابط المتجر أو إيميلك أو رقم الواتساب.',
-      });
+    const { code, factor } = parseTrackRequest(req);
+    // FLOW18/SEC16: 15 / 10 minutes per IP (+ code when present).
+    if (
+      !(await enforceRateLimit(req, res, {
+        bucket: 'orders-track',
+        limit: 15,
+        windowSec: 600,
+        identity: code || undefined,
+      }))
+    ) {
       return;
     }
     const cfg = supabaseServiceConfig();
@@ -223,23 +261,65 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       res.status(503).json(envNotConfiguredBody());
       return;
     }
-    const orders = await findOrders(cfg, query);
-    if (!orders.length) {
+    const notFound = (): void => {
       res.status(404).json({
         ok: false,
         errorCode: 'not_found',
-        kind: query.kind,
-        messageAr: 'مش لاقيين طلب بالبيانات دي — اتأكد من رقم الطلب أو الرابط وحاول تاني.',
+        messageAr: 'مش لاقيين طلب بالبيانات دي — اتأكد من رقم الطلب والإيميل أو رقم الواتساب وحاول تاني.',
+        orders: [],
+      });
+    };
+
+    const verified = await verifyUser(req).catch(() => null);
+
+    if (!code) {
+      // No code: only a verified identity may list its OWN orders.
+      if (!verified) {
+        res.status(400).json({
+          ok: false,
+          errorCode: 'second_factor_required',
+          messageAr:
+            'لحماية بياناتك، التتبع محتاج رقم الطلب (SK-XXXXXX) مع الإيميل أو رقم الواتساب اللي طلبت بيه — أو سجّل دخول بجوجل.',
+          orders: [],
+        });
+        return;
+      }
+      const own = await findByOwnerEmail(cfg, verified.email);
+      if (!own.length) {
+        notFound();
+        return;
+      }
+      const summaries = own.map(redactedSummary);
+      res.status(200).json({ ok: true, order: summaries[0], orders: summaries });
+      return;
+    }
+
+    const factorEmail = normalizeEmail(factor);
+    const factorPhone = factorEmail ? '' : normalizePhoneEg(factor);
+    if (!factorEmail && !factorPhone && !verified) {
+      res.status(400).json({
+        ok: false,
+        errorCode: 'second_factor_required',
+        messageAr:
+          'اكتب الإيميل أو رقم الواتساب اللي طلبت بيه مع رقم الطلب، أو سجّل دخول بجوجل — رقم الطلب لوحده مش كفاية لحماية بياناتك.',
         orders: [],
       });
       return;
     }
-    res.status(200).json({ ok: true, kind: query.kind, orders });
-  } catch {
-    res.status(502).json({
-      ok: false,
-      errorCode: 'server_error',
-      messageAr: 'حصلت مشكلة أثناء تتبع الطلب — حاول تاني.',
-    });
+
+    const lookup = await findByCode(cfg, code);
+    const order = lookup.orders[0];
+    const factorOk =
+      (factorEmail !== '' && lookup.emails.includes(factorEmail)) ||
+      (factorPhone !== '' && lookup.phones.includes(factorPhone)) ||
+      (verified !== null && lookup.emails.includes(verified.email));
+    if (!order || !factorOk) {
+      notFound();
+      return;
+    }
+    const summary = redactedSummary(order);
+    res.status(200).json({ ok: true, order: summary, orders: [summary] });
+  } catch (err) {
+    safeApiError(err, res, { scope: 'orders/track', status: 502 });
   }
 }
