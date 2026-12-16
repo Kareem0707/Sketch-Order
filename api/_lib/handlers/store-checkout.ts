@@ -64,6 +64,7 @@ import {
   type Row,
 } from '../store-order-core.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { normalizeGovernorateStrict } from '../order-validation.ts';
 import { sendNotificationEmail } from '../email.ts';
 
 const METHODS: CheckoutMethod[] = [
@@ -147,9 +148,9 @@ export default async function handler(
   const customer = obj(body.customer);
   const customerName = str(body.customerName ?? customer.name, 160);
   const customerPhone = str(body.customerPhone ?? customer.phone, 60);
-  const customerGovernorate = str(
-    body.customerGovernorate ?? customer.governorate,
-    80,
+  // DB-17: governorate must be one of Egypt's 27 (aliases ok).
+  const customerGovernorate = normalizeGovernorateStrict(
+    str(body.customerGovernorate ?? customer.governorate, 80),
   );
   const customerAddress = str(body.customerAddress ?? customer.address, 400);
   if (!customerName || !customerGovernorate || !customerAddress) {
@@ -183,10 +184,13 @@ export default async function handler(
     });
   }
 
+  // DB-17: unknown payment method is refused, never silently COD.
   const paymentMethodRaw = str(body.paymentMethod, 40) as CheckoutMethod;
-  const paymentMethod = METHODS.includes(paymentMethodRaw)
-    ? paymentMethodRaw
-    : 'cash_on_delivery';
+  if (!METHODS.includes(paymentMethodRaw)) {
+    fail(res, 400, 'validation', 'طريقة الدفع مش معروفة — اختار طريقة دفع صحيحة.');
+    return;
+  }
+  const paymentMethod = paymentMethodRaw;
   const promoCode = str(body.promoCode, 60);
   const notes = str(body.notes, 1000);
   const paymentReceiptUrl = str(body.paymentReceiptUrl, 1000);

@@ -47,12 +47,29 @@ export async function enforceRateLimit(
   res: ApiResponse,
   opts: EnforceRateLimitOptions,
 ): Promise<boolean> {
-  const identity = `${clientIp(req)}${opts.identity ? `|${opts.identity.slice(0, 160)}` : ''}`;
-  const result = await checkDurableRateLimit(
-    `${opts.bucket}:${identity}`,
-    opts.limit,
+  // F2/DB-19: SEPARATE IP and identity buckets. The old single
+  // `ip|identity` key let an attacker reset the counter by rotating
+  // either half. Now rotating identity still hits the IP bucket and
+  // rotating IP still hits the identity bucket. IP allowance is 3x
+  // (shared NAT / carrier egress) but still a hard ceiling.
+  const ipResult = await checkDurableRateLimit(
+    `${opts.bucket}:ip:${clientIp(req)}`,
+    opts.limit * 3,
     opts.windowSec,
   );
+  const identityResult = opts.identity
+    ? await checkDurableRateLimit(
+        `${opts.bucket}:id:${opts.identity.slice(0, 160)}`,
+        opts.limit,
+        opts.windowSec,
+      )
+    : null;
+  const result =
+    identityResult && !identityResult.allowed
+      ? identityResult
+      : !ipResult.allowed
+        ? ipResult
+        : (identityResult ?? ipResult);
   res.setHeader('X-RateLimit-Limit', String(opts.limit));
   if (result.remaining >= 0) {
     res.setHeader('X-RateLimit-Remaining', String(result.remaining));

@@ -27,7 +27,7 @@ import {
   str,
   supabaseRest,
   verifyUser,
-  withTimeout,
+  withTimeoutAbortable,
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
@@ -152,6 +152,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    if (!pricing) {
+      // DB-18 fail-closed: no published economy+pro pair, no charge.
+      res.status(503).json({
+        ok: false, errorCode: 'pricing_unavailable',
+        messageAr: 'أسعار الباقات مش منشورة حالياً — الترقية واقفة مؤقتاً، كلّم الدعم.',
+        pricing: null,
+      });
+      return;
+    }
     if (pricing.diffEgp <= 0) {
       res.status(409).json({
         ok: false, errorCode: 'pricing_invalid',
@@ -247,8 +256,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // of truth; a failed email is a warning, never a lost request.
     const receiptBase64 = receipt.dataUrl.split(',')[1] ?? '';
     const receiptMime = receipt.dataUrl.slice(5, receipt.dataUrl.indexOf(';')) || 'image/jpeg';
-    const email = await withTimeout(
-      sendNotificationEmail({
+    const email = await withTimeoutAbortable(
+      (deadline) =>
+        sendNotificationEmail({
         subject: `طلب ترقية للباقة الاحترافية #${requestCode} — ${store.brandName} (${pricing.diffEgp} ج.م)`,
         html:
           `<div dir="rtl" style="font-family:Arial,sans-serif">` +
@@ -271,7 +281,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
               contentType: receiptMime,
             }]
           : [],
-      }),
+          signal: deadline.signal,
+          deadlineAt: deadline.deadlineAt,
+        }),
       6000,
       null,
     );

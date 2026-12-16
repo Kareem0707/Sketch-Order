@@ -353,7 +353,7 @@ export async function creditReferralForOrder(
   // Existing tracking row (by order code, else by referred slug).
   const existingRes = await supabaseRest(
     cfg,
-    `store_referrals?or=(referred_order_code.eq.${encodeURIComponent(orderCode)},referred_slug.eq.${encodeURIComponent(referredSlug)})&select=*&limit=1`,
+    `store_referrals?or=(referred_order_code.eq.${encodeURIComponent(orderCode)},referred_slug.eq.${encodeURIComponent(referredSlug)})&select=*&limit=5`,
     {},
     8000,
   );
@@ -364,10 +364,29 @@ export async function creditReferralForOrder(
       warningAr: 'الاعتماد تم — الإحالة هتتحسب لصاحبها تلقائياً.',
     };
   }
+  const existingCandidates =
+    existingRes.ok && Array.isArray(existingRes.data)
+      ? (existingRes.data as Row[])
+      : [];
+  // DB-11: credit binds to THIS order + THIS referrer. A row found
+  // by referred_slug alone (different referrer/order) is never
+  // flipped — slug-OR-code matching credited the wrong person.
   const existing =
-    existingRes.ok && Array.isArray(existingRes.data) && existingRes.data.length
-      ? (existingRes.data[0] as Row)
-      : null;
+    existingCandidates.find(
+      (r) =>
+        str(r.referred_order_code, 40) === orderCode &&
+        str(r.referrer_slug, 80).toLowerCase() === referrerSlug,
+    ) ??
+    existingCandidates.find(
+      (r) =>
+        !str(r.referred_order_code, 40) &&
+        str(r.referred_slug, 80).toLowerCase() === referredSlug &&
+        str(r.referrer_slug, 80).toLowerCase() === referrerSlug,
+    ) ??
+    null;
+  if (!existing && existingCandidates.length > 0) {
+    return { credited: false, referrerSlug: '', warningAr: '' };
+  }
   if (existing && str(existing.status, 40).toLowerCase() === 'credited') {
     return { credited: false, referrerSlug, warningAr: '' }; // already credited once
   }
@@ -632,16 +651,16 @@ export async function referralStatusForOwner(
       'subdomain,brand_name,owner_email,owner_name,owner_phone,status,template_id,plan_tier,created_at';
     const batches = await Promise.all([
       fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
-        select, idKey: 'subdomain', limit: 50,
+        select, idKey: 'subdomain', limit: 1000,
       }),
       canonical && canonical !== email
         ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', canonical, {
-            select, idKey: 'subdomain', limit: 50,
+            select, idKey: 'subdomain', limit: 1000,
           })
         : Promise.resolve([] as Row[]),
       canonical
         ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_canonical_email', canonical, {
-            select, idKey: 'subdomain', limit: 50,
+            select, idKey: 'subdomain', limit: 1000,
           }).catch(() => [] as Row[])
         : Promise.resolve([] as Row[]),
     ]);
@@ -673,25 +692,30 @@ export async function referralStatusForOwner(
   const queries: string[] = [];
   if (email) {
     queries.push(
-      `store_referrals?referrer_owner_email=eq.${encodeURIComponent(email)}&select=*&order=created_at.desc&limit=200`,
+      `store_referrals?referrer_owner_email=eq.${encodeURIComponent(email)}&select=*&order=created_at.desc,id.desc&limit=1000`,
     );
   }
   if (slugs.length) {
     queries.push(
-      `store_referrals?referrer_slug=in.(${slugs.map(encodeURIComponent).join(',')})&select=*&order=created_at.desc&limit=200`,
+      `store_referrals?referrer_slug=in.(${slugs.map(encodeURIComponent).join(',')})&select=*&order=created_at.desc,id.desc&limit=1000`,
     );
   }
-  for (const path of queries) {
-    const res = await supabaseRest(cfg, path, {}, 8000);
-    if (!res.ok) {
-      if (isMissingSchema(res)) schemaMissing = true;
-      continue;
-    }
-    if (Array.isArray(res.data)) {
-      for (const row of res.data as Row[]) {
+  // DB-11: paginate (created_at,id) — counts are aggregates over
+  // ALL referrals, never capped at the first 200.
+  for (const basePath of queries) {
+    for (let offset = 0; offset < 100_000; offset += 1000) {
+      const path = `${basePath}&offset=${offset}`;
+      const res = await supabaseRest(cfg, path, {}, 8000);
+      if (!res.ok) {
+        if (isMissingSchema(res)) schemaMissing = true;
+        break;
+      }
+      const rows = Array.isArray(res.data) ? (res.data as Row[]) : [];
+      for (const row of rows) {
         const key = str(row.id, 60) || str(row.referred_slug, 80);
         if (key) referralByKey.set(key, row);
       }
+      if (rows.length < 1000) break;
     }
   }
   let referrals = [...referralByKey.values()];
@@ -700,7 +724,7 @@ export async function referralStatusForOwner(
   const pendingRows = referrals.filter(
     (r) => str(r.status, 40).toLowerCase() !== 'credited',
   );
-  for (const row of pendingRows.slice(0, 20)) {
+  for (const row of pendingRows) { // DB-11: no 20-row reconcile cap
     const orderCode = str(row.referred_order_code, 40);
     if (!orderCode) continue;
     const orderRes = await supabaseRest(
@@ -739,25 +763,35 @@ export async function referralStatusForOwner(
   let rewardHistory: ReferralRewardHistoryEntry[] = [];
   let rewardSchemaMissing = false;
   if (email) {
-    let claimRes = await supabaseRest(
-      cfg,
-      `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}&select=*&order=claimed_at.desc&limit=1`,
-      {},
-      8000,
-    );
-    if (
-      claimRes.ok &&
-      Array.isArray(claimRes.data) &&
-      !claimRes.data.length &&
-      canonical &&
-      canonical !== email
-    ) {
-      claimRes = await supabaseRest(
-        cfg,
-        `referral_template_claims?owner_email=eq.${encodeURIComponent(canonical)}&select=*&order=claimed_at.desc&limit=1`,
-        {},
-        8000,
-      );
+    // DB-11 canonical sole claim identity: look up by the canonical
+    // column first (any alias row), then canonical owner_email,
+    // then the raw spelling (pre-SQL rows).
+    let claimRes = canonical
+      ? await supabaseRest(
+          cfg,
+          `referral_template_claims?owner_canonical_email=eq.${encodeURIComponent(canonical)}&select=*&order=claimed_at.desc&limit=1`,
+          {},
+          8000,
+        )
+      : { ok: false, status: 0, data: null };
+    if (!claimRes.ok || !Array.isArray(claimRes.data) || !claimRes.data.length) {
+      const byCanonical = canonical
+        ? await supabaseRest(
+            cfg,
+            `referral_template_claims?owner_email=eq.${encodeURIComponent(canonical)}&select=*&order=claimed_at.desc&limit=1`,
+            {},
+            8000,
+          )
+        : claimRes;
+      claimRes =
+        byCanonical.ok && Array.isArray(byCanonical.data) && byCanonical.data.length
+          ? byCanonical
+          : await supabaseRest(
+              cfg,
+              `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}&select=*&order=claimed_at.desc&limit=1`,
+              {},
+              8000,
+            );
     }
     if (!claimRes.ok && isMissingSchema(claimRes)) schemaMissing = true;
     if (claimRes.ok && Array.isArray(claimRes.data) && claimRes.data.length) {
@@ -947,7 +981,7 @@ interface MilestoneReservation {
  */
 async function reserveMilestone(
   cfg: SupabaseConfig,
-  email: string,
+  rawEmail: string,
   status: ReferralStatus,
   entry: Omit<ReferralRewardHistoryEntry, 'milestone' | 'claimedAt'>,
   opts: { legacyInsert?: boolean } = {},
@@ -955,6 +989,9 @@ async function reserveMilestone(
   | { ok: true; reservation: MilestoneReservation }
   | { ok: false; result: ClaimResult }
 > {
+  // DB-11: claim row identity is the CANONICAL email only — an
+  // alias sign-in can never mint a second claim row/reward.
+  const email = canonicalizeEmail(rawEmail) || normalizeEmail(rawEmail);
   const expected = status.milestonesClaimed;
   const milestone = expected + 1;
   const now = new Date().toISOString();
@@ -987,10 +1024,23 @@ async function reserveMilestone(
       {
         method: 'POST',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ owner_email: email, ...fields }),
+        body: JSON.stringify({ owner_email: email, owner_canonical_email: email, ...fields }),
       },
       8000,
     );
+    if (!insert.ok && isMissingSchema(insert)) {
+      // Pre-DB-11 SQL: retry without owner_canonical_email.
+      insert = await supabaseRest(
+        cfg,
+        'referral_template_claims',
+        {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ owner_email: email, ...fields }),
+        },
+        8000,
+      );
+    }
     if (!insert.ok && isMissingSchema(insert) && opts.legacyInsert) {
       insert = await supabaseRest(
         cfg,
@@ -1034,9 +1084,9 @@ async function reserveMilestone(
     return { ok: true, reservation: { createdRow: true, milestone, prior } };
   }
 
-  const patch = await supabaseRest(
+  let patch = await supabaseRest(
     cfg,
-    `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}&milestones_claimed=eq.${expected}`,
+    `referral_template_claims?owner_canonical_email=eq.${encodeURIComponent(email)}&milestones_claimed=eq.${expected}`,
     {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
@@ -1044,6 +1094,18 @@ async function reserveMilestone(
     },
     8000,
   );
+  if (!patch.ok && isMissingSchema(patch)) {
+    patch = await supabaseRest(
+      cfg,
+      `referral_template_claims?owner_email=eq.${encodeURIComponent(email)}&milestones_claimed=eq.${expected}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(fields),
+      },
+      8000,
+    );
+  }
   if (!patch.ok) {
     if (isMissingSchema(patch)) {
       return {
@@ -1078,9 +1140,10 @@ async function reserveMilestone(
  */
 async function releaseMilestone(
   cfg: SupabaseConfig,
-  email: string,
+  rawEmail: string,
   reservation: MilestoneReservation,
 ): Promise<void> {
+  const email = canonicalizeEmail(rawEmail) || normalizeEmail(rawEmail);
   try {
     if (reservation.createdRow) {
       await supabaseRest(

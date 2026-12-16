@@ -111,11 +111,45 @@ export async function fetchWithTimeout(
 ): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
+  // VER-02: an external deadline signal (init.signal) must actually
+  // cancel the request, not just lose a Promise.race while the
+  // provider call keeps running (and possibly delivers after the
+  // caller recorded a timeout). Combine both signals.
+  const external = init.signal ?? undefined;
+  const onExternalAbort = () => ctrl.abort();
+  if (external) {
+    if (external.aborted) ctrl.abort();
+    else external.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     return await fetch(url, { ...init, signal: ctrl.signal });
   } finally {
     clearTimeout(timer);
+    external?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+/** A deadline budget shared across sequential provider calls. */
+export interface Deadline {
+  signal: AbortSignal;
+  /** Epoch ms at which the budget expires. */
+  deadlineAt: number;
+  remainingMs: () => number;
+  expired: () => boolean;
+  dispose: () => void;
+}
+
+export function createDeadline(ms: number): Deadline {
+  const ctrl = new AbortController();
+  const deadlineAt = Date.now() + ms;
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return {
+    signal: ctrl.signal,
+    deadlineAt,
+    remainingMs: () => Math.max(0, deadlineAt - Date.now()),
+    expired: () => ctrl.signal.aborted || Date.now() >= deadlineAt,
+    dispose: () => clearTimeout(timer),
+  };
 }
 
 /**
@@ -340,6 +374,70 @@ export async function supabaseRest(
     return { ok: res.ok, status: res.status, data };
   } catch {
     return { ok: false, status: 0, data: null };
+  }
+}
+
+export interface PaginatedRestResult {
+  rows: Record<string, unknown>[];
+  /** True only when a short final page proved the read complete. */
+  complete: boolean;
+  /** Last page result (for schema/error classification). */
+  result: RestResult;
+  pages: number;
+}
+
+/**
+ * DB-23/BAK-3 (server): page through ALL rows of a PostgREST query
+ * in a deterministic order. `basePath` must NOT carry order/limit/
+ * offset — they are appended here (`order` must end in a unique
+ * tiebreak, e.g. 'created_at.desc,id.desc'). A page failure or the
+ * deadline returns the rows so far with complete:false; callers
+ * that need exact counts must check `complete` instead of silently
+ * trusting a truncated cap (the old limit=100/200/1000 reads).
+ */
+export async function supabaseRestAllPages(
+  cfg: SupabaseConfig,
+  basePath: string,
+  opts: {
+    order?: string;
+    pageSize?: number;
+    deadlineMs?: number;
+    signal?: AbortSignal;
+  } = {},
+): Promise<PaginatedRestResult> {
+  const pageSize = Math.max(1, Math.min(1000, Math.floor(opts.pageSize ?? 1000)));
+  const order = opts.order ?? 'created_at.desc,id.desc';
+  const deadline = createDeadline(opts.deadlineMs ?? 20_000);
+  const rows: Record<string, unknown>[] = [];
+  let pages = 0;
+  let result: RestResult = { ok: true, status: 200, data: [] };
+  try {
+    for (let offset = 0; pages < 100; offset += pageSize) {
+      if (deadline.expired() || opts.signal?.aborted) {
+        return { rows, complete: false, result, pages };
+      }
+      const sep = basePath.includes('?') ? '&' : '?';
+      const path =
+        `${basePath}${sep}order=${order}&limit=${pageSize}&offset=${offset}`;
+      result = await supabaseRest(
+        cfg,
+        path,
+        opts.signal ? { signal: opts.signal } : {},
+        Math.max(1, Math.min(8000, deadline.remainingMs())),
+      );
+      pages += 1;
+      if (!result.ok || !Array.isArray(result.data)) {
+        return { rows, complete: false, result, pages };
+      }
+      const page = result.data as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < pageSize) {
+        return { rows, complete: true, result, pages };
+      }
+    }
+    return { rows, complete: false, result, pages };
+  } finally {
+    deadline.dispose();
   }
 }
 
@@ -982,7 +1080,10 @@ export async function verifyUser(
  * legacy mixed-case rows: exact eq on the lower-case form plus an
  * ilike (case-insensitive equality, LIKE wildcards in the address
  * escaped so a crafted email can never widen the match), deduped by
- * `idKey`. Never throws; a failed query yields the other query's rows.
+ * `idKey`. DB-23: paginated to completion in (created_at,id) order
+ * — the old limit=100 (50 for referral stores) silently dropped
+ * owners with more rows. `opts.limit` is now only the page size.
+ * Never throws; a failed query yields the other query's rows.
  */
 export async function fetchRowsByEmail(
   cfg: SupabaseConfig,
@@ -992,26 +1093,40 @@ export async function fetchRowsByEmail(
   opts: { select?: string; order?: string; limit?: number; idKey?: string } = {},
 ): Promise<Record<string, unknown>[]> {
   const select = opts.select ?? '*';
-  const order = opts.order ?? 'created_at.desc';
-  const limit = opts.limit ?? 100;
+  // tenant_stores' PK is tenant_id (no id column to tiebreak on).
+  const order =
+    opts.order ??
+    (table === 'tenant_stores'
+      ? 'created_at.desc,tenant_id.desc'
+      : 'created_at.desc,id.desc');
+  const pageSize = opts.limit ?? 1000;
   const escaped = email.replace(/[%_\\]/g, (c) => `\\${c}`);
-  const paths = [
-    `${table}?select=${select}&${emailColumn}=eq.${encodeURIComponent(email)}&order=${order}&limit=${limit}`,
-    `${table}?select=${select}&${emailColumn}=ilike.${encodeURIComponent(escaped)}&order=${order}&limit=${limit}`,
+  const basePaths = (sel: string) => [
+    `${table}?select=${sel}&${emailColumn}=eq.${encodeURIComponent(email)}`,
+    `${table}?select=${sel}&${emailColumn}=ilike.${encodeURIComponent(escaped)}`,
   ];
-  let results = await Promise.all(paths.map((p) => supabaseRest(cfg, p)));
+  let results = await Promise.all(
+    basePaths(select).map((p) =>
+      supabaseRestAllPages(cfg, p, { order, pageSize }),
+    ),
+  );
   // Schema-resilient: a select naming a not-yet-migrated column
   // (is_live, rejection_reason…) fails whole-query pre-migration —
   // retry once with select=* so owner data still loads.
-  if (select !== '*' && results.every((r) => !r.ok && isSchemaError(r))) {
-    const starPaths = paths.map((p) => p.replace(`select=${select}`, 'select=*'));
-    results = await Promise.all(starPaths.map((p) => supabaseRest(cfg, p)));
+  if (
+    select !== '*' &&
+    results.every((r) => !r.complete && isSchemaError(r.result))
+  ) {
+    results = await Promise.all(
+      basePaths('*').map((p) =>
+        supabaseRestAllPages(cfg, p, { order, pageSize }),
+      ),
+    );
   }
   const seen = new Set<string>();
   const rows: Record<string, unknown>[] = [];
   for (const result of results) {
-    if (!result.ok || !Array.isArray(result.data)) continue;
-    for (const row of result.data as Record<string, unknown>[]) {
+    for (const row of result.rows) {
       const key = str(row[opts.idKey ?? 'id'], 80) || JSON.stringify(row).slice(0, 200);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -1033,6 +1148,34 @@ export async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: 
     ]);
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * VER-02: timeout that ABORTS the work. `factory` receives the
+ * deadline signal and must forward it to fetch/provider calls
+ * (email.ts does); on expiry the signal fires so in-flight
+ * requests cancel instead of delivering after the caller recorded
+ * a timeout. Resolves to `fallback` on expiry.
+ */
+export async function withTimeoutAbortable<T>(
+  factory: (deadline: Deadline) => Promise<T>,
+  ms: number,
+  fallback: T,
+): Promise<T> {
+  const deadline = createDeadline(ms);
+  try {
+    return await Promise.race([
+      factory(deadline),
+      new Promise<T>((resolve) => {
+        if (deadline.signal.aborted) { resolve(fallback); return; }
+        deadline.signal.addEventListener('abort', () => resolve(fallback), {
+          once: true,
+        });
+      }),
+    ]);
+  } finally {
+    deadline.dispose();
   }
 }
 

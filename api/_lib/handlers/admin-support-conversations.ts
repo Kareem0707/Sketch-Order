@@ -19,6 +19,7 @@ import {
   parseBody,
   str,
   supabaseRest,
+  supabaseRestAllPages,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
@@ -63,8 +64,13 @@ async function fillMissingAvatars(
   cfg: NonNullable<ReturnType<typeof supabaseServiceConfig>>,
   rows: Row[],
 ): Promise<void> {
+  // F1: never borrow a real account's Google avatar for a guest
+  // thread that merely claimed that email.
   const missing = rows.filter(
-    (r) => !str(r.customer_avatar_url, 500) && str(r.customer_email, 200),
+    (r) =>
+      !str(r.customer_avatar_url, 500) &&
+      str(r.customer_email, 200) &&
+      str(r.identity_source, 20) === 'google',
   );
   if (!missing.length) return;
   const emails = [...new Set(missing.map((r) => str(r.customer_email, 200).toLowerCase()))];
@@ -163,8 +169,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (profileId) {
     const conv = await fetchConversation(cfg, profileId);
     if (!conv) { res.status(404).json({ ok:false, errorCode:'conversation_not_found', messageAr:'المحادثة دي مش موجودة.' }); return; }
-    const email = str(conv.customer_email,160).toLowerCase();
-    const phoneDigits = str(conv.customer_phone,40).replace(/\D/g,'');
+    // F1: guest-claimed email/phone are unverified — never aggregate
+    // orders/stores/profile by them (impersonation credibility).
+    // Only a Google-verified thread binds to account data; a guest
+    // profile shows this conversation's own claims, flagged guest.
+    const identityVerified = str(conv.identity_source,20) === 'google';
+    const email = identityVerified ? str(conv.customer_email,160).toLowerCase() : '';
+    const phoneDigits = identityVerified ? str(conv.customer_phone,40).replace(/\D/g,'') : '';
     const localPhone = phoneDigits.startsWith('20') ? '0'+phoneDigits.slice(2) : phoneDigits;
     const orParts = (emailCol:string, phoneCol:string) => {
       const parts:string[]=[];
@@ -173,18 +184,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return parts.length ? `&or=(${parts.join(',')})` : '&id=eq.__none__';
     };
     const [ordersRes, storesRes, profileRes, supportRes] = await Promise.all([
-      supabaseRest(cfg, `website_orders?select=display_id,brand_name,subdomain,template_name,selected_plan,plan_name,status,amount,created_at${orParts('customer_email','whatsapp_number')}&order=created_at.desc&limit=50`),
-      supabaseRest(cfg, `tenant_stores?select=subdomain,brand_name,plan_tier,status,template_id,created_at,orders_count${orParts('owner_email','owner_phone')}&order=created_at.desc&limit=50`),
+      supabaseRest(cfg, `website_orders?select=display_id,brand_name,subdomain,template_name,selected_plan,plan_name,status,amount,created_at${orParts('customer_email','whatsapp_number')}&order=created_at.desc,id.desc&limit=50`),
+      supabaseRest(cfg, `tenant_stores?select=subdomain,brand_name,plan_tier,status,template_id,created_at,orders_count${orParts('owner_email','owner_phone')}&order=created_at.desc,tenant_id.desc&limit=50`),
       email ? supabaseRest(cfg, `user_profiles?email=eq.${encodeURIComponent(email)}&select=email,name,phone,purchased_templates&limit=1`) : Promise.resolve({ok:true,data:[]}),
-      supabaseRest(cfg, `support_conversations?select=id,created_at,last_message_at${email?`&customer_email=eq.${encodeURIComponent(email)}`:`&visitor_id=eq.${encodeURIComponent(str(conv.visitor_id,80))}`}&limit=100`),
+      supabaseRest(cfg, `support_conversations?select=id,created_at,last_message_at${email?`&customer_email=eq.${encodeURIComponent(email)}`:`&visitor_id=eq.${encodeURIComponent(str(conv.visitor_id,80))}`}&order=created_at.desc,id.desc&limit=100`),
     ]);
-    const rows=(r:any)=>r.ok&&Array.isArray(r.data)?r.data:[];
+    const rows=(r:{ok:boolean;data:unknown}):Row[]=>r.ok&&Array.isArray(r.data)?(r.data as Row[]):[];
     const prof=rows(profileRes)[0]??null;
     res.status(200).json({ ok:true, profile:{
-      name:str(conv.customer_name,160)||str(prof?.name,160), email:email||null,
+      name:str(conv.customer_name,160)||str(prof?.name,160),
+      email:str(conv.customer_email,160).toLowerCase()||null,
       phone:str(conv.customer_phone,40)||str(prof?.phone,40)||null,
-      orders:rows(ordersRes).map((o:any)=>({code:o.display_id,brandName:o.brand_name,slug:o.subdomain,templateName:o.template_name,plan:o.plan_name||o.selected_plan,status:o.status,amount:o.amount,createdAt:o.created_at})),
-      stores:rows(storesRes).map((t:any)=>({slug:t.subdomain,brandName:t.brand_name,plan:t.plan_tier,status:t.status,templateId:t.template_id,createdAt:t.created_at,ordersCount:t.orders_count,url:`https://sketchorder.vercel.app/#/store/${t.subdomain}`})),
+      identitySource: identityVerified ? 'google' : 'guest',
+      identityVerified,
+      orders:rows(ordersRes).map((o)=>({code:o.display_id,brandName:o.brand_name,slug:o.subdomain,templateName:o.template_name,plan:o.plan_name||o.selected_plan,status:o.status,amount:o.amount,createdAt:o.created_at})),
+      stores:rows(storesRes).map((t)=>({slug:t.subdomain,brandName:t.brand_name,plan:t.plan_tier,status:t.status,templateId:t.template_id,createdAt:t.created_at,ordersCount:t.orders_count,url:`https://sketchorder.vercel.app/#/store/${t.subdomain}`})),
       purchasedTemplates:Array.isArray(prof?.purchased_templates)?prof.purchased_templates:[],
       supportConversations:rows(supportRes).length,
     }});
@@ -223,7 +237,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
   let path =
     `support_conversations?select=${LIST_SELECT}` +
-    `&order=last_message_at.desc.nullslast,created_at.desc&limit=${limit}`;
+    `&order=last_message_at.desc.nullslast,created_at.desc,id.desc&limit=${limit}`;
   if (statusFilter) path += `&status=eq.${statusFilter}`;
   const list = await supabaseRest(cfg, path);
   if (!list.ok || !Array.isArray(list.data)) {
@@ -247,11 +261,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   // Unread total + status counts across the whole inbox (not just
   // the filtered page) for the sidebar badge and filter chips.
-  const countsRes = await supabaseRest(
+  const countsRead = await supabaseRestAllPages(
     cfg,
-    'support_conversations?select=status,unread_for_admin&limit=1000',
+    'support_conversations?select=id,status,unread_for_admin',
+    { order: 'id.asc' },
   );
-  const countRows = countsRes.ok && Array.isArray(countsRes.data) ? (countsRes.data as Row[]) : rows;
+  const countRows = countsRead.complete ? countsRead.rows : rows;
   const counts = { all: countRows.length, open: 0, pending: 0, closed: 0, unread: 0 };
   for (const row of countRows) {
     const s = normalizeStatus(row.status);

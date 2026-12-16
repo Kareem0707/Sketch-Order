@@ -29,6 +29,7 @@ import {
   type SupabaseConfig,
 } from './server.ts';
 import { normalizeSlug } from './normalize.ts';
+import { sniffReceiptType } from './upload-validation.ts';
 import { appendPurchasedTemplate } from './purchased-templates.ts';
 
 export const UPGRADE_TABLE = 'plan_upgrade_requests';
@@ -47,9 +48,9 @@ function isMissingSchema(res: RestResult): boolean {
   );
 }
 
-// Live seed fallbacks (admin_pricing_plans) — published prices win.
-const FALLBACK_ECONOMY_EGP = 1250;
-const FALLBACK_PRO_EGP = 2400;
+// DB-18: NO hardcoded price fallback. Upgrade pricing fails closed
+// unless BOTH economy and pro rows are published + active in
+// admin_pricing_plans — a stale 1250/2400 guess must never charge.
 
 const MAX_RECEIPT_DATA_URL_CHARS = 3_000_000; // ~2.2MB binary, compressed client-side
 const RECEIPT_DATA_URL_RE =
@@ -63,7 +64,7 @@ export interface UpgradePricing {
   proEgp: number;
   /** pro - economy, whole EGP, always > 0 for a valid upgrade. */
   diffEgp: number;
-  source: 'published' | 'fallback';
+  source: 'published';
 }
 
 function priceOrNull(v: unknown): number | null {
@@ -71,28 +72,35 @@ function priceOrNull(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
-/** Published economy/pro prices -> upgrade difference. */
-export async function upgradePricing(cfg: SupabaseConfig): Promise<UpgradePricing> {
-  let economyEgp = FALLBACK_ECONOMY_EGP;
-  let proEgp = FALLBACK_PRO_EGP;
-  let source: UpgradePricing['source'] = 'fallback';
+/** Published economy/pro prices -> upgrade difference.
+ *  DB-18 fail-closed: null unless BOTH plans are active+published
+ *  with sane prices and pro > economy. Callers must refuse. */
+export async function upgradePricing(
+  cfg: SupabaseConfig,
+): Promise<UpgradePricing | null> {
   const res = await supabaseRest(
     cfg,
     'admin_pricing_plans?id=in.(economy,pro)&select=id,current_price_egp,is_active',
     {},
     8000,
   );
-  if (res.ok && Array.isArray(res.data)) {
-    for (const row of res.data as Row[]) {
-      if (row.is_active === false) continue;
-      const price = priceOrNull(row.current_price_egp);
-      if (!price) continue;
-      if (row.id === 'economy') economyEgp = price;
-      if (row.id === 'pro') proEgp = price;
-      source = 'published';
-    }
+  if (!res.ok || !Array.isArray(res.data)) return null;
+  let economyEgp: number | null = null;
+  let proEgp: number | null = null;
+  for (const row of res.data as Row[]) {
+    if (row.is_active !== true) continue;
+    const price = priceOrNull(row.current_price_egp);
+    if (!price || price > 1_000_000) continue;
+    if (row.id === 'economy') economyEgp = price;
+    if (row.id === 'pro') proEgp = price;
   }
-  return { economyEgp, proEgp, diffEgp: proEgp - economyEgp, source };
+  if (!economyEgp || !proEgp || proEgp <= economyEgp) return null;
+  return {
+    economyEgp,
+    proEgp,
+    diffEgp: proEgp - economyEgp,
+    source: 'published',
+  };
 }
 
 export function mintUpgradeCode(): string {
@@ -246,10 +254,27 @@ export function validateUpgradeReceipt(body: Row): ReceiptValidation {
   if (dataUrl.length > MAX_RECEIPT_DATA_URL_CHARS) {
     return { ok: false, errorAr: 'صورة الإيصال كبيرة — اضغطها وحاول تاني.', dataUrl, name };
   }
-  if (!RECEIPT_DATA_URL_RE.test(dataUrl)) {
+  const match = RECEIPT_DATA_URL_RE.exec(dataUrl);
+  if (!match) {
     return {
       ok: false,
       errorAr: 'الإيصال لازم يكون صورة أو ملف PDF.',
+      dataUrl,
+      name,
+    };
+  }
+  // Magic bytes decide (Pass B): client receipts arrive as WebP
+  // (RIFF/WEBP) — accept by sniffed type, refuse a declared type
+  // the bytes do not back up. PDF receipts stay PDF.
+  const declared = (match[1] ?? '').replace('image/jpg', 'image/jpeg');
+  const head = new Uint8Array(
+    Buffer.from((match[2] ?? '').slice(0, 64), 'base64'),
+  );
+  const sniffed = sniffReceiptType(head);
+  if (!sniffed || sniffed.mime !== declared) {
+    return {
+      ok: false,
+      errorAr: 'الإيصال لازم يكون صورة WebP أو JPG أو PNG أو ملف PDF سليم.',
       dataUrl,
       name,
     };

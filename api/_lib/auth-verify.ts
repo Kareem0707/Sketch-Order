@@ -16,15 +16,14 @@
 //      verified user email IS the platform admin. Verified against
 //      Supabase Auth (auth.getUser), never decoded and trusted.
 //
-//   3. x-admin-session shared secret — server-to-server tooling.
-//      Honoured ONLY when ADMIN_SESSION_SECRET (or ADMIN_API_SECRET)
-//      is set and the header matches it (constant-time). With no
-//      secret configured the header grants NOTHING. The actor is
-//      always the platform admin; an x-admin-email naming anyone
-//      else is ignored (never widens access).
+//   The ADMIN_SESSION_SECRET itself is NEVER a credential (F3):
+//   it only signs tokens. A raw secret in any header grants
+//   nothing. The HttpOnly sk_admin_session cookie set at login is
+//   accepted as the same v1 token proof as the headers.
 import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth.ts';
-import { env, header, type ApiRequest } from './server.ts';
+import { header, type ApiRequest } from './server.ts';
 import {
+  ADMIN_SESSION_COOKIE,
   isAdminSessionTokenShape,
   verifyAdminSessionTokenCurrent,
 } from './admin-session.ts';
@@ -58,21 +57,6 @@ export type VerifyAdminResult =
 
 export const isAdminEmail = isPlatformAdminEmail;
 
-/** Constant-time string compare (lengths leak, contents do not). */
-function timingSafeEqualStr(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-function adminSessionSecret(): string {
-  const e = env();
-  return (e.ADMIN_SESSION_SECRET || e.ADMIN_API_SECRET || '').trim();
-}
-
 async function verifySupabaseJwt(token: string): Promise<VerifyAdminResult> {
   // Prefer the anon client for token verification (least privilege);
   // the service client is the fallback when only it is configured.
@@ -104,9 +88,16 @@ export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminRe
   const auth = header(req, 'authorization').trim();
   const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
   const sessionHeader = header(req, 'x-admin-session').trim();
+  const cookieToken =
+    header(req, 'cookie')
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${ADMIN_SESSION_COOKIE}=`))
+      ?.slice(ADMIN_SESSION_COOKIE.length + 1)
+      .trim() ?? '';
 
-  // 1) HMAC session token (login-minted), either header.
-  for (const candidate of [sessionHeader, bearer]) {
+  // 1) HMAC session token (login-minted), header or HttpOnly cookie.
+  for (const candidate of [sessionHeader, bearer, cookieToken]) {
     if (candidate && isAdminSessionTokenShape(candidate)) {
       // SEC-7/29: sv must equal admin_settings session_version
       // (password change / logout revoke every outstanding token).
@@ -123,16 +114,10 @@ export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminRe
     return verifySupabaseJwt(bearer);
   }
 
-  // 3) x-admin-session shared secret (tooling / server-to-server).
-  if (sessionHeader) {
-    const secret = adminSessionSecret();
-    if (!secret) {
-      return { ok: false, email: null, via: null, reason: 'admin_session_not_configured' };
-    }
-    if (!timingSafeEqualStr(sessionHeader, secret)) {
-      return { ok: false, email: null, via: null, reason: 'invalid_admin_session' };
-    }
-    return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'x-admin-session' };
+  // F3: a non-token x-admin-session value (e.g. the raw signing
+  // secret) is not a credential — fail closed, grant nothing.
+  if (sessionHeader || cookieToken) {
+    return { ok: false, email: null, via: null, reason: 'invalid_admin_session' };
   }
 
   return { ok: false, email: null, via: null, reason: 'no_credentials' };

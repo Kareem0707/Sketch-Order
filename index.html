@@ -22,6 +22,17 @@
     <meta name="description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />
     <meta name="keywords" content="إنشاء متجر إلكتروني في مصر, بديل شوبيفاي, متجر بدون اشتراك شهري, فودافون كاش للتجار, إنستاباي للمتاجر, تصميم متجر كوتشيات, براند ملابس ستريت وير, سكتش أوردر" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
+    <!-- SEO-1/3 (Pass B): canonical + hreflang. Hash routes are not
+         crawlable URLs; real paths (/templates, /studio, /privacy,
+         /store/<slug>) are, and App keeps canonical/og:url in sync
+         per route. Language variants share via ?lang=. -->
+    <link rel="canonical" href="https://sketchorder.vercel.app/" />
+    <link rel="alternate" hreflang="ar" href="https://sketchorder.vercel.app/" />
+    <link rel="alternate" hreflang="en" href="https://sketchorder.vercel.app/?lang=en" />
+    <link rel="alternate" hreflang="fr" href="https://sketchorder.vercel.app/?lang=fr" />
+    <link rel="alternate" hreflang="de" href="https://sketchorder.vercel.app/?lang=de" />
+    <link rel="alternate" hreflang="es" href="https://sketchorder.vercel.app/?lang=es" />
+    <link rel="alternate" hreflang="x-default" href="https://sketchorder.vercel.app/" />
     <meta name="author" content="Sketch Order Egypt" />
     
     <!-- Open Graph / Meta Tags -->
@@ -34,6 +45,7 @@
     <meta property="og:image" content="https://sketchorder.vercel.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Sketch Order — سكتش أوردر" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="سكتش أوردر • متجرك مرسوم بقلمك" />
     <meta name="twitter:description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />

@@ -72,6 +72,9 @@ export interface AdminOrderEmailInput {
   /** True for POST /api/orders/resend (subject + heading say إعادة إرسال). */
   resend?: boolean;
   resendCount?: number;
+  /** VER-02 deadline budget forwarded to the email layer. */
+  signal?: AbortSignal;
+  deadlineAt?: number;
 }
 
 export interface BuiltAdminOrderEmail {
@@ -311,6 +314,8 @@ export async function sendAdminOrderEmail(
       copyToOwner: true,
       emailJsParams: built.emailJsParams,
       attachments: built.attachment ? [built.attachment] : [],
+      signal: input.signal,
+      deadlineAt: input.deadlineAt,
     });
     return {
       ...result,

@@ -1,3 +1,5 @@
+import { isCatalogTemplateSlug } from '../../config/template-catalog.ts';
+
 // Wave 4 FLOW-6: server validation parity with the client order
 // form (OrderModal). A direct API call must not bypass slug rules,
 // reserved names, template shape, or the 27-governorate list.
@@ -25,6 +27,10 @@ export function slugValidationError(slug: string): string {
 export function templateIdValidationError(templateId: string): string {
   if (!templateId) return 'القالب مطلوب.';
   if (templateId.length > 80 || !SLUG_RE.test(templateId)) {
+    return 'القالب مش معروف — اختار قالب من المعرض.';
+  }
+  // DB-26: catalog-validated, not merely slug-shaped.
+  if (!isCatalogTemplateSlug(templateId)) {
     return 'القالب مش معروف — اختار قالب من المعرض.';
   }
   return '';

@@ -95,7 +95,7 @@ import {
   supabaseStorageUploadDetailed,
   syncCustomerRecords,
   verifyUser,
-  withTimeout,
+  withTimeoutAbortable,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
@@ -517,6 +517,8 @@ export interface PromoClaim {
   discountPct: number;
   /** used_count value this claim incremented TO (CAS anchor). */
   claimedUsedCount: number;
+  /** DB-26: order the redemption row is bound to (idempotent). */
+  orderCode?: string;
 }
 
 export type PromoClaimResult =
@@ -549,8 +551,94 @@ export async function claimPromoUse(
   cfg: SupabaseConfig,
   rawCode: string,
   claimedPct: number | null,
+  orderCode?: string,
 ): Promise<PromoClaimResult> {
   const code = rawCode.trim().toUpperCase();
+  // DB-26 idempotent claim: redeem_promo_code_for_order binds the
+  // use to this order in one transaction (promo_redemptions unique
+  // order_code). A timeout is ambiguous — probe the redemption row
+  // before declaring failure, so a landed claim is recognised as
+  // ours instead of burning a use with no order.
+  if (orderCode) {
+    if (claimedPct !== null) {
+      const pre = await supabaseRest(
+        cfg,
+        `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=discount_pct&limit=1`,
+        {},
+        5000,
+      );
+      const prow = (
+        Array.isArray(pre.data) ? pre.data[0] : null
+      ) as Record<string, unknown> | null;
+      const ppct = numOrNull(prow?.discount_pct);
+      if (pre.ok && ppct && ppct !== claimedPct) {
+        return {
+          ok: false, status: 400, code: 'promo_changed',
+          messageAr: 'نسبة خصم الكود اتغيّرت — راجع الإجمالي الجديد وحاول تاني.',
+          detail: `promo ${code} db pct ${ppct} != claimed ${claimedPct}`,
+        };
+      }
+    }
+    const rpc = await supabaseRest(
+      cfg,
+      'rpc/redeem_promo_code_for_order',
+      {
+        method: 'POST',
+        body: JSON.stringify({ p_code: code, p_order_code: orderCode }),
+      },
+      8000,
+    );
+    const row = (
+      Array.isArray(rpc.data) ? rpc.data[0] : rpc.data
+    ) as Record<string, unknown> | null;
+    const status = str(row?.status, 40);
+    const pct = numOrNull(row?.discount_pct);
+    if (rpc.ok && (status === 'ok' || status === 'already_redeemed') && pct) {
+      if (claimedPct !== null && claimedPct !== pct) {
+        return {
+          ok: false, status: 400, code: 'promo_changed',
+          messageAr: 'نسبة خصم الكود اتغيّرت — راجع الإجمالي الجديد وحاول تاني.',
+          detail: `promo ${code} db pct ${pct} != claimed ${claimedPct}`,
+        };
+      }
+      return {
+        ok: true,
+        claim: { code, discountPct: pct, claimedUsedCount: -1, orderCode },
+      };
+    }
+    if (rpc.ok && status && status !== 'ok') {
+      return {
+        ok: false, status: 400, code: 'promo_invalid',
+        messageAr: PROMO_INVALID_AR,
+        detail: `promo ${code} redeem status ${status}`,
+      };
+    }
+    if (!rpc.ok) {
+      // Ambiguous (timeout/5xx): did the redemption land?
+      const probe = await supabaseRest(
+        cfg,
+        `promo_redemptions?order_code=eq.${encodeURIComponent(orderCode)}&select=promo_code,discount_pct&limit=1`,
+        {},
+        5000,
+      );
+      const prow = (
+        Array.isArray(probe.data) ? probe.data[0] : null
+      ) as Record<string, unknown> | null;
+      const ppct = numOrNull(prow?.discount_pct);
+      if (
+        probe.ok &&
+        prow &&
+        str(prow.promo_code, 60).toUpperCase() === code &&
+        ppct
+      ) {
+        return {
+          ok: true,
+          claim: { code, discountPct: ppct, claimedUsedCount: -1, orderCode },
+        };
+      }
+      // RPC genuinely unavailable (pre-SQL): fall through to CAS.
+    }
+  }
   const fail = (status: number, errCode: string, messageAr: string, detail: string): PromoClaimResult => ({
     ok: false, status, code: errCode, messageAr, detail,
   });
@@ -633,6 +721,16 @@ export async function releasePromoUse(
   cfg: SupabaseConfig,
   claim: PromoClaim,
 ): Promise<boolean> {
+  // DB-26: bound claim — remove its redemption row so a retry of
+  // the same order can claim again; decrement below restores count.
+  if (claim.orderCode) {
+    await supabaseRest(
+      cfg,
+      `promo_redemptions?order_code=eq.${encodeURIComponent(claim.orderCode)}`,
+      { method: 'DELETE', headers: { Prefer: 'return=minimal' } },
+      5000,
+    ).catch(() => null);
+  }
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const read = await supabaseRest(
       cfg,
@@ -1036,7 +1134,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // row landed) and success keeps it — used_count moves exactly
     // once per saved discounted order.
     if (order.plan !== 'custom' && order.promoCode && !order.referralCode) {
-      const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct);
+      const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, order.orderCode);
       if (!claimed.ok) {
         res.status(claimed.status).json({
           ok: false, savedToCloud: false, stage: 'promo', code: claimed.code,
@@ -1504,8 +1602,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       adminUrl: '',
       receiptAttached: false,
     };
-    const email = await withTimeout(
-      sendAdminOrderEmail({
+    const email = await withTimeoutAbortable(
+      async (deadline) =>
+        sendAdminOrderEmail({
         orderCode: order.orderCode,
         clientName: order.clientName,
         customerEmail: order.customerEmail,
@@ -1523,8 +1622,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         transactionRef: order.transactionRef,
         notes: order.notes,
         status: 'pending_review',
-        receipt: await receiptForEmail(cfg, order, receipt),
-      }),
+          receipt: await receiptForEmail(cfg, order, receipt),
+          signal: deadline.signal,
+          deadlineAt: deadline.deadlineAt,
+        }),
       6000,
       emailTimeoutResult,
     );

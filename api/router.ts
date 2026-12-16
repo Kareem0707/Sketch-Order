@@ -27,6 +27,8 @@ import storeCheckout from './_lib/handlers/store-checkout.ts';
 import supportMessages from './_lib/handlers/support-messages.ts';
 import supportSend from './_lib/handlers/support-send.ts';
 import supportUpload from './_lib/handlers/support-upload.ts';
+import telemetry from './_lib/handlers/telemetry.ts';
+import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
 
@@ -56,6 +58,8 @@ export const ROUTES: Record<string, Handler> = {
   'support/messages': supportMessages,
   'support/send': supportSend,
   'support/upload': supportUpload,
+  telemetry,
+  'template-like': templateLike,
   'user/save-state': userSaveState,
   'user/sync': userSync,
 };

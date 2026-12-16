@@ -44,6 +44,7 @@ import {
   writeAdminCredentials,
 } from '../admin-credentials.ts';
 import {
+  adminSessionCookieHeader,
   mintAdminSessionToken,
   readAdminSessionVersion,
 } from '../admin-session.ts';
@@ -131,8 +132,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         code: 'session_secret_missing',
         message: 'Admin session mint failed: signing secret missing or session_version unreadable',
         details: '',
-        hint: 'Set SUPABASE_SERVICE_ROLE_KEY (or ADMIN_SESSION_SECRET) in Vercel env and redeploy.',
-        messageAr: 'تسجيل الدخول نجح بس إنشاء جلسة الأدمن فشل — إعدادات السيرفر ناقصة (SUPABASE_SERVICE_ROLE_KEY أو ADMIN_SESSION_SECRET).',
+        hint: 'Set ADMIN_SESSION_SECRET (>=32 chars, dedicated) in Vercel env and redeploy. No service-role fallback (F3).',
+        messageAr: 'تسجيل الدخول نجح بس إنشاء جلسة الأدمن فشل — لازم ADMIN_SESSION_SECRET مخصص (32 حرف على الأقل) في إعدادات السيرفر.',
       });
       return;
     }
@@ -145,6 +146,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       'تسجيل دخول الأدمن',
       { via },
     ).catch(() => false);
+    res.setHeader('Set-Cookie', adminSessionCookieHeader(minted.token));
     res.status(200).json({
       ok: true,
       email: PLATFORM_ADMIN_EMAIL,

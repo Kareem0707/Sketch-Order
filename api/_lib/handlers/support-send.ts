@@ -212,16 +212,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     conversation = created.data[0] as Row;
     isNewConversation = true;
   } else if (verified || customerName || customerEmail || customerPhone) {
-    // Refresh identity on the existing thread (e.g. guest signed in
-    // with Google mid-thread) without clobbering known fields.
+    // F1: a VERIFIED identity may refresh/overwrite the thread
+    // identity (guest signed in with Google mid-thread). A guest
+    // CLAIM may only fill fields that are still empty — it can
+    // never overwrite an existing name/email/phone, so typing
+    // someone else's email cannot rebind the thread to them.
     const patch: Record<string, unknown> = {};
-    if (customerName && customerName !== str(conversation.customer_name, 120)) {
+    const maySet = (current: string): boolean => Boolean(verified) || !current;
+    if (
+      customerName &&
+      customerName !== str(conversation.customer_name, 120) &&
+      maySet(str(conversation.customer_name, 120))
+    ) {
       patch.customer_name = customerName;
     }
-    if (customerEmail && customerEmail !== str(conversation.customer_email, 200)) {
+    if (
+      customerEmail &&
+      customerEmail !== str(conversation.customer_email, 200) &&
+      maySet(str(conversation.customer_email, 200))
+    ) {
       patch.customer_email = customerEmail;
     }
-    if (customerPhone && customerPhone !== str(conversation.customer_phone, 40)) {
+    if (
+      customerPhone &&
+      customerPhone !== str(conversation.customer_phone, 40) &&
+      maySet(str(conversation.customer_phone, 40))
+    ) {
       patch.customer_phone = customerPhone;
     }
     if (verified?.picture?.startsWith('https://') && verified.picture !== str(conversation.customer_avatar_url, 500)) {
@@ -242,7 +258,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   const inserted = await insertMessage(cfg, {
     conversationId,
     senderType: 'customer',
-    senderEmail: customerEmail || str(conversation.customer_email, 200) || null,
+    // F1: message sender identity is the thread's bound identity,
+    // never a fresh guest claim on an existing thread.
+    senderEmail:
+      (verified ? customerEmail : '') ||
+      str(conversation.customer_email, 200) ||
+      customerEmail ||
+      null,
     body: text,
     attachments: claimed.attachments,
     readByAdmin: false,

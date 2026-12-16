@@ -19,6 +19,7 @@ import {
   parseBody,
   str,
   supabaseRest,
+  supabaseRestAllPages,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
@@ -108,12 +109,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     if (req.method === 'GET') {
-      const list = await supabaseRest(
-        cfg,
-        `${UPGRADE_TABLE}?select=*&order=created_at.desc&limit=200`,
-      );
-      if (!list.ok) {
-        if (isSchemaError(list)) {
+      const list = await supabaseRestAllPages(cfg, `${UPGRADE_TABLE}?select=*`);
+      if (!list.complete) {
+        if (isSchemaError(list.result)) {
           res.status(200).json({
             ok: true, requests: [], count: 0, tableMissing: true,
             warningAr: UPGRADE_SQL_HINT,
@@ -123,7 +121,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         res.status(502).json({ ok: false, errorCode: 'list_failed', messageAr: 'جلب طلبات الترقية فشل — حاول تاني.' });
         return;
       }
-      const requests = (Array.isArray(list.data) ? (list.data as Row[]) : []).map(upgradeRequestView);
+      const requests = list.rows.map(upgradeRequestView);
       res.status(200).json({ ok: true, requests, count: requests.length, tableMissing: false });
       return;
     }

@@ -10,19 +10,20 @@
 // every outstanding token. Legacy tokens without sv are rejected.
 // The signature covers "v1.<payload>" so no field can be edited.
 //
-// Signing secret (server env only, never returned): ADMIN_SESSION_SECRET
-// or ADMIN_API_SECRET when set; otherwise derived from the Supabase
-// service-role key (SHA-256 of a namespaced string) so the token
-// works with zero extra Vercel config. Rotating either secret
-// invalidates outstanding tokens — the admin simply logs in again.
-// With neither configured, minting/verifying fails closed (null).
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+// Signing secret (F3, server env only, never returned):
+// ADMIN_SESSION_SECRET (or legacy ADMIN_API_SECRET) ONLY, >= 32
+// chars. There is deliberately NO service-role-derived fallback:
+// a leaked/rotated DB key must never double as the session signer,
+// and the secret itself is never accepted as a bearer credential
+// (auth-verify.ts). Unset/short => minting/verifying fail closed.
+// ⚠️ ENV FLAG: set ADMIN_SESSION_SECRET in Vercel (Production)
+// before/with this deploy or admin login mints nothing.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isPlatformAdminEmail } from '../../config/admin-auth.ts';
 import {
   env,
   supabaseRest,
   supabaseServiceConfig,
-  supabaseServiceKeyFromEnv,
   type SupabaseConfig,
 } from './server.ts';
 
@@ -40,13 +41,22 @@ export interface AdminSessionClaims {
 function signingSecret(): string {
   const e = env();
   const explicit = (e.ADMIN_SESSION_SECRET || e.ADMIN_API_SECRET || '').trim();
-  if (explicit) return explicit;
-  const serviceKey = supabaseServiceKeyFromEnv();
-  if (!serviceKey) return '';
-  return createHash('sha256')
-    .update(`sketch-order-admin-session:${serviceKey}`)
-    .digest('hex');
+  // Fail closed: no fallback derivation from any other credential.
+  return explicit.length >= 32 ? explicit : '';
 }
+
+/** True when the dedicated signing secret is configured (health). */
+export const adminSessionSecretConfigured = (): boolean =>
+  signingSecret().length >= 32;
+
+/** HttpOnly session cookie (F3): login sets it, logout clears it,
+ *  verifyAdminRequest accepts it. The localStorage token remains
+ *  only as the UI gate copy until the gate reads cookie state. */
+export const ADMIN_SESSION_COOKIE = 'sk_admin_session';
+export const adminSessionCookieHeader = (token: string): string =>
+  `${ADMIN_SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=${ADMIN_SESSION_TTL_MS / 1000}`;
+export const adminSessionClearCookieHeader = (): string =>
+  `${ADMIN_SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0`;
 
 const b64url = (buf: Buffer): string =>
   buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

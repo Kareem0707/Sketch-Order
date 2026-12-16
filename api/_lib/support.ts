@@ -38,7 +38,7 @@ import {
   str,
   supabaseRest,
   verifyUser,
-  withTimeout,
+  withTimeoutAbortable,
   type ApiRequest,
   type SupabaseConfig,
 } from './server.ts';
@@ -606,8 +606,9 @@ export async function notifyAdminSupportMessage(input: {
   ].join('');
   const text = `${subject}\n${preview}\n${link}`;
   try {
-    const result = await withTimeout(
-      sendNotificationEmail({
+    const result = await withTimeoutAbortable(
+      (deadline) =>
+        sendNotificationEmail({
         subject,
         html,
         text,
@@ -619,9 +620,11 @@ export async function notifyAdminSupportMessage(input: {
           customer_name: who,
           customer_email: input.customerEmail,
           message: preview,
-          admin_link: link,
-        },
-      }),
+            admin_link: link,
+          },
+          signal: deadline.signal,
+          deadlineAt: deadline.deadlineAt,
+        }),
       6000,
       null,
     );

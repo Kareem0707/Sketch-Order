@@ -48,8 +48,20 @@ export const obj = (v: unknown): Row =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {};
 
 export const num = (v: unknown): number | null => {
-  const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) ? n : null;
+  // DB-16: owner config money must be a real JSON number. Strings
+  // ("1e9", "Infinity", " 500 ") are rejected, never coerced.
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+
+/** DB-16 money ceilings (EGP): sane caps, never 1e9/Infinity totals. */
+export const MAX_UNIT_PRICE_EGP = 10_000_000;
+export const MAX_SHIPPING_FEE_EGP = 100_000;
+export const MAX_ORDER_TOTAL_EGP = 100_000_000;
+
+/** Plan authority is the tenant_stores ROW, never store_config. */
+export const isEconomyRow = (storeRow: Row): boolean => {
+  const plan = str(storeRow.plan_tier, 40).toLowerCase();
+  return plan !== 'pro' && plan !== 'custom' && plan !== 'custom_3d';
 };
 
 const roundMoney = (n: number): number => Math.round(n);
@@ -404,7 +416,8 @@ const feeMap = (raw: unknown): Record<string, number> => {
   const out: Record<string, number> = {};
   for (const [key, value] of Object.entries(obj(raw))) {
     const fee = num(value);
-    if (fee !== null && fee >= 0) out[normalizeGovernorate(key)] = Math.round(fee);
+    if (fee !== null && fee >= 0 && fee <= MAX_SHIPPING_FEE_EGP)
+      out[normalizeGovernorate(key)] = Math.round(fee);
   }
   return out;
 };
@@ -417,22 +430,27 @@ const feeMap = (raw: unknown): Record<string, number> => {
  * freeThreshold}. Otherwise store_config.merchantSettings, exactly
  * what the checkout UI priced with.
  */
+const cappedFee = (v: number | null): number | undefined =>
+  v !== null && v >= 0 && v <= MAX_SHIPPING_FEE_EGP ? Math.round(v) : undefined;
+const cappedThreshold = (v: number | null): number | undefined =>
+  v !== null && v > 0 && v <= MAX_ORDER_TOTAL_EGP ? Math.round(v) : undefined;
+
 export function resolveShippingSettings(storeRow: Row): ShippingSettings {
   const merchant = obj(obj(storeRow.store_config).merchantSettings);
   const out: ShippingSettings = {
     shippingFees: feeMap(merchant.shippingFees),
-    shippingFeeDefault: num(merchant.shippingFeeDefault) ?? undefined,
-    freeShippingThreshold: num(merchant.freeShippingThreshold) ?? undefined,
+    shippingFeeDefault: cappedFee(num(merchant.shippingFeeDefault)),
+    freeShippingThreshold: cappedThreshold(num(merchant.freeShippingThreshold)),
   };
   const column = obj(storeRow.shipping_rates_json);
   if (Object.keys(column).length > 0) {
     const nested = column.shippingFees ?? column.fees ?? column.rates;
     const fees = feeMap(nested ?? column);
     if (Object.keys(fees).length > 0) out.shippingFees = fees;
-    const def = num(column.shippingFeeDefault ?? column.defaultFee ?? column.default);
-    if (def !== null && def >= 0) out.shippingFeeDefault = def;
-    const threshold = num(column.freeShippingThreshold ?? column.freeThreshold);
-    if (threshold !== null && threshold > 0) out.freeShippingThreshold = threshold;
+    const def = cappedFee(num(column.shippingFeeDefault ?? column.defaultFee ?? column.default));
+    if (def !== undefined) out.shippingFeeDefault = def;
+    const threshold = cappedThreshold(num(column.freeShippingThreshold ?? column.freeThreshold));
+    if (threshold !== undefined) out.freeShippingThreshold = threshold;
   }
   return out;
 }
@@ -468,16 +486,23 @@ export function promoDiscountFor(
 ): { discount: number; code: string } | null {
   const wanted = code.trim().toUpperCase();
   if (!wanted) return null;
+  // DB-16: merchant promo codes are Pro-only — plan from the ROW.
+  // An economy store_config claiming promoCodes honours nothing
+  // (newsletter promo below is the all-plan exception).
+  if (isEconomyRow(storeRow)) {
+    return newsletterPromoDiscount(storeRow.store_config, code, subtotal);
+  }
   const merchant = obj(obj(storeRow.store_config).merchantSettings);
   const codes = Array.isArray(merchant.promoCodes) ? merchant.promoCodes : [];
   const promo = (codes as Row[]).find(
     (c) => c.active === true && str(c.code, 60).toUpperCase() === wanted,
   );
   if (!promo) return newsletterPromoDiscount(storeRow.store_config, code, subtotal);
-  const pct = Math.min(safeFiniteNonNeg(promo.discountPct), 90);
+  const pctRaw = num(promo.discountPct);
+  const pct = pctRaw === null ? 0 : Math.min(Math.max(pctRaw, 0), 90);
   if (pct <= 0) return null;
   const safeSubtotal = safeFiniteNonNeg(subtotal);
-  const min = safeFiniteNonNeg(promo.minSubtotal);
+  const min = Math.min(safeFiniteNonNeg(num(promo.minSubtotal) ?? 0), MAX_ORDER_TOTAL_EGP);
   if (min > 0 && safeSubtotal < min) return null;
   return {
     discount: Math.round((safeSubtotal * pct) / 100),
@@ -572,14 +597,53 @@ export function priceOrder(
       };
     }
     const price = num(product.price);
-    if (price === null || price < 0) {
+    if (price === null || price < 0 || price > MAX_UNIT_PRICE_EGP) {
       return {
         ok: false,
         errorCode: 'product_price_invalid',
         messageAr: `سعر «${str(product.name, 120)}» مش مظبوط في المتجر — كلّم صاحب المتجر.`,
       };
     }
-    const available = stockOf(product, line.selectedSize, line.selectedColor);
+    // DB-17: invented variants are refused when the product defines
+  // sizes/colors; they must not bypass variant stock by naming a
+  // variant that does not exist.
+  const sizes = Array.isArray(product.sizes)
+    ? (product.sizes as unknown[]).filter((v): v is string => typeof v === 'string')
+    : [];
+  const colorNames = [
+    ...(Array.isArray(product.colors)
+      ? (product.colors as Row[]).map((c) => str(c.name, 80))
+      : []),
+    ...(Array.isArray(product.colorVariants)
+      ? (product.colorVariants as Row[]).flatMap((c) => [
+          str(c.nameAr, 80),
+          str(c.hex, 40),
+        ])
+      : []),
+  ].filter(Boolean);
+  if (
+    (sizes.length > 0 && line.selectedSize && !sizes.includes(line.selectedSize)) ||
+    (colorNames.length > 0 &&
+      line.selectedColor &&
+      !colorNames.some(
+        (c) => c.toLowerCase() === (line.selectedColor ?? '').toLowerCase(),
+      ))
+  ) {
+    return {
+      ok: false,
+      errorCode: 'variant_invalid',
+      messageAr: 'اختيار المقاس/اللون مش متاح للمنتج ده — حدّث الصفحة وحاول تاني.',
+    };
+  }
+  // DB-16: variant stock is Pro-only (row plan). Economy stores
+  // price against plain stockQuantity only.
+  const available = isEconomyRow(storeRow)
+    ? stockOf(
+        { ...product, variantStock: undefined, colorVariants: undefined },
+        undefined,
+        undefined,
+      )
+    : stockOf(product, line.selectedSize, line.selectedColor);
     if (available !== null && line.quantity > available) {
       return {
         ok: false,
@@ -592,7 +656,7 @@ export function priceOrder(
     }
     const unitPrice = roundMoney(safeFiniteNonNeg(price));
     const cost = num(product.costPrice);
-    const hasCost = cost !== null && cost >= 0;
+    const hasCost = cost !== null && cost >= 0 && cost <= MAX_UNIT_PRICE_EGP;
     const cogs = hasCost ? Math.round(cost * line.quantity) : undefined;
     // Legacy COGS freeze semantics (merchantOs.freezeOrderCogs):
     // line profit = catalog price × qty − cogs, before promo/prepaid.
@@ -663,6 +727,18 @@ export function priceOrder(
       ? Math.round(safeFiniteNonNeg(payment.cod.extraFeeEgp))
       : 0;
   const total = discountedSubtotal - prepaidDiscount + shippingFee + codFee;
+  if (
+    !Number.isFinite(total) ||
+    total < 0 ||
+    total > MAX_ORDER_TOTAL_EGP ||
+    subtotal > MAX_ORDER_TOTAL_EGP
+  ) {
+    return {
+      ok: false,
+      errorCode: 'total_invalid',
+      messageAr: 'إجمالي الطلب خارج الحدود المسموحة — كلّم صاحب المتجر.',
+    };
+  }
 
   return {
     ok: true,

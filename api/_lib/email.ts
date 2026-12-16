@@ -128,6 +128,14 @@ export interface EmailAttachment {
   contentId?: string;
 }
 
+interface EmailBudget {
+  signal?: AbortSignal;
+  deadlineAt: number;
+}
+
+const budgetTimeoutMs = (budget: EmailBudget): number =>
+  Math.min(8000, budget.deadlineAt - Date.now());
+
 async function sendViaResend(
   to: string,
   subject: string,
@@ -136,7 +144,9 @@ async function sendViaResend(
   replyTo: string,
   attachments: EmailAttachment[] = [],
   fromName = '',
+  budget: EmailBudget = { deadlineAt: Date.now() + 8000 },
 ): Promise<boolean> {
+  if (budgetTimeoutMs(budget) <= 0 || budget.signal?.aborted) return false;
   const e = env();
   if (!e.RESEND_API_KEY) return false;
   // From-name override keeps the configured address: 'Name <addr>'
@@ -150,6 +160,7 @@ async function sendViaResend(
   try {
     const res = await fetchWithTimeout('https://api.resend.com/emails', {
       method: 'POST',
+      signal: budget.signal,
       headers: {
         Authorization: `Bearer ${e.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
@@ -172,7 +183,7 @@ async function sendViaResend(
             }
           : {}),
       }),
-    });
+    }, budgetTimeoutMs(budget));
     return res.ok;
   } catch {
     return false;
@@ -185,13 +196,16 @@ async function sendViaEmailJs(
   templateParams: Record<string, string>,
   fromName = '',
   replyTo = '',
+  budget: EmailBudget = { deadlineAt: Date.now() + 8000 },
 ): Promise<boolean> {
+  if (budgetTimeoutMs(budget) <= 0 || budget.signal?.aborted) return false;
   const e = env();
   const publicKey = e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY || '';
   if (!publicKey) return false;
   try {
     const res = await fetchWithTimeout('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST',
+      signal: budget.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         service_id: e.EMAILJS_SERVICE_ID || e.VITE_EMAILJS_SERVICE_ID || DEFAULT_EMAILJS_SERVICE_ID,
@@ -212,7 +226,7 @@ async function sendViaEmailJs(
           reply_to: replyTo || templateParams.reply_to || PRIMARY_SENDER_EMAIL,
         },
       }),
-    });
+    }, budgetTimeoutMs(budget));
     return res.ok;
   } catch {
     return false;
@@ -250,6 +264,15 @@ export interface SendEmailOptions {
    * variables carry the receipt link/details instead.
    */
   attachments?: EmailAttachment[];
+  /**
+   * VER-02 deadline budget: sequential provider calls (EmailJS ->
+   * Resend copy -> Resend fallback) share ONE budget; each call's
+   * timeout is the remaining budget and `signal` aborts in-flight
+   * requests. Default: 12s total even when the caller sets no cap
+   * (the old unwrapped paths could run 3x8s=24s).
+   */
+  signal?: AbortSignal;
+  deadlineAt?: number;
 }
 
 export async function sendNotificationEmail(opts: SendEmailOptions): Promise<EmailResult> {
@@ -279,6 +302,10 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   }
 
   const fromName = (opts.fromName ?? '').trim() || SENDER_FROM_NAME;
+  const budget: EmailBudget = {
+    signal: opts.signal,
+    deadlineAt: opts.deadlineAt ?? Date.now() + 12_000,
+  };
 
   if ((opts.delivery ?? 'emailjs-primary') === 'emailjs-primary') {
     // 1. PRIMARY: EmailJS to the admin notification email, sent
@@ -286,7 +313,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     //    from_name + reply_to (customer) as template params.
     let primaryDelivered = false;
     if (
-      await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo)
+      await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)
     ) {
       primaryDelivered = true;
       note('emailjs', primary);
@@ -304,6 +331,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
           replyTo,
           opts.attachments,
           fromName,
+          budget,
         )
       ) {
         ownerCopyDelivered = true;
@@ -314,7 +342,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     if (!primaryDelivered && resendDomainVerified()) {
       if (
         await sendViaResend(
-          primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName,
+          primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget,
         )
       ) {
         primaryDelivered = true;
@@ -345,7 +373,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // sink the other.
   let primaryDelivered = false;
   if (
-    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName)
+    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget)
   ) {
     primaryDelivered = true;
     note('resend', primary);
@@ -361,6 +389,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
         replyTo,
         opts.attachments,
         fromName,
+        budget,
       )
     ) {
       ownerCopyDelivered = true;
@@ -372,7 +401,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // not reach it (the expected path for sketchorder.eg@gmail.com
   // until a Resend domain is verified).
   if (!primaryDelivered) {
-    if (await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo)) {
+    if (await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)) {
       primaryDelivered = true;
       note('emailjs', primary);
     }

@@ -22,7 +22,7 @@
 // else EmailJS). ok=true when the quote was saved OR emailed.
 
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
-import { isSameOrigin, markEmailNotified } from '../server.ts';
+import { createDeadline, isSameOrigin, markEmailNotified, type Deadline } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
 import {
   enforceRateLimit,
@@ -216,6 +216,7 @@ async function sendEmail(
   replyTo: string,
   q: Quote,
   copyToOwner: boolean,
+  deadline?: Deadline,
 ): Promise<Provider> {
   const result = await sendNotificationEmail({
     to,
@@ -239,6 +240,8 @@ async function sendEmail(
       portal_link: ADMIN_PANEL_URL,
       reply_to: q.email,
     },
+    signal: deadline?.signal,
+    deadlineAt: deadline?.deadlineAt,
   });
   return result.provider;
 }
@@ -325,6 +328,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const saved = await saveQuote(quote);
 
     const adminTo = adminRecipient();
+    // VER-02: both sequential emails share one 15s deadline budget.
+    const emailDeadline = createDeadline(15_000);
     const provider = await sendEmail(
       adminTo,
       `طلب عرض سعر — الباقة المخصصة ${quote.code} — ${quote.name}`,
@@ -337,6 +342,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       quote.email, // reply_to = customer
       quote,
       true, // admin notification: owner copy too
+      emailDeadline,
     );
     if (saved) await markEmailNotified('admin_custom_quotes', 'quote_code', quote.code, provider !== 'none', provider);
 
@@ -350,9 +356,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         adminTo,
         quote,
         false, // customer confirmation: no owner copy
+        emailDeadline,
       );
       confirmationSent = confProvider !== 'none';
     }
+    emailDeadline.dispose();
 
     if (!saved && provider === 'none') {
       res.status(200).json({

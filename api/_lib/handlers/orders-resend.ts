@@ -458,9 +458,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // FLOW-21: a rejected/cancelled order resubmitted by its owner
     // returns to pending with the NEW receipt — matched strictly by
     // order_code (the lookups above), never by subdomain.
-    const isRejectedResubmit =
-      isTerminalOrderStatus(str(w?.status, 40)) ||
-      isTerminalOrderStatus(str(a?.status, 40));
+    // DB-10: ONLY the truth row's terminal state flips back to
+    // pending. A stale terminal admin mirror must never flip a
+    // live/approved website order back to pending_review.
+    const isRejectedResubmit = w
+      ? isTerminalOrderStatus(str(w.status, 40))
+      : isTerminalOrderStatus(str(a?.status, 40));
     if (order.plan === 'custom') {
       order.promoCode = '';
       order.referralCode = '';
@@ -660,6 +663,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    // DB-10 submit-grade rebuild: recreating the truth row requires
+    // a receipt (payload or existing mirror), same as submit —
+    // a receipt-less rebuild must not mint a pending paid order.
+    const hasAnyReceipt = Boolean(
+      payloadReceiptDataUrl ||
+        receiptRef ||
+        str(w?.receipt_path, 500) ||
+        str(a?.receipt_url, 500),
+    );
+    if (!w && rebuildable && order.plan !== 'custom' && !hasAnyReceipt) {
+      res.status(400).json({
+        ok: false, stage: 'validation', code: 'receipt_required',
+        errorCode: 'receipt_required',
+        messageAr: 'إعادة بناء الطلب محتاجة صورة إيصال التحويل — ارفعها وحاول تاني.',
+        orderCode,
+      });
+      return;
+    }
     const payloadReceiptPath =
       receiptRef && !receiptRef.startsWith('https://') ? receiptRef : '';
     const payloadReceiptHttps =
@@ -849,9 +870,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             ? { receipt_path: uploadedLegacyPath, receipt_name: order.receiptName || null }
             : {}),
         };
+        // DB-10 conditional flip: still terminal at write time.
+        const flipGuard =
+          '&status=in.(rejected,cancelled,canceled,archived)';
         let flip = await supabaseRest(
           cfg,
-          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+          `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${flipGuard}`,
           {
             method: 'PATCH',
             headers: { Prefer: 'return=representation' },
@@ -863,7 +887,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           delete flipBody.rejection_reason;
           flip = await supabaseRest(
             cfg,
-            `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+            `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${flipGuard}`,
             {
               method: 'PATCH',
               headers: { Prefer: 'return=representation' },
@@ -926,7 +950,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // as submit); released below if the insert fails. Referral
       // orders claim nothing — tracking row recorded after insert.
       if (order.promoCode && !order.referralCode) {
-        const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct);
+        const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, orderCode);
         if (!claimed.ok) {
           res.status(claimed.status).json({
             ok: false, stage: 'promo', code: claimed.code,

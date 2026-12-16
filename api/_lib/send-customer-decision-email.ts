@@ -37,6 +37,9 @@ export interface CustomerDecisionInput {
   planName?: string;
   /** Reject only; empty -> generic reason line. */
   rejectionReason?: string;
+  /** VER-02 deadline budget forwarded to the email layer. */
+  signal?: AbortSignal;
+  deadlineAt?: number;
 }
 
 export interface BuiltCustomerDecisionEmail {
@@ -216,6 +219,8 @@ export async function sendCustomerDecisionEmail(
       text: built.text,
       replyTo: PRIMARY_SENDER_EMAIL,
       emailJsParams: built.emailJsParams,
+      signal: input.signal,
+      deadlineAt: input.deadlineAt,
     });
     return { ...result, subject: built.subject };
   } catch {

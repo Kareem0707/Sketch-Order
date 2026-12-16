@@ -51,29 +51,31 @@ import {
   parseBody,
   str,
   supabaseRest,
+  supabaseRestAllPages,
   supabaseServiceConfig,
-  withTimeout,
+  withTimeoutAbortable,
   type ApiRequest,
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { canonicalizeEmail } from '../../../config/referral.ts';
 import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
 import { creditReferralForOrder } from '../referral.ts';
 
-const LIST_LIMIT = 200;
-
 type Row = Record<string, unknown>;
 
 async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
-  const [adminRes, websiteRes] = await Promise.all([
-    supabaseRest(cfg, `admin_orders?select=*&order=created_at.desc&limit=${LIST_LIMIT}`),
-    supabaseRest(cfg, `website_orders?select=*&order=created_at.desc&limit=${LIST_LIMIT}`),
+  // DB-23: paginated to completion in (created_at,id) order — the
+  // old limit=200 silently hid every older order from the admin.
+  const [adminRead, websiteRead] = await Promise.all([
+    supabaseRestAllPages(cfg, 'admin_orders?select=*'),
+    supabaseRestAllPages(cfg, 'website_orders?select=*'),
   ]);
-  if (!websiteRes.ok || !Array.isArray(websiteRes.data)) return null;
-  const adminRows = adminRes.ok && Array.isArray(adminRes.data) ? (adminRes.data as Row[]) : [];
+  if (!websiteRead.complete) return null;
+  const adminRows = adminRead.rows;
   const adminByCode = new Map<string, Row>();
   for (const row of adminRows) {
     const code = str(row.order_code, 40).toUpperCase();
@@ -82,7 +84,7 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
 
   const merged: Row[] = [];
   const seen = new Set<string>();
-  for (const w of websiteRes.data as Row[]) {
+  for (const w of websiteRead.rows) {
     const code = str(w.display_id, 40).toUpperCase();
     const a = code ? adminByCode.get(code) : undefined;
     if (code) seen.add(code);
@@ -249,9 +251,28 @@ async function stampTenantStore(
       : null;
 
   const stampedConfig = stamp ? asObj(stamp.storeConfig) : asObj(order.store_config);
-  const mergedConfig = snapshot
-    ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
-    : stampedConfig;
+  // DB-09 owner epoch: slug reuse by a DIFFERENT canonical owner
+  // starts FRESH — the previous owner's products, merchant/payment
+  // settings and counters are never inherited. Same owner (re-
+  // approval) keeps the merge behaviour.
+  const newOwnerEmail =
+    str(stamp?.ownerEmail, 200) || str(order.customer_email, 200);
+  const prevOwnerEmail = snapshot ? str(snapshot.owner_email, 200) : '';
+  const ownerEpochChanged = Boolean(
+    snapshot &&
+      canonicalizeEmail(prevOwnerEmail) &&
+      canonicalizeEmail(newOwnerEmail) &&
+      canonicalizeEmail(prevOwnerEmail) !== canonicalizeEmail(newOwnerEmail),
+  );
+  if (ownerEpochChanged) {
+    warnings.push(
+      'الرابط كان لمالك مختلف — المتجر اتفعّل كنسخة جديدة من غير منتجات/إعدادات دفع المالك السابق.',
+    );
+  }
+  const mergedConfig =
+    snapshot && !ownerEpochChanged
+      ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
+      : stampedConfig;
   const now = new Date().toISOString();
   const row: Row = {
     subdomain: storeSlug,
@@ -262,17 +283,21 @@ async function stampTenantStore(
     plan_tier: str(stamp?.planTier, 40) || str(order.selected_plan, 40) || 'standard',
     status: 'active',
     is_live: true,
-    approved_at: str(snapshot?.approved_at, 60) || now,
+    approved_at: ownerEpochChanged ? now : str(snapshot?.approved_at, 60) || now,
     // Row template authority: the order's template wins over the payload.
     template_id: str(order.template_id, 80) || str(stamp?.templateId, 80),
     store_config: mergedConfig,
-    // Counters: preserve a live store's, start a new one at 0.
-    ...(snapshot
+    // Counters: preserve same-owner live store's; new/epoch at 0.
+    ...(snapshot && !ownerEpochChanged
       ? {}
       : { sales_total: 0, orders_count: 0 }),
+    // Payment settings: stamped wins; epoch change clears the
+    // previous owner's numbers instead of inheriting them.
     ...(mergedConfig.paymentSettings
       ? { payment_settings_json: mergedConfig.paymentSettings }
-      : {}),
+      : ownerEpochChanged
+        ? { payment_settings_json: null }
+        : {}),
   };
   let upsert = await supabaseRest(cfg, 'tenant_stores?on_conflict=subdomain', {
     method: 'POST',
@@ -322,6 +347,8 @@ async function rollbackApproval(
 ): Promise<string[]> {
   const warnings: string[] = [];
   if (snapshot) {
+    // DB-09: FULL rollback — every snapshot column the stamp could
+    // have touched, not a subset (counters/payment/shipping too).
     const restore: Row = {
       brand_name: snapshot.brand_name,
       owner_name: snapshot.owner_name,
@@ -332,8 +359,19 @@ async function rollbackApproval(
       template_id: snapshot.template_id,
       store_config: snapshot.store_config,
     };
-    if ('is_live' in snapshot) restore.is_live = snapshot.is_live;
-    if ('approved_at' in snapshot) restore.approved_at = snapshot.approved_at;
+    for (const col of [
+      'is_live',
+      'approved_at',
+      'sales_total',
+      'orders_count',
+      'payment_settings_json',
+      'shipping_rates_json',
+      'custom_domain',
+      'vercel_status',
+      'rejection_reason',
+    ]) {
+      if (col in snapshot) restore[col] = snapshot[col] ?? null;
+    }
     const res = await supabaseRest(
       cfg,
       `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
@@ -617,7 +655,7 @@ async function runAdminAction(
       : ['مايجريشن المزامنة لسه ما اتطبقش — الإجراء اتعمل بخطوات متتابعة مش ذرّية.'];
   const found = await supabaseRest(
     cfg,
-    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status&limit=1`,
+    `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=id,display_id,subdomain,status,customer_email&limit=1`,
   );
   const order =
     found.ok && Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
@@ -635,6 +673,13 @@ async function runAdminAction(
     return { ok: false, atomic: false, storeSlug: '', warnings, notFound: true };
   }
   const storeSlug = str(order?.subdomain, 80) || str(mirror?.store_slug, 80);
+  // DB-09: archiving/rejecting an OLD order must not kill a NEW
+  // store that reused the slug. Tenant patch is owner-bound when
+  // the order email is known (canonical owner check in SQL RPCs).
+  const orderOwnerEmail = str(order?.customer_email, 200).toLowerCase();
+  const tenantOwnerGuard = orderOwnerEmail
+    ? `&owner_email=ilike.${encodeURIComponent(orderOwnerEmail)}`
+    : '';
   // FLOW-49 fallback guards (pre-RPC schema): reject only from
   // pending_review; archive is idempotent when already archived.
   const currentStatus = str(order?.status, 40);
@@ -676,12 +721,12 @@ async function runAdminAction(
     if (!adminUpdate.ok && mirror) warnings.push('أرشفة نسخة الأدمن (admin_orders) فشلت.');
     if (storeSlug) {
       let storeUpdate = await patch(
-        `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+        `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantOwnerGuard}`,
         { status: 'archived', is_live: false },
       );
       if (!storeUpdate.ok) {
         storeUpdate = await patch(
-          `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
+          `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantOwnerGuard}`,
           { status: 'suspended' },
         );
       }
@@ -744,13 +789,13 @@ async function runAdminAction(
 
   if (storeSlug) {
     const storeStatus = action === 'archive' ? 'archived' : 'suspended';
-    let storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`, {
+    let storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantOwnerGuard}`, {
       status: storeStatus,
       is_live: false,
       ...(action === 'reject' ? { rejection_reason: reason || null } : {}),
     });
     if (!storeUpdate.ok) {
-      storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`, {
+      storeUpdate = await patch(`tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantOwnerGuard}`, {
         status: 'suspended',
       });
       if (storeUpdate.ok) warnings.push('المتجر اتوقف (suspended) بدل الأرشفة — قيد الحالة القديم.');
@@ -872,8 +917,9 @@ async function fireCustomerDecisionEmail(
     provider: 'none' as const,
     errorAr: 'إيميل القرار للعميل أخد وقت أطول من ٦ ثواني — القرار نفسه اتسجل.',
   };
-  const result = await withTimeout(
-    sendCustomerDecisionEmail({
+  const result = await withTimeoutAbortable(
+    (deadline) =>
+      sendCustomerDecisionEmail({
       decision,
       orderCode,
       clientName,
@@ -881,8 +927,10 @@ async function fireCustomerDecisionEmail(
       brandName,
       storeSlug,
       planName,
-      rejectionReason: rejectionReason || storedReason,
-    }).then((r) => ({
+        rejectionReason: rejectionReason || storedReason,
+        signal: deadline.signal,
+        deadlineAt: deadline.deadlineAt,
+      }).then((r) => ({
       ok: r.ok && r.deliveredTo.includes(customerEmail.trim().toLowerCase()),
       provider: r.provider,
       errorAr: r.ok ? '' : r.errorAr || 'إرسال إيميل القرار للعميل فشل.',

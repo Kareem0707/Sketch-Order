@@ -97,7 +97,8 @@ async function queryRows(
   select: string,
   filter: string,
 ): Promise<Row[]> {
-  const path = `${table}?select=${select}&${filter}&order=created_at.desc&limit=20`;
+  const tiebreak = table === 'tenant_stores' ? 'tenant_id' : 'id';
+  const path = `${table}?select=${select}&${filter}&order=created_at.desc,${tiebreak}.desc&limit=20`;
   let res = await supabaseRest(cfg, path);
   if (!res.ok && select !== '*') {
     // Pre-migration column in the select: retry whole-row.

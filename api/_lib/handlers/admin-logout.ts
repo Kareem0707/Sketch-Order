@@ -12,7 +12,10 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
-import { bumpAdminSessionVersion } from '../admin-session.ts';
+import {
+  adminSessionClearCookieHeader,
+  bumpAdminSessionVersion,
+} from '../admin-session.ts';
 import {
   adminAuthFailure,
   logAdminAudit,
@@ -58,6 +61,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     'تسجيل خروج الأدمن وإلغاء كل الجلسات',
     { sessionVersion: bumped.version },
   );
+  res.setHeader('Set-Cookie', adminSessionClearCookieHeader());
   res.status(200).json({
     ok: true,
     sessionVersion: bumped.version,
