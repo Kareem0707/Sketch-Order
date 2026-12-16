@@ -74,7 +74,14 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             group('react', /node_modules[\\/](react|react-dom|scheduler)[\\/]/),
-            group('motion', /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, true),
+            // motion MUST stay one chunk: entriesAware splitting cut
+            // motion's internally-circular modules into mutually
+            // importing chunks; when HomeTemplatesStrip started
+            // importing motion (2026-12-16 iPhone-frame restore) the
+            // split reshuffled into a cycle and every route using
+            // motion died at import (React #299 / lazy .default of
+            // undefined) behind the error boundary.
+            group('motion', /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/),
             group('supabase', /node_modules[\\/]@supabase[\\/]/, true),
             group('lucide', /node_modules[\\/]lucide-react[\\/]/, true),
             group('catalog', /src[\\/]components[\\/](studioData|productPools)\.ts$/),
