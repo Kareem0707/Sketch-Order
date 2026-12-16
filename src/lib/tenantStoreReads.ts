@@ -124,6 +124,21 @@ export async function queryOwnerTenantStores(
   if (hasSession) {
     const fromView = await runSelect('owner_tenant_stores', columns, build);
     if (!fromView.error) return fromView;
+    // Stale-view guard (2026-12-16 My Stores bug): owner_tenant_stores
+    // was created with `select *` in Wave 0, so columns added later
+    // (shipping_rates_json, owner_canonical_email) are NOT in the view
+    // until it is recreated — every owner read then 42703s and falls
+    // through to public rows without owner_email, so "متاجرك" renders
+    // empty for the real owner. Retry the view with core columns
+    // (owner_email included) before any base/public fallback.
+    if (isMissingColumnError(fromView.error) && coreColumns !== columns) {
+      const fromViewCore = await runSelect(
+        'owner_tenant_stores',
+        coreColumns,
+        build,
+      );
+      if (!fromViewCore.error) return fromViewCore;
+    }
   }
   const fromBase = await runSelect('tenant_stores', columns, build);
   if (!fromBase.error) return fromBase;
