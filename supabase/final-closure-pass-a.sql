@@ -675,7 +675,8 @@ begin
     -- Redefined sanitized public view (list reads). Runs with the
     -- view owner's rights; the WHERE + sanitizers are the gate.
     execute $sql$
-      create or replace view public.public_tenant_stores as
+      drop view if exists public.public_tenant_stores;
+      create view public.public_tenant_stores as
       select
         tenant_id, subdomain, brand_name, owner_name, plan_tier,
         status, template_id,
