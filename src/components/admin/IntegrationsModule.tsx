@@ -53,7 +53,7 @@ import {
 } from '../../lib/adminOrderNotify';
 import type { LiveDnsCheckResult, VercelDomainRecord } from '../../types';
 import { Pill, btnAccent, btnGhost, cardPrimary, cardSoft, fmtNum, inputCls } from './adminUi';
-import { getAdminSessionToken } from '../SecretAdminGateModal';
+import { getAdminSessionToken, setDeviceAdminAuthenticated } from '../SecretAdminGateModal';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -697,7 +697,8 @@ const PasswordField: React.FC<{
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
-}> = ({ id, label, value, onChange, disabled }) => {
+  autoComplete?: string;
+}> = ({ id, label, value, onChange, disabled, autoComplete = 'new-password' }) => {
   const [visible, setVisible] = React.useState(false);
   return (
     <div>
@@ -709,7 +710,7 @@ const PasswordField: React.FC<{
           id={id}
           type={visible ? 'text' : 'password'}
           dir="ltr"
-          autoComplete="new-password"
+          autoComplete={autoComplete}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
@@ -741,6 +742,7 @@ const SessionSecuritySection: React.FC<{
   onLogoutAll: () => void;
   onToast?: (message: string, ok: boolean) => void;
 }> = ({ adminEmail, copiedSecretUrl, onCopySecretUrl, onLogoutAll, onToast }) => {
+  const [currentPassword, setCurrentPassword] = React.useState('');
   const [newPassword, setNewPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [changing, setChanging] = React.useState(false);
@@ -753,6 +755,10 @@ const SessionSecuritySection: React.FC<{
   };
 
   const handleChangePassword = async () => {
+    if (!currentPassword) {
+      report('اكتب كلمة السر الحالية الأول عشان تأكد التغيير.', 'error');
+      return;
+    }
     if (newPassword.length < 8) {
       report('كلمة السر الجديدة لازم تكون 8 حروف على الأقل.', 'error');
       return;
@@ -778,12 +784,18 @@ const SessionSecuritySection: React.FC<{
         return;
       }
       const { data } = await postAdminJson('/api/admin/change-password', {
+        currentPassword,
         newPassword,
         confirmPassword,
       });
       if (data?.ok) {
+        setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        // SEC-7/29: the server revoked every admin session token —
+        // clear the local one too; next entry needs a fresh login
+        // with the new password.
+        setDeviceAdminAuthenticated(false);
         if (data.auditLogged === false) {
           void logAdminAction('PASSWORD_CHANGED', 'settings', 'تغيير كلمة سر حساب الأدمن', {
             via: 'settings',
@@ -873,7 +885,15 @@ const SessionSecuritySection: React.FC<{
           <KeyRound className="w-4 h-4 text-[#C2410C]" strokeWidth={1.75} />
           تغيير كلمة سر حساب الأدمن
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <PasswordField
+            id="admin-current-password"
+            label="كلمة السر الحالية"
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            disabled={changing}
+            autoComplete="current-password"
+          />
           <PasswordField
             id="admin-new-password"
             label="كلمة السر الجديدة (8 حروف على الأقل)"

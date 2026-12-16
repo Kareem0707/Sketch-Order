@@ -462,7 +462,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                         className="flex items-center gap-2.5 p-1.5 rounded-xl border border-[#E6E3DC] hover:border-[#141517] bg-white transition-colors text-right"
                         aria-label={`عرض إيصال طلب ${order.orderCode}`}
                       >
-                        <img src={thumb} alt="" className="w-11 h-11 rounded-lg object-cover border border-[#E6E3DC]" />
+                        <img loading="lazy" decoding="async" src={thumb} alt="" className="w-11 h-11 rounded-lg object-cover border border-[#E6E3DC]" />
                         <span>
                           <span className="block text-xs font-black text-[#141517]">عرض الإيصال</span>
                           <span className="block text-[11px] font-bold text-[#5A5E68]">اضغط للتكبير والتحقق</span>
@@ -692,7 +692,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
               </div>
             </div>
             <div className="rounded-xl overflow-auto max-h-[70vh] bg-[#FAF9F6] border border-[#E6E3DC] flex items-start justify-center">
-              <img
+              <img loading="lazy" decoding="async"
                 src={lightboxUrl}
                 alt="إيصال التحويل"
                 onClick={() => setZoomed((z) => !z)}

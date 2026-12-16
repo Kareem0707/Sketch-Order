@@ -25,15 +25,19 @@ import {
   whatsappReminderLink,
   type MyStoreEntry,
 } from '../../hooks/useMyStores';
-import { findTemplateBySlug } from '../../lib/templateLookup';
-import { templateDisplayName } from '../studioData';
+import { templateDisplayNameForSlug } from '../templateNamesLite';
+import { templateDisplayName } from '../studioDataLite';
 import { playClick } from '../../utils/soundEffects';
 import { compressReceiptImage } from '../../utils/compress-receipt';
+import { supabase } from '../../lib/supabase';
+import { safeLocalSet } from '../../lib/safe';
 
 /** English one-word template name for an entry, never Arabic. */
 export function entryTemplateNameEn(entry: MyStoreEntry): string {
-  const meta = findTemplateBySlug(entry.templateId ?? entry.templateNameRaw);
-  if (meta) return templateDisplayName(meta.nameEn);
+  // Task A: lite id->display-name map instead of the full catalog
+  // (this card renders in the Navbar on the landing route).
+  const displayName = templateDisplayNameForSlug(entry.templateId ?? entry.templateNameRaw);
+  if (displayName) return displayName;
   const raw = (entry.templateNameRaw ?? '').trim();
   // Stored name is already Latin (English display name) — first word.
   if (raw && !/[\u0600-\u06FF]/.test(raw)) return templateDisplayName(raw);
@@ -93,7 +97,10 @@ export const PendingTracker: React.FC = () => (
 
 // ---------------------------------------------------------------------------
 // M2 (2026-12-13) — «إعادة إرسال الطلب للأدمن» for a pending order.
-// POST /api/orders/resend with the stored order details; contract:
+// POST /api/orders/resend with the stored order details and the
+// owner's Supabase session JWT (SEC-3: the handler 401s without a
+// verified owner/admin credential — an order code alone grants
+// nothing); contract:
 //   { orderCode, storeName, storeSlug, templateSlug, planId, amountEgp,
 //     paymentMethod, customerName, customerEmail, customerPhone,
 //     receiptUrl, notes, studioConfig }
@@ -137,10 +144,10 @@ interface ResendResponse {
   detail?: Record<string, unknown>;
 }
 
-/** Exact technical lines for the «التفاصيل التقنية» collapsible. */
+/** Exact detail lines for the «تفاصيل إضافية عن الخطأ» collapsible. */
 function resendTechnicalDetail(body: ResendResponse | null, status: number): string {
-  if (!body) return `HTTP ${status}`;
-  const lines = [`HTTP ${status}`];
+  if (!body) return `رمز الاستجابة: ${status}`;
+  const lines = [`رمز الاستجابة: ${status}`];
   for (const key of ['stage', 'code', 'message', 'details', 'hint'] as const) {
     const value = body[key];
     if (typeof value === 'string' && value.trim()) lines.push(`${key}: ${value.trim()}`);
@@ -187,9 +194,23 @@ export const ResendOrderButton: React.FC<{
     try {
       const amountNum =
         typeof entry.amount === 'number' ? entry.amount : Number(entry.amount);
+      // SEC-3: attach the signed-in owner's Supabase JWT; without it
+      // the handler answers 401 (its Arabic message surfaces below).
+      let accessToken = '';
+      try {
+        const { data } = (await supabase?.auth.getSession()) ?? {
+          data: { session: null },
+        };
+        accessToken = data.session?.access_token ?? '';
+      } catch {
+        accessToken = '';
+      }
       const res = await fetch('/api/orders/resend', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({
           orderCode: entry.orderCode ?? '',
           storeName: entry.brandName,
@@ -217,7 +238,7 @@ export const ResendOrderButton: React.FC<{
         throw failure;
       }
       try {
-        localStorage.setItem(resendCooldownKey(entry), String(Date.now()));
+        safeLocalSet(resendCooldownKey(entry), String(Date.now()));
       } catch {}
       setCooldownSec(Math.ceil(RESEND_COOLDOWN_MS / 1000));
       setNeedReceipt(false);
@@ -484,7 +505,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
               } cursor-not-allowed`}
             >
               <Lock className="w-3.5 h-3.5" />
-              لوحة التحكم 🔒
+              لوحة التحكم
               <span className="font-bold opacity-80">— تتفتح بعد الموافقة (أقل من 15 دقيقة عادةً)</span>
             </button>
           </div>

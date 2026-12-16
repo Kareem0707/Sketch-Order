@@ -14,7 +14,7 @@
 // emailjs — keep it that way.
 // ---------------------------------------------------------------------------
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Drawer } from 'vaul';
 import NumberFlow from '@number-flow/react';
 import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide-react';
@@ -80,8 +80,23 @@ export const CartCheckoutSheet: React.FC = () => {
   const priceColor = readableAccentOn(accent, cardBg);
   // Residual fix (2026-12-12): inside the modal phone frame the sheet
   // is pinned to the frame's inner screen box (measured by the modal)
-  // instead of viewport-wide sm:max-w-xl spilling past the frame.
+  // instead of a viewport-wide max-width spilling past the frame.
   const bounds = demo?.sheetBounds ?? null;
+  // Wave 5 (TPL-8): no viewport breakpoint classes in the sheet — a
+  // framed phone preview inside a desktop viewport must stay mobile.
+  // Width truth: the measured frame bounds when framed, else the
+  // real viewport via matchMedia (live/demo full-screen sheet).
+  const [viewportMobile, setViewportMobile] = useState(
+    () => typeof window === 'undefined' || window.matchMedia('(max-width: 639px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = () => setViewportMobile(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const isMobile = bounds ? bounds.width < 640 : viewportMobile;
 
   const prepaid = method !== 'cod';
   const total = prepaid ? prepaidPrice(subtotal, 5) : subtotal;
@@ -120,14 +135,14 @@ export const CartCheckoutSheet: React.FC = () => {
         <Drawer.Content
           {...storeLangAttrs(storeLang)}
           className={`fixed z-[90] overflow-y-auto rounded-t-[28px] shadow-2xl outline-none ${
-            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full sm:max-w-xl'
+            bounds ? '' : 'inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full'
           }`}
           style={{
             backgroundColor: cardBg,
             color: textColor,
             ...(bounds
               ? { left: bounds.left, width: bounds.width, bottom: bounds.bottom, maxHeight: bounds.height * 0.88 }
-              : {}),
+              : { maxWidth: isMobile ? undefined : 576 }),
           }}
           aria-label={st('سلة المشتريات وإتمام الطلب')}
         >
@@ -136,7 +151,7 @@ export const CartCheckoutSheet: React.FC = () => {
           <Drawer.Description className="sr-only">
             {st('مراجعة منتجات السلة واختيار طريقة الدفع وإتمام طلب تجريبي — محاكاة فقط، لا يتم إرسال أي طلب حقيقي.')}
           </Drawer.Description>
-          <div className="flex flex-col gap-4 p-4 pb-6 sm:p-5" data-cart-sheet>
+          <div className={`flex flex-col gap-4 pb-6 ${isMobile ? 'p-4' : 'p-5'}`} data-cart-sheet>
             <div className="flex items-center justify-between gap-3">
               <p className="text-lg font-black">
                 {st('سلة مشترياتك')}{demo && demo.count > 0 ? ` (${demo.count})` : ''}
@@ -296,7 +311,7 @@ export const CartCheckoutSheet: React.FC = () => {
                     onChange={(e) => setName(e.target.value)}
                     placeholder={st('الاسم بالكامل')}
                     aria-label={st('الاسم بالكامل')}
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-base font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="name"
                   />
@@ -307,7 +322,7 @@ export const CartCheckoutSheet: React.FC = () => {
                     placeholder={st('رقم الموبايل')}
                     aria-label={st('رقم الموبايل')}
                     dir="ltr"
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-base font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="phone"
                   />
@@ -317,7 +332,7 @@ export const CartCheckoutSheet: React.FC = () => {
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder={st('العنوان (اختياري)')}
                     aria-label={st('العنوان')}
-                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-sm font-bold outline-none placeholder:opacity-70"
+                    className="h-12 w-full rounded-xl border bg-transparent px-3.5 text-base font-bold outline-none placeholder:opacity-70"
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="address"
                   />

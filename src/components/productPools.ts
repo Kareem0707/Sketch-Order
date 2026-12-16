@@ -34,6 +34,16 @@
 
 import type { CustomProduct } from '../types';
 import { STORE_CATEGORIES, type StoreNicheId } from './storeCategories';
+import {
+  ARCHETYPES,
+  CATEGORY_ALIASES,
+  DESCRIPTION_PATTERNS,
+  FAMILY_BENEFITS,
+  FAMILY_QUALIFIERS,
+  TEMPLATE_PROFILES,
+  type ConceptGroup,
+  type TemplateProfile,
+} from './catalogProfiles';
 
 const U = (id: string) => `https://images.unsplash.com/${id}?w=600&auto=format&fit=crop&q=80`;
 
@@ -525,181 +535,57 @@ export function canonicalPhotoKey(url: string): string {
 }
 
 /**
- * Resolve a template's product list: explicit products first (deduped by
- * canonical photo identity), then pool items from the template's niche
- * starting at `sliceOffset` until 20 products. studioData.ts assigns
- * each template a deterministic, non-overlapping slice of its niche
- * pool (cumulative offsets in STUDIO_TEMPLATES order), which is what
- * makes pool photos globally unique across templates. Pool entries are
- * pre-filtered against all hero/explicit photos, so the seen-skip below
- * is only a safety net (and the luggage pool's explicit overlap).
+ * Resolve one template's product list through the Wave 5 catalog
+ * engine (explicit first, subject-scored pool top-up to 20, distinct
+ * titles/descriptions/prices). The full catalog path is
+ * buildCatalogProducts, which additionally guarantees pool photos are
+ * globally unique across templates; this single-template form is for
+ * isolated resolution only. `sliceOffset` is accepted for call-site
+ * compatibility and ignored.
  */
 export function productsForTemplate(
   templateId: string,
   niche: StoreNicheId,
   explicitProducts: CustomProduct[],
   sliceOffset = 0,
+  categories?: string[],
 ): CustomProduct[] {
-  const seen = new Set<string>();
-  const out: CustomProduct[] = [];
-  for (const p of explicitProducts ?? []) {
-    if (!p?.imageUrl || seen.has(canonicalPhotoKey(p.imageUrl))) continue;
-    seen.add(canonicalPhotoKey(p.imageUrl));
-    out.push(p);
-  }
-  const pool = PRODUCT_POOLS[niche] ?? PRODUCT_POOLS.general;
-  for (let i = sliceOffset; i < pool.length && out.length < 20; i++) {
-    const entry = pool[i];
-    // Full-URL entries (Pexels / Wikimedia) are used as-is; Unsplash
-    // entries are built from the bare photo id.
-    const url = entry.url ?? U(entry.img ?? '');
-    if (seen.has(canonicalPhotoKey(url))) continue;
-    seen.add(canonicalPhotoKey(url));
-    const { rating, reviewsCount } = poolRating(entry.url ?? entry.img ?? entry.name);
-    out.push({
-      id: `${templateId}-pool-${niche}-${i}`,
-      name: entry.name,
-      price: entry.price,
-      category: entry.category ?? NICHE_LABEL[niche],
-      imageUrl: url,
-      rating,
-      reviewsCount,
-      ...(entry.sizes ? { sizes: entry.sizes } : {}),
-    });
-  }
-  return ensureDemoOffers(out);
+  void sliceOffset;
+  return (
+    buildCatalogProducts([
+      { id: templateId, niche, explicit: explicitProducts ?? [], categories },
+    ])[templateId] ?? []
+  );
 }
 
 
 
 // ---------------------------------------------------------------------------
-// Module 5 niche audit (2026-12-13): subject-aware allocation.
+// Wave 5 catalog engine (2026-12-16 — TPL-1..4/12).
 //
-// The old contiguous per-niche slices put protein tubs on the cycling
-// Darb, a graphic tee + men's suit on modest Sitra, laptops/phones on
-// audio Volt, steak/sushi on coffee Rashfa, etc. — pool cycle names
-// are broad-niche, templates are sub-niche. Allocation now:
-//   1. templates with a subject filter (below) claim matching pool
-//      entries FIRST (own niche first, then any pool — a coffee entry
-//      in the food pool belongs on the coffee store), priority order;
-//   2. everyone else takes the next unused entries of their own niche
-//      (then any pool), honouring hard excludes (kids tee on adult
-//      fashion, suit on streetwear, ...).
-// A single global used-set keeps every photo unique across templates
-// (auditor contract). Pool product category is stamped from the
-// template's OWN category list (keyword match, else first category)
-// instead of the broad niche label, so category pills populate.
+// Replaces the Module 5 allocator, whose substring subject filters
+// («بن» matching بنطلون, «كوب» matching كوبيه, «دفع» matching سيارة
+// دفع رباعي) and cross-pool stealing produced 926 «— إصدار N»
+// duplicates and absurd niche mismatches (coupes in coffee/pottery/
+// handmade stores, SUVs in PayFlow, whole cars in car-care, a forklift
+// in Flexi, an excavator in Woodland).
+//
+// Allocation now: explicit products first (photos reserved), then
+// templates claim pool entries in priority order (named/narrow first),
+// scored by subject fit, from their own niche first and adjacent
+// pools only while those pools hold surplus over their own demand —
+// pools are sized exactly to niche demand, so stealing is what created
+// the absurd fallbacks. Hard absurd-subject bans (whole cars, heavy
+// machinery, consoles, pet food, kids tees, suits) apply per template.
+//
+// Titles/descriptions/prices/categories are generated per product:
+// archetype concept banks for narrow/pool-only templates (see
+// catalogProfiles.ts), entry-variant titles elsewhere. Every pool
+// title is globally distinct, every product carries a one-sentence
+// Arabic description, pool prices are distinct within the template,
+// categories are the template's own 3-4 labels, balanced. Pool photos
+// themselves are untouched: same verified set, globally unique.
 // ---------------------------------------------------------------------------
-
-interface SubjectFilter { any: string[]; none?: string[]; priority?: number }
-const F = (any: string[], none: string[] = [], priority = 0): SubjectFilter => ({ any, none, priority });
-
-export const TEMPLATE_SUBJECT_FILTERS: Record<string, SubjectFilter> = {
-  'darb-bikes': F(['دراجة', 'خوذة دراجة'], ['بروتين', 'فيتامين', 'سكيت', 'أثقال'], 100),
-  'pedalhub-bikes': F(['دراجة', 'خوذة دراجة'], ['بروتين', 'فيتامين', 'سكيت'], 90),
-  'sitra-modest': F(['عباية', 'فستان طويل', 'حجاب', 'طرحة', 'كافتان', 'إسدال'], ['جرافيك', 'بدلة', 'رجالي', 'سكيني', 'هودي', 'تيشيرت', 'أطفال', 'سنيكرز', 'كارجو', 'جينز'], 100),
-  naseej: F(['عباية', 'كافتان', 'فستان', 'طرحة'], ['جرافيك', 'بدلة', 'رجالي', 'سكيني', 'هودي', 'تيشيرت', 'أطفال', 'سنيكرز', 'كارجو', 'جينز', 'قميص جينز'], 95),
-  volt: F(['سماعة', 'سماعات', 'سبيكر', 'إيربودز'], ['لابتوب', 'موبايل', 'مايك'], 100),
-  'codebase-dev': F(['كيبورد', 'ماوس', 'ستاند', 'طقم مكتب', 'محطة عمل', 'سيت-أب'], ['كورس', 'اشتراك بث', 'كتاب', 'موبايل'], 80),
-  'sketch-order': F(['قالب', 'تصميم', 'وايرفريم'], ['كورس', 'اشتراك بث', 'كتاب إلكتروني'], 80),
-  'quantum-trade': F(['محفظة', 'شاشة', 'كرسي', 'مكتب', 'تحليلات'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
-  'payflow-tech': F(['دفع', 'نقاط بيع', 'شاحن', 'منظم', 'مكتب', 'إكسسوارات تقنية'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
-  'aura-store': F(['جراب', 'شاحن', 'سماعة', 'سماعات', 'ستاند', 'إكسسوارات'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 70),
-  cinehome: F(['بروجيكتور', 'سماعة', 'سماعات', 'إضاءة', 'سبيكر'], ['لابتوب', 'موبايل'], 70),
-  'volt-sport': F(['سنيكرز', 'تيشيرت', 'هودي', 'كاب', 'حذاء جري'], ['بروتين', 'فيتامين', 'سكيت', 'دراجة'], 70),
-  'palette-studio': F(['رسم', 'ألوان', 'سكتش', 'ماركر', 'ورق', 'فرش'], ['برجر', 'طعام كلاب', 'سنيكرز', 'عطر'], 70),
-  'daftar-paper': F(['دفتر', 'نوت', 'بلانر', 'أقلام', 'يوميات', 'كتاب'], ['رواية', 'مكتبة'], 60),
-  'playzone-gaming': F(['يد تحكم', 'جيمنج', 'سماعة', 'كيبورد', 'جهاز ألعاب'], ['عوامة', 'صابون', 'قطار', 'سجادة'], 80),
-  'roast-coffee': F(['بن', 'قهوة', 'كوب سيراميك', 'كرواسون'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 80),
-  rashfa: F(['ماتشا', 'بن', 'قهوة', 'شاي أخضر', 'شوكولاتة'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 85),
-  sarh: F(['ماكينة قهوة', 'إسبريسو', 'بن', 'أكواب', 'كوب', 'مج'], ['غسالة', 'حلة', 'زيت زيتون'], 80),
-  'beanie-coffee': F(['بن', 'قهوة', 'كوب', 'كرواسون'], ['ستيك', 'سوشي', 'برجر', 'شاورما'], 75),
-  'wingtea-tea': F(['شاي', 'إبريق'], ['ستيك', 'سوشي', 'برجر', 'بطيخ', 'شاورما', 'بيتزا'], 85),
-  'shawarma-spot': F(['شاورما', 'مشويات'], ['شاي', 'سوشي', 'بطيخ'], 80),
-  'sushi-asian': F(['سوشي', 'ساشيمي', 'نودلز'], ['شاي', 'برجر', 'بطيخ', 'كرواسون'], 85),
-  'oriental-sweets': F(['بسبوسة', 'كنافة', 'بقلاوة', 'كيك', 'حلويات', 'شوكولاتة'], ['بطيخ', 'بن', 'قهوة عربية'], 80),
-  'juice-smoothie': F(['سموزي', 'عصير', 'فواكه', 'بطيخ'], ['ستيك', 'سوشي', 'برجر', 'شاورما'], 80),
-  'burger-house': F(['برجر', 'بيتزا', 'فرايد', 'مشويات', 'شاورما'], ['شاي', 'بطيخ', 'بن'], 70),
-  'shopery-grocery': F(['خضار', 'فواكه', 'بطيخ', 'خبز', 'زيت'], ['ستيك', 'سوشي', 'برجر'], 70),
-  'delicious-bakery': F(['كيك', 'كرواسون', 'خبز'], ['بطيخ', 'بن', 'سوشي', 'برجر'], 80),
-  'protein-mart': F(['بروتين', 'كرياتين', 'فيتامين', 'أثقال', 'دمبل'], ['دراجة', 'سكيت'], 80),
-  voltlab: F(['بروتين', 'كرياتين', 'فيتامين', 'دمبل', 'أثقال'], ['دراجة', 'سكيت'], 75),
-  'skate-store': F(['سكيت', 'عجلات', 'خوذة'], ['بروتين', 'دراجة', 'فيتامين'], 85),
-  'active-wear': F(['تيشيرت أداء', 'شورت تدريب', 'حذاء جري', 'هودي جيم', 'تيشيرت رياضي', 'هودي تدريب', 'طقم تدريب', 'بنطلون تدريب', 'تيشيرت تدريب'], ['بروتين', 'سكيت', 'دراجة', 'فيتامين'], 70),
-  madar: F(['نظارة'], ['ساعة', 'كنبة', 'كرسي', 'ركن معيشة', 'طاولة'], 90),
-  'watch-studio': F(['ساعة'], ['نظارة'], 80),
-  fariq: F(['ساعة ذكية', 'سماعات', 'شاحن', 'سوار'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 70),
-  diya: F(['مصباح', 'نجفة', 'إضاءة', 'ثريا', 'أبليك', 'أباجورة'], [], 80),
-  hal: F(['تنظيف', 'فرشاة', 'مطبخ', 'منظم', 'خلاط', 'سكاكين', 'طهي'], ['غسالة', 'مزهرية'], 60),
-  'bayti-living': F(['طاولة', 'رفوف', 'كرسي', 'مصباح', 'كنبة'], ['غسالة', 'زيت زيتون', 'حلة'], 60),
-  'electra-ev': F(['سكوتر', 'كهربائية', 'شاحن', 'سمارت', 'باور'], ['سيارة رياضية', 'سيارة عضلية', 'سيارة سوبر'], 60),
-  kardone: F(['سير محرك', 'زيت محرك', 'قطع غيار'], [], 60),
-  'detailed-car-care': F(['سيارة', 'تلميع', 'سيراميك سيارات'], [], 50),
-  'flower-delivery': F(['باقة', 'بوكيه', 'ورد', 'زنبق'], ['شجرة صنوبر', 'أشجار غابة', 'غابة'], 85),
-  'nabta-plants': F(['نبات', 'أصيص', 'شتلات', 'نبتة', 'مزهرية مع نبتة'], ['باقة ورد', 'بوكيه', 'أشجار غابة', 'غابة أشجار'], 70),
-  'plantly-plants': F(['نبات', 'أصيص', 'شتلات', 'نبتة'], ['أشجار غابة', 'غابة'], 65),
-  'kiddo-fashion': F(['أطفال'], ['بدلة رجالي', 'بنطلون قماش رجالي'], 85),
-  'baby-toys': F(['رضّع', 'أطفال', 'لعبة دوارة', 'مكعبات', 'قطار'], ['يد تحكم احترافية', 'كاميرا تصوير احترافية', 'جهاز ألعاب منزلي'], 70),
-  numo: F(['خشبي', 'مكعبات', 'حلقات', 'أطفال', 'لعبة'], ['يد تحكم احترافية', 'كاميرا تصوير'], 65),
-  'glowy-skincare': F(['سيروم', 'كريم', 'ماسك', 'عناية بالبشرة', 'لوشن'], ['عطر', 'أحمر شفاه', 'مكياج', 'حلاقة'], 75),
-  safo: F(['سيروم', 'كريم', 'ماسك', 'عناية'], ['عطر', 'أحمر شفاه', 'مكياج', 'حلاقة'], 75),
-  nada: F(['سيروم', 'كريم', 'ماسك', 'عناية', 'غسول'], ['عطر', 'أحمر شفاه', 'مكياج'], 75),
-  'cryonix-saas': F(['اشتراك'], ['كورس تعليمي', 'وصفات', 'مايك'], 70),
-  helexa: F(['اشتراك', 'ذكاء اصطناعي', 'لوحة تحليلات'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 65),
-  'cluster-webflow': F(['اشتراك', 'لوحة تحليلات', 'قالب'], ['كورس تعليمي', 'بث أفلام', 'وصفات'], 60),
-  'argon-cruip': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
-  'swiper-fintech-ui8': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
-  'synctra-ui8': F(['اشتراك', 'لوحة تحليلات'], ['كورس', 'بث أفلام', 'وصفات'], 78),
-  'podcast-cruip': F(['بودكاست', 'مايك'], ['بث أفلام', 'وصفات', 'كورس تعليمي'], 75),
-  'transmit-tailwindplus': F(['بودكاست', 'مايك'], ['بث أفلام', 'وصفات'], 75),
-  'compass-tailwindplus': F(['كورس'], ['بث أفلام', 'وصفات'], 65),
-  'pocket-tailwindplus': F(['اشتراك', 'تطبيقات موبايل', 'قالب'], ['بث أفلام', 'وصفات'], 60),
-  'focal-point': F(['كاميرا', 'تصوير', 'عدسة'], ['سنيكرز', 'طعام كلاب', 'برجر'], 70),
-  'movers-framer': F(['نقل', 'تغليف', 'منظم', 'علب'], ['سنيكرز', 'طعام كلاب', 'برجر'], 50),
-  'mosaic-lite': F(['لوحة تحليلات', 'اشتراك', 'قالب إدارة'], ['سنيكرز', 'طعام كلاب', 'برجر'], 60),
-  'wix-events-vercel': F(['تيشيرت', 'حفلة', 'تذكرة'], ['طعام كلاب', 'خلاط'], 50),
-  'catalyst-bigcommerce-vercel': F(['عطر', 'عناية', 'هدية', 'سيروم'], ['سنيكرز', 'طعام كلاب'], 55),
-  'lens': F(['فستان', 'حذاء', 'جاكيت', 'تيشيرت'], ['أطفال', 'بدلة رجالي'], 50),
-  'graphic-tees': F(['تيشيرت قطن بطبعة جرافيك', 'تيشيرت قطن أوفر سايز', 'تيشيرت قطن أسود'], ['بدلة', 'أطفال', 'سنيكرز', 'قميص جينز'], 70),
-  'oversized-tees': F(['تيشيرت', 'هودي أوفر سايز'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
-  'basic-tees': F(['تيشيرت'], ['بدلة', 'أطفال', 'سنيكرز', 'جاكيت جلد'], 65),
-  'hoodie-store': F(['هودي', 'سويت شيرت'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
-  'joggers-pants': F(['بنطلون', 'جوجر', 'كارجو', 'جينز'], ['بدلة', 'أطفال', 'سنيكرز', 'تيشيرت قطن بطبعة'], 60),
-  'cargo-pants': F(['كارجو', 'بنطلون'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
-  'youth-shirts': F(['قميص'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
-  'summer-shorts': F(['شورت', 'تيشيرت قطن أوفر سايز', 'قميص كتان'], ['هودي', 'جاكيت جلد', 'بدلة', 'أطفال'], 60),
-  'bomber-jackets': F(['جاكيت'], ['بدلة', 'أطفال', 'سنيكرز', 'تيشيرت أطفال'], 65),
-  tracksuits: F(['طقم', 'هودي', 'سويت شيرت', 'بنطلون'], ['بدلة', 'أطفال', 'سنيكرز'], 60),
-  'denim-store': F(['جينز', 'دنيم'], ['بدلة', 'أطفال', 'سنيكرز'], 65),
-  'warm-basics': F(['تيشيرت', 'بنطلون', 'قميص', 'سويت'], ['بدلة', 'أطفال', 'سنيكرز'], 55),
-  'clean-boutique': F(['بنطلون', 'هودي', 'تيشيرت', 'تريكو'], ['بدلة', 'أطفال', 'سنيكرز', 'جرافيك'], 55),
-  nasaq: F(['معطف', 'جاكيت', 'تريكو', 'سويتر', 'شنطة جلد', 'بوت'], ['تيشيرت أطفال', 'تيشيرت قطن بطبعة', 'سنيكرز رانر'], 65),
-  kadr: F(['جاكيت', 'دينم', 'تريكو', 'معطف', 'تيشيرت ثقيل'], ['أطفال', 'سنيكرز رانر'], 60),
-  'faucet-fixtures': F(['خلاط', 'حوض', 'دش', 'حمام'], ['شنيور', 'مثقاب', 'لحام', 'حفار', 'رافعة'], 85),
-  'ceramic-pottery': F(['سيراميك', 'فخار', 'وعاء', 'كوب', 'طبق', 'مج', 'مزهرية'], ['خاتم', 'ألوان وفرش'], 70),
-  'handmade-craft': F(['سيراميك', 'شمعة', 'مزهرية', 'كوب', 'مج'], ['خاتم ذهب'], 60),
-  'sanaa-handmade': F(['شمعة', 'سيراميك', 'كروشيه', 'خشب'], ['خاتم ذهب'], 60),
-  'chilso-jewelers': F(['خاتم', 'سوار', 'سلاسل', 'قلادة', 'حلق', 'ساعة'], ['لعبة'], 65),
-  'wamjewelry-ui8': F(['خاتم', 'سوار', 'سلاسل', 'قلادة', 'حلق'], ['ساعة ذكية'], 65),
-  'home-atelier': F(['منحوتة', 'مزهرية', 'لوحة', 'أصيص'], ['كنبة', 'طقم سفرة'], 65),
-  'decora-home': F(['مزهرية', 'لوحة', 'مصباح', 'منحوتة', 'أصيص'], [], 55),
-  riwaq: F(['مصباح', 'سيراميك', 'لوحة', 'مزهرية', 'سجادة'], ['كنبة', 'طقم سفرة'], 60),
-  diya2: F(['مصباح'], [], 0),
-  teko: F(['شاحن', 'مبرد', 'إضاءة', 'سماعة', 'إكسسوارات'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 65),
-  chroma: F(['سماعة', 'سماعات', 'ساعة ذكية', 'شاحن', 'كابل'], ['لابتوب', 'موبايل فئة', 'موبايلان'], 65),
-  mihwar: F(['ساعة', 'سماعات', 'شنطة', 'شاحن', 'محفظة', 'نظارة'], ['لابتوب أعمال', 'موبايلان'], 60),
-  nawah: F(['كيبورد', 'سماعة', 'سماعات', 'مايك', 'شاحن', 'ماوس'], ['موبايل ذكي', 'لابتوب أعمال'], 65),
-  port: F(['ماوس', 'كيبورد', 'سماعة', 'سماعات', 'جيمنج'], ['لابتوب', 'موبايل'], 70),
-  'electronics-eshop': F(['سماعة', 'لابتوب', 'موبايل', 'باور', 'ساعة ذكية'], [], 40),
-  magicmart: F(['سماعات', 'موبايل', 'لابتوب', 'شاحن', 'ساعة'], [], 40),
-  stellar: F(['سماعة', 'سماعات', 'ساعة ذكية', 'شاحن'], [], 50),
-  'shoplite-store': F(['سماعة', 'موبايل', 'شاحن', 'لابتوب'], ['برجر', 'طعام كلاب'], 55),
-  goemart: F([], [], 0),
-};
-
-/** Hard excludes for every adult-fashion template (kids/suit/sneaker
- *  pool entries only belong where the template actually sells them). */
-const FASHION_HARD_NONE = ['تيشيرت أطفال'];
 
 export interface CatalogProductRequest {
   id: string;
@@ -710,112 +596,547 @@ export interface CatalogProductRequest {
 
 function entryUrl(e: PoolEntry): string { return e.url ?? U(e.img ?? ''); }
 
-function categoryFor(name: string, categories: string[] | undefined, niche: StoreNicheId, index = 0): string {
-  const cats = (categories ?? []).filter((c) => c !== 'الكل');
-  for (const c of cats) {
-    const key = c.replace(/ات$/, '').replace(/ين$/, '');
-    if (key.length >= 3 && name.includes(key)) return c;
-    if (name.includes(c)) return c;
-  }
-  return cats.length ? cats[index % cats.length] : NICHE_LABEL[niche];
+function hashOf(seed: string): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return h;
 }
 
-/**
- * Build every template's 20 products in one deterministic allocation
- * (see Module 5 note above). Explicit products lead; pool top-up is
- * subject-matched where a filter exists. Photos are globally unique.
- */
+const ADJACENT: Record<StoreNicheId, StoreNicheId[]> = {
+  fashion: ['shoes', 'fitness', 'general'],
+  shoes: ['fashion', 'fitness'],
+  fitness: ['shoes', 'fashion'],
+  electronics: ['digital', 'watches', 'general'],
+  digital: ['electronics', 'general'],
+  general: ['electronics', 'fashion', 'home-kitchen', 'beauty', 'furniture'],
+  furniture: ['home-kitchen', 'handmade', 'plants'],
+  'home-kitchen': ['furniture', 'handmade'],
+  handmade: ['home-kitchen', 'furniture', 'plants', 'perfume'],
+  food: ['handmade', 'home-kitchen'],
+  beauty: ['perfume', 'handmade'],
+  perfume: ['beauty', 'handmade'],
+  watches: ['jewelry', 'electronics'],
+  jewelry: ['watches', 'perfume'],
+  plants: ['handmade', 'furniture'],
+  pets: ['toys', 'general'],
+  toys: ['books', 'fashion'],
+  books: ['digital', 'handmade', 'toys'],
+  tools: ['home-kitchen', 'furniture'],
+  automotive: ['tools', 'electronics'],
+  luggage: ['fashion', 'shoes'],
+};
+
+const WHOLE_CAR = /^سيارة (رياضية|عضلية|سيدان|دفع|مدينة|كوبيه|سوبر|سبورت)/;
+const PET_SUBJECT = /طعام (كلاب|قطط)|لعبة كلب|ألعاب قطط|سرير (قطط|حيوانات)|شامبو (حيوانات|قطط)|طوق كلب|مكافآت كلاب|رمل قطط|فرشاة حيوانات|فيتامينات حيوانات|كرة لعب للكلاب|بيت قطط|عظمة مضغ|هودي كلب/;
+const SUIT_ALLOWED = new Set(['stardesign-fashion', 'nasaq', 'kadr', 'ultras-fashion']);
+
+/** Absurd-subject bans: entries that must never land on this template,
+ *  whatever the pool pressure. Returns true when banned. */
+function isAbsurdFor(name: string, templateId: string, niche: StoreNicheId): boolean {
+  if (WHOLE_CAR.test(name) && niche !== 'automotive') return true;
+  if (/حفار|رافعة شوكية|معدات بناء|ماكينة لحام/.test(name)) return true;
+  if (name.includes('جهاز ألعاب منزلي') && niche !== 'toys') return true;
+  if (name.includes('كاميرا تصوير احترافية') && templateId !== 'focal-point' && niche !== 'toys' && niche !== 'electronics') return true;
+  if (name.includes('وحدة مطبخ') && !['furniture', 'home-kitchen', 'general'].includes(niche)) return true;
+  if (name.includes('غسالة ملابس') && !['home-kitchen', 'general'].includes(niche)) return true;
+  if (PET_SUBJECT.test(name) && niche !== 'pets') return true;
+  if (name.includes('تيشيرت أطفال') && templateId !== 'kiddo-fashion') return true;
+  if (name.includes('بدلة رجالي') && !SUIT_ALLOWED.has(templateId)) return true;
+  if (name.includes('ساعة ذكية للتداول') && !['quantum-trade', 'fariq'].includes(templateId) && niche !== 'electronics') return true;
+  if (/مايك استوديو أطفال|عوامة سباحة|سجادة غرفة أطفال/.test(name) && niche !== 'toys') return true;
+  if (name.includes('صابون أطفال') && niche !== 'toys') return true;
+  return false;
+}
+
+/** Subject family of a pool entry name, for qualifiers/descriptions. */
+function familyOf(name: string, niche: StoreNicheId): string {
+  const rules: [RegExp, string][] = [
+    [/تيشيرت|هودي|قميص|جاكيت|بنطلون|جينز|كارجو|سويت شيرت|تريكو|بدلة|فستان|عباية|كافتان|شورت|طقم خروج|معطف|سكارف|كاب /, 'apparel'],
+    [/سنيكرز|حذاء|بوت |شراب رياضي/, 'shoes'],
+    [/عطر|شمعة معطرة|بخور|دهن عود/, 'perfume'],
+    [/سيروم|كريم|ماسك|لوشن|مكياج|أحمر شفاه|شامبو|عناية|حلاقة|صابون/, 'beauty'],
+    [/ساعة|نظارة/, 'watches'],
+    [/خاتم|سوار|قلادة|حلق|سلاسل|بروش|خواتم/, 'jewelry'],
+    [/سماعة|سماعات|موبايل|لابتوب|شاحن|باور بانك|مايك|كيبورد|ماوس|كاميرا|يد تحكم|جهاز ألعاب|سبيكر/, 'electronics'],
+    [/اشتراك|كورس|قالب|لوحة تحليلات|كتاب إلكتروني|محطة عمل|طقم عمل رقمي/, 'digital'],
+    [/كرسي|كنبة|طاولة|مصباح|رفوف|سفرة|ركن معيشة|لوحة جدارية|منحوتة/, 'furniture'],
+    [/نبات|نبتة|أصيص|شتلات|شجرة|أشجار|غابة|باقة|بوكيه|ورد|زنبق/, 'plants'],
+    [/كلاب|قطط|حيوانات|كلب/, 'pets'],
+    [/لعبة|ألعاب|مكعبات|قطار|دمية|عوامة|مجسمات/, 'toys'],
+    [/رواية|كتاب|كتب|موسوعة|مكتبة/, 'books'],
+    [/بروتين|فيتامين|أثقال|دمبل|دراجة|سكيت|تدريب|جيم|رياضي/, 'fitness'],
+    [/شنطة سفر|كابينة|حقيبة|محفظة جواز|منظمات تعبئة|بطاقات أمتعة|غطاء حماية شنطة|شنط/, 'luggage'],
+    [/سيراميك|فخار|شمعة|مزهرية|وعاء|مج |كوب|طبق تقديم|هدية|هدايا|رسم|ألوان وفرش/, 'handmade'],
+    [/مطبخ|خلاط|حلة|سكاكين|طهي|فرن|غسالة|حوض|دش|حمام|أكواب/, 'home'],
+    [/برجر|بيتزا|شاورما|سوشي|ستيك|مشويات|كيك|كرواسون|خبز|بن |قهوة|شاي|بطيخ|خضار|فواكه|فرايد|ساشيمي/, 'food'],
+  ];
+  for (const [re, fam] of rules) if (re.test(name)) return fam;
+  const byNiche: Partial<Record<StoreNicheId, string>> = {
+    fashion: 'apparel', shoes: 'shoes', furniture: 'furniture', beauty: 'beauty',
+    perfume: 'perfume', electronics: 'electronics', digital: 'digital', food: 'food',
+    books: 'books', toys: 'toys', plants: 'plants', pets: 'pets', jewelry: 'jewelry',
+    watches: 'watches', handmade: 'handmade', 'home-kitchen': 'home', fitness: 'fitness',
+    luggage: 'luggage', tools: 'home', automotive: 'general', general: 'general',
+  };
+  return byNiche[niche] ?? 'general';
+}
+
+interface PoolCandidate {
+  niche: StoreNicheId;
+  entry: PoolEntry;
+  index: number;
+  url: string;
+  key: string;
+}
+
+interface ConceptSlot {
+  title: string;
+  core: string;
+  basePrice: number;
+  catHint: string;
+  benefits: string[];
+  family: string;
+}
+
+const APPAREL_ARCHETYPES = new Set(['tees', 'hoodie', 'pants', 'shirts', 'jackets', 'modest']);
+
+/** Distinct concept titles for an archetype, round-robin across groups
+ *  so categories stay balanced. Mutates `usedNames` with claimed titles. */
+function conceptSlots(
+  templateId: string,
+  archetypeKey: string,
+  count: number,
+  usedNames: Set<string>,
+): ConceptSlot[] {
+  const archetype = ARCHETYPES[archetypeKey];
+  if (!archetype) return [];
+  const family = APPAREL_ARCHETYPES.has(archetypeKey) ? 'apparel' : 'general';
+  const perGroup: ConceptSlot[][] = archetype.groups.map((group: ConceptGroup, gi: number) => {
+    const slots: ConceptSlot[] = [];
+    const subjects = [...group.subjects].sort(
+      (a, b) => hashOf(`${templateId}|${gi}|${a[0]}`) - hashOf(`${templateId}|${gi}|${b[0]}`),
+    );
+    const extras = [
+      ...(FAMILY_QUALIFIERS[family] ?? []),
+      ...FAMILY_QUALIFIERS.general,
+    ];
+    for (const [subject, basePrice] of subjects) {
+      const variants = [...group.variants].sort(
+        (a, b) => hashOf(`${templateId}|${subject}|${a}`) - hashOf(`${templateId}|${subject}|${b}`),
+      );
+      for (const variant of variants) {
+        slots.push({
+          title: `${subject} — ${variant}`,
+          core: subject,
+          basePrice,
+          catHint: group.cat,
+          benefits: group.benefits,
+          family,
+        });
+      }
+      // Tier 2: shared archetypes (generalStore x7, gadgets x5, tees x4)
+      // exhaust subject x variant combos; a second natural qualifier
+      // expands the bank without ever repeating a title.
+      for (const variant of variants) {
+        for (const extra of extras) {
+          slots.push({
+            title: `${subject} — ${variant}، ${extra}`,
+            core: subject,
+            basePrice,
+            catHint: group.cat,
+            benefits: group.benefits,
+            family,
+          });
+        }
+      }
+    }
+    return slots;
+  });
+  const out: ConceptSlot[] = [];
+  let round = 0;
+  while (out.length < count) {
+    let progressed = false;
+    for (const slots of perGroup) {
+      if (out.length >= count) break;
+      // Next unused title in this group, preferring a fresh subject
+      // each round so titles vary instead of repeating one subject.
+      const usedCores = new Set(out.map((s) => s.core));
+      const pick =
+        slots.find((s) => !usedNames.has(s.title) && !usedCores.has(s.core)) ??
+        slots.find((s) => !usedNames.has(s.title));
+      if (pick) {
+        usedNames.add(pick.title);
+        out.push(pick);
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+    round++;
+    if (round > 60) break;
+  }
+  return out;
+}
+
+/** Globally distinct entry-variant title for a pool entry. */
+function variantTitle(
+  templateId: string,
+  entry: PoolEntry,
+  niche: StoreNicheId,
+  usedNames: Set<string>,
+): { title: string; core: string; family: string } {
+  const family = familyOf(entry.name, niche);
+  const core = entry.name.split(' — ')[0].trim();
+  const qualifiers = [...(FAMILY_QUALIFIERS[family] ?? FAMILY_QUALIFIERS.general)].sort(
+    (a, b) => hashOf(`${templateId}|${entry.name}|${a}`) - hashOf(`${templateId}|${entry.name}|${b}`),
+  );
+  const candidates: string[] = [entry.name];
+  for (const q of qualifiers) candidates.push(`${core} — ${q}`);
+  if (core !== entry.name) {
+    for (const q of qualifiers) candidates.push(`${entry.name} — ${q}`);
+  }
+  for (const q of qualifiers) {
+    for (const q2 of FAMILY_QUALIFIERS.general) candidates.push(`${core} — ${q}، ${q2}`);
+  }
+  for (const title of candidates) {
+    if (!usedNames.has(title)) {
+      usedNames.add(title);
+      return { title, core, family };
+    }
+  }
+  const fallback = `${core} — تشكيلة ${templateId}`;
+  usedNames.add(fallback);
+  return { title: fallback, core, family };
+}
+
+function roundPrice(price: number): number {
+  if (price >= 10000) return Math.max(50, Math.round(price / 50) * 50);
+  if (price >= 1000) return Math.round(price / 10) * 10;
+  return Math.max(5, Math.round(price / 5) * 5);
+}
+
+/** Distinct-within-template realistic price near `base`, inside band. */
+function distinctPrice(
+  base: number,
+  seed: string,
+  usedPrices: Set<number>,
+  band?: [number, number],
+): number {
+  const jitter = 0.9 + (hashOf(seed) % 21) / 100; // 0.90–1.10
+  let price = roundPrice(base * jitter);
+  if (band) price = Math.min(band[1], Math.max(band[0], price));
+  const step = price >= 10000 ? 50 : price >= 1000 ? 10 : 5;
+  let guard = 0;
+  while (usedPrices.has(price) && guard++ < 400) {
+    price += step;
+    if (band && price > band[1]) price = band[0] + ((price - band[0]) % Math.max(step, band[1] - band[0]));
+    price = roundPrice(price);
+  }
+  usedPrices.add(price);
+  return price;
+}
+
+const CATEGORY_STEMS: Record<string, string[]> = {
+  'هوديز': ['هودي'], 'تيشيرتات': ['تيشيرت'], 'بناطيل': ['بنطلون', 'جينز', 'كارجو', 'شورت'],
+  'جاكيتات': ['جاكيت', 'معطف', 'بليزر'], 'قمصان': ['قميص'], 'فساتين': ['فستان'],
+  'بلوزات': ['بلوزة', 'توب'], 'أكواب': ['كوب', 'مج', 'فنجان'], 'أطباق': ['طبق'],
+  'أواني': ['وعاء', 'إبريق', 'مزهرية'], 'شموع': ['شمعة'], 'خواتم': ['خاتم'],
+  'أساور': ['سوار'], 'أقراط': ['حلق'], 'ساعات': ['ساعة'], 'سماعات': ['سماعة'],
+  'شواحن': ['شاحن', 'باور بانك'], 'كراسي': ['كرسي'], 'طاولات': ['طاولة', 'ترابيزة'],
+  'كنب': ['كنبة'], 'أصص': ['أصيص'], 'لوحات': ['لوحة'], 'منحوتات': ['منحوتة'],
+  'دراجات': ['دراجة'], 'خوذ': ['خوذة'], 'ألعاب': ['لعبة', 'مكعبات', 'قطار'],
+  'روايات': ['رواية'], 'عطور': ['عطر'], 'هدايا': ['هدية', 'بوكس', 'طقم هدايا'],
+  'مشروبات': ['مشروب', 'كولد برو', 'كابتشينو', 'شوكولاتة ساخنة'],
+  'بن': ['بن ', 'قهوة', 'بلند'], 'أدوات': ['إبريق', 'مطحنة', 'ميزان', 'تامبر', 'أداة'],
+  'تنانير': ['تنورة', 'بنطلون', 'جينز'], 'معاطف': ['معطف', 'جاكيت', 'كارديجان'],
+  'إكسسوارات': ['حامل', 'منظم', 'كاب', 'شنطة', 'محفظة', 'نظارة'],
+  'سنيكرز': ['سنيكرز', 'حذاء'], 'كابات': ['كاب'], 'أطقم': ['طقم'],
+  'عبايات': ['عباية', 'كافتان'], 'حجاب': ['حجاب', 'طرحة', 'إسدال'],
+  'بدل': ['بدلة'], 'قمصان ': ['قميص'],
+};
+
+function categoryScore(cat: string, title: string, hint: string): number {
+  let score = 0;
+  if (hint && cat === hint) score += 60;
+  else if (hint && (cat.includes(hint) || hint.includes(cat))) score += 45;
+  else if (hint && cat.split(/\s+/).some((w) => w.length >= 3 && hint.includes(w))) score += 28;
+  if (title.includes(cat)) score += 40;
+  else if ((CATEGORY_STEMS[cat] ?? []).some((stem) => title.includes(stem))) score += 35;
+  else if (cat.split(/\s+/).some((w) => w.length >= 3 && title.includes(w))) score += 18;
+  return score;
+}
+
+function pickCategory(
+  cats: string[],
+  counts: Map<string, number>,
+  title: string,
+  hint: string,
+): string {
+  const cap = Math.ceil(20 / Math.max(1, cats.length)) + 1;
+  let best = cats[0];
+  let bestScore = -Infinity;
+  for (const cat of cats) {
+    const count = counts.get(cat) ?? 0;
+    let score = categoryScore(cat, title, hint) - count * 20;
+    if (count >= cap && cats.some((c) => (counts.get(c) ?? 0) < cap)) score -= 60;
+    if (score > bestScore) { bestScore = score; best = cat; }
+  }
+  counts.set(best, (counts.get(best) ?? 0) + 1);
+  return best;
+}
+
+function makeDescription(
+  seed: string,
+  core: string,
+  cat: string,
+  benefits: string[],
+  usedDescriptions: Set<string>,
+): string {
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const h = hashOf(`${seed}|desc|${attempt}`);
+    const pattern = DESCRIPTION_PATTERNS[h % DESCRIPTION_PATTERNS.length];
+    const benefit = benefits[h % benefits.length];
+    const text = pattern
+      .replace('{name}', core)
+      .replace('{cat}', cat)
+      .replace('{benefit}', benefit);
+    if (!usedDescriptions.has(text)) {
+      usedDescriptions.add(text);
+      return text;
+    }
+  }
+  const text = `${core} — اختيار مميز من قسم ${cat} بجودة موثوقة وسعر عادل.`;
+  usedDescriptions.add(text);
+  return text;
+}
+
+/** Explicit descriptions stay, merged to one sentence when Arabic and
+ *  multi-sentence (decimals like 5.3 are not sentence breaks). */
+function oneSentence(description: string | undefined): string | undefined {
+  if (!description?.trim()) return description;
+  if (!/[\u0600-\u06FF]/.test(description)) return description; // Inferno EN copy
+  let text = description.trim().replace(/(?<!\d)\.\s+(?=[\u0600-\u06FF])/g, '، ');
+  if (!/[.!؟]$/.test(text)) text += '.';
+  return text;
+}
+
 export function buildCatalogProducts(
   requests: CatalogProductRequest[],
 ): Record<string, CustomProduct[]> {
-  const used = new Set<string>();
-  const allEntries: { niche: StoreNicheId; entry: PoolEntry; index: number }[] = [];
+  const allEntries: PoolCandidate[] = [];
   (Object.keys(PRODUCT_POOLS) as StoreNicheId[]).forEach((niche) => {
-    PRODUCT_POOLS[niche].forEach((entry, index) => allEntries.push({ niche, entry, index }));
-  });
-  // Reserve explicit photos first so pool claims never collide.
-  const explicitById = new Map<string, CustomProduct[]>();
-  for (const r of requests) {
-    const seen = new Set<string>(); const list: CustomProduct[] = [];
-    for (const p of r.explicit ?? []) {
-      if (!p?.imageUrl || seen.has(canonicalPhotoKey(p.imageUrl))) continue;
-      seen.add(canonicalPhotoKey(p.imageUrl)); used.add(canonicalPhotoKey(p.imageUrl)); list.push(p);
-    }
-    explicitById.set(r.id, list);
-  }
-  const out = new Map<string, CustomProduct[]>();
-  const claim = (r: CatalogProductRequest, pred: (e: PoolEntry, niche: StoreNicheId) => boolean, uniqueOnly = false) => {
-    const list = out.get(r.id) ?? [...(explicitById.get(r.id) ?? [])];
-    out.set(r.id, list);
-    // own niche first, then other pools, each in pool order
-    const ordered = [
-      ...allEntries.filter((x) => x.niche === r.niche),
-      ...allEntries.filter((x) => x.niche !== r.niche),
-    ];
-    const nameSeen = new Set(list.map((p) => p.name));
-    for (const uniqueNamesOnly of uniqueOnly ? [true] : [true, false]) {
-    for (const { niche, entry, index } of ordered) {
-      if (list.length >= 20) break;
-      if (uniqueNamesOnly && nameSeen.has(entry.name)) continue;
+    PRODUCT_POOLS[niche].forEach((entry, index) => {
       const url = entryUrl(entry);
-      if (used.has(canonicalPhotoKey(url))) continue;
-      if (!pred(entry, niche)) continue;
-      nameSeen.add(entry.name);
-      used.add(canonicalPhotoKey(url));
-      const { rating, reviewsCount } = poolRating(entry.url ?? entry.img ?? entry.name);
-      const dupCount = list.filter((p) => p.name === entry.name || p.name.startsWith(`${entry.name} — إصدار `)).length;
-      list.push({
-        id: `${r.id}-pool-${niche}-${index}`,
-        name: dupCount ? `${entry.name} — إصدار ${dupCount + 1}` : entry.name,
-        price: entry.price,
-        category: entry.category ?? categoryFor(entry.name, r.categories, r.niche, list.length),
-        imageUrl: url,
-        rating,
-        reviewsCount,
-        ...(entry.sizes ? { sizes: entry.sizes } : {}),
-      });
+      allEntries.push({ niche, entry, index, url, key: canonicalPhotoKey(url) });
+    });
+  });
+
+  const usedPhotos = new Set<string>();
+  const usedNames = new Set<string>();
+  const usedDescriptions = new Set<string>();
+
+  interface Work {
+    req: CatalogProductRequest;
+    profile: TemplateProfile;
+    cats: string[];
+    explicit: CustomProduct[];
+    claimed: PoolCandidate[];
+    need: number;
+  }
+  const works: Work[] = requests.map((req) => {
+    const cats = (req.categories ?? []).filter((c) => c !== 'الكل');
+    const seen = new Set<string>();
+    const explicit: CustomProduct[] = [];
+    for (const p of req.explicit ?? []) {
+      if (!p?.imageUrl || seen.has(canonicalPhotoKey(p.imageUrl))) continue;
+      seen.add(canonicalPhotoKey(p.imageUrl));
+      usedPhotos.add(canonicalPhotoKey(p.imageUrl));
+      usedNames.add(p.name);
+      if (p.description) usedDescriptions.add(p.description);
+      explicit.push(p);
     }
+    return {
+      req,
+      profile: TEMPLATE_PROFILES[req.id] ?? {},
+      cats: cats.length ? cats : [NICHE_LABEL[req.niche]],
+      explicit,
+      claimed: [],
+      need: Math.max(0, 20 - explicit.length),
+    };
+  });
+
+  const ordered = [...works].sort(
+    (a, b) =>
+      (b.profile.priority ?? 0) - (a.profile.priority ?? 0) || b.need - a.need,
+  );
+
+  const remainingInNiche = (niche: StoreNicheId): number =>
+    allEntries.filter((c) => c.niche === niche && !usedPhotos.has(c.key)).length;
+  const remainingDemand = (niche: StoreNicheId): number =>
+    works
+      .filter((w) => w.req.niche === niche)
+      .reduce((n, w) => n + Math.max(0, w.need - w.claimed.length), 0);
+
+  const scoreFor = (w: Work, c: PoolCandidate): number => {
+    let score = hashOf(`${w.req.id}|${c.niche}|${c.index}`) % 7;
+    if (c.niche === w.req.niche) score += 40;
+    else if (w.profile.niches?.includes(c.niche)) score += 24;
+    else if (ADJACENT[w.req.niche].includes(c.niche)) score += 12;
+    const prefer = w.profile.prefer ?? [];
+    let hits = 0;
+    for (const kw of prefer) if (c.entry.name.includes(kw)) hits++;
+    score += Math.min(2, hits) * 25;
+    if (w.profile.band) {
+      const [lo, hi] = w.profile.band;
+      if (c.entry.price >= lo * 0.6 && c.entry.price <= hi * 1.6) score += 8;
+    }
+    return score;
+  };
+
+  const bannedFor = (w: Work, c: PoolCandidate, allowAbsurd: boolean): boolean => {
+    if (!allowAbsurd && isAbsurdFor(c.entry.name, w.req.id, w.req.niche)) return true;
+    // Subject bans guard entry-variant titles. Archetype templates
+    // title from concept banks, so a banned pool *name* (e.g. a course
+    // entry in the digital pool) must not block its photo — blocking
+    // it is what forced cross-niche spill in the first place.
+    if (w.profile.archetype) return false;
+    return (w.profile.ban ?? []).some((kw) => c.entry.name.includes(kw));
+  };
+
+  const claimRound = (
+    nichesFor: (w: Work) => StoreNicheId[] | null, // null = any niche
+    surplusOnly: boolean,
+    allowAbsurd = false,
+  ) => {
+    for (const w of ordered) {
+      let missing = w.need - w.claimed.length;
+      if (missing <= 0) continue;
+      const niches = nichesFor(w);
+      const candidates = allEntries.filter(
+        (c) =>
+          !usedPhotos.has(c.key) &&
+          (niches === null || niches.includes(c.niche)) &&
+          !bannedFor(w, c, allowAbsurd),
+      );
+      // Greedy pick with a diversity penalty: a template should not
+      // claim eight copies of one pool subject (suits, kids tees)
+      // just because every other template bans that subject.
+      const baseCounts = new Map<string, number>();
+      for (const c of w.claimed) {
+        baseCounts.set(c.entry.name, (baseCounts.get(c.entry.name) ?? 0) + 1);
+      }
+      while (missing > 0) {
+        let best: PoolCandidate | null = null;
+        let bestScore = -Infinity;
+        for (const c of candidates) {
+          if (usedPhotos.has(c.key)) continue;
+          if (
+            surplusOnly &&
+            c.niche !== w.req.niche &&
+            remainingInNiche(c.niche) <= remainingDemand(c.niche)
+          ) {
+            continue;
+          }
+          const score =
+            scoreFor(w, c) - (baseCounts.get(c.entry.name) ?? 0) * 34;
+          if (score > bestScore) { bestScore = score; best = c; }
+        }
+        if (!best) break;
+        usedPhotos.add(best.key);
+        w.claimed.push(best);
+        baseCounts.set(best.entry.name, (baseCounts.get(best.entry.name) ?? 0) + 1);
+        missing--;
+      }
     }
   };
-  const matches = (name: string, keys: string[]) => keys.some((k) => name.includes(k));
-  const filtered = requests
-    .filter((r) => (TEMPLATE_SUBJECT_FILTERS[r.id]?.any.length ?? 0) > 0)
-    .sort((a, b) => (TEMPLATE_SUBJECT_FILTERS[b.id].priority ?? 0) - (TEMPLATE_SUBJECT_FILTERS[a.id].priority ?? 0));
-  // Pass 1: subject-matched claims for filtered templates.
-  for (const r of filtered) {
-    const f = TEMPLATE_SUBJECT_FILTERS[r.id];
-    claim(r, (e) => matches(e.name, f.any) && !matches(e.name, f.none ?? []));
-  }
-  // Pass 2: everyone fills from own niche (hard excludes honoured),
-  // then any pool, then own niche ignoring excludes as last resort.
-  const noneFor = (r: CatalogProductRequest) => [
-    ...(TEMPLATE_SUBJECT_FILTERS[r.id]?.none ?? []),
-    ...(r.niche === 'fashion' && r.id !== 'kiddo-fashion' ? FASHION_HARD_NONE : []),
-  ];
-  // Own-niche fill for EVERY template before any cross-pool claim, so
-  // a late template never finds its own pool stolen by earlier ones.
-  for (const r of requests) claim(r, (e, niche) => niche === r.niche && !matches(e.name, noneFor(r)));
-  for (const r of requests) claim(r, (e) => !matches(e.name, noneFor(r)), true);
-  for (const r of requests) claim(r, (_e, niche) => niche === r.niche);
-  for (const r of requests) claim(r, () => true);
+
+  // 1) Own niche + profile-listed adjacent pools (surplus-guarded).
+  claimRound((w) => [w.req.niche, ...(w.profile.niches ?? [])], true);
+  // 2) Adjacent niches, surplus-guarded.
+  claimRound((w) => ADJACENT[w.req.niche], true);
+  // 3) Any pool with surplus.
+  claimRound(() => null, true);
+  // 4) Any remaining non-absurd entry (pool pressure).
+  claimRound(() => null, false);
+  // 5) Last resort: absurd bans lifted rather than a short catalog.
+  claimRound(() => null, false, true);
+
   const result: Record<string, CustomProduct[]> = {};
-  for (const r of requests) result[r.id] = ensureDemoOffers(out.get(r.id) ?? []);
+  // Priority order: named/narrow templates claim concept titles and
+  // descriptions before generic templates sharing their archetype.
+  for (const w of ordered) {
+    const counts = new Map<string, number>();
+    const aliases = CATEGORY_ALIASES[w.req.id] ?? {};
+    const usedPrices = new Set<number>();
+    const explicit = w.explicit.map((p) => {
+      usedPrices.add(p.price);
+      let category = aliases[p.category] ?? p.category;
+      if (!w.cats.includes(category)) {
+        category = pickCategory(w.cats, counts, p.name, p.category);
+      } else {
+        counts.set(category, (counts.get(category) ?? 0) + 1);
+      }
+      return { ...p, category, description: oneSentence(p.description) };
+    });
+
+    const slots = w.profile.archetype
+      ? conceptSlots(w.req.id, w.profile.archetype, w.claimed.length, usedNames)
+      : [];
+    const poolProducts: CustomProduct[] = w.claimed.map((c, i) => {
+      const slot = slots[i];
+      const variant = slot
+        ? null
+        : variantTitle(w.req.id, c.entry, c.niche, usedNames);
+      const title = slot?.title ?? variant!.title;
+      const core = slot?.core ?? variant!.core;
+      const family = slot?.family ?? variant!.family;
+      const category =
+        c.entry.category && w.cats.includes(c.entry.category)
+          ? (counts.set(c.entry.category, (counts.get(c.entry.category) ?? 0) + 1),
+            c.entry.category)
+          : pickCategory(w.cats, counts, title, slot?.catHint ?? '');
+      const price = distinctPrice(
+        slot?.basePrice ?? c.entry.price,
+        `${w.req.id}|${c.niche}|${c.index}|${title}`,
+        usedPrices,
+        w.profile.band,
+      );
+      const benefits =
+        slot?.benefits ?? FAMILY_BENEFITS[family] ?? FAMILY_BENEFITS.general;
+      const description = makeDescription(
+        `${w.req.id}|${c.niche}|${c.index}|${title}`,
+        core,
+        category,
+        benefits,
+        usedDescriptions,
+      );
+      const { rating, reviewsCount } = poolRating(c.entry.url ?? c.entry.img ?? c.entry.name);
+      const keepSizes =
+        !!c.entry.sizes &&
+        (family === 'apparel' || family === 'shoes' || family === 'fitness');
+      return {
+        id: `${w.req.id}-pool-${c.niche}-${c.index}`,
+        name: title,
+        price,
+        category,
+        description,
+        imageUrl: c.url,
+        rating,
+        reviewsCount,
+        ...(keepSizes ? { sizes: c.entry.sizes } : {}),
+      };
+    });
+
+    result[w.req.id] = ensureDemoOffers([...explicit, ...poolProducts]);
+  }
   return result;
 }
 
 /**
- * Offers guarantee (fix 2026-12-12): every store's عروض اليوم /
- * offers page filters on `originalPrice > price`
- * (DemoStoreContext + TenantLiveStore), but pool entries carry no
- * old price and 118 of 143 templates resolved to fewer than 3
- * discounted products (77 to zero — "لا توجد عروض حالياً"). Stamp a
- * deterministic demo old price (15–35% above the selling price,
- * rounded to the nearest 10) on evenly spaced products until the
- * store has at least 5 offers. Explicit products that already carry
- * a real originalPrice are never touched; stamped explicit products
- * are copied, never mutated in place, and the merchant can edit or
- * clear any old price in the Studio / merchant portal (the field is
- * already editable there).
+ * Offers guarantee: every store has at least 5 discounted products
+ * (originalPrice > price) so عروض اليوم never renders empty. Stamps a
+ * deterministic demo old price (15–35% above selling price) on evenly
+ * spaced products; explicit real offers are never touched and stamped
+ * products are copies, never mutated in place.
  */
 const DEMO_OFFER_TARGET = 5;
 
@@ -834,10 +1155,8 @@ function ensureDemoOffers(products: CustomProduct[]): CustomProduct[] {
   }
   return products.map((p, i) => {
     if (!picked.has(i)) return p;
-    let h = 0;
-    const seed = `${p.id}|${p.name}`;
-    for (let j = 0; j < seed.length; j++) h = (h * 31 + seed.charCodeAt(j)) >>> 0;
-    const discount = 0.15 + (h % 5) * 0.05; // 15% / 20% / 25% / 30% / 35%
+    const h = hashOf(`${p.id}|${p.name}`);
+    const discount = 0.15 + (h % 5) * 0.05;
     const rounded = Math.round(p.price / (1 - discount) / 10) * 10;
     return { ...p, originalPrice: rounded > p.price ? rounded : p.price + 10 };
   });

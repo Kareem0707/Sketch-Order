@@ -157,6 +157,10 @@ export interface SignatureFooterProps {
   newsletterSubtitle?: string;
   newsletterSubscribed?: boolean;
   onNewsletterSubscribe?: () => void;
+  /** Real newsletter promo code to display; undefined = default
+   *  AHLAN10 (storefront), null = promo disabled (no % promise). */
+  newsletterPromoCode?: string | null;
+  newsletterPromoPercent?: number;
   className?: string;
   /** One of the 10 footer styles, or a 42-layout footer-axis value.
    *  Undefined = signature layout (platform / legacy callers). */
@@ -386,6 +390,8 @@ export function SketchSignatureFooter({
   newsletterSubtitle,
   newsletterSubscribed,
   onNewsletterSubscribe,
+  newsletterPromoCode,
+  newsletterPromoPercent = 10,
   className,
   footerStyle,
   isMobileView,
@@ -637,8 +643,18 @@ export function SketchSignatureFooter({
       }
     >
       <p className={`${elevated ? 'text-lg' : 'text-base'} font-extrabold`}>
-        {newsletterTitle ?? ft('اشترك واحصل على خصم 10%')}
+        {newsletterPromoCode === null
+          ? ft('اشترك في نشرة المتجر')
+          : (newsletterTitle ?? ft('اشترك واحصل على خصم 10%')).replace('10%', `${newsletterPromoPercent}%`)}
       </p>
+      {newsletterPromoCode !== null && (
+        <p className="mt-2 text-xs font-black" data-newsletter-promo-code>
+          {ft('كود الخصم:')}{' '}
+          <span dir="ltr" className="rounded-md border border-dashed border-current px-2 py-0.5 font-mono tracking-widest">
+            {newsletterPromoCode ?? 'AHLAN10'}
+          </span>
+        </p>
+      )}
       <p className={`mt-1 text-xs font-bold ${MUTED}`}>
         {newsletterSubtitle ?? ft('اشترك ليصلك جديد المتجر والخصومات')}
       </p>

@@ -1,9 +1,9 @@
 import React from 'react';
-import type { StudioTemplateMeta } from '../FullPageStoreStudio';
+import type { StudioTemplateMeta } from '../studioData';
 import { Check, ArrowUpRight } from 'lucide-react';
 import { useLanguage, type TFunction } from '../../i18n';
 import { localizeMockupUi } from '../../i18n/templateText';
-import { templateDisplayName } from '../studioData';
+import { templateDisplayName } from '../studioDataLite';
 
 interface TemplateDualDeviceMockupProps {
   template: StudioTemplateMeta;

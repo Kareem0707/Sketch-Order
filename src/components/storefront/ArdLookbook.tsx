@@ -249,7 +249,7 @@ const ARD_CSS = `
 .ard-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ard-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:800}
 .ard-field-full{grid-column:1 / -1}
-.ard-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(25,34,43,.22);background:#fff;font-weight:700;font-size:13px;color:${INK};font-family:inherit;outline:none}
+.ard-input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(25,34,43,.22);background:#fff;font-weight:700;font-size:16px;color:${INK};font-family:inherit;outline:none}
 .ard-input:focus{border-color:${TERRA}}
 .ard-error{font-size:11.5px;font-weight:900;color:#B3261E}
 .ard-submit{width:100%;border:0;border-radius:999px;padding:14px 16px;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit;color:#fff;box-shadow:0 12px 24px -10px rgba(184,82,51,.6);transition:transform .2s}

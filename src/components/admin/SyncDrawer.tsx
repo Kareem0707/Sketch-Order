@@ -6,7 +6,14 @@
 // missing, a «نسخ كود SQL» button copies ADMIN_SCHEMA_SQL verbatim.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, CloudUpload, Copy, Loader2, MinusCircle, X, XCircle } from 'lucide-react';
-import { runCloudSync } from '../../lib/admin/cloudSyncEngine';
+import {
+  discardDeadLetter,
+  flushOfflineQueue,
+  getDeadLetterMutations,
+  getQueuedMutations,
+  retryDeadLetter,
+  runCloudSync,
+} from '../../lib/admin/cloudSyncEngine';
 import { ADMIN_SCHEMA_SQL, ADMIN_SCHEMA_INSTRUCTIONS_AR } from '../../lib/admin/schemaHealth';
 import {
   SYNC_DOMAINS,
@@ -53,6 +60,10 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<CloudSyncResult | null>(null);
   const [copiedSql, setCopiedSql] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [queueTick, setQueueTick] = useState(0);
+  const queued = getQueuedMutations();
+  const deadLetters = getDeadLetterMutations();
+  void queueTick;
   const startedForOpenRef = useRef(false);
 
   const startSync = useCallback(async () => {
@@ -73,6 +84,7 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
     };
     try {
       const res = await runCloudSync(onProgress);
+      setQueueTick((t) => t + 1);
       setResult(res);
       onSyncComplete?.(res);
     } finally {
@@ -204,6 +216,46 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
               </div>
             );
           })}
+
+          {/* CODE-26: offline queue + dead-letter, visible + actionable */}
+          <div className="bg-white border border-[#E6E3DC] rounded-2xl px-3.5 py-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-black text-sm text-[#141517]">طابور التعديلات الأوفلاين</span>
+              <span className="text-[11px] font-bold text-[#5A5E68]">
+                منتظرة: {fmtNum(queued.length)} · فاشلة نهائياً: {fmtNum(deadLetters.length)}
+              </span>
+            </div>
+            {queued.length === 0 && deadLetters.length === 0 ? (
+              <p className="text-xs font-bold text-[#5A5E68]">مفيش تعديلات معلّقة — كل حاجة وصلت السحابة.</p>
+            ) : null}
+            {queued.map((m) => (
+              <p key={m.id} className="text-xs font-bold text-amber-800 leading-relaxed">
+                ⏳ {m.summaryAr ?? `${m.op} على ${m.table}`} — محاولات: {fmtNum(m.attempts)}
+                {m.lastError ? ` · آخر خطأ: ${m.lastError}` : ''}
+              </p>
+            ))}
+            {deadLetters.map((m) => (
+              <div key={m.id} className="flex items-center justify-between gap-2 bg-red-50 border border-red-200 rounded-xl px-2.5 py-2">
+                <p className="text-xs font-bold text-red-800 leading-relaxed min-w-0">
+                  ⚠️ {m.summaryAr ?? `${m.op} على ${m.table}`} — فشل {fmtNum(m.attempts)} مرات
+                  {m.lastError ? `: ${m.lastError}` : ''}
+                </p>
+                <span className="flex gap-1 shrink-0">
+                  <button type="button" className={btnGhost} onClick={() => { retryDeadLetter(m.id); setQueueTick((t) => t + 1); }}>إعادة</button>
+                  <button type="button" className={btnGhost} onClick={() => { discardDeadLetter(m.id); setQueueTick((t) => t + 1); }}>تجاهل</button>
+                </span>
+              </div>
+            ))}
+            {queued.length ? (
+              <button
+                type="button"
+                className={btnGhost}
+                onClick={() => void flushOfflineQueue().then(() => setQueueTick((t) => t + 1))}
+              >
+                محاولة إرسال دلوقتي
+              </button>
+            ) : null}
+          </div>
 
           {anyMissingTable && !running ? (
             <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-4 space-y-2.5">

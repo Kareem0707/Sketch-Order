@@ -989,7 +989,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                   const wasDiscounted = discounted < line.price;
                   return (
                     <li key={`${line.id}-${idx}`} className="flex gap-3 rounded-2xl p-3" style={{ backgroundColor: CARD, border: `1px solid ${BRONZE}` }}>
-                      <img src={line.imageUrl} alt={line.name} className="w-16 h-20 rounded-xl object-cover shrink-0" />
+                      <img loading="lazy" decoding="async" src={line.imageUrl} alt={line.name} className="w-16 h-20 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="font-black text-sm truncate">{line.name}</p>
                         <p className="text-[11px] font-bold mt-0.5" style={{ color: 'rgba(244,239,230,0.55)' }}>
@@ -1031,7 +1031,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
               {/* 1-click upsell: Discovery Box */}
               <div className="rounded-2xl p-3.5 flex items-center gap-3" style={{ backgroundColor: CARD, border: `1px solid ${GOLD}55` }}>
-                <img src={ATHAR_CONFIG.discoveryBox.imageUrl} alt={ATHAR_CONFIG.discoveryBox.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                <img loading="lazy" decoding="async" src={ATHAR_CONFIG.discoveryBox.imageUrl} alt={ATHAR_CONFIG.discoveryBox.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="font-black text-sm">{ATHAR_CONFIG.discoveryBox.name}</p>
                   <p className="text-[11px] font-bold" style={{ color: 'rgba(244,239,230,0.55)' }}>
@@ -1105,7 +1105,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
             {restProducts.slice(0, 15).map((p) => (
               <article key={p.id} className="rounded-3xl overflow-hidden" style={{ backgroundColor: CARD, border: `1px solid ${BRONZE}` }}>
                 <button type="button" onClick={() => openPoolDetail(p)} className="block w-full text-start" aria-label={`تفاصيل ${p.name}`}>
-                  <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/5] object-cover" loading="lazy" />
+                  <img decoding="async" src={p.imageUrl} alt={p.name} className="w-full aspect-[4/5] object-cover" loading="lazy" />
                 </button>
                 <div className="p-3 space-y-2">
                   <p className="font-black text-sm leading-snug line-clamp-2 min-h-10">{p.name}</p>

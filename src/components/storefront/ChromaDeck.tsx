@@ -179,7 +179,7 @@ const CHROMA_CSS = `
 .chroma-pay-toggle button.on{background:#F5F7FA;color:#0C0D12;border-color:#F5F7FA}
 .chroma-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chroma-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:800}
-.chroma-field input,.chroma-field select,.chroma-field .sketch-select-trigger{width:100%;padding:10px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#F5F7FA;font-weight:700;font-size:13px;font-family:inherit;outline:none}
+.chroma-field input,.chroma-field select,.chroma-field .sketch-select-trigger{width:100%;padding:10px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#F5F7FA;font-weight:700;font-size:16px;font-family:inherit;outline:none}
 .chroma-field input:focus,.chroma-field select:focus,.chroma-field .sketch-select-trigger:focus{border-color:#00F0FF}
 .chroma-field select option{color:#0C0D12}
 .chroma-cta{width:100%;border:0;border-radius:999px;padding:14px;background:linear-gradient(135deg,#8B5CF6,#00F0FF);color:#0C0D12;font-weight:900;font-size:15px;cursor:pointer;font-family:inherit;transition:transform .15s,opacity .2s}

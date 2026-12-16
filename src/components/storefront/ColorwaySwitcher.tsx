@@ -69,7 +69,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
           {/* Photo + angle tabs */}
           <div className="relative p-3 pb-0 @[40rem]:p-0">
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white/60 @[40rem]:aspect-auto @[40rem]:h-full @[40rem]:rounded-none">
-              <img
+              <img loading="lazy" decoding="async"
                 key={photo}
                 src={photo}
                 alt={product.name}

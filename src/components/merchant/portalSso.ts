@@ -1,3 +1,4 @@
+import { safeJsonParse } from '../../lib/safe';
 // Merchant-portal SSO pass-through — pure decision helpers.
 //
 // One identity, two artifacts: the GIS profile mirrored in
@@ -39,7 +40,7 @@ export function googleCredentialClaims(
   try {
     let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
     while (base64.length % 4) base64 += '=';
-    const payload = JSON.parse(
+    const payload = safeJsonParse(
       decodeURIComponent(
         atob(base64)
           .split('')

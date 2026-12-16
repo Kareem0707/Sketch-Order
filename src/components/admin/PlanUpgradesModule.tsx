@@ -424,7 +424,7 @@ export const PlanUpgradesModule: React.FC = () => {
               </button>
             </div>
             <div className="flex max-h-[70vh] items-start justify-center overflow-auto rounded-xl border border-[#E6E3DC] bg-[#FAF9F6]">
-              <img
+              <img loading="lazy" decoding="async"
                 src={receiptUrl}
                 alt="إيصال تحويل الترقية"
                 className="max-h-[68vh] w-auto rounded-lg object-contain"

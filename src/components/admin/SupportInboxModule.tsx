@@ -71,7 +71,7 @@ const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number
   const [broken, setBroken] = useState(false);
   useEffect(() => { setBroken(false); }, [url]);
   if (url && !broken) {
-    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
+    return <img loading="lazy" decoding="async" src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
   }
   return (
     <span className="shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), borderRadius: Math.round(size * 0.32) }}>
@@ -399,7 +399,7 @@ export const SupportInboxModule: React.FC<{
         >
           {!thread ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-              <img src={MASCOT_SRC} alt="" className="w-24 h-24 rounded-full border border-[#E6E3DC] object-contain p-2.5 bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
+              <img loading="lazy" decoding="async" src={MASCOT_SRC} alt="" className="w-24 h-24 rounded-full border border-[#E6E3DC] object-contain p-2.5 bg-white" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }} />
               <p className="font-black text-sm text-[#141517]">اختار محادثة من القائمة</p>
               <p className="text-xs font-bold text-[#5A5E68] leading-relaxed max-w-xs">
                 رسائل العملاء من زر الدعم بتتجمع هنا، والرد بيوصّل للعميل في نفس المحادثة على الموقع.
@@ -477,7 +477,7 @@ export const SupportInboxModule: React.FC<{
                   if (m.senderType === 'admin') {
                     return (
                       <div key={m.id} className="flex items-end gap-2 flex-row-reverse">
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={MASCOT_SRC}
                           alt=""
                           className="w-8 h-8 rounded-full border border-[#E6E3DC] object-contain p-[3px] bg-white shrink-0" onError={(e) => { e.currentTarget.src = MASCOT_FALLBACK_SRC; }}

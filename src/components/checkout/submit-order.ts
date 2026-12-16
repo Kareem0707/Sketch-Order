@@ -7,12 +7,18 @@
 //     savedToCloud missing/false, malformed JSON, network failure,
 //     15s timeout — is an error carrying the EXACT reason, shown in
 //     the red error card with retry + WhatsApp fallback.
-//   - There is NO localStorage fallback and NO fake success: an
+//   - There is NO localStorage fallback, NO direct browser write to
+//     website_orders/tenant_stores/admin_orders (FLOW-4/SEC-2: the
+//     old M1 fallback upsert bypassed server pricing/promo/referral
+//     validation and was deleted in Wave 1), and NO fake success: an
 //     order that did not reach the cloud is never presented as sent.
+//     Failure = clear retryable Arabic error; retry reuses the same
+//     order id so the server dedupes (idempotent).
 //   - Retries reuse the same order id (idempotencyKey), so the
 //     server can dedupe a retry after an ambiguous timeout.
 import type { ClientOrderRequest } from '../../types';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
+import { safeJsonParse } from '../../lib/safe';
 
 export const ORDER_SUBMIT_TIMEOUT_MS = 15_000;
 export const ORDER_SUBMIT_URL = '/api/orders/submit';
@@ -42,20 +48,42 @@ export interface CheckoutSubmitPayload {
   receipt: CheckoutReceiptPayload;
 }
 
+export interface OrderPriceBreakdown {
+  plan: string;
+  originalAmount: number | null;
+  discountPct: number | null;
+  amount: number | null;
+  promoCode: string | null;
+  referralCode: string | null;
+  governorate: string;
+  slug: string;
+  orderCode: string;
+  status: string;
+}
+
 export interface CheckoutSubmitSuccess {
   orderId: string;
   raw: Record<string, unknown>;
+  /** FLOW-10: every server warning, surfaced to the buyer. */
+  warnings: string[];
+  /** FLOW-12: authoritative charged breakdown from the server. */
+  breakdown: OrderPriceBreakdown | null;
 }
 
 export class OrderSubmitError extends Error {
   readonly status: number | null;
+  /** True when retrying the SAME payload/order id can succeed
+   *  (network, timeout, 429, 5xx). Definitive rejections
+   *  (400/403/409) are not retryable without changing the order. */
+  readonly retryable: boolean;
   /** Raw server detail (errorCode / detail{httpStatus,dbCode,dbMessage}
-   *  / per-field errors) for the «التفاصيل التقنية» collapsible. */
+   *  / per-field errors) for the «تفاصيل إضافية عن الخطأ» collapsible. */
   readonly detail: string;
   constructor(message: string, status: number | null = null, detail = '') {
     super(message);
     this.name = 'OrderSubmitError';
     this.status = status;
+    this.retryable = status === null || status === 429 || status >= 500;
     this.detail = detail;
   }
 }
@@ -68,10 +96,10 @@ export function serverDetail(
   rawText = '',
 ): string {
   const lines: string[] = [];
-  if (status !== null) lines.push(`HTTP ${status}`);
+  if (status !== null) lines.push(`رمز الاستجابة: ${status}`);
   if (body) {
     // FIX4: the exact server error — stage + Postgres/PostgREST
-    // code/message/details/hint verbatim, so «التفاصيل التقنية»
+    // code/message/details/hint verbatim, so «تفاصيل إضافية عن الخطأ»
     // shows the real cause (missing table/column/constraint/…),
     // never a paraphrase.
     for (const key of ['stage', 'code', 'message', 'details', 'hint', 'errorCode']) {
@@ -107,7 +135,7 @@ export function serverDetail(
       }
     }
     if (typeof body.savedToCloud === 'boolean') {
-      lines.push(`savedToCloud: ${body.savedToCloud}`);
+      lines.push(`تأكيد الحفظ: ${body.savedToCloud ? 'نعم' : 'لا'}`);
     }
   } else if (rawText.trim()) {
     lines.push(rawText.trim().slice(0, 500));
@@ -124,6 +152,31 @@ function serverReason(body: Record<string, unknown> | null): string | null {
   return null;
 }
 
+/** Identity proof headers (SEC-9/24): Supabase session JWT and/or
+ *  the stored Google credential, when signed in. The server stamps
+ *  website_orders.server_verified only when this identity's email
+ *  matches the order email — guests submit exactly as before. */
+async function authHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  try {
+    const credential = sessionStorage.getItem('sketch_google_credential');
+    if (credential) headers['x-google-credential'] = credential;
+  } catch {
+    // ignore
+  }
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        headers.Authorization = `Bearer ${data.session.access_token}`;
+      }
+    } catch {
+      // guest checkout continues without a session
+    }
+  }
+  return headers;
+}
+
 export async function postOrderSubmit(
   payload: CheckoutSubmitPayload,
   timeoutMs: number = ORDER_SUBMIT_TIMEOUT_MS,
@@ -134,20 +187,20 @@ export async function postOrderSubmit(
   try {
     res = await fetch(ORDER_SUBMIT_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({ ...payload.order, orderCode: payload.idempotencyKey, receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`, receiptName: payload.receipt.fileName }),
       signal: ctrl.signal,
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new OrderSubmitError(
-        `انتهت مهلة إرسال الطلب (${Math.round(timeoutMs / 1000)} ثانية) — لم يصل تأكيد الحفظ من الخادم.`,
+        `انتهت مهلة إرسال الطلب (${Math.round(timeoutMs / 1000)} ثانية) — لم يصلنا تأكيد حفظ الطلب، والطلب لم يُعتبر مُرسلاً. اضغط «إعادة المحاولة» — نفس رقم الطلب هيتستخدم ومش هيتكرر.`,
         null,
         `POST ${ORDER_SUBMIT_URL} timeout after ${timeoutMs}ms (AbortError)`,
       );
     }
     throw new OrderSubmitError(
-      `تعذّر الاتصال بالخادم لإرسال الطلب${err instanceof Error && err.message ? `: ${err.message}` : ''}`,
+      `تعذّر إرسال الطلب — الطلب لم يُحفظ بعد. اتأكد من الاتصال واضغط «إعادة المحاولة».`,
       null,
       `POST ${ORDER_SUBMIT_URL} network error: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`,
     );
@@ -158,15 +211,20 @@ export async function postOrderSubmit(
   const text = await res.text().catch(() => '');
   let body: Record<string, unknown> | null = null;
   try {
-    body = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+    body = text ? (safeJsonParse(text) as Record<string, unknown>) : null;
   } catch {
     body = null;
   }
 
   if (!res.ok) {
+    const retryHint =
+      res.status === 429 || res.status >= 500
+        ? ' الطلب لم يُحفظ بعد — اضغط «إعادة المحاولة» بعد لحظات، ونفس رقم الطلب هيتستخدم ومش هيتكرر.'
+        : '';
     throw new OrderSubmitError(
-      serverReason(body) ??
-        `رفض الخادم حفظ الطلب (HTTP ${res.status})${text.trim() ? `: ${text.trim().slice(0, 200)}` : ''}`,
+      (serverReason(body) ??
+        `تعذّر حفظ الطلب دلوقتي — جرّب تاني بعد لحظات أو كلّمنا واتساب.`) +
+        retryHint,
       res.status,
       serverDetail(body, res.status, text),
     );
@@ -174,7 +232,7 @@ export async function postOrderSubmit(
   if (!body || body.ok !== true || body.savedToCloud !== true) {
     throw new OrderSubmitError(
       serverReason(body) ??
-        'لم يؤكد الخادم حفظ الطلب سحابياً (savedToCloud) — لم يُعتبر الطلب مُرسلاً.',
+        'لم يصلنا تأكيد حفظ الطلب — لم يُعتبر الطلب مُرسلاً. اضغط «إعادة المحاولة» — نفس رقم الطلب هيتستخدم ومش هيتكرر.',
       res.status,
       serverDetail(body, res.status, text),
     );
@@ -184,247 +242,34 @@ export async function postOrderSubmit(
     (typeof body.orderId === 'string' && body.orderId) ||
     (typeof body.orderCode === 'string' && body.orderCode) ||
     payload.idempotencyKey;
-  return { orderId, raw: body };
+  const warnings = Array.isArray(body.warnings)
+    ? body.warnings.filter((w): w is string => typeof w === 'string' && w.trim() !== '')
+    : [];
+  const rawBreakdown =
+    body.breakdown && typeof body.breakdown === 'object'
+      ? (body.breakdown as Record<string, unknown>)
+      : null;
+  const numOrNull = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const breakdown: OrderPriceBreakdown | null = rawBreakdown
+    ? {
+        plan: typeof rawBreakdown.plan === 'string' ? rawBreakdown.plan : '',
+        originalAmount: numOrNull(rawBreakdown.originalAmount),
+        discountPct: numOrNull(rawBreakdown.discountPct),
+        amount: numOrNull(rawBreakdown.amount),
+        promoCode: typeof rawBreakdown.promoCode === 'string' ? rawBreakdown.promoCode : null,
+        referralCode: typeof rawBreakdown.referralCode === 'string' ? rawBreakdown.referralCode : null,
+        governorate: typeof rawBreakdown.governorate === 'string' ? rawBreakdown.governorate : '',
+        slug: typeof rawBreakdown.slug === 'string' ? rawBreakdown.slug : '',
+        orderCode: typeof rawBreakdown.orderCode === 'string' ? rawBreakdown.orderCode : orderId,
+        status: typeof rawBreakdown.status === 'string' ? rawBreakdown.status : '',
+      }
+    : null;
+  return { orderId, raw: body, warnings, breakdown };
 }
 
 /** Strip the data: prefix — the API takes raw base64. */
 export function dataUrlToBase64(dataUrl: string): string {
   const comma = dataUrl.indexOf(',');
   return comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-}
-
-// ---------------------------------------------------------------------------
-// M1 frontend fallback (2026-12-13): when POST /api/orders/submit fails
-// (e.g. missing service-role key -> 503), the browser tries BOTH
-//   1. a direct Supabase upsert into website_orders (anon INSERT policy;
-//      ignoreDuplicates on display_id = ON CONFLICT DO NOTHING, so it
-//      stays insert-only under RLS and a retry never duplicates), plus
-//      the receipt upload to the private `receipts` bucket and a
-//      best-effort admin_orders mirror, and
-//   2. POST /api/notify-admin-order with the full order payload.
-// The red error card shows ONLY if both fail. If the upsert saved but
-// the email failed (or vice versa) the caller shows the success screen
-// with an honest amber warning naming which leg failed.
-// ---------------------------------------------------------------------------
-
-export interface OrderFallbackResult {
-  orderId: string;
-  /** website_orders row saved (or already existed under this code). */
-  savedToCloud: boolean;
-  /** Admin notification email accepted by /api/notify-admin-order. */
-  emailNotified: boolean;
-  receiptPath: string | null;
-  warnings: string[];
-  /** Technical detail lines for «التفاصيل التقنية» when both legs fail. */
-  detail: string;
-}
-
-const ADMIN_PLAN_IDS: Record<string, string> = {
-  standard: 'economy',
-  pro: 'pro',
-  custom: 'custom_3d',
-};
-
-function pgDetail(error: unknown): string {
-  if (!error || typeof error !== 'object') return String(error ?? '');
-  const e = error as Record<string, unknown>;
-  return ['code', 'message', 'details', 'hint', 'status']
-    .filter((k) => e[k] !== null && e[k] !== undefined && String(e[k]).trim())
-    .map((k) => `${k}: ${String(e[k]).trim()}`)
-    .join(' · ');
-}
-
-function base64ToBlob(dataBase64: string, mimeType: string): Blob {
-  const binary = atob(dataBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mimeType });
-}
-
-export async function fallbackDirectOrderSubmit(
-  payload: CheckoutSubmitPayload,
-): Promise<OrderFallbackResult> {
-  const order = payload.order;
-  const warnings: string[] = [];
-  const details: string[] = [];
-  let savedToCloud = false;
-  let emailNotified = false;
-  let receiptPath: string | null = null;
-
-  // --- Leg 1: direct Supabase upsert -----------------------------------
-  if (!isSupabaseConfigured || !supabase) {
-    details.push('fallback upsert: Supabase غير مهيأ في المتصفح (VITE_SUPABASE_URL / ANON_KEY).');
-  } else {
-    const rowUuid = crypto.randomUUID();
-    // Receipt first (same order as the legacy client flow): the row is
-    // created with receipt_path already set. Upload failure does not
-    // block the order row — it becomes a warning + technical detail.
-    try {
-      const safeName = payload.receipt.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-      receiptPath = `receipts/${rowUuid}/${safeName}`;
-      const { error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(receiptPath, base64ToBlob(payload.receipt.dataBase64, payload.receipt.mimeType), {
-          upsert: false,
-          contentType: payload.receipt.mimeType,
-        });
-      if (uploadError) throw uploadError;
-    } catch (err) {
-      details.push(`fallback receipt upload: ${pgDetail(err)}`);
-      warnings.push('صورة الإيصال ما اترفعتش مع الحفظ المباشر — ابعتها واتساب للتأكيد.');
-      receiptPath = null;
-    }
-
-    const numericAmount = typeof order.amount === 'number' ? order.amount : Number(order.amount);
-    const row: Record<string, unknown> = {
-      id: rowUuid,
-      display_id: payload.idempotencyKey,
-      client_name: order.clientName,
-      customer_email: order.customerEmail ?? null,
-      is_google_verified: order.isGoogleVerified ?? false,
-      whatsapp_number: order.whatsappNumber,
-      brand_name: order.brandName,
-      subdomain: order.subdomain,
-      selected_plan: order.selectedPlan,
-      plan_name: order.planName,
-      amount: Number.isFinite(numericAmount) ? numericAmount : null,
-      template_id: order.templateId,
-      template_name: order.templateName,
-      payment_method: order.paymentMethod,
-      transaction_ref: order.transactionRef ?? null,
-      receipt_path: receiptPath,
-      receipt_name: payload.receipt.fileName,
-      receipt_uploaded_at: order.receiptUploadedAt ?? new Date().toISOString(),
-      notes: order.notes ?? null,
-      promo_code: order.promoCode ?? null,
-      // Referral attribution must survive the fallback path too —
-      // approval credits the referrer from these columns.
-      referral_code: order.referralCode ?? null,
-      referrer_slug: order.referrerSlug ?? null,
-      original_amount: order.originalAmount ?? null,
-      discount_pct: order.discountPct ?? null,
-      status: 'pending_review',
-      store_config: order.customStoreConfig
-        ? { ...order.customStoreConfig, governorate: order.governorate ?? order.customStoreConfig.governorate }
-        : null,
-    };
-    const upsertRow = (r: Record<string, unknown>) =>
-      supabase!
-        .from('website_orders')
-        .upsert(r, { onConflict: 'display_id', ignoreDuplicates: true });
-    let { error } = await upsertRow(row);
-    if (error && ['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) {
-      // Pre-migration DB: retry without the optional columns.
-      const {
-        store_config: _sc,
-        promo_code: _pc,
-        referral_code: _rc,
-        referrer_slug: _rs,
-        original_amount: _oa,
-        discount_pct: _dp,
-        ...core
-      } = row;
-      ({ error } = await upsertRow(core));
-      if (!error) warnings.push('الطلب اتحفظ من غير أعمدة البرومو/إعدادات الاستوديو.');
-    }
-    if (error) {
-      details.push(`fallback website_orders upsert: ${pgDetail(error)}`);
-    } else {
-      savedToCloud = true;
-      // Best-effort admin mirror so the order is visible in مواقعي /
-      // the admin inbox even when the server path is down. Anon may
-      // INSERT pending admin_orders; failure here never unsaves.
-      const { error: mirrorError } = await supabase
-        .from('admin_orders')
-        .upsert(
-          {
-            order_code: payload.idempotencyKey,
-            customer_name: order.clientName,
-            customer_email: order.customerEmail ?? null,
-            customer_phone: order.whatsappNumber,
-            store_name: order.brandName,
-            store_slug: order.subdomain,
-            plan_id: ADMIN_PLAN_IDS[order.selectedPlan] ?? order.selectedPlan,
-            template_slug: order.templateId,
-            amount_egp: Number.isFinite(numericAmount) ? numericAmount : null,
-            original_amount_egp: order.originalAmount ?? null,
-            discount_pct: order.discountPct ?? null,
-            payment_method: order.paymentMethod,
-            receipt_url: receiptPath,
-            status: 'pending',
-            email_notified: false,
-          },
-          { onConflict: 'order_code', ignoreDuplicates: true },
-        );
-      if (mirrorError) {
-        details.push(`fallback admin_orders mirror: ${pgDetail(mirrorError)}`);
-      }
-    }
-  }
-
-  // --- Leg 2: admin notification email ---------------------------------
-  // Attempted regardless of leg 1: if the DB save failed, the email is
-  // the admin's only copy of the order; if it saved, this is the alert.
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ORDER_SUBMIT_TIMEOUT_MS);
-    let res: Response;
-    try {
-      res = await fetch('/api/notify-admin-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order: {
-            orderCode: payload.idempotencyKey,
-            customerName: order.clientName,
-            customerEmail: order.customerEmail ?? '',
-            whatsapp: order.whatsappNumber,
-            storeName: order.brandName,
-            storeSlug: order.subdomain,
-            planName: order.selectedPlan,
-            templateName: order.templateNameEn,
-            paymentMethod: order.paymentMethod,
-            amount: order.amount,
-            receiptName: payload.receipt.fileName,
-            // CID receipt on the Resend copy even on the fallback leg.
-            receiptDataUrl: `data:${payload.receipt.mimeType};base64,${payload.receipt.dataBase64}`,
-            governorate: order.governorate ?? '',
-            notes: order.notes ?? '',
-          },
-        }),
-        signal: ctrl.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-    const text = await res.text().catch(() => '');
-    let body: Record<string, unknown> | null = null;
-    try {
-      body = text ? (JSON.parse(text) as Record<string, unknown>) : null;
-    } catch {
-      body = null;
-    }
-    emailNotified = res.ok && body?.ok === true;
-    if (!emailNotified) {
-      details.push(
-        `fallback notify-admin-order: ${serverDetail(body, res.status, text) || `HTTP ${res.status}`}`,
-      );
-      if (body && typeof body.errorAr === 'string' && body.errorAr) {
-        warnings.push(body.errorAr);
-      }
-    }
-  } catch (err) {
-    details.push(
-      `fallback notify-admin-order network: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`,
-    );
-  }
-
-  return {
-    orderId: payload.idempotencyKey,
-    savedToCloud,
-    emailNotified,
-    receiptPath,
-    warnings,
-    detail: details.join('\n'),
-  };
 }

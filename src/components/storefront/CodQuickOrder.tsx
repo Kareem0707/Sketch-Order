@@ -12,6 +12,8 @@ import { SketchSelect } from '../ui/SketchSelect';
 import { CheckCircle2 } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { codShipping, qtyOptionTotal, type QtyOption } from '../templateFeatures';
+import { useShippingSettings } from './shippingSettingsContext';
+import { safeFiniteNonNeg } from '../../lib/safe';
 
 export interface CodLineInput {
   product: CustomProduct;
@@ -32,6 +34,8 @@ export interface CodOrder {
   lines: CodLineInput[];
   total: number;
   discountNote?: string;
+  /** Total already includes merchant COD extra fee. */
+  codFeeIncluded?: boolean;
 }
 
 export type CodSubmitResult = { ok: boolean; orderId?: string; error?: string };
@@ -78,19 +82,23 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
+  // FLOW-41: merchant shipping fees (shipping_rates_json) + COD fee.
+  const { settings: merchantSettings, codExtraFeeEgp } = useShippingSettings();
+  const shipOpts = { governorate, settings: merchantSettings };
+  const codFee = safeFiniteNonNeg(codExtraFeeEgp);
 
   const computed = useMemo(() => {
     if (totalOverride !== undefined) {
-      const shipping = codShipping(totalOverride, freeShippingThreshold, false);
-      return { linesOut: lines, subtotal: totalOverride, shipping, total: totalOverride + shipping, note: discountNote };
+      const shipping = codShipping(totalOverride, freeShippingThreshold, false, shipOpts);
+      return { linesOut: lines, subtotal: totalOverride, shipping, total: totalOverride + shipping + codFee, note: discountNote };
     }
     const option = qtyOptions?.[qtyIdx];
     const base = lines[0];
     if (!base) return { linesOut: lines, subtotal: 0, shipping: 0, total: 0, note: undefined };
     if (!option || option.qty <= 1) {
       const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
-      const shipping = codShipping(subtotal, freeShippingThreshold, false);
-      return { linesOut: lines, subtotal, shipping, total: subtotal + shipping, note: undefined };
+      const shipping = codShipping(subtotal, freeShippingThreshold, false, shipOpts);
+      return { linesOut: lines, subtotal, shipping, total: subtotal + shipping + codFee, note: undefined };
     }
     // Bake the qty saving into the unit price so order lines stay
     // consistent with the order total. When the total does not divide
@@ -107,7 +115,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             { ...base, qty: remainder, unitPrice: unitFloor + 1 },
             { ...base, qty: option.qty - remainder, unitPrice: unitFloor },
           ];
-    const shipping = codShipping(total, freeShippingThreshold, option.freeShip ?? false);
+    const shipping = codShipping(total, freeShippingThreshold, option.freeShip ?? false, shipOpts);
     const note = option.thirdHalf
       ? 'الثالثة بنصف الثمن'
       : option.percent
@@ -115,8 +123,8 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
         : option.saveAmount
           ? `خصم كمية ${option.saveAmount} ج.م`
           : undefined;
-    return { linesOut, subtotal: total, shipping, total: total + shipping, note };
-  }, [lines, qtyOptions, qtyIdx, totalOverride, freeShippingThreshold, discountNote]);
+    return { linesOut, subtotal: total, shipping, total: total + shipping + codFee, note };
+  }, [lines, qtyOptions, qtyIdx, totalOverride, freeShippingThreshold, discountNote, governorate, merchantSettings, codFee]);
 
   if (doneId) {
     return (
@@ -147,7 +155,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
     try {
       const res = await onSubmit(
         { name: name.trim(), phone: phone.trim(), governorate, address: address.trim() },
-        { lines: computed.linesOut, total: computed.total, discountNote: computed.note },
+        { lines: computed.linesOut, total: computed.total, discountNote: computed.note, codFeeIncluded: true },
       );
       if (res.ok && res.orderId) setDoneId(res.orderId);
       else setError(res.error ?? 'تعذر إرسال الطلب — حاول مرة أخرى');
@@ -201,7 +209,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="ادخل اسمك بالكامل"
-            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
+            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
         </label>
         <label className="block text-xs font-bold">
@@ -213,7 +221,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             onChange={(e) => setPhone(e.target.value)}
             placeholder="01xxxxxxxxx"
             dir="ltr"
-            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
+            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
         </label>
       </div>
@@ -228,7 +236,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             aria-label="المحافظة"
             menuFontFamily="var(--store-font-family, inherit)"
             accentColor={accent}
-            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
+            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
         </label>
         <label className="block text-xs font-bold">
@@ -239,7 +247,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
-            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
+            className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
         </label>
       </div>

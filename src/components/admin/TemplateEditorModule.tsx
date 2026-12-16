@@ -495,9 +495,12 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
   // (Re)seed the draft when the selection changes. Published-override
   // changes under the same selection do not clobber an open draft.
   const seededForRef = useRef<string>('');
+  // FLOW-53: cloud updated_at at seed time — publish CAS-checks it.
+  const seededUpdatedAtRef = useRef<string | null>(null);
   useEffect(() => {
     if (seededForRef.current === meta.id && draft) return;
     seededForRef.current = meta.id;
+    seededUpdatedAtRef.current = overrides.get(meta.id)?.updatedAt ?? null;
     setDraft(seedDraft(meta, overrides.get(meta.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta.id]);
@@ -572,10 +575,29 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
     [meta, draft],
   );
 
-  const publish = async (override: TemplateOverride, summaryAr: string) => {
+  const publish = async (
+    override: TemplateOverride,
+    summaryAr: string,
+    expectedUpdatedAt?: string | null,
+  ) => {
     setBusy(true);
     try {
-      const result = await publishTemplateOverride(override);
+      const result = await publishTemplateOverride(override, {
+        expectedUpdatedAt:
+          expectedUpdatedAt !== undefined
+            ? expectedUpdatedAt
+            : (overrides.get(override.templateSlug)?.updatedAt ?? null),
+      });
+      if (result.conflict) {
+        onToast(result.warningAr ?? 'تعارض نشر — اتحمّلت النسخة الأحدث.', false);
+        if (override.templateSlug === meta.id) {
+          seededForRef.current = '';
+          seededUpdatedAtRef.current = overrides.get(meta.id)?.updatedAt ?? null;
+          setDraft(seedDraft(meta, overrides.get(meta.id)));
+          seededForRef.current = meta.id;
+        }
+        return result;
+      }
       void logAdminAction(
         'TEMPLATE_OVERRIDE_PUBLISHED',
         'template',
@@ -597,16 +619,26 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
 
   const handlePublishDraft = async () => {
     if (!draft || !nameValid || !orderValid) return;
-    await publish(
+    const result = await publish(
       draftToOverride(meta, draft, adminEmail),
       `نشر تعديل قالب ${draft.displayNameEn}`,
+      seededUpdatedAtRef.current,
     );
+    if (result.source === 'cloud' && !result.conflict) {
+      seededUpdatedAtRef.current = result.updatedAt ?? seededUpdatedAtRef.current;
+    }
   };
 
   const handleReset = async () => {
     setBusy(true);
     try {
-      const result = await resetTemplateOverride(meta.id);
+      const result = await resetTemplateOverride(meta.id, {
+        expectedUpdatedAt: seededUpdatedAtRef.current,
+      });
+      if (result.conflict) {
+        onToast(result.warningAr ?? 'تعارض — اتحمّلت النسخة الأحدث.', false);
+        return;
+      }
       void logAdminAction(
         'TEMPLATE_OVERRIDE_RESET',
         'template',

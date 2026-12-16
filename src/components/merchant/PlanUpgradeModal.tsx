@@ -531,7 +531,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
               {receiptDataUrl ? (
                 <div className={`flex items-center gap-3 rounded-2xl border-2 border-[#D9722B] p-3 ${inner}`}>
                   {receiptDataUrl.startsWith('data:image/') ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={receiptDataUrl}
                       alt="إيصال التحويل"
                       className="h-14 w-14 shrink-0 rounded-xl border object-cover"
