@@ -205,6 +205,15 @@ export const DISPLAY_FONTS = [
 ] as const;
 export type DisplayFont = (typeof DISPLAY_FONTS)[number];
 
+/** Narrow an untrusted string (lite meta / stored config) to a
+ *  DisplayFont; undefined lets callers fall back to Cairo/niche. */
+export function normalizeDisplayFont(value: unknown): DisplayFont | undefined {
+  return typeof value === 'string' &&
+    (DISPLAY_FONTS as readonly string[]).includes(value)
+    ? (value as DisplayFont)
+    : undefined;
+}
+
 const NICHE_DISPLAY_FONT: Readonly<Record<string, DisplayFont>> = {
   perfume: 'Amiri', jewelry: 'Amiri', watches: 'Amiri', modest: 'Amiri',
   fashion: 'El Messiri', beauty: 'El Messiri', skincare: 'El Messiri',

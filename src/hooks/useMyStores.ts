@@ -28,7 +28,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, isSupabaseConfigured, ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
 import { notifyAdminNewOrder } from '../lib/adminOrderNotify';
-import { processImageForSlot } from '../utils/high-res-uploader';
+import { isImageFile, processImageForSlot } from '../utils/high-res-uploader';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import {
   getLastSyncError,
@@ -40,7 +40,14 @@ import { cloudSyncEntryRows } from '../lib/userScope';
 import {
   queryOwnerTenantStores,
   queryPublicTenantStores,
+  type TenantStoreQueryBuilder,
 } from '../lib/tenantStoreReads';
+
+/** Structural PostgREST update builder (TS-2: was any). */
+interface UpdateQueryBuilder
+  extends PromiseLike<{ error: { message?: string } | null; count: number | null }> {
+  eq: (column: string, value: string) => UpdateQueryBuilder;
+}
 import { safeJsonParse } from '../lib/safe';
 
 export type { UnsyncedLocalOrder } from '../lib/userSync';
@@ -507,12 +514,14 @@ export async function fetchPendingStoreBySlug(
         // SEC-18: tenant_stores via owner view (a signed-in owner
         // sees their pending store) with a public-columns fallback;
         // never select('*') on the base table.
-        const build = (q: any) =>
+        const build = (q: TenantStoreQueryBuilder) =>
           q.ilike(col, slug.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(5);
         let { data, error } =
           spec.table === 'tenant_stores'
             ? await queryOwnerTenantStores(build)
-            : await build(supabase.from(spec.table).select('*'));
+            : await build(
+                supabase.from(spec.table).select('*') as unknown as TenantStoreQueryBuilder,
+              );
         if (spec.table === 'tenant_stores' && error) {
           ({ data, error } = await queryPublicTenantStores(build));
         }
@@ -556,11 +565,11 @@ export async function resubmitReceipt(
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, errorAr: 'الخدمة مش متاحة دلوقتي — ابعت الإيصال واتساب للإدارة.' };
   }
-  if (!file.type.startsWith('image/')) {
+  if (!isImageFile(file)) {
     return { ok: false, errorAr: 'اختار صورة إيصال (JPG أو PNG).' };
   }
   try {
-    const processed = await processImageForSlot(file, 'product');
+    const processed = await processImageForSlot(file, 'receipt');
     // WAVE 3 (SEC11/21/34): upload through the server endpoint
     // (magic-byte validated, private order-receipts bucket) — the
     // anon storage-insert policy is gone. The endpoint keys the
@@ -575,7 +584,8 @@ export async function resubmitReceipt(
     // Task A: storePersistence (and the catalog chunk behind it) loads
     // on demand — this hook also feeds the Navbar on the landing route.
     const { uploadWebsiteOrderReceipt } = await import('../lib/storePersistence');
-    const receiptPath = await uploadWebsiteOrderReceipt(entry.orderCode, processed.blob);
+    const orderCode = entry.orderCode;
+    const receiptPath = await uploadWebsiteOrderReceipt(orderCode, processed.blob);
     if (!receiptPath) {
       return {
         ok: false,
@@ -592,19 +602,22 @@ export async function resubmitReceipt(
     const tryUpdate = async (
       table: string,
       patch: Row,
-      match: (q: any) => any,
+      match: (q: UpdateQueryBuilder) => PromiseLike<{
+        error: { message?: string } | null;
+        count: number | null;
+      }>,
     ): Promise<boolean> => {
       try {
         const { error, count } = await match(
-          supabase!.from(table).update(patch, { count: 'exact' }),
+          supabase!.from(table).update(patch, { count: 'exact' }) as unknown as UpdateQueryBuilder,
         );
         return !error && (count ?? 0) > 0;
       } catch {
         return false;
       }
     };
-    const websiteMatch = (q: any) => {
-      const byCode = q.eq('display_id', entry.orderCode);
+    const websiteMatch = (q: UpdateQueryBuilder) => {
+      const byCode = q.eq('display_id', orderCode);
       return entry.rowId && entry.source === 'website_orders'
         ? byCode.eq('id', entry.rowId)
         : byCode;
@@ -613,7 +626,7 @@ export async function resubmitReceipt(
       'website_orders',
       {
         receipt_path: receiptPath,
-        receipt_name: file.name,
+        receipt_name: processed.name,
         receipt_uploaded_at: nowIso,
       },
       websiteMatch,
@@ -631,7 +644,7 @@ export async function resubmitReceipt(
       );
     }
 
-    const adminMatch = (q: any) => q.eq('order_code', entry.orderCode);
+    const adminMatch = (q: UpdateQueryBuilder) => q.eq('order_code', orderCode);
     const adminFlipped = await tryUpdate(
       'admin_orders',
       { status: 'pending', receipt_url: receiptPath, rejection_reason: null },
@@ -672,14 +685,17 @@ export async function resubmitReceipt(
       templateName: templateNameEn || entry.templateId || '',
       paymentMethod: entry.paymentMethod ?? 'instapay',
       amount: entry.amount ?? '',
-      receiptName: file.name,
+      receiptName: processed.name,
       notes: 'إعادة إرسال إيصال بعد رفض التحقق من التحويل.',
     });
     return { ok: true };
-  } catch {
+  } catch (err) {
     return {
       ok: false,
-      errorAr: 'تعذّر رفع الإيصال دلوقتي — اتأكد من الاتصال أو ابعته واتساب للإدارة.',
+      errorAr:
+        err instanceof Error && err.name === 'ImageConversionError'
+          ? err.message
+          : 'تعذّر رفع الإيصال دلوقتي — اتأكد من الاتصال أو ابعته واتساب للإدارة.',
     };
   }
 }
