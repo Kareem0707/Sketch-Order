@@ -21,6 +21,9 @@ export type StorefrontFooterPage = 'home' | 'products' | 'offers' | 'bestSellers
 
 export interface StorefrontFooterProps {
   storeName: string;
+  storeSlug?: string;
+  /** Live stores only — see SketchSignatureFooter. */
+  enableAbuseReport?: boolean;
   templateSlug?: string | null;
   niche?: string | null;
   category?: string | null;
@@ -57,6 +60,8 @@ export interface StorefrontFooterProps {
 
 export function StorefrontFooter({
   storeName,
+  storeSlug,
+  enableAbuseReport,
   templateSlug,
   niche,
   category,
@@ -84,6 +89,8 @@ export function StorefrontFooter({
 
   const props: SignatureFooterProps = {
     variant: 'storefront',
+    storeSlug,
+    enableAbuseReport,
     templateSlug,
     niche,
     category,

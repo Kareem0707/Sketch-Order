@@ -38,6 +38,11 @@ import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
 import { ADMIN_WHATSAPP_NUMBER, supabase } from '../lib/supabase';
 import { playClick } from '../utils/soundEffects';
 import { formatDateArLatin } from '../utils/format-numbers';
+import { TurnstileWidget } from './security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
 
 interface TrackOrder extends SyncedOrder {
   rawStatus?: string;
@@ -208,11 +213,22 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
   );
   const signedIn = Boolean(signedInEmail);
   const signedInEmailRef = useRef(signedInEmail);
+  // Module 1 Turnstile (order_track): token rides the
+  // x-turnstile-token header; a deep-link search that fires before
+  // the token lands is queued and runs when it arrives.
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
+  const pendingSearchRef = useRef<{ code: string; factor: string } | null>(null);
 
   const search = useCallback(async (rawCode: string, rawVerify: string) => {
     const code = rawCode.trim();
     const factor = rawVerify.trim();
     if (!code) return;
+    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      pendingSearchRef.current = { code, factor };
+      setError(TURNSTILE_WAIT_AR);
+      return;
+    }
     setSearching(true);
     setError('');
     try {
@@ -234,6 +250,9 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
         } catch {
           // guest tracking continues with code + verify
         }
+      }
+      if (turnstileTokenRef.current) {
+        headers['x-turnstile-token'] = turnstileTokenRef.current;
       }
       const params = new URLSearchParams({ code });
       if (factor) params.set('verify', factor);
@@ -257,6 +276,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
       setError('تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وحاول تاني.');
     } finally {
       setSearching(false);
+      turnstileResetRef.current?.();
     }
   }, []);
 
@@ -380,6 +400,23 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
             {searching ? 'جاري البحث...' : 'تتبع'}
           </button>
         </form>
+
+        <TurnstileWidget
+          action="order_track"
+          onToken={(token) => {
+            turnstileTokenRef.current = token;
+            if (token && pendingSearchRef.current) {
+              const pending = pendingSearchRef.current;
+              pendingSearchRef.current = null;
+              setError('');
+              void search(pending.code, pending.factor);
+            }
+          }}
+          resetRef={turnstileResetRef}
+          theme="auto"
+          language="ar"
+          className="flex justify-center"
+        />
 
         {error ? (
           <p className="text-sm font-black text-rose-700 dark:text-rose-300 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl px-4 py-3 text-center">

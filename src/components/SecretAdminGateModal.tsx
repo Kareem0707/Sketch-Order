@@ -16,6 +16,11 @@ import {
   isPlatformAdminEmail,
 } from '../../config/admin-auth';
 import { AUTHORIZED_OWNER_EMAIL, adminLoginViaApi, storeAdminSession } from '../lib/adminSession';
+import { TurnstileWidget } from './security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
 // Task A: session helpers moved to lib/adminSession.ts (so the App
 // shell need not import this modal); re-exported for compat.
 export {
@@ -92,6 +97,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [activeTab, setActiveTab] = useState<'google' | 'password'>('google');
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
+  // Module 1 Turnstile (admin_login): one token for either tab.
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
 
   // Lock scrolling only while the modal is actually open. The component
   // stays mounted (it returns null when closed), so locking
@@ -117,11 +125,19 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       }
       // Mint the HMAC session token server-side (credential is
       // verified by the API; the browser never grants itself).
+      if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+        setErrorMsg(TURNSTILE_WAIT_AR);
+        return;
+      }
       void (async () => {
         setLoginBusy(true);
         const result = credential
-          ? await adminLoginViaApi({ credential })
+          ? await adminLoginViaApi({
+              credential,
+              turnstileToken: turnstileTokenRef.current ?? undefined,
+            })
           : { ok: false, messageAr: t('gate.002') };
+        turnstileResetRef.current?.();
         if (!mounted) return;
         setLoginBusy(false);
         if (!result.ok || !result.token) {
@@ -173,6 +189,10 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      setErrorMsg(TURNSTILE_WAIT_AR);
+      return;
+    }
     // M4: API-only login. The server enforces the single admin
     // email and verifies against the cloud credential; nothing is
     // compared or stored in localStorage here.
@@ -181,7 +201,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       const result = await adminLoginViaApi({
         email: adminEmail.trim().toLowerCase(),
         password,
+        turnstileToken: turnstileTokenRef.current ?? undefined,
       });
+      turnstileResetRef.current?.();
       setLoginBusy(false);
       if (!result.ok || !result.token) {
         setErrorMsg(result.messageAr || t('gate.002'));
@@ -309,6 +331,17 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                 <span>{t('gate.013')}</span>
               </button>
             </div>
+
+            <TurnstileWidget
+              action="admin_login"
+              onToken={(token) => {
+                turnstileTokenRef.current = token;
+              }}
+              resetRef={turnstileResetRef}
+              theme={isDarkMode ? 'dark' : 'light'}
+              language={lang}
+              className="flex justify-center"
+            />
 
             {/* TAB 1: GOOGLE SIGN-IN */}
             {activeTab === 'google' && (

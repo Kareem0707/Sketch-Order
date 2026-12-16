@@ -31,6 +31,11 @@ import {
   storeAdminSession,
 } from './SecretAdminGateModal';
 import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth';
+import { TurnstileWidget } from './security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { formatTimeArLatin } from '../utils/format-numbers';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -41,7 +46,6 @@ import {
   deleteWebsiteOrder,
   getFreshReceiptSignedUrl,
   loadTenantStores as loadTenantStoresFromDb,
-  saveTenantStore,
   deleteTenantStore,
 } from '../lib/storePersistence';
 import { STUDIO_TEMPLATES, buildInitialStoreConfig, templateDisplayName } from './studioData';
@@ -63,6 +67,7 @@ import { TemplateEditorModule } from './admin/TemplateEditorModule';
 import { CustomersModule } from './admin/CustomersModule';
 import { PricingModule } from './admin/PricingModule';
 import { SupportInboxModule } from './admin/SupportInboxModule';
+import { SecurityModule } from './admin/SecurityModule';
 import { fetchAdminConversations } from '../lib/supportChat';
 import type { AdminSectionId } from './admin/adminUi';
 import { loadAdminOrders, loadCustomersDerived, mapLocalOrder } from '../lib/admin/adminData';
@@ -155,6 +160,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   const [sbAuthPassword, setSbAuthPassword] = useState('');
   const [sbAuthError, setSbAuthError] = useState('');
   const [sbAuthBusy, setSbAuthBusy] = useState(false);
+  // Module 1 Turnstile (admin_login) for this login form.
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -256,11 +264,20 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       setSbAuthError(t('gate.019', { email, owner: PLATFORM_ADMIN_EMAIL }));
       return;
     }
+    if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+      setSbAuthError(TURNSTILE_WAIT_AR);
+      return;
+    }
     setSbAuthBusy(true);
     setSbAuthError('');
     // 1) Cloud single source: /api/admin/login verifies the
     //    password against admin_credentials and mints the token.
-    const login = await adminLoginViaApi({ email, password: sbAuthPassword });
+    const login = await adminLoginViaApi({
+      email,
+      password: sbAuthPassword,
+      turnstileToken: turnstileTokenRef.current ?? undefined,
+    });
+    turnstileResetRef.current?.();
     if (!login.ok || !login.token) {
       setSbAuthBusy(false);
       setSbAuthError(login.messageAr || t('admin.001'));
@@ -533,7 +550,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     void loadTenantStores();
   }, [sbSession]);
 
-  // Toggle store active / suspended
+  // Kill switch (Module 3): suspend/reactivate goes through
+  // POST /api/admin/stores/kill-switch — kelshafie8743-only,
+  // audit-logged with the reason, suspension columns recorded.
+  // No direct client write and no local-only fake toggle anymore.
   const handleToggleTenantStatus = async (subdomain: string) => {
     playClick();
     const current = tenantStores[subdomain];
@@ -542,33 +562,70 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
       showError('المتجر ده لسه بانتظار الموافقة — فعّله من اعتماد طلبه في قسم الطلبات، مش من هنا.');
       return;
     }
-    const newStatus: 'active' | 'suspended' = current.status === 'active' ? 'suspended' : 'active';
-    const updated: Record<string, TenantStoreAccount> = {
-      ...tenantStores,
-      [subdomain]: {
-        ...current,
-        status: newStatus,
-      },
-    };
-    setTenantStores(updated);
-    if (isSupabaseConfigured && sbSession) {
-      const saved = await saveTenantStore(updated[subdomain]);
-      if (!saved) {
-        // Cloud is the truth when signed in: revert instead of a
-        // local-only write + false success message.
-        setTenantStores(tenantStores);
-        showError('حفظ حالة المتجر في السحابة فشل — الحالة ما اتغيرتش، حاول تاني.');
+    const action: 'suspend' | 'reactivate' =
+      current.status === 'active' ? 'suspend' : 'reactivate';
+    let reason = '';
+    if (action === 'suspend') {
+      const entered = window.prompt(
+        `إيقاف متجر ${current.brandName} فوراً؟ رابطه مش هيفتح للعملاء لحد ما تعيد تفعيله.\nاكتب سبب الإيقاف (هيتسجل في سجل التدقيق):`,
+        '',
+      );
+      if (entered === null) return;
+      reason = entered.trim();
+    } else if (
+      !window.confirm(`إعادة تفعيل متجر ${current.brandName}؟`)
+    ) {
+      return;
+    }
+    const adminToken = getAdminSessionToken();
+    if (!sbSession?.access_token && !adminToken) {
+      showError('إيقاف/تفعيل المتجر محتاج تسجيل دخول الأدمن — الحالة ما اتغيرتش.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/stores/kill-switch', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(sbSession?.access_token
+            ? { Authorization: `Bearer ${sbSession.access_token}` }
+            : {}),
+          ...(adminToken ? { 'x-admin-session': adminToken } : {}),
+        },
+        body: JSON.stringify({ subdomain, action, reason }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        status?: string;
+        messageAr?: string;
+        warnings?: string[];
+      } | null;
+      if (!res.ok || data?.ok !== true) {
+        showError(
+          data?.messageAr ??
+            'تغيير حالة المتجر فشل — الحالة ما اتغيرتش، حاول تاني.',
+        );
         return;
       }
-    } else {
-      safeLocalSet('sketch_tenant_stores', JSON.stringify(updated));
+      const newStatus = (data.status ?? (action === 'suspend' ? 'suspended' : 'active')) as TenantStoreAccount['status'];
+      setTenantStores((prev) => ({
+        ...prev,
+        [subdomain]: { ...current, status: newStatus },
+      }));
+      showSuccess(
+        data.messageAr ??
+          (newStatus === 'active'
+            ? t('admin.147', { name: current.brandName })
+            : t('admin.148', { name: current.brandName })),
+      );
+      const warnings = Array.isArray(data.warnings)
+        ? data.warnings.filter((w): w is string => typeof w === 'string')
+        : [];
+      if (warnings.length) showError(warnings.join(' — '));
+    } catch {
+      showError('تغيير حالة المتجر فشل — اتأكد من الاتصال وحاول تاني.');
     }
-    setActionSuccessMessage(
-      newStatus === 'active'
-        ? t('admin.147', { name: current.brandName })
-        : t('admin.148', { name: current.brandName })
-    );
-    setTimeout(() => setActionSuccessMessage(null), 4000);
   };
 
   // Permanently delete store & subdomain
@@ -883,7 +940,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      const order = (params.get('order') ?? '').trim().toUpperCase();
      const sections: AdminSectionId[] = [
        'overview', 'orders', 'customers', 'stores',
-       'template-editor', 'pricing', 'backups', 'audit', 'integrations', 'support',
+       'template-editor', 'pricing', 'backups', 'audit', 'integrations', 'security', 'support',
      ];
      if (sections.includes(tab as AdminSectionId)) {
        setAdminSection(tab as AdminSectionId);
@@ -1475,6 +1532,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  </div>
  <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
  <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
+ <TurnstileWidget action="admin_login" onToken={(token) => { turnstileTokenRef.current = token; }} resetRef={turnstileResetRef} theme="light" language="ar" className="flex justify-center" />
  {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 leading-relaxed">{sbAuthError}</div>) : null}
  <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50">
  {sbAuthBusy ? t('admin.024') : t('admin.025')}
@@ -1622,6 +1680,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        initialConversationId={deepLinkConvId || undefined}
        onUnreadChange={setSupportUnreadCount}
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
+     />
+   )}
+   {adminSection === 'security' && (
+     <SecurityModule
+       onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
+       onOpenStore={(slug) => {
+         playClick();
+         onOpenStoreLive(slug);
+       }}
      />
    )}
    {adminSection === 'integrations' && (

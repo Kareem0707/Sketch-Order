@@ -120,6 +120,15 @@ const SketchSignatureFooter = React.lazy(() =>
 // (meta.featured); generic stores never download it. prepaidPrice
 // moved to merchantPayments (every checkout needs it).
 import { prepaidPrice } from '../lib/merchantPayments';
+import { checkPaymentUrl } from '../utils/payment-url-guard';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
+// Module 1: widget chunk loads only when a checkout surface needs it.
+const TurnstileWidget = React.lazy(() =>
+  import('./security/TurnstileWidget').then((m) => ({ default: m.TurnstileWidget })),
+);
 import type { TemplateFeatures } from './templateFeatures';
 type TemplateFeaturesModule = typeof import('./templateFeatures');
 import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
@@ -242,6 +251,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // view; re-observed when the page or catalog changes.
  const tenantRootRef = useRef<HTMLDivElement>(null);
  const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
+ // Module 1 Turnstile (store_checkout): token shared by cart
+ // checkout + COD quick-order; widget mounts lazily when a checkout
+ // surface opens (or after a tokenless submit attempt from a
+ // paradigm COD form) and resets after every attempt.
+ const turnstileTokenRef = useRef<string | null>(null);
+ const turnstileResetRef = useRef<(() => void) | null>(null);
+ const [turnstileWanted, setTurnstileWanted] = useState(false);
+ const handleTurnstileToken = (token: string | null) => {
+   turnstileTokenRef.current = token;
+ };
  const [activeProduct, setActiveProduct] = useState<CustomProduct | null>(null);
  const [selectedSize, setSelectedSize] = useState<string>('42');
  const [selectedColor, setSelectedColor] = useState<string>('Crimson / Ember');
@@ -1091,8 +1110,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        method: 'POST',
        cache: 'no-store',
        headers: { 'Content-Type': 'application/json' },
-       body: JSON.stringify({ subdomain, ...payload }),
+       body: JSON.stringify({
+         subdomain,
+         ...payload,
+         turnstileToken: turnstileTokenRef.current ?? undefined,
+       }),
      });
+     // Single-use token: mint a fresh one for the next attempt.
+     turnstileResetRef.current?.();
      const data = (await res.json().catch(() => null)) as {
        ok?: boolean;
        messageAr?: string;
@@ -1125,6 +1150,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        },
      };
    } catch {
+     turnstileResetRef.current?.();
      return { ok: false, error: st('تعذر إرسال الطلب — اتأكد من النت وحاول مرة أخرى') };
    }
  };
@@ -1146,6 +1172,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  e.preventDefault();
  if (store.status !== 'active') return; // LIFE-1: never take a receipt for a dead store
  if (cart.length === 0 || checkoutBusy) return;
+ if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+   setTurnstileWanted(true);
+   setStockError(st(TURNSTILE_WAIT_AR));
+   return;
+ }
  // M5 pre-checkout stock validation against the live catalog:
  // نفذت الكمية / over-stock blocks with a clear message. (The
  // server re-validates against fresh stock either way.)
@@ -1275,6 +1306,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // (InstaPay / Vodafone Cash untouched). The server re-prices the
  // lines from the catalog; the form's displayed total is advisory.
  const handleCodSubmit = async (fields: CodFields, order: CodOrder): Promise<CodSubmitResult> => {
+ if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+   setTurnstileWanted(true);
+   return { ok: false, error: st(TURNSTILE_WAIT_AR) };
+ }
  if (store.status !== 'active') {
    return { ok: false, error: st('المتجر متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي') };
  }
@@ -1644,6 +1679,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {st('✓ تمت الإضافة')}
  </div>
  ) : null;
+ const turnstileEl =
+   turnstileClientConfigured() &&
+   (turnstileWanted || isCheckoutOpen || isCartOpen || !!activeProduct) ? (
+     <div className="fixed bottom-4 left-1/2 z-[130] -translate-x-1/2" data-store-turnstile>
+       <Suspense fallback={null}>
+         <TurnstileWidget
+           action="store_checkout"
+           onToken={handleTurnstileToken}
+           resetRef={turnstileResetRef}
+           theme={isDarkTemplate ? 'dark' : 'light'}
+           language={storeLang}
+         />
+       </Suspense>
+     </div>
+   ) : null;
  const paradigmFlag = paradigmFlagFor(features as Record<string, unknown> | undefined);
  if (paradigmFlag) {
  const paradigmAccent = liveAccent;
@@ -1686,7 +1736,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
- {paradigmEl}{addedToastEl}
+ {paradigmEl}{addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
  </ShippingSettingsProvider>
@@ -1757,7 +1807,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  cartCount={cartCount}
  onPlayClick={() => playClick()}
  /></Suspense>
- {addedToastEl}
+ {addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
  </ShippingSettingsProvider>
@@ -3394,15 +3444,20 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
          <p className="text-[11px] font-bold opacity-75">{st('اسم صاحب الحساب:')} {paymentSettings.instapay.accountName}</p>
        )}
        {isIp && paymentSettings.instapay.paymentLink && (
-         <a
-           href={paymentSettings.instapay.paymentLink}
-           target="_blank"
-           rel="noreferrer"
-           data-instapay-link
-           className="inline-flex rounded-lg border-2 border-inherit/30 px-2.5 py-1.5 text-[11px] font-black"
-         >
-           {st('فتح رابط إنستاباي')}
-         </a>
+         <span className="flex flex-wrap items-center gap-1.5">
+           <a
+             href={paymentSettings.instapay.paymentLink}
+             target="_blank"
+             rel="noreferrer"
+             data-instapay-link
+             className="inline-flex rounded-lg border-2 border-inherit/30 px-2.5 py-1.5 text-[11px] font-black"
+           >
+             {st('فتح رابط إنستاباي')}
+           </a>
+           <span data-payment-host-pill="verified" className="inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+             {st('دومين دفع معتمد')}: <span dir="ltr">{checkPaymentUrl(paymentSettings.instapay.paymentLink, 'instapay').host}</span>
+           </span>
+         </span>
        )}
        <label className="block">
          <span className="mb-1 block text-[11px] font-black">
@@ -3433,6 +3488,11 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
      <p className="text-[11px] font-bold opacity-75">
        {st('هنسجل طلبك الأول وبعدين هنفتحلك صفحة الدفع بالبطاقة بتاعة المتجر.')}
      </p>
+     {paymentSettings.onlineGateway.checkoutUrl && (
+       <span data-payment-host-pill="verified" className="inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+         {st('دومين دفع معتمد')}: <span dir="ltr">{checkPaymentUrl(paymentSettings.onlineGateway.checkoutUrl, 'gateway').host}</span>
+       </span>
+     )}
    </div>
  )} </div>
 
@@ -3564,6 +3624,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
    instapayDiscountPct: paymentSettings.instapay.discountPct || undefined,
  }}
  signatureMode="standard"
+ enableAbuseReport
  hasFloatingBottomDock={isBottomBarCart(rawAxes.cart, isSectionOn(storeConfig, 'floatingCart')) || (rawAxes.cart === 'floating' && isSectionOn(storeConfig, 'floatingCart')) || !!features?.stickyBuyBar}
  showNewsletter={isSectionOn(storeConfig, 'newsletter')}
  newsletterTitle={eo.newsletterTitle ?? st('اشترك واحصل على خصم 10%')}
@@ -3853,7 +3914,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  </div>
  </div>
  )}
- {addedToastEl}
+ {addedToastEl}{turnstileEl}
  </div>
  </ShippingSettingsProvider>
  </StoreLanguageProvider>

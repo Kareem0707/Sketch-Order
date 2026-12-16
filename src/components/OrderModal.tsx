@@ -83,6 +83,11 @@ import {
   type PricingPlanId,
 } from '../lib/pricingPlans';
 import { safeLocalSet, safeJsonParse } from '../lib/safe';
+import { TurnstileWidget } from './security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileClientConfigured,
+} from '../utils/turnstile-loader';
 
 const GoogleGIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -491,6 +496,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [notifyWarning, setNotifyWarning] = useState<string>('');
  const [authoritativeAmount, setAuthoritativeAmount] = useState<number | null>(null);
  const orderIdRef = useRef<string>('');
+ // Module 1 Turnstile (order_submit), mounted on step 3.
+ const turnstileTokenRef = useRef<string | null>(null);
+ const turnstileResetRef = useRef<(() => void) | null>(null);
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  // Module 5 auto-slug: the link auto-populates from the brand name
  // (generateStoreSlug) until the client edits it by hand. Clearing
@@ -505,6 +513,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // incremented server-side inside /api/orders/submit, atomically
  // bound to the saved order (never in demo checkout, which is a
  // different component and never touches promo codes).
+ // Module 4: required terms acceptance — submit stays disabled
+ // until ticked, and the server rejects termsAccepted !== true.
+ const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
  const [promoInput, setPromoInput] = useState('');
  const [appliedPromo, setAppliedPromo] = useState<{
    code: string;
@@ -571,6 +582,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setReceiptFileName('');
    setReceiptError('');
    setReceiptCompressed(false);
+   setTermsAccepted(false);
    setPromoInput('');
    setAppliedPromo(null);
    setPromoError('');
@@ -993,12 +1005,28 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setCurrentStep(2);
      return;
    }
+   if (!termsAccepted) {
+     setSubmitStage('idle');
+     setCurrentStep(3);
+     setStepErrors({
+       terms: lang === 'ar'
+         ? 'لازم توافق على الشروط والأحكام عشان تكمل الطلب.'
+         : 'Please accept the Terms & Conditions to complete your order.',
+     });
+     return;
+   }
    if (!receiptBase64 || !receiptFile || !selectedTemplate) {
      setSubmitStage('idle');
      setCurrentStep(3);
      setStepErrors({
        receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043'),
      });
+     return;
+   }
+   if (turnstileClientConfigured() && !turnstileTokenRef.current) {
+     setCurrentStep(3);
+     setSubmitError(TURNSTILE_WAIT_AR);
+     setSubmitStage('error');
      return;
    }
    const phone = validateEgyptianPhone(formData.whatsapp);
@@ -1095,11 +1123,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        // are structured fields above, never buried in notes.
        notes: formData.notes.trim(),
        status: 'pending_review',
+       termsAccepted: true,
        customStoreConfig: storeConfig,
      };
 
      const payload: CheckoutSubmitPayload = {
        idempotencyKey: orderId,
+       turnstileToken: turnstileTokenRef.current ?? undefined,
        order: newOrder,
        receipt: {
          fileName: finalReceiptFile.name,
@@ -1143,6 +1173,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        }
        if (serverWarnings.length) setNotifyWarning(serverWarnings.join(' '));
      } catch (primaryErr) {
+       // Single-use token: fresh one for the retry button.
+       turnstileResetRef.current?.();
        // Wave 1 (FLOW-4/SEC-2): NO browser fallback. The old M1 leg
        // (direct website_orders upsert + notify email) bypassed
        // server pricing/promo/referral validation and could present
@@ -2202,6 +2234,67 @@ ${t('order.155')}`;
  </div>
  )}
 
+ <TurnstileWidget
+   action="order_submit"
+   onToken={(token) => {
+     turnstileTokenRef.current = token;
+   }}
+   resetRef={turnstileResetRef}
+   theme="auto"
+   language={lang}
+   className="flex justify-center"
+ />
+
+ {/* Module 4: required terms acceptance */}
+ <div>
+ <label className="flex items-start gap-2.5 p-3 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] cursor-pointer">
+ <input
+ type="checkbox"
+ checked={termsAccepted}
+ onChange={(e) => {
+   setTermsAccepted(e.target.checked);
+   if (e.target.checked) {
+     setStepErrors((prev) => {
+       const next = { ...prev };
+       delete next.terms;
+       return next;
+     });
+   }
+ }}
+ className="mt-0.5 w-5 h-5 shrink-0 accent-[#D9722B]"
+ aria-required="true"
+ />
+ <span className="text-xs sm:text-sm font-bold leading-relaxed text-[#0F0F0F] dark:text-white">
+ {lang === 'ar' ? (
+   <>
+     أوافق على{' '}
+     <a href="#/terms" target="_blank" rel="noreferrer" className="font-black underline underline-offset-2 text-[#C2410C] dark:text-[#E88B4D]" onClick={(e) => e.stopPropagation()}>
+       الشروط والأحكام
+     </a>{' '}
+     و
+     <a href="#/privacy" target="_blank" rel="noreferrer" className="font-black underline underline-offset-2 text-[#C2410C] dark:text-[#E88B4D]" onClick={(e) => e.stopPropagation()}>
+       سياسة الخصوصية
+     </a>
+   </>
+ ) : (
+   <>
+     I agree to the{' '}
+     <a href="#/terms" target="_blank" rel="noreferrer" className="font-black underline underline-offset-2 text-[#C2410C] dark:text-[#E88B4D]" onClick={(e) => e.stopPropagation()}>
+       Terms &amp; Conditions
+     </a>{' '}
+     and{' '}
+     <a href="#/privacy" target="_blank" rel="noreferrer" className="font-black underline underline-offset-2 text-[#C2410C] dark:text-[#E88B4D]" onClick={(e) => e.stopPropagation()}>
+       Privacy Policy
+     </a>
+   </>
+ )}
+ </span>
+ </label>
+ {stepErrors.terms ? (
+   <p className="text-xs font-black text-red-600 dark:text-red-400 mt-1.5" role="alert">{stepErrors.terms}</p>
+ ) : null}
+ </div>
+
  {/* Step 3 Actions (Back & Submit) */}
  <div className="pt-2 flex items-center gap-2">
  <button
@@ -2219,7 +2312,7 @@ ${t('order.155')}`;
 
  <button
  type="submit"
- disabled={isSubmitting || receiptCompressing}
+ disabled={isSubmitting || receiptCompressing || !termsAccepted}
  className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
  >
  {isSubmitting ? (
