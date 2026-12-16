@@ -28,7 +28,7 @@
 // ---------------------------------------------------------------------------
 
 import type { CartItem, CustomProduct, MerchantStoreSettings } from '../types';
-import { safeFiniteNonNeg, safePct } from '../lib/safe';
+import { safeFiniteNonNeg } from '../lib/safe';
 import { shippingFeeFor } from '../lib/merchantOs';
 
 export type FeaturedTemplateId =
@@ -304,249 +304,27 @@ export function resolveKicksPhoto(
 }
 
 // ---------------------------------------------------------------------------
-// (d) Bundle discounts — pure functions
+// (d) Bundle discounts — canonical rules + math in
+// config/bundle-pricing.ts (DB-12: server checkout prices the same
+// bundle/free-shipping the storefront displays). Re-exported here so
+// every existing import keeps working unchanged.
 // ---------------------------------------------------------------------------
 
-export type BundleRule =
-  /** Volt: discount % by total eligible quantity in the cart. */
-  | { kind: 'qtyPercent'; tiers: { minQty: number; percent: number }[]; keywords?: string[] }
-  /** Kaset: any 2 eligible tees for a fixed pair price. */
-  | { kind: 'pairFixed'; keywords: string[]; pairPrice: number; pairWas: number }
-  /** Cero / Kode / Frame: one item from each group saves a fixed amount. */
-  | { kind: 'fixedCombo'; groupA: string[]; groupB: string[]; saveAmount: number }
-  /** Set: 15% when the cart holds one piece from every group. */
-  | { kind: 'allPiecesPercent'; percent: number; groups: string[][] }
-  /** Kicks: every 2nd eligible unit is half price (buy 1 get 2nd 50%
-   *  off). At 1,490 EGP a pair that is 2,235 for two, saving 745. */
-  | { kind: 'secondHalf'; keywords?: string[]; freeShip?: boolean; gift?: string }
-  /** Teko: buy 2, get the 3rd eligible unit (cheapest first) at 50%
-   *  off. At 890 / 650 / 540 EGP, three items save half the cheapest. */
-  | { kind: 'thirdHalf'; keywords?: string[] }
-  /** Athar / Diya: a flat saving once the cart holds at least minQty
-   *  eligible units (Athar: 2+ bottles −300 EGP + free shipping;
-   *  Diya: 2 pieces −400 EGP + free insured shipping). The saving is
-   *  spread across the eligible lines so the order total stays exact. */
-  | { kind: 'qtySave'; minQty: number; saveAmount: number; keywords?: string[]; freeShip?: boolean };
+export {
+  applyBundlePricing,
+  spreadDiscount,
+  TEMPLATE_BUNDLE_RULES,
+  type BundleRule,
+} from '../../config/bundle-pricing';
+import {
+  matchesBundleKeywords as matchesKeywords,
+  TEMPLATE_BUNDLE_RULES,
+  type BundleResult as SharedBundleResult,
+  type BundleRule,
+} from '../../config/bundle-pricing';
 
-export interface BundleResult {
-  /** Cart lines with discounted unit prices (the order total source). */
-  lines: CartItem[];
-  /** Total discount in EGP (0 when nothing applied). */
-  discount: number;
-  /** Human line for the cart / order notes (undefined when not applied). */
-  label?: string;
-  applied: boolean;
-  /** The deal itself grants free shipping (Kicks 2-pair deal). */
-  freeShipping?: boolean;
-}
-
-const matchesKeywords = (p: CustomProduct, keywords: string[]): boolean => {
-  const hay = `${p.name} ${p.category}`.toLowerCase();
-  return keywords.some((k) => hay.includes(k.toLowerCase()));
-};
-
-/** Spread a total discount across lines, proportional to line
- *  totals, integer EGP shares with remainder on the last line.
- *  CODE-20: unit price stays EXACT (fractional when needed, like
- *  secondHalf) — rounding the unit price broke the exact sum
- *  (measured 201 vs 200). Line totals now sum to subtotal−discount
- *  to the piastre. Exported for probes. */
-export function spreadDiscount(
-  lines: CartItem[],
-  indices: number[],
-  totalDiscount: number,
-): CartItem[] {
-  const discount = safeFiniteNonNeg(totalDiscount);
-  if (indices.length === 0 || discount <= 0) return lines;
-  const out = lines.map((l) => ({ ...l }));
-  const lineTotalOf = (i: number) =>
-    safeFiniteNonNeg(out[i].price) * Math.floor(safeFiniteNonNeg(out[i].quantity));
-  const totals = indices.map(lineTotalOf);
-  const sum = totals.reduce((a, b) => a + b, 0);
-  if (sum <= 0) return lines;
-  const capped = Math.min(Math.round(discount), Math.round(sum));
-  let remaining = capped;
-  indices.forEach((idx, k) => {
-    const line = out[idx];
-    const qty = Math.max(1, Math.floor(safeFiniteNonNeg(line.quantity)));
-    const lineTotal = lineTotalOf(idx);
-    let share =
-      k === indices.length - 1
-        ? remaining
-        : Math.round((capped * lineTotal) / sum);
-    share = Math.max(0, Math.min(share, lineTotal, remaining));
-    remaining -= share;
-    line.price = safeFiniteNonNeg((lineTotal - share) / qty);
-  });
-  return out;
-}
-
-/**
- * Apply a bundle rule to cart lines. Returns NEW lines with discounted
- * unit prices — the caller uses `lines` for the subtotal, the checkout
- * items and the order total, so the discount flows into the order, not
- * just the display. `label` is appended to the order notes.
- */
-export function applyBundlePricing(
-  items: CartItem[],
-  rule: BundleRule | undefined,
-): BundleResult {
-  const base: BundleResult = { lines: items, discount: 0, applied: false };
-  if (!rule || items.length === 0) return base;
-  const lineTotal = (l: CartItem) => l.price * l.quantity;
-
-  if (rule.kind === 'qtyPercent') {
-    const eligible = rule.keywords
-      ? items.filter((l) => matchesKeywords(l, rule.keywords ?? []))
-      : items;
-    const qty = eligible.reduce((s, l) => s + l.quantity, 0);
-    const tier = [...rule.tiers]
-      .sort((a, b) => b.minQty - a.minQty)
-      .find((t) => qty >= t.minQty);
-    if (!tier) return base;
-    const lines = items.map((l) => {
-      const hit = rule.keywords ? matchesKeywords(l, rule.keywords ?? []) : true;
-      return hit ? { ...l, price: Math.round(safeFiniteNonNeg(l.price) * (1 - safePct(tier.percent) / 100)) } : l;
-    });
-    const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
-    return {
-      lines,
-      discount,
-      label: `خصم باقة ${tier.percent}%`,
-      applied: discount > 0,
-    };
-  }
-
-  if (rule.kind === 'pairFixed') {
-    const idx = items
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => matchesKeywords(l, rule.keywords))
-      .map(({ i }) => i);
-    const count = idx.reduce((s, i) => s + items[i].quantity, 0);
-    const pairs = Math.floor(count / 2);
-    if (pairs <= 0) return base;
-    const discount = pairs * (rule.pairWas - rule.pairPrice);
-    const lines = spreadDiscount(items, idx, discount);
-    return {
-      lines,
-      discount,
-      label: `عرض أي تيشيرتين بـ ${rule.pairPrice} بدل ${rule.pairWas}`,
-      applied: discount > 0,
-    };
-  }
-
-  if (rule.kind === 'fixedCombo') {
-    const idxA = items.map((l, i) => ({ l, i })).filter(({ l }) => matchesKeywords(l, rule.groupA)).map(({ i }) => i);
-    const idxB = items.map((l, i) => ({ l, i })).filter(({ l }) => matchesKeywords(l, rule.groupB)).map(({ i }) => i);
-    const qtyA = idxA.reduce((s, i) => s + items[i].quantity, 0);
-    const qtyB = idxB.reduce((s, i) => s + items[i].quantity, 0);
-    const pairs = Math.min(qtyA, qtyB);
-    if (pairs <= 0) return base;
-    const discount = pairs * rule.saveAmount;
-    const lines = spreadDiscount(items, [...idxA, ...idxB], discount);
-    return {
-      lines,
-      discount,
-      label: `خصم باقة ${rule.saveAmount} ج.م`,
-      applied: discount > 0,
-    };
-  }
-
-  if (rule.kind === 'secondHalf') {
-    let discount = 0;
-    const lines = items.map((l) => {
-      const eligible = !rule.keywords || matchesKeywords(l, rule.keywords);
-      if (!eligible) return l;
-      const pairs = Math.floor(l.quantity / 2);
-      if (pairs <= 0) return l;
-      const lineDiscount = (pairs * l.price) / 2;
-      discount += lineDiscount;
-      // Exact unit price (may be fractional, e.g. 1117.5 for 2 × 1490)
-      // so the line total — and the order total — is exact, not ±1 EGP
-      // from rounding a split unit price.
-      return { ...l, price: (l.price * l.quantity - lineDiscount) / l.quantity };
-    });
-    if (discount <= 0) return base;
-    return {
-      lines,
-      discount,
-      label: `الثاني بنصف الثمن — وفرت ${Math.round(discount)} ج.م${rule.freeShip ? ' + شحن مجاني' : ''}${rule.gift ? ` + ${rule.gift}` : ''}`,
-      applied: true,
-      freeShipping: rule.freeShip === true,
-    };
-  }
-
-  if (rule.kind === 'thirdHalf') {
-    const idx = items
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => !rule.keywords || matchesKeywords(l, rule.keywords))
-      .map(({ i }) => i);
-    // Every 3rd eligible unit is half price: expand the eligible lines
-    // to unit prices, sort ascending, and discount the cheapest unit of
-    // each group of 3 (indices 0, 3, 6, ...) — the retail convention for
-    // "buy 2, get the 3rd half price" (the cheapest item is the free-ish
-    // one, never the most expensive).
-    const units: number[] = [];
-    idx.forEach((i) => {
-      for (let q = 0; q < items[i].quantity; q++) units.push(items[i].price);
-    });
-    units.sort((a, b) => a - b);
-    let discount = 0;
-    // k + 2 < units.length: the discounted unit only exists when its
-    // group of 3 is complete (2 items = no 3rd item = no discount).
-    for (let k = 0; k + 2 < units.length; k += 3) discount += units[k] / 2;
-    if (discount <= 0) return base;
-    const rounded = Math.round(discount);
-    const lines = spreadDiscount(items, idx, rounded);
-    return {
-      lines,
-      discount: rounded,
-      label: `الثالثة بنصف الثمن — وفرت ${rounded} ج.م`,
-      applied: true,
-    };
-  }
-
-  if (rule.kind === 'qtySave') {
-    const idx = items
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => !rule.keywords || matchesKeywords(l, rule.keywords))
-      .map(({ i }) => i);
-    const qty = idx.reduce((s, i) => s + items[i].quantity, 0);
-    if (qty < rule.minQty) return base;
-    // Flat saving once (not per pair): spread across the eligible
-    // lines so the lines sum exactly to subtotal − saveAmount.
-    const lines = spreadDiscount(items, idx, rule.saveAmount);
-    const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
-    return {
-      lines,
-      discount,
-      label: `خصم باقة ${rule.saveAmount} ج.م${rule.freeShip ? ' + شحن مجاني' : ''}`,
-      applied: discount > 0,
-      freeShipping: rule.freeShip === true,
-    };
-  }
-
-  // allPiecesPercent (Set): 15% on the first line of each group, only
-  // when every group is represented in the cart.
-  const firstIdxPerGroup: number[] = [];
-  for (const group of rule.groups) {
-    const idx = items.findIndex((l) => matchesKeywords(l, group));
-    if (idx === -1) return base;
-    firstIdxPerGroup.push(idx);
-  }
-  const lines = items.map((l, i) =>
-    firstIdxPerGroup.includes(i)
-      ? { ...l, price: Math.round(safeFiniteNonNeg(l.price) * (1 - safePct(rule.percent) / 100)) }
-      : l,
-  );
-  const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
-  return {
-    lines,
-    discount,
-    label: `خصم الطقم الكامل ${rule.percent}%`,
-    applied: discount > 0,
-  };
-}
+/** Storefront bundle result: discounted CartItem lines. */
+export type BundleResult = SharedBundleResult<CartItem>;
 
 // ---------------------------------------------------------------------------
 // (k) COD shipping + (c) hotspots + outfit / combo / upsell resolution
@@ -3514,7 +3292,6 @@ const SET_HOTSPOTS: HotspotDef[] = [
   { x: 58, y: 79, label: 'كارجو' },
 ];
 
-const SET_GROUPS: string[][] = [['هودي'], ['كارجو', 'بنطلون'], ['كاب', 'قبعة']];
 
 export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
   frame: {
@@ -3532,7 +3309,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     codQuickOrder: {
       qtyOptions: [{ qty: 1 }, { qty: 2, saveAmount: 250, freeShip: true }],
     },
-    bundle: { kind: 'fixedCombo', groupA: ['هودي'], groupB: ['كارجو'], saveAmount: 260 },
+    bundle: TEMPLATE_BUNDLE_RULES.frame,
     bundleBanner: {
       text: 'عرض الريلز: اطلب هودي + كارجو بـ 1,850 بدل 2,110 + شحن مجاني',
       cta: 'كوّن طقمك الآن',
@@ -3546,7 +3323,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     quickSize: true,
     lookbook: true,
     colorDots: true,
-    bundle: { kind: 'pairFixed', keywords: ['تيشيرت'], pairPrice: 990, pairWas: 1160 },
+    bundle: TEMPLATE_BUNDLE_RULES.kaset,
     bundleBanner: {
       text: 'عرض باقة السكيت: اختار أي تيشيرتين جرافيك بـ 990 بدل 1,160 + شحن مجاني',
       cta: 'كوّن باقتك الآن',
@@ -3556,7 +3333,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
   set: {
     hotspots: SET_HOTSPOTS,
     outfitBuilder: true,
-    bundle: { kind: 'allPiecesPercent', percent: 15, groups: SET_GROUPS },
+    bundle: TEMPLATE_BUNDLE_RULES.set,
     bundleBanner: {
       text: 'مش لاقي الطقم اللي في بالك؟ كوّن طقمك الخاص من 3 قطع واحصل على خصم 15% فوري',
       cta: 'ابدأ تكوين طقمك',
@@ -3570,7 +3347,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     hoverScrub: true,
     frontBack: true,
     specChips: true,
-    bundle: { kind: 'fixedCombo', groupA: ['هودي'], groupB: ['دينم', 'جينز'], saveAmount: 350 },
+    bundle: TEMPLATE_BUNDLE_RULES.cero,
     bundleBanner: {
       text: 'باقة الدروب الكاملة — هودي + دينم باجي ووفر 350 ج.م',
       cta: 'أضف الباقة للسلة',
@@ -3611,7 +3388,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     frontBack: true,
     sizeCalculator: { table: KODE_SIZE_TABLE },
     cartResponsive: true,
-    bundle: { kind: 'fixedCombo', groupA: ['هودي'], groupB: ['كارجو'], saveAmount: 250 },
+    bundle: TEMPLATE_BUNDLE_RULES.kode,
     bundleBanner: {
       text: 'كوّن طقمك هودي + كارجو ووفر 250 ج.م + شحن مجاني',
       cta: 'اطلب الطقم الآن',
@@ -3620,13 +3397,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     upsell: { title: 'كمل اللوك', keywords: ['كاب', 'شراب'], maxPrice: 200 },
   },
   volt: {
-    bundle: {
-      kind: 'qtyPercent',
-      tiers: [
-        { minQty: 2, percent: 20 },
-        { minQty: 3, percent: 30 },
-      ],
-    },
+    bundle: TEMPLATE_BUNDLE_RULES.volt,
     bundleBanner: {
       text: 'اشتري قطعتين واحصل على خصم إضافي 20% + شحن مجاني',
       cta: 'استفد بالعرض الآن',
@@ -3653,7 +3424,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     quickSize: true,
     quickSizes: ['40', '41', '42', '43', '44', '45'],
     colorDots: true,
-    bundle: { kind: 'secondHalf', keywords: ['سنيكرز', 'حذاء'], freeShip: true, gift: 'شراب هدية' },
+    bundle: TEMPLATE_BUNDLE_RULES.kicks,
     bundleBanner: {
       text: 'اشتري زوج واحصل على الثاني بنصف الثمن + شحن مجاني + شراب هدية',
       cta: 'شوف العرض',
@@ -3684,7 +3455,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
         { label: 'السعر', teko: '890 ج.م بدل 1,390', standard: '1,390 ج.م بدون خصم' },
       ],
     },
-    bundle: { kind: 'thirdHalf' },
+    bundle: TEMPLATE_BUNDLE_RULES.teko,
     bundleBanner: {
       text: 'اشتري قطعتين وخد الثالثة بخصم 50% + شحن مجاني',
       cta: 'كوّن باقتك الآن',
@@ -3709,13 +3480,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // Cart: 2+ bottles −300 + free shipping (the "automatic 2+ bottle
     // bundle discount"). Keywords match the 5 featured categories +
     // the 'عطور' pool top-up, never the Discovery Box ('عينات').
-    bundle: {
-      kind: 'qtySave',
-      minQty: 2,
-      saveAmount: 300,
-      keywords: ['عود', 'عنبر', 'مسك', 'زعفران', 'حمضيات', 'عطور'],
-      freeShip: true,
-    },
+    bundle: TEMPLATE_BUNDLE_RULES.athar,
     bundleBanner: {
       text: 'اشتري زجاجتين واحصل على بوكس 5 عينات مجاناً + شحن مجاني',
       cta: 'شوف العرض',
@@ -3738,7 +3503,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // Cart: 2+ pieces −400 + free insured shipping (the bedroom-set
     // deal, generalized: any 2 pieces). All 20 products are lighting
     // or home pieces, so no keywords needed.
-    bundle: { kind: 'qtySave', minQty: 2, saveAmount: 400, freeShip: true },
+    bundle: TEMPLATE_BUNDLE_RULES.diya,
     bundleBanner: {
       text: 'طقم غرفة النوم: قطعتين بـ 4,580 بدل 4,980 + شحن مؤمّن مجاني',
       cta: 'شوف الطقم',
@@ -3759,13 +3524,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // Cart: 2 frames, second 35% off = flat −595 (1,690 + 1,690×0.65
     // = 2,785). Keywords match the 8 frames only ('مدار'), never the
     // care kit and never the pool top-up watches ('ساعات ونظارات').
-    bundle: {
-      kind: 'qtySave',
-      minQty: 2,
-      saveAmount: 595,
-      keywords: ['مدار'],
-      freeShip: true,
-    },
+    bundle: TEMPLATE_BUNDLE_RULES.madar,
     bundleBanner: {
       text: 'إطارين بسعر إطار ونص: الثاني بخصم 35% — 2,785 بدل 3,380 + شحن مجاني',
       cta: 'شوف الإطارات',
@@ -3788,7 +3547,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // − 150 = 3,790). fixedCombo: one line matching 'كيبورد' + one
     // matching 'كابل'. The COD bundle is a 2-line keyboard+cable
     // order with totalOverride 3,790 — never a qty-2 option.
-    bundle: { kind: 'fixedCombo', groupA: ['كيبورد'], groupB: ['كابل'], saveAmount: 150 },
+    bundle: TEMPLATE_BUNDLE_RULES.nawah,
     bundleBanner: {
       text: 'كيبورد K75 + كابل Coiled بـ 3,790 بدل 3,940 + شحن مجاني',
       cta: 'شوف الكيبورد',
@@ -3802,7 +3561,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // 3,940 − 450 = 3,490). fixedCombo: one line matching 'Z1' (not
     // X2) + one matching 'ماوس باد'. The COD bundle is a 2-line
     // Z1+pad order with totalOverride 3,490 — never a qty-2 option.
-    bundle: { kind: 'fixedCombo', groupA: ['Z1'], groupB: ['ماوس باد'], saveAmount: 450 },
+    bundle: TEMPLATE_BUNDLE_RULES.port,
     bundleBanner: {
       text: 'باقة البرو: ماوس Z1 + ماوس باد جلاس بـ 3,490 بدل 3,940 + شحن مجاني',
       cta: 'شوف الباقة',
@@ -3828,7 +3587,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // "الشحن: 50" in the component's breakdown. Edge accepted:
     // matchesKeywords is ANY-match, so 2 units across the hoodie /
     // cargo keywords (e.g. 2 cargos) also trigger it.
-    bundle: { kind: 'qtySave', minQty: 2, saveAmount: 0, keywords: ['هودي', 'كارجو'], freeShip: true },
+    bundle: TEMPLATE_BUNDLE_RULES.meter,
     bundleBanner: {
       text: 'باقة الطقم: هودي + كارجو باجي بـ 1,890 بدل 2,140 + شحن مجاني',
       cta: 'شوف الباقة',

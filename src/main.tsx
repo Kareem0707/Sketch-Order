@@ -4,6 +4,8 @@ import './index.css'
 import App from './App.tsx'
 import { LanguageProvider } from './i18n'
 import { registerServiceWorker } from './lib/register-sw'
+import { AppErrorBoundary } from './components/AppErrorBoundary'
+import { installPreloadErrorRecovery } from './lib/chunkReload'
 import {
   markBuildVersionSeen,
   migrateLegacyLocalStorage,
@@ -40,10 +42,17 @@ try {
 // (register-sw.ts skips store/demo landings and dev builds).
 registerServiceWorker();
 
+// PWA-01: a lazy chunk 404ing after a deploy reloads ONCE (guarded)
+// instead of white-screening the open tab. Installed before render
+// so even the first route chunk is covered.
+installPreloadErrorRecovery();
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LanguageProvider>
-      <App />
-    </LanguageProvider>
+    <AppErrorBoundary>
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 )

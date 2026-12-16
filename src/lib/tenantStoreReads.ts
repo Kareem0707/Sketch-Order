@@ -1,31 +1,23 @@
-// Sketch Order — tenant_stores client reads (SEC-18, Wave 0/1).
+// Sketch Order — tenant_stores client reads (SEC-18 Wave 0/1,
+// DB-01 Pass A 2026-12-16).
 //
-// Wave 0 (supabase/wave0-security-lockdown.sql section 4) revokes
-// table-level SELECT on tenant_stores for anon/authenticated and
-// grants only the public columns below; owner_email/owner_phone and
-// the other privileged columns are readable solely through
-// public.owner_tenant_stores (full row, filtered to the caller's own
-// stores; platform admin sees all). Before that SQL runs the view
-// does not exist, so every owner read here is view-first with a
-// fallback to the base table with explicit columns — the same code
-// works pre- and post-SQL, in either apply order.
-//
-//   queryOwnerTenantStores  — reads that need owner_email/owner_phone
-//                             (portal gate, admin list, referral
-//                             status, cloud sync, backups).
-//   queryPublicTenantStores — storefront/public reads; explicit
-//                             public columns on the base table work
-//                             both pre- and post-SQL (anon keeps the
-//                             public-column grant + active-only RLS).
-//
-// A missing-column error (a column the live DB does not have yet,
-// e.g. plan_id before Wave 0) retries once with the core column set
-// that has existed since schema.sql, so a not-yet-migrated DB never
-// turns a store list into an empty one.
+// DB-01: anon/authenticated have NO base-table SELECT on
+// tenant_stores once Pass A SQL runs — the raw store_config held
+// costPrice, hidden products, merchant promoCodes and private
+// payment details, enumerable by anyone. Public reads go through:
+//   get_public_store_by_slug(p_slug)  — sanitized RPC (allowlist
+//     store_config: visible products only, no costPrice/sku/
+//     variantStock, no promoCodes, enabled payment methods only)
+//   public.public_tenant_stores       — same sanitizer, list reads
+// Owner/admin reads keep public.owner_tenant_stores (full row,
+// own stores / admin all). Every path keeps a pre-SQL fallback
+// (view -> base public columns) so deploy order never breaks the
+// storefront; the fallbacks simply stop being reachable once the
+// Pass A revoke lands.
 
 import { supabase } from './supabase';
 
-/** Columns anon/authenticated may SELECT on tenant_stores post-Wave-0. */
+/** Columns the sanitized public view/RPC expose. */
 export const TENANT_STORE_PUBLIC_COLUMNS =
   'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
   'store_config,created_at,sales_total,orders_count,custom_domain,' +
@@ -35,9 +27,7 @@ export const TENANT_STORE_PUBLIC_COLUMNS =
 export const TENANT_STORE_OWNER_COLUMNS =
   `${TENANT_STORE_PUBLIC_COLUMNS},owner_email,owner_phone,rejection_reason,plan_id`;
 
-// schema.sql-era subsets for the missing-column retry (no
-// payment_settings_json / is_live / approved_at / updated_at /
-// rejection_reason / plan_id — those arrived in later SQL files).
+// schema.sql-era subsets for the missing-column retry (pre-migration DB).
 const TENANT_STORE_PUBLIC_CORE_COLUMNS =
   'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
   'store_config,created_at,sales_total,orders_count,custom_domain,vercel_status';
@@ -80,11 +70,12 @@ async function runSelect(
 }
 
 /**
- * Owner/admin read: owner_tenant_stores view first (post-Wave-0 the
- * only place owner_email is readable), base table with explicit
- * columns as the pre-SQL fallback. `build` adds filters/order/limit
- * and may end in .single()/.maybeSingle() — it must be safe to run
- * more than once (a fresh query is built per attempt).
+ * Owner/admin read: owner_tenant_stores view first (the only place
+ * owner_email is readable post-Wave-0), base table as the pre-SQL
+ * fallback, sanitized public view last (anon storefront loads and
+ * post-Pass-A base-revoke both land there with public columns).
+ * `build` adds filters/order/limit and may end in
+ * .single()/.maybeSingle() — it must be safe to run more than once.
  */
 export async function queryOwnerTenantStores(
   build: QueryBuild,
@@ -92,9 +83,6 @@ export async function queryOwnerTenantStores(
 ): Promise<TenantStoreQueryResult> {
   const columns = opts?.columns ?? TENANT_STORE_OWNER_COLUMNS;
   const coreColumns = opts?.coreColumns ?? TENANT_STORE_OWNER_CORE_COLUMNS;
-  // The view is authenticated-only; anon has no grant on it, so a
-  // session-less caller goes straight to the base table instead of
-  // eating a guaranteed 403 on every storefront load.
   let hasSession = false;
   try {
     const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
@@ -111,19 +99,93 @@ export async function queryOwnerTenantStores(
   if (isMissingColumnError(fromBase.error) && coreColumns !== columns) {
     const fromCore = await runSelect('tenant_stores', coreColumns, build);
     if (!fromCore.error) return fromCore;
-    return fromCore;
+  }
+  // DB-01: base SELECT revoked (or anon) — sanitized public view.
+  return queryPublicTenantStores(build);
+}
+
+/**
+ * Public/storefront list read: sanitized public_tenant_stores view
+ * first (DB-01), base public columns only as the pre-SQL fallback.
+ */
+export async function queryPublicTenantStores(
+  build: QueryBuild,
+): Promise<TenantStoreQueryResult> {
+  const fromView = await runSelect(
+    'public_tenant_stores',
+    TENANT_STORE_PUBLIC_COLUMNS,
+    build,
+  );
+  if (!fromView.error) return fromView;
+  if (isMissingColumnError(fromView.error)) {
+    const core = await runSelect(
+      'public_tenant_stores',
+      TENANT_STORE_PUBLIC_CORE_COLUMNS,
+      build,
+    );
+    if (!core.error) return core;
+  }
+  const fromBase = await runSelect('tenant_stores', TENANT_STORE_PUBLIC_COLUMNS, build);
+  if (!fromBase.error) return fromBase;
+  if (isMissingColumnError(fromBase.error)) {
+    return runSelect('tenant_stores', TENANT_STORE_PUBLIC_CORE_COLUMNS, build);
   }
   return fromBase;
 }
 
-/** Public/storefront read: explicit public columns on the base table. */
-export async function queryPublicTenantStores(
-  build: QueryBuild,
+/**
+ * DB-01: one active store by slug through the sanitized
+ * get_public_store_by_slug RPC. Pre-Pass-A (RPC absent) falls back
+ * to the public view, then base public columns. data = row | null.
+ */
+export async function fetchPublicStoreBySlug(
+  slug: string,
 ): Promise<TenantStoreQueryResult> {
-  const result = await runSelect('tenant_stores', TENANT_STORE_PUBLIC_COLUMNS, build);
-  if (!result.error) return result;
-  if (isMissingColumnError(result.error)) {
-    return runSelect('tenant_stores', TENANT_STORE_PUBLIC_CORE_COLUMNS, build);
+  const clean = slug.trim().toLowerCase();
+  if (!supabase || !clean) {
+    return { data: null, error: { code: 'unconfigured', message: 'Supabase not configured' } };
   }
-  return result;
+  try {
+    const { data, error } = await supabase.rpc('get_public_store_by_slug', {
+      p_slug: clean,
+    });
+    if (!error) return { data: data ?? null, error: null };
+  } catch {
+    // RPC absent pre-Pass-A — view/base fallbacks below.
+  }
+  return queryPublicTenantStores((q) => q.eq('subdomain', clean).maybeSingle());
+}
+
+/**
+ * Slug availability without base-table SELECT (DB-01): true =
+ * held by an active/pending store, false = free, null = unknown
+ * (offline / pre-SQL fallback also failed; the server submit
+ * re-checks occupancy authoritatively either way).
+ */
+export async function fetchStoreSlugTaken(
+  slug: string,
+): Promise<boolean | null> {
+  const clean = slug.trim().toLowerCase();
+  if (!supabase || !clean) return null;
+  try {
+    const { data, error } = await supabase.rpc('get_store_slug_status', {
+      p_slug: clean,
+    });
+    if (!error && typeof data === 'string') return data === 'taken';
+  } catch {
+    // RPC absent pre-Pass-A — base fallback below.
+  }
+  try {
+    const { data, error } = await supabase
+      .from('tenant_stores')
+      .select('subdomain,status')
+      .eq('subdomain', clean)
+      .maybeSingle();
+    if (error) return null;
+    return Boolean(
+      data && ['active', 'pending'].includes(String(data.status ?? 'active')),
+    );
+  } catch {
+    return null;
+  }
 }

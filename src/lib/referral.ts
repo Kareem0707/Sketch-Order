@@ -14,6 +14,7 @@
 // the tab-session GIS credential — a bare email is never sent as proof).
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
+import { fetchPublicStoreBySlug } from './tenantStoreReads';
 import { isPlatformAdminEmail } from '../../config/admin-auth';
 import {
   REFERRAL_DISCOUNT_PCT,
@@ -140,11 +141,9 @@ export async function validateReferralCode(
     // and the server re-checks self-referral (incl. email)
     // authoritatively at submit either way.
     try {
-      const { data, error } = await supabase
-        .from('tenant_stores')
-        .select('subdomain,brand_name,status')
-        .eq('subdomain', referrerSlug)
-        .maybeSingle();
+      // DB-01: sanitized public RPC/view, never base-table SELECT.
+      const { data: rawData, error } = await fetchPublicStoreBySlug(referrerSlug);
+      const data = rawData as { brand_name?: unknown; status?: unknown } | null;
       if (!error && data) {
         const self = (buyer.slug ?? '').trim().toLowerCase() === referrerSlug;
         const active = data.status === 'active';

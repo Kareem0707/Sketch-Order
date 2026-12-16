@@ -432,7 +432,9 @@ export const escapeHtml = (v: unknown): string =>
     .replace(/'/g, '&#39;');
 const esc = escapeHtml;
 
-/** Standalone printable invoice HTML (opened in a print window). */
+/** Standalone printable invoice HTML (opened in a print window).
+ * F5: NO inline <script> — CSP script-src has no 'unsafe-inline', so
+ * the opener window calls print() from its load handler instead. */
 export function invoiceHtml(order: TenantCustomerOrder, storeName: string): string {
   const rows = order.items
     .map(
@@ -446,7 +448,7 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
       : order.paymentMethod === 'instapay'
         ? 'إنستاباي'
         : 'فودافون كاش';
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p><script>window.print()</script></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(toLatinDigits(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p></body></html>`;
 }
 
 /** Orders CSV (UTF-8 BOM so Excel reads Arabic). */

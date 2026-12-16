@@ -9,7 +9,9 @@
 // in memory only, which was demo data, not the user's choice.
 
 import { useCallback, useEffect, useState } from 'react';
-import { queueSaveFavorites, stampLocalStateOwner } from './userSync';
+// BUN-02: light facade — statically importing userSync here pulled
+// supabase-js into the entry shell via FloatingBottomNav.
+import { queueSaveFavorites, stampLocalStateOwner } from './cloudQueue';
 import { safeLocalSet, safeJsonParse } from './safe';
 
 export const FAVORITES_STORAGE_KEY = 'sketch-favorites';

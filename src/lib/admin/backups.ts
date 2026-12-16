@@ -79,6 +79,17 @@ const SETTINGS_CACHE_KEY = 'sketch_admin_settings_cache';
 const LAST_PRESYNC_BACKUP_KEY = 'sketch_admin_last_presync_backup_at';
 const PRESYNC_BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+/** DB-08: security state is NEVER restored from a backup — restoring
+ *  admin_credentials would roll back the admin password, restoring
+ *  admin_session_version would resurrect revoked admin sessions.
+ *  Both are redacted at collect/validate time and filtered again at
+ *  restore time (client staged path + server RPC), so even an old
+ *  backup file that still carries them cannot apply them. */
+export const SECURITY_SETTING_KEYS = new Set([
+  'admin_credentials',
+  'admin_session_version',
+]);
+
 export interface BackupCounts {
   orders: number;
   customers: number;
@@ -355,13 +366,28 @@ export function validateBackupSnapshot(raw: unknown): ValidateBackupResult {
     pricingPlans,
     promoCodes,
     templateOverrides,
-    settings: raw.settings,
+    settings: Object.fromEntries(
+      Object.entries(raw.settings).map(([k, v]) =>
+        SECURITY_SETTING_KEYS.has(k) ? [k, { redacted: true }] : [k, v],
+      ),
+    ),
     rawTables: isRecord(raw.rawTables)
       ? Object.fromEntries(
-          Object.entries(raw.rawTables).filter(
-            (e): e is [string, Record<string, unknown>[]] =>
-              Array.isArray(e[1]) && e[1].every(isRecord),
-          ),
+          Object.entries(raw.rawTables)
+            .filter(
+              (e): e is [string, Record<string, unknown>[]] =>
+                Array.isArray(e[1]) && e[1].every(isRecord),
+            )
+            .map(([table, rows]) => [
+              table,
+              table === 'admin_settings'
+                ? rows.map((r) =>
+                    SECURITY_SETTING_KEYS.has(String(r.key))
+                      ? { ...r, value: { redacted: true } }
+                      : r,
+                  )
+                : rows,
+            ]),
         )
       : {},
     partial_error,
@@ -396,7 +422,7 @@ async function collectSettings(): Promise<Record<string, unknown>> {
       const { data, error } = await supabase.from('admin_settings').select('key, value');
       if (!error && data && data.length > 0) {
         const map: Record<string, unknown> = {};
-        for (const row of data as { key: string; value: unknown }[]) map[row.key] = row.key === 'admin_credentials' ? { redacted: true } : row.value;
+        for (const row of data as { key: string; value: unknown }[]) map[row.key] = SECURITY_SETTING_KEYS.has(row.key) ? { redacted: true } : row.value;
         return map;
       }
     } catch {
@@ -436,17 +462,94 @@ export const BACKUP_STORAGE_BUCKETS = [
   'support-attachments',
 ] as const;
 
-const RAW_CONFLICT_KEYS: Record<string, string> = {
-  admin_settings: 'key', admin_promo_codes: 'code',
-  admin_template_overrides: 'template_slug', user_profiles: 'email',
-  user_state: 'email', template_likes_stats: 'template_slug',
-  tenant_stores: 'subdomain', admin_orders: 'order_code',
+/** DB-08: restore conflict keys, aligned 1:1 with the server RPC in
+ *  supabase/final-closure-pass-a.sql (Pass A section 2). Every key is
+ *  a real PK/UNIQUE in the schema — the old map pointed
+ *  template_likes_stats at the non-existent template_slug (real PK:
+ *  slug) and api_rate_limits at id (real PK: key), so those tables
+ *  silently skipped while restore reported ok. Nullable-unique
+ *  natural keys (admin_orders.order_code, admin_customers.email,
+ *  merchant_referrals.referred_slug) use the PK id instead: an
+ *  ON CONFLICT on a NULL key never matches and would duplicate rows
+ *  on every restore. template_like_events conflicts on its
+ *  UNIQUE(slug, visitor_id); its identity id is generated (below). */
+export const RAW_CONFLICT_KEYS: Record<string, string> = {
+  website_orders: 'id',
+  tenant_stores: 'subdomain',
+  tenant_orders: 'id',
+  admin_orders: 'id',
+  admin_customers: 'id',
+  admin_pricing_plans: 'id',
+  admin_promo_codes: 'code',
+  admin_template_overrides: 'template_slug',
+  admin_settings: 'key',
+  admin_custom_quotes: 'id',
   plan_upgrade_requests: 'request_code',
-  admin_customers: 'email',
+  admin_audit_logs: 'id',
+  support_conversations: 'id',
+  support_messages: 'id',
+  user_profiles: 'email',
+  user_state: 'email',
+  template_likes_stats: 'slug',
+  template_like_events: 'slug,visitor_id',
+  store_products: 'id',
+  store_categories: 'id',
+  store_orders: 'id',
+  inventory_logs: 'id',
+  inventory_ledger: 'id',
+  store_expenses: 'id',
   store_referrals: 'referred_slug',
-  merchant_referrals: 'referred_slug',
+  merchant_referrals: 'id',
   referral_template_claims: 'owner_email',
+  promo_redemptions: 'id',
+  api_rate_limits: 'key',
 };
+
+/** DB-08/BAK-7: FK-safe restore order (parents before children):
+ *  tenant_stores before tenant_orders/store_*; tenant_orders before
+ *  store_orders; support_conversations before support_messages.
+ *  Same order as the server RPC. */
+export const RESTORE_TABLE_ORDER = [
+  'user_profiles', 'user_state',
+  'admin_pricing_plans', 'admin_promo_codes', 'admin_template_overrides',
+  'template_likes_stats', 'template_like_events',
+  'tenant_stores', 'website_orders',
+  'admin_orders', 'admin_customers', 'admin_custom_quotes',
+  'plan_upgrade_requests', 'admin_settings',
+  'tenant_orders', 'store_categories', 'store_products', 'store_orders',
+  'inventory_logs', 'inventory_ledger', 'store_expenses',
+  'support_conversations', 'support_messages',
+  'store_referrals', 'merchant_referrals', 'referral_template_claims',
+  'promo_redemptions', 'api_rate_limits', 'admin_audit_logs',
+] as const;
+
+/** DB-08: generated/identity columns must never be written by a
+ *  restore (Postgres rejects the whole insert): the generated
+ *  tenant_stores.owner_canonical_email and the identity
+ *  template_like_events.id. The RPC excludes generated/identity
+ *  columns dynamically via information_schema; the staged client
+ *  path strips this known set. */
+export const GENERATED_COLUMNS: Record<string, readonly string[]> = {
+  tenant_stores: ['owner_canonical_email'],
+  template_like_events: ['id'],
+};
+
+/** Strip generated columns + security rows from a raw restore row.
+ *  Returns null for a row that must not be restored at all
+ *  (admin_settings security keys). */
+export function cleanRawRestoreRow(
+  table: string,
+  row: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (table === 'admin_settings' && SECURITY_SETTING_KEYS.has(String(row.key))) {
+    return null;
+  }
+  const generated = GENERATED_COLUMNS[table];
+  if (!generated?.length) return row;
+  const out = { ...row };
+  for (const col of generated) delete out[col];
+  return out;
+}
 
 interface CollectRawResult {
   rawTables: Record<string, Record<string, unknown>[]>;
@@ -490,7 +593,9 @@ async function collectRawTables(): Promise<CollectRawResult> {
     }
     if (table === 'admin_settings') {
       for (const row of rows) {
-        if (row.key === 'admin_credentials') row.value = { redacted: true };
+        if (SECURITY_SETTING_KEYS.has(String(row.key))) {
+          row.value = { redacted: true };
+        }
       }
     }
     out[table] = rows;
@@ -551,6 +656,8 @@ export interface CollectInput {
   stores?: Record<string, TenantStoreAccount>;
   label?: string | null;
   trigger?: AdminBackupTrigger;
+  /** BAK-1: also dispatch a JSON file download (downloadedLocal). */
+  download?: boolean;
 }
 
 /** Gather every domain from cloud registries + local mirrors. */
@@ -610,7 +717,39 @@ function readLocalBackups(): LocalBackupRecord[] {
 function writeLocalBackups(records: LocalBackupRecord[]): boolean {
   try {
     if (typeof localStorage === 'undefined') return false;
-    safeLocalSet(BACKUPS_STORAGE_KEY, JSON.stringify(records.slice(0, LOCAL_BACKUP_CAP)));
+    const capped = records.slice(0, LOCAL_BACKUP_CAP);
+    // BAK-1: safeLocalSet reports quota failure as false (it never
+    // throws) — the old code ignored it and claimed local persistence
+    // that never happened. Verify by readback: the newest entry id
+    // must actually be in storage before we call this persisted.
+    if (!safeLocalSet(BACKUPS_STORAGE_KEY, JSON.stringify(capped))) return false;
+    if (!capped.length) return true;
+    return readLocalBackups().some((r) => r.entry.id === capped[0].entry.id);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * BAK-1: trigger a JSON file download of a snapshot. Returns true
+ * only when the download was actually dispatched (document present,
+ * click fired) — the last-resort rollback copy when neither cloud
+ * nor localStorage persistence worked.
+ */
+export function downloadBackupSnapshot(snapshot: AdminBackupSnapshot): boolean {
+  try {
+    if (typeof document === 'undefined' || typeof URL === 'undefined') return false;
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = backupFileName(snapshot);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
     return true;
   } catch {
     return false;
@@ -640,6 +779,15 @@ export interface CreateBackupResult {
   snapshot: AdminBackupSnapshot;
   /** Arabic warning when persistence fell back (local-only / quota). */
   warningAr?: string;
+  /** BAK-1: the admin_backups cloud row was actually written. */
+  persistedCloud: boolean;
+  /** BAK-1: the localStorage mirror write verified by readback. */
+  persistedLocal: boolean;
+  /** BAK-1: a JSON file download was dispatched to the device. */
+  downloadedLocal: boolean;
+  /** BAK-2: every source read cleanly (no partial_error). Markers
+   *  (presync/pre-upgrade) may only advance on complete+persisted. */
+  complete: boolean;
 }
 
 /**
@@ -662,6 +810,9 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
     source: 'local',
   };
   let warningAr: string | undefined;
+  let persistedCloud = false;
+  let persistedLocal = false;
+  let downloadedLocal = false;
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -691,6 +842,7 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
         createdAt: data.created_at ?? snapshot.createdAt,
         source: 'cloud',
       };
+      persistedCloud = true;
     } catch (err) {
       warningAr = `الحفظ على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — النسخة اتحفظت محلياً على الجهاز ده، وشغّل كود SQL عشان النسخ تتخزن في admin_backups.`;
     }
@@ -699,11 +851,17 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
   }
 
   if (entry.source === 'local') {
-    const saved = writeLocalBackups([{ entry, snapshot }, ...readLocalBackups()]);
-    if (!saved) {
+    persistedLocal = writeLocalBackups([
+      { entry, snapshot },
+      ...readLocalBackups(),
+    ]);
+    if (!persistedLocal) {
       warningAr =
         'مساحة التخزين المحلية مليانة — النسخة مش هتفضل محفوظة هنا، نزّل ملف JSON دلوقتي عشان ما تضيعش.';
     }
+  }
+  if (input.download) {
+    downloadedLocal = downloadBackupSnapshot(snapshot);
   }
 
   if (snapshot.partial_error.length) {
@@ -715,10 +873,26 @@ export async function createBackup(input: CollectInput = {}): Promise<CreateBack
     'BACKUP_CREATED',
     'backup',
     `إنشاء نسخة احتياطية (${BACKUP_TRIGGER_LABELS_AR[snapshot.trigger]})${snapshot.label ? ` — ${snapshot.label}` : ''}: ${snapshot.counts.orders} طلب، ${snapshot.counts.customers} عميل، ${snapshot.counts.stores} متجر`,
-    { counts: snapshot.counts, sizeBytes, trigger: snapshot.trigger, source: entry.source },
+    {
+      counts: snapshot.counts,
+      sizeBytes,
+      trigger: snapshot.trigger,
+      source: entry.source,
+      persistedCloud,
+      persistedLocal,
+      downloadedLocal,
+    },
     entry.id,
   );
-  return { entry, snapshot, warningAr };
+  return {
+    entry,
+    snapshot,
+    warningAr,
+    persistedCloud,
+    persistedLocal,
+    downloadedLocal,
+    complete: snapshot.completeness === 'complete' && snapshot.partial_error.length === 0,
+  };
 }
 
 /** History: cloud rows merged with local-only entries, newest first. */
@@ -834,6 +1008,8 @@ export interface RestoreResult {
   warningsAr: string[];
   /** pre_restore snapshot taken before any mutation (FLOW-56). */
   preRestoreEntryId?: string;
+  /** BAK-1: where the pre-restore rollback copy actually lives. */
+  preRestorePersisted?: 'cloud' | 'local' | 'download';
   /** True when the server RPC applied raw tables transactionally. */
   serverRpc?: boolean;
 }
@@ -1010,7 +1186,7 @@ async function restoreSnapshotStaged(
   }
 
   // Settings: admin_settings upsert + local notification mirror.
-  const settingRows = Object.entries(snapshot.settings).filter(([key]) => key !== 'admin_credentials').map(([key, value]) => ({ key, value }));
+  const settingRows = Object.entries(snapshot.settings).filter(([key]) => !SECURITY_SETTING_KEYS.has(key)).map(([key, value]) => ({ key, value }));
   if (await upsertChunks('admin_settings', settingRows, 'key')) {
     if (settingRows.length) cloudDomains.push('الإعدادات');
   } else {
@@ -1026,13 +1202,27 @@ async function restoreSnapshotStaged(
   // Raw tables (support chats, website_orders, profiles, likes,
   // quotes, audit, merchant OS…): upsert-only, never wipe.
   let rawOk = 0;
-  for (const [table, rows] of Object.entries(opts.skipRawTables ? {} : snapshot.rawTables)) {
-    if (!rows.length || !(BACKUP_RAW_TABLES as readonly string[]).includes(table)) continue;
-    const clean = table === 'admin_settings'
-      ? rows.filter((r) => r.key !== 'admin_credentials')
-      : rows;
+  // DB-08/BAK-7: FK order, aligned conflict keys, generated columns
+  // and security rows stripped — never the snapshot's arbitrary
+  // object order with mismatched keys.
+  for (const table of RESTORE_TABLE_ORDER) {
+    if (opts.skipRawTables) break;
+    const rows = snapshot.rawTables[table];
+    if (!rows?.length) continue;
+    const clean = rows
+      .map((r) => cleanRawRestoreRow(table, r))
+      .filter((r): r is Record<string, unknown> => r !== null);
+    if (!clean.length) continue;
     if (await upsertChunks(table, clean, RAW_CONFLICT_KEYS[table] ?? 'id')) rawOk += 1;
     else warningsAr.push(`استعادة جدول ${table} فشلت جزئياً أو كلياً.`);
+  }
+  for (const table of Object.keys(opts.skipRawTables ? {} : snapshot.rawTables)) {
+    if (
+      snapshot.rawTables[table]?.length &&
+      !(RESTORE_TABLE_ORDER as readonly string[]).includes(table)
+    ) {
+      warningsAr.push(`جدول ${table} مش في قائمة الاستعادة المسموحة — ما اتستعادش.`);
+    }
   }
   if (rawOk) cloudDomains.push('محادثات الدعم وكل الجداول');
 
@@ -1072,14 +1262,35 @@ export async function restoreSnapshot(
     );
   }
   let preRestoreEntryId: string | undefined;
+  let preRestorePersisted: RestoreResult['preRestorePersisted'];
   const preWarnings: string[] = [];
   if (!opts.skipPreRestore) {
     const pre = await createBackup({
       trigger: 'pre_restore',
       label: `قبل استعادة: ${sourceLabel}`,
     });
-    if (!pre.entry.id) {
-      throw new Error('ما قدرناش ناخد نسخة قبل الاستعادة — الاستعادة اتلغت من غير أي تغيير.');
+    // BAK-1: entry.id is always minted locally, even when BOTH the
+    // cloud insert and the localStorage mirror failed — checking it
+    // (the old gate) let a restore overwrite everything with no
+    // rollback copy anywhere. Gate on actual persistence; a
+    // dispatched file download is the last-resort rollback copy.
+    if (pre.persistedCloud) preRestorePersisted = 'cloud';
+    else if (pre.persistedLocal) preRestorePersisted = 'local';
+    else if (pre.downloadedLocal || downloadBackupSnapshot(pre.snapshot)) {
+      preRestorePersisted = 'download';
+      preWarnings.push(
+        'نسخة ما قبل الاستعادة ما اتحفظتش لا سحابياً ولا محلياً — نزلت كملف JSON على جهازك، ودي نسخة الرجوع الوحيدة. احتفظ بيها.',
+      );
+    }
+    if (!preRestorePersisted) {
+      throw new Error(
+        'ما قدرناش نحفظ نسخة قبل الاستعادة (لا سحابة، لا تخزين محلي، لا تنزيل ملف) — الاستعادة اتلغت من غير أي تغيير عشان ما تضيعش البيانات الحالية.',
+      );
+    }
+    if (!pre.complete) {
+      preWarnings.push(
+        `نسخة ما قبل الاستعادة جزئية (${pre.snapshot.partial_error.map((e) => e.table).join('، ')}) — الرجوع الكامل مش مضمون لو الاستعادة باظت.`,
+      );
     }
     preRestoreEntryId = pre.entry.id;
     if (pre.warningAr) preWarnings.push(`نسخة ما قبل الاستعادة: ${pre.warningAr}`);
@@ -1096,12 +1307,35 @@ export async function restoreSnapshot(
       if (!error && isRecord(data) && data.ok === true) {
         serverRpc = true;
         skipRawTables = true;
+      } else if (!error && isRecord(data) && data.ok === false) {
+        // DB-08: the RPC rolled EVERYTHING back and said so. Falling
+        // through to staged client upserts here (the old behaviour)
+        // would half-apply exactly what the server refused. Abort
+        // with local registries untouched; the pre-restore copy is
+        // already persisted above.
+        throw new Error(
+          `الاستعادة الخادمية اترفضت واتلغت بالكامل من غير أي تغيير (${String(data.error ?? 'restore_failed')}${data.message ? `: ${String(data.message)}` : ''}) — البيانات الحالية زي ما هي.`,
+        );
       } else if (error) {
+        const missingFn =
+          error.code === 'PGRST202' ||
+          error.code === '42883' ||
+          /could not find the function|function .* does not exist/i.test(
+            error.message ?? '',
+          );
+        if (!missingFn) {
+          throw new Error(
+            `الاستعادة الخادمية فشلت (${error.message}) — الاستعادة اتلغت من غير أي تغيير.`,
+          );
+        }
         preWarnings.push(
-          `الاستعادة الخادمية (RPC) مش متاحة (${error.message}) — اتطبقت الاستعادة المرحلية من المتصفح. شغّل supabase/wave4-data-safety.sql للاستعادة الذرية.`,
+          `الاستعادة الخادمية (RPC) مش متاحة (${error.message}) — اتطبقت الاستعادة المرحلية من المتصفح. شغّل supabase/final-closure-pass-a.sql للاستعادة الذرية.`,
         );
       }
     } catch (err) {
+      // Our own abort errors above must propagate, not degrade into
+      // a staged half-restore.
+      if (err instanceof Error && /اتلغت|اترفضت/.test(err.message)) throw err;
       preWarnings.push(
         `الاستعادة الخادمية فشلت (${err instanceof Error ? err.message : 'خطأ'}) — اتطبقت الاستعادة المرحلية.`,
       );
@@ -1113,6 +1347,7 @@ export async function restoreSnapshot(
     ...result,
     warningsAr: [...preWarnings, ...result.warningsAr],
     preRestoreEntryId,
+    preRestorePersisted,
     serverRpc,
   };
 }
@@ -1132,7 +1367,19 @@ export async function maybePreSyncBackup(): Promise<boolean> {
       typeof localStorage === 'undefined' ? 0 : localStorage.getItem(LAST_PRESYNC_BACKUP_KEY),
     );
     if (Number.isFinite(last) && Date.now() - last < PRESYNC_BACKUP_INTERVAL_MS) return false;
-    await createBackup({ trigger: 'pre_sync', label: 'قبل المزامنة السحابية' });
+    const result = await createBackup({
+      trigger: 'pre_sync',
+      label: 'قبل المزامنة السحابية',
+    });
+    // BAK-2: stamp the 6h marker ONLY on a complete + persisted
+    // backup. The old code stamped after partial/failed backups too,
+    // so a broken backup path was never retried for 6 hours.
+    if (
+      !result.complete ||
+      (!result.persistedCloud && !result.persistedLocal)
+    ) {
+      return false;
+    }
     if (typeof localStorage !== 'undefined') {
       safeLocalSet(LAST_PRESYNC_BACKUP_KEY, String(Date.now()));
     }
@@ -1166,10 +1413,19 @@ export async function maybePreUpgradeBackup(): Promise<boolean> {
       markBuildVersionSeen();
       return false;
     }
-    await createBackup({
+    const result = await createBackup({
       trigger: 'auto_upgrade_guard',
       label: `قبل الترقية (${previousVersion ?? '?'} ← ${BUILD_VERSION})`,
     });
+    // BAK-2: advance the build marker ONLY on a complete + persisted
+    // snapshot; otherwise the next boot retries instead of the
+    // upgrade proceeding with no rollback copy.
+    if (
+      !result.complete ||
+      (!result.persistedCloud && !result.persistedLocal)
+    ) {
+      return false;
+    }
     markBuildVersionSeen();
     return true;
   } catch {

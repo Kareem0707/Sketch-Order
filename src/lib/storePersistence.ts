@@ -38,6 +38,7 @@ import { isEmptyOverwrite } from './dataLossGuards';
 import { normalizePaymentSettings, type MerchantPaymentSettings } from './merchantPayments';
 import { normalizeHeroArchetype } from './heroArchetypes';
 import {
+  fetchPublicStoreBySlug,
   queryOwnerTenantStores,
   queryPublicTenantStores,
 } from './tenantStoreReads';
@@ -101,7 +102,7 @@ export interface TenantStoreRow {
   owner_phone?: string | null;
   owner_email?: string | null;
   plan_tier: 'standard' | 'pro' | 'custom';
-  status: 'active' | 'pending' | 'suspended';
+  status: 'active' | 'pending' | 'suspended' | 'archived';
   template_id: string;
   store_config: CustomStoreConfig;
   created_at: string;
@@ -116,6 +117,8 @@ export interface TenantStoreRow {
   // server checkout reads it (store-order-core.resolveShippingSettings);
   // the client must map it too or displayed != charged.
   shipping_rates_json?: Record<string, unknown> | null;
+  /** MT-2 CAS token (master-cloud-sync / final-closure-pass-a). */
+  updated_at?: string | null;
 }
 
 export interface TenantOrderRow {
@@ -319,6 +322,7 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     ordersCount: row.orders_count,
     customDomain: row.custom_domain ?? undefined,
     vercelStatus: row.vercel_status ?? undefined,
+    updatedAt: row.updated_at ?? undefined,
   };
 }
 
@@ -836,18 +840,17 @@ export async function loadTenantStore(
   try {
     // Owner view first: a signed-in owner/admin gets the full row
     // (owner_email/owner_phone for the portal gate + save merge,
-    // pending stores included). Everyone else — and pre-Wave-0,
-    // where the view does not exist — falls through to the public
-    // columns on the base table (active stores for anon).
+    // pending stores included). Everyone else falls through to
+    // the sanitized public RPC (active stores, DB-01).
     const owner = await queryOwnerTenantStores((q) =>
       q.eq('subdomain', subdomain).maybeSingle(),
     );
     if (!owner.error && owner.data) {
       return hydrateStore(tenantStoreRowToAccount(owner.data as TenantStoreRow));
     }
-    const { data, error } = await queryPublicTenantStores((q) =>
-      q.eq('subdomain', subdomain).maybeSingle(),
-    );
+    // DB-01: sanitized get_public_store_by_slug RPC (view/base
+    // fallbacks inside the helper for pre-Pass-A deploys).
+    const { data, error } = await fetchPublicStoreBySlug(subdomain);
     if (error || !data) return null;
     return hydrateStore(tenantStoreRowToAccount(data as TenantStoreRow));
   } catch (err) {
@@ -1426,14 +1429,103 @@ function mergeTenantStoreRecord(
   };
 }
 
+export interface SaveTenantStoreResult {
+  ok: boolean;
+  /** MT-2: stale writer refused (HTTP-409 semantics, client-side). */
+  conflict?: boolean;
+  status?: 409;
+  messageAr?: string;
+  /** The store as saved (fresh updatedAt/config stamp), when known. */
+  store?: TenantStoreAccount;
+}
+
+export const STORE_SAVE_CONFLICT_AR =
+  'المتجر اتعدل من مكان تاني (تاب أو جهاز تاني) أثناء ما كنت بتعدل — تعديلاتك ما اتكتبتش فوق النسخة الأحدث. حدّث الصفحة وراجع التعديلات وحاول تاني.';
+
+const sameJson = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Top-level config keys whose value differs between two configs
+ *  (configUpdatedAt is bookkeeping, never a merchant edit). */
+function changedConfigKeys(
+  base: CustomStoreConfig,
+  next: CustomStoreConfig,
+): string[] {
+  const keys = new Set([...Object.keys(base ?? {}), ...Object.keys(next ?? {})]);
+  keys.delete('configUpdatedAt');
+  return [...keys].filter(
+    (k) =>
+      !sameJson(
+        (base as unknown as Record<string, unknown>)[k],
+        (next as unknown as Record<string, unknown>)[k],
+      ),
+  );
+}
+
 /**
- * Upsert a tenant store by subdomain. Returns true when saved to Supabase;
- * on error it saves to localStorage instead and returns false.
+ * MT-2 scoped patch: apply ONLY the keys this writer changed
+ * (base -> next) onto the live config. Keys another writer changed
+ * meanwhile survive untouched — a stale portal tab editing products
+ * can no longer revert the InstaPay number / shipping / promo
+ * scalars another tab just saved, because those keys are not in
+ * this writer's patch. Overlapping changes (both writers changed
+ * the same key to different values) are a 409 conflict, reported
+ * in Arabic, with nothing written.
  */
-export async function saveTenantStore(
+function scopedConfigPatch(
+  base: CustomStoreConfig,
+  next: CustomStoreConfig,
+  live: CustomStoreConfig,
+): { config: CustomStoreConfig; changedKeys: string[] } | { conflictKeys: string[] } {
+  const myKeys = changedConfigKeys(base, next);
+  const liveKeys = new Set(changedConfigKeys(base, live));
+  const conflictKeys = myKeys.filter(
+    (k) =>
+      liveKeys.has(k) &&
+      !sameJson(
+        (next as unknown as Record<string, unknown>)[k],
+        (live as unknown as Record<string, unknown>)[k],
+      ),
+  );
+  if (conflictKeys.length) return { conflictKeys };
+  const config: Record<string, unknown> = {
+    ...(live as unknown as Record<string, unknown>),
+  };
+  for (const k of myKeys) {
+    const value = (next as unknown as Record<string, unknown>)[k];
+    if (value === undefined) delete config[k];
+    else config[k] = value;
+  }
+  return {
+    config: config as unknown as CustomStoreConfig,
+    changedKeys: myKeys,
+  };
+}
+
+const PATCH_ROW_FIELDS = [
+  ['brandName', 'brand_name'],
+  ['ownerName', 'owner_name'],
+  ['ownerPhone', 'owner_phone'],
+  ['ownerEmail', 'owner_email'],
+  ['customDomain', 'custom_domain'],
+  ['vercelStatus', 'vercel_status'],
+] as const;
+
+/**
+ * Save a tenant store. With `baseStore` (the record the writer
+ * loaded before editing — portal + Studio live push) this is an
+ * MT-2 scoped patch with CAS on tenant_stores.updated_at:
+ * only changed config keys / row fields are written, onto the
+ * freshest live row, WHERE updated_at still equals the live value
+ * just read; a concurrent write in between yields 0 rows and a
+ * 409 Arabic conflict instead of a silent overwrite. Without a
+ * base (admin approval/restore paths) the previous whole-record
+ * merge + upsert behaviour is kept.
+ */
+export async function saveTenantStoreDetailed(
   store: TenantStoreAccount,
-  opts?: { cloudOnly?: boolean },
-): Promise<boolean> {
+  opts?: { cloudOnly?: boolean; baseStore?: TenantStoreAccount | null },
+): Promise<SaveTenantStoreResult> {
   const stamped: TenantStoreAccount = {
     ...store,
     storeConfig: {
@@ -1441,55 +1533,206 @@ export async function saveTenantStore(
       configUpdatedAt: new Date().toISOString(),
     },
   };
-  // Approval-stamp / save path: a config is sanitized against the row
-  // template_id before it is persisted (foreign default products/
-  // categories/hero dropped; merchant custom content kept; FLOW-37:
-  // never truncated to economy caps — those bind ADD actions only). When a live row exists the
-  // merge below does this (and can preserve the live categories/tagline
-  // against a foreign-template writer); with no live row the stamped
-  // config is sanitized directly.
   const stampedClean = sanitizeStoreCatalog(stamped);
+  const base = opts?.baseStore ?? null;
+
   if (!isSupabaseConfigured || !supabase) {
     const stores = readLocalStores();
     const existing = stores[store.subdomain];
+    if (base && existing) {
+      const patch = scopedConfigPatch(
+        base.storeConfig,
+        stampedClean.storeConfig,
+        existing.storeConfig,
+      );
+      if ('conflictKeys' in patch) {
+        return {
+          ok: false,
+          conflict: true,
+          status: 409,
+          messageAr: STORE_SAVE_CONFLICT_AR,
+        };
+      }
+      const saved: TenantStoreAccount = {
+        ...existing,
+        brandName: store.brandName?.trim() ? store.brandName : existing.brandName,
+        ownerName: store.ownerName?.trim() ? store.ownerName : existing.ownerName,
+        ownerPhone: store.ownerPhone?.trim() ? store.ownerPhone : existing.ownerPhone,
+        ownerEmail: store.ownerEmail?.trim() ? store.ownerEmail : existing.ownerEmail,
+        customDomain: store.customDomain?.trim()
+          ? store.customDomain
+          : existing.customDomain,
+        paymentSettingsJson:
+          store.paymentSettingsJson ?? existing.paymentSettingsJson,
+        updatedAt: new Date().toISOString(),
+        storeConfig: {
+          ...patch.config,
+          configUpdatedAt: stamped.storeConfig.configUpdatedAt,
+        },
+      };
+      stores[store.subdomain] = saved;
+      writeLocalStores(stores);
+      return { ok: true, store: saved };
+    }
     stores[store.subdomain] = existing
       ? mergeTenantStoreRecord(existing, stamped)
       : stampedClean;
     writeLocalStores(stores);
-    return true;
+    return { ok: true, store: stores[store.subdomain] };
   }
+
   try {
-    // Merge with the live row first: the Studio draft push and the portal
-    // both save the whole store_config, so a blind upsert would silently
-    // clobber the other editor's product work — and a stale writer could
-    // roll back the sales counters a customer order just bumped (hence
-    // the max() on the counters). No live row (new store / not readable
-    // for anon) -> plain upsert, as before.
-    const live = await loadTenantStore(store.subdomain, { cloudOnly: opts?.cloudOnly });
+    const live = await loadTenantStore(store.subdomain, {
+      cloudOnly: opts?.cloudOnly,
+    });
+
+    if (base && live) {
+      const patch = scopedConfigPatch(
+        base.storeConfig,
+        stampedClean.storeConfig,
+        live.storeConfig,
+      );
+      if ('conflictKeys' in patch) {
+        return {
+          ok: false,
+          conflict: true,
+          status: 409,
+          messageAr: STORE_SAVE_CONFLICT_AR,
+        };
+      }
+      // Row fields: same scoped rule — only fields this writer
+      // changed vs its base; a live change to the same field with a
+      // different value is a conflict, not an overwrite.
+      const rowPatch: Record<string, unknown> = {};
+      for (const [field, column] of PATCH_ROW_FIELDS) {
+        const mine = store[field] ?? null;
+        const baseValue = base[field] ?? null;
+        const liveValue = live[field] ?? null;
+        if (sameJson(mine, baseValue)) continue;
+        if (!sameJson(liveValue, baseValue) && !sameJson(mine, liveValue)) {
+          return {
+            ok: false,
+            conflict: true,
+            status: 409,
+            messageAr: STORE_SAVE_CONFLICT_AR,
+          };
+        }
+        rowPatch[column] = mine;
+      }
+      const myPayment =
+        store.paymentSettingsJson ?? stampedClean.storeConfig.paymentSettings;
+      const basePayment =
+        base.paymentSettingsJson ?? base.storeConfig.paymentSettings;
+      const livePayment =
+        live.paymentSettingsJson ?? live.storeConfig.paymentSettings;
+      const paymentChanged = !sameJson(myPayment ?? null, basePayment ?? null);
+      if (
+        paymentChanged &&
+        !sameJson(livePayment ?? null, basePayment ?? null) &&
+        !sameJson(myPayment ?? null, livePayment ?? null)
+      ) {
+        return {
+          ok: false,
+          conflict: true,
+          status: 409,
+          messageAr: STORE_SAVE_CONFLICT_AR,
+        };
+      }
+      const nextConfig: CustomStoreConfig = {
+        ...patch.config,
+        configUpdatedAt: stamped.storeConfig.configUpdatedAt,
+      };
+      const updateRow: Record<string, unknown> = {
+        ...rowPatch,
+        store_config: sanitizeStoreConfig(
+          nextConfig,
+          live.templateId || store.templateId,
+          live.planTier ?? store.planTier,
+        ),
+        ...(paymentChanged && myPayment
+          ? { payment_settings_json: myPayment }
+          : {}),
+      };
+      // CAS: write only if updated_at is still the live value just
+      // read (server trigger bumps it on every update). No token
+      // (pre-SQL row) falls back to the config stamp, then to a
+      // plain scoped update — still never a whole-config overwrite.
+      const casUpdate = (row: Record<string, unknown>) => {
+        let q = supabase!
+          .from('tenant_stores')
+          .update(row)
+          .eq('subdomain', store.subdomain);
+        if (live.updatedAt) q = q.eq('updated_at', live.updatedAt);
+        else if (live.storeConfig.configUpdatedAt) {
+          q = q.filter(
+            'store_config->>configUpdatedAt',
+            'eq',
+            live.storeConfig.configUpdatedAt,
+          );
+        }
+        return q.select('subdomain,updated_at');
+      };
+      let { data, error } = await casUpdate(updateRow);
+      if (error && /payment_settings_json|PGRST204|42703/.test(
+        `${error.message ?? ''} ${error.code ?? ''}`,
+      )) {
+        const { payment_settings_json: _dropped, ...withoutPayment } =
+          updateRow;
+        ({ data, error } = await casUpdate(withoutPayment));
+      }
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        // 0 rows = updated_at moved between read and write (or the
+        // row vanished): a concurrent writer won. 409, no overwrite.
+        return {
+          ok: false,
+          conflict: true,
+          status: 409,
+          messageAr: STORE_SAVE_CONFLICT_AR,
+        };
+      }
+      const savedUpdatedAt =
+        (data[0] as { updated_at?: string }).updated_at ?? live.updatedAt;
+      return {
+        ok: true,
+        store: {
+          ...live,
+          ...store,
+          planTier: live.planTier ?? store.planTier,
+          templateId: live.templateId || store.templateId,
+          salesTotal: Math.max(live.salesTotal || 0, store.salesTotal || 0),
+          ordersCount: Math.max(live.ordersCount || 0, store.ordersCount || 0),
+          updatedAt: savedUpdatedAt,
+          storeConfig: updateRow.store_config as CustomStoreConfig,
+        },
+      };
+    }
+
+    // Legacy whole-record path (no base): merge with the live row
+    // first so a blind upsert never clobbers the other editor's
+    // product work or rolls back order counters.
     const toSave = live ? mergeTenantStoreRecord(live, stamped) : stampedClean;
     const { error } = await supabase
       .from('tenant_stores')
       .upsert(tenantStoreAccountToRow(toSave), { onConflict: 'subdomain' });
     if (error) {
-      // Pre-SQL: payment_settings_json column may not exist yet. Retry
-      // without it — store_config.paymentSettings mirror keeps the
-      // merchant's numbers, nothing is lost.
       const msg = `${error.message ?? ''} ${error.code ?? ''}`;
       if (/payment_settings_json|PGRST204|42703/.test(msg)) {
         const retry = await supabase
           .from('tenant_stores')
-          .upsert(tenantStoreAccountToRow(toSave, false), { onConflict: 'subdomain' });
-        if (!retry.error) return true;
+          .upsert(tenantStoreAccountToRow(toSave, false), {
+            onConflict: 'subdomain',
+          });
+        if (!retry.error) return { ok: true, store: toSave };
         throw retry.error;
       }
       throw error;
     }
-    return true;
+    return { ok: true, store: toSave };
   } catch (err) {
     if (opts?.cloudOnly) {
-      // FIX1 authenticated dashboard: no local store record write.
       console.error('Supabase store save failed (cloud-only, no local fallback):', err);
-      return false;
+      return { ok: false };
     }
     console.error('Supabase store save failed, falling back to localStorage:', err);
     const stores = readLocalStores();
@@ -1498,8 +1741,21 @@ export async function saveTenantStore(
       ? mergeTenantStoreRecord(existing, stamped)
       : stampedClean;
     writeLocalStores(stores);
-    return false;
+    return { ok: false };
   }
+}
+
+/**
+ * Upsert a tenant store by subdomain. Returns true when saved to
+ * Supabase; on error it saves to localStorage instead and returns
+ * false. MT-2 callers that can surface a conflict should use
+ * saveTenantStoreDetailed with baseStore instead.
+ */
+export async function saveTenantStore(
+  store: TenantStoreAccount,
+  opts?: { cloudOnly?: boolean; baseStore?: TenantStoreAccount | null },
+): Promise<boolean> {
+  return (await saveTenantStoreDetailed(store, opts)).ok;
 }
 
 /** Delete a tenant store. Returns false when unconfigured or on error. */

@@ -17,3 +17,22 @@ export function generateOrderId(prefix: 'SK' | 'ORD'): string {
   }
   return `${prefix}-${suffix}`;
 }
+
+/** Secret idempotency key for one checkout attempt (DB-02/06).
+ *  The server stores only its SHA-256 hash and mints display_id
+ *  itself; possession of this key is what proves a retry is ours. */
+export function generateIdempotencyKey(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    const bytes = new Uint8Array(16);
+    try {
+      crypto.getRandomValues(bytes);
+    } catch {
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+}

@@ -52,6 +52,7 @@ import {
   type UnsyncedLocalOrder,
 } from './userScope';
 import { isEmptyOverwrite } from './dataLossGuards';
+import { stampLocalStateOwner } from './cloudQueue';
 import { safeLocalSet, safeSessionSet, safeJsonParse } from './safe';
 
 export type { UnsyncedLocalOrder } from './userScope';
@@ -64,6 +65,8 @@ export const USER_STATE_CACHE_KEY = 'sketch_user_state_cache';
 export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
 export const USER_SYNCED_EVENT = 'sketch-user-synced';
 export const STUDIO_DRAFT_HYDRATED_EVENT = 'sketch-studio-draft-hydrated';
+/** MT-1: server refused this tab's draft as a stale-tab conflict. */
+export const STUDIO_DRAFT_CONFLICT_EVENT = 'sketch-studio-draft-conflict';
 
 const FAVORITES_KEY = 'sketch-favorites';
 const STUDIO_DRAFT_KEY = 'sketch_studio_draft_v1';
@@ -122,6 +125,8 @@ interface SyncResponse {
   profile?: Record<string, unknown>;
   favorites?: string[];
   drafts?: Record<string, Record<string, unknown>>;
+  draftConflicts?: string[];
+  serverUpdatedAt?: string;
   stores?: SyncedStore[];
   orders?: SyncedOrder[];
   purchasedTemplates?: PurchasedTemplate[];
@@ -334,21 +339,11 @@ function dispatchWipeEvents(nextEmail = ''): void {
   dispatch(ACCOUNT_SWITCHED_EVENT, { email: nextEmail });
 }
 
-/**
- * CODE-4 owner stamp for local favorites/draft. Written on every
- * local favorites/draft save with the then-current profile email
- * (removed when anonymous). Hydrate only sends local favorites/
- * drafts whose stamp IS the signing-in account — anonymous or
- * legacy (unstamped) local state is discarded, never merged into
- * whichever account signs in first.
- */
-export function stampLocalStateOwner(): void {
-  const email = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
-  try {
-    if (email) safeLocalSet(USER_STATE_OWNER_KEY, email);
-    else localStorage.removeItem(USER_STATE_OWNER_KEY);
-  } catch {}
-}
+// BUN-02: stampLocalStateOwner moved to cloudQueue.ts (light, no
+// supabase) so favorites/entry never statically import this module.
+// Re-exported for existing importers; internal callers use the
+// imported binding directly.
+export { stampLocalStateOwner };
 
 function localStateOwner(): string {
   try {
@@ -686,11 +681,24 @@ function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
   // server merge already guarantees non-empty; compare savedAt so a
   // just-edited local draft is never clobbered by an older cloud one).
   const cloudDraft = res.drafts?.studio;
-  if (cloudDraft && typeof cloudDraft === 'object') {
+  if (res.draftConflicts?.includes('studio')) {
+    // MT-1: this tab edited from a stale revision; the server kept
+    // the newer draft. Never overwrite the local draft with it
+    // silently — Studio shows the Arabic conflict banner and the
+    // merchant chooses which copy wins.
+    dispatch(STUDIO_DRAFT_CONFLICT_EVENT, {
+      serverRevision:
+        typeof cloudDraft?.revision === 'string' ? cloudDraft.revision : '',
+    });
+  } else if (cloudDraft && typeof cloudDraft === 'object') {
     const local = readJson(STUDIO_DRAFT_KEY) as Record<string, unknown> | null;
+    const sameRevision =
+      typeof cloudDraft.revision === 'string' &&
+      cloudDraft.revision !== '' &&
+      cloudDraft.revision === local?.revision;
     const cloudAt = Date.parse(String(cloudDraft.savedAt ?? '')) || 0;
     const localAt = Date.parse(String(local?.savedAt ?? '')) || 0;
-    if (!local || cloudAt >= localAt) {
+    if (!sameRevision && (!local || cloudAt >= localAt)) {
       writeJson(STUDIO_DRAFT_KEY, cloudDraft);
       dispatch(STUDIO_DRAFT_HYDRATED_EVENT);
     }

@@ -859,7 +859,9 @@ export interface TenantStoreAccount {
   ownerPhone: string;
   ownerEmail?: string; // Client email from the website order — used to list the client's stores (مواقعي) and to send the activation email.
   planTier: 'standard' | 'pro' | 'custom';
-  status: 'active' | 'pending' | 'suspended';
+  // 'archived' is written by the admin archive flow (tenant_stores
+  // status='archived', is_live=false) — LIFE-1 gate below reads it.
+  status: 'active' | 'pending' | 'suspended' | 'archived';
   templateId: TemplateId;
   storeConfig: CustomStoreConfig;
   createdAt: string;
@@ -872,6 +874,11 @@ export interface TenantStoreAccount {
    *  retries without it pre-SQL; store_config.paymentSettings is the
    *  always-present mirror. */
   paymentSettingsJson?: import('../lib/merchantPayments').MerchantPaymentSettings;
+  /** tenant_stores.updated_at (server-maintained). MT-2 CAS token:
+   *  the portal patches only changed keys and writes
+   *  WHERE updated_at = this value; a mismatch is a 409 conflict,
+   *  never a silent whole-config overwrite. */
+  updatedAt?: string;
 }
 
 export interface GoogleUserProfile {

@@ -47,7 +47,7 @@
 // scaling, no new libraries; hover motion is transform-only and disabled
 // under prefers-reduced-motion.
 
-import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import {
   ArrowLeft,
@@ -123,32 +123,16 @@ import {
 } from '../config/motion-effects';
 import { SketchSignatureFooter } from './footer/SketchSignatureFooter';
 import { SketchBadge as PlatformBadge } from './ui/SketchBadge';
-import { InfernoPizza } from './storefront/InfernoPizza';
 // Wave 5 (TPL-13): real paradigm components for verbatim covers.
-import { AtharBlinds } from './storefront/AtharBlinds';
-import { DiyaDualTrack } from './storefront/DiyaDualTrack';
-import { MadarGallery } from './storefront/MadarGallery';
-import { NawahArchive } from './storefront/NawahArchive';
-import { PortOS } from './storefront/PortOS';
-import { MeterOS } from './storefront/MeterOS';
-import { SafoCanvas } from './storefront/SafoCanvas';
-import { RashfaDispenser } from './storefront/RashfaDispenser';
-import { NadaRitual } from './storefront/NadaRitual';
-import { HalProofStage } from './storefront/HalProofStage';
-import { NaseejRunway } from './storefront/NaseejRunway';
-import { ChromaDeck } from './storefront/ChromaDeck';
-import { ArdLookbook } from './storefront/ArdLookbook';
-import { NumoMilestones } from './storefront/NumoMilestones';
-import { VoltLabStack } from './storefront/VoltLabStack';
-import { MihwarBento } from './storefront/MihwarBento';
-import { NasaqBroadsheet } from './storefront/NasaqBroadsheet';
-import { KadrFilmstrip } from './storefront/KadrFilmstrip';
-import { SabkChapters } from './storefront/SabkChapters';
-import { FariqDuel } from './storefront/FariqDuel';
-import { RiwaqRibbons } from './storefront/RiwaqRibbons';
-import { SarhConfigurator } from './storefront/SarhConfigurator';
-import { codShipping, getTemplateFeatures, type BundleResult } from './templateFeatures';
-import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
+// BUN-01: via the lazy registry — a gallery card downloads only its
+// own paradigm chunk when its cover nears the viewport, never all 23.
+import {
+  LazyInfernoPizza,
+  PARADIGM_COMPONENTS,
+  paradigmFlagFor,
+  type ParadigmComponent,
+} from './storefront/paradigmRegistry';
+import { codShipping, getTemplateFeatures } from './templateFeatures';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate } from '../lib/heroArchetypes';
 import type { CartItem } from '../types';
@@ -4450,7 +4434,12 @@ const InfernoCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, layout }) => (
-  <InfernoPizza
+  <Suspense
+    fallback={
+      <div className="h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
+    }
+  >
+  <LazyInfernoPizza
     firstFoldOnly
     isCover
     products={theme.products}
@@ -4472,65 +4461,20 @@ const InfernoCoverFirstFold: React.FC<{
     storeName={theme.storeName}
     initialLang="en"
   />
+  </Suspense>
 );
 
-/** Common paradigm props contract (identical across all 22). */
-interface ParadigmCoverProps {
-  products: CustomProduct[];
-  currency: string;
-  accent: string;
-  onAccText: string;
-  formatPrice: (n: number) => string;
-  layout: 'desktop' | 'mobile';
-  cart: CartItem[];
-  onAddToCart: (p: CustomProduct, size?: string, color?: string) => void;
-  onUpdateQty: (index: number, delta: number) => void;
-  onRemoveFromCart: (index: number) => void;
-  bundleResult: BundleResult;
-  cartSubtotal: number;
-  shippingFee: number;
-  grandTotal: number;
-  freeShipThreshold?: number;
-  onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
-  storeName: string;
-  onBackToHome?: () => void;
-}
 
-const PARADIGM_COVER_COMPONENTS: Record<string, React.FC<ParadigmCoverProps>> = {
-  accordionBlinds: AtharBlinds,
-  dualTrack: DiyaDualTrack,
-  galleryDock: MadarGallery,
-  archiveTable: NawahArchive,
-  studioOS: PortOS,
-  studioOSLight: MeterOS,
-  spatialCanvas: SafoCanvas,
-  dispenserBox: RashfaDispenser,
-  ritualConcierge: NadaRitual,
-  proofStage: HalProofStage,
-  runwayRail: NaseejRunway,
-  cardDeck: ChromaDeck,
-  lookbookSpread: ArdLookbook,
-  milestoneTrack: NumoMilestones,
-  stackTimeline: VoltLabStack,
-  bentoGrid: MihwarBento,
-  broadsheet: NasaqBroadsheet,
-  filmstrip: KadrFilmstrip,
-  luggageChapters: SabkChapters,
-  vsDuel: FariqDuel,
-  kineticRibbons: RiwaqRibbons,
-  monolithConfigurator: SarhConfigurator,
-};
-
-/** Template id -> paradigm cover component (undefined = generic). */
+/** Template id -> lazy paradigm cover component (undefined = generic). */
 export function paradigmCoverComponentFor(
   templateId: string,
-): React.FC<ParadigmCoverProps> | undefined {
-  const features = getTemplateFeatures(templateId);
-  if (!features) return undefined;
-  for (const [flag, component] of Object.entries(PARADIGM_COVER_COMPONENTS)) {
-    if ((features as Record<string, unknown>)[flag]) return component;
-  }
-  return undefined;
+): ParadigmComponent | undefined {
+  const flag = paradigmFlagFor(
+    getTemplateFeatures(templateId) as Record<string, unknown> | undefined,
+  );
+  // Inferno has its own firstFoldOnly cover extraction above.
+  if (!flag || flag === 'infernoPizza') return undefined;
+  return PARADIGM_COMPONENTS[flag];
 }
 
 /**
@@ -4548,7 +4492,7 @@ export function paradigmCoverComponentFor(
 const ParadigmCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
-  component: React.FC<ParadigmCoverProps>;
+  component: ParadigmComponent;
 }> = ({ theme, layout, component: Component }) => (
   <div
     dir="rtl"
@@ -4556,6 +4500,11 @@ const ParadigmCoverFirstFold: React.FC<{
     className="pointer-events-none h-full w-full overflow-hidden select-none"
     style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily }}
   >
+    <Suspense
+      fallback={
+        <div className="h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
+      }
+    >
     <Component
       products={theme.products}
       currency="ج.م"
@@ -4575,6 +4524,7 @@ const ParadigmCoverFirstFold: React.FC<{
       onCodSubmit={async () => ({ ok: false, error: 'cover' })}
       storeName={theme.storeName}
     />
+    </Suspense>
   </div>
 );
 
@@ -5008,7 +4958,12 @@ export const TemplateLiveStorefront: React.FC<{
   // every other paradigm template's card.
   const infernoBody =
     interactive && template.id === 'inferno' && demo ? (
-      <InfernoPizza
+      <Suspense
+        fallback={
+          <div className="min-h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
+        }
+      >
+      <LazyInfernoPizza
         products={theme.products}
         currency="ج.م"
         accent={theme.accent}
@@ -5049,6 +5004,7 @@ export const TemplateLiveStorefront: React.FC<{
         initialLang={storeLangHint ?? 'en'}
         onLangChange={onStoreLangChange}
       />
+      </Suspense>
     ) : null;
   const body = infernoBody ?? (
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} onStoreLangChange={onStoreLangChange} />
