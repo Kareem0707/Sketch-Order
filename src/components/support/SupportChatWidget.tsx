@@ -15,9 +15,11 @@
 // unread badge) plus a Realtime subscription attempt — guests get
 // no Realtime events by design (RLS gives anon nothing, so another
 // visitor's thread can never leak), polling is the reliable path.
+import '../../platform.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
   MASCOT_FALLBACK_SRC,
   MASCOT_SRC,
@@ -37,6 +39,7 @@ import {
 import { SupportAttachments } from './SupportAttachments';
 import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
 import { SupportComposer, type ComposerFile } from './SupportComposer';
+import { formatDateArLatin } from '../../utils/format-numbers';
 
 const QUICK_CHIPS = [
   'عايز أعمل متجر لمنتجاتي',
@@ -48,11 +51,9 @@ const QUICK_CHIPS = [
 const GREETING =
   'أهلاً بيك في Sketch Order، أنا مساعد الدعم، اسألني عن الباقات أو متجرك أو طلبك، ولو محتاج تبعت صورة أو ملف ارفقه هنا على طول.';
 
-const timeLabel = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
-};
+// TZ-1: Cairo wall time, Western digits.
+const timeLabel = (iso: string): string =>
+  formatDateArLatin(iso, { hour: 'numeric', minute: '2-digit' });
 
 const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   const [src, setSrc] = useState(MASCOT_SRC);
@@ -185,13 +186,10 @@ export const SupportChatWidget: React.FC = () => {
   }, [visitorId, applyThread, nextSignal]);
 
   // Initial load (badge) + polling: 8s open, 30s closed.
+  // MT-5: hidden tabs don't poll; returning fires immediately.
   useEffect(() => {
     void refresh();
-    const tick = window.setInterval(
-      () => void refresh(),
-      open ? 8000 : 30000,
-    );
-    return () => window.clearInterval(tick);
+    return startVisibilityPoll(() => refresh(), open ? 8000 : 30000);
   }, [refresh, open]);
 
   // CODE-2: sign-out / account switch wiped the support keys —

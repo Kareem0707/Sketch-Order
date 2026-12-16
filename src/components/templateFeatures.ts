@@ -440,22 +440,8 @@ export function qtyOptionTotal(unitPrice: number, option: QtyOption): number {
   return Math.max(0, total);
 }
 
-/**
- * Prepaid (InstaPay / Vodafone Cash) price: pct% off, rounded HALF DOWN
- * to whole EGP. The spec sheets' worked examples all round an exact
- * .5 down (1,350→1,282, 6,850→6,507, 1,790→1,700, 1,390→1,320,
- * 2,250→2,137) while .75 still rounds up (945→898) — plain round()
- * breaks the five .5 cases and plain floor() breaks Nada. Integer
- * math below is round-half-down for integer totals and integer pct,
- * with no float error.
- * Batch 15 (2026-12-10): every paradigm template offers −5% for
- * prepaid; the receipt is sent via WhatsApp after confirmation and the
- * choice is recorded in the order's discountNote (see Rashfa). The
- * tenant order itself always records paymentMethod 'cash_on_delivery'.
- */
-export function prepaidPrice(total: number, pct = 5): number {
-  return Math.floor((total * (100 - pct) + 49) / 100);
-}
+import { prepaidPrice } from '../lib/merchantPayments';
+export { prepaidPrice };
 
 // ---------------------------------------------------------------------------
 // Athar — Vertical Accordion Blinds (luxury perfume)

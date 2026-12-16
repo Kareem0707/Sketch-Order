@@ -1012,7 +1012,7 @@ const DemoNewsletter: React.FC<{ theme: TemplateCardTheme; compact?: boolean }> 
       }}
     >
       <input
-        type="email"
+        type="email" dir="ltr"
         required
         placeholder={st('البريد الإلكتروني للنشرة — خصم 10%')}
         aria-label={st('البريد الإلكتروني للنشرة')}
