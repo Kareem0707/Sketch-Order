@@ -5,7 +5,7 @@
       "destination": "/api/router?__path=$1"
     },
     {
-      "source": "/(templates|studio|privacy|track|admin|store/.+|demo/.+|portal(/.*)?)?",
+      "source": "/(templates|studio|privacy|terms|track|admin|store/.+|demo/.+|portal(/.*)?)?",
       "destination": "/index.html"
     }
   ],
@@ -102,5 +102,11 @@
     "api/router.ts": {
       "maxDuration": 30
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/maintenance",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }
