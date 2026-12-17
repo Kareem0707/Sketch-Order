@@ -24,7 +24,7 @@
 // of the modal height; its own page background covers the area instead
 // of the modal's white. No max-w cap strands the content anymore.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
@@ -33,16 +33,19 @@ import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle }
 import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { StoreCartProvider, useDemoStore, type SheetBounds } from './storefront/DemoStoreContext';
-import { QuickViewDrawer } from './storefront/QuickViewDrawer';
-import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
-import { DesktopPreviewFrame } from './PreviewTopBar';
+import {
+  DeferredDemoSheets,
+  DesktopPreviewFrame,
+  isSmallPreviewViewport,
+  useSmallPreviewViewport,
+} from './PreviewTopBar';
 import { TemplateLikeButton } from './TemplateLikeButton';
 import { useFavorites } from '../lib/favorites';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { playClick } from '../utils/soundEffects';
-import { useZeroDelayFirstRow } from './storefront/zeroDelay';
+import { promoteFirstRowImages } from './storefront/zeroDelay';
 import { getOptimizedImageAttrs } from '../utils/smart-image';
 import { useTemplateOverrides } from '../lib/templateOverrides';
 
@@ -51,8 +54,15 @@ import { useTemplateOverrides } from '../lib/templateOverrides';
 // pointerover listener in this module preloads the hero-desktop
 // candidate when a gallery card (.fx-tilt-card) is first hovered —
 // by click time the modal hero is already in cache. Deduped per src.
+// Crash fix (2026-12-17): hover-capable wide screens ONLY. On a phone
+// a tap fires pointerover right before click, so this used to start a
+// sync-decoding 2048px hero fetch at the exact moment the modal was
+// mounting its heaviest render — pure memory pressure on WebKit.
 const preloadedHeroes = new Set<string>();
-if (typeof document !== 'undefined') {
+if (
+  typeof document !== 'undefined' &&
+  window.matchMedia('(hover: hover) and (min-width: 768px)').matches
+) {
   document.addEventListener(
     'pointerover',
     (e) => {
@@ -111,7 +121,16 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // M6: re-render with the merged override (name/colours/products/
   // motion) when overrides load or change under the open modal.
   useTemplateOverrides();
-  const [mode, setMode] = useState<PreviewMode>(initialMode);
+  // Crash fix (2026-12-17): below 768px the preview is FORCED to
+  // native mobile mode whatever the gallery mode is — the scaled
+  // 1280px desktop miniature inside a blurred full-screen overlay is
+  // what killed Kareem's iPhone tab. The switcher hides there too;
+  // rotating/resizing back to >=768px restores the chosen mode.
+  const smallViewport = useSmallPreviewViewport();
+  const [chosenMode, setMode] = useState<PreviewMode>(() =>
+    isSmallPreviewViewport() ? 'mobile' : initialMode,
+  );
+  const mode: PreviewMode = smallViewport ? 'mobile' : chosenMode;
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = templateCardTheme(template);
 
@@ -209,7 +228,33 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // the page behind the preview can no longer scroll.
   // The modal is mounted ONLY while open, so the lock is always active.
   useBodyScrollLock(true);
-  useZeroDelayFirstRow([template.id, mode]);
+  // Crash fix: on small viewports, while the modal is open the page
+  // behind it (gallery / home, with its mounted covers) is
+  // visibility:hidden — layout and scroll position are preserved
+  // exactly, but WebKit no longer has to composite/retain that whole
+  // layer tree under the modal. The modal itself portals to <body>,
+  // outside #root, so it is unaffected. Desktop keeps the page
+  // visible under its backdrop-blur, exactly as before.
+  useEffect(() => {
+    if (!smallViewport) return;
+    const root = document.getElementById('root');
+    if (!root) return;
+    const previous = root.style.visibility;
+    root.style.visibility = 'hidden';
+    return () => {
+      root.style.visibility = previous;
+    };
+  }, [smallViewport]);
+  // Zero-delay first row (hero + 4 products eager/sync) is a desktop
+  // nicety; on a phone sync-decoding full-size images during mount is
+  // part of the crash pressure, so small viewports skip it and keep
+  // the images' own lazy/async attributes.
+  useLayoutEffect(() => {
+    if (smallViewport) return;
+    promoteFirstRowImages();
+    const raf = requestAnimationFrame(() => promoteFirstRowImages());
+    return () => cancelAnimationFrame(raf);
+  }, [template.id, mode, smallViewport]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -228,7 +273,11 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   return createPortal(
     <StoreCartProvider theme={theme} sheetBounds={sheetBounds}>
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-4"
+      // Crash fix: NO full-screen backdrop-blur below md — blurring the
+      // whole gallery under the modal is a full-viewport composited
+      // pass WebKit pays for in memory (platform.css already bans
+      // full-screen backdrop-filter). Desktop keeps the blur.
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-2 sm:p-4 md:backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
@@ -253,14 +302,20 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           <p className="min-w-0 max-w-[92px] truncate text-[14px] font-extrabold sm:max-w-none sm:text-base sm:font-black" dir="auto">
             {formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
           </p>
-          <ModeSwitcher
-            mode={mode}
-            onChange={setMode}
-            desktopLabel={t('gallery.modeDesktop')}
-            mobileLabel={t('gallery.modeMobile')}
-            isDarkMode={isDarkMode}
-            compact
-          />
+          {/* Wrapper keeps the 3-column top-bar grid intact when the
+              switcher hides on small viewports (forced mobile). */}
+          <div className="min-w-0">
+            {!smallViewport && (
+              <ModeSwitcher
+                mode={mode}
+                onChange={setMode}
+                desktopLabel={t('gallery.modeDesktop')}
+                mobileLabel={t('gallery.modeMobile')}
+                isDarkMode={isDarkMode}
+                compact
+              />
+            )}
+          </div>
           <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 sm:gap-3">
           <TemplateLikeButton
             slug={template.id}
@@ -403,8 +458,9 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
           )
         )}
       </div>
-      <QuickViewDrawer />
-      <CartCheckoutSheet />
+      {/* Crash fix: vaul sheets mount lazily on first open, not with
+          the modal's initial render. */}
+      <DeferredDemoSheets />
       <DemoToast />
     </div>
     </StoreCartProvider>,

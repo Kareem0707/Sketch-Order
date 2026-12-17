@@ -31,7 +31,7 @@
 import '../platform.css';
 import '../storefront.css';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { ArrowLeft, Hammer } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import {
@@ -45,21 +45,21 @@ import {
   useDemoStore,
   type SheetBounds,
 } from './storefront/DemoStoreContext';
-import { QuickViewDrawer } from './storefront/QuickViewDrawer';
-import { CartCheckoutSheet } from './storefront/CartCheckoutSheet';
 import {
+  DeferredDemoSheets,
   DesktopPreviewFrame,
   PhonePreviewFrame,
   PreviewBackLink,
   PreviewTopBar,
   initialPreviewMode,
+  useSmallPreviewViewport,
   type PreviewMode,
 } from './PreviewTopBar';
 import { useLanguage } from '../i18n';
 import { TemplateLikeButton } from './TemplateLikeButton';
 import { useFavorites } from '../lib/favorites';
 import { playClick } from '../utils/soundEffects';
-import { useZeroDelayFirstRow } from './storefront/zeroDelay';
+import { promoteFirstRowImages } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
 import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
 import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
@@ -95,7 +95,12 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   const { isFavorite, toggleFavorite } = useFavorites();
   const theme = templateCardTheme(template);
   const title = formatTemplateDisplayTitle(template.name, template.nameEn);
-  const [mode, setMode] = useState<PreviewMode>(initialPreviewMode);
+  const [chosenMode, setMode] = useState<PreviewMode>(initialPreviewMode);
+  // Crash fix (2026-12-17): below 768px the demo is native mobile only
+  // — toggling to the scaled 1280px miniature on a phone is the same
+  // WebKit layer/memory pressure that killed the preview modal.
+  const smallViewport = useSmallPreviewViewport();
+  const mode: PreviewMode = smallViewport ? 'mobile' : chosenMode;
   // M5 Merchant OS plan preview (demo): switching re-renders the
   // merchant-tools strip locks/quotas; nothing is bought or saved.
   const [previewPlan, setPreviewPlan] = useState<MerchantPlanId>(() => {
@@ -119,7 +124,14 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
     if (template.id === 'inferno') return 'en';
     return lang === 'en' ? 'en' : 'ar';
   });
-  useZeroDelayFirstRow([template.id, mode]);
+  // Zero-delay sync first row is desktop-only (crash fix): phones keep
+  // lazy/async image decoding.
+  useLayoutEffect(() => {
+    if (smallViewport) return;
+    promoteFirstRowImages();
+    const raf = requestAnimationFrame(() => promoteFirstRowImages());
+    return () => cancelAnimationFrame(raf);
+  }, [template.id, mode, smallViewport]);
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
     setSheetBounds((prev) =>
@@ -259,8 +271,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
         )}
 
         </div>
-        <QuickViewDrawer />
-        <CartCheckoutSheet />
+        <DeferredDemoSheets />
         </StoreLanguageProvider>
         <DemoToast />
       </div>

@@ -614,12 +614,12 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     // Atelier (2026-12-17): Special tier locked palette.
     id: 'atelier',
     name: 'Atelier',
-    hint: 'كوتور فاخر — #B08D2E على #F6F1E7',
-    dark: false,
+    hint: 'كوتور فاخر — #B08D2E على #0B0906',
+    dark: true,
     accent: '#B08D2E',
-    bgPage: '#F6F1E7',
-    cardBg: '#FFFDF8',
-    textColor: '#1C1917',
+    bgPage: '#0B0906',
+    cardBg: '#171208',
+    textColor: '#F3EAD8',
   },
   {
     // Stride (2026-12-17): Special tier locked palette.

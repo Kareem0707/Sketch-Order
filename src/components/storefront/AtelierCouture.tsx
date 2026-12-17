@@ -1,15 +1,22 @@
 // AtelierCouture — ATELIER (luxury fashion / couture), Special tier.
-// Locked art direction: Swiss museum editorial + Parisian runway —
-// 1px golden-ratio hairline framing, cathedral-arch / capsule masks,
-// serene typography, sculptural whitespace. Desktop: asymmetrical
-// pinned-chapter storytelling (sticky garment, scrolling styling
-// notes), silk multi-depth parallax, hover fabric/alternate-angle
-// crossfade. Mobile native: magazine vertical editorial, swipe deck
-// of outfit angles, frosted-glass bottom pill nav (thumb zone),
-// slide-up size-guide/drape sheet, 100dvh + safe-area + 44px.
-// Cart/COD = shared special commerce sheets. Accent = WCAG engine.
+// Locked art direction (radical redesign 2026-12-17, Kareem: the old
+// cream split-hero looked like a generic template): an OBSIDIAN
+// MUSEUM VAULT. The storefront is an exhibition hall, not a shop
+// page — a colonnade of tall narrow arch portals (the hero garment
+// fragmented across the middle three, flanked by product portals),
+// the brand name set as giant architecture across the portal bases,
+// numbered exhibition plaques (Nº 01…), a hairline floor-plan grid,
+// a diagonal light shaft, an outlined ghost index numeral and a
+// vertical exhibition rail. Desktop: hall composition with a glass
+// wall-label plaque carrying headline + CTA. Mobile native: stacked
+// colonnade portals full-bleed, giant type, frosted thumb dock,
+// slide-up size-guide sheet, 100dvh + safe-area + 44px targets.
+// Cart/COD = shared special commerce sheets. Accent = WCAG engine
+// derived on the dark surfaces, so accentText/mutedText stay AA for
+// any merchant accent. Cover = demo = Studio: firstFoldOnly renders
+// this exact hero at native 1280×800 / 390×844.
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowDown, Ruler, ShoppingBag } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Ruler, ShoppingBag } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
@@ -25,15 +32,19 @@ export type AtelierCoutureProps = SpecialCommerceProps;
 // Hero: verified 2026-12-17 (HEAD 200 + viewed, no women, no brands).
 const HERO_IMG = 'https://images.pexels.com/photos/12299940/pexels-photo-12299940.jpeg?auto=compress&cs=tinysrgb&w=1600';
 const SILK_IMG = 'https://images.pexels.com/photos/17325401/pexels-photo-17325401.jpeg?auto=compress&cs=tinysrgb&w=900';
-const BG = '#F6F1E7';
-const CARD = '#FFFDF8';
-const INK = '#1C1917';
+// Obsidian vault surfaces (warm black) + bone ink. The accent token
+// engine derives accentText / mutedText against these two surfaces,
+// so every text pairing holds WCAG AA on the dark ground.
+const BG = '#0B0906';
+const CARD = '#171208';
+const INK = '#F3EAD8';
 
 const COPY = {
   ar: {
     kicker: 'دار أزياء — مجموعة الموسم', headlineA: 'الهدوء', headlineB: 'هو الفخامة',
     sub: 'قطع كوتور وريدي-تو-وير بقصّات معمارية وخامات طبيعية. كل قطعة بتتخيّط بعناية وبتعيش معاك سنين.',
     shop: 'اكتشف المجموعة', chapters: ['المجموعة', 'الحكاية', 'القطع', 'المقاسات'],
+    exhibit: 'المعرض', hall: 'قاعة الكوتور', scroll: 'مرّر للأسفل',
     story: 'حكاية الدار', notes: [
       ['القماش أولاً', 'حرير وكشمير وصوف طبيعي، بنختار الخامة قبل ما نرسم القصّة.'],
       ['قصّة معمارية', 'خطوط نظيفة ونسب مدروسة زي واجهات المتاحف السويسرية.'],
@@ -55,6 +66,7 @@ const COPY = {
     kicker: 'MAISON — SEASON COLLECTION', headlineA: 'QUIET', headlineB: 'IS LUXURY',
     sub: 'Couture and minimal ready-to-wear with architectural cuts and natural cloth. Every piece is made to live with you for years.',
     shop: 'EXPLORE THE COLLECTION', chapters: ['COLLECTION', 'STORY', 'PIECES', 'SIZES'],
+    exhibit: 'EXHIBITION', hall: 'HALL OF COUTURE', scroll: 'SCROLL',
     story: 'THE MAISON STORY', notes: [
       ['Cloth first', 'Silk, cashmere and natural wool — the fabric is chosen before the cut is drawn.'],
       ['Architectural cut', 'Clean lines and studied proportions, like a Swiss museum facade.'],
@@ -75,13 +87,28 @@ const COPY = {
 } as const;
 
 const CSS = `
-@keyframes at-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-.at-rise{animation:at-rise .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes at-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes at-portal{from{opacity:0;transform:translateY(56px)}to{opacity:1;transform:none}}
+@keyframes at-rail{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.at-rise{animation:at-rise .85s cubic-bezier(.22,1,.36,1) both}
+.at-portal{animation:at-portal 1s cubic-bezier(.22,1,.36,1) both}
+.at-rail-track{animation:at-rail 26s linear infinite}
+.at-outline{color:transparent;-webkit-text-stroke:1.5px var(--at-stroke,rgba(243,234,216,.4))}
+.at-grid{background-image:linear-gradient(rgba(243,234,216,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(243,234,216,.055) 1px,transparent 1px);background-size:76px 76px}
 .at-card .at-alt{opacity:0;transition:opacity .55s ease}
-@media(hover:hover){.at-card:hover .at-alt{opacity:1}.at-card:hover .at-main{transform:scale(1.04)}}
-.at-main{transition:transform .7s cubic-bezier(.22,1,.36,1)}
-@media(prefers-reduced-motion:reduce){.at-rise{animation:none}.at-main,.at-card .at-alt{transition:none}}
+.at-card .at-main{transition:transform .8s cubic-bezier(.22,1,.36,1)}
+@media(hover:hover){.at-card:hover .at-alt{opacity:1}.at-card:hover .at-main{transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.at-rise,.at-portal,.at-rail-track{animation:none}.at-card .at-main,.at-card .at-alt{transition:none}}
 `;
+
+/** Giant brand-as-architecture type size, bucketed by name length so
+ *  a long merchant name never bursts the hall (fixed px: the cover
+ *  stage is native 1280 / 390, vw would break cover = demo). */
+function giantSize(name: string, desktop: boolean): number {
+  const n = [...name.trim()].length;
+  if (desktop) return n <= 6 ? 202 : n <= 8 ? 176 : n <= 11 ? 138 : n <= 15 ? 106 : 82;
+  return n <= 6 ? 86 : n <= 8 ? 74 : n <= 11 ? 58 : n <= 15 ? 46 : 38;
+}
 
 export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   const { products, accent, formatPrice, layout, storeName, initialLang,
@@ -94,8 +121,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   const t = COPY[lang];
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const rootRef = useRef<HTMLDivElement>(null);
-  const storyRef = useRef<HTMLElement>(null);
-  const progress = useScrollProgress(storyRef);
+  const progress = useScrollProgress();
   const [chapter, setChapter] = useState('collection');
   const [filter, setFilter] = useState('ALL');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -115,27 +141,317 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
   };
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
+  const heroH = firstFoldOnly ? (desktop ? 800 : 844) : '100dvh';
+  const giant = giantSize(storeName, desktop);
+
+  /* One arch portal of the colonnade. `slice` fragments the hero
+   * garment across the middle portals (background-position steps);
+   * flank portals hold a whole product. Numbered plaque chip on the
+   * crown, base melting into the vault floor. */
+  const portal = (
+    key: string, index: number, heightPct: number,
+    img: string, sliceX: number | null, label: string,
+  ) => (
+    <div key={key} aria-hidden="true" className="relative min-w-0 flex-1"
+      style={{
+        height: `${heightPct}%`,
+        transform: reduced || !desktop
+          ? undefined
+          : `translateY(${progress * (index % 2 ? -26 : 18)}px)`,
+      }}>
+      <div className="at-portal relative h-full"
+        style={{ animationDelay: `${index * 110}ms` }}>
+      {/* echo arch — the colonnade's second skin */}
+      <div className="absolute -inset-x-2 -top-2 bottom-0"
+        style={{
+          borderRadius: '999px 999px 0 0',
+          border: `1px solid ${tokens.hairline}`,
+        }} />
+      <div className="relative h-full w-full overflow-hidden"
+        style={{
+          borderRadius: '999px 999px 0 0',
+          border: `1px solid ${tokens.hairlineStrong}`,
+          background: CARD,
+        }}>
+        {sliceX !== null ? (
+          <div className="absolute inset-0" style={{
+            backgroundImage: `url(${img})`,
+            backgroundSize: 'cover',
+            backgroundPosition: `${sliceX}% 16%`,
+          }} />
+        ) : (
+          <img src={img} alt="" loading={index === 0 ? 'eager' : 'lazy'} decoding="async"
+            className="absolute inset-0 h-full w-full object-cover" />
+        )}
+        <img src={SILK_IMG} alt="" loading="lazy" decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay" />
+        {/* vault shading: crown light, floor melt */}
+        <div className="pointer-events-none absolute inset-0" style={{
+          background: `linear-gradient(180deg, rgba(11,9,6,.34) 0%, transparent 26%, transparent 62%, ${BG} 100%)`,
+        }} />
+        <div className="absolute inset-x-0 top-4 flex justify-center">
+          <span className="px-2.5 py-1 text-[10px] font-black tracking-[0.24em] tabular-nums"
+            style={{
+              background: 'rgba(11,9,6,.78)', color: INK,
+              border: `1px solid ${tokens.hairlineStrong}`,
+              backdropFilter: 'blur(6px)',
+            }}>
+            Nº {String(index + 1).padStart(2, '0')}
+          </span>
+        </div>
+        <p className="absolute inset-x-1 bottom-[13%] truncate text-center text-[10px] font-black tracking-[0.2em]"
+          style={{ color: INK, textShadow: '0 1px 10px rgba(0,0,0,.9)' }}>
+          {label}
+        </p>
+      </div>
+      </div>
+    </div>
+  );
+
+  const giantWord = (size: number) => (
+    <div aria-hidden="true" className="pointer-events-none relative select-none text-center"
+      style={{ lineHeight: 0.82 }}>
+      <span className="at-outline absolute inset-x-0 top-0 whitespace-nowrap font-black uppercase"
+        style={{
+          fontSize: size, letterSpacing: '-0.01em',
+          transform: `translate(${desktop ? 7 : 4}px, ${desktop ? 7 : 4}px)`,
+          ['--at-stroke' as string]: tokens.hairlineStrong,
+        }}>
+        {storeName}
+      </span>
+      <span className="relative whitespace-nowrap font-black uppercase"
+        style={{
+          fontSize: size, letterSpacing: '-0.01em', color: INK,
+          textShadow: '0 18px 60px rgba(0,0,0,.85)',
+        }}>
+        {storeName}
+      </span>
+    </div>
+  );
+
+  const header = (
+    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+      style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
+      <p className="min-w-0 truncate text-[15px] font-black tracking-[0.3em] uppercase">{storeName}</p>
+      {desktop ? (
+        <p aria-hidden="true" className="text-[11px] font-black tracking-[0.42em] tabular-nums"
+          style={{ color: tokens.accentText }}>
+          {t.exhibit} Nº 01 — {t.hall}
+        </p>
+      ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        <StoreLanguagePill value={lang} onChange={flipLang} dark />
+        <button type="button" onClick={commerce.openCart} aria-label={t.cart}
+          className="sp-tap sp-focus relative grid place-items-center"
+          style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK, background: 'rgba(11,9,6,.55)' }}>
+          <ShoppingBag size={19} />
+          {commerce.cartCount ? (
+            <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center px-1 text-[11px] font-black"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+              {commerce.cartCount}
+            </span>) : null}
+        </button>
+      </div>
+    </header>
+  );
+
+  const vaultBackdrop = (
+    <>
+      <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0" />
+      {/* diagonal light shaft across the hall */}
+      <div aria-hidden="true" className="pointer-events-none absolute"
+        style={{
+          top: '-22%', insetInlineEnd: '16%', width: desktop ? 340 : 190, height: '150%',
+          transform: 'rotate(18deg)',
+          background: `linear-gradient(90deg, transparent, ${tokens.glow} 42%, rgba(243,234,216,.14) 55%, transparent)`,
+          opacity: 0.5, mixBlendMode: 'screen',
+        }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+        style={{ background: `radial-gradient(90% 70% at 50% 30%, transparent 40%, ${BG} 96%)` }} />
+    </>
+  );
+
+  const hero = (
+    <section data-at-section="collection" className="relative overflow-hidden"
+      style={{ height: heroH, background: BG }}>
+      {vaultBackdrop}
+      {header}
+
+      {desktop ? (
+        <>
+          {/* ghost index numeral, hall-scale */}
+          <span aria-hidden="true"
+            className="at-outline pointer-events-none absolute select-none font-black tabular-nums"
+            style={{
+              top: 54, insetInlineStart: 18, fontSize: 240, lineHeight: 1,
+              ['--at-stroke' as string]: 'rgba(243,234,216,.16)',
+            }}>
+            01
+          </span>
+
+          {/* THE COLONNADE — five arch portals, asymmetric skyline */}
+          <div className="absolute bottom-[15%] top-[12%] flex items-end gap-4"
+            style={{ insetInlineStart: '27%', insetInlineEnd: '6.5%' }}>
+            {portal('p1', 0, 66, visible[0]?.imageUrl ?? SILK_IMG, null,
+              visible[0]?.category ?? t.hall)}
+            {portal('p2', 1, 96, HERO_IMG, 8, t.hall)}
+            {portal('p3', 2, 82, HERO_IMG, 50, t.hall)}
+            {portal('p4', 3, 100, HERO_IMG, 92, t.hall)}
+            {portal('p5', 4, 70, visible[2]?.imageUrl ?? SILK_IMG, null,
+              visible[2]?.category ?? t.hall)}
+          </div>
+          {/* hall floor line under the portals */}
+          <div aria-hidden="true" className="absolute inset-x-0"
+            style={{
+              bottom: '15%', height: 1,
+              background: `linear-gradient(90deg, transparent, ${tokens.hairlineStrong} 30%, ${tokens.hairlineStrong} 78%, transparent)`,
+            }} />
+
+          {/* wall-label plaque: headline + CTA, museum label style */}
+          <div className="at-rise absolute z-20 w-[330px] p-6"
+            style={{
+              insetInlineStart: 40, top: '23%',
+              background: 'color-mix(in srgb, #171208 86%, transparent)',
+              border: `1px solid ${tokens.hairlineStrong}`,
+              backdropFilter: 'blur(14px)',
+              boxShadow: '0 34px 80px rgba(0,0,0,.6)',
+            }}>
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-black tracking-[0.3em] tabular-nums"
+                style={{ color: tokens.accentText }}>Nº 01</span>
+              <span aria-hidden="true" className="h-px flex-1" style={{ background: tokens.hairline }} />
+              <span className="text-[10px] font-black tracking-[0.3em]"
+                style={{ color: tokens.mutedText }}>{t.hall}</span>
+            </div>
+            <p className="mt-5 text-[11px] font-black tracking-[0.32em]"
+              style={{ color: tokens.accentText }}>{t.kicker}</p>
+            <h1 className="mt-3 text-[46px] font-black leading-[1.04]">
+              {t.headlineA}<br />
+              <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
+            </h1>
+            <p className="mt-4 text-[14px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <button type="button" onClick={() => scrollTo('pieces')}
+              className="sp-tap sp-focus mt-6 flex w-full items-center justify-center gap-2 px-6 py-3.5 text-[13px] font-black tracking-[0.18em]"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+              {t.shop}
+              <ArrowUpRight size={16} aria-hidden="true"
+                style={{ transform: dir === 'rtl' ? 'scaleX(-1)' : undefined }} />
+            </button>
+          </div>
+
+          {/* vertical exhibition rail on the hall's end wall */}
+          <div aria-hidden="true" className="absolute bottom-0 top-0 z-10 overflow-hidden"
+            style={{ insetInlineEnd: 14, width: 22 }}>
+            <div className="at-rail-track flex flex-col items-center">
+              {[0, 1].map((half) => (
+                <span key={half} className="whitespace-nowrap py-6 text-[11px] font-black tracking-[0.55em]"
+                  style={{ writingMode: 'vertical-rl', color: tokens.accentText }}>
+                  ATELIER · EXHIBITION Nº 01 · {t.hall} · ATELIER · EXHIBITION Nº 01 ·&nbsp;
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* brand as architecture, standing on the hall floor */}
+          <div className="absolute inset-x-0 z-20" style={{ bottom: '3.5%' }}>
+            {giantWord(giant)}
+          </div>
+          <p aria-hidden="true"
+            className="absolute z-20 flex items-center gap-2 text-[10px] font-black tracking-[0.4em]"
+            style={{ bottom: 18, insetInlineStart: 40, color: tokens.mutedText }}>
+            {t.scroll} <ArrowDown size={13} />
+          </p>
+        </>
+      ) : (
+        <div className="relative z-10 flex h-full flex-col px-5"
+          style={{
+            paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 60px))',
+            paddingBottom: 'max(104px, calc(env(safe-area-inset-bottom) + 92px))',
+          }}>
+          <span aria-hidden="true"
+            className="at-outline pointer-events-none absolute select-none font-black tabular-nums"
+            style={{
+              top: 44, insetInlineEnd: 6, fontSize: 132, lineHeight: 1,
+              ['--at-stroke' as string]: 'rgba(243,234,216,.15)',
+            }}>
+            01
+          </span>
+          <div className="at-rise relative">
+            <p className="flex items-center gap-3 text-[10px] font-black tracking-[0.32em] tabular-nums"
+              style={{ color: tokens.accentText }}>
+              <span>{t.exhibit} Nº 01</span>
+              <span aria-hidden="true" className="h-px w-10" style={{ background: tokens.hairlineStrong }} />
+              <span style={{ color: tokens.mutedText }}>{t.hall}</span>
+            </p>
+            <h1 className="mt-3 text-[42px] font-black leading-[1.05]">
+              {t.headlineA}{' '}
+              <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
+            </h1>
+            <p className="mt-2 text-[11px] font-black tracking-[0.28em]"
+              style={{ color: tokens.mutedText }}>{t.kicker}</p>
+          </div>
+
+          {/* stacked colonnade: hero fragmented across three portals */}
+          <div className="relative mt-5 flex min-h-[230px] flex-1 items-end gap-2.5">
+            {portal('m1', 0, 86, HERO_IMG, 6, t.hall)}
+            {portal('m2', 1, 100, HERO_IMG, 50, t.hall)}
+            {portal('m3', 2, 86, HERO_IMG, 94, t.hall)}
+          </div>
+          <div aria-hidden="true" className="h-px w-full"
+            style={{ background: `linear-gradient(90deg, transparent, ${tokens.hairlineStrong}, transparent)` }} />
+
+          <div className="relative z-20 -mt-9">
+            {giantWord(giant)}
+          </div>
+          <p className="mt-3 line-clamp-2 text-center text-[13.5px] leading-relaxed"
+            style={{ color: tokens.mutedText }}>{t.sub}</p>
+          <button type="button" onClick={() => scrollTo('pieces')}
+            className="sp-tap sp-focus mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-black tracking-[0.16em]"
+            style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+            {t.shop} <ArrowDown size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </section>
+  );
 
   const card = (p: CustomProduct, i: number) => (
     <article key={p.id} className="at-card" data-at-product={p.id}>
-      <div className="relative" style={{ aspectRatio: '3/4' }}>
-        <MaskedMedia variant={i % 2 ? 'capsule' : 'arch'} src={p.imageUrl} alt={p.name}
-          aspectRatio="3 / 4" className="at-main" />
-        <img src={SILK_IMG} alt="" aria-hidden="true" loading="lazy"
+      <div className="relative overflow-hidden"
+        style={{
+          aspectRatio: '3/4', borderRadius: '999px 999px 0 0',
+          border: `1px solid ${tokens.hairlineStrong}`, background: CARD,
+        }}>
+        <img src={p.imageUrl} alt={p.name} loading="lazy" decoding="async"
+          className="at-main absolute inset-0 h-full w-full object-cover" />
+        <img src={SILK_IMG} alt="" aria-hidden="true" loading="lazy" decoding="async"
           className="at-alt pointer-events-none absolute inset-0 h-full w-full object-cover mix-blend-overlay" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+          style={{ background: `linear-gradient(180deg, rgba(11,9,6,.3), transparent 30%, transparent 74%, rgba(11,9,6,.72))` }} />
+        <span aria-hidden="true"
+          className="absolute start-3 top-8 px-2 py-0.5 text-[10px] font-black tracking-[0.22em] tabular-nums"
+          style={{ background: 'rgba(11,9,6,.78)', color: INK, border: `1px solid ${tokens.hairline}` }}>
+          Nº {String(i + 1).padStart(2, '0')}
+        </span>
         {p.badge ? (
-          <span className="absolute start-3 top-10 z-[3] rounded-full px-3 py-1 text-[11px] font-black"
+          <span className="absolute end-3 top-8 px-2.5 py-1 text-[11px] font-black"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{p.badge}</span>
         ) : null}
       </div>
-      <div className="px-1 pt-4 text-center">
-        <p className="text-[11px] font-black tracking-[0.22em]" style={{ color: tokens.mutedText }}>{p.category}</p>
-        <h3 className="mt-1 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug">{p.name}</h3>
-        <div className="mt-2 flex items-center justify-center gap-3">
+      {/* exhibition plaque under the portal */}
+      <div className="px-3.5 py-4"
+        style={{
+          background: CARD,
+          border: `1px solid ${tokens.hairline}`, borderTop: 'none',
+        }}>
+        <p className="truncate text-[10px] font-black tracking-[0.26em]"
+          style={{ color: tokens.accentText }}>{p.category}</p>
+        <h3 className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug">{p.name}</h3>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           {commerce.price(p)}
           <button type="button" onClick={() => commerce.openQuickAdd(p)}
             aria-label={`${t.quickAdd}: ${p.name}`}
-            className="sp-tap sp-focus rounded-full px-4 text-[13px] font-black"
+            className="sp-tap sp-focus px-4 text-[13px] font-black"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {t.quickAdd}
           </button>
@@ -144,80 +460,23 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
     </article>
   );
 
-  const hero = (
-    <section data-at-section="collection" className="relative overflow-hidden"
-      style={{ minHeight: desktop ? '100dvh' : '100dvh' }}>
-      {/* golden-ratio hairline frame */}
-      <div aria-hidden="true" className="pointer-events-none absolute"
-        style={{ inset: desktop ? 28 : 14, border: `1px solid ${tokens.hairline}` }} />
-      <div aria-hidden="true" className="pointer-events-none absolute"
+  const sectionHead = (num: string, title: string) => (
+    <div className="flex items-end gap-4 md:gap-6">
+      <span aria-hidden="true" className="at-outline select-none font-black tabular-nums"
         style={{
-          top: desktop ? 28 : 14, bottom: desktop ? 28 : 14,
-          insetInlineStart: '61.8%', width: 1, background: tokens.hairline,
-        }} />
-      <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-6 py-5 md:px-12"
-        style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
-        <p className="text-lg font-black tracking-[0.28em]">{storeName}</p>
-        <div className="flex items-center gap-2">
-          <StoreLanguagePill value={lang} onChange={flipLang} />
-          <button type="button" onClick={commerce.openCart} aria-label={t.cart}
-            className="sp-tap sp-focus relative grid place-items-center rounded-full"
-            style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK }}>
-            <ShoppingBag size={19} />
-            {commerce.cartCount ? (
-              <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-black"
-                style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-                {commerce.cartCount}
-              </span>) : null}
-          </button>
-        </div>
-      </header>
-
-      {desktop ? (
-        <div className="grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-16 pb-16 pt-28">
-          <div className="at-rise col-span-6">
-            <p className="text-xs font-black tracking-[0.34em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <h1 className="mt-6 text-[92px] font-black leading-[0.98] tracking-tight">
-              {t.headlineA}<br />
-              <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
-            <p className="mt-7 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
-            <button type="button" onClick={() => scrollTo('pieces')}
-              className="sp-tap sp-focus mt-9 rounded-full px-8 py-3.5 text-sm font-black tracking-widest"
-              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-              {t.shop}
-            </button>
-          </div>
-          <div className="relative col-span-6">
-            <div style={{ transform: reduced ? undefined : `translateY(${(progress - 0.5) * -34}px)` }}>
-              <MaskedMedia variant="arch" src={HERO_IMG} alt={storeName}
-                aspectRatio="4 / 5" eager className="mx-auto max-w-[520px]" />
-            </div>
-            <div className="absolute -bottom-8 start-2 w-44"
-              style={{ transform: reduced ? undefined : `translateY(${(progress - 0.5) * 52}px)` }}>
-              <MaskedMedia variant="capsule" src={visible[5]?.imageUrl ?? SILK_IMG}
-                alt="" aspectRatio="3 / 4" />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex min-h-[100dvh] flex-col px-6 pb-32 pt-24">
-          <p className="at-rise text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <h1 className="at-rise mt-4 text-[54px] font-black leading-[1.02]">
-            {t.headlineA}<br /><span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-          </h1>
-          <div className="at-rise mt-7">
-            <MaskedMedia variant="arch" src={HERO_IMG} alt={storeName} aspectRatio="4 / 5" eager />
-          </div>
-          <p className="mt-6 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
-          <button type="button" onClick={() => scrollTo('pieces')}
-            className="sp-tap sp-focus mt-6 flex items-center justify-center gap-2 rounded-full py-3.5 text-sm font-black tracking-widest"
-            style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-            {t.shop} <ArrowDown size={16} />
-          </button>
-        </div>
-      )}
-    </section>
+          fontSize: desktop ? 104 : 64, lineHeight: 0.85,
+          ['--at-stroke' as string]: tokens.hairlineStrong,
+        }}>
+        {num}
+      </span>
+      <div className="min-w-0 pb-1">
+        <p className="text-[10px] font-black tracking-[0.36em] tabular-nums"
+          style={{ color: tokens.accentText }}>{t.exhibit} Nº {num}</p>
+        <h2 className="mt-1 text-3xl font-black leading-tight md:text-5xl">{title}</h2>
+      </div>
+      <span aria-hidden="true" className="mb-3 hidden h-px flex-1 md:block"
+        style={{ background: tokens.hairline }} />
+    </div>
   );
 
   if (firstFoldOnly) {
@@ -237,62 +496,104 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       <style>{CSS}</style>
       {hero}
 
-      {/* Pinned-chapter storytelling (desktop) / magazine notes (mobile) */}
-      <section ref={storyRef} data-at-section="story" className="relative px-6 py-20 md:px-16">
-        <p className="text-xs font-black tracking-[0.34em]" style={{ color: tokens.accentText }}>{t.story}</p>
-        {desktop ? (
-          <div className="mt-10 grid grid-cols-12 gap-10">
-            <div className="col-span-5">
-              <div className="sticky top-24">
+      {/* Hall Nº 02 — the maison story as numbered wall plaques */}
+      <section data-at-section="story" className="relative overflow-hidden px-5 py-20 md:px-16">
+        <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-60" />
+        <div className="relative">
+          {sectionHead('02', t.story)}
+          {desktop ? (
+            <div className="mt-14 grid grid-cols-12 gap-12">
+              <div className="col-span-4">
+                <div className="sticky top-16">
+                  <div className="relative">
+                    <div aria-hidden="true" className="absolute -inset-x-2.5 -top-2.5 bottom-0"
+                      style={{ borderRadius: '999px 999px 0 0', border: `1px solid ${tokens.hairline}` }} />
+                    <MaskedMedia variant="arch" src={visible[6]?.imageUrl ?? HERO_IMG}
+                      alt="" aspectRatio="3 / 4.6" />
+                  </div>
+                  <p className="mt-4 flex items-center justify-between text-[10px] font-black tracking-[0.3em] tabular-nums"
+                    style={{ color: tokens.mutedText }}>
+                    <span>Nº 02</span><span>{t.hall}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="col-span-8">
+                {t.notes.map(([h, b], i) => (
+                  <div key={h} className="flex gap-8 py-12 first:pt-2"
+                    style={{
+                      borderTop: `1px solid ${tokens.hairline}`,
+                      marginInlineStart: i % 2 ? '14%' : 0,
+                    }}>
+                    <span aria-hidden="true" className="at-outline shrink-0 select-none font-black tabular-nums"
+                      style={{
+                        fontSize: 96, lineHeight: 0.85,
+                        ['--at-stroke' as string]: tokens.hairlineStrong,
+                      }}>
+                      0{i + 1}
+                    </span>
+                    <div className="max-w-md pt-2">
+                      <h3 className="text-3xl font-black">{h}</h3>
+                      <p className="mt-3 text-[17px] leading-relaxed" style={{ color: tokens.mutedText }}>{b}</p>
+                      <div aria-hidden="true" className="mt-6 h-px w-24"
+                        style={{ background: tokens.accentStrong }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-10">
+              <div className="relative mx-auto max-w-[300px]">
+                <div aria-hidden="true" className="absolute -inset-x-2 -top-2 bottom-0"
+                  style={{ borderRadius: '999px 999px 0 0', border: `1px solid ${tokens.hairline}` }} />
                 <MaskedMedia variant="arch" src={visible[6]?.imageUrl ?? HERO_IMG}
                   alt="" aspectRatio="3 / 4" />
               </div>
-            </div>
-            <div className="col-span-7 space-y-40 py-24">
-              {t.notes.map(([h, b], i) => (
-                <div key={h} style={{ marginInlineStart: i % 2 ? '18%' : 0, maxWidth: 460 }}>
-                  <p className="text-6xl font-black" style={{ color: tokens.hairlineStrong }}>0{i + 1}</p>
-                  <h2 className="mt-3 text-4xl font-black">{h}</h2>
-                  <p className="mt-3 text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{b}</p>
-                  <div className="mt-6 h-px w-24" style={{ background: tokens.accentStrong }} />
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="mt-8 space-y-10">
-            {t.notes.map(([h, b], i) => (
-              <div key={h} className="border-t pt-6" style={{ borderColor: tokens.hairline }}>
-                <p className="text-4xl font-black" style={{ color: tokens.hairlineStrong }}>0{i + 1}</p>
-                <h2 className="mt-2 text-2xl font-black">{h}</h2>
-                <p className="mt-2 leading-relaxed" style={{ color: tokens.mutedText }}>{b}</p>
+              <div className="mt-10">
+                {t.notes.map(([h, b], i) => (
+                  <div key={h} className="flex gap-5 py-7"
+                    style={{ borderTop: `1px solid ${tokens.hairline}` }}>
+                    <span aria-hidden="true" className="at-outline shrink-0 select-none font-black tabular-nums"
+                      style={{
+                        fontSize: 56, lineHeight: 0.9,
+                        ['--at-stroke' as string]: tokens.hairlineStrong,
+                      }}>
+                      0{i + 1}
+                    </span>
+                    <div>
+                      <h3 className="text-[22px] font-black">{h}</h3>
+                      <p className="mt-1.5 leading-relaxed" style={{ color: tokens.mutedText }}>{b}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Swipe deck of outfit angles (mobile) */}
       {!desktop ? (
-        <SnapDeck ariaLabel={t.pieces} itemWidth="78%">
+        <SnapDeck ariaLabel={t.pieces} itemWidth="74%">
           {visible.slice(0, 6).map((p, i) => card(p, i))}
         </SnapDeck>
       ) : null}
 
-      <section data-at-section="pieces" className="px-6 py-20 md:px-16">
+      {/* Hall Nº 03 — the pieces, each in its own arch portal */}
+      <section data-at-section="pieces" className="relative px-5 py-20 md:px-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-4xl font-black md:text-6xl">{t.pieces}</h2>
+          {sectionHead('03', t.pieces)}
           <button type="button" onClick={() => !isCover && setGuideOpen(true)}
-            className="sp-tap sp-focus flex items-center gap-2 rounded-full px-5 text-sm font-black"
-            style={{ border: `1px solid ${tokens.hairlineStrong}` }}>
-            <Ruler size={16} /> {t.sizeGuide}
+            className="sp-tap sp-focus flex items-center gap-2 px-5 text-sm font-black"
+            style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK, background: CARD }}>
+            <Ruler size={16} aria-hidden="true" /> {t.sizeGuide}
           </button>
         </div>
-        <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
+        <div className="mt-10 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
               onClick={() => setFilter(c)}
-              className="sp-tap sp-focus rounded-full px-5 text-sm font-black"
+              className="sp-tap sp-focus px-5 text-sm font-black tracking-wide"
               style={{
                 background: filter === c ? tokens.accentStrong : 'transparent',
                 color: filter === c ? tokens.accentInk : INK,
@@ -302,16 +603,26 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             </button>
           ))}
         </div>
-        <div className={`mt-12 grid gap-x-8 gap-y-14 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
+        <div className={`mt-12 grid gap-x-5 gap-y-12 md:gap-x-7 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
           {shown.map((p, i) => card(p, i))}
         </div>
       </section>
 
-      <footer className="px-6 pb-36 pt-10 text-center md:px-16 md:pb-16">
-        <div className="mx-auto mb-8 h-px w-40" style={{ background: tokens.hairlineStrong }} />
-        <p className="text-xl font-black">{storeName}</p>
-        <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
-        <div className="mt-8 flex justify-center"><SketchBadge /></div>
+      <footer className="relative overflow-hidden px-5 pb-36 pt-16 text-center md:px-16 md:pb-16"
+        style={{ borderTop: `1px solid ${tokens.hairline}` }}>
+        <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-50" />
+        <div className="relative">
+          <p aria-hidden="true" className="at-outline select-none whitespace-nowrap font-black uppercase"
+            style={{
+              fontSize: desktop ? 120 : 56, lineHeight: 0.9,
+              ['--at-stroke' as string]: 'rgba(243,234,216,.28)',
+            }}>
+            {storeName}
+          </p>
+          <p className="mt-5 text-lg font-black">{storeName}</p>
+          <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
+          <div className="mt-8 flex justify-center"><SketchBadge themeMode="dark" /></div>
+        </div>
       </footer>
 
       {!desktop ? (
@@ -326,8 +637,8 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         title={t.sizeGuide} description={t.drape} rtl={lang === 'ar'}>
         <ul className="space-y-2" style={{ color: INK }}>
           {t.sizes.map(([s, m]) => (
-            <li key={s} className="flex items-center justify-between rounded-2xl px-4 py-3"
-              style={{ border: `1px solid ${tokens.hairline}` }}>
+            <li key={s} className="flex items-center justify-between px-4 py-3"
+              style={{ border: `1px solid ${tokens.hairline}`, background: CARD }}>
               <span className="text-base font-black">{s}</span>
               <span className="text-sm font-bold tabular-nums" style={{ color: tokens.mutedText }}>{m}</span>
             </li>

@@ -391,8 +391,16 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // at lower priority instead of blocking typing.
   const deferredSearchQuery = useDeferredValue(searchQuery);
   // Zone 1 — global preview mode (desktop | mobile). The grid stages and
-  // the modal's viewport switcher both read it.
-  const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
+  // the modal's viewport switcher both read it. Crash fix (2026-12-17):
+  // a phone opens in MOBILE mode (dual-iPhone covers, native mobile
+  // preview) like the home strip already did — defaulting to desktop
+  // on a phone mounted scaled-1280 covers and opened the modal's
+  // 1280px miniature, which killed Kareem's iPhone tab. The toggle
+  // still lets him switch the gallery covers; the modal itself forces
+  // mobile below 768px regardless.
+  const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop',
+  );
   // PERF-01: eager-mount only the real above-fold row(s). Mobile is
   // one tall card per row — mounting 6 full storefront canvases up
   // front was pure waste; the shared IO windows the rest in.

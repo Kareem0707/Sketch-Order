@@ -32,11 +32,11 @@
 // full-width — a phone inside a phone helps nobody.
 // ---------------------------------------------------------------------------
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ModeSwitcher, type PreviewMode } from './marketplaceControls';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
-import type { SheetBounds } from './storefront/DemoStoreContext';
+import { useDemoStore, type SheetBounds } from './storefront/DemoStoreContext';
 import { useLanguage } from '../i18n';
 import { playClick } from '../utils/soundEffects';
 
@@ -47,6 +47,82 @@ export type { PreviewMode };
 export function initialPreviewMode(): PreviewMode {
   return typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'desktop' : 'mobile';
 }
+
+// ---------------------------------------------------------------------------
+// Small-viewport preview guard (iPhone preview-crash fix, 2026-12-17).
+//
+// Kareem's iPhone Chrome died («يتعذّر فتح هذه الصفحة») every time he
+// tapped «معاينة حية» on a desktop-mode card: the gallery defaulted to
+// desktop mode even on a phone, so the modal opened the true-1280px
+// canvas transform-scaled to ~0.29 inside a full-screen backdrop-blur
+// over the still-painted gallery — a multi-megapixel composited layer
+// stack plus full-size image decodes, which WebKit (all iOS browsers)
+// kills under memory/layer pressure. Headless Chromium survives it;
+// a real iPhone does not.
+//
+// Rule: below 768px viewport width every preview surface (modal, demo
+// route, Studio live preview) is FORCED to native mobile mode — the
+// 1280px miniature is never offered on a phone, and the ديسكتوب/موبايل
+// switcher is hidden there. >=768px is byte-identical to before.
+// ---------------------------------------------------------------------------
+
+/** Below this viewport width previews are forced to mobile mode. */
+export const SMALL_PREVIEW_MAX_WIDTH = 768;
+
+export function isSmallPreviewViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < SMALL_PREVIEW_MAX_WIDTH;
+}
+
+/** Live small-viewport flag (rotation / resize aware). */
+export function useSmallPreviewViewport(): boolean {
+  const [small, setSmall] = useState<boolean>(isSmallPreviewViewport);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${SMALL_PREVIEW_MAX_WIDTH - 1}px)`);
+    const onChange = () => setSmall(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return small;
+}
+
+// ---------------------------------------------------------------------------
+// DeferredDemoSheets — quick-view + cart/checkout vaul sheets, mounted
+// only after first opened (same crash fix). Previously both sheets (and
+// vaul) were part of the preview modal's initial render even though
+// they start closed; now their code loads in separate lazy chunks on
+// first open and they stay mounted afterwards so close animations and
+// sheet state behave exactly as before. Must render inside
+// StoreCartProvider (reads the open flags from the demo store).
+// ---------------------------------------------------------------------------
+
+const LazyQuickViewDrawer = React.lazy(() =>
+  import('./storefront/QuickViewDrawer').then((m) => ({ default: m.QuickViewDrawer })),
+);
+const LazyCartCheckoutSheet = React.lazy(() =>
+  import('./storefront/CartCheckoutSheet').then((m) => ({ default: m.CartCheckoutSheet })),
+);
+
+export const DeferredDemoSheets: React.FC = () => {
+  const demo = useDemoStore();
+  const [seen, setSeen] = useState({ quickView: false, cart: false });
+  const quickViewOpen = !!demo?.quickView;
+  const cartOpen = !!demo?.cartOpen;
+  useEffect(() => {
+    if ((quickViewOpen && !seen.quickView) || (cartOpen && !seen.cart)) {
+      setSeen((prev) => ({
+        quickView: prev.quickView || quickViewOpen,
+        cart: prev.cart || cartOpen,
+      }));
+    }
+  }, [quickViewOpen, cartOpen, seen]);
+  return (
+    <Suspense fallback={null}>
+      {seen.quickView && <LazyQuickViewDrawer />}
+      {seen.cart && <LazyCartCheckoutSheet />}
+    </Suspense>
+  );
+};
 
 interface PreviewTopBarProps {
   /** 'dark' = demo route charcoal chrome; 'light' = Studio live preview. */
@@ -70,6 +146,9 @@ export const PreviewTopBar: React.FC<PreviewTopBarProps> = ({
 }) => {
   const { t } = useLanguage();
   const dark = variant === 'dark';
+  // Small-viewport guard: no desktop miniature on a phone, so no
+  // switcher either (the owners force mobile mode below 768px).
+  const smallViewport = useSmallPreviewViewport();
   return (
     <div
       {...dataAttrs}
@@ -80,16 +159,18 @@ export const PreviewTopBar: React.FC<PreviewTopBarProps> = ({
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">{start}</div>
-      <ModeSwitcher
-        mode={mode}
-        onChange={(m) => {
-          playClick();
-          onModeChange(m);
-        }}
-        desktopLabel={t('gallery.modeDesktop')}
-        mobileLabel={t('gallery.modeMobile')}
-        isDarkMode={dark}
-      />
+      {!smallViewport && (
+        <ModeSwitcher
+          mode={mode}
+          onChange={(m) => {
+            playClick();
+            onModeChange(m);
+          }}
+          desktopLabel={t('gallery.modeDesktop')}
+          mobileLabel={t('gallery.modeMobile')}
+          isDarkMode={dark}
+        />
+      )}
       <div className="flex shrink-0 items-center justify-end gap-2">{end}</div>
     </div>
   );
@@ -503,16 +584,20 @@ export const StudioLivePreviewShell: React.FC<StudioLivePreviewShellProps> = ({
 }) => {
   const { t } = useLanguage();
   const [mode, setMode] = useState<PreviewMode>(initialPreviewMode);
+  // Small-viewport guard: on a phone the Studio live preview is native
+  // mobile only — never the scaled 1280px miniature (crash fix).
+  const smallViewport = useSmallPreviewViewport();
+  const effectiveMode: PreviewMode = smallViewport ? 'mobile' : mode;
   return (
     <div
       dir="rtl"
       data-studio-live-preview
-      data-preview-mode={mode}
+      data-preview-mode={effectiveMode}
       className="fixed inset-0 z-50 flex flex-col bg-[#FAF8F5] text-[#0F0F0F]"
     >
       <PreviewTopBar
         variant="light"
-        mode={mode}
+        mode={effectiveMode}
         onModeChange={setMode}
         dataAttrs={{ 'data-live-preview-bar': '' }}
         start={
@@ -553,10 +638,10 @@ export const StudioLivePreviewShell: React.FC<StudioLivePreviewShellProps> = ({
           </button>
         }
       />
-      {mode === 'desktop' ? (
-        /* M1: wide container = native full-width desktop; phone-width
-           container = scaled 1280 miniature browser frame. Either way
-           isMobileView is false — strictly from previewDevice. */
+      {effectiveMode === 'desktop' ? (
+        /* M1: wide container = native full-width desktop. The scaled
+           1280 miniature only remains for 768–1023px containers; below
+           768px effectiveMode is forced mobile (crash fix). */
         <DesktopPreviewFrame
           browserLabel={storeName}
           nativeChrome={false}
