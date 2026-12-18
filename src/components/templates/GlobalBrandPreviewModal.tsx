@@ -181,13 +181,13 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
           ? raw.categoryMergeMode
           : true,
     products,
-    whatsapp: str('whatsapp'),
-    announcement: str('announcement'),
-    location: str('location'),
+    whatsapp: str('whatsappPhone', 'whatsapp'),
+    announcement: str('announcementBar', 'announcement'),
+    location: str('locationText', 'location'),
     hours: str('hours', 'workingHours'),
-    instagram: str('instagram'),
-    facebook: str('facebook'),
-    tiktok: str('tiktok'),
+    instagram: str('instagramUrl', 'instagram'),
+    facebook: str('facebookUrl', 'facebook'),
+    tiktok: str('tiktokUrl', 'tiktok'),
   };
 }
 
