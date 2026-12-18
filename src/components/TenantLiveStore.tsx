@@ -136,6 +136,7 @@ type TemplateFeaturesModule = typeof import('./templateFeatures');
 import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
 import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
+import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 import { safeFiniteNonNeg } from '../lib/safe';
 // Pass B: feature sections are lazy — a store downloads only the
 // sections its template actually renders (most render none).
@@ -1736,13 +1737,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
- <CopyOverrideBoundary overrides={storeConfig.copyOverrides}>
+ <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  {paradigmEl}{addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
- </CopyOverrideBoundary>
+ </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );
@@ -1756,7 +1757,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
- <CopyOverrideBoundary overrides={storeConfig.copyOverrides}>
+ <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
  <Suspense fallback={<div className="min-h-screen" aria-hidden="true" />}><StoreProductPage
@@ -1815,7 +1816,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
- </CopyOverrideBoundary>
+ </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );
@@ -1827,7 +1828,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return (
  <StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
- <CopyOverrideBoundary overrides={storeConfig.copyOverrides}>
+ <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div
  ref={tenantRootRef}
  {...tenantFxAttrs}
@@ -3912,7 +3913,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  )}
  {addedToastEl}{turnstileEl}
  </div>
- </CopyOverrideBoundary>
+ </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
  </StoreLanguageProvider>
  );

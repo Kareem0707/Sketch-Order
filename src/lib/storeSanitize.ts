@@ -51,6 +51,7 @@ import type {
 import type { TemplateSanitizeEntry } from './templateSanitizeIndex';
 import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 import { sanitizeCopyOverrides } from '../../config/copy-overrides';
+import { sanitizeImageOverrides } from '../../config/image-overrides';
 
 export const ECONOMY_MAX_CATEGORIES = 4;
 export const ECONOMY_MAX_PRODUCTS = 40;
@@ -515,6 +516,7 @@ export function sanitizeStoreConfig(
     // save/merge path (config/copy-overrides.ts). Undefined when
     // absent/empty/invalid, so clean configs carry no key.
     copyOverrides: sanitizeCopyOverrides(config.copyOverrides),
+    imageOverrides: sanitizeImageOverrides(config.imageOverrides),
   };
   // Dual-tier (Phase 1): a special template's locked design
   // overrides never survive load/save/merge — stripped here so

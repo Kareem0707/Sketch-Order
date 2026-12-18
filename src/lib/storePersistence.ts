@@ -885,6 +885,11 @@ export function mergeStoreConfigs(
       : incoming.copyOverrides !== undefined
         ? incoming.copyOverrides
         : base.copyOverrides,
+    imageOverrides: incomingIsForeign
+      ? base.imageOverrides
+      : incoming.imageOverrides !== undefined
+        ? incoming.imageOverrides
+        : base.imageOverrides,
     merchantSettings: incoming.merchantSettings ?? base.merchantSettings,
     // Module 2 payment gateways: portal-managed like merchantSettings,
     // a Studio draft must never wipe the merchant's payment numbers.

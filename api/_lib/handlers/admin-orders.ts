@@ -228,6 +228,10 @@ function mergeStampedConfig(existing: Row, stamped: Row): Row {
       stamped.copyOverrides !== undefined
         ? stamped.copyOverrides
         : existing.copyOverrides,
+    imageOverrides:
+      stamped.imageOverrides !== undefined
+        ? stamped.imageOverrides
+        : existing.imageOverrides,
     merchantSettings: stamped.merchantSettings ?? existing.merchantSettings,
     paymentSettings: stamped.paymentSettings ?? existing.paymentSettings,
     configUpdatedAt: new Date().toISOString(),

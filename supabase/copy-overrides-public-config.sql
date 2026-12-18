@@ -55,6 +55,10 @@ begin
     v_out := v_out || jsonb_build_object(
       'copyOverrides', p -> 'copyOverrides');
   end if;
+  if jsonb_typeof(p -> 'imageOverrides') = 'object' then
+    v_out := v_out || jsonb_build_object(
+      'imageOverrides', p -> 'imageOverrides');
+  end if;
   v_out := v_out || jsonb_build_object(
     'products', coalesce((
       select jsonb_agg(public.sanitize_public_product(prod)

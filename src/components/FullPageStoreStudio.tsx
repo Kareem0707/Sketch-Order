@@ -170,6 +170,8 @@ import { HERO_ARCHETYPES, displayFontForCatalogTemplate, heroArchetypeForTemplat
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { CopyTextsPanel } from './studio/CopyTextsPanel';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
+import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
+import { InlinePreviewEditor } from './studio/InlinePreviewEditor';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -810,6 +812,8 @@ interface StorefrontPreviewProps {
   /** Variant signature (scheme+font+preset+overrides): the preview root is
    *  keyed by it so a variant switch remounts + crossfades (Task 7c). */
   variantTick?: string;
+  onInlineCopy?: (next: Record<string, string>) => void;
+  onInlineImage?: (next: Record<string, string>) => void;
 }
 
 const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
@@ -3051,7 +3055,13 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = (props) => (
       {/* Merchant copy overrides («النصوص»): exact-default text
           replacement over the whole preview, paradigm + generic. */}
       <CopyOverrideBoundary overrides={props.config.copyOverrides}>
-        <StorefrontPreviewInnerMemo {...props} />
+        <ImageOverrideBoundary overrides={props.config.imageOverrides} heroImage={props.config.images?.hero} heroDefault={props.meta.previewImage}>
+          {props.onInlineCopy && props.onInlineImage ? (
+            <InlinePreviewEditor copyOverrides={props.config.copyOverrides} onCopyChange={props.onInlineCopy} imageOverrides={props.config.imageOverrides} onImageChange={props.onInlineImage}>
+              <StorefrontPreviewInnerMemo {...props} />
+            </InlinePreviewEditor>
+          ) : <StorefrontPreviewInnerMemo {...props} />}
+        </ImageOverrideBoundary>
       </CopyOverrideBoundary>
     </div>
   </StoreLanguageProvider>
@@ -4166,6 +4176,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         playClick();
         setStoreConfig((p) => ({ ...p, storeLanguage: next }));
       },
+      onInlineCopy: (copyOverrides: Record<string, string>) => setStoreConfig((prev) => ({ ...prev, copyOverrides })),
+      onInlineImage: (imageOverrides: Record<string, string>) => setStoreConfig((prev) => ({ ...prev, imageOverrides })),
       widePreview: viewportMode === 'desktop',
       variantTick: JSON.stringify([storeConfig.colorSchemeId, storeConfig.colorMode, storeConfig.fontFamily, storeConfig.layoutPreset, storeConfig.layoutOverrides, storeConfig.buttonStyle, storeConfig.storeLanguage, storeConfig.heroArchetype, storeConfig.backgroundStyle, storeConfig.backgroundIntensity]),
     }),

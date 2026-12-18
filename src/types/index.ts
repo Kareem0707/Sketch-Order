@@ -714,6 +714,8 @@ export interface CustomStoreConfig {
    *  (even {}) as authoritative so resets stick, absence
    *  preserves the live value. */
   copyOverrides?: Record<string, string>;
+  /** Merchant image overrides: original src -> replacement. */
+  imageOverrides?: Record<string, string>;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 
