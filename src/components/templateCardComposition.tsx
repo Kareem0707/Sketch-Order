@@ -161,6 +161,13 @@ import {
 } from '../lib/heroArchetypeLite';
 import { displayFontForTemplate } from '../config/industry-architectures';
 import type { CartItem } from '../types';
+import {
+  getBrandPreviewSnapshotLite as getBrandPreviewSnapshot,
+  isBrandPreviewActiveLite as isBrandPreviewActive,
+  mergePreviewProductsLite as mergePreviewProducts,
+  subscribeBrandPreviewLite,
+} from '../lib/brandPreviewRegistry';
+import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 
 // ---------------------------------------------------------------------------
 // Cover-mini image context (Module 2 blur fix, 2026-12-15).
@@ -249,6 +256,15 @@ export interface TemplateCardTheme {
   paradigmFlag: ParadigmFlag | null;
   /** Design DNA world (meta stamp, else derived — designWorldOf). */
   designWorld: DesignWorldId;
+  /** Brand-preview («جرّب بيانات متجرك») merchant overrides; absent
+   *  when preview inactive — every default renders unchanged. */
+  logoUrl?: string;
+  whatsappNumber?: string;
+  announcementText?: string;
+  locationText?: string;
+  workingHours?: string;
+  socialLinks?: { instagram?: string; facebook?: string; tiktok?: string };
+  brandImageOverrides?: Record<string, string>;
 }
 
 /**
@@ -292,7 +308,7 @@ export function templateCardTheme(
   data?: TemplateCardData,
 ): TemplateCardTheme {
   const cfg = override?.layoutConfig;
-  const template = applyOverrideToMeta(templateIn, override);
+  let template = applyOverrideToMeta(templateIn, override);
   // studioData.storeLayoutFor/resolveStoreLayout are exactly these
   // lite calls with the catalog meta's category (see studioData.ts).
   const presetId =
@@ -306,8 +322,61 @@ export function templateCardTheme(
       }
     : resolveStoreLayoutLite(null, template.id, template.category);
   const cardData = data ?? catalogCardDataProvider?.(template);
-  const products = cfg?.products ?? cardData?.products ?? [];
-  const rawCats = cfg?.categories ?? cardData?.categories ?? [template.categoryBadge];
+  let products = cfg?.products ?? cardData?.products ?? [];
+  let rawCats = cfg?.categories ?? cardData?.categories ?? [template.categoryBadge];
+  // Universal Brand Preview: merchant data merges at this single
+  // choke point (covers, home strip, live preview, demo, Specials).
+  // Admin draft overrides skip it. Accent/font only when explicitly
+  // chosen — otherwise each template keeps its own palette/font.
+  const bp = override ? null : getBrandPreviewSnapshot();
+  const bpActive = bp !== null && isBrandPreviewActive(bp);
+  let bpStoreName: string | undefined;
+  let bpTagline: string | undefined;
+  let bpPreviewImage: string | undefined;
+  let bpExtras: Partial<TemplateCardTheme> = {};
+  if (bpActive && bp) {
+    const d = bp.data;
+    const clean = (v?: string) => (v?.trim() ? v.trim() : undefined);
+    bpStoreName = clean(d.storeName);
+    bpTagline = clean(d.description) || clean(d.heroTitle);
+    bpPreviewImage = bp.urls.hero;
+    const headline = clean(d.heroTitle) || clean(d.description);
+    const mergedTemplate: StudioTemplateMeta = {
+      ...template,
+      ...(headline ? { description: headline } : {}),
+      ...(bp.urls.hero ? { previewImage: bp.urls.hero } : {}),
+      ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
+      ...(clean(d.fontFamily) ? { fontFamily: clean(d.fontFamily)! } : {}),
+      ...(clean(d.announcementBar) ? { tag: clean(d.announcementBar)! } : {}),
+    };
+    // Rebind the local template reference via Object.assign on a copy
+    // is avoided: palette/storeName below read mergedTemplate fields
+    // through the bp* vars; renderers reading theme.template get the
+    // merged meta because we return it.
+    template = mergedTemplate;
+    products = mergePreviewProducts(products, d, bp.urls.products, bp.urls.hero || template.previewImage);
+    if (d.categories && d.categories.length > 0) rawCats = d.categories.slice(0, 4);
+    const overridesMap: Record<string, string> = {};
+    if (bp.urls.hero) overridesMap[templateIn.previewImage] = bp.urls.hero;
+    if (bp.urls.secondary) {
+      const secondaryOriginal =
+        products.find((p) => p.imageUrl && p.imageUrl !== templateIn.previewImage)?.imageUrl;
+      if (secondaryOriginal) overridesMap[secondaryOriginal] = bp.urls.secondary;
+    }
+    bpExtras = {
+      logoUrl: bp.urls.logo,
+      whatsappNumber: clean(d.whatsappPhone),
+      announcementText: clean(d.announcementBar),
+      locationText: clean(d.locationText),
+      workingHours: clean(d.workingHours),
+      socialLinks: {
+        instagram: clean(d.instagramUrl),
+        facebook: clean(d.facebookUrl),
+        tiktok: clean(d.tiktokUrl),
+      },
+      brandImageOverrides: Object.keys(overridesMap).length ? overridesMap : undefined,
+    };
+  }
   const categories = rawCats.filter((c) => c !== 'الكل');
   const palette = deriveSafePalette({
     accent: template.accentColor,
@@ -336,14 +405,15 @@ export function templateCardTheme(
     borderStrong: palette.borderStrong,
     // #12: the mockup store header shows the template's one-word English
     // display name, never the Arabic meta.name.
-    storeName: templateDisplayName(template.nameEn),
-    previewImage: template.previewImage,
+    storeName: bpStoreName ?? templateDisplayName(template.nameEn),
+    previewImage: bpPreviewImage ?? template.previewImage,
     products,
     categories: categories.length > 0 ? categories : [template.categoryBadge],
     niche: cardData?.niche ?? undefined,
-    tagline: cardData?.tagline ?? undefined,
+    tagline: bpTagline ?? cardData?.tagline ?? undefined,
     paradigmFlag: cardData?.paradigmFlag ?? null,
     designWorld: template.designWorld ?? designWorldForTraits(template),
+    ...bpExtras,
   };
 }
 
@@ -1898,6 +1968,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         niche={theme.niche}
         category={theme.template.category}
         storeName={theme.storeName}
+        customLogoUrl={theme.logoUrl}
         size={20}
         background={theme.accentStrong}
         color={theme.onAccent}
@@ -1981,7 +2052,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
           style={{ backgroundColor: '#111111' }}
         >
           <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
-            <BrandLogoMark templateSlug={theme.template.id} niche={theme.niche} category={theme.template.category} storeName={theme.storeName} size={20} background={theme.accentStrong} color={theme.onAccent} />
+            <BrandLogoMark templateSlug={theme.template.id} niche={theme.niche} category={theme.template.category} storeName={theme.storeName} customLogoUrl={theme.logoUrl} size={20} background={theme.accentStrong} color={theme.onAccent} />
             <span className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:text-[15px]">{theme.storeName}</span>
           </span>
           {endCluster(true)}
@@ -3342,7 +3413,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         category={theme.template.category}
         storeName={theme.storeName}
         taglineAr={theme.template.description}
-        whatsappNumber="01090678070"
+        whatsappNumber={theme.whatsappNumber ?? "01090678070"}
         paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
         signatureMode="standard"
         hasFloatingBottomDock
@@ -4991,6 +5062,7 @@ export const TemplateLiveStorefront: React.FC<{
     () => storeLangHint ?? (template.id === 'inferno' ? 'en' : ambientLang),
   );
   const onStoreLangChange = onStoreLangChangeProp ?? setLocalLang;
+  React.useSyncExternalStore(subscribeBrandPreviewLite, getBrandPreviewSnapshot, getBrandPreviewSnapshot);
   const theme = templateCardTheme(template, override);
   const demo = useDemoStore();
   const effectiveMotion =
@@ -5091,7 +5163,9 @@ export const TemplateLiveStorefront: React.FC<{
   );
   const body = (
     <CopyOverrideBoundary overrides={copyOverrides}>
-      {rawBody}
+      <ImageOverrideBoundary overrides={theme.brandImageOverrides}>
+        {rawBody}
+      </ImageOverrideBoundary>
     </CopyOverrideBoundary>
   );
   // Audit C: the demo/preview root binds the template's OWN font +
@@ -5320,6 +5394,9 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
     cardData,
   }: TemplateMarketplaceCardProps) {
   const { t } = useLanguage();
+  // Brand-preview revision: mounted (virtualized) cards re-render on
+  // apply/pause/clear; unmounted slots never subscribe.
+  React.useSyncExternalStore(subscribeBrandPreviewLite, getBrandPreviewSnapshot, getBrandPreviewSnapshot);
   const theme = templateCardTheme(template, override, cardData);
   const effectiveOverride = override ?? getTemplateOverride(template.id);
   const niche =

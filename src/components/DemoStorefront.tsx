@@ -134,6 +134,13 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
     const raf = requestAnimationFrame(() => promoteFirstRowImages());
     return () => cancelAnimationFrame(raf);
   }, [template.id, mode, smallViewport]);
+  // Brand preview: boot the engine (dynamic, off the demo first
+  // paint) so a direct demo link reflects «جرّب بيانات متجرك».
+  useLayoutEffect(() => {
+    void import('../context/GlobalBrandPreviewContext')
+      .then((m) => m.getBrandPreviewSnapshot())
+      .catch(() => undefined);
+  }, []);
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
     setSheetBounds((prev) =>

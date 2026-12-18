@@ -71,6 +71,9 @@ import {
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { SketchSelect } from './ui/SketchSelect';
 import { generateStoreSlug } from '../utils/auto-slugify';
+import { getBrandPreviewSnapshot, isBrandPreviewActive } from '../context/GlobalBrandPreviewContext';
+import { applyBrandPreviewToConfig } from '../utils/mergeBrandPreview';
+import { replaceBlobUrlsInConfig } from '../lib/brandPreviewUpload';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 import { useLanguage, type TFunction } from '../i18n';
@@ -599,15 +602,20 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setSelectedTemplateId(cfg ? cfg.templateId : null);
    const studioSlug = cfg ? explicitStudioSlug(cfg) : '';
    setSlugManual(Boolean(studioSlug));
+   // Brand-preview carry-over: prefill name/slug/whatsapp from the
+   // merchant's «جرّب بيانات متجرك» data when Studio gave nothing.
+   const bp = getBrandPreviewSnapshot();
+   const bpName = isBrandPreviewActive(bp) ? (bp.data.storeName?.trim() ?? '') : '';
+   const bpPhone = isBrandPreviewActive(bp) ? (bp.data.whatsappPhone?.trim() ?? '') : '';
    setDesiredSubdomain(
-     studioSlug || generateStoreSlug(cfg ? explicitStudioStoreName(cfg) : ''),
+     studioSlug || generateStoreSlug((cfg ? explicitStudioStoreName(cfg) : '') || bpName),
    );
    setQuoteFromInitialPlan(plan === 'custom');
    setCustomQuoteOpen(plan === 'custom');
    setFormData((prev) => ({
      ...prev,
-     storeName: cfg ? explicitStudioStoreName(cfg) : '',
-     whatsapp: cfg ? explicitStudioPhone(cfg) : '',
+     storeName: (cfg ? explicitStudioStoreName(cfg) : '') || bpName,
+     whatsapp: (cfg ? explicitStudioPhone(cfg) : '') || bpPhone,
      notes: '',
      storeType: cfg
        ? NICHE_TO_FIELD[cfg.niche] || 'order.030'
@@ -1075,12 +1083,20 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      // customized there; a picker-only choice builds the template's
      // default config. Either way the client's own store name, real
      // phone, slug and governorate overwrite any template defaults.
-     const baseConfig =
+     const rawBaseConfig =
        formData.customStoreConfig &&
        formData.customStoreConfig.templateId === selectedTemplate.id
          ? formData.customStoreConfig
          : buildInitialStoreConfig(selectedTemplate.id);
-     const storeConfig: CustomStoreConfig = {
+     // Brand-preview carry-over into a picker-only order (Studio
+     // configs already carry the merged data). Preview images are
+     // blob: URLs here — uploaded to Storage below, never base64.
+     const bpSnap = getBrandPreviewSnapshot();
+     const baseConfig =
+       !formData.customStoreConfig && isBrandPreviewActive(bpSnap)
+         ? applyBrandPreviewToConfig(rawBaseConfig, bpSnap.data, bpSnap.urls)
+         : rawBaseConfig;
+     const mergedConfig: CustomStoreConfig = {
        ...baseConfig,
        storeName: formData.storeName.trim(),
        whatsappNumber: phone.normalized,
@@ -1096,6 +1112,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
            )
          : undefined,
      };
+     // VER-01: brand-preview blob: images upload to Supabase Storage
+     // via signed URLs; only https URLs enter the order payload.
+     const storeConfig = await replaceBlobUrlsInConfig(mergedConfig);
      const templateNameEn = templateDisplayName(selectedTemplate.nameEn);
 
      const newOrder: CheckoutSubmitPayload['order'] = {

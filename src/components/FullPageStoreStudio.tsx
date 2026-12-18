@@ -347,6 +347,8 @@ import {
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
 import { contrastTextOn, templateCardTheme } from './templateCardComposition';
+import { getBrandPreviewSnapshot, isBrandPreviewActive, subscribeBrandPreview } from '../context/GlobalBrandPreviewContext';
+import { applyBrandPreviewToConfig } from '../utils/mergeBrandPreview';
 import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import {
   Realistic3DIPhoneFrame,
@@ -3250,6 +3252,27 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }
     return base;
   });
+  // Brand-preview carry-over: fresh Studio (no draft/config) imports
+  // «جرّب بيانات متجرك» data once, waiting for IDB urls if needed.
+  const [brandPreviewImported, setBrandPreviewImported] = useState(false);
+  const brandPreviewAppliedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (initialConfig || draftMatchesRequest || brandPreviewAppliedRef.current) return;
+    const tryApply = () => {
+      if (brandPreviewAppliedRef.current) return true;
+      const bp = getBrandPreviewSnapshot();
+      if (!isBrandPreviewActive(bp)) return false;
+      brandPreviewAppliedRef.current = true;
+      setStoreConfig((prev) => applyBrandPreviewToConfig(prev, bp.data, bp.urls));
+      setBrandPreviewImported(true);
+      return true;
+    };
+    if (tryApply()) return;
+    const unsub = subscribeBrandPreview(() => { if (tryApply()) unsub(); });
+    const timer = window.setTimeout(unsub, 8000);
+    return () => { unsub(); window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedFont, setSelectedFont] = useState<FontId>(() => {
     if (draftMatchesRequest && initialDraft?.selectedFont) {
       return initialDraft.selectedFont as FontId;
@@ -4420,6 +4443,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             }
       }
     >
+      {brandPreviewImported && (
+        <div role="status" data-brand-preview-imported className="flex shrink-0 items-center justify-between gap-2 bg-[#F97316] px-4 py-2 text-sm font-black text-white">
+          <span>تم استيراد بيانات متجرك تلقائياً — تقدر تكمل تعديل أو تحجز المتجر فوراً</span>
+          <button type="button" aria-label="إغلاق" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setBrandPreviewImported(false)}>×</button>
+        </div>
+      )}
       {/* ------------------------------ Top bar ------------------------------ */}
       <header
         className={`sticky top-0 z-30 shrink-0 border-b-2 max-lg:pt-[env(safe-area-inset-top)] lg:static lg:h-[48px] ${

@@ -44,7 +44,8 @@ begin
     'deletedProductIds','customDomain','currency','whatsappNumber',
     'governorate','sections','sectionOrder','categories','images',
     'planTier','layoutPreset','heroArchetype','designWorld',
-    'layoutOverrides','motionEffects','buttonStyle'
+    'layoutOverrides','motionEffects','buttonStyle',
+    'announcementText','locationText','workingHours','contactEmail'
   ] loop
     if p ? v_key then
       v_out := v_out || jsonb_build_object(v_key, p -> v_key);
@@ -58,6 +59,10 @@ begin
   if jsonb_typeof(p -> 'imageOverrides') = 'object' then
     v_out := v_out || jsonb_build_object(
       'imageOverrides', p -> 'imageOverrides');
+  end if;
+  if jsonb_typeof(p -> 'socialLinks') = 'object' then
+    v_out := v_out || jsonb_build_object(
+      'socialLinks', p -> 'socialLinks');
   end if;
   v_out := v_out || jsonb_build_object(
     'products', coalesce((

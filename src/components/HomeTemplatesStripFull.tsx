@@ -27,6 +27,7 @@ import { SketchButton } from './ui/SketchButton';
 import { SketchBadge } from './ui/SketchBadge';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
+import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 
 const TemplateLivePreviewModal = React.lazy(() =>
   import('./TemplateLivePreviewModal').then((m) => ({ default: m.TemplateLivePreviewModal })),
@@ -122,6 +123,7 @@ export const HomeTemplatesStripFull: React.FC<HomeTemplatesStripFullProps> = ({
             <SketchBadge variant="ink" numeric={publicTemplateCount}>{t('nav.036', { count: '' }).trim()}</SketchBadge>
           </div>
 
+          <div className="pt-3"><BrandPreviewTriggerBar templateCount={publicTemplateCount} /></div>
           <div data-home-templates={visibleTemplates.length} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 pt-4">
             {visibleTemplates.map((template, coverIdx) => (
               <DraftingSheetReveal

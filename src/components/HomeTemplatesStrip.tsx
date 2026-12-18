@@ -33,6 +33,8 @@ import { motion, useReducedMotion, type Variants } from 'motion/react';
 // Dual-tier templates (Phase 1): tiny dependency-free helper, safe for
 // the lite home bundle (unlike templateCardComposition).
 import { isSpecialTemplate } from '../../config/template-tiers';
+import { useGlobalBrandPreview } from '../context/GlobalBrandPreviewContext';
+import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 
 const TemplateLivePreviewModal = React.lazy(() =>
   import('./TemplateLivePreviewModal').then((m) => ({
@@ -59,9 +61,28 @@ interface HomeTemplatesStripProps {
 
 /** Lite stage: desktop = hero fold, mobile = dual staggered phones. */
 const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
-  tpl,
+  tpl: tplIn,
   mode,
 }) => {
+  const bp = useGlobalBrandPreview();
+  const tpl: HomeFlagshipLite = bp.active
+    ? {
+        ...tplIn,
+        name: bp.data.storeName?.trim() || tplIn.name,
+        hero: bp.urls.hero || tplIn.hero,
+        tagline: bp.data.heroTitle?.trim() || bp.data.description?.trim() || tplIn.tagline,
+        accent: bp.data.accentColor?.trim() || tplIn.accent,
+        cats: bp.data.categories?.length ? bp.data.categories.slice(0, 4) : tplIn.cats,
+        products: bp.data.products?.length
+          ? [
+              ...bp.data.products
+                .filter((p) => p.title.trim())
+                .map((p) => ({ n: p.title, p: p.price, img: bp.urls.products[p.id] || bp.urls.hero || tplIn.hero })),
+              ...(bp.data.productMergeMode === 'only_mine' ? [] : tplIn.products),
+            ].slice(0, Math.max(4, tplIn.products.length))
+          : tplIn.products,
+      }
+    : tplIn;
   const inferno = tpl.id === 'inferno';
   const heroFold = (
     <div
@@ -340,6 +361,9 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
             <SketchBadge variant="ink" numeric={publicTemplateCount}>
               {t('nav.036', { count: '' }).trim()}
             </SketchBadge>
+          </div>
+          <div className="pt-3">
+            <BrandPreviewTriggerBar templateCount={publicTemplateCount} />
           </div>
 
           <div

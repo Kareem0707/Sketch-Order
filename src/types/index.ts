@@ -716,6 +716,13 @@ export interface CustomStoreConfig {
   copyOverrides?: Record<string, string>;
   /** Merchant image overrides: original src -> replacement. */
   imageOverrides?: Record<string, string>;
+  /** Brand-preview carry-over (2026-12-19): optional merchant contact
+   *  copy from «جرّب بيانات متجرك». Absent = template defaults. */
+  announcementText?: string;
+  locationText?: string;
+  workingHours?: string;
+  contactEmail?: string;
+  socialLinks?: { instagram?: string; facebook?: string; tiktok?: string };
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

@@ -15,6 +15,7 @@ import adminSupportConversations from './_lib/handlers/admin-support-conversatio
 import adminSupportReply from './_lib/handlers/admin-support-reply.ts';
 import adminStoreAbuseReports from './_lib/handlers/admin-store-abuse-reports.ts';
 import adminStoreKillSwitch from './_lib/handlers/admin-store-kill-switch.ts';
+import brandPreviewUpload from './_lib/handlers/brand-preview-upload.ts';
 import cronMaintenance from './_lib/handlers/cron-maintenance.ts';
 import customQuoteInquiry from './_lib/handlers/custom-quote-inquiry.ts';
 import health from './_lib/handlers/health.ts';
@@ -51,6 +52,7 @@ export const ROUTES: Record<string, Handler> = {
   'admin/support/reply': adminSupportReply,
   'admin/stores/kill-switch': adminStoreKillSwitch,
   'admin/stores/abuse-reports': adminStoreAbuseReports,
+  'brand-preview/upload': brandPreviewUpload,
   'cron/maintenance': cronMaintenance,
   'custom-quote-inquiry': customQuoteInquiry,
   health,

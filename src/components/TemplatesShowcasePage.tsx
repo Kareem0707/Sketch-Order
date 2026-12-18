@@ -108,6 +108,7 @@ import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
 import { HorizontalCategoryScroller } from './HorizontalCategoryScroller';
+import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 import { SketchButton } from './ui/SketchButton';
 import { SketchBadge } from './ui/SketchBadge';
 import {
@@ -852,6 +853,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="pt-4 lg:pt-5">
+          <BrandPreviewTriggerBar templateCount={publicCount} />
+        </div>
         {/* ======================================================== */}
         {/* Zone 2 — CATEGORY PILLS (search lives in the header bar) */}
         {/* ======================================================== */}
