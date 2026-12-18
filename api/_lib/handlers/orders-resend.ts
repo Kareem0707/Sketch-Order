@@ -111,6 +111,7 @@ import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
+import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import {
@@ -416,7 +417,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       w?.store_config ?? payload.customStoreConfig ?? payload.storeConfig ?? payload.studioConfig;
     const storeConfig =
       storeConfigRaw && typeof storeConfigRaw === 'object'
-        ? sanitizeStoreConfigPaymentUrls(storeConfigRaw as Record<string, unknown>)
+        ? sanitizeConfigCopyOverrides(
+            sanitizeStoreConfigPaymentUrls(storeConfigRaw as Record<string, unknown>),
+          )
         : null;
     const plan =
       normalizePlan(str(w?.selected_plan)) ||

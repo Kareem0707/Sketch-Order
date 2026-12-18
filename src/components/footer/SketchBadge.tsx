@@ -51,6 +51,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
     return (
       <span
         data-sketch-badge="static"
+        data-copy-locked
         aria-hidden="true"
         dir="rtl" className={`pointer-events-none relative inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 overflow-visible rounded-full border ps-[26px] pe-2.5 ${
           dark
@@ -76,7 +77,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
     );
   }
   return (
-    <span data-sketch-badge="" className="inline-flex shrink-0">
+    <span data-sketch-badge="" data-copy-locked className="inline-flex shrink-0">
       <SketchOrderSeal
         storeSlug={storeSlug}
         mode={mode}

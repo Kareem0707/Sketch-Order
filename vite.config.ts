@@ -87,7 +87,10 @@ export default defineConfig({
             group('catalog', /src[\\/]components[\\/](studioData|productPools)\.ts$/),
             group(
               'studio',
-              /src[\\/]components[\\/](FullPageStoreStudio|EffectDemoPlayer)\.tsx$|src[\\/]components[\\/]studio[\\/]/,
+              // copyFieldRegistry excluded: the «النصوص» panel
+              // dynamic-imports it on open, so it must stay its own
+              // lazy chunk, not ride every Studio visit.
+              /src[\\/]components[\\/](FullPageStoreStudio|EffectDemoPlayer)\.tsx$|src[\\/]components[\\/]studio[\\/](?!copyFieldRegistry)/,
             ),
             group(
               'portal',

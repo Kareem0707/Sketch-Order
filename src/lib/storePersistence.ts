@@ -874,6 +874,17 @@ export function mergeStoreConfigs(
     backgroundIntensity: incoming.backgroundIntensity,
     // Not Studio-managed: never let a Studio draft wipe portal
     // shipping/payment/promo settings or the bought plan.
+    // Copy overrides (Studio «النصوص»): a PRESENT object (even {})
+    // is authoritative — per-field and reset-all edits must stick
+    // and never resurrect from the live base; absence (old draft/
+    // portal save predating the field) preserves the live value.
+    // A foreign-template writer never replaces them (its keys are
+    // another template's defaults — bleed).
+    copyOverrides: incomingIsForeign
+      ? base.copyOverrides
+      : incoming.copyOverrides !== undefined
+        ? incoming.copyOverrides
+        : base.copyOverrides,
     merchantSettings: incoming.merchantSettings ?? base.merchantSettings,
     // Module 2 payment gateways: portal-managed like merchantSettings,
     // a Studio draft must never wipe the merchant's payment numbers.

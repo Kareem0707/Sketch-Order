@@ -168,6 +168,8 @@ import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { HERO_ARCHETYPES, displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate, normalizeHeroArchetype, type HeroArchetypeId } from '../lib/heroArchetypes';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
+import { CopyTextsPanel } from './studio/CopyTextsPanel';
+import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -3044,7 +3046,11 @@ const StorefrontPreview: React.FC<StorefrontPreviewProps> = (props) => (
     {/* @container: frame width (390 phone / 1280 miniature) drives
         header/bottom-bar/masonry container queries, never host viewport. */}
     <div className="@container">
-      <StorefrontPreviewInnerMemo {...props} />
+      {/* Merchant copy overrides («النصوص»): exact-default text
+          replacement over the whole preview, paradigm + generic. */}
+      <CopyOverrideBoundary overrides={props.config.copyOverrides}>
+        <StorefrontPreviewInnerMemo {...props} />
+      </CopyOverrideBoundary>
     </div>
   </StoreLanguageProvider>
 );
@@ -3482,6 +3488,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   }, []);
   const SECTION_FOCUS: Record<string, 'top' | 'hero' | 'categories' | 'products' | 'footer'> = {
     identity: 'top',
+    texts: 'hero',
     schemes: 'hero',
     colors: 'hero',
     sections: 'categories',
@@ -4973,6 +4980,33 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               />
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
+          </Panel>
+
+          {/* «النصوص» — merchant text editability (2026-12-18).
+              Visible for EVERY template incl. Special: copy is
+              content; locked layout/geometry/motion untouched.
+              Registry lazy-loads when the panel opens. */}
+          <Panel
+            title={`النصوص${
+              storeConfig.copyOverrides &&
+              Object.keys(storeConfig.copyOverrides).length > 0
+                ? ` · ${Object.keys(storeConfig.copyOverrides).length} معدّلة`
+                : ''
+            }`}
+            icon={<Type className="w-4 h-4" />}
+            open={openSection === 'texts'}
+            dark={dark}
+            onToggle={() => toggleStudioSection('texts')}
+          >
+            <CopyTextsPanel
+              templateId={selectedTemplateId}
+              overrides={storeConfig.copyOverrides}
+              onChange={(copyOverrides) =>
+                setStoreConfig((p) => ({ ...p, copyOverrides }))
+              }
+              excludeKeys={[storeConfig.storeName, storeConfig.tagline]}
+              dark={dark}
+            />
           </Panel>
 
           {!isSpecial && (

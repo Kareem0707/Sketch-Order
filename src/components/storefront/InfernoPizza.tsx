@@ -208,6 +208,32 @@ const FONT_SERIF = "'Playfair Display', 'Amiri', serif";
 
 // Arabic copy for the 20 seeded products (keyed by id). Merchant
 // products / edited copy fall through to the product's own fields.
+// copy-registry:exclude-start — default product names/descriptions
+// (editable via the product editor; NOT copy-registry fields).
+const DEFAULT_PRODUCT_COPY: Record<string, { name: string; description: string }> = {
+  'inferno-1': { name: "Smoked Sausage Inferno", description: "Signature hot honey, fresh basil, double mozzarella, smoked sausage." },
+  'inferno-2': { name: "Truffle Wild Mushroom", description: "White garlic base, fontina, crimini mushrooms, truffle oil." },
+  'inferno-3': { name: "Classic Margherita", description: "San Marzano tomatoes, buffalo mozzarella, olive oil." },
+  'inferno-4': { name: "Four Cheese Rustica", description: "Gorgonzola, parmigiano reggiano, mozzarella, ricotta." },
+  'inferno-5': { name: "BBQ Chicken", description: "Grilled chicken, red onions, cilantro, BBQ sauce base." },
+  'inferno-6': { name: "Spicy Ranch", description: "Chicken, jalapenos, mozzarella, creamy ranch drizzle." },
+  'inferno-7': { name: "Seafood Supreme", description: "Shrimp, calamari, garlic butter, fresh parsley." },
+  'inferno-8': { name: "Super Supreme", description: "Pepperoni, sausage, bell peppers, onions, olives." },
+  'inferno-9': { name: "Buffalo Chicken", description: "Spicy buffalo sauce, crispy chicken, blue cheese." },
+  'inferno-10': { name: "Spinach & Feta", description: "Fresh spinach, feta cheese, garlic, olive oil." },
+  'inferno-11': { name: "Classic Pepperoni", description: "Double pepperoni, tomato sauce, mozzarella." },
+  'inferno-12': { name: "Diavola Hot Honey", description: "Spicy calabrese salami, chili flakes, wildflower hot honey, aged provolone." },
+  'inferno-13': { name: "Garlic Butter Knots", description: "Fermented dough knots brushed with garlic-herb butter, served warm." },
+  'inferno-14': { name: "Crispy Fries", description: "Golden crispy fries with sea salt and smoked paprika." },
+  'inferno-15': { name: "Charred Chicken Wings", description: "Marinated wings flame-grilled with a mild chilli glaze." },
+  'inferno-16': { name: "Burrata Garden Salad", description: "Burrata, mixed greens, cherry tomatoes and aged balsamic." },
+  'inferno-17': { name: "Tiramisu Classico", description: "Mascarpone, espresso-soaked layers and cocoa, the Italian way." },
+  'inferno-18': { name: "Basque Cheesecake", description: "Burnt-top cheesecake with a creamy centre and mixed berries." },
+  'inferno-19': { name: "Berry Basil Cooler", description: "Mixed berries, fresh basil and sparkling soda over ice." },
+  'inferno-20': { name: "Mint Lemonade", description: "Fresh lemon and green mint over crushed ice." },
+};
+// copy-registry:exclude-end
+
 const AR_PRODUCT_COPY: Record<string, { name: string; description: string }> = {
   'inferno-1': { name: 'سجق مدخن إنفيرنو', description: 'عسل حار سيجنتشر، ريحان طازج، موزاريلا مضاعفة، سجق مدخن.' },
   'inferno-2': { name: 'ترافل مشروم بري', description: 'قاعدة ثوم بيضاء، فونتينا، مشروم كريميني، زيت ترافل.' },
@@ -486,10 +512,18 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const isPizza = (p: CustomProduct) =>
     ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase());
+  // Merchant edits win (2026-12-18): the Arabic default copy only
+  // translates a product still carrying its exact default EN
+  // name/description. Once the merchant renames/redescribes it in
+  // Studio/portal, their text renders in both languages (and the
+  // Arabic defaults themselves stay editable via «النصوص»).
   const productName = (p: CustomProduct) =>
-    lang === 'ar' ? (AR_PRODUCT_COPY[p.id]?.name ?? p.name) : p.name;
+    lang === 'ar' && p.name.trim() === DEFAULT_PRODUCT_COPY[p.id]?.name
+      ? (AR_PRODUCT_COPY[p.id]?.name ?? p.name)
+      : p.name;
   const productDesc = (p: CustomProduct) =>
-    lang === 'ar'
+    lang === 'ar' &&
+    (p.description ?? '').trim() === DEFAULT_PRODUCT_COPY[p.id]?.description
       ? (AR_PRODUCT_COPY[p.id]?.description ?? p.description ?? '')
       : (p.description ?? '');
 

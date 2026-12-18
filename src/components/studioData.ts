@@ -6338,11 +6338,13 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
 
 ];
 
-// Module 2 (2026-12-13), top-8 showcase (2026-12-14, supersedes the
-// top-6 pin); Inferno flagship added 2026-12-15 directly after Naseem
-// (catalog 144): the exported catalog is the flagship-pinned default
-// order — Naseem, Inferno, Maskan, Codebase, Kicks, Nabta, Sitra,
-// Sketch, Volt first (home showcase strip slices the first 8), Darb
+// Module 2 (2026-12-13), top-8 showcase (2026-12-14); Inferno
+// flagship 2026-12-15; SPECIAL FIRST 2026-12-18 (Kareem «خلي
+// السبيشيال هو اللي معروض في الاول»): the exported catalog is the
+// flagship-pinned default order — the 7 Special Templates first
+// (Inferno, Monolith, Atelier, Stride, Nexus, Aether, Chrono; home
+// showcase slices exactly the first 6), then Naseem, Maskan,
+// Codebase, Kicks, Nabta, Sitra, Sketch, Volt, Darb
 // strictly last (#144), the middle in raw catalog order. Maskan
 // (maskan-furniture) is NOT in the catalog — removed by the
 // 2026-12-10 >70% dedup, keeper 3legant-furniture — so its pin is

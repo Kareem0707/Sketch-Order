@@ -61,6 +61,7 @@ import {
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
 import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
+import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
 import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
@@ -221,6 +222,12 @@ function mergeStampedConfig(existing: Row, stamped: Row): Row {
     products: merged,
     categories: Array.isArray(stamped.categories) ? stamped.categories : existing.categories,
     deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
+    // Copy overrides: stamped present (even {}) is authoritative
+    // so Studio resets stick; absent preserves the live store's.
+    copyOverrides:
+      stamped.copyOverrides !== undefined
+        ? stamped.copyOverrides
+        : existing.copyOverrides,
     merchantSettings: stamped.merchantSettings ?? existing.merchantSettings,
     paymentSettings: stamped.paymentSettings ?? existing.paymentSettings,
     configUpdatedAt: new Date().toISOString(),
@@ -283,10 +290,12 @@ async function stampTenantStore(
   // authority (same expression as template_id below): the order's
   // template wins over the stamp payload. Flexible = unchanged.
   const mergedConfig = stripSpecialLockedOverrides(
+    sanitizeConfigCopyOverrides(
     sanitizeStoreConfigPaymentUrls(
       snapshot && !ownerEpochChanged
         ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
         : stampedConfig,
+    ),
     ),
     str(order.template_id, 80) || str(stamp?.templateId, 80),
   );

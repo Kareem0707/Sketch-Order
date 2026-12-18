@@ -69,6 +69,9 @@ interface DemoStorefrontProps {
   template: StudioTemplateMeta;
   onEditInStudio: (templateId: TemplateId) => void;
   onOwnTemplate: (templateId: TemplateId) => void;
+  /** Merchant copy overrides when the caller has a store config;
+   *  the public demo route has none (defaults render unchanged). */
+  copyOverrides?: Record<string, string>;
 }
 
 /** Demo toast — same markup/copy as the preview modal's (Module 4). */
@@ -89,8 +92,7 @@ const DemoToast: React.FC = () => {
 export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   template,
   onEditInStudio,
-  onOwnTemplate,
-}) => {
+  onOwnTemplate, copyOverrides }) => {
   const { t, lang } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   const theme = templateCardTheme(template);
@@ -259,14 +261,14 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
             contentDir={storeLang === 'ar' ? 'rtl' : 'ltr'}
             dataAttrs={{ 'data-demo-desktop': '' }}
           >
-            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} />
+            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
           </DesktopPreviewFrame>
         ) : (
           <PhonePreviewFrame
             statusBarTheme={theme.dark ? 'dark' : 'light'}
             onScreenBounds={handleBounds}
           >
-            <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} />
+            <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
           </PhonePreviewFrame>
         )}
 

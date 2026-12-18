@@ -457,7 +457,7 @@ export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [Industr
   'sushi-asian': ['focal-centered-layered', 'rich'],
   'oriental-sweets': ['fullbleed-cinema-center', 'dark'],
   'juice-smoothie': ['runway-3-panel-lookbook', 'warm'], // arch swap 2026-12-16: Monolith insertion shifted dist-3 adjacency
-  'ecomus': ['runway-3-panel-lookbook', 'light'],
+  'ecomus': ['interactive-look-checklist', 'light'], // arch swap 2026-12-18: Special-first pins shifted juice/ecomus adjacency
   'glowify': ['focal-centered-layered', 'rich'],
   'mariela': ['interactive-look-checklist', 'light'],
   'toystore': ['dual-category-visual-split', 'warm'],

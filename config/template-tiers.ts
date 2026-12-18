@@ -25,6 +25,9 @@
 // storeName, tagline, niche, templateId, accentColor, colorMode,
 // storeLanguage, categories, products, images (logo/hero/banner),
 // whatsappNumber, governorate, customDomain, currency,
+// copyOverrides (merchant text replacements keyed by exact
+// default string — content, edited in Studio «النصوص» even on
+// Special; layout/geometry/typography/motion stay locked),
 // deletedProductIds, offerEndsAt, planTier, merchantSettings,
 // paymentSettings, newsletterPromo, configUpdatedAt. Everything
 // structural/visual beyond accent + light/dark is locked below.

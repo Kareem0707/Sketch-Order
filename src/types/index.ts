@@ -698,6 +698,19 @@ export interface CustomStoreConfig {
    *  works before that column exists. Absent = legacy
    *  merchantSettings.payments migrates forward (lib/merchantPayments). */
   paymentSettings?: import('../lib/merchantPayments').MerchantPaymentSettings;
+  /** Merchant copy overrides (text editability, 2026-12-18):
+   *  exact default visible string -> merchant replacement, ar and
+   *  en defaults are separate keys. Applied at render by
+   *  CopyOverrideBoundary (Studio preview / live store / demo);
+   *  absent/empty = every default renders unchanged. Content, not
+   *  design: allowed on Special templates (never stripped by
+   *  config/template-tiers), edited in Studio «النصوص». Caps +
+   *  cleaning: config/copy-overrides.ts. Travels Studio draft ->
+   *  order -> approval -> live store inside store_config like
+   *  layoutPreset; mergeStoreConfigs treats a present object
+   *  (even {}) as authoritative so resets stick, absence
+   *  preserves the live value. */
+  copyOverrides?: Record<string, string>;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

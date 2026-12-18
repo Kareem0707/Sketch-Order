@@ -89,6 +89,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       target="_blank"
       rel="noopener noreferrer"
       aria-label="مبني بمنصة سكتش أوردر — أنشئ متجرك الآن"
+      data-copy-locked
       data-seal-mode={resolvedMode}
       data-seal-theme={dark ? 'dark' : 'light'}
       onClick={() => {

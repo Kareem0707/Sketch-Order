@@ -87,6 +87,7 @@ const TemplateLivePreviewModal = React.lazy(() =>
 );
 import {
   FLAGSHIP_TOP_TEMPLATE_IDS,
+  SPECIAL_FIRST_TEMPLATE_IDS,
   interleaveWithFlagshipPins,
 } from '../utils/interleave-templates';
 
@@ -666,8 +667,18 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // untouched — the section + grid together still show every
   // template exactly once, Darb still last in the flexible grid.
   const isDefaultView = !isFiltered;
+  // Special-first order is explicit (Kareem 2026-12-18), never the
+  // interleave's incidental positions: Inferno, Monolith, Atelier,
+  // Stride, Nexus, Aether, Chrono. Admin-hidden specials are
+  // already absent from filteredTemplates.
   const specialTemplates = isDefaultView
-    ? filteredTemplates.filter((tmpl) => isSpecialTemplate(tmpl.id))
+    ? filteredTemplates
+        .filter((tmpl) => isSpecialTemplate(tmpl.id))
+        .sort(
+          (a, b) =>
+            SPECIAL_FIRST_TEMPLATE_IDS.indexOf(a.id) -
+            SPECIAL_FIRST_TEMPLATE_IDS.indexOf(b.id),
+        )
     : [];
   const gridTemplates =
     specialTemplates.length > 0

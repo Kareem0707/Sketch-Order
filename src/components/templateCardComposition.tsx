@@ -109,6 +109,7 @@ import {
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { StoreLanguagePill, StoreLanguageProvider, storeT, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
+import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { motion, useAnimationControls, useReducedMotion, type Variants } from 'motion/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
@@ -4965,7 +4966,11 @@ export const TemplateLiveStorefront: React.FC<{
    *  default — Inferno is English-first). */
   storeLangHint?: StoreLanguage;
   onStoreLangChange?: (lang: StoreLanguage) => void;
-}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override, storeLangHint, onStoreLangChange: onStoreLangChangeProp }) => {
+  /** Merchant copy overrides («النصوص») when a config exists for
+   *  this surface (demo/preview callers normally have none, so
+   *  defaults render unchanged). */
+  copyOverrides?: Record<string, string>;
+}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override, storeLangHint, onStoreLangChange: onStoreLangChangeProp, copyOverrides }) => {
   const { t } = useLanguage();
   // Module 3 mobile header pill: surfaces that own the language state
   // (demo route) pass onStoreLangChange; the preview modal does not, so
@@ -5068,8 +5073,13 @@ export const TemplateLiveStorefront: React.FC<{
       )}
       </Suspense>
     ) : null;
-  const body = infernoBody ?? (
+  const rawBody = infernoBody ?? (
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} onStoreLangChange={onStoreLangChange} />
+  );
+  const body = (
+    <CopyOverrideBoundary overrides={copyOverrides}>
+      {rawBody}
+    </CopyOverrideBoundary>
   );
   // Audit C: the demo/preview root binds the template's OWN font +
   // accent tokens (it previously inherited the platform font and set

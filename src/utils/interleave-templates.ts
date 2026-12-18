@@ -532,19 +532,22 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 }
 
 // ---------------------------------------------------------------------------
-// Flagship pins (Module 2, 2026-12-13; top-8 showcase 2026-12-14,
-// superseding the top-6 pin; Inferno flagship 2026-12-15) — default
-// "الكل" ordering only.
+// Flagship pins (Module 2, 2026-12-13; top-8 showcase 2026-12-14;
+// Inferno flagship 2026-12-15; SPECIAL FIRST 2026-12-18, Kareem
+// «خلي السبيشيال هو اللي معروض في الاول») — default "الكل" ordering
+// only.
 //
 // The default gallery (home showcase strip + /templates "الكل") opens
-// with the showcase in this exact order — Naseem, Inferno, Maskan,
-// Codebase, Kicks, Nabta, Sitra, Sketch, Volt — and closes with Darb
+// with the 7 Special Templates — Inferno, Monolith, Atelier, Stride,
+// Nexus, Aether, Chrono (homepage shows exactly the first six) —
+// then the previous showcase flagships Naseem, Maskan, Codebase,
+// Kicks, Nabta, Sitra, Sketch, Volt — and closes with Darb
 // strictly last (#144 of 144); everything between keeps the
 // interleave above. Maskan (maskan-furniture) is NOT in the 144
 // catalog: it was removed by the 2026-12-10 >70% dedup (keeper
 // 3legant-furniture), so its pin is skipped by pinFlagshipTemplates
 // and the eight present flagships occupy positions 1-8 in the
-// specified relative order (Inferno at #2, directly after Naseem).
+// specified relative order (after the 7 Special Templates).
 // Restoring Maskan needs no code change here — the id already sits
 // after Inferno. Volt is the electronics template 'volt' (not Volta
 // 'volt-sport', not VoltLab).
@@ -554,10 +557,26 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 // inside its own category.
 // ---------------------------------------------------------------------------
 
-/** Showcase flagships, in display order: Naseem, Inferno, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt. */
-export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
-  'naseem-perfume',
+/** Special Templates first (Kareem 2026-12-18 «خلي السبيشيال هو
+ * اللي معروض في الاول»): the 7 locked-design flagships lead every
+ * default surface — homepage showcase (exactly 6 = Inferno,
+ * Monolith, Atelier, Stride, Nexus, Aether; Chrono is #7 in the
+ * gallery Special section), gallery «الكل» and the Studio picker —
+ * then the previous showcase flagships in their settled order:
+ * Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt. */
+export const SPECIAL_FIRST_TEMPLATE_IDS: readonly string[] = [
   'inferno',
+  'monolith',
+  'atelier',
+  'stride',
+  'nexus',
+  'aether',
+  'chrono',
+];
+
+export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
+  ...SPECIAL_FIRST_TEMPLATE_IDS,
+  'naseem-perfume',
   'maskan-furniture',
   'codebase-dev',
   'kicks',

@@ -120,6 +120,7 @@ import {
 } from '../referral.ts';
 import { canonicalizeEmail, isReferralCodeShape } from '../../../config/referral.ts';
 import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
+import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
 import {
   isTerminalOrderStatus,
   normalizeGovernorateStrict,
@@ -305,12 +306,14 @@ export function validate(body: Record<string, unknown>): {
   // payload can never restyle a locked-design store. Flexible
   // templates pass through unchanged.
   const storeConfig = stripSpecialLockedOverrides(
+    sanitizeConfigCopyOverrides(
     sanitizeStoreConfigPaymentUrls(
       storeConfigRaw && typeof storeConfigRaw === 'object'
         ? { ...(storeConfigRaw as Record<string, unknown>), ...(governorate ? { governorate } : {}) }
         : governorate
           ? { governorate }
           : {},
+    ),
     ),
     templateId,
   );
