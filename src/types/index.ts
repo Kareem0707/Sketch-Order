@@ -148,7 +148,10 @@ export type TemplateId =
   | 'stride'               // Stride — Special sneakers (original, locked design)
   | 'nexus'                // Nexus — Special electronics (original, locked design)
   | 'aether'               // Aether — Special perfume/beauty (original, locked design)
-  | 'chrono';              // Chrono — Special watches/jewelry (original, locked design)
+  | 'chrono'               // Chrono — Special watches/jewelry (original, locked design)
+  | 'void-raw'             // Void — Special streetwear (brutalist fabric lab, locked layout; font/highlight open)
+  | 'kutla-studio'         // Kutla — Special streetwear (quiet-luxury sand, locked layout; font/highlight open)
+  | 'noise-street';        // Noise — Special streetwear (zine crimson, locked layout; font/highlight open)
 
 export type StoreThemeId = 'modern-clean' | 'comic-red' | 'minimal-luxury' | 'sketch-mono';
 

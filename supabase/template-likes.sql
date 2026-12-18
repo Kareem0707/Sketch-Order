@@ -306,13 +306,23 @@ insert into public.template_likes_stats (slug, base_likes, real_likes) values
   ('chrono', 60, 0)
 on conflict (slug) do nothing;
 
+-- 2026-12-18 Special streetwear trio: explicit base_likes matching
+-- the client seed (seededBaseLikes FNV-1a in src/lib/templateLikes.ts):
+-- void-raw 139, kutla-studio 93, noise-street 120.
+-- ON CONFLICT DO NOTHING: existing rows / real counts never touched.
+insert into public.template_likes_stats (slug, base_likes, real_likes) values
+  ('void-raw', 139, 0),
+  ('kutla-studio', 93, 0),
+  ('noise-street', 120, 0)
+on conflict (slug) do nothing;
+
 -- ============================================================
 -- VERIFICATION (run separately after applying):
 -- select count(*) as templates,
 --        min(base_likes) as min_base, max(base_likes) as max_base,
 --        sum(real_likes) as real_total
 --   from public.template_likes_stats;
--- -- EXPECTED (seeded): 150 rows, min_base >= 24, max_base <= 186,
+-- -- EXPECTED (seeded): 153 rows, min_base >= 24, max_base <= 186,
 -- -- real_total = 0 until real visitors like something.
 -- select * from public.toggle_template_like('naseem-perfume', 'verify-visitor-1', true);
 -- select * from public.toggle_template_like('naseem-perfume', 'verify-visitor-1', false);

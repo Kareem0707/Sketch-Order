@@ -558,9 +558,10 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 // ---------------------------------------------------------------------------
 
 /** Special Templates first (Kareem 2026-12-18 «خلي السبيشيال هو
- * اللي معروض في الاول»): the 7 locked-design flagships lead every
+ * اللي معروض في الاول»): the 10 locked-design flagships lead every
  * default surface — homepage showcase (exactly 6 = Inferno,
- * Monolith, Atelier, Stride, Nexus, Aether; Chrono is #7 in the
+ * Monolith, Atelier, Stride, Nexus, Aether; Chrono #7, then the
+ * 2026-12-18 streetwear trio Void #8, Kutla #9, Noise #10 in the
  * gallery Special section), gallery «الكل» and the Studio picker —
  * then the previous showcase flagships in their settled order:
  * Naseem, Maskan, Codebase, Kicks, Nabta, Sitra, Sketch, Volt. */
@@ -572,6 +573,9 @@ export const SPECIAL_FIRST_TEMPLATE_IDS: readonly string[] = [
   'nexus',
   'aether',
   'chrono',
+  'void-raw',
+  'kutla-studio',
+  'noise-street',
 ];
 
 export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
