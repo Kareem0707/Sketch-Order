@@ -683,12 +683,12 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     // Kutla (2026-12-18): Special streetwear locked palette.
     id: 'kutla-studio',
     name: 'Kutla',
-    hint: 'ستريت وير رملي هادي — #9A6B3F على #EFE6D8',
+    hint: 'كتلة خام بازلت ورمل — #444734 على #EAE5DC',
     dark: false,
-    accent: '#9A6B3F',
-    bgPage: '#EFE6D8',
-    cardBg: '#FBF7EE',
-    textColor: '#2B2118',
+    accent: '#444734',
+    bgPage: '#EAE5DC',
+    cardBg: '#F7F4EF',
+    textColor: '#121110',
   },
   {
     // Noise (2026-12-18): Special streetwear locked palette.

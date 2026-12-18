@@ -1,12 +1,14 @@
-// KutlaStudio — KUTLA (youth men's streetwear), Special tier.
-// Locked art direction: quiet-luxury sand studio, arch frames,
-// calm editorial type. Signature features: silhouette selector
-// (wide / straight / relaxed re-orders the rail emphasis) and a
-// height + weight fit finder that recommends a size and stamps it
-// on every card. Desktop is a gallery wall; mobile is a calm
-// single-column studio with a sticky fit summary. Shared commerce.
+// KutlaStudio — KUTLA MONOLITH (كتلة خام), Special tier.
+// Radical redesign 2026-12-18 (Gemini direction, Kareem approved):
+// architectural brutalism x sculptural couture. Basalt slab +
+// warm sand, zero radius, 1px stone hairlines, micro-grain.
+// Desktop: dark slab giant wordmark + artifact index beside a
+// full-length model and macro fabric rail. Mobile: model
+// full-bleed upper fold + sandstone thumb sheet. Signature:
+// Drape Scrubber (fabric caliper) + silhouette + fit finder.
+// Locked layout; brand/copy/images/accent/font/text editable.
 import React, { useMemo, useRef, useState } from 'react';
-import { Ruler, Scale } from 'lucide-react';
+import { ChevronDown, Ruler, Scale } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
@@ -18,80 +20,104 @@ import {
 
 export type KutlaStudioProps = SpecialCommerceProps;
 
-// Hero: verified 2026-12-18 (HEAD 200 + viewed, man, no brands).
-const HERO_IMG = 'https://images.pexels.com/photos/6311083/pexels-photo-6311083.jpeg?auto=compress&cs=tinysrgb&w=1600';
-const BG = '#EFE6D8';
-const CARD = '#FBF7EE';
-const INK = '#2B2118';
+// Photography verified 2026-12-18 (HEAD 200 + viewed): white
+// handsome male models, slicked hair, no women, no brand logos,
+// IDs unique across the catalog.
+const HERO_IMG = 'https://images.pexels.com/photos/16168408/pexels-photo-16168408.jpeg?auto=compress&cs=tinysrgb&w=1600';
+const MOBILE_IMG = 'https://images.pexels.com/photos/16168407/pexels-photo-16168407.jpeg?auto=compress&cs=tinysrgb&w=1600';
+const MACRO_IMG = 'https://images.pexels.com/photos/7641150/pexels-photo-7641150.jpeg?auto=compress&cs=tinysrgb&w=800';
+const DRAPE_IMGS = [
+  'https://images.pexels.com/photos/11135786/pexels-photo-11135786.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  'https://images.pexels.com/photos/11135788/pexels-photo-11135788.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  'https://images.pexels.com/photos/11135793/pexels-photo-11135793.jpeg?auto=compress&cs=tinysrgb&w=1200',
+];
+const BG = '#EAE5DC';
+const CARD = '#F7F4EF';
+const INK = '#121110';
+const BASALT = '#1C1B19';
+const SAND = '#EAE5DC';
+const HAIR = '#D1CAC0';
+const DISPLAY = "var(--store-font-family, 'Changa', 'Cairo', sans-serif)";
 
 const COPY: Record<StoreLanguage, TrioCopy & Record<string, string>> = {
   ar: {
-    kicker: 'استوديو القصّة الهادية', headlineA: 'كتلة', headlineB: 'من الهدوء',
-    sub: 'هوديز وسويت شيرت بألوان رملية وقصّات واسعة مدروسة، وخامات ميلتون ناعمة تليق على كل يوم. اختار السيلويت، وخلّي مقاسك يوصلك من غير تخمين.',
-    shop: 'تسوق بهدوء', silhouette: 'اختار السيلويت',
-    silWide: 'واسع أوفرسايز', silStraight: 'مستقيم نظيف', silRelaxed: 'مريح يومي',
+    kicker: 'كتلة خام — استوديو الثقل', headlineA: 'كُتْلَة', headlineB: 'خَام',
+    sub: 'هوديز بوكسي وبناطيل وايد ليج بخامات تقيلة وقصّات معمارية. القطعة هنا كتلة منحوتة، مش لبس عابر.',
+    shop: 'اقتني القطعة', silhouette: 'اختار القصّة',
+    silWide: 'واسع أوفرسايز', silStraight: 'مستقيم حاد', silRelaxed: 'مريح يومي',
     silWideD: 'كتف ساقط وحجم واضح — القطع الأوسع في المجموعة بتتقدم الصف.',
-    silStraightD: 'خط مستقيم هادي من الكتف للذيل — أنضف قصّة للبس اليومي.',
+    silStraightD: 'خط مستقيم حاد من الكتف للذيل — أنضف قصّة للبس اليومي.',
     silRelaxedD: 'راحة من غير حجم زايد — قصّة بتتحرك معاك طول اليوم.',
     fit: 'مكتشف المقاس', fitSub: 'طولك ووزنك بس، واحنا نقولك المقاس الأقرب لقصّاتنا الواسعة.',
     height: 'الطول (سم)', weight: 'الوزن (كجم)', yourSize: 'مقاسك المقترح',
     fitNote: 'القصّات أوفرسايز أصلاً؛ لو بين مقاسين اختار الأصغر للوك أنضف.',
-    pieces: 'المجموعة', all: 'الكل',
-    footer: 'رمل هادي. قماش صادق. قصّة تعيش.',
+    pieces: 'الأرشيف', all: 'الكل',
+    footer: 'حجر. قماش تقيل. قصّة تعيش.',
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار المقاس', addToCart: 'ضيف للسلة',
-    added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار قطعتك بهدوء.',
+    added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار قطعتك.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
     checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'المقاس',
+    artifact: 'قطعة 001 — ميلتون تقيل', artifactSub: 'خياطة كثيفة · كتف ساقط · ذيل مستقيم',
+    drape: 'مقياس الثقل', drapeSub: 'اسحب بين أوزان القماش وشوف وقفة القطعة وانهيارها على الجسم.',
+    drapeLight: 'خفيف يتنفس', drapeMid: 'تقيل متوازن', drapeHeavy: 'كتلة كاملة',
+    specs: 'المواصفات', macro: 'نسيج خام عن قرب',
   },
   en: {
-    kicker: 'THE QUIET CUT STUDIO', headlineA: 'A BLOCK', headlineB: 'OF CALM',
-    sub: 'Sand-toned hoodies and sweatshirts in considered wide cuts and soft milton that works every day. Choose a silhouette and let your size find you.',
-    shop: 'SHOP QUIETLY', silhouette: 'CHOOSE YOUR SILHOUETTE',
-    silWide: 'Wide oversized', silStraight: 'Clean straight', silRelaxed: 'Relaxed daily',
+    kicker: 'RAW MONOLITH — HEAVYWEIGHT STUDIO', headlineA: 'KUTLA', headlineB: 'RAW',
+    sub: 'Boxy hoodies and wide-leg trousers in heavyweight fabric and architectural cuts. Each piece is a carved block, not passing clothing.',
+    shop: 'ACQUIRE THE PIECE', silhouette: 'CHOOSE THE CUT',
+    silWide: 'Wide oversized', silStraight: 'Sharp straight', silRelaxed: 'Relaxed daily',
     silWideD: 'Dropped shoulder and clear volume — the widest pieces lead the rail.',
-    silStraightD: 'A calm straight line from shoulder to hem — the cleanest daily cut.',
+    silStraightD: 'A sharp straight line from shoulder to hem — the cleanest daily cut.',
     silRelaxedD: 'Comfort without extra volume — a cut that moves with your day.',
     fit: 'FIT FINDER', fitSub: 'Just your height and weight; we suggest the closest size in our wide cuts.',
     height: 'Height (cm)', weight: 'Weight (kg)', yourSize: 'Your suggested size',
     fitNote: 'Cuts run oversized; between sizes, take the smaller for a cleaner look.',
-    pieces: 'THE COLLECTION', all: 'ALL',
-    footer: 'Quiet sand. Honest fabric. A cut that lasts.',
+    pieces: 'THE ARCHIVE', all: 'ALL',
+    footer: 'Stone. Heavy fabric. A cut that lasts.',
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
-    added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — choose calmly.',
+    added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — choose your piece.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
     checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',
+    artifact: 'ART. 001 — HEAVY MILTON', artifactSub: 'Dense stitch · dropped shoulder · straight hem',
+    drape: 'THE DRAPE SCRUBBER', drapeSub: 'Scrub between fabric weights and watch the stance and hem collapse change.',
+    drapeLight: 'Light, breathes', drapeMid: 'Heavy, balanced', drapeHeavy: 'Full monolith',
+    specs: 'SPECIFICATIONS', macro: 'RAW WEAVE, UP CLOSE',
   },
 };
 
 const CSS = `
-@keyframes kt-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-.kt-rise{animation:kt-rise .9s cubic-bezier(.22,1,.36,1) both}
+@keyframes kt-slab{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.kt-slab{animation:kt-slab .9s cubic-bezier(.22,1,.36,1) both}
+.kt-grain{background-image:radial-gradient(rgba(18,17,16,.14) 1px,transparent 1px);background-size:5px 5px}
+.kt-grain-light{background-image:radial-gradient(rgba(234,229,220,.12) 1px,transparent 1px);background-size:5px 5px}
 .trio-card img{transition:transform .7s cubic-bezier(.22,1,.36,1)}
 @media(hover:hover){.trio-card:hover img{transform:scale(1.04)}}
-@media(prefers-reduced-motion:reduce){.kt-rise{animation:none}.trio-card img{transition:none}}
+.kt-drape-img{transition:opacity .55s ease,transform .8s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.kt-slab{animation:none}.trio-card img,.kt-drape-img{transition:none}}
 `;
 
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const;
 function recommend(heightCm: number, weightKg: number): string {
-  // Weight bands for oversized milton; tall shoppers nudge one up.
   let idx = weightKg < 62 ? 0 : weightKg < 72 ? 1 : weightKg < 82 ? 2 : weightKg < 93 ? 3 : 4;
   if (heightCm >= 188 && idx < 4) idx += 1;
   if (heightCm > 0 && heightCm <= 162 && idx > 0) idx -= 1;
   return SIZES[idx];
 }
+const GSM = [320, 480, 620] as const;
 
 export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const { products, accent, layout, storeName, tagline, textHighlights,
     initialLang, onLangChange, firstFoldOnly = false, isCover = false } = props;
   const desktop = layout === 'desktop';
   const reduced = usePrefersReducedMotion();
-  const tokens = deriveSpecialAccentTokens(accent || '#9A6B3F', { bg: BG, card: CARD });
+  const tokens = deriveSpecialAccentTokens(accent || '#444734', { bg: BG, card: CARD });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
   const raw = COPY[lang];
@@ -102,6 +128,8 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const [sil, setSil] = useState<'wide' | 'straight' | 'relaxed'>('wide');
   const [height, setHeight] = useState(175);
   const [weight, setWeight] = useState(75);
+  const [gsmIdx, setGsmIdx] = useState(1);
+  const [specsOpen, setSpecsOpen] = useState(false);
   const commerce = useSpecialCommerce(props, lang, t, tokens, INK);
   const size = recommend(height, weight);
 
@@ -111,8 +139,6 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
     [visible]);
   const shown = useMemo(() => {
     const base = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
-    // Silhouette emphasis: wide leads with hoodies, straight with
-    // tees/basics, relaxed with pants — stable within each group.
     const lead = sil === 'wide' ? /هودي|سويت/ : sil === 'straight' ? /تيشيرت|أساسيات/ : /بناطيل|واسعة/;
     return [...base].sort((a, b) =>
       Number(lead.test(b.category)) - Number(lead.test(a.category)));
@@ -121,81 +147,140 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
   const go = (id: string) => trioScrollTo(rootRef, id, reduced, isCover);
   const silDesc = sil === 'wide' ? raw.silWideD : sil === 'straight' ? raw.silStraightD : raw.silRelaxedD;
+  const drapeLabel = [raw.drapeLight, raw.drapeMid, raw.drapeHeavy][gsmIdx];
 
-  const hero = (
-    <section className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0"
-        style={{ background: `radial-gradient(ellipse 55% 45% at 75% 25%, ${tokens.glow} 0%, transparent 62%)`, opacity: 0.55 }} />
-      <TrioHeader slug="kutla-studio" storeName={storeName} highlights={textHighlights}
-        lang={lang} onLang={flipLang} dark={false} ink={INK} tokens={tokens}
-        cartCount={commerce.cartCount} cartLabel={t.cart} onCart={commerce.openCart}
-        desktop={desktop} radius={999} />
-      <div className="relative grid items-center"
-        style={{
-          minHeight: '100dvh',
-          gridTemplateColumns: desktop ? '1fr 0.9fr' : '1fr',
-          gap: desktop ? 56 : 24,
-          paddingInline: desktop ? 64 : 20,
-          paddingTop: desktop ? 120 : 104,
-          paddingBottom: desktop ? 64 : 120,
-        }}>
-        <div className="kt-rise">
-          <p className="text-[11px] font-black tracking-[0.34em]" style={{ color: tokens.accentText }}>
+  const header = (
+    <TrioHeader slug="kutla-studio" storeName={storeName} highlights={textHighlights}
+      lang={lang} onLang={flipLang} dark ink={SAND} tokens={tokens}
+      cartCount={commerce.cartCount} cartLabel={t.cart} onCart={commerce.openCart}
+      desktop={desktop} radius={0} />
+  );
+
+  const heroDesktop = (
+    <section className="relative overflow-hidden" style={{ minHeight: '100dvh', background: BASALT }}>
+      {header}
+      <div className="grid" style={{ minHeight: '100dvh', gridTemplateColumns: '40% 60%' }}>
+        <div className="kt-slab kt-grain-light relative flex flex-col justify-end"
+          style={{ paddingInline: 56, paddingTop: 120, paddingBottom: 0, color: SAND }}>
+          <p className="text-[11px] font-black tracking-[0.34em]" style={{ color: HAIR }}>
             {raw.kicker}
           </p>
-          <h1 className="mt-5 font-black leading-[1.05]"
-            style={{ fontSize: desktop ? 88 : 52 }}>
+          <h1 className="mt-4 font-black leading-[0.95]"
+            style={{ fontFamily: DISPLAY, fontSize: 118, letterSpacing: '-0.02em' }}>
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
           </h1>
           {tagline ? (
             <TrioTagline text={tagline} highlights={textHighlights}
-              className="mt-4 text-base font-black" style={{ color: tokens.accentText }} />
+              className="mt-4 text-base font-black" style={{ color: HAIR }} />
           ) : null}
-          <p className="mt-5 leading-loose"
-            style={{ color: tokens.mutedText, fontSize: desktop ? 18 : 15, maxWidth: 520 }}>
+          <p className="mt-5 leading-loose" style={{ color: HAIR, fontSize: 16, maxWidth: 430 }}>
             {raw.sub}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <button type="button" onClick={() => go('pieces')}
-              className="sp-tap sp-focus rounded-full px-8 py-3.5 text-sm font-black tracking-widest"
-              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-              {raw.shop}
-            </button>
-            <button type="button" onClick={() => go('fit')}
-              className="sp-tap sp-focus flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-black"
-              style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK }}>
-              <Ruler size={16} /> {raw.fit}
-            </button>
-          </div>
-        </div>
-        <div className="kt-rise relative">
-          <div className="relative overflow-hidden"
-            style={{
-              aspectRatio: desktop ? '4 / 4.6' : '4 / 3.6',
-              borderRadius: '999px 999px 24px 24px',
-              border: `1px solid ${tokens.hairlineStrong}`,
-              boxShadow: '0 34px 70px rgba(90,64,32,0.22)',
-            }}>
-            <img src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
-          </div>
-          {featured ? (
-            <div className="mt-6 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-lg font-black">{featured.name}</p>
+          <div className="mt-8" style={{ borderTop: `1px solid ${HAIR}` }}>
+            <p className="pt-4 text-sm font-black tracking-[0.18em]">{raw.artifact}</p>
+            <p className="mt-1 text-[13px] font-bold" style={{ color: HAIR }}>{raw.artifactSub}</p>
+            {featured ? (
+              <div className="mt-3 flex items-center justify-between gap-3 pb-4">
+                <p className="min-w-0 truncate text-base font-black">{featured.name}</p>
                 {commerce.price(featured)}
               </div>
-              <button type="button" onClick={() => commerce.openQuickAdd(featured)}
-                className="sp-tap sp-focus shrink-0 rounded-full px-6 py-3 text-sm font-black"
-                style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-                {t.quickAdd}
-              </button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+          <button type="button" onClick={() => go('pieces')}
+            className="sp-tap sp-focus -mx-14 mt-2 py-5 text-sm font-black tracking-[0.22em]"
+            style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+            {raw.shop}
+          </button>
+        </div>
+        <div className="relative grid" style={{ gridTemplateColumns: '70% 30%' }}>
+          <div className="relative overflow-hidden">
+            <img src={HERO_IMG} alt={storeName}
+              className="absolute inset-0 h-full w-full object-cover" />
+          </div>
+          <div className="relative overflow-hidden" style={{ borderInlineStart: `1px solid ${HAIR}` }}>
+            <img src={MACRO_IMG} alt={raw.macro}
+              className="absolute inset-0 h-full w-full object-cover" />
+            <p className="absolute inset-x-0 bottom-0 p-4 text-[11px] font-black tracking-[0.24em]"
+              style={{ background: 'rgba(28,27,25,0.72)', color: SAND }}>
+              {raw.macro}
+            </p>
+          </div>
         </div>
       </div>
     </section>
   );
+
+  const heroMobile = (
+    <section className="relative overflow-hidden" style={{ background: BASALT }}>
+      <div className="relative" style={{ height: '68dvh', minHeight: 460 }}>
+        <img src={MOBILE_IMG} alt={storeName}
+          className="absolute inset-0 h-full w-full object-cover" />
+        <div aria-hidden="true" className="absolute inset-0"
+          style={{ background: 'linear-gradient(180deg, rgba(28,27,25,0.42), transparent 34%, transparent 62%, rgba(28,27,25,0.55))' }} />
+        {header}
+        <div className="kt-slab absolute inset-x-0 bottom-0" style={{ paddingInline: 20, paddingBottom: 18, color: SAND }}>
+          <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: HAIR }}>{raw.kicker}</p>
+          <h1 className="mt-2 font-black leading-[0.95]"
+            style={{ fontFamily: DISPLAY, fontSize: 64 }}>
+            {raw.headlineA} <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
+          </h1>
+        </div>
+      </div>
+      <div className="kt-grain relative" style={{ background: BG, color: INK, paddingInline: 20, paddingTop: 18, paddingBottom: 22 }}>
+        {tagline ? (
+          <TrioTagline text={tagline} highlights={textHighlights}
+            className="text-sm font-black" style={{ color: tokens.accentText }} />
+        ) : null}
+        <p className="mt-2 text-[15px] font-bold leading-loose" style={{ color: tokens.mutedText }}>
+          {raw.sub}
+        </p>
+        {featured ? (
+          <div className="mt-4" style={{ borderTop: `1px solid ${HAIR}` }}>
+            <div className="flex items-center justify-between gap-3 pt-4">
+              <p className="min-w-0 truncate text-base font-black">{featured.name}</p>
+              {commerce.price(featured)}
+            </div>
+            <div className="mt-3 grid grid-cols-5 gap-2" role="group" aria-label={t.variant}>
+              {SIZES.map((s) => (
+                <button key={s} type="button" onClick={() => commerce.openQuickAdd(featured)}
+                  className="sp-tap sp-focus text-sm font-black"
+                  style={{
+                    minHeight: 48,
+                    background: s === size ? BASALT : CARD,
+                    color: s === size ? SAND : INK,
+                    border: `1px solid ${s === size ? BASALT : HAIR}`,
+                  }}>
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => commerce.openQuickAdd(featured)}
+              className="sp-tap sp-focus mt-3 w-full py-4 text-sm font-black tracking-[0.18em]"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk, minHeight: 52 }}>
+              {t.quickAdd}
+            </button>
+            <button type="button" aria-expanded={specsOpen}
+              onClick={() => setSpecsOpen((v) => !v)}
+              className="sp-tap sp-focus mt-2 flex w-full items-center justify-center gap-2 py-3 text-sm font-black"
+              style={{ border: `1px solid ${HAIR}`, color: INK, minHeight: 48 }}>
+              {raw.specs}
+              <ChevronDown size={16} style={{ transform: specsOpen ? 'rotate(180deg)' : undefined }} />
+            </button>
+            {specsOpen ? (
+              <div className="py-4 text-sm font-bold leading-loose" style={{ color: tokens.mutedText }}>
+                <p className="font-black tracking-[0.14em]" style={{ color: INK }}>{raw.artifact}</p>
+                <p>{raw.artifactSub}</p>
+                <p>{raw.fitNote}</p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+
+  const hero = desktop ? heroDesktop : heroMobile;
 
   if (firstFoldOnly) {
     return (
@@ -229,21 +314,74 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       <style>{CSS}</style>
       {hero}
 
+      <section data-trio-section="drape" className="kt-grain"
+        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 72 : 48 }}>
+        <div className="grid items-center" style={{
+          gridTemplateColumns: desktop ? '0.9fr 1.1fr' : '1fr', gap: desktop ? 56 : 28,
+        }}>
+          <div>
+            <h2 className="font-black leading-tight"
+              style={{ fontFamily: DISPLAY, fontSize: desktop ? 54 : 34 }}>
+              {raw.drape}
+            </h2>
+            <p className="mt-3 text-[15px] font-bold leading-loose" style={{ color: tokens.mutedText }}>
+              {raw.drapeSub}
+            </p>
+            <p className="mt-8 font-black leading-none tabular-nums"
+              style={{ fontFamily: DISPLAY, fontSize: desktop ? 96 : 64, color: tokens.accentText }}>
+              {GSM[gsmIdx]}
+              <span className="ms-2 align-middle text-lg tracking-[0.2em]">GSM</span>
+            </p>
+            <p data-kutla-drape-label className="mt-2 text-sm font-black tracking-[0.14em]">
+              {drapeLabel}
+            </p>
+            <input type="range" min={0} max={2} step={1} value={gsmIdx}
+              aria-label={raw.drape}
+              onChange={(e) => setGsmIdx(Number(e.target.value))}
+              className="mt-6 w-full" style={{ accentColor: tokens.accentStrong, minHeight: 48 }} />
+            <div className="flex justify-between text-[12px] font-black tabular-nums"
+              style={{ color: tokens.mutedText }}>
+              {GSM.map((g) => <span key={g}>{g}</span>)}
+            </div>
+          </div>
+          <div className="relative overflow-hidden"
+            style={{ aspectRatio: desktop ? '4 / 4.4' : '4 / 4.6', border: `1px solid ${HAIR}`, background: BASALT }}>
+            {DRAPE_IMGS.map((src, i) => (
+              <img key={src} src={src} alt={drapeLabel} loading="lazy"
+                className="kt-drape-img absolute inset-0 h-full w-full object-cover"
+                style={{
+                  opacity: i === gsmIdx ? 1 : 0,
+                  transform: reduced ? undefined : `scale(${i === gsmIdx ? 1 : 1.06})`,
+                }} />
+            ))}
+            <p className="absolute bottom-0 start-0 px-4 py-3 text-[11px] font-black tracking-[0.24em] tabular-nums"
+              style={{ background: BASALT, color: SAND }}>
+              {GSM[gsmIdx]} GSM — {drapeLabel}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section data-trio-section="silhouette"
-        style={{ paddingInline: desktop ? 64 : 20, paddingBlock: desktop ? 64 : 44 }}>
-        <h2 className="font-black" style={{ fontSize: desktop ? 42 : 30 }}>{raw.silhouette}</h2>
+        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44, borderTop: `1px solid ${HAIR}` }}>
+        <h2 className="font-black" style={{ fontFamily: DISPLAY, fontSize: desktop ? 42 : 30 }}>
+          {raw.silhouette}
+        </h2>
         <div className="mt-6 grid" style={{
-          gridTemplateColumns: desktop ? 'repeat(3, minmax(0,1fr))' : '1fr', gap: 12,
+          gridTemplateColumns: desktop ? 'repeat(3, minmax(0,1fr))' : '1fr', gap: 0,
+          border: `1px solid ${HAIR}`,
         }} role="radiogroup" aria-label={raw.silhouette}>
           {([['wide', raw.silWide], ['straight', raw.silStraight], ['relaxed', raw.silRelaxed]] as const)
             .map(([v, label]) => (
               <button key={v} type="button" role="radio" aria-checked={sil === v}
                 onClick={() => setSil(v)}
-                className="sp-tap sp-focus rounded-full px-6 py-4 text-sm font-black"
+                className="sp-tap sp-focus px-6 py-5 text-sm font-black"
                 style={{
-                  background: sil === v ? tokens.accentStrong : CARD,
-                  color: sil === v ? tokens.accentInk : INK,
-                  border: `1px solid ${sil === v ? tokens.accentStrong : tokens.hairlineStrong}`,
+                  minHeight: 52,
+                  background: sil === v ? BASALT : CARD,
+                  color: sil === v ? SAND : INK,
+                  borderInlineEnd: desktop ? `1px solid ${HAIR}` : undefined,
+                  borderBottom: desktop ? undefined : `1px solid ${HAIR}`,
                 }}>
                 {label}
               </button>
@@ -256,14 +394,14 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       </section>
 
       <section data-trio-section="fit"
-        style={{ paddingInline: desktop ? 64 : 20, paddingBlock: desktop ? 64 : 44 }}>
+        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
         <div className="grid items-center" style={{
           gridTemplateColumns: desktop ? '1.2fr 0.8fr' : '1fr', gap: desktop ? 48 : 24,
-          background: CARD, border: `1px solid ${tokens.hairline}`,
-          borderRadius: 28, padding: desktop ? 40 : 24,
+          background: CARD, border: `1px solid ${HAIR}`, padding: desktop ? 40 : 24,
         }}>
           <div>
-            <h2 className="flex items-center gap-3 font-black" style={{ fontSize: desktop ? 38 : 28 }}>
+            <h2 className="flex items-center gap-3 font-black"
+              style={{ fontFamily: DISPLAY, fontSize: desktop ? 38 : 28 }}>
               <Scale size={28} style={{ color: tokens.accentText }} /> {raw.fit}
             </h2>
             <p className="mt-2 text-sm font-bold leading-loose" style={{ color: tokens.mutedText }}>
@@ -273,16 +411,17 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
               {slider(raw.height, height, 150, 200, setHeight, 'cm')}
               {slider(raw.weight, weight, 45, 120, setWeight, 'kg')}
             </div>
-            <p className="mt-4 text-xs font-bold leading-loose" style={{ color: tokens.mutedText }}>
-              {raw.fitNote}
+            <p className="mt-4 flex items-center gap-2 text-xs font-bold leading-loose"
+              style={{ color: tokens.mutedText }}>
+              <Ruler size={14} /> {raw.fitNote}
             </p>
           </div>
-          <div className="text-center">
-            <p className="text-xs font-black tracking-[0.3em]" style={{ color: tokens.mutedText }}>
+          <div className="text-center" style={{ background: BASALT, color: SAND, paddingBlock: 32 }}>
+            <p className="text-xs font-black tracking-[0.3em]" style={{ color: HAIR }}>
               {raw.yourSize}
             </p>
             <p data-kutla-size className="mt-2 font-black leading-none"
-              style={{ fontSize: desktop ? 120 : 88, color: tokens.accentText }}>
+              style={{ fontFamily: DISPLAY, fontSize: desktop ? 120 : 88, color: SAND }}>
               {size}
             </p>
             <p className="mt-2 text-sm font-black tabular-nums">
@@ -298,7 +437,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
         badgeFor={() => `${t.variant}: ${size}`} />
       <TrioFooter storeName={storeName} footer={t.footer} tokens={tokens} desktop={desktop} />
       <TrioDock desktop={desktop} label={t.checkout} cartCount={commerce.cartCount}
-        tokens={tokens} radius={999} onCart={commerce.openCart} />
+        tokens={tokens} radius={0} onCart={commerce.openCart} />
       {commerce.sheets}
     </div>
   );

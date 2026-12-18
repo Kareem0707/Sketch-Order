@@ -142,7 +142,7 @@ export const TrioGrid: React.FC<{
   badgeFor?: (p: CustomProduct) => string | null;
   sectionId: string;
 }> = (p) => {
-  const radius = p.variant === 'void' ? 0 : p.variant === 'kutla' ? 18 : 4;
+  const radius = p.variant === 'noise' ? 4 : 0;
   const card = (prod: CustomProduct, i: number) => (
     <article
       key={prod.id}
@@ -155,7 +155,7 @@ export const TrioGrid: React.FC<{
             ? `2px solid ${p.tokens.hairlineStrong}`
             : `1px solid ${p.tokens.hairline}`,
         borderRadius: radius,
-        padding: p.variant === 'kutla' ? 14 : 10,
+        padding: 10,
         transform:
           p.variant === 'noise'
             ? `rotate(${i % 2 === 0 ? -1 : 1}deg)`
@@ -170,8 +170,7 @@ export const TrioGrid: React.FC<{
         className="relative overflow-hidden"
         style={{
           aspectRatio: '4 / 5',
-          borderRadius:
-            p.variant === 'kutla' ? '999px 999px 14px 14px' : radius,
+          borderRadius: radius,
         }}
       >
         <img
@@ -205,7 +204,7 @@ export const TrioGrid: React.FC<{
           </span>
         ) : null}
       </div>
-      <div className={p.variant === 'kutla' ? 'pt-4 text-center' : 'pt-3'}>
+      <div className="pt-3">
         <p
           className="text-[11px] font-black tracking-[0.18em]"
           style={{ color: p.tokens.mutedText }}
@@ -217,7 +216,7 @@ export const TrioGrid: React.FC<{
         </h3>
         <div
           className={`mt-2 flex flex-wrap items-center gap-2 ${
-            p.variant === 'kutla' ? 'justify-center' : 'justify-between'
+            'justify-between'
           }`}
         >
           {p.commerce.price(prod)}
