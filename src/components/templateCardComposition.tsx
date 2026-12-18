@@ -146,6 +146,9 @@ import {
   LazyNexusBlueprint,
   LazyAetherGlass,
   LazyChronoVault,
+  LazyVoidRaw,
+  LazyKutlaStudio,
+  LazyNoiseStreet,
   PARADIGM_COMPONENTS,
   type ParadigmComponent,
 } from './storefront/paradigmRegistry';
@@ -4464,6 +4467,9 @@ const InfernoCoverFirstFold: React.FC<{
     : theme.template.id === 'nexus' ? LazyNexusBlueprint
     : theme.template.id === 'aether' ? LazyAetherGlass
     : theme.template.id === 'chrono' ? LazyChronoVault
+    : theme.template.id === 'void-raw' ? LazyVoidRaw
+    : theme.template.id === 'kutla-studio' ? LazyKutlaStudio
+    : theme.template.id === 'noise-street' ? LazyNoiseStreet
     : LazyInfernoPizza;
   return (
   <Suspense
@@ -4491,6 +4497,7 @@ const InfernoCoverFirstFold: React.FC<{
     freeShipThreshold={1000}
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
+    tagline={theme.tagline}
     initialLang={theme.template.id === 'inferno' ? 'en' : 'ar'}
   />
   </Suspense>
@@ -4504,7 +4511,7 @@ export function paradigmCoverComponentFor(
 ): ParadigmComponent | undefined {
   const flag = theme.paradigmFlag;
   // Inferno has its own firstFoldOnly cover extraction above.
-  if (!flag || flag === 'infernoPizza' || flag === 'monolithDrop' || flag === 'atelierCouture' || flag === 'strideKinetic' || flag === 'nexusBlueprint' || flag === 'aetherGlass' || flag === 'chronoVault') return undefined;
+  if (!flag || flag === 'infernoPizza' || flag === 'monolithDrop' || flag === 'atelierCouture' || flag === 'strideKinetic' || flag === 'nexusBlueprint' || flag === 'aetherGlass' || flag === 'chronoVault' || flag === 'voidRaw' || flag === 'kutlaStudio' || flag === 'noiseStreet') return undefined;
   return PARADIGM_COMPONENTS[flag];
 }
 
@@ -4999,6 +5006,9 @@ export const TemplateLiveStorefront: React.FC<{
     : template.id === 'nexus' ? LazyNexusBlueprint
     : template.id === 'aether' ? LazyAetherGlass
     : template.id === 'chrono' ? LazyChronoVault
+    : template.id === 'void-raw' ? LazyVoidRaw
+    : template.id === 'kutla-studio' ? LazyKutlaStudio
+    : template.id === 'noise-street' ? LazyNoiseStreet
     : null;
   const infernoBody =
     interactive && (template.id === 'inferno' || SpecialDemo) && demo ? (
@@ -5025,6 +5035,7 @@ export const TemplateLiveStorefront: React.FC<{
         grandTotal={demo.subtotal + codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
         onCodSubmit={async () => { demo.clearCart(); demo.showToast('محاكاة طلب تجريبي ناجحة ✓'); return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` }; }}
         storeName={theme.storeName}
+        tagline={theme.tagline}
         initialLang={storeLangHint ?? 'ar'}
         onLangChange={onStoreLangChange}
       />
@@ -5167,6 +5178,7 @@ export const NEW_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'inferno', // flagship artisan pizza (2026-12-15)
   'monolith', // Special streetwear drop (2026-12-16)
   'atelier', 'stride', 'nexus', 'aether', 'chrono', // Special five (2026-12-17)
+  'void-raw', 'kutla-studio', 'noise-street', // Special streetwear trio (2026-12-18)
 ]);
 
 // ---------------------------------------------------------------------------
@@ -5208,14 +5220,14 @@ export function templateTierFor(id: string): TemplateTier {
 
 /**
  * Dual-tier 'Special' pill (Phase 1): premium dark-ink gradient with an
- * accent dot + hairline, English label, compact h-26 to sit in the
+ * accent dot + hairline, «سبيشيال» label (Kareem 2026-12-18), compact h-26 to sit in the
  * single-row card footer exactly where the catalog tier pill sat.
  * HomeTemplatesStrip duplicates this markup inline (importing this
  * module would pull the marketplace card chunk onto the home page).
  */
 export const SpecialTemplateBadge: React.FC = () => (
   <span
-    dir="ltr"
+    dir="rtl"
     data-special-template-badge=""
     className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-[#F97316]/45 bg-gradient-to-b from-[#26262B] to-[#101013] px-2.5 text-[11.5px] font-black leading-none tracking-wide whitespace-nowrap text-white shadow-[0_4px_14px_-6px_rgba(249,115,22,0.55)] select-none"
   >
@@ -5223,7 +5235,7 @@ export const SpecialTemplateBadge: React.FC = () => (
       aria-hidden="true"
       className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
     />
-    Special
+    سبيشيال
   </span>
 );
 

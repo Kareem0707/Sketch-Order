@@ -67,7 +67,10 @@ export type FeaturedTemplateId =
   | 'stride'
   | 'nexus'
   | 'aether'
-  | 'chrono';
+  | 'chrono'
+  | 'void-raw'
+  | 'kutla-studio'
+  | 'noise-street';
 
 // ---------------------------------------------------------------------------
 // (a) Size calculator
@@ -3261,6 +3264,12 @@ export interface TemplateFeatures {
   aetherGlass?: SpecialFlagConfig;
   /** Chrono watches/jewelry (Special tier, locked design). */
   chronoVault?: SpecialFlagConfig;
+  /** Void streetwear (Special tier, locked layout). */
+  voidRaw?: SpecialFlagConfig;
+  /** Kutla streetwear (Special tier, locked layout). */
+  kutlaStudio?: SpecialFlagConfig;
+  /** Noise streetwear (Special tier, locked layout). */
+  noiseStreet?: SpecialFlagConfig;
 }
 
 export interface MonolithConfig {
@@ -3852,6 +3861,33 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
       mode: 'scroll',
     },
     freeShippingThreshold: 5000,
+  },
+  'void-raw': {
+    voidRaw: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'الفراغ يتلبس — ميلتون ثقيل وكارجو باجي من مختبر القماش',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1500,
+  },
+  'kutla-studio': {
+    kutlaStudio: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'كتلة من الهدوء — قصّات واسعة رملية ومقاسك من غير تخمين',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1800,
+  },
+  'noise-street': {
+    noiseStreet: SPECIAL_FLAG_CONFIG,
+    bundleBanner: {
+      text: 'اعمل دوشة — جرافيك وزين وكارجو شارع بألوان تصرخ',
+      cta: 'تسوق دلوقتي',
+      mode: 'scroll',
+    },
+    freeShippingThreshold: 1400,
   },
 };
 
