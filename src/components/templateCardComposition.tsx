@@ -1402,6 +1402,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
+          <span className="demo-categories-label">التصنيفات</span>
           {cats.map((c) => (
             <button
               key={c}
@@ -1443,6 +1444,7 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
           style={{ backgroundColor: theme.bgPage }}
           data-demo-categories
         >
+          <span className="demo-categories-label">التصنيفات</span>
           {cats.map((c) => (
             <button
               key={c}

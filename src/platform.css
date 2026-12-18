@@ -1648,6 +1648,7 @@ html.dark .sketch-nav-ctrl {
   background-size: 200% 100%;
   animation: worker-d-shimmer 1.4s ease-in-out infinite;
 }
+.demo-categories-label { display: none; }
 @container (min-width: 64rem) {
   [data-demo-storefront] [data-smart-hero],
   [data-demo-storefront] [data-fx-hero]:has(img) {
@@ -1659,8 +1660,8 @@ html.dark .sketch-nav-ctrl {
     width: 100%; max-width: 1200px; padding-inline: 32px;
     justify-content: flex-end;
   }
-  [data-demo-storefront] [data-demo-categories]::before {
-    content: "التصنيفات"; margin-inline-end: auto;
+  [data-demo-storefront] .demo-categories-label {
+    display: inline; margin-inline-end: auto;
     color: #8A8378; font-size: 20px; font-weight: 900; line-height: 1.2; white-space: nowrap;
   }
   [data-demo-storefront] [data-demo-products] {

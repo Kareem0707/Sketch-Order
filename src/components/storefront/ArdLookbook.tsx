@@ -201,7 +201,7 @@ const ARD_CSS = `
 .ard-viz-box{position:relative;margin-top:10px;border:1px dashed rgba(25,34,43,.28);border-radius:12px;background-image:linear-gradient(rgba(25,34,43,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(25,34,43,.07) 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
 .ard-viz-room{position:relative;width:100%;margin:0 auto}
 .ard-viz-sofa{position:absolute;top:6%;inset-inline-start:20%;width:60%;height:13%;border:2px solid ${OLIVE};border-radius:8px;opacity:.55}
-.ard-viz-sofa::after{content:'كنبة';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:9px;font-weight:900;color:${OLIVE}}
+.ard-viz-sofa-txt{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:9px;font-weight:900;color:${OLIVE}}
 .ard-viz-piece{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(184,82,51,.28);border:2px solid ${TERRA};display:flex;align-items:center;justify-content:center;transition:width .35s,height .35s}
 .ard-viz-piece-round{border-radius:50%}
 .ard-viz-piece-txt{font-size:9.5px;font-weight:900;color:${TERRA};white-space:nowrap}
@@ -341,7 +341,7 @@ const RoomVisualizer: React.FC<RoomVisualizerProps> = ({
           className="ard-viz-room"
           style={{ aspectRatio: `${room.widthCm} / ${room.depthCm}` }}
         >
-          <div className="ard-viz-sofa" />
+          <div className="ard-viz-sofa"><span className="ard-viz-sofa-txt">كنبة</span></div>
           <div
             className={`ard-viz-piece${spec.round ? ' ard-viz-piece-round' : ''}`}
             style={{ width: `${pieceWPct}%`, height: `${pieceHPct}%` }}
