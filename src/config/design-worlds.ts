@@ -292,6 +292,9 @@ export const DESIGN_WORLD_PINS: Readonly<Record<string, DesignWorldId>> = {
   nexus: 'swiss-grid', // Special electronics, obsidian blueprint
   aether: 'soft-organic', // Special perfume, liquid glass blobs
   chrono: 'dark-cinema', // Special watches/jewelry, velvet vault
+  'void-raw': 'neo-brutalist-pop', // Special streetwear, acid fabric lab
+  'kutla-studio': 'soft-organic', // Special streetwear, quiet sand studio
+  'noise-street': 'neo-brutalist-pop', // Special streetwear, crimson zine
   'maskan-furniture': 'artisan-market',
   'codebase-dev': 'swiss-grid',
   kicks: 'neo-brutalist-pop',

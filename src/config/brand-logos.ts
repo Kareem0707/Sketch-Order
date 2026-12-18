@@ -12,7 +12,8 @@ export type BrandMarkId =
   | 'soundwave' | 'nib' | 'gear' | 'diamond' | 'coffee' | 'arch'
   | 'droplet' | 'tote' | 'eyewear' | 'star-block' | 'wheel' | 'book'
   | 'apothecary' | 'paw' | 'hanger' | 'chip' | 'cloche' | 'flower'
-  | 'ball' | 'gem-ring' | 'basket' | 'wrench' | 'spark';
+  | 'ball' | 'gem-ring' | 'basket' | 'wrench' | 'spark'
+  | 'void-portal' | 'kutla-block' | 'noise-wave';
 
 export interface BrandMarkDef {
   /** SVG path `d` strings (stroke, round caps/joins). */
@@ -230,6 +231,28 @@ export const BRAND_MARKS: Record<BrandMarkId, BrandMarkDef> = {
       'M14.5 6.5a4.2 4.2 0 0 1 5.6-4L17.6 5l1.4 2.8 2.9-.4a4.2 4.2 0 0 1-5.5 4.6L8 20.6a2 2 0 0 1-2.8-2.8z',
     ],
   },
+  // Void portal: broken square frame around an empty core.
+  'void-portal': {
+    paths: [
+      'M4 4h9M17 4h3v9M20 17v3h-9M7 20H4v-9',
+      'M9 9h6v6H9z',
+    ],
+    dots: [[12, 12, 1]],
+  },
+  // Kutla block: stacked sand slabs under an arch.
+  'kutla-block': {
+    paths: [
+      'M5 20v-6a7 7 0 0 1 14 0v6',
+      'M5 20h14M8 16.5h8M9.5 12.5h5',
+    ],
+  },
+  // Noise wave: zine sound bars with a torn slash.
+  'noise-wave': {
+    paths: [
+      'M4 9v6M8 6v12M12 4v16M16 7v10M20 10v4',
+      'M3 20 21 4',
+    ],
+  },
   // Four-point spark (general / creative fallback — never a letter).
   spark: {
     paths: [
@@ -250,6 +273,9 @@ export const TEMPLATE_BRAND_MARKS: Record<string, BrandMarkId> = {
   nexus: 'chip',
   aether: 'flacon',
   chrono: 'gem-ring',
+  'void-raw': 'void-portal',
+  'kutla-studio': 'kutla-block',
+  'noise-street': 'noise-wave',
   kicks: 'sneaker',
   'sitra-modest': 'drape', sitra: 'drape',
   codebase: 'prism', 'codebase-dev': 'prism',
@@ -267,7 +293,7 @@ export const TEMPLATE_BRAND_MARKS: Record<string, BrandMarkId> = {
  * (eyewear/wheel/apothecary/gem-ring) unused.
  */
 export const CATALOG_BRAND_MARK_ASSIGNMENTS: Readonly<Record<string, BrandMarkId>> = {
-  'naseem-perfume': 'flacon', 'inferno': 'flame', 'monolith': 'nib', 'atelier': 'drape', 'stride': 'sneaker', 'nexus': 'chip', 'aether': 'flacon', 'chrono': 'gem-ring', 'codebase-dev': 'prism', 'kicks': 'sneaker',
+  'naseem-perfume': 'flacon', 'inferno': 'flame', 'monolith': 'nib', 'atelier': 'drape', 'stride': 'sneaker', 'nexus': 'chip', 'aether': 'flacon', 'chrono': 'gem-ring', 'void-raw': 'void-portal', 'kutla-studio': 'kutla-block', 'noise-street': 'noise-wave', 'codebase-dev': 'prism', 'kicks': 'sneaker',
   'nabta-plants': 'sprout', 'sitra-modest': 'drape', 'sketch-order': 'nib', 'volt': 'soundwave',
   'quantum-trade': 'book', 'payflow-tech': 'nib', 'aura-store': 'gear', 'cinehome': 'soundwave',
   'all-store': 'basket', 'volt-sport': 'ball', 'bayti-living': 'cloche', 'electra-ev': 'wheel',

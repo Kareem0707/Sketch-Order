@@ -24,14 +24,14 @@ export interface IndustryArchitecture {
 
 export const INDUSTRY_ARCHITECTURES: readonly IndustryArchitecture[] = [
   { id: 'fullbleed-cinema-center', labelAr: 'سينمائي بملء الشاشة', labelEn: 'Fullbleed Cinema Center', cap: 16, polarities: ['dark'] },
-  { id: 'focal-centered-layered', labelAr: 'مركزي طبقي بؤري', labelEn: 'Focal Centered Layered', cap: 16, polarities: ['warm', 'rich', 'light'] },
+  { id: 'focal-centered-layered', labelAr: 'مركزي طبقي بؤري', labelEn: 'Focal Centered Layered', cap: 17, polarities: ['warm', 'rich', 'light'] },
   { id: 'bold-colorblock-editorial', labelAr: 'كتلة لونية جريئة', labelEn: 'Bold Colorblock Editorial', cap: 16, polarities: ['rich', 'dark'] },
   { id: 'dark-bento-tech-grid', labelAr: 'بينتو تقني داكن', labelEn: 'Dark Bento Tech Grid', cap: 16, polarities: ['dark'] },
   { id: 'monolith-minimal-pedestal', labelAr: 'قاعدة مونوليث بسيطة', labelEn: 'Monolith Minimal Pedestal', cap: 16, polarities: ['dark', 'warm'] },
   { id: 'swiss-editorial-magazine', labelAr: 'مجلة سويسرية تحريرية', labelEn: 'Swiss Editorial Magazine', cap: 16, polarities: ['light', 'warm'] },
   { id: 'runway-3-panel-lookbook', labelAr: 'لوك بوك ثلاثي', labelEn: 'Runway 3-Panel Lookbook', cap: 12, polarities: ['warm', 'light'] },
   { id: 'street-poster-brutalist', labelAr: 'بوستر ستريت جريء', labelEn: 'Street Poster Brutalist', cap: 16, polarities: ['rich', 'dark', 'light'] },
-  { id: 'interactive-look-checklist', labelAr: 'قائمة إطلالة تفاعلية', labelEn: 'Interactive Look Checklist', cap: 12, polarities: ['light', 'warm', 'rich'] },
+  { id: 'interactive-look-checklist', labelAr: 'قائمة إطلالة تفاعلية', labelEn: 'Interactive Look Checklist', cap: 13, polarities: ['light', 'warm', 'rich'] },
   { id: 'dual-category-visual-split', labelAr: 'بوابة فئتين بصريتين', labelEn: 'Dual Category Visual Split', cap: 16, polarities: ['light', 'warm', 'rich'] },
 ];
 
@@ -91,6 +91,9 @@ export const ARCHITECTURE_PINS: Readonly<Record<string, IndustryArchitectureId>>
   nexus: 'fullbleed-cinema-center',
   aether: 'interactive-look-checklist',
   chrono: 'fullbleed-cinema-center',
+  'void-raw': 'focal-centered-layered',
+  'kutla-studio': 'runway-3-panel-lookbook',
+  'noise-street': 'interactive-look-checklist',
   // Naseem: no 50/50 in the 10 — espresso/gold bold colorblock, Amiri serif.
   'naseem-perfume': 'bold-colorblock-editorial',
   'nabta-plants': 'focal-centered-layered',
@@ -245,6 +248,9 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
   nexus: 'IBM Plex Sans Arabic',
   aether: 'El Messiri',
   chrono: 'Reem Kufi',
+  'void-raw': 'Changa',
+  'kutla-studio': 'El Messiri',
+  'noise-street': 'Lalezar',
   'codebase-dev': 'Changa',
   kicks: 'Lalezar',
   'nabta-plants': 'El Messiri',
@@ -278,7 +284,7 @@ const FONT_PINS: Readonly<Record<string, DisplayFont>> = {
  * adjacent repeats.
  */
 export const CATALOG_FONT_ASSIGNMENTS: Readonly<Record<string, DisplayFont>> = {
-  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'monolith': 'Changa', 'atelier': 'Amiri', 'stride': 'Lalezar', 'nexus': 'IBM Plex Sans Arabic', 'aether': 'El Messiri', 'chrono': 'Reem Kufi', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
+  'naseem-perfume': 'Amiri', 'inferno': 'Lalezar', 'monolith': 'Changa', 'atelier': 'Amiri', 'stride': 'Lalezar', 'nexus': 'IBM Plex Sans Arabic', 'aether': 'El Messiri', 'chrono': 'Reem Kufi', 'void-raw': 'Changa', 'kutla-studio': 'El Messiri', 'noise-street': 'Lalezar', 'codebase-dev': 'Changa', 'kicks': 'Lalezar',
   'nabta-plants': 'El Messiri', 'sitra-modest': 'Amiri', 'sketch-order': 'IBM Plex Sans Arabic', 'volt': 'Changa',
   'quantum-trade': 'Cairo', 'payflow-tech': 'IBM Plex Sans Arabic', 'aura-store': 'Changa', 'cinehome': 'Cairo',
   'all-store': 'IBM Plex Sans Arabic', 'volt-sport': 'Lalezar', 'bayti-living': 'Reem Kufi', 'electra-ev': 'Changa',
@@ -349,6 +355,9 @@ export const CATALOG_HERO_ASSIGNMENTS: Readonly<Record<string, readonly [Industr
   'nexus': ['fullbleed-cinema-center', 'dark'],
   'aether': ['interactive-look-checklist', 'warm'],
   'chrono': ['fullbleed-cinema-center', 'dark'],
+  'void-raw': ['focal-centered-layered', 'warm'],
+  'kutla-studio': ['runway-3-panel-lookbook', 'light'],
+  'noise-street': ['interactive-look-checklist', 'warm'],
   'codebase-dev': ['dark-bento-tech-grid', 'dark'],
   'kicks': ['street-poster-brutalist', 'light'],
   'nabta-plants': ['focal-centered-layered', 'warm'],
