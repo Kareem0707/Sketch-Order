@@ -29,6 +29,8 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Copy,
   EyeOff,
@@ -171,7 +173,7 @@ import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { CopyTextsPanel } from './studio/CopyTextsPanel';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
-import { InlinePreviewEditor } from './studio/InlinePreviewEditor';
+import { InlinePreviewEditor, INLINE_HELP_EVENT } from './studio/InlinePreviewEditor';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -1474,8 +1476,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
- <span className="whitespace-nowrap px-2">{eo.marqueeText ?? features?.marqueeText}</span>
- <span className="whitespace-nowrap px-2" aria-hidden="true">{eo.marqueeText ?? features?.marqueeText}</span>
+ <span className="whitespace-nowrap px-2">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
+ <span className="whitespace-nowrap px-2" aria-hidden="true">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
  </div>
  </div>
  )}
@@ -3320,6 +3322,18 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [splitDragging, setSplitDragging] = useState(false);
   const splitDragRef = useRef<{ startY: number; startRatio: number; moved: boolean } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Hide/show BOTH side sections (controls + summary) on desktop so
+  // the preview expands full-width; the edge toggle lives on the
+  // LEFT edge and brings them back. Persisted per device.
+  const [sideHidden, setSideHidden] = useState<boolean>(() => {
+    try { return localStorage.getItem('sketch-studio-side-hidden') === '1'; } catch { return false; }
+  });
+  const toggleSideHidden = () => {
+    setSideHidden((prev) => {
+      try { localStorage.setItem('sketch-studio-side-hidden', prev ? '0' : '1'); } catch { /* noop */ }
+      return !prev;
+    });
+  };
   const [pickerQuery, setPickerQuery] = useState('');
   // Hide the global bottom dock for the whole Studio route (the App
   // studio branch mounts no FloatingBottomNav; this signal also
@@ -4391,7 +4405,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // the 56px top bar keeps its rhythm; white fill kept in both
   // studio themes (studio dark is independent of site dark).
   const topBtn =
-    'sketch-btn-sm shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#D9722B] whitespace-nowrap';
+    'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#D9722B] whitespace-nowrap';
 
   return (
     <div
@@ -4408,7 +4422,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     >
       {/* ------------------------------ Top bar ------------------------------ */}
       <header
-        className={`sticky top-0 z-30 shrink-0 border-b-2 max-lg:pt-[env(safe-area-inset-top)] lg:static lg:h-[56px] ${
+        className={`sticky top-0 z-30 shrink-0 border-b-2 max-lg:pt-[env(safe-area-inset-top)] lg:static lg:h-[48px] ${
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
@@ -4508,6 +4522,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             >
               <Eye className="w-4 h-4" />
               <span>معاينة كاملة</span>
+            </button>
+            <button
+              type="button"
+              data-studio-mobile-help
+              onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
+              className={`${topBtn} h-9 justify-center`}
+              title="طريقة التعديل"
+              aria-label="طريقة التعديل"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
             </button>
             <button
               type="button"
@@ -4646,7 +4670,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             onClick={() => saveStudioDraft(true)}
             className={
               saveFlash
-                ? 'sketch-btn-sm shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
+                ? 'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
                 : topBtn
             }
             title={t('studio.089')}
@@ -4672,13 +4696,28 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <span>{t('studio.150')}</span>
           </button>
 
+          {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
+              disappeared on PC (scaled/clipped frame), so the top
+              bar carries a permanent visible help button. */}
+          <button
+            type="button"
+            data-studio-help
+            onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
+            className={topBtn}
+            title="طريقة التعديل: دوس على أي نص، ودوسة مطولة على أي صورة"
+            aria-label="طريقة التعديل"
+          >
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
+            <span>طريقة التعديل</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               playClick();
               onBuyAndDeploy(storeConfig);
             }}
-            className="sketch-btn-sm sketch-btn--accent shrink-0 flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-black whitespace-nowrap"
+            className="sketch-btn-sm sketch-btn--accent shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-black whitespace-nowrap"
             title={t('studio.093')}
           >
             <Rocket className="w-4 h-4" />
@@ -4722,7 +4761,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           then grid [controls 340 | stage 1fr | summary 260] with each
           column scrolling independently (RTL: first track renders on
           the right = controls, last on the left = summary). */}
-      <main className="mx-auto flex w-full max-w-[1680px] flex-col items-start gap-4 px-3 py-4 sm:px-4 max-lg:min-h-0 max-lg:flex-1 max-lg:items-stretch max-lg:gap-0 max-lg:overflow-hidden max-lg:px-0 max-lg:py-0 lg:mx-0 lg:grid lg:min-h-0 lg:max-w-none lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)_260px] lg:gap-0 lg:overflow-hidden lg:px-0 lg:py-0" data-studio-shell>
+      <main className={`relative mx-auto flex w-full max-w-[1680px] flex-col items-start gap-4 px-3 py-4 sm:px-4 max-lg:min-h-0 max-lg:flex-1 max-lg:items-stretch max-lg:gap-0 max-lg:overflow-hidden max-lg:px-0 max-lg:py-0 lg:mx-0 lg:grid lg:min-h-0 lg:max-w-none lg:flex-1 lg:gap-0 lg:overflow-hidden lg:px-0 lg:py-0 ${sideHidden ? 'lg:grid-cols-[minmax(0,1fr)]' : 'lg:grid-cols-[340px_minmax(0,1fr)_260px]'}`} data-studio-shell data-studio-side-hidden={sideHidden || undefined}>
+        {/* Edge toggle (desktop): hide/show both side sections.
+            Always reachable from the LEFT edge, preview expands. */}
+        <button
+          type="button"
+          data-studio-side-toggle
+          aria-expanded={!sideHidden}
+          aria-label={sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية'}
+          title={sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية'}
+          onClick={() => { playClick(); toggleSideHidden(); }}
+          className="absolute left-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 items-center justify-center rounded-r-xl border-2 border-l-0 border-black bg-[#D9722B] text-white shadow-[2px_2px_0_#000] lg:flex"
+        >
+          {sideHidden ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+        </button>
         {/* Preview — first on mobile. Below lg it sticks to the top of the
             viewport (under the Studio top bar) so the merchant always sees
             the result while scrolling the controls; the frame is capped at
@@ -4755,9 +4807,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           style={isNarrow ? { height: `${splitRatio}dvh` } : undefined}
           className={`relative order-1 flex w-full min-w-0 flex-1 flex-col max-lg:flex-none max-lg:shrink-0 max-lg:overflow-hidden lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${splitDragging ? '' : 'max-lg:transition-[height] max-lg:duration-300 max-lg:ease-out'}`}
         >
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-3" data-studio-stage-scroll>
-          <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 self-stretch px-4 max-lg:hidden">
-            <p className="text-xs font-black" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-1.5" data-studio-stage-scroll>
+          <div className="mb-0.5 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0 self-stretch px-4 max-lg:hidden">
+            <p className="text-[11px] font-black leading-tight" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
               {viewportMode === 'mobile' ? t('studio.094') : viewportMode === 'tablet' ? t('studio.095') : t('studio.096')}
             </p>
@@ -4951,7 +5003,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
-        <div data-studio-controls className="studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-3 lg:[scrollbar-gutter:stable]">
+        <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
           {specialNotice}
           <Panel
             title={t('studio.097')}
@@ -5946,7 +5998,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         hidden in desktop mode where the preview already takes the
         full width. */}
         {(
-          <aside data-studio-summary className="order-3 hidden w-full space-y-3 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-3 lg:[scrollbar-gutter:stable]">
+          <aside data-studio-summary className={`order-3 hidden w-full space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : 'lg:block'}`}>
             <div className="relative">
               <span aria-hidden="true" className="sketch-tape absolute -top-2 right-6 z-10" />
               <div className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>

@@ -965,7 +965,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 </div>
                 <p className="max-w-2xl text-[13px] leading-relaxed font-bold text-[#D6CFC7] sm:text-sm">
                   قوالب توقيعية بإخراج فني خاص لكل قالب، وتخصيص مُنتقى بعناية
-                  يحافظ على شخصية التصميم الأصلية.
+                  يحافظ على شخصية التصميم الأصلية. قوالب سبيشيال ضمن باقة برو فقط.
                 </p>
               </div>
               {/* Same responsive grid as the flexible gallery, so a

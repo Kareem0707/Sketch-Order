@@ -5211,6 +5211,10 @@ export const PRO_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 ]);
 
 export function templateTierFor(id: string): TemplateTier {
+  // Kareem 2026-12-18: Special = Pro category (badge/filter/order
+  // gating all read this). The Special pill still renders instead
+  // of the plain Pro pill, labelled «سبيشيال • برو».
+  if (isSpecialTemplate(id)) return 'pro';
   if (NEW_TEMPLATE_IDS.has(id)) return 'new';
   // Fix 5 (2026-12-12): Pro tier disabled via FEATURE_FLAGS.ENABLE_PRO_TIER
   // — former Pro templates read مجاني (جديد > مجاني), data above intact.
@@ -5235,7 +5239,7 @@ export const SpecialTemplateBadge: React.FC = () => (
       aria-hidden="true"
       className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
     />
-    سبيشيال
+    سبيشيال • برو
   </span>
 );
 

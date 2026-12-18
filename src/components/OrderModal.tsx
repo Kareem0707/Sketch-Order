@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useEffect, useRef } from 'react';
+import { isSpecialTemplate } from '../../config/template-tiers';
 import '../platform.css';
 import {
  X,
@@ -796,6 +797,16 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          ? 'جاري إشعار فريق سكتش أوردر بطلبك…'
          : '';
 
+ const specialSelected = isSpecialTemplate(selectedTemplateId);
+ useEffect(() => {
+   // Special templates are Pro-category only (Kareem 2026-12-18):
+   // selecting one locks the plan to Pro; switching back to a
+   // flexible template leaves the plan for the buyer to change.
+   if (specialSelected) {
+     setFormData((prev) => (prev.selectedPlan === 'pro' ? prev : { ...prev, selectedPlan: 'pro' }));
+   }
+ }, [specialSelected]);
+
  const handleSelectTemplate = (templateId: string) => {
    setSelectedTemplateId(templateId);
    if (stepErrors.template) {
@@ -1457,11 +1468,16 @@ ${t('order.155')}`;
  {(['standard', 'pro', 'custom'] as const).map((planKey) => {
  const plan = getPlanInfo(t, pricingState.plans, lang)[planKey];
  const isSelected = formData.selectedPlan === planKey;
+ const planLocked = specialSelected && planKey === 'standard';
  return (
  <button
  key={planKey}
  type="button"
+ disabled={planLocked}
+ aria-disabled={planLocked}
+ title={planLocked ? (lang === 'ar' ? 'قوالب سبيشيال ضمن باقة برو فقط' : 'Special templates are Pro plan only') : undefined}
  onClick={() => {
+ if (planLocked) return;
  playClick();
  if (planKey === 'custom') {
    // Custom plan = quote request, never checkout (M2).
@@ -1471,7 +1487,7 @@ ${t('order.155')}`;
  }
  setFormData({ ...formData, selectedPlan: planKey });
  }}
- className={`p-3 text-right border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${
+ className={`p-3 text-right border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${planLocked ? 'opacity-45 cursor-not-allowed ' : ''}${
  isSelected
  ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] sketch-shadow-sm -translate-y-0.5 ring-2 ring-[#D9722B]/50'
  : 'bg-white dark:bg-[#262626] hover:bg-white dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white/70'
@@ -1489,6 +1505,14 @@ ${t('order.155')}`;
  })}
  </div>
  </div>
+
+ {specialSelected && (
+ <p data-special-pro-note className="text-xs font-black leading-relaxed p-2.5 border-2 border-[#D9722B]/70 bg-[#D9722B]/10 rounded-xl">
+ {lang === 'ar'
+   ? 'القالب ده سبيشيال — قوالب سبيشيال ضمن باقة برو فقط، فالباقة اتظبطت على برو تلقائيًا.'
+   : 'This is a Special template — Special templates are Pro plan only, so the plan is set to Pro automatically.'}
+ </p>
+ )}
 
  {/* Store Name & Subdomain */}
  <div className="space-y-3 pt-1">

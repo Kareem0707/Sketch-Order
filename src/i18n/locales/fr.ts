@@ -1377,6 +1377,8 @@ export const fr: LocaleDict = {
   "pricing.plan.pro.feature.7": "Paiement unique uniquement et garantie à vie pour votre boutique",
   "pricing.plan.pro.feature.8": "Contact ultra-rapide avec le support technique direct",
   "pricing.plan.pro.feature.9": "Livraison et activation de la boutique en moins de 15 minutes",
+
+  "pricing.plan.pro.feature.10": "Tous les modèles Special signature (offre Pro uniquement)",
   "pricing.plan.pro.name": "Forfait Pro & Croissance",
   "pricing.plan.standard.description": "Pour les startups et les débuts simples qui ont besoin d’une boutique rapide et organisée pour recevoir les commandes sans complications.",
   "pricing.plan.standard.feature.1": "Réception et organisation automatiques des commandes sur WhatsApp",

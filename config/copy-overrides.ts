@@ -23,8 +23,11 @@
 // a crafted payload cannot smuggle invisible or oversized text
 // into a store config (512KB store_config cap, payload-limits).
 
-/** Max edited strings kept per store config. */
-export const COPY_OVERRIDE_MAX_ENTRIES = 400;
+/** Max edited strings kept per store config. 1200 covers every
+ *  registry field of the largest template (1029 slots, paradigm)
+ *  so literally every text can be edited; the 512KB config cap
+ *  still bounds total payload. */
+export const COPY_OVERRIDE_MAX_ENTRIES = 1200;
 /** Max length of one default-string key. */
 export const COPY_OVERRIDE_MAX_KEY_LENGTH = 800;
 /** Max length of one merchant replacement value. */

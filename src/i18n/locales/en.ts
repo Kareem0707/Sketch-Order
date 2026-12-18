@@ -707,6 +707,8 @@ export const en: LocaleDict = {
   "pricing.plan.pro.feature.7": "One-time payment only and a lifetime guarantee for your store",
   "pricing.plan.pro.feature.8": "Super-fast contact with direct technical support",
   "pricing.plan.pro.feature.9": "Store delivery and activation in under 15 minutes",
+
+  "pricing.plan.pro.feature.10": "All signature Special templates (Pro plan only)",
   "pricing.plan.pro.name": "Pro & Growth package",
   "pricing.plan.standard.description": "For startups and simple beginnings that need a fast, organized store to receive orders without complications.",
   "pricing.plan.standard.feature.1": "Automatic order receiving and organizing on WhatsApp",

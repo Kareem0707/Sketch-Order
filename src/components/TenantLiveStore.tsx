@@ -1894,8 +1894,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && (eo.marqueeText ?? features?.marqueeText) && isSectionOn(storeConfig, 'announcementBar') && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)', order: -20 }}>
  <div className="eo-marquee-track">
- <span className="whitespace-nowrap px-2">{eo.marqueeText ?? features?.marqueeText}</span>
- <span className="whitespace-nowrap px-2" aria-hidden="true">{eo.marqueeText ?? features?.marqueeText}</span>
+ <span className="whitespace-nowrap px-2">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
+ <span className="whitespace-nowrap px-2" aria-hidden="true">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
  </div>
  </div>
  )}
@@ -1911,9 +1911,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     every other strip above is suppressed for this style (no duplicate). */}
 {rawAxes.header === 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
 <div className="relative h-8 overflow-hidden bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]" style={{ order: -20 }} data-header-ticker>
-<div className="header-ticker-track flex h-full w-max items-center gap-10 whitespace-nowrap text-[11px] font-black">
+<div className="header-ticker-track flex h-full w-max items-center whitespace-nowrap text-[11px] font-black">
 {[0, 1].map((half) => (
-<span key={half} className="flex items-center gap-10" aria-hidden={half === 1}>
+<span key={half} className="flex items-center gap-10 pe-10" aria-hidden={half === 1}>
 {[0, 1, 2, 3].map((i) => (<span key={i}>{displayTagline} ✦</span>))}
 </span>
 ))}

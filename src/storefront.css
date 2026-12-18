@@ -291,6 +291,24 @@
   white-space: nowrap;
   padding-inline-end: 8px;
 }
+/* eo-marquee (Studio/Tenant announcement strip): the track had NO
+   base animation/flex rule at all — only a hover-pause and the
+   static override below — so the two clone spans wrapped/jumped
+   in preview. Two identical halves, translateX(50%) loop in RTL
+   (track is right-anchored), -50% in LTR. */
+.eo-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: fx-marquee-slide 26s linear infinite;
+  will-change: transform;
+}
+[dir="ltr"] .eo-marquee-track {
+  animation-name: fx-marquee-slide-ltr;
+}
+.eo-marquee-track > span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 [data-fx-root] .fx-marquee:hover .fx-marquee-track,
 [data-fx-root][data-fx~='infinite-smooth-marquee'] .eo-marquee-track:hover {
   animation-play-state: paused;
@@ -836,7 +854,7 @@
   will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) {
-  .header-ticker-track { animation: none; }
+  .header-ticker-track, .eo-marquee-track { animation: none; }
 }
 
 .sv-header-apple-liquid-glass .store-header {

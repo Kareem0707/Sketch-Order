@@ -1807,6 +1807,8 @@ export const ar: LocaleDict = {
   "pricing.plan.pro.feature.7": "الدفع مرة واحدة فقط والضمان مدى الحياة لمتجرك",
   "pricing.plan.pro.feature.8": "سرعة فائقة في التواصل مع الدعم الفني المباشر",
   "pricing.plan.pro.feature.9": "تسليم وتفعيل المتجر في أقل من 15 دقيقة",
+
+  "pricing.plan.pro.feature.10": "كل قوالب سبيشيال التوقيعية (ضمن باقة برو فقط)",
   "pricing.plan.pro.name": "باقة المحترفين والنمو",
   "pricing.plan.standard.description": "مناسبة للمشاريع الناشئة والبدايات البسيطة اللي محتاجة متجر سريع ومنظم لاستقبال الأوردرات بدون تعقيد.",
   "pricing.plan.standard.feature.1": "استقبال وتنظيم الأوردرات أوتوماتيك على الواتساب",

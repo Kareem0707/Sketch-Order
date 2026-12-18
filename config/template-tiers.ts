@@ -89,6 +89,29 @@ export function isSpecialTemplate(
 }
 
 /**
+ * Kareem 2026-12-18: Special templates are a PRO-category product.
+ * Buying one requires the Pro merchant plan ('pro', or 'custom'
+ * quote which includes Pro features); Economy/Standard cannot
+ * order a Special template. Existing stores/orders are untouched
+ * (this gates NEW orders only — approval/stamp never downgrades
+ * or re-prices a store that already exists).
+ */
+export function requiredPlanForTemplate(
+  templateId: string | null | undefined,
+): 'pro' | null {
+  return isSpecialTemplate(templateId) ? 'pro' : null;
+}
+
+export function planAllowsTemplate(
+  plan: string | null | undefined,
+  templateId: string | null | undefined,
+): boolean {
+  if (!isSpecialTemplate(templateId)) return true;
+  const p = typeof plan === 'string' ? plan.trim().toLowerCase() : '';
+  return p === 'pro' || p === 'custom';
+}
+
+/**
  * CustomStoreConfig keys that carry a merchant's structural /
  * design overrides. For a special template these are deleted
  * from the config wherever it is loaded, saved, merged,

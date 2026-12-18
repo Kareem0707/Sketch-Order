@@ -27,6 +27,9 @@ import {
 } from '../config/copy-overrides.ts';
 import {
   LOCKED_SPECIAL_CONFIG_KEYS,
+  SPECIAL_TEMPLATE_IDS,
+  planAllowsTemplate,
+  requiredPlanForTemplate,
   stripSpecialLockedOverrides,
 } from '../config/template-tiers.ts';
 import {
@@ -193,6 +196,43 @@ check('streetwear trio copy present in registry', () => {
   for (const id of ['void-raw', 'kutla-studio', 'noise-street']) {
     assert.equal(TEMPLATE_COPY_KIND[id], 'special', id);
   }
+});
+
+check('Special templates are Pro-category only (2026-12-18)', () => {
+  assert.equal(SPECIAL_TEMPLATE_IDS.size, 10);
+  for (const id of SPECIAL_TEMPLATE_IDS) {
+    assert.equal(requiredPlanForTemplate(id), 'pro', id);
+    assert.equal(planAllowsTemplate('standard', id), false, id);
+    assert.equal(planAllowsTemplate('economy', id), false, id);
+    assert.equal(planAllowsTemplate('pro', id), true, id);
+    assert.equal(planAllowsTemplate('custom', id), true, id);
+  }
+  for (const id of Object.keys(TEMPLATE_COPY_KIND)) {
+    if (!SPECIAL_TEMPLATE_IDS.has(id)) {
+      assert.equal(requiredPlanForTemplate(id), null, id);
+      assert.equal(planAllowsTemplate('standard', id), true, id);
+    }
+  }
+});
+
+check('Monolith/Void drop copy clear + editable in registry', () => {
+  assert.ok(TEMPLATE_COPY.monolith.includes('تسوق تشكيلة الدروب'));
+  assert.ok(!TEMPLATE_COPY.monolith.includes('تسوق الدروب'));
+  assert.ok(TEMPLATE_COPY['void-raw'].some((x) => x.includes('تشكيلة الدروب المحدودة')));
+});
+
+check('Atelier revealing dress photos replaced with modest set', () => {
+  const gallery = readFileSync(
+    new URL('../src/components/galleryLite/atelier.ts', import.meta.url),
+    'utf8',
+  );
+  for (const gone of ['11203484', '12633690', '35538618', '19895956', '15591288']) {
+    assert.ok(!gallery.includes(gone), gone);
+  }
+  for (const kept of ['10689371', '17734329', '9218397', '30173375', '8386648']) {
+    assert.ok(gallery.includes(kept), kept);
+  }
+  assert.ok(gallery.includes('قطع طويلة راقية'));
 });
 
 console.log(`copy-overrides fixtures: ${passed} passed`);

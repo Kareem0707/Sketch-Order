@@ -119,7 +119,7 @@ import {
   validateReferralCode as validateReferral,
 } from '../referral.ts';
 import { canonicalizeEmail, isReferralCodeShape } from '../../../config/referral.ts';
-import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
+import { planAllowsTemplate, stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
 import {
   isTerminalOrderStatus,
@@ -243,6 +243,11 @@ export function validate(body: Record<string, unknown>): {
   const templateId = str(body.templateId ?? body.template_id ?? body.templateSlug, 80).toLowerCase();
   const templateError = templateIdValidationError(templateId);
   if (templateError) errors.templateId = templateError;
+  // Kareem 2026-12-18: Special templates are Pro-category only.
+  // New orders only — existing stores/orders never re-validated.
+  if (plan && !templateError && !planAllowsTemplate(plan, templateId)) {
+    errors.selectedPlan = 'قوالب سبيشيال ضمن باقة برو فقط — اختار باقة برو عشان تكمل.';
+  }
   const paymentRaw = str(body.paymentMethod ?? body.payment_method, 40).toLowerCase();
   const paymentMethod =
     paymentRaw === 'vodafone_cash' ? 'vodafone_cash' : paymentRaw === 'instapay' ? 'instapay' : null;

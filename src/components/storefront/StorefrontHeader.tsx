@@ -424,9 +424,9 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   const tickerText = announcement || _tagline || storeName;
   const ticker = preset === 'announcement-ticker-glass' ? (
     <div className="relative h-8 overflow-hidden" style={{ backgroundColor: accent, color: onAccent }} data-header-ticker>
-      <div className="header-ticker-track flex h-full w-max items-center gap-10 whitespace-nowrap text-[11px] font-black">
+      <div className="header-ticker-track flex h-full w-max items-center whitespace-nowrap text-[11px] font-black">
         {[0, 1].map((half) => (
-          <span key={half} className="flex items-center gap-10" aria-hidden={half === 1}>
+          <span key={half} className="flex items-center gap-10 pe-10" aria-hidden={half === 1}>
             {[0, 1, 2, 3].map((i) => (<span key={i}>{tickerText} ✦</span>))}
           </span>
         ))}

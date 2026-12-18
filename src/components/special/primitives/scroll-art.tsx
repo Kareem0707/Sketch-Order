@@ -67,12 +67,21 @@ export const VelocityMarquee: React.FC<{
   useEffect(() => {
     if (reduced) return;
     let raf = 0;
-    const tick = () => {
+    let lastDuration = baseDuration;
+    let lastWrite = 0;
+    const tick = (now: number) => {
       const el = trackRef.current;
       if (el) {
         const v = Math.min(60, Math.abs(velocity.current));
         const duration = Math.max(6, baseDuration - v * 0.45);
-        el.style.setProperty('--sp-marquee-duration', `${duration}s`);
+        // Writing animation-duration every frame rescales progress
+        // and the sentence visibly jumps/glitches. Only step it in
+        // coarse, throttled increments.
+        if (Math.abs(duration - lastDuration) >= 2 && now - lastWrite > 300) {
+          lastDuration = duration;
+          lastWrite = now;
+          el.style.setProperty('--sp-marquee-duration', `${duration}s`);
+        }
         el.style.transform = `rotate(${Math.max(-2.4, Math.min(2.4, velocity.current * 0.05))}deg)`;
       }
       raf = requestAnimationFrame(tick);

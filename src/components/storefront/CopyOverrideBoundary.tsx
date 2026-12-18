@@ -46,6 +46,40 @@ interface Tracked {
   applied: string;
 }
 
+interface ElementTracked {
+  key: string;
+  repeat: number;
+  nodes: { node: Text; original: string }[];
+  applied: string;
+}
+
+const INLINE_TAGS = new Set([
+  'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SMALL', 'MARK', 'A',
+  'ABBR', 'CITE', 'CODE', 'DATA', 'DFN', 'KBD', 'Q', 'SAMP', 'SUB',
+  'SUP', 'TIME', 'VAR', 'WBR', 'BR', 'FONT',
+]);
+
+function isInlineOnly(el: Element): boolean {
+  for (const child of Array.from(el.children)) {
+    if (!INLINE_TAGS.has(child.tagName)) return false;
+    if (!isInlineOnly(child)) return false;
+  }
+  return true;
+}
+
+/** Whole-field match: exact, or the field repeated N times (marquee
+ *  clones render text.repeat(3) in one span). Returns repeat count. */
+function repeatCount(text: string, key: string): number {
+  if (!key || text.length > 3200) return 0;
+  if (text === key) return 1;
+  const unit = key.endsWith(' ') || key.endsWith('✦') ? key : `${key} `;
+  if (text.startsWith(unit)) {
+    const n = Math.round(text.length / unit.length);
+    if (n >= 2 && n <= 8 && unit.repeat(n).trim() === text) return n;
+  }
+  return 0;
+}
+
 function isLockedOrExcluded(el: Element | null, root: Element): boolean {
   let node: Element | null = el;
   while (node && node !== root) {
@@ -83,6 +117,8 @@ export const CopyOverrideBoundary: React.FC<{
   const attrTracked = useRef(
     new WeakMap<Element, Map<string, Tracked>>(),
   );
+  const elementTracked = useRef(new WeakMap<Element, ElementTracked>());
+  const elementSeen = useRef(new Set<Element>());
   const hadOverrides = useRef(false);
 
   useLayoutEffect(() => {
@@ -101,12 +137,92 @@ export const CopyOverrideBoundary: React.FC<{
       // Disconnect while applying: our writes must not retrigger.
       observer?.disconnect();
 
+      // WHOLE-FIELD pass (2026-12-18): a sentence split across word
+      // spans (hero/about) or repeated in a marquee clone never
+      // matches a single text node, so the exact-node pass below
+      // silently dropped whole-sentence overrides. Match the field
+      // element itself (all-inline children), write the replacement
+      // into its first text node and blank the rest; originals are
+      // remembered per node so clearing restores every fragment.
+      if (has) {
+        const keys = Object.keys(map);
+        const candidates: { el: Element; key: string; repeat: number }[] = [];
+        const elWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let el = elWalker.nextNode() as Element | null;
+        while (el) {
+          const trackedEl = elementTracked.current.get(el);
+          if (!trackedEl && !isLockedOrExcluded(el, root) && isInlineOnly(el)) {
+            const text = (el.textContent ?? '').trim();
+            if (text && text.length <= 3200) {
+              for (const key of keys) {
+                const repeat = repeatCount(text, key);
+                if (repeat) { candidates.push({ el, key, repeat }); break; }
+              }
+            }
+          }
+          el = elWalker.nextNode() as Element | null;
+        }
+        // Outermost field wins (a matching ancestor is the field;
+        // matching descendants are its fragments/clones inside it).
+        const chosen = candidates.filter(
+          (c) => !candidates.some((o) => o !== c && o.el.contains(c.el)),
+        );
+        for (const { el: field, key, repeat } of chosen) {
+          const replacement = map[key];
+          if (typeof replacement !== 'string') continue;
+          const applied = repeat > 1
+            ? (replacement.endsWith(' ') ? replacement : `${replacement} `).repeat(repeat).trim()
+            : replacement;
+          const nodes: { node: Text; original: string }[] = [];
+          const tw = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+          let tn = tw.nextNode() as Text | null;
+          while (tn) { nodes.push({ node: tn, original: tn.nodeValue ?? '' }); tn = tw.nextNode() as Text | null; }
+          if (!nodes.length) continue;
+          nodes.forEach((entry, i) => {
+            const next = i === 0 ? applied : '';
+            if (entry.node.nodeValue !== next) entry.node.nodeValue = next;
+          });
+          elementTracked.current.set(field, { key, repeat, nodes, applied });
+          elementSeen.current.add(field);
+        }
+      }
+      // Restore fields whose override was cleared/changed away.
+      for (const field of Array.from(elementSeen.current)) {
+        const trackedEl = elementTracked.current.get(field);
+        if (!trackedEl) { elementSeen.current.delete(field); continue; }
+        const replacement = has ? map[trackedEl.key] : undefined;
+        if (typeof replacement === 'string') {
+          const applied = trackedEl.repeat > 1
+            ? (replacement.endsWith(' ') ? replacement : `${replacement} `).repeat(trackedEl.repeat).trim()
+            : replacement;
+          if (applied !== trackedEl.applied) {
+            trackedEl.nodes.forEach((entry, i) => {
+              const next = i === 0 ? applied : '';
+              if (entry.node.nodeValue !== next) entry.node.nodeValue = next;
+            });
+            trackedEl.applied = applied;
+          }
+        } else {
+          trackedEl.nodes.forEach((entry) => {
+            if (entry.node.nodeValue !== entry.original) entry.node.nodeValue = entry.original;
+          });
+          elementTracked.current.delete(field);
+          elementSeen.current.delete(field);
+        }
+      }
+
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let node = walker.nextNode() as Text | null;
       while (node) {
         const current = node.nodeValue ?? '';
         const trimmed = current.trim();
-        if (trimmed) {
+        // Nodes owned by the whole-field pass are never re-matched
+        // (no chaining when a replacement equals another default).
+        let owned = false;
+        for (let a: Element | null = node.parentElement; a && a !== root; a = a.parentElement) {
+          if (elementTracked.current.has(a)) { owned = true; break; }
+        }
+        if (trimmed && !owned) {
           const tracked = textTracked.current.get(node);
           // React rewrote the node to a new default (language flip,
           // product change): current is neither our applied value

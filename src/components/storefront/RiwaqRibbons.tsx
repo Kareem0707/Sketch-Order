@@ -350,7 +350,8 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
     <div dir="rtl" className="@container riwaq-root w-full overflow-x-clip" style={{ backgroundColor: PAPER, color: INK }}>
       <style>{`
         .riwaq-glass { background: rgba(255,253,248,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-        .riwaq-track { display: flex; gap: 0.75rem; width: max-content; animation: riwaq-scroll var(--riwaq-duration, 44s) linear infinite; will-change: transform; }
+        .riwaq-track { display: flex; gap: 0; width: max-content; animation: riwaq-scroll var(--riwaq-duration, 44s) linear infinite; will-change: transform; }
+        .riwaq-track > * { margin-inline-end: 0.75rem; }
         .riwaq-ribbon:hover .riwaq-track { animation-play-state: paused; }
         @keyframes riwaq-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         .riwaq-drawer { animation: riwaq-slide-in 0.28s ease-out; }

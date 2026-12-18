@@ -62,6 +62,7 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  t('pricing.plan.pro.feature.7'),
  t('pricing.plan.pro.feature.8'),
  t('pricing.plan.pro.feature.9'),
+ t('pricing.plan.pro.feature.10'),
  ],
  },
  {

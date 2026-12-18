@@ -133,7 +133,7 @@ export const HOME_FLAGSHIPS_LITE: HomeFlagshipLite[] = [
   "hero": "https://images.pexels.com/photos/12299940/pexels-photo-12299940.jpeg?auto=compress&cs=tinysrgb&w=900",
   "cats": [
    "معاطف وبدل",
-   "فساتين وقطع سهرة",
+   "قطع طويلة راقية",
    "تريكو وأقمشة",
    "إكسسوارات"
   ],

@@ -3812,7 +3812,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     monolithDrop: MONOLITH_CONFIG,
     bundleBanner: {
       text: 'دروب 001 متاح دلوقتي — كمية محدودة ومش بيرجع',
-      cta: 'تسوق الدروب',
+      cta: 'تسوق تشكيلة الدروب',
       mode: 'scroll',
     },
     freeShippingThreshold: 1000,
