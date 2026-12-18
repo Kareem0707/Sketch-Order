@@ -11,7 +11,7 @@
 // render inside <Suspense> with a same-surface placeholder, so the
 // cover/store geometry never jumps while the chunk streams in.
 import React, { Suspense } from 'react';
-import type { CartItem, CustomProduct } from '../../types';
+import type { CartItem, CustomProduct, TextHighlightRule } from '../../types';
 import type { BundleResult } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import type { StoreLanguage } from './storeLanguage';
@@ -43,6 +43,8 @@ export interface ParadigmProps {
   freeShipThreshold?: number;
   onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
   storeName: string;
+  tagline?: string;
+  textHighlights?: TextHighlightRule[];
   onBackToHome?: () => void;
   /** Inferno only: mount language + pill sync + cover extraction. */
   initialLang?: StoreLanguage;
@@ -99,6 +101,9 @@ export const PARADIGM_COMPONENTS: Record<string, ParadigmComponent> = {
   nexusBlueprint: lazyParadigm(() => import('./NexusBlueprint'), 'NexusBlueprint'),
   aetherGlass: lazyParadigm(() => import('./AetherGlass'), 'AetherGlass'),
   chronoVault: lazyParadigm(() => import('./ChronoVault'), 'ChronoVault'),
+  voidRaw: lazyParadigm(() => import('./VoidRaw'), 'VoidRaw'),
+  kutlaStudio: lazyParadigm(() => import('./KutlaStudio'), 'KutlaStudio'),
+  noiseStreet: lazyParadigm(() => import('./NoiseStreet'), 'NoiseStreet'),
 };
 
 /**
@@ -136,3 +141,8 @@ export const LazyStrideKinetic: ParadigmComponent = PARADIGM_COMPONENTS.strideKi
 export const LazyNexusBlueprint: ParadigmComponent = PARADIGM_COMPONENTS.nexusBlueprint;
 export const LazyAetherGlass: ParadigmComponent = PARADIGM_COMPONENTS.aetherGlass;
 export const LazyChronoVault: ParadigmComponent = PARADIGM_COMPONENTS.chronoVault;
+
+/** 2026-12-18 Special streetwear trio (cover + demo). */
+export const LazyVoidRaw: ParadigmComponent = PARADIGM_COMPONENTS.voidRaw;
+export const LazyKutlaStudio: ParadigmComponent = PARADIGM_COMPONENTS.kutlaStudio;
+export const LazyNoiseStreet: ParadigmComponent = PARADIGM_COMPONENTS.noiseStreet;

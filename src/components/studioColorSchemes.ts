@@ -73,7 +73,10 @@ export type ColorSchemeId =
   | 'stride'
   | 'nexus'
   | 'aether'
-  | 'chrono';
+  | 'chrono'
+  | 'void-raw'
+  | 'kutla-studio'
+  | 'noise-street';
 
 export interface StudioColorScheme {
   id: ColorSchemeId;
@@ -664,6 +667,39 @@ export const COLOR_SCHEMES: StudioColorScheme[] = [
     bgPage: '#0B0A08',
     cardBg: '#161310',
     textColor: '#F3EBDD',
+  },
+  {
+    // Void (2026-12-18): Special streetwear locked palette.
+    id: 'void-raw',
+    name: 'Void',
+    hint: 'ستريت وير بروتاليست — #BFFF00 على #0A0A0A',
+    dark: true,
+    accent: '#BFFF00',
+    bgPage: '#0A0A0A',
+    cardBg: '#141414',
+    textColor: '#F2F2ED',
+  },
+  {
+    // Kutla (2026-12-18): Special streetwear locked palette.
+    id: 'kutla-studio',
+    name: 'Kutla',
+    hint: 'ستريت وير رملي هادي — #9A6B3F على #EFE6D8',
+    dark: false,
+    accent: '#9A6B3F',
+    bgPage: '#EFE6D8',
+    cardBg: '#FBF7EE',
+    textColor: '#2B2118',
+  },
+  {
+    // Noise (2026-12-18): Special streetwear locked palette.
+    id: 'noise-street',
+    name: 'Noise',
+    hint: 'ستريت وير زين قرمزي — #D90429 على #F4EFE6',
+    dark: false,
+    accent: '#D90429',
+    bgPage: '#F4EFE6',
+    cardBg: '#FFFDF8',
+    textColor: '#1A1214',
   },
 ];
 

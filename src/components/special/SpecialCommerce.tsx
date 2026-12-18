@@ -5,7 +5,7 @@
 // owns the transactional sheets so behaviour stays identical.
 import React, { useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
-import type { CartItem, CustomProduct } from '../../types';
+import type { CartItem, CustomProduct, TextHighlightRule } from '../../types';
 import type { CodFields, CodOrder, CodSubmitResult } from '../storefront/CodQuickOrder';
 import type { StoreLanguage } from '../storefront/storeLanguage';
 import { SketchSelect } from '../ui/SketchSelect';
@@ -31,6 +31,10 @@ export interface SpecialCommerceProps {
   freeShipThreshold?: number;
   onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
   storeName: string;
+  /** Merchant tagline + inline word styling (streetwear trio renders
+   *  both with TextHighlight rules; older specials ignore them). */
+  tagline?: string;
+  textHighlights?: TextHighlightRule[];
   onBackToHome?: () => void;
   initialLang?: StoreLanguage;
   onLangChange?: (lang: StoreLanguage) => void;

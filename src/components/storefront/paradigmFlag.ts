@@ -40,6 +40,9 @@ export const PARADIGM_FLAG_ORDER = [
   'nexusBlueprint',
   'aetherGlass',
   'chronoVault',
+  'voidRaw',
+  'kutlaStudio',
+  'noiseStreet',
 ] as const;
 
 export type ParadigmFlag = (typeof PARADIGM_FLAG_ORDER)[number];

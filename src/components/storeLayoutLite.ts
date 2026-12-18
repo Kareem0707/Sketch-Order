@@ -311,6 +311,9 @@ const STORE_LAYOUT_PINS: Partial<Record<TemplateId, string>> = {
   nexus: 'lookbook-1',
   aether: 'lookbook-1',
   chrono: 'lookbook-1',
+  'void-raw': 'lookbook-1',
+  'kutla-studio': 'lookbook-1',
+  'noise-street': 'lookbook-1',
 };
 
 /**
