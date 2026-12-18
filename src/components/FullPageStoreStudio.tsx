@@ -122,7 +122,7 @@ import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/prod
 import { AxisWireframe, LayoutWireframe } from './LayoutWireframe';
 import { ButtonStylePicker } from './ButtonStylePicker';
 import { buttonStyleClass, resolveButtonStyle } from '../config/button-styles';
-import { isSpecialTemplate } from '../../config/template-tiers';
+import { isSpecialTemplate, isFontHighlightOpenSpecialTemplate } from '../../config/template-tiers';
 import {
   BACKGROUND_INTENSITIES,
   BACKGROUND_STYLES,
@@ -1418,6 +1418,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       freeShipThreshold,
       onCodSubmit: previewCodSubmit,
       storeName: config.storeName,
+      tagline: config.tagline,
+      textHighlights: config.textHighlights,
       onBackToHome: () => onScreenChange('home'),
     };
     const paradigmEl = (
@@ -1426,7 +1428,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         fallback={<div className="h-full w-full" style={{ backgroundColor: meta.bgPage }} aria-hidden="true" />}
         props={{
           ...paradigmProps,
-          ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault' ? { initialLang: previewLang } : {}),
+          ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault' || paradigmFlag === 'voidRaw' || paradigmFlag === 'kutlaStudio' || paradigmFlag === 'noiseStreet' ? { initialLang: previewLang } : {}),
         }}
       />
     );
@@ -3696,6 +3698,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // depth. Existing locked values in the draft are NOT deleted here —
   // sanitize/stamp strips them at save/order time.
   const isSpecial = isSpecialTemplate(selectedTemplateId);
+  // 2026-12-18 streetwear trio: layout stays locked, but font +
+  // inline word styling open in Studio (server strip mirrors this).
+  const fontHighlightOpen = isFontHighlightOpenSpecialTemplate(selectedTemplateId);
 
   // The scheme overrides the template's own colours in the preview:
   // accent (also written into storeConfig) + light/dark tone
@@ -4201,7 +4206,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     paradigmFeatures?.infernoPizza || paradigmFeatures?.monolithDrop ||
     paradigmFeatures?.atelierCouture || paradigmFeatures?.strideKinetic ||
     paradigmFeatures?.nexusBlueprint || paradigmFeatures?.aetherGlass ||
-    paradigmFeatures?.chronoVault
+    paradigmFeatures?.chronoVault || paradigmFeatures?.voidRaw ||
+    paradigmFeatures?.kutlaStudio || paradigmFeatures?.noiseStreet
   );
   const paradigmNotice = isParadigmTemplate && !isSpecial ? (
     <p className="text-[11px] font-bold leading-relaxed rounded-xl border-2 border-dashed border-[#D9722B]/60 bg-[#D9722B]/10 px-3 py-2">
@@ -4225,9 +4231,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         <span dir="ltr">Special Templates</span>
       </p>
       <p className="mt-1 text-[11px] font-bold leading-relaxed">
-        {lang === 'ar'
-          ? 'القالب ده من القوالب الخاصة — الهيكل والخطوط والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والمنتجات وبيانات التواصل بس.'
-          : 'This is a Special template — layout, typography, spacing and animation are locked art direction. Only brand, copy, images, accent colour, products and contact details are editable.'}
+        {fontHighlightOpen
+          ? (lang === 'ar'
+            ? 'القالب ده من القوالب الخاصة — الهيكل والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والخط وتنسيق الكلمات والمنتجات وبيانات التواصل.'
+            : 'This is a Special template — layout, spacing and animation are locked art direction. Brand, copy, images, accent, font, word styling, products and contact details are editable.')
+          : (lang === 'ar'
+            ? 'القالب ده من القوالب الخاصة — الهيكل والخطوط والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والمنتجات وبيانات التواصل بس.'
+            : 'This is a Special template — layout, typography, spacing and animation are locked art direction. Only brand, copy, images, accent colour, products and contact details are editable.')}
       </p>
     </div>
   ) : null;
@@ -5210,7 +5220,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <p className="text-xs font-bold opacity-70 mt-1.5">{t('studio.157')}{' '}<span dir="ltr">{storeConfig.accentColor}</span>
               </p>
             </div>
-            {!isSpecial && (
+            {(!isSpecial || fontHighlightOpen) && (
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.158')}</span>
               <div className="grid grid-cols-2 gap-2">
@@ -5219,7 +5229,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => {
-                      if (isSpecial) return;
+                      if (isSpecial && !fontHighlightOpen) return;
                       playClick();
                       setSelectedFont(f.id);
                       setFontTouched(true);
@@ -5321,7 +5331,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {/* Inline word/phrase styler (Module 4): rules live in
                 config.textHighlights and travel with the order;
                 applying one re-renders the preview in the same tick. */}
-            {!isSpecial && (
+            {(!isSpecial || fontHighlightOpen) && (
               <RichTextHighlightEditor
                 storeName={storeConfig.storeName}
                 tagline={storeConfig.tagline}

@@ -1715,6 +1715,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  freeShipThreshold,
  onCodSubmit: handleCodSubmit,
  storeName: storeConfig.storeName,
+ tagline: storeConfig.tagline,
+ textHighlights: storeConfig.textHighlights,
  onBackToHome,
  };
  const paradigmEl = (
@@ -1724,7 +1726,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}
  props={{
  ...paradigmProps,
- ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault'
+ ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault' || paradigmFlag === 'voidRaw' || paradigmFlag === 'kutlaStudio' || paradigmFlag === 'noiseStreet'
  ? { initialLang: storeLang, onLangChange: setCustomerLang }
  : {}),
  }}

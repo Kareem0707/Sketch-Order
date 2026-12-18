@@ -4,7 +4,7 @@
 //   node_modules/.bin/rolldown scripts/verify-gallery-lite.ts -o /tmp/verify-gallery.mjs
 //   node /tmp/verify-gallery.mjs
 //
-// Checks, for all 150 templates:
+// Checks, for all 153 templates:
 //   - galleryLite/<id>.ts meta/products/categories/niche/tagline/
 //     paradigmFlag deep-equal the catalog maps resolution
 //     (DEFAULT_PRODUCTS_MAP ?? buildFallbackProducts etc.)

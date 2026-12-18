@@ -45,7 +45,26 @@ export type TemplateTierKind = 'flexible' | 'special';
  */
 export const SPECIAL_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono',
+  'void-raw', 'kutla-studio', 'noise-street',
 ]);
+
+/**
+ * 2026-12-18 streetwear trio exception: Void / Kutla / Noise keep
+ * the Special lock on layout/geometry/motion/scheme, but the
+ * merchant MAY edit the store font (fontFamily) and inline word
+ * styling (textHighlights) — Kareem's explicit spec for these
+ * three. The other 7 Special templates keep both keys locked.
+ */
+export const FONT_HIGHLIGHT_OPEN_SPECIAL_IDS: ReadonlySet<string> = new Set([
+  'void-raw', 'kutla-studio', 'noise-street',
+]);
+
+export function isFontHighlightOpenSpecialTemplate(
+  templateId: string | null | undefined,
+): boolean {
+  return typeof templateId === 'string' &&
+    FONT_HIGHLIGHT_OPEN_SPECIAL_IDS.has(templateId.trim().toLowerCase());
+}
 
 /**
  * The tier of a template id. Unknown / empty / non-string ids
@@ -127,6 +146,10 @@ export function stripSpecialLockedOverrides<T extends Record<string, unknown>>(
 ): T | null | undefined {
   if (!config || !isSpecialTemplate(templateId)) return config;
   const next: Record<string, unknown> = { ...config };
-  for (const key of LOCKED_SPECIAL_CONFIG_KEYS) delete next[key];
+  const fontHighlightOpen = isFontHighlightOpenSpecialTemplate(templateId);
+  for (const key of LOCKED_SPECIAL_CONFIG_KEYS) {
+    if (fontHighlightOpen && (key === 'fontFamily' || key === 'textHighlights')) continue;
+    delete next[key];
+  }
   return next as T;
 }

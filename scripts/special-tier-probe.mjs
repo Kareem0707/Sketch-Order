@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import {
   LOCKED_SPECIAL_CONFIG_KEYS,
   SPECIAL_TEMPLATE_IDS,
+  isFontHighlightOpenSpecialTemplate,
   isSpecialTemplate,
   stripSpecialLockedOverrides,
   templateTierKind,
@@ -40,8 +41,8 @@ check('inferno is special (trim/case tolerant)', () => {
   assert.equal(isSpecialTemplate('inferno'), true);
 });
 
-check('SPECIAL_TEMPLATE_IDS holds the 7 special templates', () => {
-  assert.deepEqual([...SPECIAL_TEMPLATE_IDS], ['inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono']);
+check('SPECIAL_TEMPLATE_IDS holds the 10 special templates', () => {
+  assert.deepEqual([...SPECIAL_TEMPLATE_IDS], ['inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono', 'void-raw', 'kutla-studio', 'noise-street']);
 });
 
 check('sample others + unknown + empty are flexible', () => {
@@ -97,6 +98,27 @@ const locked = Object.fromEntries(
   LOCKED_SPECIAL_CONFIG_KEYS.map((key) => [key, `locked:${key}`]),
 );
 
+check('streetwear trio: font/highlight open, layout still locked', () => {
+  for (const id of ['void-raw', 'kutla-studio', 'noise-street']) {
+    assert.equal(isFontHighlightOpenSpecialTemplate(id), true, id);
+    const out = /** @type {Record<string, unknown>} */ (
+      stripSpecialLockedOverrides({ ...editable, ...locked }, id)
+    );
+    assert.equal(out.fontFamily, locked.fontFamily, id);
+    assert.equal(out.textHighlights, locked.textHighlights, id);
+    for (const key of LOCKED_SPECIAL_CONFIG_KEYS) {
+      if (key === 'fontFamily' || key === 'textHighlights') continue;
+      assert.equal(key in out, false, `${id}:${key}`);
+    }
+  }
+  for (const id of ['inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono']) {
+    assert.equal(isFontHighlightOpenSpecialTemplate(id), false, id);
+    const out = stripSpecialLockedOverrides({ ...editable, ...locked }, id);
+    assert.equal('fontFamily' in out, false, id);
+    assert.equal('textHighlights' in out, false, id);
+  }
+});
+
 check('strip removes all locked keys, keeps all editable keys', () => {
   const config = { ...editable, ...locked };
   const stripped = stripSpecialLockedOverrides(config, 'inferno');
@@ -132,15 +154,15 @@ check('special config with no locked keys keeps every key', () => {
   assert.deepEqual(stripped, editable);
 });
 
-check("studioData: tier:'special' exactly 7 times, on the 7 specials", () => {
+check("studioData: tier:'special' exactly 10 times, on the 10 specials", () => {
   const src = readFileSync(
     new URL('../src/components/studioData.ts', import.meta.url),
     'utf8',
   );
   const occurrences = src.match(/tier:\s*'special'/g) ?? [];
-  assert.equal(occurrences.length, 7);
+  assert.equal(occurrences.length, 10);
   // The single stamp sits inside the Inferno meta entry.
-  for (const id of ['inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono']) {
+  for (const id of ['inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono', 'void-raw', 'kutla-studio', 'noise-street']) {
     const at = src.indexOf(`id: '${id}',`);
     const tierAt = src.indexOf("tier: 'special'", at);
     assert.ok(at !== -1 && tierAt > at && tierAt - at < 400, `tier stamp not in ${id} entry`);

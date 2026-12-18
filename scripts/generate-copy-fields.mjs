@@ -275,6 +275,9 @@ const SPECIAL_FILES = {
   nexus: 'NexusBlueprint',
   aether: 'AetherGlass',
   chrono: 'ChronoVault',
+  'void-raw': 'VoidRaw',
+  'kutla-studio': 'KutlaStudio',
+  'noise-street': 'NoiseStreet',
 };
 
 const registrySrc = load('src/components/storefront/paradigmRegistry.tsx');

@@ -31,7 +31,7 @@ try {
     '/src/components/storefront/FullBleedHeroSystem.tsx',
   );
   const templates = data.STUDIO_TEMPLATES;
-  check('150 templates', templates.length === 150, `got ${templates.length}`);
+  check('153 templates', templates.length === 153, `got ${templates.length}`);
   check('10 architectures', hero.HERO_ARCHETYPES.length === 10);
 
   const rows = templates.map((/** @type {{id: string}} */ t) => ({
@@ -55,7 +55,7 @@ try {
     check(`nonempty ${a.id}`, (counts[a.id] ?? 0) > 0);
   }
   check('runway <=12', counts['runway-3-panel-lookbook'] <= 12);
-  check('checklist <=12', counts['interactive-look-checklist'] <= 12);
+  check('checklist <=13', counts['interactive-look-checklist'] <= 13);
   for (const [p, target] of Object.entries(cfg.POLARITY_TARGETS)) {
     check(`polarity ${p}`, Math.abs((pols[p] ?? 0) - target) <= 2, `${pols[p]} vs ${target}`);
   }

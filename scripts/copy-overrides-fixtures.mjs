@@ -10,7 +10,7 @@
 //      key is absent; key deleted when nothing survives
 //   3. copyOverrides is NOT a locked Special key (survives strip
 //      on nexus/inferno, locked design keys still stripped)
-//   4. registry: 150 templates, 7 special / 22 paradigm / 121
+//   4. registry: 153 templates, 10 special / 22 paradigm / 121
 //      generic, Nexus شبكة المواصفات/الأداء/92 + EN present,
 //      Inferno Arabic product copy present, no seal/governorate/
 //      class-name pollution in the common set
@@ -118,10 +118,10 @@ check('copyOverrides survives Special lock strip; design keys do not', () => {
   assert.equal(flexible, config);
 });
 
-check('registry covers 150 templates with the right kinds', () => {
+check('registry covers 153 templates with the right kinds', () => {
   const kinds = Object.values(TEMPLATE_COPY_KIND);
-  assert.equal(kinds.length, 150);
-  assert.equal(kinds.filter((k) => k === 'special').length, 7);
+  assert.equal(kinds.length, 153);
+  assert.equal(kinds.filter((k) => k === 'special').length, 10);
   assert.equal(kinds.filter((k) => k === 'paradigm').length, 22);
   assert.equal(kinds.filter((k) => k === 'generic').length, 121);
   for (const fields of Object.values(TEMPLATE_COPY)) {
@@ -159,9 +159,10 @@ check('common set has no seal/governorate/class pollution', () => {
 check('Special first: pins + homepage exactly six Special', () => {
   assert.deepEqual([...SPECIAL_FIRST_TEMPLATE_IDS], [
     'inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether', 'chrono',
+    'void-raw', 'kutla-studio', 'noise-street',
   ]);
   assert.deepEqual(
-    [...FLAGSHIP_TOP_TEMPLATE_IDS.slice(0, 7)],
+    [...FLAGSHIP_TOP_TEMPLATE_IDS.slice(0, 10)],
     [...SPECIAL_FIRST_TEMPLATE_IDS],
   );
   const homeLite = readFileSync(
@@ -179,8 +180,19 @@ check('Special first: pins + homepage exactly six Special', () => {
   const galleryIds = [...galleryIndex.matchAll(/"id":"([^"]+)"/g)].map(
     (m) => m[1],
   );
-  assert.deepEqual(galleryIds.slice(0, 7), [...SPECIAL_FIRST_TEMPLATE_IDS]);
+  assert.deepEqual(galleryIds.slice(0, 10), [...SPECIAL_FIRST_TEMPLATE_IDS]);
   assert.equal(galleryIds[galleryIds.length - 1], 'darb-bikes');
+});
+
+check('streetwear trio copy present in registry', () => {
+  const has = (id, field) =>
+    new Set([...(TEMPLATE_COPY[id] ?? []), ...COMMON_SPECIAL_COPY]).has(field);
+  assert.ok(has('void-raw', 'مختبر القماش'));
+  assert.ok(has('kutla-studio', 'مكتشف المقاس'));
+  assert.ok(has('noise-street', 'فيت تشيك اليوم'));
+  for (const id of ['void-raw', 'kutla-studio', 'noise-street']) {
+    assert.equal(TEMPLATE_COPY_KIND[id], 'special', id);
+  }
 });
 
 console.log(`copy-overrides fixtures: ${passed} passed`);
