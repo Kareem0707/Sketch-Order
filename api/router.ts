@@ -16,6 +16,7 @@ import adminSupportReply from './_lib/handlers/admin-support-reply.ts';
 import adminStoreAbuseReports from './_lib/handlers/admin-store-abuse-reports.ts';
 import adminStoreKillSwitch from './_lib/handlers/admin-store-kill-switch.ts';
 import brandPreviewAnalyzeNiche from './_lib/handlers/brand-preview-analyze-niche.ts';
+import { customNicheMediaHandler } from './_lib/custom-niche-media.ts';
 import brandPreviewUpload from './_lib/handlers/brand-preview-upload.ts';
 import cronMaintenance from './_lib/handlers/cron-maintenance.ts';
 import customQuoteInquiry from './_lib/handlers/custom-quote-inquiry.ts';
@@ -54,6 +55,7 @@ export const ROUTES: Record<string, Handler> = {
   'admin/stores/kill-switch': adminStoreKillSwitch,
   'admin/stores/abuse-reports': adminStoreAbuseReports,
   'brand-preview/analyze-niche': brandPreviewAnalyzeNiche,
+  'brand-preview/custom-niche-media': customNicheMediaHandler,
   'brand-preview/upload': brandPreviewUpload,
   'cron/maintenance': cronMaintenance,
   'custom-quote-inquiry': customQuoteInquiry,

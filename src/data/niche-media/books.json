@@ -1,1 +1,2888 @@
-{"niche":"books","version":1,"verifiedAt":"2026-12-19","count":240,"images":[{"url":"https://images.pexels.com/photos/5535288/pexels-photo-5535288.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4836622/pexels-photo-4836622.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/11164448/pexels-photo-11164448.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/12314820/pexels-photo-12314820.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/22717411/pexels-photo-22717411.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/18132679/pexels-photo-18132679.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/37330359/pexels-photo-37330359.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":91,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/37330361/pexels-photo-37330361.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":282,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/22717408/pexels-photo-22717408.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/9325321/pexels-photo-9325321.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/38323235/pexels-photo-38323235.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3747500/pexels-photo-3747500.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/32477664/pexels-photo-32477664.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/13141295/pexels-photo-13141295.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/20738274/pexels-photo-20738274.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/16263864/pexels-photo-16263864.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/9572372/pexels-photo-9572372.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/32290329/pexels-photo-32290329.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/33744583/pexels-photo-33744583.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/11505604/pexels-photo-11505604.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3747523/pexels-photo-3747523.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/23410210/pexels-photo-23410210.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/8566992/pexels-photo-8566992.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/19203247/pexels-photo-19203247.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/29599222/pexels-photo-29599222.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/256541/pexels-photo-256541.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3747517/pexels-photo-3747517.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/28845803/pexels-photo-28845803.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4440123/pexels-photo-4440123.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/18915418/pexels-photo-18915418.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/7798977/pexels-photo-7798977.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/6333726/pexels-photo-6333726.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/9572370/pexels-photo-9572370.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/18926531/pexels-photo-18926531.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4861352/pexels-photo-4861352.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/1370292/pexels-photo-1370292.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/17392547/pexels-photo-17392547.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":221,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/9572619/pexels-photo-9572619.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3952079/pexels-photo-3952079.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/5710585/pexels-photo-5710585.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/15581368/pexels-photo-15581368.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":200,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/6333725/pexels-photo-6333725.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/14284951/pexels-photo-14284951.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/6731908/pexels-photo-6731908.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4503950/pexels-photo-4503950.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3747526/pexels-photo-3747526.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/8499497/pexels-photo-8499497.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3747474/pexels-photo-3747474.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/2072635/pexels-photo-2072635.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/8918418/pexels-photo-8918418.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4855351/pexels-photo-4855351.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/3952084/pexels-photo-3952084.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/28845800/pexels-photo-28845800.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/11340666/pexels-photo-11340666.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4219042/pexels-photo-4219042.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/19027156/pexels-photo-19027156.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4218976/pexels-photo-4218976.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/6855103/pexels-photo-6855103.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":106,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/7628036/pexels-photo-7628036.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":284,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/679910/pexels-photo-679910.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/4855380/pexels-photo-4855380.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/697673/pexels-photo-697673.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":126,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/29799341/pexels-photo-29799341.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/775998/pexels-photo-775998.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/207636/pexels-photo-207636.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/15248361/pexels-photo-15248361.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"registry"},{"url":"https://images.pexels.com/photos/6991500/pexels-photo-6991500.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/11047071/pexels-photo-11047071.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/9131058/pexels-photo-9131058.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3747490/pexels-photo-3747490.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5088025/pexels-photo-5088025.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5632406/pexels-photo-5632406.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5190598/pexels-photo-5190598.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7175374/pexels-photo-7175374.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/446401/pexels-photo-446401.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6549344/pexels-photo-6549344.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5124881/pexels-photo-5124881.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6965742/pexels-photo-6965742.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/9743014/pexels-photo-9743014.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5095930/pexels-photo-5095930.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/472311/pexels-photo-472311.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6633702/pexels-photo-6633702.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/9743016/pexels-photo-9743016.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5358931/pexels-photo-5358931.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4861362/pexels-photo-4861362.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7957904/pexels-photo-7957904.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5852467/pexels-photo-5852467.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5554744/pexels-photo-5554744.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4963046/pexels-photo-4963046.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7451321/pexels-photo-7451321.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/2925316/pexels-photo-2925316.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5717483/pexels-photo-5717483.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/545068/pexels-photo-545068.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/390574/pexels-photo-390574.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6248721/pexels-photo-6248721.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/33944148/pexels-photo-33944148.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/27117284/pexels-photo-27117284.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3944419/pexels-photo-3944419.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/16119132/pexels-photo-16119132.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5952015/pexels-photo-5952015.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13602931/pexels-photo-13602931.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":200,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/33944156/pexels-photo-33944156.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3860983/pexels-photo-3860983.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/370474/pexels-photo-370474.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/2908984/pexels-photo-2908984.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/33944151/pexels-photo-33944151.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/19369819/pexels-photo-19369819.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6192765/pexels-photo-6192765.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/18298089/pexels-photo-18298089.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8850766/pexels-photo-8850766.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8460453/pexels-photo-8460453.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/332826/pexels-photo-332826.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1370295/pexels-photo-1370295.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7583937/pexels-photo-7583937.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8045884/pexels-photo-8045884.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/2663853/pexels-photo-2663853.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5114911/pexels-photo-5114911.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5185082/pexels-photo-5185082.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/29626802/pexels-photo-29626802.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":241,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4050315/pexels-photo-4050315.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/30744505/pexels-photo-30744505.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5708859/pexels-photo-5708859.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/40987868/pexels-photo-40987868.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":112,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/30489976/pexels-photo-30489976.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1098601/pexels-photo-1098601.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":95,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8386564/pexels-photo-8386564.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5407054/pexels-photo-5407054.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1181595/pexels-photo-1181595.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3747464/pexels-photo-3747464.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5905443/pexels-photo-5905443.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1290828/pexels-photo-1290828.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":105,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/68562/pexels-photo-68562.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":106,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1301585/pexels-photo-1301585.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/730706/pexels-photo-730706.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/28238206/pexels-photo-28238206.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/9743012/pexels-photo-9743012.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/35098071/pexels-photo-35098071.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5412237/pexels-photo-5412237.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/14020430/pexels-photo-14020430.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":242,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6368904/pexels-photo-6368904.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":106,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1122870/pexels-photo-1122870.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":78,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5594263/pexels-photo-5594263.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6345281/pexels-photo-6345281.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/35098070/pexels-photo-35098070.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/36081044/pexels-photo-36081044.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/10760867/pexels-photo-10760867.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7947698/pexels-photo-7947698.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6761492/pexels-photo-6761492.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/876468/pexels-photo-876468.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13921129/pexels-photo-13921129.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5088026/pexels-photo-5088026.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8263072/pexels-photo-8263072.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5124894/pexels-photo-5124894.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/17144197/pexels-photo-17144197.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":241,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5445607/pexels-photo-5445607.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/18092941/pexels-photo-18092941.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5124909/pexels-photo-5124909.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/37397516/pexels-photo-37397516.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":105,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5208680/pexels-photo-5208680.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1906437/pexels-photo-1906437.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/12940855/pexels-photo-12940855.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5913139/pexels-photo-5913139.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":200,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5124897/pexels-photo-5124897.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3995842/pexels-photo-3995842.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5554866/pexels-photo-5554866.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13745530/pexels-photo-13745530.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/37121878/pexels-photo-37121878.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3775009/pexels-photo-3775009.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5088011/pexels-photo-5088011.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13617433/pexels-photo-13617433.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5412289/pexels-photo-5412289.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/35644053/pexels-photo-35644053.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6193744/pexels-photo-6193744.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/834107/pexels-photo-834107.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/207665/pexels-photo-207665.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1132577/pexels-photo-1132577.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5445608/pexels-photo-5445608.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13288524/pexels-photo-13288524.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5088009/pexels-photo-5088009.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1009664/pexels-photo-1009664.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7807854/pexels-photo-7807854.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/267669/pexels-photo-267669.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/110473/pexels-photo-110473.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":120,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/247781/pexels-photo-247781.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1028726/pexels-photo-1028726.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4069090/pexels-photo-4069090.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5712152/pexels-photo-5712152.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/273936/pexels-photo-273936.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4968703/pexels-photo-4968703.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4440720/pexels-photo-4440720.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5527522/pexels-photo-5527522.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5124876/pexels-photo-5124876.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/288008/pexels-photo-288008.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8586182/pexels-photo-8586182.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/3832027/pexels-photo-3832027.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5710667/pexels-photo-5710667.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/324129/pexels-photo-324129.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/19905188/pexels-photo-19905188.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/35474424/pexels-photo-35474424.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/760714/pexels-photo-760714.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":106,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/9051803/pexels-photo-9051803.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/406990/pexels-photo-406990.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/14853524/pexels-photo-14853524.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/30356542/pexels-photo-30356542.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/459403/pexels-photo-459403.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":109,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5710681/pexels-photo-5710681.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/16217779/pexels-photo-16217779.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5190599/pexels-photo-5190599.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7937426/pexels-photo-7937426.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5546907/pexels-photo-5546907.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/18152067/pexels-photo-18152067.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8251111/pexels-photo-8251111.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/31187944/pexels-photo-31187944.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6193645/pexels-photo-6193645.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/15325396/pexels-photo-15325396.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6193653/pexels-photo-6193653.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/8790943/pexels-photo-8790943.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/16126028/pexels-photo-16126028.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6825759/pexels-photo-6825759.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7267065/pexels-photo-7267065.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/883757/pexels-photo-883757.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5589139/pexels-photo-5589139.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/1302871/pexels-photo-1302871.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":132,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/13604449/pexels-photo-13604449.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":162,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6441273/pexels-photo-6441273.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6802962/pexels-photo-6802962.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/5233266/pexels-photo-5233266.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":106,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4044078/pexels-photo-4044078.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/230514/pexels-photo-230514.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":241,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/832828/pexels-photo-832828.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6651428/pexels-photo-6651428.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/6271373/pexels-photo-6271373.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":240,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7054394/pexels-photo-7054394.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":90,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/34405863/pexels-photo-34405863.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":284,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/7596818/pexels-photo-7596818.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"portrait","width":160,"height":213,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/18298091/pexels-photo-18298091.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/39150690/pexels-photo-39150690.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/33079685/pexels-photo-33079685.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"portrait","width":160,"height":284,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/4519904/pexels-photo-4519904.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"educational","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"},{"url":"https://images.pexels.com/photos/37559006/pexels-photo-37559006.jpeg?auto=compress&cs=tinysrgb&w=800","subBucket":"literary_classic","orientation":"landscape","width":160,"height":107,"focal":{"x":0.5,"y":0.5},"source":"harvest"}]}
+{
+ "niche": "books",
+ "version": 1,
+ "verifiedAt": "2026-12-19",
+ "count": 240,
+ "images": [
+  {
+   "url": "https://images.pexels.com/photos/5535288/pexels-photo-5535288.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4836622/pexels-photo-4836622.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/11164448/pexels-photo-11164448.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/12314820/pexels-photo-12314820.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/22717411/pexels-photo-22717411.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18132679/pexels-photo-18132679.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/37330359/pexels-photo-37330359.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 91,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/37330361/pexels-photo-37330361.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 282,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/22717408/pexels-photo-22717408.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9325321/pexels-photo-9325321.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/38323235/pexels-photo-38323235.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747500/pexels-photo-3747500.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/32477664/pexels-photo-32477664.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13141295/pexels-photo-13141295.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/20738274/pexels-photo-20738274.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/16263864/pexels-photo-16263864.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9572372/pexels-photo-9572372.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/32290329/pexels-photo-32290329.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/33744583/pexels-photo-33744583.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/11505604/pexels-photo-11505604.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747523/pexels-photo-3747523.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/23410210/pexels-photo-23410210.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8566992/pexels-photo-8566992.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/19203247/pexels-photo-19203247.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/29599222/pexels-photo-29599222.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/256541/pexels-photo-256541.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747517/pexels-photo-3747517.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/28845803/pexels-photo-28845803.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4440123/pexels-photo-4440123.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18915418/pexels-photo-18915418.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7798977/pexels-photo-7798977.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6333726/pexels-photo-6333726.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9572370/pexels-photo-9572370.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18926531/pexels-photo-18926531.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4861352/pexels-photo-4861352.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1370292/pexels-photo-1370292.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/17392547/pexels-photo-17392547.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 221,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9572619/pexels-photo-9572619.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3952079/pexels-photo-3952079.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5710585/pexels-photo-5710585.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/15581368/pexels-photo-15581368.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 200,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6333725/pexels-photo-6333725.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/14284951/pexels-photo-14284951.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6731908/pexels-photo-6731908.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4503950/pexels-photo-4503950.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747526/pexels-photo-3747526.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8499497/pexels-photo-8499497.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747474/pexels-photo-3747474.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/2072635/pexels-photo-2072635.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8918418/pexels-photo-8918418.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4855351/pexels-photo-4855351.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3952084/pexels-photo-3952084.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/28845800/pexels-photo-28845800.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/11340666/pexels-photo-11340666.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4219042/pexels-photo-4219042.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/19027156/pexels-photo-19027156.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4218976/pexels-photo-4218976.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6855103/pexels-photo-6855103.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 106,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7628036/pexels-photo-7628036.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 284,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/679910/pexels-photo-679910.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4855380/pexels-photo-4855380.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/697673/pexels-photo-697673.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 126,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/29799341/pexels-photo-29799341.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/775998/pexels-photo-775998.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/207636/pexels-photo-207636.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/15248361/pexels-photo-15248361.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "registry"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6991500/pexels-photo-6991500.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/11047071/pexels-photo-11047071.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9131058/pexels-photo-9131058.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747490/pexels-photo-3747490.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5088025/pexels-photo-5088025.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5632406/pexels-photo-5632406.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5190598/pexels-photo-5190598.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7175374/pexels-photo-7175374.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/446401/pexels-photo-446401.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6549344/pexels-photo-6549344.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5124881/pexels-photo-5124881.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6965742/pexels-photo-6965742.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9743014/pexels-photo-9743014.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5095930/pexels-photo-5095930.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/472311/pexels-photo-472311.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6633702/pexels-photo-6633702.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9743016/pexels-photo-9743016.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5358931/pexels-photo-5358931.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4861362/pexels-photo-4861362.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7957904/pexels-photo-7957904.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5852467/pexels-photo-5852467.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5554744/pexels-photo-5554744.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4963046/pexels-photo-4963046.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7451321/pexels-photo-7451321.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/2925316/pexels-photo-2925316.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5717483/pexels-photo-5717483.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/545068/pexels-photo-545068.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/390574/pexels-photo-390574.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6248721/pexels-photo-6248721.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/33944148/pexels-photo-33944148.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/27117284/pexels-photo-27117284.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3944419/pexels-photo-3944419.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/16119132/pexels-photo-16119132.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5952015/pexels-photo-5952015.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13602931/pexels-photo-13602931.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 200,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/33944156/pexels-photo-33944156.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3860983/pexels-photo-3860983.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/370474/pexels-photo-370474.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/2908984/pexels-photo-2908984.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/33944151/pexels-photo-33944151.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/19369819/pexels-photo-19369819.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6192765/pexels-photo-6192765.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18298089/pexels-photo-18298089.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8850766/pexels-photo-8850766.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8460453/pexels-photo-8460453.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/332826/pexels-photo-332826.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1370295/pexels-photo-1370295.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7583937/pexels-photo-7583937.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8045884/pexels-photo-8045884.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/2663853/pexels-photo-2663853.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5114911/pexels-photo-5114911.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5185082/pexels-photo-5185082.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/29626802/pexels-photo-29626802.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 241,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4050315/pexels-photo-4050315.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/30744505/pexels-photo-30744505.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5708859/pexels-photo-5708859.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/40987868/pexels-photo-40987868.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 112,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/30489976/pexels-photo-30489976.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1098601/pexels-photo-1098601.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 95,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8386564/pexels-photo-8386564.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5407054/pexels-photo-5407054.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1181595/pexels-photo-1181595.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3747464/pexels-photo-3747464.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5905443/pexels-photo-5905443.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1290828/pexels-photo-1290828.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 105,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/68562/pexels-photo-68562.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 106,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1301585/pexels-photo-1301585.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/730706/pexels-photo-730706.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/28238206/pexels-photo-28238206.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9743012/pexels-photo-9743012.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/35098071/pexels-photo-35098071.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5412237/pexels-photo-5412237.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/14020430/pexels-photo-14020430.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 242,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6368904/pexels-photo-6368904.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 106,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1122870/pexels-photo-1122870.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 78,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5594263/pexels-photo-5594263.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6345281/pexels-photo-6345281.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/35098070/pexels-photo-35098070.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/36081044/pexels-photo-36081044.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/10760867/pexels-photo-10760867.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7947698/pexels-photo-7947698.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6761492/pexels-photo-6761492.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/876468/pexels-photo-876468.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13921129/pexels-photo-13921129.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5088026/pexels-photo-5088026.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8263072/pexels-photo-8263072.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5124894/pexels-photo-5124894.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/17144197/pexels-photo-17144197.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 241,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5445607/pexels-photo-5445607.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18092941/pexels-photo-18092941.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5124909/pexels-photo-5124909.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/37397516/pexels-photo-37397516.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 105,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5208680/pexels-photo-5208680.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1906437/pexels-photo-1906437.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/12940855/pexels-photo-12940855.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5913139/pexels-photo-5913139.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 200,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5124897/pexels-photo-5124897.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3995842/pexels-photo-3995842.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5554866/pexels-photo-5554866.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13745530/pexels-photo-13745530.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/37121878/pexels-photo-37121878.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3775009/pexels-photo-3775009.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5088011/pexels-photo-5088011.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13617433/pexels-photo-13617433.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5412289/pexels-photo-5412289.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/35644053/pexels-photo-35644053.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6193744/pexels-photo-6193744.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/834107/pexels-photo-834107.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/207665/pexels-photo-207665.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1132577/pexels-photo-1132577.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5445608/pexels-photo-5445608.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13288524/pexels-photo-13288524.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5088009/pexels-photo-5088009.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1009664/pexels-photo-1009664.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7807854/pexels-photo-7807854.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/267669/pexels-photo-267669.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/110473/pexels-photo-110473.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 120,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/247781/pexels-photo-247781.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1028726/pexels-photo-1028726.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4069090/pexels-photo-4069090.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5712152/pexels-photo-5712152.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/273936/pexels-photo-273936.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4968703/pexels-photo-4968703.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4440720/pexels-photo-4440720.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5527522/pexels-photo-5527522.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5124876/pexels-photo-5124876.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/288008/pexels-photo-288008.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8586182/pexels-photo-8586182.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/3832027/pexels-photo-3832027.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5710667/pexels-photo-5710667.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/324129/pexels-photo-324129.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/19905188/pexels-photo-19905188.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/35474424/pexels-photo-35474424.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/760714/pexels-photo-760714.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 106,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/9051803/pexels-photo-9051803.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/406990/pexels-photo-406990.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/14853524/pexels-photo-14853524.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/30356542/pexels-photo-30356542.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/459403/pexels-photo-459403.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 109,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5710681/pexels-photo-5710681.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/16217779/pexels-photo-16217779.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5190599/pexels-photo-5190599.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7937426/pexels-photo-7937426.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5546907/pexels-photo-5546907.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18152067/pexels-photo-18152067.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8251111/pexels-photo-8251111.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/31187944/pexels-photo-31187944.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6193645/pexels-photo-6193645.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/15325396/pexels-photo-15325396.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6193653/pexels-photo-6193653.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/8790943/pexels-photo-8790943.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/16126028/pexels-photo-16126028.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6825759/pexels-photo-6825759.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7267065/pexels-photo-7267065.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/883757/pexels-photo-883757.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5589139/pexels-photo-5589139.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/1302871/pexels-photo-1302871.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 132,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/13604449/pexels-photo-13604449.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 162,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6441273/pexels-photo-6441273.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6802962/pexels-photo-6802962.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/5233266/pexels-photo-5233266.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 106,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4044078/pexels-photo-4044078.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/230514/pexels-photo-230514.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 241,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/832828/pexels-photo-832828.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6651428/pexels-photo-6651428.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/6271373/pexels-photo-6271373.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 240,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7054394/pexels-photo-7054394.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 90,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/34405863/pexels-photo-34405863.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 284,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/7596818/pexels-photo-7596818.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 213,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/18298091/pexels-photo-18298091.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/39150690/pexels-photo-39150690.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/33079685/pexels-photo-33079685.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "portrait",
+   "width": 160,
+   "height": 284,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/4519904/pexels-photo-4519904.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "educational",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  },
+  {
+   "url": "https://images.pexels.com/photos/37559006/pexels-photo-37559006.jpeg?auto=compress&cs=tinysrgb&w=800",
+   "subBucket": "literary_classic",
+   "orientation": "landscape",
+   "width": 160,
+   "height": 107,
+   "focal": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "source": "harvest"
+  }
+ ]
+}

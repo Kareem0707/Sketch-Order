@@ -122,6 +122,7 @@ import {
 import { canonicalizeEmail, isReferralCodeShape } from '../../../config/referral.ts';
 import { planAllowsTemplate, stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
+import { normalizeBrandPreviewPlanFields } from '../../../src/lib/brandPreviewPlan.ts';
 import {
   isTerminalOrderStatus,
   normalizeGovernorateStrict,
@@ -349,6 +350,20 @@ export function validate(body: Record<string, unknown>): {
   const storeConfigClean: Record<string, unknown> = { ...storeConfig };
   if (sanitizedImageOverrides) storeConfigClean.imageOverrides = sanitizedImageOverrides;
   else delete storeConfigClean.imageOverrides;
+  // Integration G: planner-plan fields whitelist server-side too
+  // (same shared normalizer as the client) — a crafted payload
+  // cannot persist junk/oversized plan or custom-media entries.
+  const planFields = normalizeBrandPreviewPlanFields(storeConfigClean);
+  for (const key of [
+    'variantsOverride', 'variantsEnabled', 'variantDecision',
+    'customNiche', 'customNicheLabel', 'mediaDirective',
+    'imageSearchQueries', 'specialTemplatePlans',
+    'archetypeCopyVariants', 'brandPreviewPlan',
+    'customMediaImages', 'customMediaMeta',
+  ] as const) {
+    if (planFields[key] !== undefined) storeConfigClean[key] = planFields[key];
+    else delete storeConfigClean[key];
+  }
   const storeConfigOrNull = Object.keys(storeConfigClean).length ? storeConfigClean : null;
 
   return {
