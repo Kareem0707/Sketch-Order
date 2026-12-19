@@ -1829,7 +1829,7 @@ html.dark .sketch-nav-ctrl {
    NO content-visibility: skipping it would substitute
    contain-intrinsic-size for the skeleton's locked height and shift
    scroll. The mounted card article keeps content-visibility:auto +
-   contain-intrinsic-size:auto 320px (templateCardComposition), so
+   contain-intrinsic-size:auto 350px (templateCardComposition), so
    mounted-but-offscreen cards still skip rendering.
    Skeleton geometry mirrors the real card so scroll height is stable
    before first mount: card = p-3.5 (28px) + 16:10 stage of
@@ -1843,6 +1843,24 @@ html.dark .sketch-nav-ctrl {
    inline (height + padding-top:0), which is exact at that width. */
 .tpl-card-slot {
   min-width: 0;
+}
+/* Worker E 60fps gallery: NO backdrop-blur anywhere inside a cover
+   card (mobile dual-phone stage, action capsule, badges — the
+   desktop canvas was already covered by .mk-desktop-pan *). Glass
+   surfaces keep their translucent gradient backgrounds; blur over
+   scrolling covers is the dominant raster cost. */
+.tpl-card-slot * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Mounted-but-offscreen covers (inside the IO prefetch window, not
+   yet visible): freeze CSS animations so marquee/hero motion in
+   ~a row of hidden cards costs no frames. IO toggles data-inview
+   in TemplatesShowcasePage without a React re-render. */
+.tpl-card-slot[data-inview='0'] *,
+.tpl-card-slot[data-inview='0'] *::before,
+.tpl-card-slot[data-inview='0'] *::after {
+  animation-play-state: paused !important;
 }
 .tpl-card-skeleton {
   height: 0;

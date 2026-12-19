@@ -160,14 +160,20 @@ let bankProducts = 0;
 }
 
 // --- 153 x 17 merge floor ------------------------------------------------
-const complete = (rows: CustomProduct[]): string | null => {
+const complete = (rows: CustomProduct[], niche: string): string | null => {
   if (rows.length < 12) return `rows ${rows.length} < 12`;
   for (const row of rows) {
     if (!row.name?.trim()) return 'missing title';
     if (!row.description?.trim()) return `missing description ${row.id}`;
     if (!(row.price > 0)) return `bad price ${row.id}`;
     if (!row.category?.trim()) return `missing category ${row.id}`;
-    if (!row.sizes?.length && !row.colors?.length) return `missing variants ${row.id}`;
+    // Integration G: non-apparel rows carry NO injected sizes at
+    // the source (sizes: [] is complete); apparel/footwear/domain
+    // rows keep theirs. Sizes must exist as an array either way.
+    if (!Array.isArray(row.sizes)) return `missing sizes array ${row.id}`;
+    if (row.sizes.some((size) => ['M', 'L', 'XL'].includes(size)) && niche !== 'fashion' && niche !== 'fitness') {
+      return `injected apparel sizes on ${niche} row ${row.id}`;
+    }
     if (!row.imageUrl?.trim()) return `missing image ${row.id}`;
   }
   const discounts = rows.filter(
@@ -215,7 +221,7 @@ for (const niche of NICHES) {
       meta.id,
       relation,
     );
-    const liteProblem = complete(lite);
+    const liteProblem = complete(lite, niche);
     if (liteProblem) fail(`${meta.id} x ${niche} lite: ${liteProblem}`);
     if (lite.length < 16) fail(`${meta.id} x ${niche} lite rows ${lite.length} < 16`);
     mergeChecks++;
@@ -226,7 +232,7 @@ for (const niche of NICHES) {
       preview,
       { products: {} },
     );
-    const fullProblem = complete(merged.products);
+    const fullProblem = complete(merged.products, niche);
     if (fullProblem) fail(`${meta.id} x ${niche} full: ${fullProblem}`);
     if (merged.products.length < 16) {
       fail(`${meta.id} x ${niche} full rows ${merged.products.length} < 16`);
