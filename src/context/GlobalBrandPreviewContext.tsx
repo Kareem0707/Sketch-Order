@@ -51,10 +51,18 @@ import {
 } from '../lib/safe';
 import { safeUrl } from '../utils/safe-url';
 import {
+  ensureNicheEngineLoaded,
+  getLoadedNicheEngine,
   publishBrandPreview,
   queueBrandPreviewMediaWipe,
   whenBrandPreviewWipesSettled,
 } from '../lib/brandPreviewRegistry';
+import type {
+  BrandPreviewNiche,
+  BrandPreviewSubStyle,
+} from '../utils/nicheMediaEngine';
+
+export type { BrandPreviewNiche, BrandPreviewSubStyle };
 
 // ---------------------------------------------------------------------------
 // Types (spec-exact; every field optional except the merge mode and
@@ -100,6 +108,19 @@ export interface GlobalBrandPreviewData {
   instagramUrl?: string;
   facebookUrl?: string;
   tiktokUrl?: string;
+  /** Module 4 niche analysis (utils/nicheMediaEngine taxonomy).
+   *  A niche alone activates the preview: unfilled image slots get
+   *  niche media and smartComplete can suggest copy/products. */
+  niche?: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle;
+  /** Merchant's own activity brief / analysis summary (<=300). */
+  nicheBrief?: string;
+  /** Default true when niche is set: unfilled slots show niche
+   *  media. Explicit false restores each template's own images. */
+  nicheMatchImages?: boolean;
+  /** Fill empty heroTitle/description/categories/products (<2)
+   *  with editable niche suggestions at merge time. */
+  smartComplete?: boolean;
   updatedAt: number;
 }
 
@@ -342,6 +363,27 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   assign('instagramUrl', socialUrl('instagram', pick('instagramUrl', 'instagram')));
   assign('facebookUrl', socialUrl('facebook', pick('facebookUrl', 'facebook')));
   assign('tiktokUrl', socialUrl('tiktok', pick('tiktokUrl', 'tiktok')));
+  // Module 4 niche fields. Shape-checked here (the engine enum is
+  // the authority at merge/analyze time, so an unknown future niche
+  // id persists harmlessly and simply yields no niche media).
+  // subStyle/nicheBrief without a niche are orphans — dropped.
+  const nicheId = (value: unknown): string | undefined => {
+    const clean = trimmed(value, 40)?.toLowerCase();
+    return clean && /^[a-z][a-z0-9_]*$/.test(clean) ? clean : undefined;
+  };
+  const niche = nicheId(src.niche);
+  if (niche) {
+    data.niche = niche as BrandPreviewNiche;
+    const subStyle = nicheId(src.subStyle);
+    if (subStyle) data.subStyle = subStyle as BrandPreviewSubStyle;
+    assign('nicheBrief', text(src.nicheBrief, 300));
+  }
+  if (typeof src.nicheMatchImages === 'boolean') {
+    data.nicheMatchImages = src.nicheMatchImages;
+  }
+  if (typeof src.smartComplete === 'boolean') {
+    data.smartComplete = src.smartComplete;
+  }
   // Stored only when false (absent = merge, the default). Alias
   // spellings from the modal draft are honored like the others.
   const mergeCategoriesRaw = pick('mergeCategories', 'categoryMergeMode');
@@ -399,6 +441,9 @@ export function filledFieldsCount(
   if (has(data.instagramUrl)) count += 1;
   if (has(data.facebookUrl)) count += 1;
   if (has(data.tiktokUrl)) count += 1;
+  // Niche alone activates (niche media / smartComplete are the
+  // preview); the toggles and brief alone never do.
+  if (has(data.niche)) count += 1;
   return count;
 }
 
@@ -466,7 +511,9 @@ function persist(): void {
     filledFieldsCount(state.data) === 0 &&
     !state.paused &&
     state.data.productMergeMode === 'prepend' &&
-    state.data.mergeCategories !== false;
+    state.data.mergeCategories !== false &&
+    state.data.nicheMatchImages === undefined &&
+    state.data.smartComplete === undefined;
   if (pristine) {
     try {
       localStorage.removeItem(BRAND_PREVIEW_META_KEY);
@@ -496,6 +543,85 @@ function allImageIds(data: GlobalBrandPreviewData): Set<string> {
     if (product.imageId) ids.add(product.imageId);
   }
   return ids;
+}
+
+/**
+ * Module 4 derived niche URLs. A URL slot WITHOUT a backing
+ * imageId is derived, never a merchant upload: when a niche is set
+ * and nicheMatchImages !== false, unfilled hero/secondary/product
+ * slots carry niche-media URLs (seeded on the brand, so template
+ * cards — which read urls.hero directly — show the niche look).
+ * Merchant uploads (imageId-backed) always win; toggling
+ * nicheMatchImages off or clearing the niche drops every derived
+ * URL and restores template images. Studio/Buy merge re-picks
+ * niche media per template slug and treats only imageId-backed
+ * URLs as merchant uploads (mergeBrandPreview), so carry-over
+ * still gets diverse per-template image URLs.
+ */
+function deriveNicheUrls(
+  data: GlobalBrandPreviewData,
+  urls: BrandPreviewUrls,
+): BrandPreviewUrls {
+  const next: BrandPreviewUrls = {
+    ...(data.logoImageId && urls.logo ? { logo: urls.logo } : {}),
+    ...(data.heroImageId && urls.hero ? { hero: urls.hero } : {}),
+    ...(data.secondaryImageId && urls.secondary
+      ? { secondary: urls.secondary }
+      : {}),
+    products: {},
+  };
+  for (const product of data.products ?? []) {
+    if (product.imageId && urls.products[product.id]) {
+      next.products[product.id] = urls.products[product.id] as string;
+    }
+  }
+  const engine = getLoadedNicheEngine();
+  if (!engine || !data.niche || data.nicheMatchImages === false) return next;
+  if (!engine.isBrandPreviewNiche(data.niche)) return next;
+  const selection = engine.nicheMediaForTemplate({
+    niche: data.niche,
+    subStyle: data.subStyle,
+    templateSlug: data.storeName?.trim() || data.niche,
+    productCount: Math.max(6, data.products?.length ?? 0),
+  });
+  if (!selection) return next;
+  if (!data.heroImageId) next.hero = selection.hero;
+  if (!data.secondaryImageId) next.secondary = selection.secondary;
+  (data.products ?? []).forEach((product, index) => {
+    if (!product.imageId && selection.products[index]) {
+      next.products[product.id] = selection.products[index] as string;
+    }
+  });
+  return next;
+}
+
+const urlsEqual = (a: BrandPreviewUrls, b: BrandPreviewUrls): boolean =>
+  a.logo === b.logo &&
+  a.hero === b.hero &&
+  a.secondary === b.secondary &&
+  Object.keys(a.products).length === Object.keys(b.products).length &&
+  Object.entries(a.products).every(([id, url]) => b.products[id] === url);
+
+/**
+ * Lazy-load the niche engine when the profile needs it (niche media
+ * or smartComplete), then re-derive URLs and bump revision so cards
+ * re-render with the niche look. No niche -> engine never loads.
+ */
+function ensureNicheEngineForState(): void {
+  const { data } = state;
+  if (!data.niche || getLoadedNicheEngine()) return;
+  if (data.nicheMatchImages === false && data.smartComplete !== true) return;
+  void ensureNicheEngineLoaded().then((engine) => {
+    if (!engine) return;
+    const urls = deriveNicheUrls(state.data, state.urls);
+    if (urlsEqual(urls, state.urls)) {
+      // Still bump once: lite merge / smartComplete read the engine
+      // synchronously and need a re-render to pick it up.
+      if (!state.data.niche) return;
+    }
+    state = { ...state, urls, revision: state.revision + 1 };
+    emit();
+  });
 }
 
 /**
@@ -657,13 +783,15 @@ function commitData(
   state = {
     ...state,
     data: { ...next, ...(products ? { products } : {}), updatedAt: Date.now() },
-    urls,
+    // Derived niche URLs fill unfilled slots (uploads above win).
+    urls: deriveNicheUrls(next, urls),
     revision: state.revision + 1,
   };
   persist();
   emit();
   deleteOrphanBlobs(orphans);
   resolveMissingUrls();
+  ensureNicheEngineForState();
   return true;
 }
 
@@ -767,9 +895,10 @@ function handleStorageEvent(event: StorageEvent): void {
     revision: state.revision + 1,
     generation,
     imageUrlsPending: false,
-    urls,
+    urls: deriveNicheUrls(data, urls),
   };
   emit();
+  ensureNicheEngineForState();
   const orphanUrls = [...prevIds].filter((id) => !nextIds.has(id));
   if (orphanUrls.length > 0) {
     void import('../utils/previewMediaIdb')
@@ -806,6 +935,7 @@ function ensureBoot(): void {
   window.addEventListener('storage', handleStorageEvent);
   publishBrandPreview(state);
   resolveMissingUrls();
+  ensureNicheEngineForState();
 }
 
 // ---------------------------------------------------------------------------
@@ -860,6 +990,16 @@ export function updateBrandPreview(
       }),
     };
   }
+  // Clearing the niche also clears its dependents (unless the same
+  // patch re-sets them), so no orphan subStyle/brief survives.
+  if ('niche' in effectivePatch && !effectivePatch.niche) {
+    effectivePatch = {
+      ...effectivePatch,
+      subStyle: 'subStyle' in effectivePatch ? effectivePatch.subStyle : undefined,
+      nicheBrief:
+        'nicheBrief' in effectivePatch ? effectivePatch.nicheBrief : undefined,
+    };
+  }
   commitData(normalizeData({ ...state.data, ...effectivePatch }));
   return true;
 }
@@ -876,6 +1016,24 @@ export async function awaitBrandPreviewUrls(
   timeoutMs = 6000,
 ): Promise<BrandPreviewSnapshot> {
   ensureBoot();
+  // Module 4: Studio/Buy import merges niche media/smartComplete
+  // synchronously, so wait for the lazy engine too (bounded by the
+  // same timeout) instead of importing without the niche look.
+  if (
+    state.data.niche &&
+    !getLoadedNicheEngine() &&
+    (state.data.nicheMatchImages !== false || state.data.smartComplete === true)
+  ) {
+    await Promise.race([
+      ensureNicheEngineLoaded(),
+      new Promise((resolve) => window.setTimeout(resolve, timeoutMs)),
+    ]);
+    const urls = deriveNicheUrls(state.data, state.urls);
+    if (!urlsEqual(urls, state.urls)) {
+      state = { ...state, urls, revision: state.revision + 1 };
+      emit();
+    }
+  }
   if (!state.imageUrlsPending) return state;
   await new Promise<void>((resolve) => {
     const timer = window.setTimeout(() => {

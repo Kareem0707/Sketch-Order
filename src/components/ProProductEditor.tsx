@@ -86,7 +86,7 @@ const PhotoStrip: React.FC<{
   max: number;
   showMainBadge?: boolean;
   onChange: (next: string[]) => void;
-  onAddFiles: (files: FileList) => void;
+  onAddFiles: (files: Iterable<File>) => void;
   busy: boolean;
   addLabel: string;
 }> = ({ images, max, showMainBadge, onChange, onAddFiles, busy, addLabel }) => {
@@ -94,6 +94,11 @@ const PhotoStrip: React.FC<{
   const fileRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState('');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  // Module 3: external file drag/drop + paste (internal reorder drag
+  // has no 'Files' type, so the two never fight).
+  const [fileDragging, setFileDragging] = useState(false);
+  const fileDragCounterRef = useRef(0);
+  const isFileDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= images.length || from === to) return;
@@ -104,7 +109,43 @@ const PhotoStrip: React.FC<{
   };
 
   return (
-    <div>
+    <div
+      tabIndex={0}
+      aria-label={addLabel}
+      className={`relative rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-[#F97316]/60 ${fileDragging ? 'bg-[#F97316]/10 ring-2 ring-dashed ring-[#F97316]' : ''}`}
+      onPaste={(e) => {
+        const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+        e.preventDefault();
+        onAddFiles(files);
+      }}
+      onDragEnter={(e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        fileDragCounterRef.current += 1;
+        setFileDragging(true);
+      }}
+      onDragOver={(e) => {
+        if (isFileDrag(e)) e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        if (!isFileDrag(e)) return;
+        fileDragCounterRef.current = Math.max(0, fileDragCounterRef.current - 1);
+        if (fileDragCounterRef.current === 0) setFileDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        fileDragCounterRef.current = 0;
+        setFileDragging(false);
+        onAddFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
+      {fileDragging && (
+        <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-[#F97316] bg-[#F97316]/10 px-3 text-center text-sm font-black text-[#C2410C]">
+          افلت الصورة هنا للرفع الفوري
+        </p>
+      )}
       <div className="flex flex-wrap gap-2" data-photo-strip>
         {images.map((src, i) => (
           <div
@@ -177,7 +218,7 @@ const PhotoStrip: React.FC<{
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/avif"
         multiple
         className="hidden"
         onChange={(e) => {
@@ -288,7 +329,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
 
   /** Upload through the high-res pipeline (1400px WebP q0.90), capped. */
   const addFiles = async (
-    files: FileList,
+    files: Iterable<File>,
     current: string[],
     max: number,
     apply: (next: string[]) => void,

@@ -26,6 +26,7 @@ import { OrbitalDock } from '../special/primitives/navigation';
 import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
 import { usePrefersReducedMotion, useScrollProgress } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 
 export type AtelierCoutureProps = SpecialCommerceProps;
 
@@ -101,14 +102,12 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.at-rise,.at-portal,.at-rail-track{animation:none}.at-card .at-main,.at-card .at-alt{transition:none}}
 `;
 
-/** Giant brand-as-architecture type size, bucketed by name length so
- *  a long merchant name never bursts the hall (fixed px: the cover
- *  stage is native 1280 / 390, vw would break cover = demo). */
-function giantSize(name: string, desktop: boolean): number {
-  const n = [...name.trim()].length;
-  if (desktop) return n <= 6 ? 202 : n <= 8 ? 176 : n <= 11 ? 138 : n <= 15 ? 106 : 82;
-  return n <= 6 ? 86 : n <= 8 ? 74 : n <= 11 ? 58 : n <= 15 ? 46 : 38;
-}
+/* Giant brand-as-architecture wordmark sizing lives in AutoFitText
+ * (maxPx mobile 48 / desktop 88, minPx 22, px-5): the old
+ * length-bucketed fixed sizes clipped real merchant names
+ * ("SOUQ360" burst the vault edges), and character count cannot
+ * know glyph widths. Fixed px ceilings keep cover = demo (the
+ * cover stage is native 1280 / 390, vw would break it). */
 
 export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   const { products, accent, formatPrice, layout, storeName, initialLang,
@@ -142,7 +141,6 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   };
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
   const heroH = firstFoldOnly ? (desktop ? 800 : 844) : '100dvh';
-  const giant = giantSize(storeName, desktop);
 
   /* One arch portal of the colonnade. `slice` fragments the hero
    * garment across the middle portals (background-position steps);
@@ -208,24 +206,27 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
     </div>
   );
 
-  const giantWord = (size: number) => (
-    <div aria-hidden="true" className="pointer-events-none relative select-none text-center"
+  const giantWord = () => (
+    <div aria-hidden="true"
+      className={`pointer-events-none relative select-none px-5 text-center ${desktop ? '' : '-mx-5'}`}
       style={{ lineHeight: 0.82 }}>
-      <span className="at-outline absolute inset-x-0 top-0 whitespace-nowrap font-black uppercase"
-        style={{
-          fontSize: size, letterSpacing: '-0.01em',
-          transform: `translate(${desktop ? 7 : 4}px, ${desktop ? 7 : 4}px)`,
-          ['--at-stroke' as string]: tokens.hairlineStrong,
-        }}>
-        {storeName}
-      </span>
-      <span className="relative whitespace-nowrap font-black uppercase"
-        style={{
-          fontSize: size, letterSpacing: '-0.01em', color: INK,
-          textShadow: '0 18px 60px rgba(0,0,0,.85)',
-        }}>
-        {storeName}
-      </span>
+      <AutoFitText text={storeName} maxPx={desktop ? 88 : 48} minPx={22}
+        className="font-black uppercase"
+        style={{ letterSpacing: '-0.01em', color: INK }}>
+        <span className="relative block">
+          <span className="at-outline absolute inset-x-0 top-0 whitespace-nowrap"
+            style={{
+              transform: `translate(${desktop ? 7 : 4}px, ${desktop ? 7 : 4}px)`,
+              ['--at-stroke' as string]: tokens.hairlineStrong,
+            }}>
+            {storeName}
+          </span>
+          <span className="relative whitespace-nowrap"
+            style={{ textShadow: '0 18px 60px rgba(0,0,0,.85)' }}>
+            {storeName}
+          </span>
+        </span>
+      </AutoFitText>
     </div>
   );
 
@@ -354,7 +355,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
 
           {/* brand as architecture, standing on the hall floor */}
           <div className="absolute inset-x-0 z-20" style={{ bottom: '3.5%' }}>
-            {giantWord(giant)}
+            {giantWord()}
           </div>
           <p aria-hidden="true"
             className="absolute z-20 flex items-center gap-2 text-[10px] font-black tracking-[0.4em]"
@@ -401,7 +402,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             style={{ background: `linear-gradient(90deg, transparent, ${tokens.hairlineStrong}, transparent)` }} />
 
           <div className="relative z-20 -mt-9">
-            {giantWord(giant)}
+            {giantWord()}
           </div>
           <p className="mt-3 line-clamp-2 text-center text-[13.5px] leading-relaxed"
             style={{ color: tokens.mutedText }}>{t.sub}</p>
@@ -439,23 +440,49 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         ) : null}
       </div>
       {/* exhibition plaque under the portal */}
-      <div className="px-3.5 py-4"
+      <div className={desktop ? 'px-3.5 py-4' : 'px-3 py-3'}
         style={{
           background: CARD,
           border: `1px solid ${tokens.hairline}`, borderTop: 'none',
         }}>
         <p className="truncate text-[10px] font-black tracking-[0.26em]"
           style={{ color: tokens.accentText }}>{p.category}</p>
-        <h3 className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug">{p.name}</h3>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          {commerce.price(p)}
-          <button type="button" onClick={() => commerce.openQuickAdd(p)}
-            aria-label={`${t.quickAdd}: ${p.name}`}
-            className="sp-tap sp-focus px-4 text-[13px] font-black"
-            style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-            {t.quickAdd}
-          </button>
-        </div>
+        <h3 className={`mt-1.5 line-clamp-2 min-h-[2.6em] font-black leading-snug ${desktop ? 'text-[15px]' : 'text-[13.5px]'}`}>{p.name}</h3>
+        {desktop ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {commerce.price(p)}
+            <button type="button" onClick={() => commerce.openQuickAdd(p)}
+              aria-label={`${t.quickAdd}: ${p.name}`}
+              className="sp-tap sp-focus px-4 text-[13px] font-black"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+              {t.quickAdd}
+            </button>
+          </div>
+        ) : (
+          /* Mobile plaque (~172px card): price + compare-at stay on
+             ONE nowrap tabular line (bdi isolates the currency
+             bidi), quick-add takes its own full-width row instead
+             of squeezing/wrapping beside the price. */
+          <>
+            <p className="mt-2.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
+              <bdi className="text-[15px] font-black" style={{ color: tokens.accentText }}>
+                {formatPrice(p.price)}
+              </bdi>
+              {p.originalPrice && p.originalPrice > p.price ? (
+                <bdi className="text-[11px] font-bold line-through"
+                  style={{ color: tokens.mutedText }}>
+                  {formatPrice(p.originalPrice)}
+                </bdi>
+              ) : null}
+            </p>
+            <button type="button" onClick={() => commerce.openQuickAdd(p)}
+              aria-label={`${t.quickAdd}: ${p.name}`}
+              className="sp-tap sp-focus mt-2.5 w-full text-[13px] font-black"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+              {t.quickAdd}
+            </button>
+          </>
+        )}
       </div>
     </article>
   );
@@ -469,10 +496,12 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         }}>
         {num}
       </span>
-      <div className="min-w-0 pb-1">
+      <div className="min-w-0 flex-1 pb-1">
         <p className="text-[10px] font-black tracking-[0.36em] tabular-nums"
           style={{ color: tokens.accentText }}>{t.exhibit} Nº {num}</p>
-        <h2 className="mt-1 text-3xl font-black leading-tight md:text-5xl">{title}</h2>
+        <AutoFitText as="h2" text={title} maxLines={2}
+          maxPx={desktop ? 48 : 30} minPx={desktop ? 28 : 19}
+          className="mt-1 font-black leading-tight" />
       </div>
       <span aria-hidden="true" className="mb-3 hidden h-px flex-1 md:block"
         style={{ background: tokens.hairline }} />
@@ -580,7 +609,8 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       ) : null}
 
       {/* Hall Nº 03 — the pieces, each in its own arch portal */}
-      <section data-at-section="pieces" className="relative px-5 py-20 md:px-16">
+      <section data-at-section="pieces"
+        className={desktop ? 'relative px-5 py-20 md:px-16' : 'relative px-3.5 py-14'}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           {sectionHead('03', t.pieces)}
           <button type="button" onClick={() => !isCover && setGuideOpen(true)}
@@ -589,7 +619,8 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             <Ruler size={16} aria-hidden="true" /> {t.sizeGuide}
           </button>
         </div>
-        <div className="mt-10 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
+        <div className={`mt-10 flex flex-wrap gap-2 ${desktop ? '' : 'justify-center'}`}
+          role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
               onClick={() => setFilter(c)}
@@ -603,7 +634,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             </button>
           ))}
         </div>
-        <div className={`mt-12 grid gap-x-5 gap-y-12 md:gap-x-7 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
+        <div className={desktop
+          ? 'mt-12 grid grid-cols-4 gap-x-5 gap-y-12 md:gap-x-7'
+          : 'mt-8 grid grid-cols-2 gap-3'}>
           {shown.map((p, i) => card(p, i))}
         </div>
       </section>
@@ -612,13 +645,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         style={{ borderTop: `1px solid ${tokens.hairline}` }}>
         <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-50" />
         <div className="relative">
-          <p aria-hidden="true" className="at-outline select-none whitespace-nowrap font-black uppercase"
+          <AutoFitText aria-hidden="true" text={storeName}
+            maxPx={desktop ? 120 : 56} minPx={22}
+            className="at-outline select-none font-black uppercase"
             style={{
-              fontSize: desktop ? 120 : 56, lineHeight: 0.9,
+              lineHeight: 0.9,
               ['--at-stroke' as string]: 'rgba(243,234,216,.28)',
-            }}>
-            {storeName}
-          </p>
+            } as React.CSSProperties} />
           <p className="mt-5 text-lg font-black">{storeName}</p>
           <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
           <div className="mt-8 flex justify-center"><SketchBadge themeMode="dark" /></div>

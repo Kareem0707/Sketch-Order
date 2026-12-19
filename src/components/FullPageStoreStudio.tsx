@@ -75,7 +75,6 @@ import {
   Sun,
   Tablet,
   Trash2,
-  Upload,
   Flame,
   GripVertical,
   Undo2,
@@ -397,6 +396,7 @@ import { queueSaveStudioDraft, STUDIO_DRAFT_CONFLICT_EVENT } from '../lib/userSy
 import { useLanguage, type TFunction } from '../i18n';
 import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
 import { SketchSelect } from './ui/SketchSelect';
+import { DragDropImageZone } from './ui/DragDropImageZone';
 import { SketchBadge } from './ui/SketchBadge';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
 
@@ -646,7 +646,6 @@ const ImageUpload: React.FC<{
   onError: (msg: string) => void;
 }> = ({ label, slot, showQualityBadge, value, onChange, onClear, onError }) => {
   const { t } = useLanguage();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   // Generation guard: clearing (or picking again) while a previous
   // file is still processing must not let the stale async result
@@ -724,50 +723,27 @@ const ImageUpload: React.FC<{
 
   return (
     <div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          void handleFile(e.target.files?.[0]);
-          // Reset so picking the same file again still fires onChange.
-          e.target.value = '';
-        }}
-      />
-      {value ? (
-        <div className="flex items-center gap-2">
-          <img loading="lazy" decoding="async" src={value} alt={label} className="w-16 h-16 rounded-xl border-2 border-black/60 object-cover shrink-0" />
-          <div className="flex flex-col gap-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="px-3 py-1.5 rounded-lg border-2 border-black/60 text-xs font-black hover:bg-zinc-100 disabled:opacity-50"
-            >{busy ? t('studio.234') : t('studio.122')}</button>
-            <button
-              type="button"
-              onClick={() => {
+      <DragDropImageZone
+        label={label}
+        previewUrl={value || undefined}
+        aspectClass="aspect-[16/7]"
+        busy={busy}
+        allowSvg={slot === 'logo'}
+        emptyLabel={t('studio.238', { label, mb: Math.round(UPLOAD_LIMITS[slot] / (1024 * 1024)) })}
+        onFile={(file) => void handleFile(file)}
+        onError={(msg) => { if (msg) onError(msg); }}
+        onRemove={
+          value
+            ? () => {
                 uploadGenRef.current += 1;
                 setBusy(false);
                 onClear();
-              }}
-              className="px-3 py-1.5 rounded-lg border-2 border-red-300 text-red-500 text-xs font-black hover:bg-red-50 flex items-center justify-center gap-1"
-            >
-              <X className="w-3.5 h-3.5" />{t('studio.118')}</button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-          className="w-full py-2.5 rounded-xl border-2 border-dashed border-black/40 text-xs font-black flex items-center justify-center gap-1.5 hover:border-[#D9722B] hover:text-[#D9722B] disabled:opacity-50"
-        >
-          <Upload className="w-4 h-4" />
-          {busy ? t('studio.234') : t('studio.238', { label, mb: Math.round(UPLOAD_LIMITS[slot] / (1024 * 1024)) })}
-        </button>
-      )}
+              }
+            : undefined
+        }
+        changeLabel={t('studio.122')}
+        removeLabel={t('studio.118')}
+      />
       {heroQuality && (
         <p
           className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-black leading-relaxed ${HERO_QUALITY_BADGE_CLS[heroQuality.level]}`}

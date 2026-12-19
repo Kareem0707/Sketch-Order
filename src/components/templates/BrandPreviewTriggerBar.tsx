@@ -9,11 +9,66 @@
 // import) so the catalogue bundle pays nothing for visitors who
 // never open it.
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Check, Pause, Pencil, Play, SlidersHorizontal, Store, Trash } from 'lucide-react';
+import { Check, ImageOff, Pause, Pencil, Play, RefreshCw, SlidersHorizontal, Store, Trash } from 'lucide-react';
 import {
   brandPreviewClearCounts,
   useGlobalBrandPreview,
+  type GlobalBrandPreviewData,
 } from '../../context/GlobalBrandPreviewContext';
+
+/** Module 3 niche labels (ids align with the modal's 15 niches). */
+const NICHE_LABELS: Record<string, string> = {
+  fashion: 'ملابس وأزياء',
+  food: 'طعام ومشروبات',
+  beauty: 'تجميل وعناية',
+  perfume: 'عطور',
+  electronics: 'إلكترونيات',
+  footwear: 'أحذية وشنط',
+  jewelry: 'مجوهرات وإكسسوارات',
+  watches: 'ساعات ونظارات',
+  plants_home: 'نباتات ومنزل',
+  fitness: 'صحة ولياقة',
+  handmade: 'هدايا وهاند ميد',
+  kids: 'أطفال وألعاب',
+  pets: 'حيوانات أليفة',
+  books: 'كتب ومكتبة',
+  digital: 'منتجات رقمية',
+  car_care: 'عناية بالسيارات',
+  general: 'متجر عام',
+};
+const SUBSTYLE_LABELS: Record<string, string> = {
+  streetwear_oversized: 'ستريت وير',
+  classic_atelier: 'كلاسيك',
+  modest_editorial: 'محتشم',
+  culinary_dark: 'مطعم',
+  specialty_coffee: 'قهوة وكافيه',
+  oriental_oud: 'عود شرقي',
+  fresh_luxury: 'فريش فاخر',
+  gaming_setup: 'جيمينج',
+  minimal_tech: 'تقنية بسيطة',
+  sneaker_street: 'سنيكرز',
+  classic_leather: 'جلد كلاسيك',
+  gold_luxury: 'دهب فاخر',
+  minimal_silver: 'فضة بسيطة',
+  classic_watch: 'كلاسيك',
+  smart_watch: 'سمارت',
+  botanical_calm: 'نباتات هادية',
+  home_decor: 'ديكور منزل',
+  skincare_clean: 'عناية بالبشرة',
+  glam_beauty: 'مكياج وجلام',
+  literary_classic: 'أدب وروايات',
+  educational: 'تعليمي',
+  playful_kids: 'ألعاب أطفال',
+  kids_fashion: 'ملابس أطفال',
+  pet_care: 'عناية بالأليفة',
+  gym_performance: 'جيم وأداء',
+  sportswear: 'ملابس رياضية',
+  artisan_craft: 'حرف يدوية',
+  saas_digital: 'خدمات رقمية',
+  courses: 'كورسات',
+  car_detailing: 'عناية وتلميع',
+  general_store: 'متجر عام',
+};
 
 const GlobalBrandPreviewModal = lazy(() => import('./GlobalBrandPreviewModal'));
 
@@ -27,7 +82,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
   templateCount,
   className = '',
 }) => {
-  const { data, paused, generation, urls, filledCount, active, setPaused, clearAll } =
+  const { data, paused, generation, urls, filledCount, active, update, setPaused, clearAll } =
     useGlobalBrandPreview();
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -37,6 +92,25 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
   const hasData = active || filledCount > 0;
   const storeName =
     typeof data?.storeName === 'string' && data.storeName.trim() ? data.storeName.trim() : 'متجرك';
+  // Niche fields land with the parallel context worker; read them
+  // defensively so this bar works before and after that merge.
+  const nicheRaw = (data ?? {}) as unknown as Record<string, unknown>;
+  const niche = typeof nicheRaw.niche === 'string' ? nicheRaw.niche : '';
+  const subStyle = typeof nicheRaw.subStyle === 'string' ? nicheRaw.subStyle : '';
+  const nicheMatchImages = nicheRaw.nicheMatchImages !== false;
+  const toggleNicheImages = () => {
+    const applied = update(
+      { nicheMatchImages: !nicheMatchImages } as Partial<GlobalBrandPreviewData>,
+      generation,
+    );
+    if (applied) {
+      showToast(
+        nicheMatchImages
+          ? 'تم إيقاف توحيد الصور — رجعت صور كل قالب الأصلية.'
+          : 'تم تشغيل توحيد الصور حسب مجالك على كل القوالب.',
+      );
+    }
+  };
 
   useEffect(
     () => () => {
@@ -114,6 +188,13 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                   ? 'متوقف مؤقتًا — القوالب بشكلها الأصلي'
                   : `مُطبّق على ${templateCount} قالب (${filledCount} حقول)`}
               </span>
+              {niche && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F97316]/15 px-2.5 py-0.5 text-xs font-black leading-5 text-[#C2410C] dark:text-[#FDBA74]">
+                  {NICHE_LABELS[niche] ?? niche}
+                  {subStyle ? ` — ${SUBSTYLE_LABELS[subStyle] ?? subStyle}` : ''}
+                  {!nicheMatchImages ? ' (توحيد الصور متوقف)' : ''}
+                </span>
+              )}
             </span>
           </span>
 
@@ -148,6 +229,27 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                   <Pencil size={15} aria-hidden />
                   تعديل البيانات
                 </button>
+                {niche && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(true)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#F97316]/50 px-4 text-sm font-bold text-[#C2410C] transition hover:bg-[#F97316]/10 dark:text-[#FDBA74]"
+                    >
+                      <RefreshCw size={15} aria-hidden />
+                      تبديل المجال
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleNicheImages}
+                      aria-pressed={!nicheMatchImages}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-black/15 px-4 text-sm font-bold text-[#141517] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/20 dark:text-white"
+                    >
+                      <ImageOff size={15} aria-hidden />
+                      {nicheMatchImages ? 'إيقاف توحيد الصور' : 'تشغيل توحيد الصور'}
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => setPaused(!paused)}

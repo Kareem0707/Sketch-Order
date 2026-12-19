@@ -13,6 +13,7 @@ import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 import {
   TrioDock, TrioFooter, TrioGrid, TrioHeader, TrioTagline,
   trioRootStyle, trioScrollTo, type TrioCopy,
@@ -165,11 +166,12 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <p className="text-[11px] font-black tracking-[0.34em]" style={{ color: HAIR }}>
             {raw.kicker}
           </p>
-          <h1 className="mt-4 font-black leading-[0.95]"
-            style={{ fontFamily: DISPLAY, fontSize: 118, letterSpacing: '-0.02em' }}>
+          <AutoFitText as="h1" maxLines={2} maxPx={118} minPx={48}
+            className="mt-4 font-black leading-[0.95]"
+            style={{ fontFamily: DISPLAY, letterSpacing: '-0.02em' }}>
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
-          </h1>
+          </AutoFitText>
           {tagline ? (
             <TrioTagline text={tagline} highlights={textHighlights}
               className="mt-4 text-base font-black" style={{ color: HAIR }} />
@@ -221,10 +223,11 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
         {header}
         <div className="kt-slab absolute inset-x-0 bottom-0" style={{ paddingInline: 20, paddingBottom: 18, color: SAND }}>
           <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: HAIR }}>{raw.kicker}</p>
-          <h1 className="mt-2 font-black leading-[0.95]"
-            style={{ fontFamily: DISPLAY, fontSize: 64 }}>
+          <AutoFitText as="h1" maxLines={2} maxPx={64} minPx={32}
+            className="mt-2 font-black leading-[0.95]"
+            style={{ fontFamily: DISPLAY }}>
             {raw.headlineA} <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
-          </h1>
+          </AutoFitText>
         </div>
       </div>
       <div className="kt-grain relative" style={{ background: BG, color: INK, paddingInline: 20, paddingTop: 18, paddingBottom: 22 }}>

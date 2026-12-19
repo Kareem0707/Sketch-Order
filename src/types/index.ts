@@ -723,6 +723,14 @@ export interface CustomStoreConfig {
   workingHours?: string;
   contactEmail?: string;
   socialLinks?: { instagram?: string; facebook?: string; tiktok?: string };
+  /** Module 4 niche carry-over (2026-12-19): the merchant's
+   *  analyzed niche/subStyle/brief from «جرّب بيانات متجرك»,
+   *  stamped by mergeBrandPreview alongside the niche image URLs
+   *  in images/products. `niche` above is also mapped to the
+   *  config taxonomy. Absent = no niche analysis was applied. */
+  brandNiche?: string;
+  brandSubStyle?: string;
+  nicheBrief?: string;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

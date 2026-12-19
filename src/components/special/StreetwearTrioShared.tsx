@@ -211,11 +211,11 @@ export const TrioGrid: React.FC<{
         >
           {prod.category}
         </p>
-        <h3 className="mt-1 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug">
+        <h3 className="mt-1 line-clamp-2 min-h-[2.6em] text-[13.5px] font-black leading-[1.35]">
           {prod.name}
         </h3>
         <div
-          className={`mt-2 flex flex-wrap items-center gap-2 ${
+          className={`mt-2 flex flex-col items-stretch gap-2 ${
             'justify-between'
           }`}
         >
@@ -241,7 +241,7 @@ export const TrioGrid: React.FC<{
     <section
       data-trio-section={p.sectionId}
       style={{
-        paddingInline: p.desktop ? 56 : 20,
+        paddingInline: p.desktop ? 56 : 14,
         paddingBlock: p.desktop ? 72 : 48,
       }}
     >
@@ -279,7 +279,7 @@ export const TrioGrid: React.FC<{
           gridTemplateColumns: p.desktop
             ? 'repeat(4, minmax(0,1fr))'
             : 'repeat(2, minmax(0,1fr))',
-          gap: p.desktop ? 28 : 14,
+          gap: p.desktop ? 28 : 12,
         }}
       >
         {p.shown.map(card)}

@@ -55,6 +55,7 @@ import { SketchBadge } from '../footer/SketchBadge';
 import { SketchSelect } from '../ui/SketchSelect';
 import { EGYPT_GOVERNORATES } from '../../lib/governorates';
 import { useShippingSettings } from './shippingSettingsContext';
+import { AutoFitText } from './AutoFitText';
 import { codShipping } from '../templateFeatures';
 import { safeFiniteNonNeg } from '../../lib/safe';
 import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
@@ -887,9 +888,12 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           className={`relative z-10 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
         >
           {[0, 1].map((i) => (
-            <h1
+            <AutoFitText
+              as="h1"
               key={i}
               aria-hidden={slide !== i}
+              maxLines={3}
+              minPx={desktop ? 34 : 22}
               className={`absolute inset-x-0 bottom-0 font-extrabold leading-[1.08] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
                 desktop ? 'text-[50px]' : 'text-[32px]'
               } ${
@@ -899,7 +903,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               }`}
             >
               {headline(i)}
-            </h1>
+            </AutoFitText>
           ))}
         </div>
         <div className="relative z-10 mt-4 flex items-center gap-2" role="tablist" aria-label="Hero slides">

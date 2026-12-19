@@ -9,6 +9,43 @@ import type {
   GlobalBrandPreviewData,
 } from '../context/GlobalBrandPreviewContext';
 import type { CustomProduct } from '../types';
+import type * as NicheMediaEngine from '../utils/nicheMediaEngine';
+
+export type NicheMediaEngineModule = typeof NicheMediaEngine;
+
+// ---------------------------------------------------------------------------
+// Niche engine lazy holder (Module 4). The engine (photo registry +
+// classifier + suggestion bank) must never ride in the entry/store
+// bundle: it is dynamic-imported ONLY when a niche brand preview is
+// active, landing in its own lazy chunk. The context triggers the
+// load and re-publishes (derived niche URLs + revision bump) when it
+// arrives; merge paths read the loaded module synchronously and
+// simply skip niche media until then.
+// ---------------------------------------------------------------------------
+
+let nicheEngine: NicheMediaEngineModule | null = null;
+let nicheEngineLoading: Promise<NicheMediaEngineModule | null> | null = null;
+
+export function getLoadedNicheEngine(): NicheMediaEngineModule | null {
+  return nicheEngine;
+}
+
+export function ensureNicheEngineLoaded(): Promise<NicheMediaEngineModule | null> {
+  if (nicheEngine) return Promise.resolve(nicheEngine);
+  nicheEngineLoading ??= import('../utils/nicheMediaEngine')
+    .then((mod) => {
+      nicheEngine = mod;
+      return mod;
+    })
+    .catch(() => {
+      // Chunk failed (offline deploy skew): niche media stays off,
+      // merchant uploads/template images carry the preview. Allow a
+      // later retry instead of caching the failure forever.
+      nicheEngineLoading = null;
+      return null;
+    });
+  return nicheEngineLoading;
+}
 
 const EMPTY: BrandPreviewSnapshot = {
   data: { productMergeMode: 'prepend', updatedAt: 0 },
@@ -83,12 +120,22 @@ export function isBrandPreviewActiveLite(
     d.instagramUrl?.trim() || d.facebookUrl?.trim() || d.tiktokUrl?.trim() ||
     snap.urls.logo || snap.urls.hero || snap.urls.secondary ||
     (d.categories && d.categories.length > 0) ||
-    (d.products && d.products.some((p) => p.title.trim())),
+    (d.products && d.products.some((p) => p.title.trim())) ||
+    // Module 4: a niche alone activates (niche media / smartComplete
+    // suggestions are the preview), toggles alone never do.
+    Boolean(d.niche),
   );
 }
 
 /** Merchant products first (prepend) or only (only_mine); missing
- *  image/category inherit from the template product at that slot. */
+ *  image/category inherit from the template product at that slot.
+ *  Module 4 priority for an unfilled image slot: merchant upload
+ *  (imageId-backed URL) > niche media (nicheMatchImages !== false)
+ *  > template inherit > fallback. smartComplete with <2 titled
+ *  merchant products tops the list up to 4 with editable niche
+ *  suggestions (ids brand-preview-smart-*). The card path has no
+ *  template slug here, so niche picks seed on the brand itself;
+ *  Studio/Buy merge re-picks per template (mergeBrandPreview). */
 export function mergePreviewProductsLite(
   templateProducts: CustomProduct[],
   preview: GlobalBrandPreviewData,
@@ -96,9 +143,27 @@ export function mergePreviewProductsLite(
   fallbackImage: string,
 ): CustomProduct[] {
   const mine = (preview.products ?? []).filter((p) => p.title.trim()).slice(0, 12);
-  if (mine.length === 0) return templateProducts;
+  const engine = nicheEngine;
+  const niche = preview.niche;
+  const nicheImages =
+    engine && niche && preview.nicheMatchImages !== false
+      ? engine.nicheMediaForTemplate({
+          niche,
+          subStyle: preview.subStyle,
+          templateSlug: preview.storeName?.trim() || niche,
+          productCount: 12,
+        })?.products ?? []
+      : [];
+  const smart =
+    engine && niche && preview.smartComplete === true && mine.length < 2
+      ? engine
+          .smartCompleteSuggestions(niche, preview.subStyle)
+          .products.slice(0, 4 - mine.length)
+      : [];
+  if (mine.length === 0 && smart.length === 0) return templateProducts;
   const mapped: CustomProduct[] = mine.map((p, i) => {
     const inherit = templateProducts[i % Math.max(1, templateProducts.length)];
+    const ownUpload = p.imageId ? productUrls[p.id] : undefined;
     return {
       id: `brand-preview-${p.id}`,
       name: p.title.trim(),
@@ -107,13 +172,32 @@ export function mergePreviewProductsLite(
         p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : undefined,
       category: p.category?.trim() || inherit?.category || preview.categories?.[0] || 'عام',
       description: p.description,
-      imageUrl: productUrls[p.id] || inherit?.imageUrl || fallbackImage,
+      imageUrl:
+        ownUpload ||
+        nicheImages[i] ||
+        productUrls[p.id] ||
+        inherit?.imageUrl ||
+        fallbackImage,
       sizes: ['M', 'L', 'XL'],
     };
   });
+  const suggested: CustomProduct[] = smart.map((p, i) => ({
+    id: `brand-preview-smart-${i + 1}`,
+    name: p.title,
+    price: p.price,
+    category: p.category || preview.categories?.[0] || 'عام',
+    description: p.description,
+    imageUrl:
+      nicheImages[mine.length + i] ||
+      templateProducts[(mine.length + i) % Math.max(1, templateProducts.length)]
+        ?.imageUrl ||
+      fallbackImage,
+    sizes: ['M', 'L', 'XL'],
+  }));
+  const head = [...mapped, ...suggested];
   return preview.productMergeMode === 'only_mine'
-    ? mapped
-    : [...mapped, ...templateProducts];
+    ? head
+    : [...head, ...templateProducts];
 }
 
 // ---------------------------------------------------------------------------

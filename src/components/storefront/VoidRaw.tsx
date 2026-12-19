@@ -12,6 +12,7 @@ import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 import {
   TrioDock, TrioFooter, TrioGrid, TrioHeader, TrioTagline,
   trioRootStyle, trioScrollTo, type TrioCopy,
@@ -135,11 +136,12 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {raw.kicker}
           </p>
-          <h1 className="mt-5 font-black leading-[0.95]"
-            style={{ fontSize: desktop ? 104 : 58 }}>
+          <AutoFitText as="h1" maxLines={2} maxPx={desktop ? 104 : 58}
+            minPx={desktop ? 44 : 30}
+            className="mt-5 font-black leading-[0.95]">
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
-          </h1>
+          </AutoFitText>
           {tagline ? (
             <TrioTagline text={tagline} highlights={textHighlights}
               className="mt-4 text-base font-black" style={{ color: tokens.accentText }} />

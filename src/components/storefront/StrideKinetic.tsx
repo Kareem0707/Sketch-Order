@@ -17,6 +17,7 @@ import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks
 import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 
 export type StrideKineticProps = SpecialCommerceProps;
 
@@ -179,10 +180,11 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           <div className="st-rise col-span-6">
             <p className="inline-block -rotate-2 px-3 py-1 text-xs font-black tracking-[0.22em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{t.kicker}</p>
-            <h1 className="mt-6 text-[96px] font-black italic leading-[0.95] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={42}
+              className="mt-6 text-[96px] font-black italic leading-[0.95] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
+            </AutoFitText>
             <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <button type="button" onClick={scrollToPieces}
@@ -252,9 +254,10 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           <div className="px-5">
             <p className="st-rise inline-block -rotate-2 px-3 py-1 text-[11px] font-black tracking-[0.2em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{t.kicker}</p>
-            <h1 className="st-rise mt-4 text-[56px] font-black italic leading-[0.98]">
+            <AutoFitText as="h1" maxLines={2} minPx={30}
+              className="st-rise mt-4 text-[56px] font-black italic leading-[0.98]">
               {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
+            </AutoFitText>
           </div>
           {/* Swipe carousel: one pair per swipe, tint morphs via featured */}
           <div className="mt-6">

@@ -15,6 +15,7 @@ import { ClipFrame, CornerCrosshairs } from '../special/primitives/frames';
 import { VerticalIndexRail } from '../special/primitives/navigation';
 import { usePrefersReducedMotion, useScrollProgress } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 
 export type NexusBlueprintProps = SpecialCommerceProps;
 
@@ -201,10 +202,11 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
         <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-14 pb-14 pt-28">
           <div className="nx-rise col-span-6">
             <p className="font-mono text-xs font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <h1 className="mt-5 text-[88px] font-black leading-[1.0] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={40}
+              className="mt-5 text-[88px] font-black leading-[1.0] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
+            </AutoFitText>
             <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={() => scrollTo('devices')}
               className="sp-tap sp-focus mt-8 px-8 py-3.5 font-mono text-sm font-black tracking-widest"
@@ -247,9 +249,10 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
       ) : (
         <div className="relative flex min-h-[100dvh] flex-col px-5 pb-40 pt-24">
           <p className="nx-rise font-mono text-[11px] font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <h1 className="nx-rise mt-3 text-[52px] font-black leading-[1.02]">
+          <AutoFitText as="h1" maxLines={2} minPx={28}
+            className="nx-rise mt-3 text-[52px] font-black leading-[1.02]">
             {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-          </h1>
+          </AutoFitText>
           <div className="nx-rise mt-6">
             <ClipFrame variant="octagon" surface={CARD} glow>
               <div className="relative" style={{ aspectRatio: '4/3.4' }}>

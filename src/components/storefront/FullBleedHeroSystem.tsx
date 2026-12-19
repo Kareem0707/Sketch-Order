@@ -18,6 +18,7 @@ import type { TextHighlightRule } from '../../types';
 import { getOptimizedImageAttrs, type ImageSlot } from '../../utils/smart-image';
 import { BrandLogoMark } from './BrandLogoMark';
 import { StyledRichHeadline } from './StyledRichHeadline';
+import { AutoFitText } from './AutoFitText';
 
 export type FullBleedHeroSurface = 'live' | 'desktop-cover' | 'mobile-cover';
 export type HeroLayoutMode = 'desktop' | 'mobile' | 'responsive';
@@ -209,14 +210,20 @@ const Chip: React.FC<{ ctx: Ctx; label: string; className?: string; style?: Reac
 };
 
 const Headline: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({ ctx, className = '', style }) => (
-  <h2
+  /* AutoFit: ceiling = the variant's class size (24-64px), shrink
+     only when the merchant headline wraps past 3 lines or a word
+     overflows — long store-name headlines no longer clip. */
+  <AutoFitText
+    as="h2"
+    maxLines={3}
+    minPx={17}
     data-hero-headline
     data-display-font={ctx.font}
-    className={`min-w-0 font-black break-words text-balance ${className}`}
+    className={`min-w-0 font-black text-balance ${className}`}
     style={{ fontFamily: ctx.fontStack, ...style }}
   >
     <StyledRichHeadline text={ctx.copy.headline} rules={ctx.props.highlights} />
-  </h2>
+  </AutoFitText>
 );
 
 const Eyebrow: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({ ctx, className = '', style }) =>

@@ -44,6 +44,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { SmartStoreImage } from './SmartStoreImage';
+import { AutoFitText } from './AutoFitText';
 import { deriveSafePalette } from '../../utils/theme-contrast';
 
 export type SmartHeroScrim = 'rtl' | 'bottom' | 'dark' | 'gradient' | 'none';
@@ -237,15 +238,18 @@ export function SmartHeroBanner({
   const copy = (onImage: boolean) => (
     <>
       {badge ? <span className="flex max-w-full min-w-0 [&>*]:max-w-full [&>*]:truncate">{badge}</span> : null}
-      <div
+      <AutoFitText
+        as="div"
+        maxLines={2}
+        minPx={isDesktop ? 28 : 15}
         data-fx-headline=""
-        className={`hero-cascade-0 w-full max-w-full font-heading font-black leading-[1.15] line-clamp-2 ${
+        className={`hero-cascade-0 w-full max-w-full font-heading font-black leading-[1.15] ${
           isDesktop ? 'text-[44px]' : 'text-[19px] leading-[1.2]'
         } ${onImage ? 'text-white drop-shadow-sm' : ''}`}
         style={onImage ? undefined : { color: palette.text }}
       >
         {title}
-      </div>
+      </AutoFitText>
       {subtitle ? (
         <p
           className={`hero-cascade-90 line-clamp-2 font-bold ${

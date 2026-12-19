@@ -21,6 +21,7 @@ import { EGYPT_GOVERNORATES } from '../../lib/governorates';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
 import { ClipFrame } from '../special/primitives/frames';
 import { VerticalIndexRail } from '../special/primitives/navigation';
+import { AutoFitText } from './AutoFitText';
 import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
 import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
@@ -241,8 +242,10 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         </div>
         <div className="p-4">
           <p className="text-[11px] font-black tracking-[0.18em]" style={{ color: tokens.mutedText }}>{p.category}</p>
-          <h3 className="mt-1 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug" style={{ color: INK }}>{p.name}</h3>
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <h3 className={`mt-1 line-clamp-2 min-h-[2.6em] font-black leading-snug ${desktop ? 'text-[15px]' : 'text-[13.5px]'}`} style={{ color: INK }}>{p.name}</h3>
+          <div className={desktop
+            ? 'mt-2 flex items-center justify-between gap-2'
+            : 'mt-2 flex flex-col items-stretch gap-2 whitespace-nowrap tabular-nums'}>
             {price(p)}
             <button type="button" onClick={() => openQuickAdd(p)} aria-label={`${t.quickAdd}: ${p.name}`}
               className="mono-tap mono-focus px-4 text-[13px] font-black"
@@ -283,10 +286,12 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
         {t.drop} · {visible.length} {t.pieces}
       </p>
-      <h1 className="mt-4 font-black uppercase leading-[0.92]" style={{ color: INK, fontSize: desktop ? 'clamp(56px,7.5vw,118px)' : 'clamp(44px,13vw,64px)', letterSpacing: '-0.01em' }}>
+      <AutoFitText as="h1" maxLines={2} minPx={desktop ? 48 : 34}
+        className="mt-4 font-black uppercase leading-[0.92]"
+        style={{ color: INK, fontSize: desktop ? 'clamp(56px,7.5vw,118px)' : 'clamp(44px,13vw,64px)', letterSpacing: '-0.01em' }}>
         {t.headlineA}
         <span className="block" style={{ color: 'transparent', WebkitTextStroke: `2px ${tokens.accentText}` }}>{t.headlineB}</span>
-      </h1>
+      </AutoFitText>
       <p className="mt-4 max-w-md text-[15px] font-semibold leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
       <button type="button" onClick={() => scrollTo('pieces')}
         className="mono-tap mono-focus mt-6 inline-flex items-center gap-2 px-7 text-sm font-black tracking-wider"
@@ -437,7 +442,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         )}
       </section>
 
-      <section data-mono-section="pieces" className="px-5 py-12 md:px-10 lg:px-16" style={{ background: tokens.surfaceTint }}>
+      <section data-mono-section="pieces"
+        className={desktop ? 'px-5 py-12 md:px-10 lg:px-16' : 'px-3.5 py-12'}
+        style={{ background: tokens.surfaceTint }}>
         <h2 className="text-3xl font-black uppercase tracking-tight md:text-5xl" style={{ color: INK }}>
           03 — {t.products}
         </h2>

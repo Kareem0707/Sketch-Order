@@ -19,6 +19,8 @@ import type {
 } from '../context/GlobalBrandPreviewContext';
 import { generateStoreSlug } from './auto-slugify';
 import { safeUrl } from './safe-url';
+import { getLoadedNicheEngine } from '../lib/brandPreviewRegistry';
+import type { NicheMediaSelection } from './nicheMediaEngine';
 
 const MAX_CATEGORIES = 4;
 const MAX_PRODUCTS = 12;
@@ -54,16 +56,43 @@ function previewCategories(
 }
 
 /**
+ * Module 4 niche selection for one template, or null when there is
+ * no niche, nicheMatchImages is off, or the lazy engine has not
+ * loaded yet (awaitBrandPreviewUrls waits for it on Studio/Buy
+ * import; cards use the context's derived URLs meanwhile).
+ */
+function nicheSelectionFor(
+  preview: GlobalBrandPreviewData | null | undefined,
+  templateSlug: string | undefined,
+  productCount: number,
+): NicheMediaSelection | null {
+  const engine = getLoadedNicheEngine();
+  if (!engine || !preview?.niche || preview.nicheMatchImages === false) {
+    return null;
+  }
+  if (!engine.isBrandPreviewNiche(preview.niche)) return null;
+  return engine.nicheMediaForTemplate({
+    niche: preview.niche,
+    subStyle: preview.subStyle,
+    templateSlug: templateSlug || preview.storeName?.trim() || preview.niche,
+    productCount,
+  });
+}
+
+/**
  * Merge the merchant's preview products into a template's list.
  *
  * - 'prepend': merchant products first, template products after.
  * - 'only_mine': merchant products only — but with zero titled
  *   merchant products the template list survives (an empty profile
  *   must never blank a store).
- * - A merchant product without its own image inherits the template
- *   product's image at the same position (cycling), then
- *   `fallbackImage`; category inherits the same way, then the first
- *   preview category, then 'عام'.
+ * - Image priority per merchant product: own upload (imageId-
+ *   backed) > niche media (Module 4, per-template slug) > derived
+ *   niche URL from the context > template product at the same
+ *   position (cycling) > `fallbackImage`. Category inherits the
+ *   same way, then the first preview category, then 'عام'.
+ * - smartComplete with <2 titled products tops up to 4 with
+ *   editable niche suggestions (brand-preview-smart-* ids).
  * - Ids are namespaced `brand-preview-<id>` so they can never
  *   collide with template product ids in cart/merge logic.
  * - Sizes default to M/L/XL; compareAtPrice becomes originalPrice
@@ -74,20 +103,47 @@ export function mergePreviewProducts(
   preview: GlobalBrandPreviewData | null | undefined,
   productUrls: Record<string, string>,
   fallbackImage: string,
+  templateSlug?: string,
 ): CustomProduct[] {
   const mine = titledProducts(preview);
-  if (mine.length === 0) return templateProducts;
+  const engine = getLoadedNicheEngine();
+  const smart =
+    engine &&
+    preview?.niche &&
+    engine.isBrandPreviewNiche(preview.niche) &&
+    preview.smartComplete === true &&
+    mine.length < 2
+      ? engine
+          .smartCompleteSuggestions(preview.niche, preview.subStyle)
+          .products.slice(0, 4 - mine.length)
+      : [];
+  if (mine.length === 0 && smart.length === 0) return templateProducts;
 
+  const selection = nicheSelectionFor(
+    preview,
+    templateSlug,
+    mine.length + smart.length,
+  );
   const categories = previewCategories(preview);
   const converted: CustomProduct[] = mine.map((product, index) => {
     const inherited =
       templateProducts.length > 0
         ? templateProducts[index % templateProducts.length]
         : undefined;
-    const ownUrl =
-      productUrls[product.id] ||
-      (product.imageObjectUrl?.startsWith('blob:') ? product.imageObjectUrl : '');
-    const imageUrl = ownUrl || inherited?.imageUrl || fallbackImage;
+    const ownUpload = product.imageId
+      ? productUrls[product.id] ||
+        (product.imageObjectUrl?.startsWith('blob:')
+          ? product.imageObjectUrl
+          : '')
+      : '';
+    const imageUrl =
+      ownUpload ||
+      selection?.products[index] ||
+      (preview?.nicheMatchImages !== false
+        ? productUrls[product.id]
+        : undefined) ||
+      inherited?.imageUrl ||
+      fallbackImage;
     const price = finiteNonNeg(product.price);
     const compareAt = finiteNonNeg(product.compareAtPrice ?? product.compareAt);
     const convertedProduct: CustomProduct = {
@@ -106,9 +162,32 @@ export function mergePreviewProducts(
     return convertedProduct;
   });
 
+  const suggested: CustomProduct[] = smart.map((product, index) => {
+    const slot = mine.length + index;
+    const inherited =
+      templateProducts.length > 0
+        ? templateProducts[slot % templateProducts.length]
+        : undefined;
+    const imageUrl =
+      selection?.products[slot] || inherited?.imageUrl || fallbackImage;
+    const convertedProduct: CustomProduct = {
+      id: `brand-preview-smart-${index + 1}`,
+      name: product.title,
+      price: product.price,
+      category: product.category || categories[0] || 'عام',
+      imageUrl,
+      sizes: [...PREVIEW_SIZES],
+      visible: true,
+    };
+    if (product.description) convertedProduct.description = product.description;
+    if (imageUrl) convertedProduct.gallery = [imageUrl];
+    return convertedProduct;
+  });
+
+  const head = [...converted, ...suggested];
   return preview?.productMergeMode === 'only_mine'
-    ? converted
-    : [...converted, ...templateProducts];
+    ? head
+    : [...head, ...templateProducts];
 }
 
 function hasAnyPreviewField(
@@ -131,6 +210,8 @@ function hasAnyPreviewField(
       clean(preview.tiktokUrl) ||
       previewCategories(preview).length > 0 ||
       titledProducts(preview).length > 0 ||
+      // Module 4: niche alone merges (niche media + smartComplete).
+      clean(preview.niche) ||
       urls.logo ||
       urls.hero ||
       urls.secondary ||
@@ -167,32 +248,80 @@ export function applyBrandPreviewToConfig(
   const storeName = clean(preview.storeName);
   if (storeName) next.storeName = storeName;
 
-  const description = clean(preview.description);
-  const heroTitle = clean(preview.heroTitle);
+  // Module 4 smartComplete: editable niche suggestions fill only
+  // the fields the merchant left empty (never overwrite).
+  const engine = getLoadedNicheEngine();
+  const nicheValid =
+    preview.niche && engine?.isBrandPreviewNiche(preview.niche)
+      ? preview.niche
+      : undefined;
+  const suggestions =
+    engine && nicheValid && preview.smartComplete === true
+      ? engine.smartCompleteSuggestions(nicheValid, preview.subStyle)
+      : null;
+
+  const description =
+    clean(preview.description) || (suggestions?.description ?? '');
+  const heroTitle = clean(preview.heroTitle) || (suggestions?.heroTitle ?? '');
   const tagline = description || heroTitle;
   if (tagline) next.tagline = tagline;
 
-  if (urls.logo || urls.hero || urls.secondary) {
+  // Image priority: merchant upload (imageId-backed URL) > niche
+  // media picked per template slug > derived niche URL from the
+  // context > the template's own image (config.images untouched).
+  const selection = nicheSelectionFor(
+    preview,
+    config.templateId,
+    Math.max(6, preview.products?.length ?? 0),
+  );
+  const derivedAllowed = preview.nicheMatchImages !== false;
+  const heroImage =
+    (preview.heroImageId ? urls.hero : undefined) ||
+    selection?.hero ||
+    (derivedAllowed ? urls.hero : undefined);
+  const bannerImage =
+    (preview.secondaryImageId ? urls.secondary : undefined) ||
+    selection?.secondary ||
+    (derivedAllowed ? urls.secondary : undefined);
+  if (urls.logo || heroImage || bannerImage) {
     next.images = {
       ...config.images,
       ...(urls.logo ? { logo: urls.logo } : {}),
-      ...(urls.hero ? { hero: urls.hero } : {}),
-      ...(urls.secondary ? { banner: urls.secondary } : {}),
+      ...(heroImage ? { hero: heroImage } : {}),
+      ...(bannerImage ? { banner: bannerImage } : {}),
     };
   }
 
+  // Niche carry-over: fields + mapped config niche travel into
+  // Studio/Buy alongside the image URLs above.
+  if (nicheValid && engine) {
+    next.brandNiche = nicheValid;
+    next.brandSubStyle = engine.normalizeSubStyle(
+      nicheValid,
+      preview.subStyle,
+    );
+    const brief = clean(preview.nicheBrief);
+    if (brief) next.nicheBrief = brief;
+    next.niche = engine.CONFIG_NICHE_BY_PREVIEW_NICHE[
+      nicheValid
+    ] as CustomStoreConfig['niche'];
+  }
+
   const fallbackImage =
-    urls.hero || config.images?.hero || config.products[0]?.imageUrl || '';
+    heroImage || config.images?.hero || config.products[0]?.imageUrl || '';
   next.products = mergePreviewProducts(
     config.products,
     preview,
     urls.products,
     fallbackImage,
+    config.templateId,
   );
 
   const categories = previewCategories(preview);
   if (categories.length > 0) {
     next.categories = categories;
+  } else if (suggestions && suggestions.categories.length > 0) {
+    next.categories = suggestions.categories.slice(0, MAX_CATEGORIES);
   } else if (preview.productMergeMode === 'only_mine') {
     // Only-mine products with their own categories: the category bar
     // must match the products actually shown, not the template's.

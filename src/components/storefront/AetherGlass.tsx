@@ -15,6 +15,7 @@ import { MaskedMedia } from '../special/primitives/masks';
 import { SpecialBottomSheet } from '../special/primitives/sheets-decks';
 import { usePrefersReducedMotion, useScrollProgress } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
+import { AutoFitText } from './AutoFitText';
 
 export type AetherGlassProps = SpecialCommerceProps;
 
@@ -117,10 +118,12 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{p.badge}</span>
         ) : null}
       </div>
-      <div className="ae-glass mx-2 -mt-8 relative z-[2] rounded-3xl p-4 text-center shadow-xl">
+      <div className={`ae-glass -mt-8 relative z-[2] rounded-3xl text-center shadow-xl ${desktop ? 'mx-2 p-4' : 'mx-1 p-3'}`}>
         <p className="text-[11px] font-black tracking-[0.2em]" style={{ color: tokens.mutedText }}>{p.category}</p>
-        <h3 className="mt-1 line-clamp-2 min-h-[2.6em] text-[15px] font-black leading-snug">{p.name}</h3>
-        <div className="mt-2 flex items-center justify-center gap-3">
+        <h3 className={`mt-1 line-clamp-2 min-h-[2.6em] font-black leading-snug ${desktop ? 'text-[15px]' : 'text-[13.5px]'}`}>{p.name}</h3>
+        <div className={desktop
+          ? 'mt-2 flex items-center justify-center gap-3'
+          : 'mt-2 flex flex-col items-center gap-2 whitespace-nowrap tabular-nums'}>
           {commerce.price(p)}
           <button type="button" onClick={() => commerce.openQuickAdd(p)}
             aria-label={`${t.quickAdd}: ${p.name}`}
@@ -172,10 +175,11 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
         <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-14 pb-14 pt-28">
           <div className="ae-rise col-span-6">
             <p className="text-xs font-black tracking-[0.32em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <h1 className="mt-5 text-[88px] font-black leading-[1.02] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={40}
+              className="mt-5 text-[88px] font-black leading-[1.02] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
+            </AutoFitText>
             <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={scrollToPieces}
               className="sp-tap sp-focus mt-8 rounded-full px-8 py-3.5 text-sm font-black tracking-widest"
@@ -220,9 +224,10 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
       ) : (
         <div className="relative flex min-h-[100dvh] flex-col px-5 pb-36 pt-24">
           <p className="ae-rise text-[11px] font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <h1 className="ae-rise mt-3 text-[52px] font-black leading-[1.04]">
+          <AutoFitText as="h1" maxLines={2} minPx={28}
+            className="ae-rise mt-3 text-[52px] font-black leading-[1.04]">
             {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-          </h1>
+          </AutoFitText>
           <div className="ae-rise mt-6">
             <MaskedMedia variant="blob" src={HERO_IMG} alt={storeName} aspectRatio="4 / 4.6" eager levitate />
           </div>
@@ -289,7 +294,8 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
         </div>
       ) : null}
 
-      <section data-ae-section="pieces" className="relative px-5 py-16 md:px-14">
+      <section data-ae-section="pieces"
+        className={desktop ? 'relative px-5 py-16 md:px-14' : 'relative px-3.5 py-14'}>
         {halo(420, '-6%', '70%')}
         <h2 className="relative text-4xl font-black md:text-6xl">{t.pieces}</h2>
         <div className="relative mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
@@ -306,7 +312,9 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
             </button>
           ))}
         </div>
-        <div className={`relative mt-12 grid gap-x-7 gap-y-12 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
+        <div className={desktop
+          ? 'relative mt-12 grid grid-cols-4 gap-x-7 gap-y-12'
+          : 'relative mt-8 grid grid-cols-2 gap-3'}>
           {shown.map(card)}
         </div>
       </section>

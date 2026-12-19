@@ -24,20 +24,20 @@ import {
   Clock,
   Eraser,
   Image as ImageIcon,
-  ImagePlus,
+  Loader2,
+  Sparkles,
   Mail,
   MapPin,
   Megaphone,
   Package,
   Phone,
   Plus,
-  RotateCcw,
   Store,
   Trash,
-  Upload,
   X,
 } from 'lucide-react';
 import { AccessibleModal } from '../ui/AccessibleModal';
+import { DragDropImageZone } from '../ui/DragDropImageZone';
 import {
   brandPreviewClearCounts,
   useGlobalBrandPreview,
@@ -81,6 +81,204 @@ const ARABIC_FONTS: Array<{ name: string; family: string }> = [
   { name: 'Changa', family: "'Changa', sans-serif" },
 ];
 
+
+/** Module 3 niche UI — 15 niches (ids align with storeCategories). */
+interface NicheDef {
+  id: string;
+  label: string;
+  accent: string;
+  categories: string[];
+  heroTitle: string;
+  keywords: string[];
+}
+// Ids/subStyles match src/utils/nicheMediaEngine.ts (parallel
+// worker's contract) so merge/engine selection actually fires.
+// 15 shown here; engine also knows car_care/general (analyze may
+// return them — parseNicheAnalysis accepts and labels them).
+const NICHES: NicheDef[] = [
+  { id: 'fashion', label: 'ملابس وأزياء', accent: '#141517', categories: ['رجالي', 'حريمي', 'جديدنا'], heroTitle: 'ستايلك يبدأ من هنا', keywords: ['ملابس','أزياء','ازياء','هودي','تيشيرت','fashion','clothing','streetwear','ستريت'] },
+  { id: 'food', label: 'طعام ومشروبات', accent: '#C2410C', categories: ['الأكثر مبيعًا', 'وجبات', 'مشروبات'], heroTitle: 'طعم يستاهل التجربة', keywords: ['مطعم','أكل','اكل','طعام','برجر','بيتزا','food','restaurant','قهوة','كافيه','coffee','حلويات','كيك'] },
+  { id: 'beauty', label: 'تجميل وعناية', accent: '#BE123C', categories: ['العناية بالبشرة', 'المكياج', 'العناية بالشعر'], heroTitle: 'جمالك يبدأ من هنا', keywords: ['تجميل','مكياج','بشرة','سكين','beauty','makeup','skincare','عناية'] },
+  { id: 'perfume', label: 'عطور', accent: '#7C3AED', categories: ['عطور رجالية', 'عطور نسائية', 'عود وبخور'], heroTitle: 'عطر يليق بحضورك', keywords: ['عطر','عطور','برفان','perfume','عود','بخور'] },
+  { id: 'electronics', label: 'إلكترونيات', accent: '#1D4ED8', categories: ['موبايلات', 'إكسسوارات', 'أجهزة منزلية'], heroTitle: 'أحدث التقنية بين يديك', keywords: ['إلكترونيات','الكترونيات','موبايل','سماعات','electronics','tech','لابتوب','جيمينج'] },
+  { id: 'footwear', label: 'أحذية وشنط', accent: '#EA580C', categories: ['سنيكرز', 'شنط', 'أحذية كلاسيك'], heroTitle: 'خطوتك بثقة', keywords: ['أحذية','احذية','كوتشي','سنيكرز','شنط','shoes','sneakers'] },
+  { id: 'jewelry', label: 'مجوهرات وإكسسوارات', accent: '#B45309', categories: ['خواتم', 'سلاسل', 'إكسسوارات'], heroTitle: 'لمعة تليق بيك', keywords: ['مجوهرات','دهب','ذهب','فضة','إكسسوارات','jewelry','خواتم'] },
+  { id: 'watches', label: 'ساعات ونظارات', accent: '#141517', categories: ['ساعات رجالية', 'ساعات نسائية', 'نظارات'], heroTitle: 'وقتك بأناقة', keywords: ['ساعات','ساعة','نظارات','watch','watches'] },
+  { id: 'plants_home', label: 'نباتات ومنزل', accent: '#15803D', categories: ['نباتات داخلية', 'ديكور', 'أصص'], heroTitle: 'خضرة تملأ مكانك', keywords: ['نباتات','زرع','حدائق','plants','ورد','ديكور','أثاث','اثاث','منزل','مطبخ'] },
+  { id: 'fitness', label: 'صحة ولياقة', accent: '#15803D', categories: ['مكملات', 'ملابس رياضية', 'معدات'], heroTitle: 'قوتك تبدأ اليوم', keywords: ['جيم','لياقة','مكملات','بروتين','fitness','gym','رياضة'] },
+  { id: 'handmade', label: 'هدايا وهاند ميد', accent: '#BE123C', categories: ['هدايا', 'شموع', 'قطع يدوية'], heroTitle: 'هدية من القلب', keywords: ['هاند ميد','هدايا','شموع','handmade','كروشيه'] },
+  { id: 'kids', label: 'أطفال وألعاب', accent: '#7C3AED', categories: ['ملابس أطفال', 'ألعاب', 'مستلزمات'], heroTitle: 'متعة لكل العيلة', keywords: ['ألعاب','العاب','toys','أطفال','اطفال','kids'] },
+  { id: 'pets', label: 'حيوانات أليفة', accent: '#0F766E', categories: ['أكل حيوانات', 'ألعاب', 'عناية'], heroTitle: 'كل ما يحتاجه أليفك', keywords: ['حيوانات','قطط','كلاب','pets','أليفة'] },
+  { id: 'books', label: 'كتب ومكتبة', accent: '#B45309', categories: ['روايات', 'كتب تعليمية', 'أدوات مكتبية'], heroTitle: 'اقرأ أكثر، عيش أكثر', keywords: ['كتب','كتاب','روايات','مكتبة','books'] },
+  { id: 'digital', label: 'منتجات رقمية', accent: '#1D4ED8', categories: ['كورسات', 'اشتراكات', 'خدمات رقمية'], heroTitle: 'خدمات رقمية بضغطة زر', keywords: ['رقمية','كورسات','اشتراكات','digital','saas','برامج'] },
+];
+const EXTRA_NICHE_LABELS: Record<string, string> = {
+  car_care: 'عناية بالسيارات',
+  general: 'متجر عام',
+};
+const NICHE_SUBSTYLES: Record<string, Array<{ id: string; label: string }>> = {
+  fashion: [
+    { id: 'streetwear_oversized', label: 'ستريت وير' },
+    { id: 'classic_atelier', label: 'كلاسيك' },
+    { id: 'modest_editorial', label: 'محتشم' },
+  ],
+  food: [
+    { id: 'culinary_dark', label: 'مطعم' },
+    { id: 'specialty_coffee', label: 'قهوة وكافيه' },
+  ],
+  perfume: [
+    { id: 'oriental_oud', label: 'عود شرقي' },
+    { id: 'fresh_luxury', label: 'فريش فاخر' },
+  ],
+  electronics: [
+    { id: 'gaming_setup', label: 'جيمينج' },
+    { id: 'minimal_tech', label: 'تقنية بسيطة' },
+  ],
+  footwear: [
+    { id: 'sneaker_street', label: 'سنيكرز' },
+    { id: 'classic_leather', label: 'جلد كلاسيك' },
+  ],
+  jewelry: [
+    { id: 'gold_luxury', label: 'دهب فاخر' },
+    { id: 'minimal_silver', label: 'فضة بسيطة' },
+  ],
+  watches: [
+    { id: 'classic_watch', label: 'كلاسيك' },
+    { id: 'smart_watch', label: 'سمارت' },
+  ],
+  plants_home: [
+    { id: 'botanical_calm', label: 'نباتات هادية' },
+    { id: 'home_decor', label: 'ديكور منزل' },
+  ],
+  beauty: [
+    { id: 'skincare_clean', label: 'عناية بالبشرة' },
+    { id: 'glam_beauty', label: 'مكياج وجلام' },
+  ],
+  books: [
+    { id: 'literary_classic', label: 'أدب وروايات' },
+    { id: 'educational', label: 'تعليمي' },
+  ],
+  kids: [
+    { id: 'playful_kids', label: 'ألعاب أطفال' },
+    { id: 'kids_fashion', label: 'ملابس أطفال' },
+  ],
+  pets: [{ id: 'pet_care', label: 'عناية بالأليفة' }],
+  fitness: [
+    { id: 'gym_performance', label: 'جيم وأداء' },
+    { id: 'sportswear', label: 'ملابس رياضية' },
+  ],
+  handmade: [{ id: 'artisan_craft', label: 'حرف يدوية' }],
+  digital: [
+    { id: 'saas_digital', label: 'خدمات رقمية' },
+    { id: 'courses', label: 'كورسات' },
+  ],
+  car_care: [{ id: 'car_detailing', label: 'عناية وتلميع' }],
+  general: [{ id: 'general_store', label: 'متجر عام' }],
+};
+/** Shorthand/legacy ids from specs or the API -> engine ids. */
+const NICHE_ALIASES: Record<string, string> = {
+  shoes: 'footwear',
+  plants: 'plants_home',
+  furniture: 'plants_home',
+  'home-kitchen': 'plants_home',
+  toys: 'kids',
+  automotive: 'car_care',
+  car: 'car_care',
+};
+const SUBSTYLE_ALIASES: Record<string, string> = {
+  streetwear: 'streetwear_oversized',
+  classic: 'classic_atelier',
+  modest: 'modest_editorial',
+  sport: 'sportswear',
+  restaurant: 'culinary_dark',
+  sweets: 'culinary_dark',
+  coffee: 'specialty_coffee',
+};
+const nicheLabel = (id: string) =>
+  NICHES.find((n) => n.id === id)?.label ?? EXTRA_NICHE_LABELS[id] ?? id;
+const subStyleLabel = (niche: string, sub: string) =>
+  NICHE_SUBSTYLES[niche]?.find((x) => x.id === sub)?.label ?? sub;
+
+interface NicheAnalysis {
+  niche: string;
+  subStyle: string;
+  accentColor?: string;
+  categories?: string[];
+  heroTitle?: string;
+  description?: string;
+  announcement?: string;
+  products?: PreviewProductItem[];
+  source: 'ai' | 'local';
+}
+
+/** Deterministic local fallback when the analyze endpoint is down. */
+function analyzeNicheLocallyInline(storeName: string, description: string): NicheAnalysis {
+  const hay = `${storeName} ${description}`.toLowerCase();
+  let best: NicheDef = NICHES[0];
+  let bestScore = -1;
+  for (const niche of NICHES) {
+    const score = niche.keywords.reduce((acc, k) => acc + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
+    if (score > bestScore) { bestScore = score; best = niche; }
+  }
+  let subStyle = '';
+  if (best.id === 'fashion') {
+    if (/ستريت|street|هودي|oversize|اوفر/.test(hay)) subStyle = 'streetwear_oversized';
+    else if (/محتشم|حجاب|عباي|modest/.test(hay)) subStyle = 'modest_editorial';
+    else if (/كلاسيك|بدل|classic|رياض|sport/.test(hay)) subStyle = 'classic_atelier';
+  } else if (best.id === 'food') {
+    if (/قهوة|كافيه|coffee|بن/.test(hay)) subStyle = 'specialty_coffee';
+    else subStyle = 'culinary_dark';
+  }
+  return {
+    niche: best.id,
+    subStyle,
+    accentColor: best.accent,
+    categories: best.categories,
+    heroTitle: best.heroTitle,
+    source: 'local',
+  };
+}
+
+/** Flexible parse of the analyze endpoint / engine module result. */
+function parseNicheAnalysis(raw: unknown, source: 'ai' | 'local'): NicheAnalysis | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const root = raw as Record<string, unknown>;
+  const obj = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
+  const str = (...keys: string[]) => {
+    for (const k of keys) if (typeof obj[k] === 'string' && (obj[k] as string).trim()) return (obj[k] as string).trim();
+    return '';
+  };
+  const rawNiche = str('niche', 'nicheId', 'category');
+  const niche = NICHE_ALIASES[rawNiche] ?? rawNiche;
+  if (!NICHES.some((n) => n.id === niche) && !(niche in EXTRA_NICHE_LABELS)) return null;
+  const accent = str('accentColor', 'accent', 'suggestedAccent', 'suggestedAccentColor');
+  const rawCategories = Array.isArray(obj.categories) ? obj.categories : obj.suggestedCategories;
+  const categories = Array.isArray(rawCategories)
+    ? rawCategories.filter((c): c is string => typeof c === 'string' && !!c.trim()).slice(0, MAX_CATEGORIES)
+    : undefined;
+  const rawProducts = Array.isArray(obj.products) ? obj.products : obj.suggestedProducts;
+  const products = Array.isArray(rawProducts)
+    ? (rawProducts as Array<Record<string, unknown>>).slice(0, MAX_PRODUCTS).map((prod) => ({
+        id: typeof prod.id === 'string' && prod.id ? prod.id : newProductId(),
+        title: typeof prod.title === 'string' ? prod.title : typeof prod.name === 'string' ? prod.name : '',
+        price: typeof prod.price === 'number' ? prod.price : Number(prod.price) || 0,
+        category: typeof prod.category === 'string' ? prod.category : '',
+        description: typeof prod.description === 'string' ? prod.description : '',
+      })).filter((prod) => prod.title.trim())
+    : undefined;
+  return {
+    niche,
+    subStyle: (() => { const rawSub = str('subStyle', 'sub_style', 'style'); return SUBSTYLE_ALIASES[rawSub] ?? rawSub; })(),
+    accentColor: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : undefined,
+    categories,
+    heroTitle: str('heroTitle', 'suggestedHeroTitle', 'title', 'headline') || undefined,
+    description: str('description', 'suggestedDescription') || undefined,
+    announcement: str('announcement', 'announcementBar') || undefined,
+    products: products && products.length ? products : undefined,
+    source,
+  };
+}
+
 type TabId = 'identity' | 'images' | 'products' | 'contact';
 type ImageKind = 'logo' | 'hero' | 'secondary';
 
@@ -112,6 +310,11 @@ interface Draft {
   instagram: string;
   facebook: string;
   tiktok: string;
+  niche: string;
+  subStyle: string;
+  nicheBrief: string;
+  nicheMatchImages: boolean;
+  smartComplete: boolean;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -132,6 +335,11 @@ const EMPTY_DRAFT: Draft = {
   instagram: '',
   facebook: '',
   tiktok: '',
+  niche: '',
+  subStyle: '',
+  nicheBrief: '',
+  nicheMatchImages: true,
+  smartComplete: true,
 };
 
 /**
@@ -197,6 +405,11 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
     instagram: str('instagramUrl', 'instagram'),
     facebook: str('facebookUrl', 'facebook'),
     tiktok: str('tiktokUrl', 'tiktok'),
+    niche: str('niche'),
+    subStyle: str('subStyle'),
+    nicheBrief: str('nicheBrief'),
+    nicheMatchImages: typeof raw.nicheMatchImages === 'boolean' ? raw.nicheMatchImages : true,
+    smartComplete: typeof raw.smartComplete === 'boolean' ? raw.smartComplete : true,
   };
 }
 
@@ -224,6 +437,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busySlot, setBusySlot] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [pasteSlot, setPasteSlot] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [nicheStatus, setNicheStatus] = useState<string | null>(null);
+  const [suggestedAccent, setSuggestedAccent] = useState<string | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const categoryInputRef = useRef<HTMLInputElement>(null);
   // Generation guard: if the profile was wiped/replaced under this
@@ -237,6 +454,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setDraft(draftFromData(data));
     setCategoryInput('');
     setConfirmClear(false);
+    setNicheStatus(null);
+    setSuggestedAccent(null);
     setErrors({
       form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
     });
@@ -262,6 +481,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       draft.tiktok,
     ];
     count += texts.filter((t) => t.trim()).length;
+    if (draft.niche) count += 1;
     if (draft.accentColor) count += 1;
     if (draft.fontFamily) count += 1;
     if (draft.categories.length) count += 1;
@@ -282,8 +502,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     });
 
   const validateFile = (slot: string, file: File): boolean => {
-    if (!file.type.startsWith('image/')) {
-      setSlotError(slot, 'الملف ده مش صورة. اختار صورة بصيغة JPG أو PNG أو WebP.');
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type.toLowerCase())) {
+      setSlotError(slot, 'الصيغة دي مش مدعومة — ارفع صورة JPG أو PNG أو WebP أو AVIF. ملفات SVG وHTML ممنوعة.');
       return false;
     }
     if (file.size > MAX_IMAGE_BYTES) {
@@ -327,6 +547,124 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     } finally {
       setBusySlot(null);
     }
+  };
+
+
+  const applyNicheAnalysis = (result: NicheAnalysis) => {
+    setDraft((prev) => {
+      const next: Draft = {
+        ...prev,
+        niche: result.niche,
+        subStyle:
+          result.subStyle &&
+          (NICHE_SUBSTYLES[result.niche] ?? []).some((x) => x.id === result.subStyle)
+            ? result.subStyle
+            : '',
+      };
+      if (prev.smartComplete) {
+        // Fill only what is still empty — never overwrite the merchant.
+        if (!next.heroTitle.trim() && result.heroTitle) next.heroTitle = result.heroTitle;
+        if (!next.description.trim() && result.description) next.description = result.description;
+        if (!next.announcement.trim() && result.announcement) next.announcement = result.announcement;
+        if (next.categories.length === 0 && result.categories?.length) next.categories = result.categories;
+        if (next.products.length === 0 && result.products?.length) next.products = result.products;
+      }
+      return next;
+    });
+    setSuggestedAccent(
+      result.accentColor && result.accentColor !== draft.accentColor ? result.accentColor : null,
+    );
+    const sub = result.subStyle ? ` — ${subStyleLabel(result.niche, result.subStyle)}` : '';
+    setNicheStatus(
+      result.source === 'ai'
+        ? `تم تحليل نشاطك: ${nicheLabel(result.niche)}${sub}. راجع البيانات واضغط تطبيق.`
+        : `التحليل الذكي مش متاح دلوقتي، فاستخدمنا تحليلًا محليًا سريعًا: ${nicheLabel(result.niche)}${sub}. تقدر تغيّر المجال يدويًا.`,
+    );
+  };
+
+  const analyzeNiche = async () => {
+    if (analyzing) return;
+    const brief = draft.nicheBrief.trim() || draft.description.trim();
+    setAnalyzing(true);
+    setNicheStatus(null);
+    try {
+      const res = await fetch('/api/brand-preview/analyze-niche', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeName: draft.storeName.trim(), description: brief }),
+      });
+      if (!res.ok) throw new Error(`analyze-niche ${res.status}`);
+      const payload = await res.json().catch(() => null);
+      const parsed = parseNicheAnalysis(payload, payload?.source === 'gemini' ? 'ai' : 'local');
+      if (!parsed) throw new Error('analyze-niche: unusable payload');
+      applyNicheAnalysis(parsed);
+    } catch {
+      // Endpoint down/absent: prefer the shared engine module when the
+      // parallel niche worker has landed it, else the inline fallback.
+      let local: NicheAnalysis | null = null;
+      try {
+        const loaders = import.meta.glob('../../utils/nicheMediaEngine.ts');
+        const loader = loaders['../../utils/nicheMediaEngine.ts'];
+        if (loader) {
+          const mod = (await loader()) as Record<string, unknown>;
+          const fn = mod.analyzeNicheLocally;
+          if (typeof fn === 'function') {
+            const attempts: unknown[] = [
+              () => (fn as (a: unknown) => unknown)({ storeName: draft.storeName.trim(), description: brief }),
+              () => (fn as (a: string, b: string) => unknown)(draft.storeName.trim(), brief),
+            ];
+            for (const attempt of attempts) {
+              try {
+                local = parseNicheAnalysis(await (attempt as () => unknown)(), 'local');
+                if (local) break;
+              } catch { /* try next signature */ }
+            }
+          }
+        }
+      } catch { /* inline fallback below */ }
+      applyNicheAnalysis(local ?? analyzeNicheLocallyInline(draft.storeName, brief));
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  /** Multi-file product drop: 3-6 images become product rows + IDB images. */
+  const handleProductFiles = async (files: File[]) => {
+    const capacity = MAX_PRODUCTS - draft.products.length;
+    if (capacity <= 0) {
+      setSlotError('product-strip', `وصلت للحد الأقصى ${MAX_PRODUCTS} منتج.`);
+      return;
+    }
+    const taken = files.slice(0, capacity);
+    const rows: PreviewProductItem[] = taken.map((file, i) => {
+      const cleaned = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+      const generic = /^(img|dsc|photo|image|screenshot|whatsapp|pxl|mvimg)\b/i.test(cleaned) || /^\d+$/.test(cleaned);
+      return {
+        id: newProductId(),
+        title: !generic && cleaned ? cleaned.slice(0, 60) : `منتج ${draft.products.length + i + 1}`,
+        price: 0,
+        category: draft.categories[0] ?? '',
+        description: '',
+      };
+    });
+    set('products', [...draft.products, ...rows]);
+    setBusySlot('product-strip');
+    setSlotError(
+      'product-strip',
+      files.length > capacity ? `أخدنا أول ${capacity} صور بس — ده الحد الأقصى المتاح.` : null,
+    );
+    let failed = 0;
+    for (let i = 0; i < rows.length; i += 1) {
+      try {
+        await setProductImage(rows[i].id, taken[i]);
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed > 0) {
+      setSlotError('product-strip', `${failed} صورة معرفناش نرفعها — جرّب ترفعها لوحدها من صف المنتج.`);
+    }
+    setBusySlot(null);
   };
 
   const addCategory = () => {
@@ -414,6 +752,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       instagram: draft.instagram.trim(),
       facebook: draft.facebook.trim(),
       tiktok: draft.tiktok.trim(),
+      niche: draft.niche || undefined,
+      subStyle: draft.subStyle || undefined,
+      nicheBrief: draft.nicheBrief.trim() || undefined,
+      nicheMatchImages: draft.nicheMatchImages,
+      smartComplete: draft.smartComplete,
     };
     const applied = update(
       patch as Partial<GlobalBrandPreviewData>,
@@ -453,80 +796,70 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     generationRef.current = generation + 1;
     clearAll();
     setDraft(EMPTY_DRAFT);
+    setNicheStatus(null);
+    setSuggestedAccent(null);
     setCategoryInput('');
     setErrors({});
     setConfirmClear(false);
   };
 
-  /** Upload card used for logo / hero / secondary. */
+  /** Upload card used for logo / hero / secondary (drag/drop/paste). */
   const renderImageCard = (
     kind: ImageKind,
     title: string,
     hint: string,
     previewUrl: string | undefined,
     aspectClass: string,
-  ) => {
-    const inputId = `${uid}-${kind}-input`;
-    const busy = busySlot === kind;
-    return (
-      <div>
-        <span className={labelClass}>{title}</span>
-        <div
-          className={`relative w-full overflow-hidden rounded-2xl border border-dashed border-black/20 bg-black/[0.03] dark:border-white/20 dark:bg-white/5 ${aspectClass}`}
-        >
-          {previewUrl ? (
-            <img src={previewUrl} alt={title} className="absolute inset-0 h-full w-full object-cover" />
-          ) : (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[#5A5E68] dark:text-white/50">
-              <ImagePlus size={28} aria-hidden />
-              <span className="text-sm font-semibold">لسه مفيش صورة</span>
-            </div>
-          )}
-          {busy && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-bold text-white">
-              جارٍ الرفع…
-            </div>
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label
-            htmlFor={inputId}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[#141517] px-4 text-sm font-bold text-white transition hover:bg-black dark:bg-white dark:text-[#141517]"
-          >
-            <Upload size={16} aria-hidden />
-            {previewUrl ? 'تغيير الصورة' : 'رفع صورة'}
-          </label>
-          <input
-            id={inputId}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0] ?? null;
-              event.target.value = '';
-              if (file) void handleImage(kind, file);
-            }}
-          />
-          {previewUrl && (
-            <button
-              type="button"
-              onClick={() => void handleImage(kind, null)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/15 px-4 text-sm font-bold text-[#141517] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/20 dark:text-white"
-            >
-              <RotateCcw size={16} aria-hidden />
-              استرجاع الأصلية
-            </button>
-          )}
-        </div>
-        <p className={hintClass}>{hint}</p>
-        {errors[kind] && (
-          <p role="alert" className={errorClass}>
-            {errors[kind]}
-          </p>
-        )}
+  ) => (
+    <div>
+      <span className={labelClass}>{title}</span>
+      <DragDropImageZone
+        label={title}
+        previewUrl={previewUrl}
+        aspectClass={aspectClass}
+        busy={busySlot === kind}
+        hint={hint}
+        error={errors[kind] ?? null}
+        onError={(msg) => setSlotError(kind, msg)}
+        pasteActive={pasteSlot === kind}
+        onActivate={() => setPasteSlot(kind)}
+        onFile={(file) => void handleImage(kind, file)}
+        onRemove={previewUrl ? () => void handleImage(kind, null) : undefined}
+        changeLabel="تغيير"
+        removeLabel="حذف"
+      />
+    </div>
+  );
+
+
+  const renderToggle = (
+    label: string,
+    desc: string,
+    checked: boolean,
+    onToggle: () => void,
+  ) => (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-black/[0.03] px-4 py-2 dark:bg-white/5">
+      <div className="min-w-0">
+        <p className="text-sm font-bold">{label}</p>
+        <p className="mt-0.5 text-xs leading-5 text-[#5A5E68] dark:text-white/55">{desc}</p>
       </div>
-    );
-  };
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        className="flex min-h-11 shrink-0 items-center"
+      >
+        <span className={`relative block h-8 w-14 rounded-full transition ${checked ? 'bg-[#F97316]' : 'bg-black/20 dark:bg-white/25'}`}>
+          <span
+            className="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all"
+            style={{ insetInlineStart: checked ? '1.75rem' : '0.25rem' }}
+          />
+        </span>
+      </button>
+    </div>
+  );
 
   return (
     <AccessibleModal
@@ -597,6 +930,156 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-6">
         {tab === 'identity' && (
           <div role="tabpanel" className="space-y-5">
+            {/* Module 3 — niche */}
+            <fieldset>
+              <legend className={labelClass}>مجال نشاطك</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {NICHES.map((niche) => {
+                  const selected = draft.niche === niche.id;
+                  return (
+                    <button
+                      key={niche.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setDraft((prev) => ({
+                          ...prev,
+                          niche: selected ? '' : niche.id,
+                          subStyle: selected ? '' : prev.niche === niche.id ? prev.subStyle : '',
+                          nicheMatchImages: selected ? prev.nicheMatchImages : true,
+                        }));
+                        setNicheStatus(
+                          selected
+                            ? null
+                            : `اخترت مجال ${niche.label} — الصور هتتوحد حسب مجالك على كل القوالب.`,
+                        );
+                      }}
+                      className={`flex min-h-11 items-center justify-center rounded-full border px-2 py-2 text-center text-[13px] font-bold leading-5 transition ${
+                        selected
+                          ? 'border-[#F97316] bg-[#F97316] text-white'
+                          : 'border-black/12 hover:border-[#F97316]/70 dark:border-white/15'
+                      }`}
+                    >
+                      {niche.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {draft.niche && (NICHE_SUBSTYLES[draft.niche] ?? []).length > 0 && (
+                <div className="mt-3">
+                  <span className="mb-1.5 block text-sm font-bold">الستايل الأقرب لنشاطك</span>
+                  <div className="flex flex-wrap gap-2">
+                    {NICHE_SUBSTYLES[draft.niche].map((sub) => {
+                      const selected = draft.subStyle === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => set('subStyle', selected ? '' : sub.id)}
+                          className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-bold transition ${
+                            selected
+                              ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FDBA74]'
+                              : 'border-black/12 hover:border-[#F97316]/70 dark:border-white/15'
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <div className="mt-4">
+                <label htmlFor={`${uid}-nicheBrief`} className={labelClass}>
+                  احكيلنا عن نشاطك في سطر
+                </label>
+                <input
+                  id={`${uid}-nicheBrief`}
+                  className={inputClass}
+                  value={draft.nicheBrief}
+                  onChange={(e) => set('nicheBrief', e.target.value)}
+                  placeholder="مثال: ببيع ملابس شبابي ستريت وير أونلاين"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={analyzing || (!draft.nicheBrief.trim() && !draft.storeName.trim() && !draft.niche)}
+                onClick={() => void analyzeNiche()}
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-5 text-base font-bold text-white transition enabled:hover:bg-[#C2410C] disabled:opacity-40"
+              >
+                {analyzing ? (
+                  <Loader2 size={19} className="animate-spin" aria-hidden />
+                ) : (
+                  <Sparkles size={19} aria-hidden />
+                )}
+                {analyzing ? 'جارٍ تحليل نشاطك…' : 'تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب'}
+              </button>
+              {nicheStatus && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-3 rounded-2xl bg-[#F97316]/10 px-4 py-3 text-sm font-semibold leading-6 text-[#9A3412] dark:text-[#FDBA74]"
+                >
+                  {nicheStatus}
+                  {draft.niche && (
+                    <>
+                      {' '}المجال الحالي: {nicheLabel(draft.niche)}
+                      {draft.subStyle ? ` — ${subStyleLabel(draft.niche, draft.subStyle)}` : ''}
+                      {draft.nicheMatchImages ? '، وتوحيد الصور شغال.' : '، وتوحيد الصور متوقف.'}
+                    </>
+                  )}
+                </p>
+              )}
+              {suggestedAccent && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-[#F97316]/40 px-4 py-2">
+                  <span
+                    className="h-8 w-8 shrink-0 rounded-full border border-black/10"
+                    style={{ backgroundColor: suggestedAccent }}
+                    aria-hidden
+                  />
+                  <span className="text-sm font-bold">
+                    هل تريد تطبيق اللون المقترح؟{' '}
+                    <bdi dir="ltr" className="font-semibold text-[#5A5E68] dark:text-white/60">
+                      {suggestedAccent.toUpperCase()}
+                    </bdi>
+                  </span>
+                  <span className="ms-auto inline-flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        set('accentColor', suggestedAccent);
+                        setSuggestedAccent(null);
+                      }}
+                      className="inline-flex min-h-11 items-center rounded-full bg-[#EA580C] px-4 text-sm font-bold text-white transition hover:bg-[#C2410C]"
+                    >
+                      تطبيق اللون
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSuggestedAccent(null)}
+                      className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-4 text-sm font-bold transition hover:border-black/30 dark:border-white/20"
+                    >
+                      تجاهل
+                    </button>
+                  </span>
+                </div>
+              )}
+              <div className="mt-3 space-y-2">
+                {renderToggle(
+                  'توحيد صور كل القوالب حسب مجالي',
+                  'صور القوالب التجريبية هتتبدل بصور من نفس مجال نشاطك.',
+                  draft.nicheMatchImages,
+                  () => set('nicheMatchImages', !draft.nicheMatchImages),
+                )}
+                {renderToggle(
+                  'استكمال العناوين والمنتجات الفاضية ذكياً',
+                  'هنكمّل الحقول الفاضية بس، من غير ما نغيّر اللي كتبته.',
+                  draft.smartComplete,
+                  () => set('smartComplete', !draft.smartComplete),
+                )}
+              </div>
+            </fieldset>
             <div>
               <label htmlFor={`${uid}-storeName`} className={labelClass}>
                 اسم المتجر
@@ -891,6 +1374,26 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               </label>
             </fieldset>
 
+            {/* Multi-file product drop strip */}
+            <div>
+              <span className={labelClass}>صور منتجات دفعة واحدة</span>
+              <DragDropImageZone
+                label="اسحب عدة صور منتجات دفعة واحدة"
+                multiple
+                maxFiles={Math.max(0, MAX_PRODUCTS - draft.products.length)}
+                aspectClass="aspect-[16/6] sm:aspect-[16/4]"
+                busy={busySlot === 'product-strip'}
+                disabled={draft.products.length >= MAX_PRODUCTS}
+                emptyLabel="اسحب عدة صور منتجات دفعة واحدة"
+                hint="اسحب من 3 لـ 6 صور مرة واحدة وهنعمل لكل صورة صف منتج — عدّل الاسم والسعر بعدها."
+                error={errors['product-strip'] ?? null}
+                onError={(msg) => setSlotError('product-strip', msg)}
+                pasteActive={pasteSlot === 'product-strip'}
+                onActivate={() => setPasteSlot('product-strip')}
+                onFiles={(files) => void handleProductFiles(files)}
+              />
+            </div>
+
             {/* Products */}
             <div>
               <span className={labelClass}>
@@ -902,7 +1405,6 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               <div className="space-y-3">
                 {draft.products.map((product, index) => {
                   const thumb = urls?.products?.[product.id];
-                  const inputId = `${uid}-product-${product.id}-input`;
                   const slot = `product-${product.id}`;
                   return (
                     <div
@@ -910,47 +1412,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       className="rounded-2xl border border-black/10 p-3 dark:border-white/12"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="shrink-0">
-                          <label
-                            htmlFor={inputId}
-                            aria-label={`رفع صورة منتج ${index + 1}`}
-                            className="relative flex h-16 w-16 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-black/20 bg-black/[0.03] text-[#5A5E68] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/20 dark:bg-white/5 dark:text-white/50"
-                          >
-                            {thumb ? (
-                              <img
-                                src={thumb}
-                                alt=""
-                                className="absolute inset-0 h-full w-full object-cover"
-                              />
-                            ) : (
-                              <ImagePlus size={22} aria-hidden />
-                            )}
-                            {busySlot === slot && (
-                              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[11px] font-bold text-white">
-                                جارٍ الرفع…
-                              </span>
-                            )}
-                          </label>
-                          <input
-                            id={inputId}
-                            type="file"
-                            accept="image/*"
-                            className="sr-only"
-                            onChange={(event) => {
-                              const file = event.target.files?.[0] ?? null;
-                              event.target.value = '';
-                              if (file) void handleProductImage(product.id, file);
-                            }}
+                        <div className="w-20 shrink-0">
+                          <DragDropImageZone
+                            compact
+                            label={`صورة منتج ${index + 1}`}
+                            previewUrl={thumb}
+                            aspectClass="aspect-square"
+                            busy={busySlot === slot}
+                            emptyLabel="اسحب أو اضغط"
+                            pasteActive={pasteSlot === slot}
+                            onActivate={() => setPasteSlot(slot)}
+                            onFile={(file) => void handleProductImage(product.id, file)}
+                            onRemove={thumb ? () => void handleProductImage(product.id, null) : undefined}
+                            changeLabel="تغيير"
+                            removeLabel="حذف"
                           />
-                          {thumb && (
-                            <button
-                              type="button"
-                              onClick={() => void handleProductImage(product.id, null)}
-                              className="mt-1 flex min-h-11 w-16 items-center justify-center text-xs font-bold text-[#5A5E68] transition hover:text-[#F97316] dark:text-white/60"
-                            >
-                              استرجاع الأصلية
-                            </button>
-                          )}
                         </div>
                         <div className="min-w-0 flex-1 space-y-2">
                           <input
@@ -1262,7 +1738,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         <button
           type="button"
           onClick={apply}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F97316] px-5 text-base font-black text-white shadow-lg shadow-[#F97316]/25 transition hover:bg-[#EA580C] active:scale-[0.99]"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-5 text-base font-bold text-white shadow-lg shadow-[#EA580C]/25 transition hover:bg-[#C2410C] active:scale-[0.99]"
         >
           <Check size={20} aria-hidden />
           تطبيق على الـ{templateCount} قالب الآن
