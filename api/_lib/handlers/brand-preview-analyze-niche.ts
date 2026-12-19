@@ -46,14 +46,17 @@ import {
 
 const RATE_LIMIT = 12;
 const RATE_WINDOW_SEC = 600;
-const GEMINI_TIMEOUT_MS = 6000;
+const GEMINI_TIMEOUT_MS = 9000;
 const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+// Model availability varies per project/key (2.5-flash 404s on
+// new projects); walk a short chain before local fallback.
+const GEMINI_MODEL_CHAIN = [DEFAULT_GEMINI_MODEL, 'gemini-flash-latest'];
 
-function geminiModel(): string {
+function geminiModels(): string[] {
   const configured = (env().GEMINI_MODEL || '').trim();
   return /^[a-z0-9][a-z0-9.-]{2,60}$/i.test(configured)
-    ? configured
-    : DEFAULT_GEMINI_MODEL;
+    ? [configured, ...GEMINI_MODEL_CHAIN]
+    : GEMINI_MODEL_CHAIN;
 }
 
 function geminiPrompt(storeName: string, description: string): string {
@@ -82,9 +85,10 @@ async function analyzeWithGemini(
 ): Promise<NicheAnalysis | null> {
   const apiKey = (env().GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
-  try {
+  for (const model of geminiModels()) {
+   try {
     const res = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: 'POST',
         headers: {
@@ -98,7 +102,9 @@ async function analyzeWithGemini(
           ],
           generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 1024,
+            // Thinking models spend output budget on reasoning;
+            // 1024 can yield empty text.
+            maxOutputTokens: 4096,
             responseMimeType: 'application/json',
           },
         }),
@@ -106,8 +112,8 @@ async function analyzeWithGemini(
       GEMINI_TIMEOUT_MS,
     );
     if (!res.ok) {
-      console.warn(`[brand-preview/analyze-niche] gemini http_${res.status} -> local`);
-      return null;
+      console.warn(`[brand-preview/analyze-niche] gemini ${model} http_${res.status}`);
+      continue;
     }
     const payload = (await res.json().catch(() => null)) as {
       candidates?: Array<{
@@ -120,25 +126,28 @@ async function analyzeWithGemini(
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
-    if (!text) return null;
+    if (!text) {
+      console.warn(`[brand-preview/analyze-niche] gemini ${model} empty`);
+      continue;
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text) as unknown;
     } catch {
-      console.warn('[brand-preview/analyze-niche] gemini non-json -> local');
-      return null;
+      console.warn(`[brand-preview/analyze-niche] gemini ${model} non-json`);
+      continue;
     }
     const analysis = sanitizeNicheAnalysis(parsed);
     if (!analysis) {
-      console.warn('[brand-preview/analyze-niche] gemini invalid analysis -> local');
+      console.warn(`[brand-preview/analyze-niche] gemini ${model} invalid analysis`);
+      continue;
     }
     return analysis;
-  } catch {
-    // Timeout / network: deterministic local fallback, no detail
-    // that could carry provider or merchant text into logs.
-    console.warn('[brand-preview/analyze-niche] gemini unreachable -> local');
-    return null;
+   } catch {
+    console.warn(`[brand-preview/analyze-niche] gemini ${model} unreachable`);
+   }
   }
+  return null;
 }
 
 export default async function handler(
