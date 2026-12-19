@@ -593,7 +593,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // everywhere (plan bar, locks, quotas, CSV) opens this modal.
  const [isPlanUpgradeOpen, setIsPlanUpgradeOpen] = useState<boolean>(false);
 
- useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen || drawerOrderId !== null);
+ useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen || drawerOrderId !== null || portalNavOpen);
  useEffect(() => {
    if (!drawerOrderId) return;
    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOrderId(null); };
@@ -2917,13 +2917,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    {renderPortalSideMenu()}
  </aside>
  {portalNavOpen && (
-   <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة لوحة التاجر">
+   <div className="fixed inset-0 z-[90] lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة لوحة التاجر">
      <button type="button" aria-label="إغلاق القائمة" onClick={() => setPortalNavOpen(false)} className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
      <aside
        data-portal-drawer
        className={`absolute inset-y-0 right-0 w-[min(300px,86vw)] shadow-2xl animate-fadeIn ${isDarkMode ? 'bg-[#161616] text-white' : 'bg-white text-[#0F0F0F]'}`}
      >
-       <button type="button" aria-label="إغلاق" onClick={() => setPortalNavOpen(false)} className="absolute top-3 start-3 z-10 rounded-full p-1.5 opacity-70 hover:opacity-100">
+       <button type="button" aria-label="إغلاق" onClick={() => setPortalNavOpen(false)} className="absolute top-2 start-2 z-10 flex h-11 w-11 items-center justify-center rounded-full opacity-70 hover:opacity-100">
          <X className="h-5 w-5" />
        </button>
        {renderPortalSideMenu()}
@@ -2943,7 +2943,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
          aria-label="فتح قائمة لوحة التاجر"
          aria-expanded={portalNavOpen}
          onClick={() => { playClick(); setPortalNavOpen(true); }}
-         className="sketch-nav-ctrl flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl border-2 border-black/15 dark:border-white/20 lg:hidden"
+         className="sketch-nav-ctrl flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-black/15 dark:border-white/20 lg:hidden"
        >
          <Menu className="h-5 w-5" />
        </button>

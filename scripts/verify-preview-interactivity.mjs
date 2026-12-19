@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {existsSync,mkdirSync,readFileSync,readdirSync} from 'node:fs';import {createServer} from 'node:http';import {homedir} from 'node:os';import {extname,join} from 'node:path';import {spawn} from 'node:child_process';
 const dist=new URL('../dist',import.meta.url).pathname;const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2'};
 const server=createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';const f=join(dist,p);if(existsSync(f)&&!f.endsWith('/')){res.writeHead(200,{'content-type':mime[extname(f)]??'application/octet-stream'});res.end(readFileSync(f));}else{res.writeHead(404);res.end();}});

@@ -406,8 +406,12 @@ export default async function handler(
         fail(res, 409, 'store_not_live', 'المتجر ده مش شغال دلوقتي — جرّب تاني بعد شوية أو كلّم صاحب المتجر.');
         return;
       } else if (atomic.kind === 'failed') {
-        fail(res, 502, 'order_insert_failed', atomic.errorAr);
-        return;
+        // Atomic RPC raised (rolled back fully — no stock/counter
+        // change). Fall through to the legacy CAS saga instead of
+        // failing the customer's order: it strips unknown columns
+        // and compensates on failure. (nbt 2026-12-19: every COD
+        // checkout 502'd here while the legacy path was healthy.)
+        console.error('[store/checkout] atomic failed, legacy fallback');
       }
 
       if (!inserted) {

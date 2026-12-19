@@ -536,41 +536,19 @@ export const InlinePreviewEditor: React.FC<{
       return { dir, lang: lang ?? undefined };
     };
     const onClick = (e: MouseEvent) => {
+      const target = e.target as Element;
+      // Editor UI (cancel/save/sheet) always receives its clicks —
+      // the suppress window must never swallow them (cancel bug:
+      // pointerup on إلغاء re-armed suppression while imgEdit was
+      // open, so the following click was preventDefaulted).
+      if (target.closest('[data-inline-ui]')) return;
       if (Date.now() < suppressClickUntil.current) {
         e.preventDefault();
         e.stopPropagation();
-        return;
       }
-      const target = e.target as Element;
-      if (target.closest('[data-inline-ui]')) return;
-      if (target.closest('input,textarea,select')) return;
-      // Navigation/interactive clicks pass through untouched:
-      // buttons, links, tabs, product-card CTAs behave exactly
-      // like the live store instead of opening the text editor.
-      const interactive = target.closest(INTERACTIVE_SELECTOR);
-      if (interactive && root.contains(interactive)) return;
-      if (
-        e.detail >= 2 &&
-        imageOriginalAt(target, root, e.clientX, e.clientY, imageOverrides)
-      ) {
-        return; // dblclick handles image
-      }
-      const resolved = resolveText(target);
-      if (!resolved) return; // dynamic/empty: click passes through
-      e.preventDefault();
-      e.stopPropagation();
-      pauseTrack(trackOf(resolved.field));
-      textAnchor.current = resolved.field;
-      setError(null);
-      const { dir, lang } = storeDirOf(resolved.field);
-      setTextEdit({
-        original: resolved.original,
-        value: resolved.current,
-        x: Math.max(8, Math.min(e.clientX, window.innerWidth - 308)),
-        y: Math.max(8, Math.min(e.clientY, window.innerHeight - 228)),
-        dir,
-        lang,
-      });
+      // Text editing is press-and-hold now (Kareem 2026-12-19), same
+      // gesture as images — a plain tap/click passes through to the
+      // storefront (nav, categories, products) untouched.
     };
     const openImage = (original: string) => {
       suppressClickUntil.current = Date.now() + 700;
@@ -622,7 +600,30 @@ export const InlinePreviewEditor: React.FC<{
           point.y,
           imageOverrides,
         );
-        if (original) openImage(original);
+        if (original) {
+          openImage(original);
+          return;
+        }
+        // Press-and-hold on text opens the sentence editor (same
+        // gesture as images). Interactive controls keep their own
+        // behaviour; dynamic/empty text resolves to null.
+        const hitEl = hit && root.contains(hit) ? hit : pressEl;
+        if (hitEl.closest(INTERACTIVE_SELECTOR)) return;
+        const resolved = resolveText(hitEl);
+        if (!resolved) return;
+        suppressClickUntil.current = Date.now() + 700;
+        pauseTrack(trackOf(resolved.field));
+        textAnchor.current = resolved.field;
+        setError(null);
+        const { dir, lang } = storeDirOf(resolved.field);
+        setTextEdit({
+          original: resolved.original,
+          value: resolved.current,
+          x: Math.max(8, Math.min(point.x, window.innerWidth - 308)),
+          y: Math.max(8, Math.min(point.y, window.innerHeight - 228)),
+          dir,
+          lang,
+        });
       }, 550);
     };
     const onMove = (e: PointerEvent) => {
@@ -642,7 +643,13 @@ export const InlinePreviewEditor: React.FC<{
         if (!textEditRef.current && !imgEditRef.current) resumeTracks();
       }
     };
-    const clear = () => {
+    const clear = (e?: PointerEvent) => {
+      if ((e?.target as Element | undefined)?.closest?.('[data-inline-ui]')) {
+        window.clearTimeout(pressTimer.current);
+        pressStart.current = null;
+        pressTarget.current = null;
+        return;
+      }
       // The release click after a long-press image sheet must
       // not also open the text editor under it, however long
       // the press was held before release.
@@ -811,7 +818,7 @@ export const InlinePreviewEditor: React.FC<{
             maxHeight: Math.max(0, visibleRect.height - 68),
           }}
         >
-          <p>✏️ دوس على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
+          <p>✏️ دوسة مطولة على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
           <p className="mt-1">🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة عشان تبدّلها بصورة من عندك.</p>
           <button type="button" onClick={dismissHint} className="mt-2 min-h-11 rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
