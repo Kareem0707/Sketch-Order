@@ -29,6 +29,7 @@ export interface HeroProductLite {
   price: number;
   imageUrl: string;
   originalPrice?: number;
+  category?: string;
 }
 
 export interface FullBleedHeroSystemProps {
@@ -63,6 +64,9 @@ export interface FullBleedHeroSystemProps {
   polarity?: HeroPolarity;
   /** Arabic display font personality; defaults by niche. */
   displayFont?: DisplayFont;
+  /** Off-niche Brand Preview adaptation: slug-native copy and
+   *  category labels must never leak over the merchant niche. */
+  nicheAdapted?: boolean;
 }
 
 const SHADOW = '[text-shadow:0_2px_16px_rgba(0,0,0,0.38)]';
@@ -127,7 +131,7 @@ function resolveCopy(props: FullBleedHeroSystemProps, lang: 'ar' | 'en'): HeroCo
     subtitle: props.subtitle,
     cta: props.ctaLabel?.trim() || (lang === 'en' ? 'Shop now' : 'تسوق الآن'),
   };
-  if (lang !== 'ar') return generic;
+  if (lang !== 'ar' || props.nicheAdapted) return generic;
   if (slugIs(props, 'naseem')) {
     return { eyebrow: 'عطور شرقية فاخرة', headline: 'عطر يمشي معاك في كل مكان', subtitle: props.subtitle ?? 'عود وعنبر وفانيليا — ثبات طويل وتركيبات مميزة.', cta: 'اكتشف العطور' };
   }
@@ -667,7 +671,24 @@ const Dual: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const ink = ctx.polarity === 'rich' ? '#FFF7EA' : ctx.surf.ink;
   const imgs = cellImages(ctx, 3);
   const cats = (ctx.props.categories?.filter((c) => c && c !== 'الكل').slice(0, 2) ?? []);
-  const labels = cats.length === 2 ? cats : slugIs(ctx.props, 'pet') ? ['تسوق للقطط', 'تسوق للكلاب'] : slugIs(ctx.props, 'toy') ? ['0–2 سنة', '3–5 سنوات'] : slugIs(ctx.props, 'pedal') ? ['دراجات جبلية', 'دراجات طريق'] : ['تسوق الفئة الأولى', 'تسوق الفئة الثانية'];
+  // Label-image binding: card i shows products[i] photo, so its
+  // label is THAT product's category (exact garment match) —
+  // never categories[i] over a different product's photo.
+  const productLabels = [ctx.products[0]?.category, ctx.products[1]?.category];
+  const labels =
+    productLabels[0] && productLabels[1]
+      ? (productLabels as string[])
+      : cats.length === 2
+        ? cats
+        : ctx.props.nicheAdapted
+          ? ['تسوق التشكيلة', 'الأكثر مبيعاً']
+          : slugIs(ctx.props, 'pet')
+            ? ['تسوق للقطط', 'تسوق للكلاب']
+            : slugIs(ctx.props, 'toy')
+              ? ['0–2 سنة', '3–5 سنوات']
+              : slugIs(ctx.props, 'pedal')
+                ? ['دراجات جبلية', 'دراجات طريق']
+                : ['تسوق الفئة الأولى', 'تسوق الفئة الثانية'];
   const cards = (
     <div className={`flex w-full min-w-0 gap-3 ${m ? 'flex-row' : 'flex-row'}`}>
       {labels.map((label, i) => (

@@ -13,7 +13,11 @@ import {
   NICHE_MEDIA_REGISTRY,
   SUB_STYLES_BY_NICHE,
   TEMPLATE_ALLOCATION_ORDER,
+  FASHION_GARMENT_BUCKETS,
+  FASHION_STANDALONE_IDS,
+  adaptationOverrides,
   analyzeNicheLocally,
+  fashionGarmentBucketForText,
   isOffNicheText,
   nicheMediaForTemplate,
   nicheMediaPool,
@@ -188,6 +192,36 @@ console.log(
 );
 if (local.niche !== 'fashion') fail(`local classifier niche ${local.niche} != fashion`);
 if (local.products.length < 12) fail('local analysis products < 12');
+
+// --- Fashion bank 60/40 + garment buckets + adaptation (2026-12-19) ---
+for (const sub of SUB_STYLES_BY_NICHE.fashion) {
+  const pool = NICHE_MEDIA_REGISTRY.fashion[sub] ?? [];
+  const standalone = pool.filter((id) => FASHION_STANDALONE_IDS.has(id)).length;
+  const ratio = pool.length ? standalone / pool.length : 0;
+  console.log(`fashion ${sub} standalone ${standalone}/${pool.length} = ${ratio.toFixed(2)}`);
+  if (Math.abs(ratio - 0.6) > 0.02) fail(`fashion/${sub} standalone ratio ${ratio}`);
+}
+for (const [bucket, ids] of Object.entries(FASHION_GARMENT_BUCKETS)) {
+  console.log(`bucket ${bucket} ${ids.length}`);
+  if (ids.length < 20) fail(`bucket ${bucket} too small ${ids.length}`);
+  if (new Set(ids).size !== ids.length) fail(`bucket ${bucket} duplicates`);
+}
+if (fashionGarmentBucketForText('هوديز وسويت شيرت') !== 'hoodies') fail('bucket label hoodies');
+if (fashionGarmentBucketForText('تيشيرتات') !== 'tshirts') fail('bucket label tshirts');
+if (fashionGarmentBucketForText('بنطلونات') !== 'pants') fail('bucket label pants');
+const BAN = /(لوحة تحكم|إحصائيات ورسوم|The Perfect Bite|Brick Oven|72-hour Dough|عطر يطفو|تقنية بدقة هندسية|امشِ بسرعتك|الوقت يُقتنى|بودكاست|سكين كير|ألعاب أطفال|سموزي|عصائر|حتت البيت|بيتزا|برجر|دراجات جبلية|ساعات ذكية|سماعات)/i;
+for (const id of TEMPLATE_ALLOCATION_ORDER) {
+  const r = adaptationOverrides({
+    templateSlug: id, niche: 'fashion', subStyle: 'streetwear_oversized',
+    forceAll: true, storeName: 'SOUQ360',
+    categories: ['تيشيرتات', 'هوديز', 'بنطلونات', 'الأكثر مبيعاً'],
+  });
+  if (!r.adapted) fail(`adaptation ${id} not adapted`);
+  for (const [from, to] of Object.entries(r.copy)) {
+    if (BAN.test(to)) fail(`adaptation ${id} replacement still banned: ${from} -> ${to}`);
+  }
+}
+console.log('adaptation 153 templates mapped, replacements ban-free');
 
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

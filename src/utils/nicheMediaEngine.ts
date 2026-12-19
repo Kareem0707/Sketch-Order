@@ -30,6 +30,8 @@
 //      chunk — never in the entry/store bundle, see
 //      lib/brandPreviewRegistry.ensureNicheEngineLoaded).
 
+import { TEMPLATE_NATIVE_ADAPTATION } from './templateAdaptationData.ts';
+
 export type BrandPreviewNiche =
   | 'fashion'
   | 'food'
@@ -202,35 +204,46 @@ export const NICHE_MEDIA_REGISTRY: Record<
   Partial<Record<BrandPreviewSubStyle, readonly number[]>>
 > = {
   fashion: {
+    // 2026-12-19 forensic rebuild: every fashion pool is 60%
+    // standalone garments (racks / folded / hanger / flat-lay, no
+    // person) + 40% editorial models, interleaved S-S-S-M-M.
+    // All ids visually verified on contact sheets + GET-checked
+    // 2026-12-19; garment buckets below classify the same bank by
+    // exact garment for category-card / product matching.
     streetwear_oversized: [
-      18089951, 11447245, 10378768, 21050246, 5319570, 29052460, 8253817, 26760662,
-      6311619, 10378759, 11259973, 8532616, 9558768, 9558707, 13875140, 15875174,
-      9775770, 9775776, 5319577, 24779117, 17037279, 5384423, 19456425, 8217544,
-      36823886, 7763191, 13651809, 7545102, 9759710, 7763199, 7869577, 28117440,
-      7763193, 5648976, 9775773, 18489689, 7479825, 5319568, 30415875, 24779113,
-      8801076, 4066288, 26601197, 8217400, 5319511, 29136717, 35240860, 3735641,
+      996329, 1488463, 1884581, 10378768, 21050246, 3735641, 5418890, 5424914,
+      5319570, 6311619, 5424945, 5490979, 5706275, 10378759, 15875174, 6601769,
+      7679444, 7755387, 5319577, 8217544, 8030174, 8148576, 8306359, 7763191,
+      7763199, 8306370, 8346041, 8532616, 7763193, 7479825, 8532638, 8743972,
+      8893908, 5319568, 8217400, 8989864, 11435536, 17293347, 5319511, 35240860,
+      17467067, 18533673, 18533675, 9587155, 35265416, 18953509, 19224081, 23105762,
+      34688537, 6311629, 26601197, 27288988, 35045844, 8499297, 8499296, 35750806,
+      4530791, 6665063, 6311116, 10349957,
     ],
     classic_atelier: [
-      7446945, 31618282, 4210866, 5951324, 7747335, 4965013, 10220955, 6206925,
-      10106995, 20770351, 14668120, 7698739, 8250137, 36129408, 36257212, 17859018,
-      17052321, 10634465, 19276097, 12871440, 2446655, 7446948, 9587155, 1311617,
-      558546, 6670137, 17894648, 2955376, 33063614, 7562188, 9775494, 4258498,
-      32500811, 2955375, 19216645, 35265416, 6110160, 20640270, 13360982, 9464625,
-      34688537, 14358988, 16862154, 8657080, 19934396, 17459791, 9775463, 15813958,
+      6045058, 7679656, 9218524, 17037279, 36823886, 9594679, 13160289, 13546533,
+      7545102, 7869577, 16008693, 31733950, 996329, 7446945, 5951324, 1488463,
+      1884581, 3735641, 7747335, 4965013, 5418890, 5424914, 5424945, 6206925,
+      20770351, 5490979, 5706275, 6601769, 14668120, 7698739, 7679444, 7755387,
+      8030174, 36129408, 36257212, 8148576, 8306359, 8306370, 17859018, 17052321,
+      8346041, 8532616, 8532638, 19276097, 12871440, 8743972, 8893908, 8989864,
+      2446655, 7446948,
     ],
     modest_editorial: [
-      6311629, 8499297, 8499296, 6311116, 10349957, 8499301, 19395490, 8217300,
-      11122402, 8960030, 21656904, 6311585, 5319312, 3855986, 8764925, 33422455,
-      6311388, 19220630, 26954028, 16749987, 7037535, 6009193, 16427000, 36257212,
-      19276097, 12871440, 7545102, 9759710, 5648976, 35265416, 20640270, 8217400,
-      34688537, 14358988, 35240860, 8657080, 17459791,
+      9594686, 18904630, 19568199, 10378759, 15875174, 30095407, 996329, 1488463,
+      5319577, 8217544, 1884581, 3735641, 5418890, 7763191, 7763199, 5424914,
+      5424945, 5490979, 7763193, 7479825, 5706275, 6601769, 7679444, 5319568,
+      8217400, 7755387, 8030174, 8148576, 5319511, 35240860, 8306359, 8306370,
+      8346041, 9587155, 35265416, 8532616, 8532638, 8743972, 34688537, 6311629,
+      8893908, 8989864, 11435536, 8499297, 8499296, 17293347, 17467067, 18533673,
+      6311116, 10349957,
     ],
     sportswear: [
-      8148576, 5741774, 8217410, 4665741, 8532638, 8217419, 7199596, 35055935,
-      23105762, 4435685, 5232899, 28350995, 11541012, 5825334, 10077947, 10163001,
-      8126206, 32969150, 7236438, 8401797, 19993639, 5711434, 33891062, 7870231,
-      12629717, 8126180, 1391464, 8159073, 5319311, 14215697, 10077949, 5677340,
-      18400178, 13058684, 5146160, 9295809, 1206036, 8217416, 7062011, 30623861,
+      20669538, 996329, 1488463, 9775776, 24779117, 1884581, 3735641, 5418890,
+      5384423, 19456425, 5424914, 5424945, 5490979, 13651809, 9759710, 5706275,
+      6601769, 7679444, 28117440, 5648976, 7755387, 8030174, 8148576, 9775773,
+      18489689, 8306359, 8306370, 8346041, 30415875, 24779113, 8532616, 8532638,
+      8743972, 8801076, 4066288, 8893908, 8989864, 11435536, 29136717, 31618282,
     ],
   },
   food: {
@@ -447,6 +460,71 @@ export const NICHE_MEDIA_REGISTRY: Record<
     ],
   },
 };
+
+export type FashionGarmentBucket = 'tshirts' | 'hoodies' | 'pants' | 'outerwear' | 'racks';
+
+/** Exact-garment classification of the fashion bank (standalone
+ *  garments first, then editorial models wearing that garment).
+ *  Category cards and adapted products pick from the bucket that
+ *  matches their label — a «هوديز» card never shows a tee. */
+export const FASHION_GARMENT_BUCKETS: Record<FashionGarmentBucket, readonly number[]> = {
+  tshirts: [
+    4530791, 6665063, 8015312, 9558265, 9558699, 14459666, 18257675, 20669538,
+    18089951, 11447245, 29052460, 8253817, 26760662, 11259973, 9558768, 9558707,
+    13875140, 9775770, 9775776, 24779117, 5384423, 19456425, 13651809, 9759710,
+    28117440, 5648976, 9775773, 18489689, 30415875, 24779113, 8801076, 4066288,
+    29136717, 31618282, 10220955, 10106995, 10634465, 6670137, 19395490, 6311585,
+    26954028, 7037535, 4665741, 35055935, 4435685, 5232899, 28350995, 11541012,
+    8126206, 32969150, 7236438, 19993639, 5711434, 12629717, 1391464, 8159073,
+    14215697, 5677340, 18400178, 13058684, 5146160, 9295809,
+  ],
+  hoodies: [
+    4192904, 9594667, 9594669, 9594677, 9594684, 9594686, 18904630, 19568199,
+    30095407, 10378768, 21050246, 5319570, 6311619, 10378759, 15875174, 5319577,
+    8217544, 7763191, 7763199, 7763193, 7479825, 5319568, 8217400, 5319511,
+    35240860, 9587155, 35265416, 34688537, 6311629, 8499297, 8499296, 6311116,
+    10349957, 8499301, 8217300, 11122402, 8960030, 5319312, 6311388, 8217410,
+    8217419, 7199596, 10077947, 10163001, 33891062, 7870231, 5319311, 10077949,
+    30623861,
+  ],
+  pants: [
+    4109759, 4210866, 6069087, 6764124, 6764128, 6764143, 7764609, 8396725,
+    14585221, 16390574, 16390580, 16390581, 16390583, 35009337, 8250137, 33063614,
+    9775494, 9464625, 17459791, 9775463, 8401797, 11716436, 19968413, 17393929,
+    5302602,
+  ],
+  outerwear: [
+    1488470, 5424909, 6045049, 6045058, 7679656, 9218524, 9594679, 13160289,
+    13546533, 16008693, 31733950, 17037279, 36823886, 7545102, 7869577, 7446945,
+    5951324, 7747335, 4965013, 6206925, 20770351, 14668120, 7698739, 36129408,
+    36257212, 17859018, 17052321, 19276097, 12871440, 2446655, 7446948, 1311617,
+    558546, 17894648, 2955376, 7562188, 4258498, 32500811, 2955375, 19216645,
+    6110160, 20640270, 13360982, 14358988, 16862154, 8657080, 19934396, 15813958,
+    21656904, 3855986, 8764925, 33422455, 19220630, 16749987, 6009193, 5741774,
+    5825334, 8126180, 1206036, 7062011,
+  ],
+  racks: [
+    996329, 1488463, 1884581, 3735641, 5418890, 5424914, 5424945, 5490979,
+    5706275, 6601769, 7679444, 7755387, 8030174, 8148576, 8306359, 8306370,
+    8346041, 8532616, 8532638, 8743972, 8893908, 8989864, 11435536, 17293347,
+    17467067, 18533673, 18533675, 18953509, 19224081, 23105762, 26601197, 27288988,
+    35045844, 35750806,
+  ],
+};
+
+/** Standalone-garment ids (no person) in the fashion bank. */
+export const FASHION_STANDALONE_IDS: ReadonlySet<number> = new Set([
+  996329, 1488463, 1488470, 1884581, 3735641, 4109759, 4192904, 4210866,
+  4530791, 5418890, 5424909, 5424914, 5424945, 5490979, 5706275, 6045049,
+  6045058, 6069087, 6601769, 6665063, 6764124, 6764128, 6764143, 7679444,
+  7679656, 7755387, 7764609, 8015312, 8030174, 8148576, 8306359, 8306370,
+  8346041, 8396725, 8532616, 8532638, 8743972, 8893908, 8989864, 9218524,
+  9558265, 9558699, 9594667, 9594669, 9594677, 9594679, 9594684, 9594686,
+  11435536, 13160289, 13546533, 14459666, 14585221, 16008693, 16390574, 16390580,
+  16390581, 16390583, 17293347, 17467067, 18257675, 18533673, 18533675, 18904630,
+  18953509, 19224081, 19568199, 20669538, 23105762, 26601197, 27288988, 30095407,
+  31733950, 35009337, 35045844, 35750806,
+]);
 
 /** All photo URLs for a niche/subStyle (falls back to the niche's
  *  default subStyle pool, then any pool of the niche). */
@@ -672,6 +750,47 @@ export function nicheMediaForTemplate(input: {
     if (cycleNo > 4) break;
   }
   return { hero, secondary, products, poolSize: pool.length };
+}
+
+
+/** Exact garment bucket for an Arabic/English category or product
+ *  label; null when the label names no garment (caller falls back
+ *  to the general fashion slice). Order matters: هوديز وسويت شيرت
+ *  must win over a generic شيرت, بنطلون over طقم. */
+export function fashionGarmentBucketForText(
+  text: string | null | undefined,
+): FashionGarmentBucket | null {
+  const t = (text ?? '').toLowerCase();
+  if (!t) return null;
+  if (/هودي|هوديز|سويت|ميلتون|hoodie|sweatshirt/.test(t)) return 'hoodies';
+  if (/بنطلون|جينز|كارجو|وايد|شورت|pants|jeans|cargo|shorts|trousers/.test(t)) return 'pants';
+  if (/تيشيرت|تي شيرت|t-?shirt|tee/.test(t)) return 'tshirts';
+  if (/جاكيت|معطف|بدلة|بدله|بليزر|قميص|كوت|jacket|coat|blazer|shirt|suit/.test(t)) return 'outerwear';
+  if (/الأكثر|الاكثر|تشكيلة|كل المنتجات|جديد|best|collection|new/.test(t)) return 'racks';
+  return null;
+}
+
+/** Deterministic exact-garment photo for a category/product slot:
+ *  seeded on template + bucket + slot so neighbouring templates
+ *  differ and the same template is stable. Standalone garments
+ *  lead each bucket, so category cards read as product shots. */
+export function fashionGarmentImageUrl(
+  label: string | null | undefined,
+  templateSlug: string,
+  slot: number,
+): string | null {
+  const bucket = fashionGarmentBucketForText(label);
+  if (!bucket) return null;
+  const all = FASHION_GARMENT_BUCKETS[bucket];
+  if (all.length === 0) return null;
+  // Category-card slots (0-1) prefer standalone garments so the
+  // label reads on the product itself; deeper product slots use
+  // the full bucket (standalone + editorial models).
+  const standalone = all.filter((id) => FASHION_STANDALONE_IDS.has(id));
+  const ids = slot <= 1 && standalone.length > 0 ? standalone : all;
+  const seed = hashTemplateSlug(`${templateSlug}|garment|${bucket}`);
+  const idx = (seed + Math.max(0, slot) * 7) % ids.length;
+  return pexelsUrl(ids[idx] as number);
 }
 
 // ---------------------------------------------------------------------------
@@ -1954,5 +2073,181 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
       ? Math.min(1, Math.max(0, Math.round(confidenceRaw * 100) / 100))
       : 0.7,
     matchedKeywords: [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Real off-niche adaptation overrides (2026-12-19 forensic fix).
+// Covers and paradigm/Special previews hardcode native copy and
+// photos; the badge used to claim «مُكيّف لمجالك» while Inferno
+// still showed pizza. adaptationOverrides maps EVERY native string
+// (templateAdaptationData, generated) that is admin/SaaS, off-niche,
+// or — for paradigm/Special templates (forceAll) — any non-generic
+// native copy, onto seeded niche variant fields, and every native
+// image onto the niche slice. Callers wrap the surface in the
+// copy/image override boundaries; the badge renders only when this
+// returns adapted=true with real overrides.
+// ---------------------------------------------------------------------------
+
+const ADMIN_LEXICON =
+  /لوحة تحكم|إحصائيات|داشبورد|dashboard|analytics|admin panel|saas/i;
+const BAN_LEXICON =
+  /بودكاست|سكين كير|سموزي|عصائر|حتت البيت|دراجات|ساعات ذكية|سماعات|بيتزا|برجر|podcast|smoothie|pizza|burger|perfume|earbuds|headphones|sneakers?|brick oven|dough|mozzarella|pepperoni/i;
+const GENERIC_UI =
+  /^(الكل|السلة|سلة|إضافة|اضافة|أضف|ضيف|اشتر|اطلب|تسوق|الدفع|الشحن|المجموع|الإجمالي|الاسم|رقم|العنوان|المحافظة|الحجم|المقاس|اللون|الكمية|تأكيد|إتمام|جاري|تم استلام|اتضافت|إضافة سريعة|كل المنتجات|المنتجات|تصنيفات|الفئات|بحث|واتساب|مجاني|خصم|عرض|جديد|الأكثر مبيع|cart|checkout|add|buy|order|shop|total|subtotal|shipping|size|colou?r|quantity|confirm|free|search|menu|close|back|home|all|new|sale|price|egp|ج\.م)/i;
+const CSS_VALUE = /^(#?[0-9a-f]{3,8}|[\d.]+(fr|px|rem|em|%|vh|vw|dvh)?|repeat\(.*\)|minmax\(.*\))$/i;
+
+const SUBJECT_EN: Record<BrandPreviewNiche, string> = {
+  fashion: 'Streetwear', food: 'Fresh Food', perfume: 'Signature Scents',
+  electronics: 'Smart Tech', footwear: 'Sneakers', jewelry: 'Fine Jewelry',
+  watches: 'Timepieces', plants_home: 'Home & Plants', beauty: 'Beauty Care',
+  books: 'Books', kids: 'Kids Picks', pets: 'Pet Care', fitness: 'Fitness Gear',
+  handmade: 'Handmade', digital: 'Digital Products', car_care: 'Car Care',
+  general: 'Curated Picks',
+};
+
+export interface AdaptationOverrides {
+  copy: Record<string, string>;
+  images: Record<string, string>;
+  adapted: boolean;
+}
+
+function decodeNativeImage(enc: string | number): string {
+  if (typeof enc === 'number') return pexelsUrl(enc);
+  if (enc.startsWith('photo-')) {
+    return `https://images.unsplash.com/${enc}?auto=format&fit=crop&w=800&q=80`;
+  }
+  return enc;
+}
+
+export function adaptationOverrides(input: {
+  templateSlug: string;
+  niche: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle | string | null;
+  /** Paradigm/Special: replace all non-generic native copy. */
+  forceAll?: boolean;
+  storeName?: string;
+  heroTitle?: string;
+  description?: string;
+  categories?: string[];
+  /** Aligned targets for native images (hero, products...). */
+  imageTargets?: (string | undefined)[];
+}): AdaptationOverrides {
+  const native = TEMPLATE_NATIVE_ADAPTATION[input.templateSlug];
+  const copy: Record<string, string> = {};
+  const images: Record<string, string> = {};
+  if (!native) return { copy, images, adapted: false };
+  const bank = smartCompleteSuggestions(input.niche, input.subStyle, input.templateSlug);
+  const extra = COPY_BANK_EXTRA[input.niche] ?? COPY_BANK_EXTRA.general;
+  const cats = (input.categories?.filter(Boolean).length
+    ? input.categories.filter(Boolean)
+    : bank.categories) as string[];
+  const subjectEn = SUBJECT_EN[input.niche];
+  const pools = {
+    eyebrow: [...cats, ...extra.subjects],
+    headline: [
+      input.heroTitle || bank.heroTitle,
+      ...TONES_BY_NICHE[input.niche].map((tone) =>
+        fillTone(TONE_PATTERNS[tone].headline, extra.subjects[0] as string, extra.benefit),
+      ),
+      ...bank.products.map((p) => p.title),
+    ],
+    subtitle: [
+      input.description || bank.description,
+      ...bank.products.map((p) => p.description ?? p.title),
+    ],
+    cta: ['تسوق دلوقتي', 'اطلب الآن', 'اكتشف التشكيلة', 'شوف المنتجات', 'ابدأ التسوق'],
+    section: [...cats, 'تشكيلة مختارة', 'الأكثر مبيعاً', ...extra.subjects],
+    feature: [
+      'توصيل سريع لكل المحافظات',
+      'الدفع عند الاستلام',
+      'استبدال سهل خلال 14 يوم',
+      extra.benefit,
+      'جودة مضمونة في كل طلب',
+    ],
+    en: [
+      `${subjectEn} — New Drop`,
+      subjectEn,
+      'Essentials.',
+      `Fresh ${subjectEn.toLowerCase()} picks, cash on delivery.`,
+      'Shop the collection',
+      'Best sellers',
+      'New arrivals',
+      'Cash on delivery',
+      `${subjectEn} Edit`,
+      'Made to wear daily',
+      'Limited pieces',
+      'Shop now',
+      'The collection',
+      'Fresh in',
+      'Everyday staples',
+      'Quality first',
+    ],
+  };
+  const counters: Record<string, number> = {};
+  const pick = (pool: keyof typeof pools): string => {
+    const list = pools[pool];
+    const i = counters[pool] ?? 0;
+    counters[pool] = i + 1;
+    return list[i % list.length] as string;
+  };
+  // Composed JSX lines the registry cannot see as one string.
+  const extraNativeLines =
+    input.templateSlug === 'inferno'
+      ? ['& Melting Artisan Mozzarella.', 'Melting Artisan Mozzarella.']
+      : [];
+  for (const raw of [...native.copy, ...extraNativeLines]) {
+    const text = raw.trim();
+    if (!text || text.length < 2 || CSS_VALUE.test(text)) continue;
+    const admin = ADMIN_LEXICON.test(text);
+    const ownNiche =
+      !admin &&
+      NICHE_SUBJECT_KEYWORDS[input.niche].some((k) =>
+        ` ${normalizeNicheText(text)} `.includes(` ${normalizeNicheText(k)}`),
+      );
+    const banned = !ownNiche && BAN_LEXICON.test(text);
+    const off = isOffNicheText(text, input.niche);
+    if (!admin && !banned && !off && !input.forceAll) continue;
+    if (!admin && !banned && !off && GENERIC_UI.test(text)) continue;
+    if (ownNiche && !admin && !input.forceAll) continue;
+    let replacement: string;
+    if (/©|حقوق|rights reserved/i.test(text)) {
+      replacement = `© 2026 ${input.storeName || bank.heroTitle}. جميع الحقوق محفوظة.`;
+    } else if (/^[\x00-\x7F\s.,'’\-—:;!?&+/()]+$/.test(text)) {
+      replacement = pick('en');
+    } else if (/اطلب|اشتر|تسوق|اكتشف|ابدأ|احجز|شوف|جرّب|جرب/.test(text) && text.length <= 32) {
+      replacement = pick('cta');
+    } else if (text.length > 72) {
+      replacement = pick('subtitle');
+    } else if (text.length <= 26) {
+      replacement = pick('eyebrow');
+    } else if (/\d|%|ج\.م|EGP/.test(text)) {
+      replacement = pick('feature');
+    } else {
+      replacement = pick('headline');
+    }
+    if (replacement !== text) copy[text] = replacement;
+  }
+  const selection = nicheMediaForTemplate({
+    niche: input.niche,
+    subStyle: input.subStyle,
+    templateSlug: input.templateSlug,
+    productCount: 12,
+  });
+  const slice = selection
+    ? [selection.hero, selection.secondary, ...selection.products]
+    : [];
+  native.images.forEach((enc, i) => {
+    const target =
+      input.imageTargets?.[i] ||
+      (slice.length ? slice[i % slice.length] : undefined);
+    if (!target) return;
+    const original = decodeNativeImage(enc);
+    if (original !== target) images[original] = target;
+  });
+  return {
+    copy,
+    images,
+    adapted: Object.keys(copy).length > 0 || Object.keys(images).length > 0,
   };
 }

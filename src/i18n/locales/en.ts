@@ -1995,7 +1995,7 @@ export const en: LocaleDict = {
   "templates.monito-pets.description": "A friendly pet store in soft beige and navy: a \"One More Friend\" hero, a pet grid and care articles — the name and prices are neutral in EGP (the original design is a copy of the Vietnamese Monito brand with VND prices).",
   "templates.monito-pets.name": "Pet House (Monito Pets)",
   "templates.monito-pets.tagline": "Everything your pet needs — food, toys & care",
-  "templates.mosaic-lite.description": "A dashboard with stats, charts and tables — a direct reference for what the merchant dashboard looks like.",
+  "templates.mosaic-lite.description": "A clean digital store for subscriptions, templates and courses — a simple customer storefront with clear cards and instant checkout.",
   "templates.movers-framer.description": "A moving company with a multi-step quote form — apartment and office moves and packing.",
   "templates.nabta-plants.description": "Indoor and outdoor plants and pots — every plant with a clear care guide.",
   "templates.naseem-perfume.description": "Oriental, floral and oud perfumes — long-lasting wear and distinctive blends.",

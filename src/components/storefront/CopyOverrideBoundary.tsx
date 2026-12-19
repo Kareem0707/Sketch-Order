@@ -46,7 +46,7 @@ import {
 
 export type CopyOverrides = Record<string, string>;
 
-const ATTRS = ['placeholder', 'aria-label', 'title'] as const;
+const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'] as const;
 const EXCLUDED_TAGS = new Set([
   'INPUT',
   'TEXTAREA',

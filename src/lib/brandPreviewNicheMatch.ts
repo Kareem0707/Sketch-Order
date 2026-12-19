@@ -206,3 +206,15 @@ export function isBrandPreviewAdapted(
 ): boolean {
   return relation === 'off' && nicheMatchImages !== false;
 }
+
+/** Templates whose storefront hardcodes native copy/photos
+ *  (22 paradigm + 10 Special): off-niche adaptation must replace
+ *  all non-generic native copy, not only lexicon hits. */
+export const HARDCODED_COPY_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether',
+  'chrono', 'void-raw', 'kutla-studio', 'noise-street',
+  'athar', 'diya', 'madar', 'nawah', 'port', 'meter', 'safo',
+  'rashfa', 'nada', 'hal', 'naseej', 'chroma', 'ard', 'numo',
+  'voltlab', 'mihwar', 'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq',
+  'sarh',
+]);

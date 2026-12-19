@@ -864,7 +864,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           data-inferno-hero-local-fallback={HERO_IMG_LOCAL_FALLBACK}
           onError={(e) => {
             const el = e.currentTarget;
-            if (!el.src.endsWith(HERO_IMG_LOCAL_FALLBACK)) {
+            // Only the native remote hero falls back locally; a
+            // merchant/adaptation replacement must never be
+            // clobbered back to the pizza photo on error.
+            if (
+              el.src.includes('37417636') &&
+              !el.src.endsWith(HERO_IMG_LOCAL_FALLBACK)
+            ) {
               el.src = HERO_IMG_LOCAL_FALLBACK;
             }
           }}

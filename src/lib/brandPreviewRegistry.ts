@@ -256,6 +256,13 @@ export function mergePreviewProductsLite(
       description: p.description,
       imageUrl:
         ownUpload ||
+        (adapted && niche === 'fashion'
+          ? engine?.fashionGarmentImageUrl(
+              p.category || p.title,
+              templateSlug || niche,
+              i,
+            ) ?? undefined
+          : undefined) ||
         nicheImages[i] ||
         // Derived (non-imageId) URL only while adapting off-niche.
         (adapted ? productUrls[p.id] : undefined) ||
@@ -271,6 +278,9 @@ export function mergePreviewProductsLite(
     category: p.category || preview.categories?.[0] || 'عام',
     description: p.description,
     imageUrl:
+      (adapted && niche === 'fashion'
+        ? engine?.fashionGarmentImageUrl(p.category || p.title, templateSlug || niche, mine.length + i) ?? undefined
+        : undefined) ||
       nicheImages[mine.length + i] ||
       templateProducts[(mine.length + i) % Math.max(1, templateProducts.length)]
         ?.imageUrl ||
@@ -284,7 +294,16 @@ export function mergePreviewProductsLite(
   const tail = templateProducts.map((product, i) => {
     const slot = head.length + i;
     const suggestion = bank.products[slot % Math.max(1, bank.products.length)];
-    const imageUrl = nicheImages[slot % Math.max(1, nicheImages.length)] || product.imageUrl;
+    const imageUrl =
+      (niche === 'fashion'
+        ? engine.fashionGarmentImageUrl(
+            suggestion?.category || suggestion?.title,
+            templateSlug || niche,
+            slot,
+          ) ?? undefined
+        : undefined) ||
+      nicheImages[slot % Math.max(1, nicheImages.length)] ||
+      product.imageUrl;
     return {
       ...product,
       name: suggestion?.title || product.name,
@@ -323,6 +342,43 @@ export function nicheSuggestionCopyLite(
     description: bank.description,
     categories: bank.categories.slice(0, 4),
   };
+}
+
+/** Real adaptation overrides for one template surface (covers /
+ *  live preview): native hardcoded copy + photos mapped onto the
+ *  merchant niche. Null when not adapted or engine not loaded —
+ *  callers must not show the «مُكيّف لمجالك» badge then. */
+export function adaptationOverridesLite(
+  templateId: string,
+  preview: GlobalBrandPreviewData,
+  relation: BrandPreviewNicheRelation,
+  opts?: {
+    forceAll?: boolean;
+    categories?: string[];
+    imageTargets?: (string | undefined)[];
+  },
+): { copy: Record<string, string>; images: Record<string, string>; adapted: boolean } | null {
+  const engine = nicheEngine;
+  if (
+    !engine ||
+    !preview.niche ||
+    !engine.isBrandPreviewNiche(preview.niche) ||
+    !isBrandPreviewAdapted(relation, preview.nicheMatchImages)
+  ) {
+    return null;
+  }
+  const result = engine.adaptationOverrides({
+    templateSlug: templateId,
+    niche: preview.niche,
+    subStyle: preview.subStyle,
+    forceAll: opts?.forceAll,
+    storeName: preview.storeName?.trim() || undefined,
+    heroTitle: preview.heroTitle?.trim() || undefined,
+    description: preview.description?.trim() || undefined,
+    categories: opts?.categories,
+    imageTargets: opts?.imageTargets,
+  });
+  return result.adapted ? result : null;
 }
 
 // ---------------------------------------------------------------------------

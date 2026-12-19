@@ -1947,7 +1947,7 @@ export const ar: LocaleDict = {
   "templates.monito-pets.description": "متجر حيوانات أليفة ودود ببيج ناعم وكحلي: هيرو «One More Friend» وشبكة حيوانات ومقالات عناية — الاسم والأسعار محايدة بالجنيه (التصميم الأصلي نسخة من علامة Monito الفيتنامية بأسعار VND).",
   "templates.monito-pets.name": "بت هاوس (Monito Pets)",
   "templates.monito-pets.tagline": "كل ما يحتاجه حيوانك الأليف — طعام وألعاب وعناية",
-  "templates.mosaic-lite.description": "لوحة تحكم بإحصائيات ورسوم بيانية وجداول — مرجع مباشر لشكل لوحة تحكم التاجر: باقة أساسية بـ 499 ج.م وباقة برو بـ 1,299 ج.م.",
+  "templates.mosaic-lite.description": "متجر رقمي نظيف للاشتراكات والقوالب والكورسات — واجهة عميل بسيطة ببطاقات واضحة وشراء فوري.",
   "templates.movers-framer.description": "شركة نقل بفورم عرض سعر متعدد الخطوات — نقل شقق ومكاتب وتغليف، باقات تبدأ من 1,200 ج.م.",
   "templates.nabta-plants.description": "نباتات داخلية وخارجية وأصص — كل نبتة مع دليل عناية واضح، بأسعار تبدأ من 80 ج.م.",
   "templates.naseem-perfume.description": "عطور شرقية وزهرية وعود — ثبات طويل وتركيبات مميزة، بأسعار تبدأ من 350 ج.م.",

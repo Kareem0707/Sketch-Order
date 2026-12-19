@@ -165,12 +165,14 @@ import {
   getBrandPreviewSnapshotLite as getBrandPreviewSnapshot,
   isBrandPreviewActiveLite as isBrandPreviewActive,
   mergePreviewProductsLite as mergePreviewProducts,
+  adaptationOverridesLite,
   nicheSuggestionCopyLite,
   nicheUrlsForTemplateLite,
   subscribeBrandPreviewLite,
 } from '../lib/brandPreviewRegistry';
 import {
   brandPreviewNicheRelation,
+  HARDCODED_COPY_TEMPLATE_IDS,
   isBrandPreviewAdapted,
 } from '../lib/brandPreviewNicheMatch';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
@@ -276,6 +278,14 @@ export interface TemplateCardTheme {
   workingHours?: string;
   socialLinks?: { instagram?: string; facebook?: string; tiktok?: string };
   brandImageOverrides?: Record<string, string>;
+  /** Native hardcoded copy -> niche variant (adapted surfaces). */
+  brandCopyOverrides?: Record<string, string>;
+  /** Adapted hero fields: coverHeroProps must never fall back to
+   *  native eo.heroLine/categoryBadge/description when adapted. */
+  brandHeadline?: string;
+  brandEyebrow?: string;
+  brandSubtitle?: string;
+  brandCta?: string;
 }
 
 /**
@@ -387,13 +397,35 @@ export function templateCardTheme(
     const merchantFont = isSpecialTemplate(template.id)
       ? undefined
       : clean(d.fontFamily);
+    // Adapted meta scrub: every native meta slot a renderer can
+    // read (categoryBadge/tag/eo heroLine+CTA+marquee) carries the
+    // merchant niche, so no off-niche/admin text survives in any
+    // eyebrow, chip, announcement or CTA slot.
+    const adaptedEyebrow = adapted
+      ? d.categories?.find((c) => c.trim()) || suggestionCopy?.categories[0]
+      : undefined;
     const mergedTemplate: StudioTemplateMeta = {
       ...template,
       ...(headline ? { description: headline } : {}),
       ...(heroUrl ? { previewImage: heroUrl } : {}),
       ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
       ...(merchantFont ? { fontFamily: merchantFont } : {}),
-      ...(clean(d.announcementBar) ? { tag: clean(d.announcementBar)! } : {}),
+      ...(clean(d.announcementBar)
+        ? { tag: clean(d.announcementBar)! }
+        : adaptedEyebrow
+          ? { tag: adaptedEyebrow }
+          : {}),
+      ...(adaptedEyebrow ? { categoryBadge: adaptedEyebrow } : {}),
+      ...(adapted && template.eo
+        ? {
+            eo: {
+              ...template.eo,
+              heroLine: headline,
+              buyCtaLabel: 'تسوق دلوقتي',
+              marqueeText: clean(d.announcementBar) || headline,
+            },
+          }
+        : {}),
     };
     // Rebind the local template reference via Object.assign on a copy
     // is avoided: palette/storeName below read mergedTemplate fields
@@ -459,10 +491,32 @@ export function templateCardTheme(
         slot += 1;
       }
     }
+    // Real adaptation overrides (2026-12-19): native hardcoded
+    // copy/photos -> niche variants. Badge is honest: it renders
+    // only when overrides actually exist (engine loaded + adapted).
+    const adaptation = adapted
+      ? adaptationOverridesLite(template.id, d, relation, {
+          forceAll: HARDCODED_COPY_TEMPLATE_IDS.has(template.id),
+          categories: rawCats.filter((c) => c !== 'الكل'),
+          imageTargets: [heroUrl],
+        })
+      : null;
+    if (adaptation) {
+      for (const [from, to] of Object.entries(adaptation.images)) {
+        if (!overridesMap[from]) overridesMap[from] = to;
+      }
+    }
     bpExtras = {
       logoUrl: bp.urls.logo,
       showStoreNameWithLogo: d.showStoreNameWithLogo,
-      brandAdapted: adapted,
+      brandAdapted: Boolean(adaptation),
+      brandCopyOverrides: adaptation?.copy,
+      brandHeadline: adapted ? headline : undefined,
+      brandEyebrow: adapted
+        ? rawCats.find((c) => c !== 'الكل') || suggestionCopy?.categories[0]
+        : undefined,
+      brandSubtitle: adapted ? bpTagline : undefined,
+      brandCta: adapted ? 'تسوق دلوقتي' : undefined,
       whatsappNumber: clean(d.whatsappPhone),
       announcementText: clean(d.announcementBar),
       locationText: clean(d.locationText),
@@ -556,6 +610,7 @@ export function heroCtaLabelForTemplate(template: StudioTemplateMeta, lang: Stor
   return label ?? `تسوق ${template.categoryBadge}`;
 }
 export function heroCtaLabel(theme: TemplateCardTheme, lang: StoreLanguage = 'ar'): string {
+  if (theme.brandAdapted) return theme.brandCta ?? 'تسوق دلوقتي';
   return heroCtaLabelForTemplate(theme.template, lang);
 }
 
@@ -4587,11 +4642,12 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
  */
 function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
   const taglineAr = (override ?? getTemplateOverride(theme.template.id))?.layoutConfig?.taglineAr;
-  const headline =
-    taglineAr ??
-    theme.template.eo?.heroLine ??
-    theme.tagline ??
-    coverHeadline(theme.template.description, 48);
+  const headline = theme.brandAdapted
+    ? theme.brandHeadline ?? theme.tagline ?? coverHeadline(theme.template.description, 48)
+    : taglineAr ??
+      theme.template.eo?.heroLine ??
+      theme.tagline ??
+      coverHeadline(theme.template.description, 48);
   const featured = theme.products[0];
   return {
     name: theme.storeName,
@@ -4600,8 +4656,12 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     heroImage: theme.previewImage,
     accent: theme.accent,
     headline,
-    tagline: theme.template.categoryBadge,
-    subtitle: theme.template.description,
+    tagline: theme.brandAdapted
+      ? theme.brandEyebrow ?? theme.template.categoryBadge
+      : theme.template.categoryBadge,
+    subtitle: theme.brandAdapted
+      ? theme.brandSubtitle ?? theme.template.description
+      : theme.template.description,
     featuredName: featured?.name,
     featuredPrice: featured?.price,
     products: theme.products.slice(0, 4).map((p) => ({
@@ -4609,6 +4669,7 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
       price: p.price,
       imageUrl: p.imageUrl,
       originalPrice: p.originalPrice,
+      category: p.category,
     })),
     categories: theme.categories,
     variant: heroArchetypeForTemplate(theme.template.id, theme.niche),
@@ -4618,9 +4679,10 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
       theme.niche,
       theme.template.category,
     ),
-    ctaLabel: heroCtaLabel(theme),
+    ctaLabel: theme.brandAdapted ? theme.brandCta ?? heroCtaLabel(theme) : heroCtaLabel(theme),
     logoUrl: theme.logoUrl,
     showStoreName: theme.showStoreNameWithLogo,
+    nicheAdapted: theme.brandAdapted,
     headerPreset: headerPresetForAxis(theme.axes.header),
     cardBg: theme.cardBg,
     textColor: theme.textColor,
@@ -4760,6 +4822,17 @@ const ParadigmCoverFirstFold: React.FC<{
   </div>
 );
 
+/** Boundary wrap so adapted covers replace native hardcoded
+ *  copy/photos (Special/paradigm/generic alike). No overrides =
+ *  display:contents pass-through, geometry untouched. */
+const AdaptedSurface: React.FC<{ theme: TemplateCardTheme; children: React.ReactNode }> = ({ theme, children }) => (
+  <CopyOverrideBoundary overrides={theme.brandCopyOverrides}>
+    <ImageOverrideBoundary overrides={theme.brandImageOverrides}>
+      {children}
+    </ImageOverrideBoundary>
+  </CopyOverrideBoundary>
+);
+
 /** Cover first fold at native size (1280 desktop / 390 mobile). */
 const CoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
@@ -4767,21 +4840,29 @@ const CoverFirstFold: React.FC<{
   layout: 'desktop' | 'mobile';
 }> = ({ theme, override, layout }) => {
   if (isSpecialTemplate(theme.template.id)) {
-    return <InfernoCoverFirstFold theme={theme} layout={layout} />;
+    return (
+      <AdaptedSurface theme={theme}>
+        <InfernoCoverFirstFold theme={theme} layout={layout} />
+      </AdaptedSurface>
+    );
   }
   const paradigmComponent = paradigmCoverComponentFor(theme);
   if (paradigmComponent) {
     return (
-      <ParadigmCoverFirstFold theme={theme} layout={layout} component={paradigmComponent} />
+      <AdaptedSurface theme={theme}>
+        <ParadigmCoverFirstFold theme={theme} layout={layout} component={paradigmComponent} />
+      </AdaptedSurface>
     );
   }
   return (
-    <StorefrontFirstFold
-      {...coverHeroProps(theme, override)}
-      layout={layout}
-      isCover
-      lang="ar"
-    />
+    <AdaptedSurface theme={theme}>
+      <StorefrontFirstFold
+        {...coverHeroProps(theme, override)}
+        layout={layout}
+        isCover
+        lang="ar"
+      />
+    </AdaptedSurface>
   );
 };
 
@@ -4792,8 +4873,9 @@ const CoverFirstFold: React.FC<{
  * Inert spans only — no cart side effects from a cover.
  */
 const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
-  const inferno = theme.template.id === 'inferno';
+  const inferno = theme.template.id === 'inferno' && !theme.brandAdapted;
   return (
+    <AdaptedSurface theme={theme}>
     <div
       dir={inferno ? 'ltr' : 'rtl'}
       aria-hidden="true"
@@ -4804,8 +4886,17 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         className="flex shrink-0 items-center justify-between px-4 pt-4 pb-3"
         style={{ backgroundColor: theme.cardBg }}
       >
-        <span dir="auto" className="truncate text-lg font-black">
-          {theme.storeName}
+        <span dir="auto" className="flex min-w-0 items-center gap-2 truncate text-lg font-black">
+          {theme.logoUrl && (
+            <BrandLogoMark
+              customLogoUrl={theme.logoUrl}
+              size={30}
+              background={theme.cardBg}
+              surfaceColor={theme.cardBg}
+              storeName={theme.storeName}
+            />
+          )}
+          {theme.showStoreNameWithLogo === false && theme.logoUrl ? '' : theme.storeName}
           <span aria-hidden="true" style={{ color: theme.accent }}>. </span>
         </span>
         <span
@@ -4865,6 +4956,7 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         ))}
       </div>
     </div>
+    </AdaptedSurface>
   );
 };
 
@@ -5289,7 +5381,7 @@ export const TemplateLiveStorefront: React.FC<{
   );
   const body = (
     <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
-      <CopyOverrideBoundary overrides={copyOverrides}>
+      <CopyOverrideBoundary overrides={{ ...theme.brandCopyOverrides, ...copyOverrides }}>
         <ImageOverrideBoundary overrides={theme.brandImageOverrides}>
           {rawBody}
         </ImageOverrideBoundary>

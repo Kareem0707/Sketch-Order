@@ -22,6 +22,7 @@ import { safeUrl } from './safe-url';
 import { getLoadedNicheEngine } from '../lib/brandPreviewRegistry';
 import {
   brandPreviewNicheRelation,
+  HARDCODED_COPY_TEMPLATE_IDS,
   isBrandPreviewAdapted,
   type BrandPreviewNicheRelation,
 } from '../lib/brandPreviewNicheMatch';
@@ -160,6 +161,13 @@ export function mergePreviewProducts(
       : '';
     const imageUrl =
       ownUpload ||
+      (adaptedNiche === 'fashion' && engine
+        ? engine.fashionGarmentImageUrl(
+            product.category || product.title,
+            templateSlug || adaptedNiche,
+            index,
+          ) ?? undefined
+        : undefined) ||
       selection?.products[index] ||
       (adapted ? productUrls[product.id] : undefined) ||
       inherited?.imageUrl ||
@@ -192,7 +200,16 @@ export function mergePreviewProducts(
         ? templateProducts[slot % templateProducts.length]
         : undefined;
     const imageUrl =
-      selection?.products[slot] || inherited?.imageUrl || fallbackImage;
+      (adaptedNiche === 'fashion' && engine
+        ? engine.fashionGarmentImageUrl(
+            product.category || product.title,
+            templateSlug || adaptedNiche,
+            slot,
+          ) ?? undefined
+        : undefined) ||
+      selection?.products[slot] ||
+      inherited?.imageUrl ||
+      fallbackImage;
     const convertedProduct: CustomProduct = {
       id: `brand-preview-smart-${index + 1}`,
       name: product.title,
@@ -224,6 +241,13 @@ export function mergePreviewProducts(
     const slot = head.length + i;
     const suggestion = bank.products[slot % bank.products.length];
     const imageUrl =
+      (adaptedNiche === 'fashion' && engine
+        ? engine.fashionGarmentImageUrl(
+            suggestion?.category || suggestion?.title,
+            templateSlug || adaptedNiche,
+            slot,
+          ) ?? undefined
+        : undefined) ||
       tailSelection?.products[slot % Math.max(1, tailSelection.products.length)] ||
       product.imageUrl;
     return {
@@ -465,6 +489,40 @@ export function applyBrandPreviewToConfig(
   if (storeName) mapExact(config.storeName, storeName);
   if (description && heroTitle) mapExact(config.tagline, heroTitle);
   else if (tagline) mapExact(config.tagline, tagline);
+  // Real off-niche adaptation (2026-12-19): every hardcoded native
+  // string/photo maps onto the merchant niche so Studio/Buy/bought
+  // store match the adapted cover. Merchant's own existing
+  // overrides always win (mapExact / existing image keys).
+  if (adapted && engine && nicheValid && config.templateId) {
+    const adaptation = engine.adaptationOverrides({
+      templateSlug: config.templateId,
+      niche: nicheValid,
+      subStyle: preview.subStyle,
+      forceAll: HARDCODED_COPY_TEMPLATE_IDS.has(config.templateId),
+      storeName: storeName || undefined,
+      heroTitle: heroTitle || undefined,
+      description: description || undefined,
+      categories: next.categories,
+      imageTargets: [
+        heroImage,
+        ...next.products.map((prod) => prod.imageUrl),
+      ],
+    });
+    for (const [from, to] of Object.entries(adaptation.copy)) {
+      mapExact(from, to);
+    }
+    const imageOverrides: Record<string, string> = {
+      ...(config.imageOverrides ?? {}),
+    };
+    let imagesChanged = false;
+    for (const [from, to] of Object.entries(adaptation.images)) {
+      if (imageOverrides[from] === undefined) {
+        imageOverrides[from] = to;
+        imagesChanged = true;
+      }
+    }
+    if (imagesChanged) next.imageOverrides = imageOverrides;
+  }
   if (overridesChanged) next.copyOverrides = overrides;
 
   return next;

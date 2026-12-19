@@ -67,7 +67,13 @@ export const ImageOverrideBoundary: React.FC<{
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const map: Record<string, string> = { ...(overrides ?? {}) };
+    // Keys may arrive as full URLs (brand-preview adaptation) or
+    // pre-normalized slot keys (Studio config): normalize all so
+    // replacementFor's query-insensitive lookup always hits.
+    const map: Record<string, string> = {};
+    for (const [k, v] of Object.entries(overrides ?? {})) {
+      map[imageOverrideKey(k)] = v;
+    }
     if (heroImage && heroDefault) {
       map[imageOverrideKey(heroDefault)] = heroImage;
     }
@@ -108,7 +114,13 @@ export const ImageOverrideBoundary: React.FC<{
         if (t.src === undefined) {
           t.src = cur || firstSrcsetUrl(curSrcset);
           t.srcset = curSrcset;
-        } else if (isFreshOriginal(cur, t.src, t.appliedSrc)) {
+        } else if (
+          isFreshOriginal(cur, t.src, t.appliedSrc) &&
+          // A component onError fallback (e.g. Inferno local hero)
+          // must not adopt as the new original while an override
+          // for the tracked original exists — reapply below.
+          !replacementFor(t.src)
+        ) {
           t.src = cur;
           t.srcset = curSrcset;
           t.appliedSrc = undefined;

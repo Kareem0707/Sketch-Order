@@ -122,7 +122,7 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
           .map((p) => ({ n: p.name, p: p.price, img: p.imageUrl })),
       }
     : tplIn;
-  const inferno = tpl.id === 'inferno';
+  const inferno = tpl.id === 'inferno' && !adapted;
   const heroFold = (
     <div
       className="relative flex h-full w-full flex-col overflow-hidden"
@@ -174,7 +174,7 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
       </div>
     </div>
   );
-  const stage = mode === 'desktop' ? heroFold : <LiteMobileStage tpl={tpl} heroFold={heroFold} />;
+  const stage = mode === 'desktop' ? heroFold : <LiteMobileStage tpl={tpl} heroFold={heroFold} adapted={adapted} />;
   if (!adapted) return stage;
   return (
     <div className="relative h-full w-full">
@@ -205,8 +205,8 @@ const LITE_SHEET_VARIANTS: Variants = {
   show: { y: 14, opacity: 1, transition: { ...LITE_SPRING, delay: 0.14 } },
   hover: { y: 8, opacity: 1, transition: { ...LITE_SPRING, delay: 0 } },
 };
-const LiteMobileStage: React.FC<{ tpl: HomeFlagshipLite; heroFold: React.ReactNode }> = ({ tpl, heroFold }) => {
-  const inferno = tpl.id === 'inferno';
+const LiteMobileStage: React.FC<{ tpl: HomeFlagshipLite; heroFold: React.ReactNode; adapted?: boolean }> = ({ tpl, heroFold, adapted }) => {
+  const inferno = tpl.id === 'inferno' && !adapted;
   const reduceMotion = useReducedMotion();
   const productsFold = (
     <div
