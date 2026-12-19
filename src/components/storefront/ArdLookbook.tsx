@@ -23,6 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   Check,
@@ -949,9 +950,10 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
       <div dir="rtl" className="ard-root">
         <style>{ARD_CSS}</style>
         <header className="ard-mheader ard-liquid">
+          <MerchantLogoMark size={34} />
           <button
             type="button"
-            className="ard-logo"
+            className="ard-logo" data-paradigm-wordmark
             onClick={onBackToHome}
             aria-label="أَرْض // ARD"
           >
@@ -1060,9 +1062,10 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
     <div dir="rtl" className="ard-root">
       <style>{ARD_CSS}</style>
       <header className="ard-header ard-liquid">
+        <MerchantLogoMark size={34} />
         <button
           type="button"
-          className="ard-logo"
+          className="ard-logo" data-paradigm-wordmark
           onClick={onBackToHome}
           aria-label="أَرْض // ARD"
         >

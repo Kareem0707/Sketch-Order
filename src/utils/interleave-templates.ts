@@ -76,6 +76,18 @@ export interface InterleavableTemplate {
   arch?: string;
   font?: string;
   mark?: string;
+  /** Module 5 structural-diversity axes. When `structural` is
+   *  supplied on the interleaved set, the structural solver below
+   *  runs instead of the legacy greedy: hard 0 same structural
+   *  architecture in any 3x3 window (no repeat within 8 positions,
+   *  in both the full pinned sequence and the visible grid sequence
+   *  with Specials lifted out), hard 0 adjacent same polarity /
+   *  display font, and adjacent same photo-source minimised to its
+   *  counting floor (the pinned head and the 87/66 unsplash/pexels
+   *  split make 0 mathematically impossible — see solver header). */
+  structural?: string;
+  polarity?: string;
+  photoSource?: string;
 }
 
 /** Boundary neighbours for sequential scoring (flagship pins). */
@@ -614,6 +626,315 @@ export function pinFlagshipTemplates<T extends { id: string }>(items: readonly T
   return [...top, ...middle, ...(lastItem ? [lastItem] : [])];
 }
 
+// ---------------------------------------------------------------------------
+// Structural-diversity solver (Module 5, 2026-12-19).
+//
+// Orders the non-pinned gallery set under hard constraints, given
+// the settled pinned head (Specials + flagships) and Darb last:
+//   - 0 same structural architecture in any 3x3 grid window. A 3x3
+//     window in the 3-column grid is 9 consecutive positions, so
+//     this is exactly "no structural repeat within 8 positions".
+//     Enforced in BOTH sequences the visitor sees: the full pinned
+//     sequence, and the visible flexible grid (Specials lifted into
+//     their own section, so the grid head is the 7 flagships).
+//   - 0 adjacent same hero polarity and 0 adjacent same display
+//     font, including the Volt -> first and last -> Darb boundaries.
+//     (Inside the pinned head itself polarity repeats twice —
+//     Inferno/Monolith dark, Sketch/Volt dark — that order is
+//     settled product behaviour and is reported, not hidden.)
+//   - Adjacent same photo-source minimised to its counting floor.
+//     0 is impossible: covers are 87 unsplash / 66 pexels, the
+//     pinned head alone is a 10-pexels run then a 7-unsplash run
+//     (15 repeats), and the 135-card middle (79 unsplash /
+//     56 pexels, unsplash on both boundaries) needs >= 24 repeats
+//     by pigeonhole. Floor for the whole gallery = 39; the solver
+//     reaches it (scripts/structural-diversity.ts proves it).
+// Soft goals, in weight order: photo-source repeats, adjacent
+// category / hero-architecture / brand-mark repeats, same stage
+// theme horizontally and vertically, same layout archetype
+// vertically. Greedy placement with urgency terms, then bounded
+// deterministic swap repair that never breaks a hard constraint.
+// ---------------------------------------------------------------------------
+
+interface StructuralContext<T extends InterleavableTemplate> {
+  /** Pinned head of the full sequence (Specials + flagships). */
+  prefix: readonly T[];
+  /** Pinned head of the visible grid (flagships only). */
+  visiblePrefix: readonly T[];
+  /** Pinned last card (Darb), if present. */
+  next?: T;
+}
+
+function structuralHardOk<T extends InterleavableTemplate>(
+  candidate: T,
+  placed: readonly T[],
+  visiblePlaced: readonly T[],
+  remainingAfter: number,
+  next: T | undefined,
+): boolean {
+  // 3x3 window: no structural repeat within the previous 8, in
+  // either sequence.
+  for (const seq of [placed, visiblePlaced]) {
+    for (let i = Math.max(0, seq.length - 8); i < seq.length; i++) {
+      if (seq[i].structural && seq[i].structural === candidate.structural) return false;
+    }
+  }
+  const prev = placed[placed.length - 1];
+  if (prev) {
+    if (candidate.polarity && prev.polarity === candidate.polarity) return false;
+    if (candidate.font && prev.font === candidate.font) return false;
+  }
+  if (next) {
+    // Darb's architecture must stay out of the final 8 middle slots
+    // or the closing 3x3 window repeats it.
+    if (remainingAfter < 8 && candidate.structural === next.structural) return false;
+    if (remainingAfter === 0) {
+      if (candidate.polarity && next.polarity === candidate.polarity) return false;
+      if (candidate.font && next.font === candidate.font) return false;
+    }
+  }
+  return true;
+}
+
+/** Soft cost of a full middle ordering (lower is better). */
+function structuralSoftCost<T extends InterleavableTemplate>(
+  middle: readonly T[],
+  context: StructuralContext<T>,
+): number {
+  const seq: T[] = [
+    ...(context.prefix[context.prefix.length - 1]
+      ? [context.prefix[context.prefix.length - 1] as T]
+      : []),
+    ...middle,
+    ...(context.next ? [context.next] : []),
+  ];
+  let cost = 0;
+  for (let i = 0; i + 1 < seq.length; i++) {
+    const a = seq[i];
+    const b = seq[i + 1];
+    if (a.photoSource && a.photoSource === b.photoSource) cost += 100;
+    if (a.category && a.category === b.category) cost += 30;
+    if (a.arch && a.arch === b.arch) cost += 30;
+    if (a.mark && a.mark === b.mark) cost += 20;
+    // Horizontal grid neighbours (same row of the visible grid):
+    // the middle starts after the visible prefix, so row phase is
+    // offset by the visible prefix length.
+    const visibleIndex = context.visiblePrefix.length + i - 1;
+    if (visibleIndex >= 0 && visibleIndex % COLUMNS !== COLUMNS - 1) {
+      if (a.stageTheme === b.stageTheme) cost += 3;
+    }
+  }
+  // Vertical neighbours in the visible grid.
+  const visible: T[] = [...context.visiblePrefix, ...middle, ...(context.next ? [context.next] : [])];
+  for (let i = 0; i + COLUMNS < visible.length; i++) {
+    if (visible[i].stageTheme === visible[i + COLUMNS].stageTheme) cost += 1;
+    if (layoutArchetypeFor(visible[i]) === layoutArchetypeFor(visible[i + COLUMNS])) cost += 2;
+  }
+  return cost;
+}
+
+/** Hard-constraint violations in a middle ordering (0 = legal). */
+function structuralViolations<T extends InterleavableTemplate>(
+  middle: readonly T[],
+  context: StructuralContext<T>,
+): number {
+  let violations = 0;
+  for (const prefix of [context.prefix, context.visiblePrefix]) {
+    const seq = [...prefix, ...middle, ...(context.next ? [context.next] : [])];
+    for (let i = 0; i < seq.length; i++) {
+      for (let j = i + 1; j <= Math.min(i + 8, seq.length - 1); j++) {
+        if (seq[i].structural && seq[i].structural === seq[j].structural) violations++;
+      }
+    }
+  }
+  const seq = [
+    ...(context.prefix[context.prefix.length - 1]
+      ? [context.prefix[context.prefix.length - 1] as T]
+      : []),
+    ...middle,
+    ...(context.next ? [context.next] : []),
+  ];
+  for (let i = 0; i + 1 < seq.length; i++) {
+    if (seq[i].polarity && seq[i].polarity === seq[i + 1].polarity) violations++;
+    if (seq[i].font && seq[i].font === seq[i + 1].font) violations++;
+  }
+  return violations;
+}
+
+export function interleaveStructural<T extends InterleavableTemplate>(
+  rest: readonly T[],
+  context: StructuralContext<T>,
+): T[] {
+  // Deterministic restarts: the greedy can paint itself into a
+  // corner in the tail (every remaining card blocked by the window
+  // or an adjacency rule). Each attempt perturbs the soft weights
+  // and tie-breaks; the first hard-legal ordering with the lowest
+  // soft cost wins. Attempt 0 is the tuned default and normally
+  // succeeds alone.
+  let bestMiddle: T[] | undefined;
+  let bestObjective = Infinity;
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const remaining = [...rest];
+    const placed: T[] = [...context.prefix];
+    const visiblePlaced: T[] = [...context.visiblePrefix];
+    const middle: T[] = [];
+    const counts = new Map<string, number>();
+    const bump = (key: string | undefined, delta: number) => {
+      if (key) counts.set(key, (counts.get(key) ?? 0) + delta);
+    };
+    for (const t of remaining) {
+      bump(`s:${t.structural}`, 1);
+      bump(`p:${t.photoSource}`, 1);
+      bump(`o:${t.polarity}`, 1);
+      bump(`f:${t.font}`, 1);
+    }
+    const hash = (id: string): number => {
+      let h = attempt * 2654435761;
+      for (let i = 0; i < id.length; i++) h = (h * 37 + id.charCodeAt(i)) >>> 0;
+      return (h % 1000) / 1000;
+    };
+    const photoWeight = 100 - attempt * 4;
+    const categoryWeight = 30 + (attempt % 3) * 12;
+    const urgency = 2 + (attempt % 4) * 0.7;
+
+    while (remaining.length > 0) {
+      const prev = placed[placed.length - 1];
+      let best: T | undefined;
+      let bestScore = Infinity;
+      for (const candidate of remaining) {
+        if (
+          !structuralHardOk(candidate, placed, visiblePlaced, remaining.length - 1, context.next)
+        ) {
+          continue;
+        }
+        let score = attempt === 0 ? 0 : hash(candidate.id) * attempt * 0.6;
+        if (prev) {
+          if (candidate.photoSource && candidate.photoSource === prev.photoSource) score += photoWeight;
+          if (candidate.category && candidate.category === prev.category) score += categoryWeight;
+          if (candidate.arch && candidate.arch === prev.arch) score += 30;
+          if (candidate.mark && candidate.mark === prev.mark) score += 20;
+          if (candidate.stageTheme === prev.stageTheme) score += 4;
+        }
+        // Urgency: spend architectures / sources / polarities with
+        // the most cards left first, or the tail cannot satisfy
+        // the window and adjacency rules.
+        score -= (counts.get(`s:${candidate.structural}`) ?? 0) * urgency;
+        score -= (counts.get(`p:${candidate.photoSource}`) ?? 0) * 0.3;
+        score -= (counts.get(`o:${candidate.polarity}`) ?? 0) * 0.2;
+        score -= (counts.get(`f:${candidate.font}`) ?? 0) * 0.2;
+        if (score < bestScore) {
+          bestScore = score;
+          best = candidate;
+        }
+      }
+      if (!best) break; // cornered: discard this attempt
+      remaining.splice(remaining.indexOf(best), 1);
+      bump(`s:${best.structural}`, -1);
+      bump(`p:${best.photoSource}`, -1);
+      bump(`o:${best.polarity}`, -1);
+      bump(`f:${best.font}`, -1);
+      middle.push(best);
+      placed.push(best);
+      visiblePlaced.push(best);
+    }
+    if (remaining.length > 0) continue;
+
+    // Swap repair: strictly reduce the objective (hard violations
+    // dominate, then soft cost). Only positions that currently
+    // contribute an adjacency repeat are swap sources, so this
+    // stays cheap enough for the gallery's first paint.
+    // A completed greedy attempt is hard-legal by construction
+    // (every placement passed structuralHardOk); repair only has
+    // to keep it legal, which a local check around the two swapped
+    // positions decides — full revalidation per swap would cost
+    // ~1s on the gallery's first paint.
+    const swapLegal = (i: number, j: number): boolean => {
+      for (const prefix of [context.prefix, context.visiblePrefix]) {
+        const seq = [...prefix, ...middle, ...(context.next ? [context.next] : [])];
+        for (const pos of [prefix.length + i, prefix.length + j]) {
+          for (let k = Math.max(0, pos - 8); k <= Math.min(pos + 8, seq.length - 1); k++) {
+            if (k !== pos && seq[k].structural && seq[k].structural === seq[pos].structural) {
+              return false;
+            }
+          }
+        }
+      }
+      const seq = [
+        ...(context.prefix[context.prefix.length - 1]
+          ? [context.prefix[context.prefix.length - 1] as T]
+          : []),
+        ...middle,
+        ...(context.next ? [context.next] : []),
+      ];
+      for (const pos of [i + 1, j + 1]) {
+        for (const k of [pos - 1, pos]) {
+          if (k < 0 || k + 1 >= seq.length) continue;
+          if (seq[k].polarity && seq[k].polarity === seq[k + 1].polarity) return false;
+          if (seq[k].font && seq[k].font === seq[k + 1].font) return false;
+        }
+      }
+      return true;
+    };
+    let current = structuralSoftCost(middle, context);
+    let evaluations = 0;
+    for (let pass = 0; pass < 40 && current > 0 && evaluations < 600; pass++) {
+      const seq: T[] = [
+        ...(context.prefix[context.prefix.length - 1]
+          ? [context.prefix[context.prefix.length - 1] as T]
+          : []),
+        ...middle,
+        ...(context.next ? [context.next] : []),
+      ];
+      const bad = new Set<number>();
+      for (let i = 0; i + 1 < seq.length; i++) {
+        const a = seq[i];
+        const b = seq[i + 1];
+        if (
+          (a.photoSource && a.photoSource === b.photoSource) ||
+          (a.category && a.category === b.category) ||
+          (a.arch && a.arch === b.arch) ||
+          (a.mark && a.mark === b.mark) ||
+          (a.polarity && a.polarity === b.polarity) ||
+          (a.font && a.font === b.font)
+        ) {
+          if (i - 1 >= 0) bad.add(i - 1);
+          if (i < middle.length) bad.add(i);
+        }
+      }
+      let improved = false;
+      outer: for (const i of bad) {
+        for (let j = 0; j < middle.length && evaluations < 600; j++) {
+          if (j === i) continue;
+          evaluations++;
+          const tmp = middle[i];
+          middle[i] = middle[j];
+          middle[j] = tmp;
+          const next = structuralSoftCost(middle, context);
+          if (next < current && swapLegal(i, j)) {
+            current = next;
+            improved = true;
+            break outer;
+          }
+          middle[j] = middle[i];
+          middle[i] = tmp;
+        }
+      }
+      if (!improved) break;
+    }
+    if (current < bestObjective) {
+      bestObjective = current;
+      bestMiddle = [...middle];
+      if (structuralViolations(middle, context) === 0) break;
+    }
+  }
+  // Total-permutation fallback (heavily filtered subsets where no
+  // attempt completes): legacy interleave order.
+  return bestMiddle ?? interleaveTemplatesForDiversity(rest, {
+    prev: context.prefix[context.prefix.length - 1],
+    next: context.next,
+  });
+}
+
 /**
  * Default "الكل" gallery order: showcase flagships pinned, the remaining
  * templates interleaved for grid diversity (unchanged algorithm), Darb
@@ -635,8 +956,23 @@ export function interleaveWithFlagshipPins<T extends InterleavableTemplate>(
     prev: topPresent[topPresent.length - 1],
     next: byId.get(FLAGSHIP_LAST_TEMPLATE_ID),
   };
+  // Module 5: when the caller supplies structural architectures,
+  // the structural solver orders the middle under the 3x3-window /
+  // polarity / font hard constraints (photo-source at its floor).
+  // The visible grid lifts Specials into their own section, so its
+  // pinned head is the flagships after the Specials.
+  const orderedRest =
+    rest.length > 0 && rest.every((t) => t.structural)
+      ? interleaveStructural(rest, {
+          prefix: topPresent,
+          visiblePrefix: topPresent.filter(
+            (t) => !SPECIAL_FIRST_TEMPLATE_IDS.includes(t.id),
+          ),
+          next: boundaries.next,
+        })
+      : interleaveTemplatesForDiversity(rest, boundaries);
   return pinFlagshipTemplates([
     ...templates.filter((t) => pinned.has(t.id)),
-    ...interleaveTemplatesForDiversity(rest, boundaries),
+    ...orderedRest,
   ]);
 }

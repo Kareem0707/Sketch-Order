@@ -11,6 +11,13 @@ import type {
 } from '../context/GlobalBrandPreviewContext';
 import type { CustomProduct } from '../types';
 import type * as NicheMediaEngine from '../utils/nicheMediaEngine';
+import {
+  isBrandPreviewAdapted,
+  type BrandPreviewNicheRelation,
+} from './brandPreviewNicheMatch';
+
+export type { BrandPreviewNicheRelation } from './brandPreviewNicheMatch';
+export { isBrandPreviewAdapted } from './brandPreviewNicheMatch';
 
 export type NicheMediaEngineModule = typeof NicheMediaEngine;
 
@@ -143,9 +150,16 @@ export function nicheUrlsForTemplateLite(
   templateId: string,
   preview: GlobalBrandPreviewData,
   urls: BrandPreviewUrls,
+  relation: BrandPreviewNicheRelation = 'off',
 ): { hero?: string; secondary?: string; products: string[] } {
   const engine = nicheEngine;
+  // Same-niche preservation (module 1): a template already built
+  // for the merchant's niche keeps its native hero/secondary —
+  // only the merchant's own uploads replace them. 'none' (no /
+  // general merchant niche) behaves the same.
+  const adapted = isBrandPreviewAdapted(relation, preview.nicheMatchImages);
   const selection =
+    adapted &&
     engine &&
     preview.niche &&
     preview.nicheMatchImages !== false &&
@@ -161,15 +175,11 @@ export function nicheUrlsForTemplateLite(
     hero:
       (preview.heroImageId ? urls.hero : undefined) ||
       selection?.hero ||
-      (!preview.heroImageId && preview.nicheMatchImages !== false
-        ? urls.hero
-        : undefined),
+      (adapted && !preview.heroImageId ? urls.hero : undefined),
     secondary:
       (preview.secondaryImageId ? urls.secondary : undefined) ||
       selection?.secondary ||
-      (!preview.secondaryImageId && preview.nicheMatchImages !== false
-        ? urls.secondary
-        : undefined),
+      (adapted && !preview.secondaryImageId ? urls.secondary : undefined),
     products: selection?.products ?? [],
   };
 }
@@ -191,6 +201,7 @@ export function mergePreviewProductsLite(
   productUrls: Record<string, string>,
   fallbackImage: string,
   templateSlug?: string,
+  relation: BrandPreviewNicheRelation = 'off',
 ): CustomProduct[] {
   const mine = (preview.products ?? []).filter((p) => p.title.trim()).slice(0, 12);
   const engine = nicheEngine;
@@ -198,8 +209,16 @@ export function mergePreviewProductsLite(
     engine && preview.niche && engine.isBrandPreviewNiche(preview.niche)
       ? preview.niche
       : undefined;
+  // Same/none: native product photos + copy survive; merchant
+  // products still apply (explicit), inheriting native images.
+  // Off (adapted): niche images everywhere, smartComplete
+  // suggestions, and the template tail is fully transformed
+  // (niche image + suggestion title/category cycling) so an
+  // off-niche cover never shows native-niche products below the
+  // merchant's own.
+  const adapted = isBrandPreviewAdapted(relation, preview.nicheMatchImages);
   const nicheImages =
-    engine && niche && preview.nicheMatchImages !== false
+    adapted && engine && niche
       ? engine.nicheMediaForTemplate({
           niche,
           subStyle: preview.subStyle,
@@ -208,12 +227,15 @@ export function mergePreviewProductsLite(
         })?.products ?? []
       : [];
   const smart =
+    adapted &&
     engine && niche && preview.smartComplete === true && mine.length < 2
       ? engine
-          .smartCompleteSuggestions(niche, preview.subStyle)
+          .smartCompleteSuggestions(niche, preview.subStyle, templateSlug)
           .products.slice(0, 4 - mine.length)
       : [];
-  if (mine.length === 0 && smart.length === 0) return templateProducts;
+  if (mine.length === 0 && smart.length === 0 && !adapted) {
+    return templateProducts;
+  }
   const mapped: CustomProduct[] = mine.map((p, i) => {
     const inherit = templateProducts[i % Math.max(1, templateProducts.length)];
     const ownUpload = p.imageId ? productUrls[p.id] : undefined;
@@ -223,13 +245,20 @@ export function mergePreviewProductsLite(
       price: p.price,
       originalPrice:
         p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : undefined,
-      category: p.category?.trim() || inherit?.category || preview.categories?.[0] || 'عام',
+      category:
+        p.category?.trim() ||
+        (adapted
+          ? preview.categories?.[0] ||
+            engine?.smartCompleteSuggestions(niche!, preview.subStyle, templateSlug).categories[0]
+          : inherit?.category) ||
+        preview.categories?.[0] ||
+        'عام',
       description: p.description,
       imageUrl:
         ownUpload ||
         nicheImages[i] ||
-        // Derived (non-imageId) URL only while niche matching is on.
-        (preview.nicheMatchImages !== false ? productUrls[p.id] : undefined) ||
+        // Derived (non-imageId) URL only while adapting off-niche.
+        (adapted ? productUrls[p.id] : undefined) ||
         inherit?.imageUrl ||
         fallbackImage,
       sizes: ['M', 'L', 'XL'],
@@ -249,9 +278,51 @@ export function mergePreviewProductsLite(
     sizes: ['M', 'L', 'XL'],
   }));
   const head = [...mapped, ...suggested];
-  return preview.productMergeMode === 'only_mine'
-    ? head
-    : [...head, ...templateProducts];
+  if (preview.productMergeMode === 'only_mine') return head;
+  if (!adapted || !engine || !niche) return [...head, ...templateProducts];
+  const bank = engine.smartCompleteSuggestions(niche, preview.subStyle, templateSlug);
+  const tail = templateProducts.map((product, i) => {
+    const slot = head.length + i;
+    const suggestion = bank.products[slot % Math.max(1, bank.products.length)];
+    const imageUrl = nicheImages[slot % Math.max(1, nicheImages.length)] || product.imageUrl;
+    return {
+      ...product,
+      name: suggestion?.title || product.name,
+      category:
+        suggestion?.category || preview.categories?.[0] || bank.categories[0] || product.category,
+      description: suggestion?.description || '',
+      imageUrl,
+      gallery: imageUrl ? [imageUrl] : product.gallery,
+    };
+  });
+  return [...head, ...tail];
+}
+
+/** Off-niche suggestion copy/categories for card surfaces (module
+ *  1 full transform): fills ONLY fields the merchant left empty.
+ *  Null when same/none, niche matching is off, or the lazy engine
+ *  has not loaded yet (context derived URLs carry meanwhile). */
+export function nicheSuggestionCopyLite(
+  preview: GlobalBrandPreviewData,
+  relation: BrandPreviewNicheRelation,
+  templateSlug?: string,
+): { heroTitle: string; description: string; categories: string[]; tone: string } | null {
+  const engine = nicheEngine;
+  if (
+    !engine ||
+    !preview.niche ||
+    !engine.isBrandPreviewNiche(preview.niche) ||
+    !isBrandPreviewAdapted(relation, preview.nicheMatchImages)
+  ) {
+    return null;
+  }
+  const bank = engine.smartCompleteSuggestions(preview.niche, preview.subStyle, templateSlug);
+  return {
+    tone: bank.tone,
+    heroTitle: bank.heroTitle,
+    description: bank.description,
+    categories: bank.categories.slice(0, 4),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
@@ -1442,7 +1443,8 @@ function MeterDesktop({ props, core }: { props: MeterOSProps; core: MeterCore })
         style={{ height: '100dvh' }}
         topBar={(os) => (
           <div className="meter-topbar">
-            <div className="meter-brand">
+            <MerchantLogoMark size={34} />
+            <div className="meter-brand" data-paradigm-wordmark>
               <span className="meter-brand-dot" />
               <span className="meter-brand-name">STORE OS <span style={mono}>// مِتر</span></span>
               <span className="meter-brand-ver" style={mono}>DROP 05 • شحن 48 ساعة</span>
@@ -1575,7 +1577,8 @@ function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) 
       <style>{METER_CSS}</style>
 
       <div className="meter-mstatus">
-        <div className="meter-brand">
+        <MerchantLogoMark size={34} />
+            <div className="meter-brand" data-paradigm-wordmark>
           <span className="meter-brand-dot" />
           <span className="meter-brand-name">STORE OS <span style={mono}>// مِتر</span></span>
         </div>

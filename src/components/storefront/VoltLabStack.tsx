@@ -17,6 +17,7 @@
 // URLs, no women's photos — supplement tubs / gear only).
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   Check,
@@ -379,7 +380,8 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <MerchantLogoMark size={34} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }} data-paradigm-wordmark>
           <span
             style={{
               width: 40,

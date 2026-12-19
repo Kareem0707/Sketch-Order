@@ -22,6 +22,7 @@
 // viewed first-hand 2026-12-10 (see /tmp/b16/kadr-data.txt).
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   Aperture,
@@ -348,7 +349,8 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         style={{ backgroundColor: 'rgba(22,19,15,0.94)', borderColor: 'rgba(242,237,227,0.12)' }}
       >
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
-          <div className="flex items-center gap-2">
+          <MerchantLogoMark size={34} />
+          <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full"
               style={{ backgroundColor: '#D9A441', color: '#16130F' }}

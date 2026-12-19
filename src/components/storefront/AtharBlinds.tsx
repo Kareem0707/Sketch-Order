@@ -12,6 +12,7 @@
 // is the only matchMedia use, and only to gate fine-pointer hover.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import {
   ArrowRight,
   BadgeCheck,
@@ -343,7 +344,8 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
             <ArrowRight className="w-4 h-4" />
           </button>
         )}
-        <div className="min-w-0">
+        <MerchantLogoMark size={34} />
+        <div className="min-w-0" data-paradigm-wordmark>
           <p className="font-black text-lg leading-none tracking-wide" style={{ color: IVORY }}>
             أَثَر <span className="text-xs font-bold tracking-[0.3em]" style={{ color: GOLD }}>ATHAR</span>
           </p>

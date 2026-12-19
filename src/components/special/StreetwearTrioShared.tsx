@@ -9,7 +9,7 @@ import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import type { CustomProduct, TextHighlightRule } from '../../types';
 import { StoreLanguagePill, type StoreLanguage } from '../storefront/storeLanguage';
-import { BrandLogoMark } from '../storefront/BrandLogoMark';
+import { BrandLogoMark, useStoreBrand } from '../storefront/BrandLogoMark';
 import { StyledRichHeadline, rulesForFields } from '../storefront/StyledRichHeadline';
 import { SketchBadge } from '../footer/SketchBadge';
 import type { SpecialAccentTokens } from '../../utils/special-color-tokens';
@@ -41,6 +41,8 @@ export const trioRootStyle = (
 export const TrioHeader: React.FC<{
   slug: string;
   storeName: string;
+  logoUrl?: string | null;
+  showStoreNameWithLogo?: boolean;
   highlights?: TextHighlightRule[];
   lang: StoreLanguage;
   onLang: (l: StoreLanguage) => void;
@@ -52,7 +54,11 @@ export const TrioHeader: React.FC<{
   onCart: () => void;
   desktop: boolean;
   radius: number;
-}> = (p) => (
+}> = (p) => {
+  const brand = useStoreBrand();
+  const logoUrl = p.logoUrl ?? brand.logoUrl;
+  const showName = p.showStoreNameWithLogo ?? brand.showStoreNameWithLogo;
+  return (
   <header
     className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3"
     style={{
@@ -65,17 +71,20 @@ export const TrioHeader: React.FC<{
       <BrandLogoMark
         templateSlug={p.slug}
         storeName={p.storeName}
+        customLogoUrl={logoUrl}
         size={36}
         background={p.tokens.accentStrong}
         color={p.tokens.accentInk}
         radius={p.radius}
       />
-      <span className="min-w-0 truncate">
-        <StyledRichHeadline
-          text={p.storeName}
-          rules={rulesForFields(p.highlights, ['heroTitle'])}
-        />
-      </span>
+      {!(logoUrl && showName === false) && (
+        <span className="min-w-0 truncate">
+          <StyledRichHeadline
+            text={p.storeName}
+            rules={rulesForFields(p.highlights, ['heroTitle'])}
+          />
+        </span>
+      )}
     </p>
     <div className="flex shrink-0 items-center gap-2">
       <StoreLanguagePill value={p.lang} onChange={p.onLang} dark={p.dark} />
@@ -106,7 +115,8 @@ export const TrioHeader: React.FC<{
       </button>
     </div>
   </header>
-);
+  );
+};
 
 export const TrioTagline: React.FC<{
   text: string;

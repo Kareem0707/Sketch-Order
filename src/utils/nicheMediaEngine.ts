@@ -1,4 +1,5 @@
-// Sketch Order — Module 4 niche media engine (2026-12-19).
+// Sketch Order — niche media + copy engine (Module 4, 2026-12-19;
+// Modules 2+3 garment pools / allocator / copy bank, 2026-12-19).
 //
 // One dependency-free module, three jobs:
 //   1. Registry of VERIFIED catalog photos per niche/subStyle,
@@ -91,7 +92,7 @@ export const SUB_STYLES_BY_NICHE: Record<
   BrandPreviewNiche,
   readonly BrandPreviewSubStyle[]
 > = {
-  fashion: ['streetwear_oversized', 'classic_atelier', 'modest_editorial'],
+  fashion: ['streetwear_oversized', 'classic_atelier', 'modest_editorial', 'sportswear'],
   food: ['culinary_dark', 'specialty_coffee'],
   perfume: ['oriental_oud', 'fresh_luxury'],
   electronics: ['gaming_setup', 'minimal_tech'],
@@ -170,6 +171,27 @@ export function normalizeSubStyle(
 // ---------------------------------------------------------------------------
 // Photo registry — Pexels ids harvested from productPools (see header).
 // URL form is byte-identical to the pool's own pexelsUrl().
+//
+// Module 2 (2026-12-19): garment-first fashion purge. Fashion pools
+// were re-curated from thumbnail montages of POOL_FASHION[0..239] +
+// POOL_FITNESS[0..95] (viewed 2026-12-19): face-dominant portraits
+// (head-and-shoulders / face close-ups), sneaker-only and kids
+// entries are OUT; full/three-quarter garment shots, back views,
+// flat-lays and racks are IN, subtagged streetwear (48) / classic
+// (48) / modest (37) / sport (40) = 159 distinct garment photos.
+// Meter native imagery (preview 5531551 + explicit SKUs 31510093,
+// 10346849, 8217509, 3748221, 10326922, 14188881) is not in any
+// pool — checked, nothing to purge. Other niches expanded to
+// 25-40 per subStyle from existing verified pool ids only, selected
+// round-robin by pool cycle subject (jewelry/watches off-subject
+// cycle entries — watches/perfume/glasses — purged; jewelry reaches
+// 30 with luxury-adjacent gold/steel watch ids, car_care 31 with
+// service/detail shots first then polished-exterior result shots).
+// Sub-pools under 24 (classic_leather 17, classic_watch 19,
+// kids_fashion 20 — subject-pure ceilings in the verified catalog)
+// allocate from their niche union so the 24-window hero guarantee
+// still holds. HEAD sample 2026-12-19: 96/96 (first/middle/last of
+// every sub-pool) returned 200. No invented URLs.
 // ---------------------------------------------------------------------------
 
 const pexelsUrl = (id: number): string =>
@@ -180,100 +202,249 @@ export const NICHE_MEDIA_REGISTRY: Record<
   Partial<Record<BrandPreviewSubStyle, readonly number[]>>
 > = {
   fashion: {
-    // POOL_FASHION: بنطلون كارجو بقصة واسعة، تيشيرت قطن أسود بقصة أوفر سايز، تيشيرت قطن أوفر سايز — أبيض، تيشيرت قطن بطبعة جرافيك، سنيكرز رانر للستريت اليومي، سويت شيرت قطن بقصة مريحة، هودي أوفر سايز بطبعة جرافيك، هودي قطن ثقيل بسحاب أمامي
-    streetwear_oversized: [18089951, 11447245, 6311629, 8499297, 21050246, 5319570, 29052460, 2016146, 15779643, 6311585, 5319493, 11048341, 12204425, 1183275, 8217507, 1750564, 14461018, 8217520, 4662513, 35265418],
-    // POOL_FASHION: بدلة رجالي كلاسيك كاملة — صوف إيطالي، بنطلون قماش رجالي بقصة مستقيمة، تريكو بياقة دائرية، جاكيت جلد بتصميم كلاسيك، جاكيت جينز كلاسيك بجيوب أمامية، قميص جينز كلاسيك بأزرار، قميص كتان بقصة مريحة
-    classic_atelier: [6206930, 5342614, 7446945, 31618282, 8498401, 5147458, 36510875, 4584094, 31941613, 5146633, 2897533, 7562181, 7653835, 3855986, 9637439, 2866082, 9681352, 7237042, 3967060, 37105842],
-    // POOL_FASHION: بنطلون قماش رجالي بقصة مستقيمة، تريكو بياقة دائرية، جاكيت كاجوال رجالي بقصة مريحة، طقم خروج كاجوال بستايل نظيف، قميص جينز كلاسيك بأزرار، قميص كتان بقصة مريحة
-    modest_editorial: [6206930, 31618282, 8498401, 10378768, 5951324, 36510875, 17352721, 19216645, 7562178, 5319568, 20640270, 8755803, 7989035, 31779986, 19375663, 13397816, 6745301, 14558634, 35568706, 16154368],
+    streetwear_oversized: [
+      18089951, 11447245, 10378768, 21050246, 5319570, 29052460, 8253817, 26760662,
+      6311619, 10378759, 11259973, 8532616, 9558768, 9558707, 13875140, 15875174,
+      9775770, 9775776, 5319577, 24779117, 17037279, 5384423, 19456425, 8217544,
+      36823886, 7763191, 13651809, 7545102, 9759710, 7763199, 7869577, 28117440,
+      7763193, 5648976, 9775773, 18489689, 7479825, 5319568, 30415875, 24779113,
+      8801076, 4066288, 26601197, 8217400, 5319511, 29136717, 35240860, 3735641,
+    ],
+    classic_atelier: [
+      7446945, 31618282, 4210866, 5951324, 7747335, 4965013, 10220955, 6206925,
+      10106995, 20770351, 14668120, 7698739, 8250137, 36129408, 36257212, 17859018,
+      17052321, 10634465, 19276097, 12871440, 2446655, 7446948, 9587155, 1311617,
+      558546, 6670137, 17894648, 2955376, 33063614, 7562188, 9775494, 4258498,
+      32500811, 2955375, 19216645, 35265416, 6110160, 20640270, 13360982, 9464625,
+      34688537, 14358988, 16862154, 8657080, 19934396, 17459791, 9775463, 15813958,
+    ],
+    modest_editorial: [
+      6311629, 8499297, 8499296, 6311116, 10349957, 8499301, 19395490, 8217300,
+      11122402, 8960030, 21656904, 6311585, 5319312, 3855986, 8764925, 33422455,
+      6311388, 19220630, 26954028, 16749987, 7037535, 6009193, 16427000, 36257212,
+      19276097, 12871440, 7545102, 9759710, 5648976, 35265416, 20640270, 8217400,
+      34688537, 14358988, 35240860, 8657080, 17459791,
+    ],
+    sportswear: [
+      8148576, 5741774, 8217410, 4665741, 8532638, 8217419, 7199596, 35055935,
+      23105762, 4435685, 5232899, 28350995, 11541012, 5825334, 10077947, 10163001,
+      8126206, 32969150, 7236438, 8401797, 19993639, 5711434, 33891062, 7870231,
+      12629717, 8126180, 1391464, 8159073, 5319311, 14215697, 10077949, 5677340,
+      18400178, 13058684, 5146160, 9295809, 1206036, 8217416, 7062011, 30623861,
+    ],
   },
   food: {
-    // POOL_FOOD: برجر سماش دبل — بيف بلدي، بلاتر سوشي وساشيمي فاخر — 18 قطعة، بيتزا مارجريتا، ستيك بلاك أنجوس مدخن، شاورما دجاج، شاورما لحم، طبق مشويات مشكل، كومبو فرايد تشيكن، كيك شوكولاتة بلجيكية
-    culinary_dark: [13749941, 2323398, 9194502, 29538417, 14391207, 33101874, 15913640, 37322775, 36691311, 36782576, 11463204, 10065177, 29538419, 26575530, 13823476, 5779364, 12123662, 36683020, 36869518, 11463203],
-    // POOL_FOOD: بن مختص إثيوبي 250جم — تحميص متوسط، شاي أخضر ياباني 100جم — أوراق كاملة، شاي أولونج صيني 100جم، طقم إبريق شاي زجاجي — 4 أكواب، قهوة عربية بالهيل 500جم، كوب سيراميك يدوي — تصميم ريترو
-    specialty_coffee: [209386, 9050557, 33784550, 34715587, 8952192, 7596842, 33614489, 4915553, 7439194, 8951767, 6545367, 37478418, 35447788, 2396220, 29269635, 37478419, 8951983, 24035355, 10357545, 894696],
+    culinary_dark: [
+      13749941, 2323398, 9194502, 29538417, 14391207, 33101874, 15913640, 37322775,
+      36691311, 30853716, 30888631, 12974963, 12326410, 1070858, 8694617, 35559967,
+      1556698, 29538418, 30504707, 17282046, 29306505, 18330028, 16301853, 14565937,
+      2987747, 14650541, 3084068, 31872026, 36829363, 12955612, 12325076, 7149383,
+      5609539, 32067295, 15350308, 11286814,
+    ],
+    specialty_coffee: [
+      209386, 9050557, 34715587, 8952192, 7596842, 33784550, 20708730, 7362647,
+      8952050, 7970244, 31199977, 21912651, 33614489, 4915553, 8951767, 6545367,
+      37478418, 7439194, 9209903, 12821522, 8952644, 6415233, 230486, 13205100,
+      36722819, 38591675, 5946685, 3971926, 8952404, 12947817, 35447788, 2396220,
+      37478419, 8951983, 24035355, 29269635,
+    ],
   },
   perfume: {
-    // POOL_PERFUME: عطر جلد وعنبر، عطر شرقي فاخر، عطر شرقي مركز، عطر عنبر
-    oriental_oud: [13767417, 33820349, 14238877, 36482359, 11711835, 12053221, 16521922, 11482448, 230778, 36355219, 8450466, 7814535],
-    // POOL_PERFUME: بوكيه ورد معطر، طقم عطور فاخرة، عطر زهري فاخر 100مل، عطر فاخر 100مل، عطر ورد بلغاري 100مل — أو دو برفان، مجموعة عطور، مجموعة هدايا عطور 3×30مل
-    fresh_luxury: [8450248, 7702669, 6305089, 16239693, 16689203, 15097440, 14297662, 15096784, 33820362, 1190829, 29395415, 37127787, 6310590, 19981303, 36271649, 36271650, 12456270, 8796359, 264819],
+    oriental_oud: [
+      35825554, 13767417, 33820349, 14238877, 36482359, 28406043, 30232707, 11711835,
+      12053221, 16521922, 11482448, 8166613, 12456274, 230778, 36355219, 8450466,
+      7814535, 8167961, 3059609, 34089129, 7670683, 12741169, 33711975, 8450250,
+      32817141, 38821483, 7670692, 14490634, 35237609,
+    ],
+    fresh_luxury: [
+      8450248, 7702669, 6305089, 16239693, 16689203, 7004682, 6102496, 15097440,
+      14297662, 21308527, 15096784, 33820362, 1190829, 29395415, 37127787, 28935136,
+      13975271, 6310590, 19981303, 21308536, 36271649, 36271650, 12456270, 8796359,
+      264819, 12256509, 6045710,
+    ],
   },
   electronics: {
-    // POOL_ELECTRONICS: سماعات أذن لاسلكية بعلبة شحن، سماعات رأس احترافية، سماعات سلكية، سماعات لاسلكية، سماعة بلوتوث لاسلكية بعزل ضوضاء، سماعة بلوتوث محمولة، سيت-أب جيمنج متكامل، مايك بودكاست احترافي
-    gaming_setup: [3394650, 8534088, 302655, 6867253, 3921839, 9154413, 5310538, 16114809, 7772549, 7156886, 8198616, 7054533, 11889672, 8000600, 34241799, 5833747, 8038326, 34291901, 8476438, 30981657],
-    // POOL_ELECTRONICS: باور بانك 20000mAh شحن سريع 22.5W، ساعة ذكية، لابتوب أعمال، لابتوب أعمال خفيف — بروسيسور i5 ورام 16GB، موبايل ذكي، موبايل ذكي برو، موبايل ذكي بشاشة كبيرة، موبايل ذكي — أبيض، موبايل ذكي — أزرق داكن، موبايل فئة عليا 256GB — كاميرا 108MP، موبايلان ذكيان
-    minimal_tech: [6326380, 3710536, 19495439, 9584702, 19760441, 3206123, 5222703, 5447321, 5792874, 5647269, 16277742, 8052619, 3850209, 19495454, 12516275, 36763333, 18178394, 15674438, 17668053, 7256419],
+    gaming_setup: [
+      3394650, 8534088, 302655, 6867253, 3921839, 9154413, 5310538, 16114809,
+      7772548, 6867268, 28302427, 30981655, 13999957, 361763, 128611, 30768273,
+      13106282, 10958687, 13044706, 32880383, 9204671, 20013901, 6322737, 19053240,
+      7772549, 7156886, 8198616, 7054533, 11889672, 8000600, 34241799, 5833747,
+      3721941, 5099868, 10933688, 16229165,
+    ],
+    minimal_tech: [
+      6326380, 3710536, 19495439, 9584702, 19760441, 3206123, 5222703, 5447321,
+      5792874, 5647269, 16277742, 8348967, 6326100, 5948354, 9584703, 6612161,
+      31439354, 8151707, 29651814, 5792848, 4427853, 5447314, 5198246, 1827523,
+      4526430, 5083216, 20321385, 7657478, 1103484, 5708232, 7278876, 30466752,
+      5483246, 7870055, 4559611, 37475662,
+    ],
   },
   footwear: {
-    // POOL_SHOES: سنيكرز أبيض كلاسيك، سنيكرز جلد، سنيكرز رانر أبيض وأحمر، سنيكرز رانر أحمر وأبيض، سنيكرز رياضي، سنيكرز رياضي أسود، سنيكرز ستريت، سنيكرز ستريت أبيض
-    sneaker_street: [5036939, 7879928, 5725543, 5088556, 5088560, 2529148, 19281814, 27113469, 27100548, 27113466, 3250716, 18549540, 9775476, 13894590, 3889627, 14108062, 16069736, 7904075, 2329940, 2244954],
-    // POOL_SHOES: بوت جلد شتوي، حذاء جلد كلاسيك، حذاء رسمي جلد طبيعي، حذاء سكيت جلد
-    classic_leather: [5264896, 11911858, 13611901, 26902743, 298864, 13453237, 9992898, 5699798, 7000747, 28387105, 34621983],
+    sneaker_street: [
+      5036939, 7879928, 5725543, 5088556, 13838954, 5088560, 5319319, 26775749,
+      2529148, 19281814, 13456164, 26902743, 27113469, 27100548, 27113466, 3250716,
+      18549540, 6154780, 9775476, 9775479, 7327311, 13894590, 3889627, 9965910,
+      5699798, 14108062, 16069736, 7904075, 2329940, 2244954, 1497406, 4387544,
+      10339353, 10723998,
+    ],
+    classic_leather: [
+      5264896, 11911858, 13611901, 7054799, 10919291, 27113469, 13456164, 298864,
+      13453237, 9992898, 5330726, 16747158, 14108062, 9965910, 7000747, 28387105,
+      34621983,
+    ],
   },
   jewelry: {
-    // POOL_JEWELRY: حلق ذهب، خاتم ذهب عيار 18 بتصميم مينيمال، سلاسل ذهب، سلاسل ذهب متعددة، سوار ذهب، سوار ذهب مرصع بالألماس، طقم ذهب هندي
-    gold_luxury: [9953654, 17368716, 29557145, 8105129, 12124617, 34399143, 12194347, 7178211, 7679824, 14111400, 8105116, 34399142],
-    // POOL_JEWELRY: حلق حجر أزرق، خواتم حجر، سوار ألماس، سوار لؤلؤ، قلادة ألماس، قلادة فضة
-    minimal_silver: [12155985, 17368480, 13292670, 29013500, 7134458, 16702311, 12124658, 12194345, 11476473, 7679654, 7102123, 6993818],
+    gold_luxury: [
+      9953654, 17368716, 29557145, 8105129, 12124617, 34399143, 12194347, 28933799,
+      94843, 36172131, 5656590, 17368715, 7178211, 7679824, 14111400, 8105116,
+      34399142, 2983462, 30541177, 17368473, 5775421, 9953658, 618866, 5442465,
+      17127862, 15871502, 12320902, 17368724, 12194368, 18362753,
+    ],
+    minimal_silver: [
+      12155985, 17368480, 13292670, 29013500, 7134458, 7419520, 16702311, 94843,
+      28933799, 36475269, 4235659, 17368715, 12124658, 12194345, 11476473, 7679654,
+      7102123, 32989029, 6993818, 30541177, 2983462, 31321625, 17368473, 5775421,
+      9953658, 618866, 5442465, 17127862, 15871502, 12320902,
+    ],
   },
   watches: {
-    // POOL_WATCHES: ساعة ذهب فاخرة، ساعة ذهبية فاخرة، ساعة رياضية، ساعة ستيل فضية، ساعة كرونوغراف ستيل — ميناء أزرق، ساعة كلاسيك بميناء أزرق — إصدار الغروب، ساعة كلاسيك جلد، ساعة كلاسيك سوداء، ساعة كلاسيك سوداء — ميناء أسود، ساعة ميناء أبيض، ساعة ميناء أزرق
-    classic_watch: [4235659, 19810840, 15269636, 36475269, 36271648, 30533334, 36172131, 18271276, 13009536, 5656590, 7528505, 31321625, 25485118],
-    // POOL_WATCHES: ساعة ذكية، ساعة ذكية برو — شاشة AMOLED وتتبع صحي، ساعة ذكية بيضاء — شاشة لمس، ساعة ذكية للتداول، ساعة كرونوغراف ستيل — ميناء أزرق، ساعة كلاسيك سوداء
-    smart_watch: [4041181, 6612158, 4914597, 12843529, 39076645, 19943175, 4235659, 18271276],
+    classic_watch: [
+      4235659, 19810840, 15269636, 36475269, 36271648, 30533334, 36172131, 18271276,
+      13009536, 5656590, 7528505, 31218363, 11084291, 8045339, 31321625, 25485118,
+      14887213, 9616523, 8401620,
+    ],
+    smart_watch: [
+      4041181, 6612158, 4914597, 12843529, 9584702, 14691505, 9142237, 10339115,
+      39076645, 19943175, 9584703, 31406910, 5083216, 30707908, 24426021, 14073657,
+      8217294, 437038, 12516275, 18662969, 5083222, 18078984, 7530583, 267394,
+    ],
   },
   plants_home: {
-    // POOL_PLANTS: أصيص سيراميك يدوي — لون طيني، ركن نباتات منزلي، شتلات خضروات، مزهرية مع نبتة، نبات استوائي، نبات بوتس متدلي — نبات معلق، نبات مونستيرا في أصيص سيراميك، نباتات زينة متنوعة، نباتات عصارية، نبتة زينة
-    botanical_calm: [4019278, 5598263, 12490134, 2676752, 7658760, 34673921, 37347929, 6758778, 14608169, 18063065, 4846104, 12935672, 28867402, 29198575, 169523, 33964571, 27565261, 7214171, 5598279, 4947376],
-    // POOL_FURNITURE: طاولة قهوة دائرية خشب بلوط، كرسي استرخاء أسود، كرسي خشبي كلاسيك، كرسي لاونج نورديك مريح — قماش بوكليه، كرسي مودرن أسود، كنبة 3 مقاعد قماش — رمادي فاتح، كنبة برتقالي مودرن، كنبة رمادي + طاولة قهوة، كنبة رمادي مودرن، كنبة مخمل أخضر، لوحة جدارية، مزهرية سيراميك، مصباح طاولة مودرن بقاعدة رخام
-    home_decor: [33646085, 9899869, 35433012, 6969833, 7291905, 32559174, 7214165, 28946852, 12289393, 12281851, 10418903, 30909748, 6598707, 6758347, 4119837, 12184684, 8135269, 20095428, 10322820, 12281854],
+    botanical_calm: [
+      4019278, 5598263, 12490134, 37750145, 2676752, 7658760, 34673921, 37347929,
+      35170911, 6758778, 14608169, 18063065, 4846104, 12935672, 28867402, 9324333,
+      29198575, 169523, 33964571, 27565261, 11629213, 7214171, 5598279, 4947376,
+      18444673, 15138591, 9736891, 3971211, 30746310, 9507239, 12096572, 36393759,
+      9890439, 6198652,
+    ],
+    home_decor: [
+      33646085, 9899869, 35433012, 6969833, 7291905, 32559174, 7214165, 28946852,
+      12289393, 12281851, 10418903, 30909748, 17135526, 6934181, 6598707, 1530998,
+      7534555, 29617034, 5472818, 6053887, 12277012, 22643911, 13130043, 7534553,
+      7193571, 34818757, 12281848, 7195585, 11112728, 10339231, 5982764, 8135273,
+      18859024, 18470961, 14792098, 9877331,
+    ],
   },
   beauty: {
-    // POOL_BEAUTY: سيروم فيتامين C للتفتيح والنضارة 30مل، سيروم وجه، طقم عناية 3 قطع، طقم عناية بالبشرة، طقم عناية متكامل، كريم مرطب، كريم وجه، لوشن جسم، ماسك شعر، ماسك طين وردي — 75مل
-    skincare_clean: [27357181, 13794474, 7797107, 7691108, 6767763, 7262763, 8490089, 6847828, 13794473, 27544672, 13573724, 7691166, 9146369, 6847843, 4093364, 7796457, 27544670, 8101149, 6690233, 8100777],
-    // POOL_BEAUTY: باليت مكياج نيود احترافية 12 لون، طقم أحمر شفاه، طقم فرش مكياج، طقم مكياج كامل
-    glam_beauty: [3873691, 7810640, 4702570, 7290613, 7290657, 7810572, 1339340, 13599849, 3873687, 7810600, 18515354, 7290181, 21308523, 7810601, 17156387, 7290687, 32388553, 34321279, 6785042, 13714626],
+    skincare_clean: [
+      27357181, 13794474, 7797107, 7691108, 6767763, 7262763, 8490089, 6847828,
+      13794473, 27544672, 13573724, 7691166, 9146369, 6847843, 4093364, 7796457,
+      27544670, 8101149, 6690233, 8100777, 27349054, 7691160, 8101512, 8167186,
+      20384794, 7796322, 8100779, 4841232, 11423198, 5798000, 7796315, 7670680,
+      14088124, 15930069, 4021780, 19815790,
+    ],
+    glam_beauty: [
+      3873691, 7810640, 4702570, 7290613, 8450248, 16239693, 14297662, 7290657,
+      7810572, 1339340, 13599849, 15096784, 29395415, 19981303, 3873687, 7810600,
+      18515354, 7290181, 36271649, 8796359, 21308523, 7810601, 17156387, 7290687,
+      32388553, 34321279, 6785042, 13714626,
+    ],
   },
   books: {
-    // POOL_BOOKS: رواية «ظل الريح» — كارلوس زافون، رواية غموض، رواية مشوقة، كتاب شعر، كتاب قصص قصيرة، كتب كلاسيكية قديمة، مكتبة كلاسيكية
-    literary_classic: [5535288, 11164448, 22717411, 37330359, 38323235, 32477664, 20738274, 9572372, 33744583, 3747523, 8566992, 3747517, 4440123, 7798977, 9572370, 4861352, 17392547, 3952079, 14284951, 4503950],
-    // POOL_BOOKS: كتاب تلوين للأطفال — رسومات ممتعة، كتاب طبخ شرقي — 200 وصفة، كتب تطوير الذات، مجموعة كتب أطفال، موسوعة المعرفة
-    educational: [12314820, 18132679, 3747500, 16263864, 32290329, 19203247, 256541, 6333726, 1370292, 9572619, 6731908, 3747526, 3952084, 19027156, 6855103, 697673, 29799341, 15248361, 11764419],
+    literary_classic: [
+      5535288, 11164448, 22717411, 37330359, 22717408, 38323235, 32477664, 20738274,
+      9572372, 33744583, 3747523, 8566992, 29599222, 3747517, 4440123, 7798977,
+      9572370, 4861352, 17392547, 3952079, 15581368, 14284951, 4503950, 8499497,
+      2072635, 4855351, 28845800, 4219042, 4218976, 7628036,
+    ],
+    educational: [
+      4836622, 12314820, 18132679, 37330361, 9325321, 3747500, 13141295, 16263864,
+      32290329, 11505604, 23410210, 19203247, 256541, 28845803, 18915418, 6333726,
+      18926531, 1370292, 9572619, 5710585, 6333725, 6731908, 3747526, 3747474,
+      8918418, 3952084, 11340666, 19027156, 6855103, 679910, 4855380, 697673,
+      29799341, 775998, 207636, 15248361,
+    ],
   },
   kids: {
-    // POOL_TOYS: ألعاب روبوت وسيارات ملونة، سيارة لعبة كلاسيكية، طقم ألوان وفرش رسم للأطفال، طقم مكعبات بناء كبير، قطار خشبي تعليمي، لعبة حلقات ترتيب، لعبة دوارة، لعبة لوحية عائلية، مجسمات أبطال، مكعبات بناء ملونة
-    playful_kids: [8832849, 7309879, 5208692, 4114594, 3928164, 3939167, 8294688, 7269679, 8294666, 13726611, 8294616, 7269677, 8036835, 4973821, 32737879, 3939173, 8294604, 14495298, 8294564, 16253626],
-    // POOL_FASHION: تيشيرت أطفال قطن
-    kids_fashion: [34191319, 5560032, 6437596, 38000176, 6437544, 5623673, 5559993, 5483749, 3371377, 5560028, 6437597, 9486174, 6437836, 7114216, 19499624, 6958619, 31485052, 18310498, 6958562, 8421912],
+    playful_kids: [
+      8832849, 7309879, 5208692, 4114594, 3928164, 3939167, 8294688, 7269679,
+      8294666, 8294653, 13726611, 8294616, 7269677, 8036835, 4973821, 32737879,
+      3939173, 8294604, 14495298, 8294564, 8566531, 16253626, 8566474, 3622561,
+      2027047, 10626005, 7301167, 7123024, 8294792, 2731821, 8294649, 8566536,
+      6114952, 8566469, 9018269, 6184419,
+    ],
+    kids_fashion: [
+      34191319, 5560032, 6437596, 38000176, 33512706, 5623673, 5559993, 6129331,
+      5560028, 6437597, 5560038, 9486174, 6437836, 7114216, 15179150, 19499624,
+      31485052, 8421912, 5561142, 8421914,
+    ],
   },
   pets: {
-    // POOL_PETS: بيت قطط، رمل قطط، سرير حيوانات مريح، سرير قطط، شامبو حيوانات لطيف — بدون دموع، شامبو قطط، طعام قطط، طعام قطط جاف، طعام كلاب جاف 3كجم — دجاج وأرز، طعام كلاب فاخر، طقم ألعاب قطط، طوق كلب جلد، فرشاة حيوانات، فيتامينات حيوانات، كرة لعب للكلاب، لعبة كلب، لعبة كلب مطاطية مقاومة للمضغ، مكافآت كلاب، هودي كلب
-    pet_care: [33770690, 19449515, 10686019, 28273847, 130764, 16465592, 15016127, 13872128, 9553313, 29807283, 17685171, 9667126, 20247789, 32577691, 4588011, 7789449, 3885949, 31236063, 17175991, 16465595],
+    pet_care: [
+      33770690, 19449515, 10686019, 28273847, 130764, 16465592, 15016127, 13872128,
+      9553313, 29807283, 17685171, 9667126, 20247789, 32577691, 4588011, 7789449,
+      3885949, 34397763, 31236063, 17175991, 16465595, 7516464, 17685173, 11059994,
+      7017660, 16937967, 15702285, 35432899, 12927902, 26612962, 15709012, 7955252,
+      259803,
+    ],
   },
   fitness: {
-    // POOL_FITNESS: حزام رفع أثقال جلد، ساعة رياضية لتتبع اللياقة، مالتي فيتامين يومي 60 كبسولة، واي بروتين كونسنتريت 1كجم — شوكولاتة
-    gym_performance: [7690452, 4164463, 13534590, 14691505, 4378331, 4164765, 3850730, 31406910, 4378524, 6390236, 3850688, 30707908, 4110186, 5312212, 3850727, 14073657, 4378601, 4164849, 3850749, 437038],
-    // POOL_FITNESS: بنطلون تدريب جوجر، تيشيرت أداء رياضي، تيشيرت تدريب أبيض، تيشيرت تدريب أسود، تيشيرت رياضي قطن، حذاء جري احترافي، شورت تدريب رياضي، شورت سباحة رياضي، طقم تدريب هودي + بنطلون، هودي تدريب أوفرسايز، هودي جيم قطن
-    sportswear: [8148576, 5741774, 4429098, 8217410, 4665741, 8532638, 8217419, 7199596, 35055935, 23105762, 27693554, 1391464, 8159073, 34003822, 5319311, 4597320, 14215697, 21939625, 33891062, 7870231],
+    gym_performance: [
+      7690452, 4164463, 13534590, 14691505, 841369, 1018484, 29566009, 8926962,
+      4378331, 4164765, 3850730, 31406910, 30155533, 5157215, 8926948, 33424786,
+      4378524, 6390236, 3850688, 30707908, 5158799, 5157221, 15453840, 8927282,
+      4110186, 5312212, 3850727, 14073657, 5158806, 1134162, 20390997, 30104214,
+      4378601, 4164849, 3850749, 437038,
+    ],
+    sportswear: [
+      8148576, 5741774, 8217410, 4665741, 8532638, 8217419, 7199596, 35055935,
+      23105762, 4435685, 5232899, 28350995, 11541012, 5825334, 10077947, 10163001,
+      8126206, 32969150, 7236438, 8401797, 19993639, 5711434, 33891062, 7870231,
+      12629717, 8126180, 1391464, 8159073, 5319311, 14215697, 10077949, 5677340,
+      18400178, 13058684, 5146160, 9295809, 1206036, 8217416, 7062011, 30623861,
+    ],
   },
   handmade: {
-    // POOL_HANDMADE: خاتم حجر يدوي، خاتم ذهب يدوي، شمعة عطرية، شمعة يدوية، شمعة يدوية معطرة، شموع زينة، طبق تقديم سيراميك — 30 سم، طقم شموع معطرة، طقم علب هدايا، علب هدايا، علبة هدية فاخرة، علبة هدية يدوية، كوب سيراميك حجري — 350مل، مج سيراميك يدوي، مزهرية خشبية مع نبتة خضراء، مزهرية زجاج، وعاء سيراميك يدوي — تشطيب حجري
-    artisan_craft: [29286720, 942797, 11537248, 13736111, 6634653, 20192214, 6045714, 6045700, 5632349, 5782711, 13395697, 35505880, 7615813, 8767264, 28933799, 7185789, 94843, 4611612, 5386660, 12773634],
+    artisan_craft: [
+      29286720, 942797, 11537248, 13736111, 6634653, 1047540, 30548776, 20192214,
+      6045714, 6045700, 5632349, 5782711, 13395697, 35505880, 7615813, 8767264,
+      8624009, 7185789, 4611612, 5386660, 12773634, 1566308, 30199169, 1053687,
+      6184417, 5632332, 1428477, 1428466, 264985, 8533648, 6311973, 30345469,
+      11769693, 11334017, 29214859, 29547110,
+    ],
   },
   digital: {
-    // POOL_DIGITAL: اشتراك أدوات ذكاء اصطناعي — شهر، اشتراك بث أفلام ومسلسلات — سنة، اشتراك مساعد برمجة ذكي — شهر، طقم عمل رقمي، قالب إدارة مشاريع، قالب تصميم، قالب متجر إلكتروني، لوحة تحليلات متقدمة، محطة عمل رقمية
-    saas_digital: [12537427, 34803983, 33312297, 19197872, 8453801, 7109314, 7046164, 8489013, 6914339, 25630351, 16129703, 7234215, 10782402, 7511750, 35501997, 5428640, 12899110, 4087470, 13664517, 943096],
-    // POOL_DIGITAL: كتاب إلكتروني — وصفات، كورس إدارة أعمال، كورس برمجة، كورس برمجة متقدم، كورس بودكاست، كورس تحليل بيانات، كورس تطبيقات موبايل، كورس تعليمي للأطفال، كورس عمل عن بعد، كورس كتابة سريعة
-    courses: [669615, 38493044, 7319189, 577585, 5676664, 6373165, 1750566, 8199246, 20955062, 34803987, 590016, 10660626, 8250994, 34212896, 6345359, 6373216, 30237151, 5940708, 7793662, 19055620],
+    saas_digital: [
+      12537427, 34803983, 33312297, 19197872, 8453801, 7109314, 7046164, 8489013,
+      6914339, 15060003, 5952738, 7991317, 19554897, 13068370, 7109291, 6773844,
+      10099173, 36764558, 25630349, 7498603, 7991126, 25284402, 4350767, 669612,
+      5483245, 7534234, 7054750, 14225926, 12899156, 7234212, 8353772, 5506057,
+      669623, 7511749, 32600751, 11673485,
+    ],
+    courses: [
+      669615, 38493044, 7319189, 577585, 5676664, 6373165, 1750566, 8199246,
+      20955062, 34803987, 7109243, 38493054, 5951359, 574087, 6958519, 6373081,
+      1472856, 6958508, 27487600, 34803998, 669613, 8132520, 7318943, 16323580,
+      6958509, 8217409, 5903039, 6958518, 6325902, 6804610, 7857560, 33231527,
+      33887246, 6805152, 6958514, 27403274,
+    ],
   },
   car_care: {
-    // POOL_AUTOMOTIVE (engine/oil-service only; whole cars excluded) + detailed-car-care verified hero 28571826: خدمة تغيير زيت محرك، سير محرك + بكرات
-    car_detailing: [28571826, 8986146, 8470679, 4489771, 8478262, 10490623, 8478261],
+    car_detailing: [
+      28571826, 8986146, 8470679, 4489771, 8478262, 10490623, 8478261, 4756889,
+      30360248, 3894048, 34521192, 9139590, 326259, 5158243, 35101711, 33390082,
+      31574894, 11017011, 30454987, 16510644, 31598900, 12920611, 32482254, 19341583,
+      35888627, 28436752, 32217815, 16510642, 36782666, 34638846, 10731380,
+    ],
   },
   general: {
-    // POOL_GENERAL: تيشيرت قطن بطبعة جرافيك، سماعة بلوتوث محمولة — صوت قوي، سنيكرز رانر أحمر وأبيض، سيروم فيتامين C للتفتيح والنضارة 30مل، عطر ورد بلغاري 100مل — أو دو برفان، نبات مونستيرا في أصيص سيراميك، وعاء سيراميك يدوي — تشطيب حجري
-    general_store: [18542244, 3116018, 12035710, 28406043, 35035858, 10353778, 37364853, 374114, 5132938, 6387845, 34089129, 37726236, 18197873, 36731506, 1034653, 19405827, 13964620, 32817141, 11021570, 18368134],
+    general_store: [
+      18542244, 7674820, 7952558, 8121891, 3116018, 30500748, 12035710, 6968186,
+      28406043, 8763061, 4218979, 25630345, 35035858, 2652236, 26592794, 17368715,
+      10353778, 13138347, 37364853, 3761559, 9842750, 6331253, 4097204, 8121963,
+      8505248, 10922925, 8101672, 8860197, 8166613, 8763053, 19900720, 30018096,
+      7907403, 260352, 5083218, 17368473,
+    ],
   },
 };
 
@@ -294,6 +465,32 @@ export function nicheMediaPool(
   return [...new Set(ids)].map(pexelsUrl);
 }
 
+/**
+ * Allocation pool for the 24-window guarantee: the subStyle pool
+ * itself when it holds >= 24 photos, else the niche union (subStyle
+ * photos first) — classic_leather / classic_watch / kids_fashion
+ * are subject-pure ceilings under 24 in the verified catalog, and a
+ * repeated hero inside 24 covers is the worse defect.
+ */
+function allocationPool(
+  niche: BrandPreviewNiche,
+  subStyle?: BrandPreviewSubStyle | string | null,
+): string[] {
+  const own = nicheMediaPool(niche, subStyle);
+  if (own.length >= 24) return own;
+  const seen = new Set(own);
+  const union = [...own];
+  for (const sub of SUB_STYLES_BY_NICHE[niche] ?? []) {
+    for (const url of nicheMediaPool(niche, sub)) {
+      if (!seen.has(url)) {
+        seen.add(url);
+        union.push(url);
+      }
+    }
+  }
+  return union;
+}
+
 /** FNV-1a — stable across sessions/devices, no Math.random anywhere. */
 export function hashTemplateSlug(seed: string): number {
   let hash = 0x811c9dc5;
@@ -305,11 +502,56 @@ export function hashTemplateSlug(seed: string): number {
 }
 
 /**
- * Murmur3 fmix32 finalizer. Raw FNV-1a low bits are correlated for
- * similar slugs (hash % poolSize / stride walks cluster neighbouring
- * templates onto the same photos and identical product sets); the
- * avalanche mix spreads every bit before seeding the shuffle.
+ * Catalog order for allocation (Module 2): STUDIO_TEMPLATES pinned
+ * order (Specials/flagships first, Darb last, middle in catalog
+ * order — studioData.pinFlagshipTemplates), snapshotted 2026-12-19
+ * (153 slugs). Embedded as plain strings so this lazy engine never
+ * imports the catalog. A template added later is absent here and
+ * falls back to a hashed index until the snapshot is refreshed —
+ * allocation stays deterministic either way.
  */
+export const TEMPLATE_ALLOCATION_ORDER: readonly string[] = [
+  'inferno', 'monolith', 'atelier', 'stride', 'nexus', 'aether',
+  'chrono', 'void-raw', 'kutla-studio', 'noise-street', 'naseem-perfume', 'codebase-dev',
+  'kicks', 'nabta-plants', 'sitra-modest', 'sketch-order', 'volt', 'quantum-trade',
+  'payflow-tech', 'aura-store', 'cinehome', 'all-store', 'volt-sport', 'bayti-living',
+  'electra-ev', 'sanaa-handmade', 'palette-studio', 'daftar-paper', 'playzone-gaming', 'roast-coffee',
+  'decora-home', 'frame', 'kaset', 'set', 'cero', 'mada',
+  'kode', 'teko', 'athar', 'diya', 'madar', 'nawah',
+  'port', 'meter', 'safo', 'rashfa', 'nada', 'hal',
+  'naseej', 'chroma', 'ard', 'numo', 'voltlab', 'mihwar',
+  'nasaq', 'kadr', 'sabk', 'fariq', 'riwaq', 'sarh',
+  'oversized-tees', 'hoodie-store', 'joggers-pants', 'cargo-pants', 'basic-tees', 'youth-shirts',
+  'summer-shorts', 'bomber-jackets', 'tracksuits', 'graphic-tees', 'clean-boutique', 'warm-basics',
+  'active-wear', 'kaira-fashion', 'stardesign-fashion', 'sneaker-soul', 'gloria-fashion', 'swanky-fashion',
+  'denim-store', 'stylish-shoes', 'modimal-fashion', 'ourfit-streetwear', 'kiddo-fashion', 'ultras-fashion',
+  'watch-studio', 'electronics-eshop', 'cryonix-saas', 'yousuf-beauty', 'restaurant-dscode', '3legant-furniture',
+  'kids-toys-figma', 'baby-toys', 'protein-mart', 'chilso-jewelers', 'shopery-grocery', 'beanie-coffee',
+  'monito-pets', 'coldrose-perfume', 'plantly-plants', 'delicious-bakery', 'booksaw-books', 'glowy-skincare',
+  'skate-store', 'pedalhub-bikes', 'wingtea-tea', 'ceramic-pottery', 'vaso-decor', 'faucet-fixtures',
+  'flower-delivery', 'shoplite-store', 'handmade-craft', 'pet-world', 'rose-beauty', 'burger-house',
+  'home-atelier', 'shawarma-spot', 'sushi-asian', 'oriental-sweets', 'juice-smoothie', 'ecomus',
+  'glowify', 'mariela', 'toystore', 'store-starter', 'lens', 'sveltekit-commerce-vercel',
+  'nuxt-commerce-vercel', 'blazity-ecommerce-vercel', 'catalyst-bigcommerce-vercel', 'wix-events-vercel', 'wamjewelry-ui8', 'kardone',
+  'goemart', 'magicmart', 'detailed-car-care', 'focal-point', 'movers-framer', 'helexa',
+  'cluster-webflow', 'woodland', 'massively', 'stellar', 'mosaic-lite', 'felix-cruip',
+  'argon-cruip', 'podcast-cruip', 'pocket-tailwindplus', 'compass-tailwindplus', 'transmit-tailwindplus', 'flexi-ui8',
+  'swiper-fintech-ui8', 'synctra-ui8', 'darb-bikes',
+];
+
+const ALLOCATION_INDEX: ReadonlyMap<string, number> = new Map(
+  TEMPLATE_ALLOCATION_ORDER.map((slug, index) => [slug, index] as const),
+);
+
+/** Position used by the allocator + seeded copy: catalog index when
+ *  known, else a stable hashed slot. */
+export function templateAllocationIndex(templateSlug: string): number {
+  return (
+    ALLOCATION_INDEX.get(templateSlug) ??
+    hashTemplateSlug(templateSlug) % TEMPLATE_ALLOCATION_ORDER.length
+  );
+}
+
 function mixHash(hash: number): number {
   let h = hash >>> 0;
   h ^= h >>> 16;
@@ -320,20 +562,17 @@ function mixHash(hash: number): number {
   return h >>> 0;
 }
 
-/** mulberry32 — tiny deterministic PRNG seeded from the mixed hash. */
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
-    t ^= (t + Math.imul(t ^ (t >>> 7), t | 61)) >>> 0;
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61) >>> 0;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-/** Seeded Fisher-Yates permutation of [0, size): every pool photo
- *  exactly once, order fully determined by the seed. */
 function seededShuffle(size: number, seed: number): number[] {
   const order = Array.from({ length: size }, (_, i) => i);
   const random = seededRandom(seed);
@@ -346,6 +585,17 @@ function seededShuffle(size: number, seed: number): number[] {
   return order;
 }
 
+/** First stride in a fixed ladder coprime to `size`, so the hero
+ *  sequence index*stride mod size cannot repeat inside `size`
+ *  consecutive templates. */
+function coprimeStride(size: number): number {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  for (const stride of [11, 7, 13, 5, 17, 19, 23, 29]) {
+    if (gcd(stride, size) === 1) return stride;
+  }
+  return 1;
+}
+
 export interface NicheMediaSelection {
   hero: string;
   secondary: string;
@@ -354,17 +604,19 @@ export interface NicheMediaSelection {
 }
 
 /**
- * Deterministic diverse slice for one template: a seeded shuffle of
- * the whole pool (seed = template slug + niche + subStyle, hash
- * avalanche-mixed so neighbouring slugs do not cluster on the same
- * photos). Hero, secondary and products are consecutive shuffle
- * slots — zero duplicates within a render while the pool has enough
- * photos. Small pools (car_care 7, smart_watch 8) cycle into fresh
- * reshuffles (new seed per cycle, boundary repeat swapped away) so
- * every requested product slot fills; repeats then only occur once
- * slots exceed pool size, never adjacently. Same slug + niche
- * always yields the same slice. Null only when the niche has no
- * pool at all.
+ * Unique allocator (Module 2): hero/cover is a stride walk over the
+ * allocation pool keyed on the template's catalog index —
+ * heroIdx = (index * stride + nicheOffset) mod poolSize with
+ * stride coprime to poolSize, so any 24 consecutive templates in
+ * catalog order get 24 distinct heroes whenever poolSize >= 24
+ * (every niche/subStyle after the union fallback; proof script
+ * checks all 130 windows x every subStyle). Pools >= 48 allocate
+ * hero+secondary as disjoint pairs, so all 48 hero/secondary slots
+ * in a 24-window are distinct too; smaller pools offset secondary
+ * by half the pool (secondaries distinct among themselves).
+ * Products are a seeded shuffle of the remaining pool (slug +
+ * niche + subStyle), never repeating hero/secondary while the pool
+ * has spare photos. Same slug + niche always yields the same slice.
  */
 export function nicheMediaForTemplate(input: {
   niche: BrandPreviewNiche;
@@ -373,40 +625,51 @@ export function nicheMediaForTemplate(input: {
   templateSlug: string;
   productCount?: number;
 }): NicheMediaSelection | null {
-  const pool = nicheMediaPool(input.niche, input.subStyle);
+  const pool = allocationPool(input.niche, input.subStyle);
   if (pool.length === 0) return null;
   const wanted = Math.max(0, Math.min(12, input.productCount ?? 6));
+  const index = templateAllocationIndex(input.templateSlug);
+  const nicheOffset =
+    hashTemplateSlug(
+      `${input.niche}|${normalizeSubStyle(input.niche, input.subStyle)}`,
+    ) % pool.length;
+  let heroIdx: number;
+  let secondaryIdx: number;
+  if (pool.length >= 48) {
+    const pairs = Math.floor(pool.length / 2);
+    const pair = (index * coprimeStride(pairs) + nicheOffset) % pairs;
+    heroIdx = pair * 2;
+    secondaryIdx = pair * 2 + 1;
+  } else {
+    heroIdx = (index * coprimeStride(pool.length) + nicheOffset) % pool.length;
+    secondaryIdx =
+      pool.length > 1
+        ? (heroIdx + Math.max(1, Math.floor(pool.length / 2))) % pool.length
+        : heroIdx;
+  }
+  const hero = pool[heroIdx] as string;
+  const secondary = pool[secondaryIdx] as string;
   const seed = mixHash(
     hashTemplateSlug(
       `${input.templateSlug}|${input.niche}|${normalizeSubStyle(input.niche, input.subStyle)}`,
     ),
   );
-  const order = seededShuffle(pool.length, seed);
-  const hero = pool[order[0] as number] as string;
-  const secondary = pool[(order[1] ?? order[0]) as number] as string;
+  const spare = pool.filter((_, i) => i !== heroIdx && i !== secondaryIdx);
   const products: string[] = [];
-  // First cycle: shuffle slots after hero/secondary (pool <= 2 has
-  // no spare slot, so products start from the last slot).
-  let cycle = order.slice(order.length > 2 ? 2 : order.length - 1);
   let cycleNo = 0;
-  while (products.length < wanted) {
-    for (const idx of cycle) {
+  while (products.length < wanted && spare.length > 0) {
+    const order = seededShuffle(
+      spare.length,
+      mixHash(seed ^ (cycleNo * 0x9e3779b9)),
+    );
+    for (const idx of order) {
       if (products.length >= wanted) break;
-      products.push(pool[idx] as string);
+      const url = spare[idx] as string;
+      if (products[products.length - 1] === url && spare.length > 1) continue;
+      products.push(url);
     }
-    if (products.length >= wanted) break;
-    // Reshuffle for the next cycle; swap the head away if it would
-    // repeat the previous product adjacently.
     cycleNo += 1;
-    cycle = seededShuffle(pool.length, mixHash(seed ^ (cycleNo * 0x9e3779b9)));
-    if (
-      pool.length > 1 &&
-      pool[cycle[0] as number] === products[products.length - 1]
-    ) {
-      const tmp = cycle[0] as number;
-      cycle[0] = cycle[1] as number;
-      cycle[1] = tmp;
-    }
+    if (cycleNo > 4) break;
   }
   return { hero, secondary, products, poolSize: pool.length };
 }
@@ -426,6 +689,7 @@ export interface NicheSuggestionProduct {
 }
 
 export interface NicheSuggestions {
+  tone: CopyTone;
   heroTitle: string;
   description: string;
   accentColor: string;
@@ -433,7 +697,7 @@ export interface NicheSuggestions {
   products: NicheSuggestionProduct[];
 }
 
-interface NicheBankEntry extends Omit<NicheSuggestions, 'heroTitle'> {
+interface NicheBankEntry extends Omit<NicheSuggestions, 'heroTitle' | 'tone'> {
   /** Default headline; subStyle overrides below where they differ. */
   heroTitle: string;
   heroTitleBySubStyle?: Partial<Record<BrandPreviewSubStyle, string>>;
@@ -448,6 +712,7 @@ const NICHE_BANK: Record<BrandPreviewNiche, NicheBankEntry> = {
       streetwear_oversized: 'أوفر سايز على مزاجك',
       classic_atelier: 'أناقة كلاسيك بتفاصيل مظبوطة',
       modest_editorial: 'حشمة وأناقة في كل قطعة',
+      sportswear: 'لبس رياضي يتحرك معاك',
     },
     description: 'تشكيلة ملابس مختارة بعناية — خامات مريحة وقصّات تناسب كل يوم، مع توصيل سريع ودفع عند الاستلام.',
     accentColor: '#111827',
@@ -750,23 +1015,592 @@ const NICHE_BANK: Record<BrandPreviewNiche, NicheBankEntry> = {
   },
 };
 
-/** smartComplete / local-analysis suggestions for a niche. Fresh
- *  copies every call — callers may stamp them into editable config. */
+// ---------------------------------------------------------------------------
+// Module 3 copy bank (2026-12-19): 24 tones x per-niche subjects,
+// category bank (8/niche) and product bank (existing 6 + 12 extra =
+// 18/niche; general 16). Fallback banks cover all 17 niches (the 15
+// core niches plus car_care/general). Gemini answers in the same
+// shape (tone enum + <=4 categories + <=12 products) and is purged /
+// refilled from this bank by sanitizeNicheAnalysis, so Gemini and
+// fallback copy can never drift apart in structure.
+// ---------------------------------------------------------------------------
+
+export type CopyTone =
+  | 'bold' | 'minimal' | 'luxury' | 'playful' | 'warm' | 'technical'
+  | 'editorial' | 'street' | 'classic' | 'modest' | 'sporty' | 'cozy'
+  | 'fresh' | 'dark' | 'premium' | 'friendly' | 'urgent' | 'artisanal'
+  | 'scientific' | 'romantic' | 'youthful' | 'professional' | 'eco'
+  | 'nostalgic';
+
+export const COPY_TONES: readonly CopyTone[] = [
+  'bold', 'minimal', 'luxury', 'playful', 'warm', 'technical',
+  'editorial', 'street', 'classic', 'modest', 'sporty', 'cozy',
+  'fresh', 'dark', 'premium', 'friendly', 'urgent', 'artisanal',
+  'scientific', 'romantic', 'youthful', 'professional', 'eco',
+  'nostalgic',
+];
+
+export function isCopyTone(value: unknown): value is CopyTone {
+  return typeof value === 'string' && (COPY_TONES as readonly string[]).includes(value);
+}
+
+interface TonePattern {
+  headline: string;
+  description: string;
+}
+
+/** {s} = niche subject phrase, {b} = niche benefit phrase. */
+const TONE_PATTERNS: Record<CopyTone, TonePattern> = {
+  bold: { headline: '{s} من غير تنازل', description: 'تشكيلة {s} جريئة وواضحة — {b}. اختار واطلب دلوقتي.' },
+  minimal: { headline: '{s} ببساطة', description: '{s} من غير زحمة — {b}، وأسعار واضحة من أول نظرة.' },
+  luxury: { headline: '{s} بلمسة فاخرة', description: 'تجربة {s} راقية بتفاصيل مدروسة — {b} يليق بذوقك.' },
+  playful: { headline: '{s} يبسطك كل يوم', description: 'ألوان واختيارات {s} تخلي يومك أخف — {b} وبسعر حلو.' },
+  warm: { headline: '{s} من القلب ليك', description: 'بنختار {s} بحب عشان يوصلك {b} — اطلب وانت مطمن.' },
+  technical: { headline: '{s} بدقة محسوبة', description: 'مواصفات واضحة في كل {s} — {b} من غير مفاجآت.' },
+  editorial: { headline: '{s} كأنه من مجلة', description: 'اختيارات {s} منتقاة بعناية تحريرية — {b} في كل قطعة.' },
+  street: { headline: '{s} على ستايل الشارع', description: 'روح الشارع في كل {s} — {b} وحضور يتلاحظ.' },
+  classic: { headline: '{s} كلاسيك ما بيقدمش', description: 'ذوق ثابت في {s} — {b} يناسب كل وقت وكل مناسبة.' },
+  modest: { headline: '{s} بحشمة وأناقة', description: 'اختيارات {s} محتشمة ومريحة — {b} بذوق هادي وراقي.' },
+  sporty: { headline: '{s} يتحرك معاك', description: 'أداء وراحة في {s} — {b} لهدفك الجاي، ابدأ دلوقتي.' },
+  cozy: { headline: '{s} يدفي يومك', description: 'إحساس دافي ومريح مع {s} — {b} يخليك ترجع تاني.' },
+  fresh: { headline: '{s} فريش كل يوم', description: 'جديد ومنعش: {s} — {b} مع توصيل سريع لبابك.' },
+  dark: { headline: '{s} بحضور غامض', description: 'ستايل داكن وواثق في {s} — {b} يخطف العين.' },
+  premium: { headline: '{s} بريميوم يستاهلك', description: 'جودة أعلى في {s} — {b} وتجربة شراء سهلة وواضحة.' },
+  friendly: { headline: '{s} على قدك بالظبط', description: 'بنسهل عليك اختيار {s} — {b} وخدمة ودودة من أول طلب.' },
+  urgent: { headline: '{s} قبل ما يخلص', description: 'تشكيلة {s} محدودة — {b}. الحق اطلب قبل نفاد الكمية.' },
+  artisanal: { headline: '{s} معمول بإتقان', description: 'حرفية وتفاصيل في {s} — {b} ما تلاقيهوش في أي مكان.' },
+  scientific: { headline: '{s} مبني على نتيجة', description: 'اختيارات {s} مدروسة ومجربة — {b} تقدر تعتمد عليه.' },
+  romantic: { headline: '{s} يخطف القلب', description: 'تفاصيل ناعمة في {s} — {b} يليق بأجمل لحظاتك.' },
+  youthful: { headline: '{s} بروح شبابية', description: 'طاقة وحركة في {s} — {b} لجيل بيحب يجرب الجديد.' },
+  professional: { headline: '{s} باحترافية كاملة', description: 'اعتماد وثقة في {s} — {b} وخدمة تليق بشغلك.' },
+  eco: { headline: '{s} بوعي ومسؤولية', description: 'اختيارات {s} صديقة لبيئتك — {b} من غير ما تضر بكرة.' },
+  nostalgic: { headline: '{s} بريحة زمان', description: 'حنين وأصالة في {s} — {b} يرجعك لأجمل ذكرياتك.' },
+};
+
+/** Tones that match each niche (12/niche, affinity order). Seeded
+ *  copy rotates inside this set only — tone-matched by construction. */
+const TONES_BY_NICHE: Record<BrandPreviewNiche, readonly CopyTone[]> = {
+  fashion: ['street', 'bold', 'youthful', 'editorial', 'minimal', 'classic', 'modest', 'dark', 'fresh', 'premium', 'playful', 'sporty'],
+  food: ['warm', 'fresh', 'cozy', 'playful', 'urgent', 'artisanal', 'friendly', 'bold', 'nostalgic', 'premium', 'romantic', 'eco'],
+  perfume: ['luxury', 'romantic', 'dark', 'premium', 'editorial', 'classic', 'fresh', 'warm', 'nostalgic', 'bold', 'minimal', 'artisanal'],
+  electronics: ['technical', 'minimal', 'bold', 'professional', 'scientific', 'fresh', 'dark', 'premium', 'youthful', 'friendly', 'urgent', 'editorial'],
+  footwear: ['street', 'sporty', 'bold', 'youthful', 'classic', 'fresh', 'minimal', 'dark', 'playful', 'premium', 'friendly', 'urgent'],
+  jewelry: ['luxury', 'romantic', 'premium', 'editorial', 'classic', 'minimal', 'warm', 'artisanal', 'nostalgic', 'bold', 'fresh', 'cozy'],
+  watches: ['classic', 'premium', 'technical', 'minimal', 'professional', 'luxury', 'dark', 'editorial', 'bold', 'scientific', 'nostalgic', 'fresh'],
+  plants_home: ['eco', 'cozy', 'fresh', 'minimal', 'warm', 'artisanal', 'romantic', 'friendly', 'editorial', 'classic', 'nostalgic', 'playful'],
+  beauty: ['fresh', 'romantic', 'premium', 'minimal', 'scientific', 'luxury', 'warm', 'playful', 'editorial', 'eco', 'friendly', 'bold'],
+  books: ['editorial', 'classic', 'nostalgic', 'cozy', 'warm', 'minimal', 'romantic', 'professional', 'scientific', 'friendly', 'artisanal', 'fresh'],
+  kids: ['playful', 'warm', 'friendly', 'fresh', 'youthful', 'cozy', 'eco', 'bold', 'urgent', 'minimal', 'romantic', 'nostalgic'],
+  pets: ['warm', 'friendly', 'playful', 'cozy', 'fresh', 'eco', 'scientific', 'professional', 'minimal', 'urgent', 'bold', 'romantic'],
+  fitness: ['sporty', 'bold', 'scientific', 'youthful', 'technical', 'professional', 'fresh', 'urgent', 'dark', 'minimal', 'friendly', 'premium'],
+  handmade: ['artisanal', 'warm', 'cozy', 'romantic', 'nostalgic', 'eco', 'editorial', 'minimal', 'friendly', 'premium', 'playful', 'classic'],
+  digital: ['technical', 'professional', 'minimal', 'scientific', 'bold', 'fresh', 'friendly', 'editorial', 'premium', 'youthful', 'urgent', 'dark'],
+  car_care: ['professional', 'technical', 'bold', 'premium', 'dark', 'scientific', 'fresh', 'friendly', 'classic', 'minimal', 'urgent', 'luxury'],
+  general: ['friendly', 'fresh', 'bold', 'minimal', 'warm', 'playful', 'urgent', 'premium', 'classic', 'eco', 'professional', 'youthful'],
+};
+
+const DEFAULT_TONE_BY_SUBSTYLE: Partial<Record<BrandPreviewSubStyle, CopyTone>> = {
+  streetwear_oversized: 'street',
+  classic_atelier: 'classic',
+  modest_editorial: 'modest',
+  sportswear: 'sporty',
+  culinary_dark: 'bold',
+  specialty_coffee: 'cozy',
+  oriental_oud: 'luxury',
+  fresh_luxury: 'fresh',
+  gaming_setup: 'dark',
+  minimal_tech: 'minimal',
+  sneaker_street: 'street',
+  classic_leather: 'classic',
+  gold_luxury: 'luxury',
+  minimal_silver: 'minimal',
+  classic_watch: 'classic',
+  smart_watch: 'technical',
+  botanical_calm: 'eco',
+  home_decor: 'cozy',
+  skincare_clean: 'scientific',
+  glam_beauty: 'premium',
+  literary_classic: 'editorial',
+  educational: 'professional',
+  playful_kids: 'playful',
+  kids_fashion: 'warm',
+  pet_care: 'warm',
+  gym_performance: 'sporty',
+  artisan_craft: 'artisanal',
+  saas_digital: 'technical',
+  courses: 'friendly',
+  car_detailing: 'professional',
+  general_store: 'friendly',
+};
+
+interface CopyBankExtra {
+  subjects: readonly string[];
+  benefit: string;
+  categoriesBank: readonly string[];
+  extraProducts: readonly NicheSuggestionProduct[];
+}
+
+const COPY_BANK_EXTRA: Record<BrandPreviewNiche, CopyBankExtra> = {
+  fashion: {
+    subjects: ['ملابس', 'هوديز وتيشيرتات', 'قطع أساسية', 'ستايل يومي'],
+    benefit: 'خامات مريحة وقصّات مظبوطة',
+    categoriesBank: ['الأكثر مبيعاً', 'هوديز وسويت شيرت', 'بنطلونات', 'تيشيرتات', 'جاكيتات', 'قمصان', 'أطقم', 'جديدنا'],
+    extraProducts: [
+      { title: 'جاكيت جينز كلاسيك', price: 980, category: 'جاكيتات' },
+      { title: 'قميص كتان بقصة مريحة', price: 620, category: 'قمصان' },
+      { title: 'جينز بقصة مستقيمة', price: 890, category: 'بنطلونات' },
+      { title: 'هودي بسحاب أمامي', price: 790, category: 'هوديز وسويت شيرت' },
+      { title: 'تيشيرت قطن بطبعة جرافيك', price: 480, category: 'تيشيرتات' },
+      { title: 'بنطلون قماش كلاسيك', price: 650, category: 'بنطلونات' },
+      { title: 'تريكو بياقة دائرية', price: 780, category: 'جديدنا' },
+      { title: 'جاكيت كاجوال خفيف', price: 1150, category: 'جاكيتات' },
+      { title: 'طقم رياضي قطعتين', price: 950, category: 'أطقم' },
+      { title: 'قميص جينز بأزرار', price: 640, category: 'قمصان' },
+      { title: 'سويت شيرت بياقة عالية', price: 690, category: 'هوديز وسويت شيرت' },
+      { title: 'تيشيرت أساسي قطن مصري', price: 380, category: 'تيشيرتات' },
+    ],
+  },
+  food: {
+    subjects: ['أكل طازج', 'وجبات', 'طعم أصيل', 'أصناف مختارة'],
+    benefit: 'مكونات طازجة وتجهيز يومي',
+    categoriesBank: ['الأكثر طلباً', 'أطباق رئيسية', 'مشروبات', 'حلويات', 'مخبوزات', 'بن وقهوة', 'وجبات عائلية', 'جديدنا'],
+    extraProducts: [
+      { title: 'شاورما دجاج بالثومية', price: 95, category: 'أطباق رئيسية' },
+      { title: 'شاورما لحم بالطحينة', price: 120, category: 'أطباق رئيسية' },
+      { title: 'طبق مشويات مشكل', price: 320, category: 'وجبات عائلية' },
+      { title: 'كرواسون زبدة فرنسي', price: 55, category: 'مخبوزات' },
+      { title: 'قهوة عربية بالهيل 500جم', price: 450, category: 'بن وقهوة' },
+      { title: 'شاي أخضر ياباني 100جم', price: 380, category: 'مشروبات' },
+      { title: 'ستيك مدخن على الفحم', price: 480, category: 'أطباق رئيسية' },
+      { title: 'سلة خضار طازج 5كجم', price: 180, category: 'الأكثر طلباً' },
+      { title: 'بوكس فواكه موسمية 3كجم', price: 220, category: 'جديدنا' },
+      { title: 'تشيز كيك فراولة', price: 150, category: 'حلويات' },
+      { title: 'عصير برتقال فريش', price: 70, category: 'مشروبات' },
+      { title: 'خبز صاج طازج — 5 أرغفة', price: 60, category: 'مخبوزات' },
+    ],
+  },
+  perfume: {
+    subjects: ['عطور', 'عود وبخور', 'روائح ثابتة', 'عطرك المفضل'],
+    benefit: 'ثبات عالٍ وفوحان واضح',
+    categoriesBank: ['عطور رجالي', 'عطور حريمي', 'عود وبخور', 'طقم هدايا', 'مسك', 'عطور صيفية', 'عطور شتوية', 'الأكثر مبيعاً'],
+    extraProducts: [
+      { title: 'عطر ورد بلغاري 100مل', price: 1450, category: 'عطور حريمي' },
+      { title: 'عطر خشبي فاخر 100مل', price: 1650, category: 'عطور رجالي' },
+      { title: 'دهن عود مركز 12مل', price: 950, category: 'عود وبخور' },
+      { title: 'عطر حمضيات صيفي 100مل', price: 980, category: 'عطور صيفية' },
+      { title: 'عطر فانيليا وعنبر شتوي', price: 1350, category: 'عطور شتوية' },
+      { title: 'مسك الطهارة الأبيض 50مل', price: 480, category: 'مسك' },
+      { title: 'بخور معمول ملكي 100جم', price: 720, category: 'عود وبخور' },
+      { title: 'عطر جلد وتبغ رجالي', price: 1550, category: 'عطور رجالي' },
+      { title: 'عطر ياسمين ناعم 75مل', price: 890, category: 'عطور حريمي' },
+      { title: 'طقم هدية عطر وشمعة', price: 1100, category: 'طقم هدايا' },
+      { title: 'معطر جسم بعد الاستحمام', price: 320, category: 'الأكثر مبيعاً' },
+      { title: 'عطر سفر صغير 15مل', price: 350, category: 'الأكثر مبيعاً' },
+    ],
+  },
+  electronics: {
+    subjects: ['إلكترونيات', 'أجهزة ذكية', 'إكسسوارات تقنية', 'تقنية يومية'],
+    benefit: 'ضمان وأسعار واضحة',
+    categoriesBank: ['سماعات', 'موبايلات', 'لابتوبات', 'إكسسوارات', 'جيمنج', 'شواحن وباور', 'ساعات ذكية', 'الأكثر مبيعاً'],
+    extraProducts: [
+      { title: 'سماعات أذن لاسلكية بعلبة شحن', price: 1450, category: 'سماعات' },
+      { title: 'موبايل ذكي 256GB', price: 14900, category: 'موبايلات' },
+      { title: 'شاحن سريع 65W متعدد المنافذ', price: 550, category: 'شواحن وباور' },
+      { title: 'يد تحكم جيمنج لاسلكية', price: 1350, category: 'جيمنج' },
+      { title: 'حامل لابتوب ألومنيوم', price: 650, category: 'إكسسوارات' },
+      { title: 'سماعة بلوتوث محمولة', price: 950, category: 'سماعات' },
+      { title: 'كابل شحن سريع مضفر', price: 180, category: 'شواحن وباور' },
+      { title: 'ماوس لاسلكي صامت', price: 420, category: 'إكسسوارات' },
+      { title: 'كيبورد لاسلكي نحيف', price: 890, category: 'إكسسوارات' },
+      { title: 'ساعة ذكية لتتبع الصحة', price: 1950, category: 'ساعات ذكية' },
+      { title: 'جراب حماية موبايل شفاف', price: 220, category: 'موبايلات' },
+      { title: 'لابتوب أعمال 14 بوصة', price: 22500, category: 'لابتوبات' },
+    ],
+  },
+  footwear: {
+    subjects: ['أحذية وسنيكرز', 'سنيكرز', 'خطوة مريحة', 'أحذية يومية'],
+    benefit: 'مقاسات كاملة وخامات مريحة',
+    categoriesBank: ['سنيكرز', 'أحذية جلد', 'رياضي', 'بوت', 'كاجوال', 'شنط', 'إكسسوارات', 'الأكثر مبيعاً'],
+    extraProducts: [
+      { title: 'سنيكرز أبيض كلاسيك', price: 1350, category: 'سنيكرز' },
+      { title: 'حذاء جري خفيف', price: 1250, category: 'رياضي' },
+      { title: 'حذاء كاجوال جلد', price: 1150, category: 'كاجوال' },
+      { title: 'شنطة ظهر جلد طبيعي', price: 1450, category: 'شنط' },
+      { title: 'شنطة يد جلد', price: 1650, category: 'شنط' },
+      { title: 'سنيكرز ستريت ملون', price: 1550, category: 'سنيكرز' },
+      { title: 'حذاء رسمي أسود', price: 1450, category: 'أحذية جلد' },
+      { title: 'بوت شتوي مبطن', price: 1850, category: 'بوت' },
+      { title: 'كاب قطن رياضي', price: 320, category: 'إكسسوارات' },
+      { title: 'شراب قطن — 5 أزواج', price: 240, category: 'إكسسوارات' },
+      { title: 'حذاء مشي يومي مريح', price: 1050, category: 'كاجوال' },
+      { title: 'سنيكرز رانر بألوان جريئة', price: 1490, category: 'رياضي' },
+    ],
+  },
+  jewelry: {
+    subjects: ['مجوهرات', 'دهب وفضة', 'قطع لامعة', 'إكسسوارات راقية'],
+    benefit: 'تشطيب نظيف وتصميم يدوم',
+    categoriesBank: ['خواتم', 'سلاسل', 'أساور', 'طقم هدايا', 'أقراط', 'قلادات', 'الأكثر مبيعاً', 'جديدنا'],
+    extraProducts: [
+      { title: 'خاتم فضة بحجر أزرق', price: 950, category: 'خواتم' },
+      { title: 'سوار لؤلؤ طبيعي', price: 1250, category: 'أساور' },
+      { title: 'قلادة قلب دهب', price: 5400, category: 'قلادات' },
+      { title: 'حلق دهب صغير', price: 2800, category: 'أقراط' },
+      { title: 'سلسلة فضة إيطالي', price: 1100, category: 'سلاسل' },
+      { title: 'طقم دهب هندي كامل', price: 18500, category: 'طقم هدايا' },
+      { title: 'خاتم ألماس مينيمال', price: 12500, category: 'خواتم' },
+      { title: 'سوار دهب مضفر', price: 6900, category: 'أساور' },
+      { title: 'بروش زهرة مرصع', price: 1450, category: 'جديدنا' },
+      { title: 'قلادة فضة بحرف', price: 850, category: 'قلادات' },
+      { title: 'حلق حجر ملون', price: 720, category: 'أقراط' },
+      { title: 'علبة هدية مجوهرات فاخرة', price: 450, category: 'طقم هدايا' },
+    ],
+  },
+  watches: {
+    subjects: ['ساعات', 'ساعة أنيقة', 'وقت بأناقة', 'ساعات كلاسيك وذكية'],
+    benefit: 'تشطيب فاخر وضمان معتمد',
+    categoriesBank: ['ساعات كلاسيك', 'ساعات ذكية', 'إكسسوارات', 'ساعات رياضية', 'أحزمة', 'الأكثر مبيعاً', 'جديدنا', 'هدايا'],
+    extraProducts: [
+      { title: 'ساعة ميناء أبيض كلاسيك', price: 3800, category: 'ساعات كلاسيك' },
+      { title: 'ساعة ستيل فضية', price: 4200, category: 'ساعات كلاسيك' },
+      { title: 'ساعة ذكية بيضاء', price: 1850, category: 'ساعات ذكية' },
+      { title: 'ساعة رياضية مقاومة للماء', price: 2200, category: 'ساعات رياضية' },
+      { title: 'حزام ستيل بديل', price: 480, category: 'أحزمة' },
+      { title: 'علبة حفظ ساعات جلد', price: 650, category: 'هدايا' },
+      { title: 'ساعة ميناء أخضر', price: 4600, category: 'جديدنا' },
+      { title: 'ساعة كلاسيك سوداء', price: 5200, category: 'ساعات كلاسيك' },
+      { title: 'ساعة ذكية بتتبع النوم', price: 2400, category: 'ساعات ذكية' },
+      { title: 'طقم ساعة وحزام هدية', price: 3900, category: 'هدايا' },
+      { title: 'حزام قماشي ملون', price: 280, category: 'أحزمة' },
+      { title: 'ساعة جيب كلاسيكية', price: 1650, category: 'الأكثر مبيعاً' },
+    ],
+  },
+  plants_home: {
+    subjects: ['نباتات وديكور', 'خضرة للبيت', 'قطع منزلية', 'أركان هادية'],
+    benefit: 'قطع بسيطة تغير شكل المكان',
+    categoriesBank: ['نباتات داخلية', 'أصص ومزهريات', 'ديكور', 'أدوات زراعة', 'إضاءة', 'أثاث صغير', 'الأكثر مبيعاً', 'جديدنا'],
+    extraProducts: [
+      { title: 'نبات عصاري في أصيص خزفي', price: 220, category: 'نباتات داخلية' },
+      { title: 'كرسي لاونج مريح', price: 4200, category: 'أثاث صغير' },
+      { title: 'طاولة قهوة خشب طبيعي', price: 1850, category: 'أثاث صغير' },
+      { title: 'مصباح طاولة مودرن', price: 850, category: 'إضاءة' },
+      { title: 'كنبة قماش مريحة', price: 9500, category: 'أثاث صغير' },
+      { title: 'لوحة جدارية تجريدية', price: 1200, category: 'ديكور' },
+      { title: 'باقة ورد طبيعي', price: 650, category: 'جديدنا' },
+      { title: 'رفوف خشبية حائطية', price: 1450, category: 'ديكور' },
+      { title: 'سماد عضوي للنباتات', price: 180, category: 'أدوات زراعة' },
+      { title: 'إبريق ري نحاسي', price: 420, category: 'أدوات زراعة' },
+      { title: 'شمعة معطرة للبيت', price: 260, category: 'ديكور' },
+      { title: 'نبات معلق متدلي', price: 340, category: 'نباتات داخلية' },
+    ],
+  },
+  beauty: {
+    subjects: ['عناية ومكياج', 'روتين بشرة', 'منتجات تجميل', 'إطلالة كاملة'],
+    benefit: 'منتجات أصلية تناسب بشرتك',
+    categoriesBank: ['عناية بالبشرة', 'مكياج', 'عناية بالشعر', 'طقم هدايا', 'عطور خفيفة', 'عناية بالجسم', 'الأكثر مبيعاً', 'جديدنا'],
+    extraProducts: [
+      { title: 'تونر ماء ورد طبيعي', price: 190, category: 'عناية بالبشرة' },
+      { title: 'واقي شمس خفيف SPF50', price: 340, category: 'عناية بالبشرة' },
+      { title: 'أحمر شفاه ثابت', price: 280, category: 'مكياج' },
+      { title: 'ماسكارا مكثفة', price: 320, category: 'مكياج' },
+      { title: 'زيت أرجان للشعر', price: 380, category: 'عناية بالشعر' },
+      { title: 'شامبو خالٍ من السلفات', price: 260, category: 'عناية بالشعر' },
+      { title: 'لوشن جسم بالفانيليا', price: 240, category: 'عناية بالجسم' },
+      { title: 'مقشر سكر طبيعي', price: 210, category: 'عناية بالجسم' },
+      { title: 'طقم فرش مكياج احترافي', price: 450, category: 'مكياج' },
+      { title: 'ماسك طين وردي', price: 260, category: 'عناية بالبشرة' },
+      { title: 'بوكس عناية هدية', price: 780, category: 'طقم هدايا' },
+      { title: 'معطر شعر خفيف', price: 300, category: 'عطور خفيفة' },
+    ],
+  },
+  books: {
+    subjects: ['كتب وروايات', 'قراءة ممتعة', 'عناوين مختارة', 'مكتبتك الجاية'],
+    benefit: 'طبعات نظيفة وتوصيل سريع',
+    categoriesBank: ['روايات', 'تطوير الذات', 'كتب أطفال', 'الأكثر مبيعاً', 'شعر وأدب', 'تاريخ', 'طبخ', 'جديدنا'],
+    extraProducts: [
+      { title: 'رواية تاريخية مشوقة', price: 280, category: 'روايات' },
+      { title: 'ديوان شعر حديث', price: 180, category: 'شعر وأدب' },
+      { title: 'كتاب عادات يومية ناجحة', price: 240, category: 'تطوير الذات' },
+      { title: 'قصة مصورة للأطفال', price: 140, category: 'كتب أطفال' },
+      { title: 'كتاب وصفات حلويات', price: 260, category: 'طبخ' },
+      { title: 'موسوعة تاريخ مصر', price: 520, category: 'تاريخ' },
+      { title: 'رواية غموض وتشويق', price: 230, category: 'روايات' },
+      { title: 'كتاب إدارة وقت عملي', price: 220, category: 'تطوير الذات' },
+      { title: 'مجموعة قصص عالمية', price: 300, category: 'شعر وأدب' },
+      { title: 'أطلس مصور للأطفال', price: 350, category: 'كتب أطفال' },
+      { title: 'يوميات كاتب مشهور', price: 270, category: 'جديدنا' },
+      { title: 'كتاب طبخ صحي سريع', price: 290, category: 'طبخ' },
+    ],
+  },
+  kids: {
+    subjects: ['ألعاب وملابس أطفال', 'فرحة الصغار', 'منتجات أطفال', 'لعب وتعلم'],
+    benefit: 'خامات آمنة ومريحة للصغار',
+    categoriesBank: ['ألعاب تعليمية', 'ملابس أطفال', 'مكعبات وبناء', 'الأكثر مبيعاً', 'ألعاب حركية', 'رسم وتلوين', 'هدايا أطفال', 'جديدنا'],
+    extraProducts: [
+      { title: 'لعبة تركيب بازل خشبي', price: 280, category: 'ألعاب تعليمية' },
+      { title: 'هودي أطفال قطن', price: 390, category: 'ملابس أطفال' },
+      { title: 'كرة لعب ملونة آمنة', price: 150, category: 'ألعاب حركية' },
+      { title: 'طقم مكعبات بناء كبير', price: 750, category: 'مكعبات وبناء' },
+      { title: 'دفتر تلوين وألوان شمع', price: 180, category: 'رسم وتلوين' },
+      { title: 'سيارة لعبة بريموت', price: 650, category: 'الأكثر مبيعاً' },
+      { title: 'طقم ملابس رضيع قطن', price: 450, category: 'ملابس أطفال' },
+      { title: 'لعبة مطابقة أشكال', price: 240, category: 'ألعاب تعليمية' },
+      { title: 'بوكس هدية مولود', price: 890, category: 'هدايا أطفال' },
+      { title: 'خيمة لعب أطفال', price: 1200, category: 'جديدنا' },
+      { title: 'طقم أدوات رسم كامل', price: 320, category: 'رسم وتلوين' },
+      { title: 'دمية قماش لينة', price: 380, category: 'هدايا أطفال' },
+    ],
+  },
+  pets: {
+    subjects: ['مستلزمات أليفك', 'عناية بالقطط والكلاب', 'أكل وألعاب أليفة', 'راحة حيوانك'],
+    benefit: 'منتجات أصلية وعناية يومية سهلة',
+    categoriesBank: ['طعام قطط', 'طعام كلاب', 'ألعاب', 'عناية ونظافة', 'أسرة وبيوت', 'إكسسوارات', 'الأكثر مبيعاً', 'جديدنا'],
+    extraProducts: [
+      { title: 'طوق كلب جلد قابل للتعديل', price: 320, category: 'إكسسوارات' },
+      { title: 'لعبة قطط بالريش', price: 120, category: 'ألعاب' },
+      { title: 'بيت قطط قماشي دافئ', price: 850, category: 'أسرة وبيوت' },
+      { title: 'مكافآت تدريب كلاب', price: 180, category: 'طعام كلاب' },
+      { title: 'معلبات قطط بالسلمون', price: 95, category: 'طعام قطط' },
+      { title: 'فرشاة إزالة شعر', price: 160, category: 'عناية ونظافة' },
+      { title: 'وعاء أكل ستيل مزدوج', price: 240, category: 'إكسسوارات' },
+      { title: 'كرة مطاطية للكلاب', price: 140, category: 'ألعاب' },
+      { title: 'فيتامينات قطط يومية', price: 290, category: 'عناية ونظافة' },
+      { title: 'سرير كلاب كبير مريح', price: 1100, category: 'أسرة وبيوت' },
+      { title: 'رمل قطط برائحة اللافندر', price: 230, category: 'عناية ونظافة' },
+      { title: 'هودي كلب شتوي', price: 350, category: 'جديدنا' },
+    ],
+  },
+  fitness: {
+    subjects: ['رياضة ولياقة', 'مكملات ومعدات', 'تمرينك الجاي', 'لبس رياضي'],
+    benefit: 'منتجات أصلية لهدفك الرياضي',
+    categoriesBank: ['مكملات', 'ملابس رياضية', 'معدات', 'الأكثر مبيعاً', 'إكسسوارات تمرين', 'أحذية رياضية', 'جديدنا', 'عروض'],
+    extraProducts: [
+      { title: 'كرياتين مونوهيدرات 300جم', price: 850, category: 'مكملات' },
+      { title: 'أحزمة مقاومة — طقم 5', price: 380, category: 'إكسسوارات تمرين' },
+      { title: 'بنطلون جوجر تدريب', price: 549, category: 'ملابس رياضية' },
+      { title: 'حذاء رفع أثقال', price: 1650, category: 'أحذية رياضية' },
+      { title: 'سجادة يوجا سميكة', price: 520, category: 'معدات' },
+      { title: 'قفازات تمرين مبطنة', price: 280, category: 'إكسسوارات تمرين' },
+      { title: 'مالتي فيتامين رياضي', price: 420, category: 'مكملات' },
+      { title: 'طقم تدريب هودي وبنطلون', price: 950, category: 'ملابس رياضية' },
+      { title: 'حبل قفز سرعة', price: 220, category: 'معدات' },
+      { title: 'زجاجة ماء رياضية لتر', price: 260, category: 'إكسسوارات تمرين' },
+      { title: 'ساعة تتبع نبض رياضية', price: 1450, category: 'جديدنا' },
+      { title: 'بار بروتين — علبة 12', price: 480, category: 'عروض' },
+    ],
+  },
+  handmade: {
+    subjects: ['هاند ميد', 'قطع يدوية', 'هدايا فريدة', 'حرف أصيلة'],
+    benefit: 'كل قطعة فريدة وليها حكاية',
+    categoriesBank: ['سيراميك', 'شموع', 'هدايا', 'الأكثر مبيعاً', 'خشب', 'نسيج وكروشيه', 'جديدنا', 'مناسبات'],
+    extraProducts: [
+      { title: 'مزهرية سيراميك ملونة', price: 420, category: 'سيراميك' },
+      { title: 'شمعة صويا برائحة اللافندر', price: 230, category: 'شموع' },
+      { title: 'صينية خشب طبيعي', price: 560, category: 'خشب' },
+      { title: 'شال كروشيه يدوي', price: 680, category: 'نسيج وكروشيه' },
+      { title: 'بوكس هدية مناسبات', price: 750, category: 'مناسبات' },
+      { title: 'كوب فخاري مزخرف', price: 280, category: 'سيراميك' },
+      { title: 'لوحة خشبية محفورة', price: 640, category: 'خشب' },
+      { title: 'طقم شموع صغيرة ملونة', price: 340, category: 'شموع' },
+      { title: 'حقيبة قماش مطرزة', price: 520, category: 'نسيج وكروشيه' },
+      { title: 'إطار صور يدوي', price: 310, category: 'هدايا' },
+      { title: 'وعاء تقديم حجري', price: 590, category: 'سيراميك' },
+      { title: 'بطاقة هدية مكتوبة بخط اليد', price: 120, category: 'مناسبات' },
+    ],
+  },
+  digital: {
+    subjects: ['منتجات رقمية', 'كورسات واشتراكات', 'أدوات رقمية', 'تعلم أونلاين'],
+    benefit: 'توصيل فوري وبدء من غير انتظار',
+    categoriesBank: ['كورسات', 'اشتراكات', 'قوالب', 'الأكثر مبيعاً', 'كتب إلكترونية', 'أدوات تصميم', 'جديدنا', 'باقات'],
+    extraProducts: [
+      { title: 'كورس تسويق رقمي عملي', price: 850, category: 'كورسات' },
+      { title: 'اشتراك تصميم احترافي — شهر', price: 420, category: 'اشتراكات' },
+      { title: 'قالب سيرة ذاتية حديث', price: 250, category: 'قوالب' },
+      { title: 'كتاب إلكتروني ريادة أعمال', price: 220, category: 'كتب إلكترونية' },
+      { title: 'حزمة أيقونات تصميم', price: 380, category: 'أدوات تصميم' },
+      { title: 'كورس لغة إنجليزية تفاعلي', price: 750, category: 'كورسات' },
+      { title: 'قالب متجر جاهز للتعديل', price: 950, category: 'قوالب' },
+      { title: 'اشتراك مكتبة صوتية — سنة', price: 600, category: 'اشتراكات' },
+      { title: 'باقة كورسات برمجة كاملة', price: 1800, category: 'باقات' },
+      { title: 'دليل مصور لصناعة المحتوى', price: 320, category: 'كتب إلكترونية' },
+      { title: 'قوالب سوشيال ميديا — 100 تصميم', price: 480, category: 'أدوات تصميم' },
+      { title: 'كورس إدارة مشاريع مصغر', price: 650, category: 'جديدنا' },
+    ],
+  },
+  car_care: {
+    subjects: ['عناية بالسيارات', 'تلميع وحماية', 'خدمات عربيتك', 'ديتيلينج احترافي'],
+    benefit: 'جودة تليق بعربيتك وحماية تدوم',
+    categoriesBank: ['غسيل وتلميع', 'حماية سيراميك', 'عناية داخلية', 'زيوت وصيانة', 'الأكثر مبيعاً', 'باقات', 'جديدنا', 'إكسسوارات'],
+    extraProducts: [
+      { title: 'غسيل خارجي بالفوم', price: 350, category: 'غسيل وتلميع' },
+      { title: 'تلميع بودي ثلاث مراحل', price: 1800, category: 'غسيل وتلميع' },
+      { title: 'حماية PPF للأجزاء الأمامية', price: 8500, category: 'حماية سيراميك' },
+      { title: 'تعقيم تكييف السيارة', price: 450, category: 'عناية داخلية' },
+      { title: 'تغيير زيت وفلتر', price: 1150, category: 'زيوت وصيانة' },
+      { title: 'باقة عناية شهرية', price: 1500, category: 'باقات' },
+      { title: 'منظف جلد طبيعي', price: 320, category: 'عناية داخلية' },
+      { title: 'شمع حماية سريع', price: 280, category: 'الأكثر مبيعاً' },
+      { title: 'طقم فوط مايكروفايبر', price: 240, category: 'إكسسوارات' },
+      { title: 'إزالة خدوش سطحية', price: 900, category: 'غسيل وتلميع' },
+      { title: 'حماية زجاج نانو', price: 750, category: 'حماية سيراميك' },
+      { title: 'فحص صيانة دورية شامل', price: 600, category: 'زيوت وصيانة' },
+    ],
+  },
+  general: {
+    subjects: ['منتجات مختارة', 'احتياجات يومية', 'تشكيلة متنوعة', 'عروض مميزة'],
+    benefit: 'أسعار واضحة وتوصيل سريع',
+    categoriesBank: ['الأكثر مبيعاً', 'جديدنا', 'عروض', 'للبيت', 'إكسسوارات', 'هدايا', 'يومي', 'موسمي'],
+    extraProducts: [
+      { title: 'منظم مكتب عملي', price: 280, category: 'للبيت' },
+      { title: 'حقيبة تسوق قابلة للطي', price: 180, category: 'يومي' },
+      { title: 'بوكس هدية متنوع', price: 550, category: 'هدايا' },
+      { title: 'مصباح مكتب قابل للشحن', price: 420, category: 'للبيت' },
+      { title: 'طقم أدوات منزلية أساسية', price: 650, category: 'للبيت' },
+      { title: 'محفظة جلد عملية', price: 380, category: 'إكسسوارات' },
+      { title: 'زجاجة ماء حرارية', price: 320, category: 'يومي' },
+      { title: 'تشكيلة موسمية محدودة', price: 499, category: 'موسمي' },
+      { title: 'حامل موبايل مكتبي', price: 220, category: 'إكسسوارات' },
+      { title: 'عرض قطعتين بسعر واحدة', price: 399, category: 'عروض' },
+      { title: 'منتج جديد وصل حديثاً', price: 350, category: 'جديدنا' },
+      { title: 'طقم تنظيم سفر', price: 480, category: 'موسمي' },
+    ],
+  },
+};
+
+
+const fillTone = (pattern: string, subject: string, benefit: string): string =>
+  pattern.replace('{s}', subject).replace('{b}', benefit);
+
+/** All bank products for a niche (18; general 16), each with a
+ *  one-line on-niche description so adapted tails never inherit an
+ *  off-niche template description. */
+function bankProducts(niche: BrandPreviewNiche): NicheSuggestionProduct[] {
+  const bank = NICHE_BANK[niche] ?? NICHE_BANK.general;
+  const extra = COPY_BANK_EXTRA[niche] ?? COPY_BANK_EXTRA.general;
+  return [...bank.products, ...extra.extraProducts].map((product) => ({
+    ...product,
+    description:
+      product.description ??
+      `${product.title} — ${extra.benefit}، مع توصيل سريع ودفع عند الاستلام.`,
+  }));
+}
+
+/**
+ * smartComplete / local-analysis suggestions for a niche. Fresh
+ * copies every call — callers may stamp them into editable config.
+ *
+ * Module 3 seeded copy: with `seedSlug` (template id) the variant is
+ * tone-matched to the niche and unique per template — tone rotates
+ * through the niche's 12 matched tones on the catalog index, subject
+ * / category / product rotations offset on the same index, so
+ * neighbouring templates never show identical copy (headline set is
+ * distinct in any 24 consecutive templates; proof-checked). Without
+ * a seed, the subStyle default tone + bank headline answer (modal /
+ * analyzer). `toneOverride` (Gemini/local classification) wins when
+ * it is a tone matched to the niche.
+ */
 export function smartCompleteSuggestions(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
+  seedSlug?: string,
+  toneOverride?: CopyTone | string | null,
 ): NicheSuggestions {
-  // Total over untrusted input: unknown niche -> general bank.
   const known = isBrandPreviewNiche(niche) ? niche : 'general';
   const bank = NICHE_BANK[known] ?? NICHE_BANK.general;
+  const extra = COPY_BANK_EXTRA[known] ?? COPY_BANK_EXTRA.general;
   const sub = normalizeSubStyle(known, subStyle);
+  const products = bankProducts(known);
+  if (!seedSlug) {
+    const tone =
+      isCopyTone(toneOverride) && TONES_BY_NICHE[known].includes(toneOverride)
+        ? toneOverride
+        : (DEFAULT_TONE_BY_SUBSTYLE[sub] ?? 'friendly');
+    return {
+      tone,
+      heroTitle: bank.heroTitleBySubStyle?.[sub] ?? bank.heroTitle,
+      description: bank.description,
+      accentColor: bank.accentColor,
+      categories: [...extra.categoriesBank].slice(0, 4),
+      products,
+    };
+  }
+  const index = templateAllocationIndex(seedSlug);
+  const tones = TONES_BY_NICHE[known];
+  const tone =
+    isCopyTone(toneOverride) && tones.includes(toneOverride)
+      ? toneOverride
+      : (tones[(index * 5) % tones.length] as CopyTone);
+  const subject =
+    extra.subjects[Math.floor(index / 5) % extra.subjects.length] as string;
+  const pattern = TONE_PATTERNS[tone];
+  const catOffset = index % extra.categoriesBank.length;
+  const categories = Array.from(
+    { length: 4 },
+    (_, i) =>
+      extra.categoriesBank[
+        (catOffset + i) % extra.categoriesBank.length
+      ] as string,
+  );
+  const prodOffset = (index * 7) % products.length;
+  const rotated = [
+    ...products.slice(prodOffset),
+    ...products.slice(0, prodOffset),
+  ];
   return {
-    heroTitle: bank.heroTitleBySubStyle?.[sub] ?? bank.heroTitle,
-    description: bank.description,
+    tone,
+    heroTitle: fillTone(pattern.headline, subject, extra.benefit),
+    description: fillTone(pattern.description, subject, extra.benefit),
     accentColor: bank.accentColor,
-    categories: [...bank.categories],
-    products: bank.products.map((product) => ({ ...product })),
+    categories,
+    products: rotated,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Off-niche purge (Module 3): subject lexicon per niche in the
+// normalized alphabet. A string is off-niche when it names another
+// niche's subject and none of its own — pizza/plant/keyboard copy
+// can never survive inside a fashion store, whatever Gemini or a
+// template tail produced. Merchant-typed fields are never purged
+// by callers; this gates suggestions and template leftovers only.
+// ---------------------------------------------------------------------------
+
+const NICHE_SUBJECT_KEYWORDS: Record<BrandPreviewNiche, readonly string[]> = {
+  fashion: ['هودي', 'تيشيرت', 'بنطلون', 'قميص', 'جاكيت', 'ملابس', 'عبايه', 'فستان', 'كارجو', 'سويت شيرت', 'جينز', 'تريكو', 'بدله', 'طقم رياضي'],
+  food: ['بيتزا', 'برجر', 'شاورما', 'قهوه', 'كافيه', 'ماتشا', 'سوشي', 'مشويات', 'كيك', 'حلويات', 'كرواسون', 'مطعم', 'بن مختص', 'فرايد'],
+  perfume: ['عطر', 'عود', 'بخور', 'مسك', 'عنبر', 'برفان'],
+  electronics: ['كيبورد', 'لابتوب', 'موبايل', 'سماعه', 'سماعات', 'ماوس', 'باور بانك', 'شاحن', 'جيمنج', 'الكترونيات', 'ساعه ذكيه'],
+  footwear: ['سنيكرز', 'حذاء', 'احذيه', 'كوتشي', 'بوت', 'شنطه', 'شنط', 'رياضي', 'شراب'],
+  jewelry: ['دهب', 'ذهب', 'خاتم', 'خواتم', 'مجوهرات', 'سوار', 'قلاده', 'حلق', 'فضه', 'الماس'],
+  watches: ['ساعه', 'ساعات', 'كرونوغراف'],
+  plants_home: ['نبات', 'مونستيرا', 'اصيص', 'ديكور', 'كنبه', 'كرسي', 'طاوله', 'مزهرية', 'اثاث', 'زرع', 'شمعه'],
+  beauty: ['سيروم', 'بشره', 'مكياج', 'كريم', 'غسول', 'شامبو', 'عنايه بالبشره', 'ماسك شعر'],
+  books: ['كتاب', 'كتب', 'روايه', 'روايات', 'قصص', 'مكتبه'],
+  kids: ['اطفال', 'العاب', 'مكعبات', 'لعبه', 'رضيع'],
+  pets: ['قطط', 'كلاب', 'قطه', 'كلب', 'حيوانات', 'رمل قطط'],
+  fitness: ['بروتين', 'جيم', 'تمرين', 'مكملات', 'دمبل', 'لياقه', 'كرياتين', 'تدريب', 'رياضي', 'ساعه تتبع', 'حذاء رفع'],
+  handmade: ['هاند ميد', 'يدوي', 'سيراميك', 'شمعه', 'شموع', 'كروشيه', 'فخار'],
+  digital: ['كورس', 'كورسات', 'اشتراك', 'قالب', 'قوالب', 'رقمي', 'برمجه', 'كتاب الكتروني'],
+  car_care: ['سياره', 'سيارات', 'عربيه', 'تلميع', 'غسيل سيارات', 'نانو سيراميك', 'حمايه سيراميك', 'زيت محرك'],
+  general: [],
+};
+
+export function isOffNicheText(
+  text: string,
+  niche: BrandPreviewNiche,
+): boolean {
+  if (niche === 'general' || !text.trim()) return false;
+  const normalized = ` ${normalizeNicheText(text)} `;
+  const hits = (keywords: readonly string[]): boolean =>
+    keywords.some((keyword) =>
+      normalized.includes(` ${normalizeNicheText(keyword)}`),
+    );
+  if (hits(NICHE_SUBJECT_KEYWORDS[niche])) return false;
+  return BRAND_PREVIEW_NICHES.some(
+    (other) =>
+      other !== niche &&
+      other !== 'general' &&
+      hits(NICHE_SUBJECT_KEYWORDS[other]),
+  );
 }
 
 export function nicheBriefAr(niche: BrandPreviewNiche): string {
@@ -783,6 +1617,8 @@ export function nicheBriefAr(niche: BrandPreviewNiche): string {
 export interface NicheAnalysis {
   niche: BrandPreviewNiche;
   subStyle: BrandPreviewSubStyle;
+  /** Module 3 copy tone (24-tone bank), matched to the niche. */
+  tone: CopyTone;
   nicheBrief: string;
   heroTitle: string;
   description: string;
@@ -839,6 +1675,7 @@ const SUB_STYLE_KEYWORDS: Partial<
     streetwear_oversized: ['هودي', 'اوفرسايز', 'اوفر سايز', 'ميلتون', 'وايد ليج', 'وايدليج', 'ستريت وير', 'كارجو', 'جرافيك', 'streetwear', 'oversized', 'hoodie'],
     classic_atelier: ['بدله', 'معطف', 'كلاسيك', 'قميص رسمي', 'جاكيت جلد', 'تريكو', 'suit', 'classic', 'atelier'],
     modest_editorial: ['عبايه', 'عبايات', 'محتشم', 'حجاب', 'ملابس محتشمه', 'abaya', 'modest'],
+    sportswear: ['ملابس رياضيه', 'لبس رياضي', 'تيشيرت تدريب', 'شورت تدريب', 'sportswear', 'activewear'],
   },
   food: {
     specialty_coffee: ['قهوه', 'كافيه', 'ماتشا', 'بن مختص', 'اسبريسو', 'لاتيه', 'coffee', 'cafe', 'matcha'],
@@ -959,7 +1796,27 @@ export function analyzeNicheLocally(
     }
   }
 
-  const suggestions = smartCompleteSuggestions(best, subStyle);
+  const toneHint = ((): CopyTone | undefined => {
+    const hints: Array<[CopyTone, string[]]> = [
+      ['luxury', ['فاخر', 'فخامه', 'بريميوم', 'luxury']],
+      ['street', ['ستريت', 'streetwear']],
+      ['modest', ['محتشم', 'حجاب', 'عبايه']],
+      ['sporty', ['رياضي', 'جيم', 'sport']],
+      ['playful', ['مرح', 'الوان', 'playful']],
+      ['minimal', ['بسيط', 'مينيمال', 'minimal']],
+      ['classic', ['كلاسيك', 'classic']],
+      ['dark', ['داكن', 'اسود', 'dark']],
+      ['eco', ['طبيعي', 'عضوي', 'eco']],
+      ['artisanal', ['يدوي', 'هاند ميد', 'حرفي']],
+    ];
+    for (const [tone, words] of hints) {
+      if (words.some((w) => ` ${text} `.includes(` ${normalizeNicheText(w)}`))) {
+        return tone;
+      }
+    }
+    return undefined;
+  })();
+  const suggestions = smartCompleteSuggestions(best, subStyle, undefined, toneHint);
   const confidence =
     bestScore === 0
       ? 0.3
@@ -1004,26 +1861,45 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
   if (!isBrandPreviewNiche(src.niche)) return null;
   const niche = src.niche;
   const subStyle = normalizeSubStyle(niche, src.subStyle);
-  const bank = smartCompleteSuggestions(niche, subStyle);
+  // Module 3: Gemini tone is accepted only when matched to the
+  // niche; anything else falls back to the subStyle default tone.
+  const bank = smartCompleteSuggestions(
+    niche,
+    subStyle,
+    undefined,
+    isCopyTone(src.tone) ? src.tone : undefined,
+  );
 
   const accentRaw = cleanText(src.accentColor, 16);
   const accentColor = (
     HEX_RE.test(accentRaw) ? accentRaw : bank.accentColor
   ).toLowerCase();
 
+  // Off-niche purge: Gemini categories/products naming another
+  // niche's subject (pizza in fashion, keyboard in perfume) are
+  // dropped and refilled from the fallback bank below.
   const seenCats = new Set<string>();
   const categories: string[] = [];
   if (Array.isArray(src.categories)) {
     for (const item of src.categories) {
       const name = cleanText(item, 40);
       if (!name || seenCats.has(name.toLowerCase())) continue;
+      if (isOffNicheText(name, niche)) continue;
       seenCats.add(name.toLowerCase());
       categories.push(name);
       if (categories.length >= 4) break;
     }
   }
+  for (const name of bank.categories) {
+    if (categories.length >= 4) break;
+    if (!seenCats.has(name.toLowerCase())) {
+      seenCats.add(name.toLowerCase());
+      categories.push(name);
+    }
+  }
 
   const products: NicheSuggestionProduct[] = [];
+  const seenTitles = new Set<string>();
   if (Array.isArray(src.products)) {
     for (const item of src.products) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
@@ -1032,33 +1908,48 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
       const price =
         typeof row.price === 'number' ? row.price : Number(row.price);
       if (!title || !Number.isFinite(price)) continue;
-      // Out-of-band prices are dropped, never clamped into a price
-      // the merchant did not choose.
       if (price < NICHE_PRICE_MIN || price > NICHE_PRICE_MAX) continue;
+      if (isOffNicheText(title, niche)) continue;
+      if (seenTitles.has(title.toLowerCase())) continue;
+      seenTitles.add(title.toLowerCase());
       const product: NicheSuggestionProduct = {
         title,
         price: Math.round(price),
       };
       const category = cleanText(row.category, 40);
-      if (category) product.category = category;
+      if (category && !isOffNicheText(category, niche)) {
+        product.category = category;
+      }
       const desc = cleanText(row.description, 200);
-      if (desc) product.description = desc;
+      if (desc && !isOffNicheText(desc, niche)) product.description = desc;
       products.push(product);
-      if (products.length >= 6) break;
+      if (products.length >= 12) break;
     }
   }
+  // Refill to 12 from the fallback bank (Module 3 products12).
+  for (const product of bank.products) {
+    if (products.length >= 12) break;
+    if (seenTitles.has(product.title.toLowerCase())) continue;
+    seenTitles.add(product.title.toLowerCase());
+    products.push({ ...product });
+  }
 
+  const heroRaw = cleanText(src.heroTitle, 120);
+  const descRaw = cleanText(src.description, 300);
   const confidenceRaw =
     typeof src.confidence === 'number' ? src.confidence : Number(src.confidence);
   return {
     niche,
     subStyle,
+    tone: bank.tone,
     nicheBrief: cleanText(src.nicheBrief, 300) || nicheBriefAr(niche),
-    heroTitle: cleanText(src.heroTitle, 120) || bank.heroTitle,
-    description: cleanText(src.description, 300) || bank.description,
+    heroTitle:
+      heroRaw && !isOffNicheText(heroRaw, niche) ? heroRaw : bank.heroTitle,
+    description:
+      descRaw && !isOffNicheText(descRaw, niche) ? descRaw : bank.description,
     accentColor,
-    categories: categories.length > 0 ? categories : bank.categories,
-    products: products.length > 0 ? products : bank.products,
+    categories,
+    products,
     confidence: Number.isFinite(confidenceRaw)
       ? Math.min(1, Math.max(0, Math.round(confidenceRaw * 100) / 100))
       : 0.7,

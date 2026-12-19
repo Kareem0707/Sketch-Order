@@ -6,6 +6,7 @@
 // per swipe with tint morph to the colorway, thumb size ribbon
 // EU/US, 1-tap cart dock. Cart/COD = shared special sheets.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Zap } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -147,9 +148,9 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="min-w-0 truncate text-lg font-black italic tracking-tight">{storeName}</p>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="min-w-0 truncate text-lg font-black italic tracking-tight" data-paradigm-wordmark>{storeName}</p></span>
       <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
@@ -341,8 +342,8 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           {storeName} ✦ {t.headlineA} {t.headlineB} ✦
         </span>
       </VelocityMarquee>
-      <section data-st-section="pieces" className="px-5 py-16 md:px-14">
-        <h2 className="text-4xl font-black italic md:text-6xl">{t.pieces}</h2>
+      <section data-st-section="pieces" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
+        <h2 className={`font-black italic ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
@@ -361,7 +362,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           {shown.map(card)}
         </div>
       </section>
-      <footer className="px-5 pb-36 pt-8 text-center md:px-14 md:pb-16">
+      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black italic">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

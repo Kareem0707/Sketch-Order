@@ -30,6 +30,7 @@
 // PHOTOS: only product.imageUrl from props.products — no external URLs.
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   BadgeCheck,
@@ -467,7 +468,8 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               <Newspaper className="h-4 w-4" />
               <span className="hidden @[40rem]:inline">الصفحة الأولى</span>
             </button>
-            <div className="text-center leading-none">
+            <MerchantLogoMark size={34} />
+            <div className="text-center leading-none" data-paradigm-wordmark>
               <p className="text-5xl font-black tracking-tight @[40rem]:text-6xl">نَسَق</p>
               <p className="mt-1 text-[11px] font-black tracking-[0.55em]" dir="ltr">NASAQ</p>
               <p className="mt-1 text-[11px] font-bold" style={{ color: '#6B645A' }}>

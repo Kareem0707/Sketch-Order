@@ -6,6 +6,7 @@
 // gradient-warmth scroll, note chips bottom sheet, floating cart
 // orb. Cart/COD = shared special sheets. Accent = WCAG engine.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Sparkles } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -137,12 +138,12 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.22em]">
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.22em]" data-paradigm-wordmark>
         <Sparkles size={19} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
-      </p>
+      </p></span>
       <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
@@ -296,9 +297,9 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
       ) : null}
 
       <section data-ae-section="pieces"
-        className={desktop ? 'relative px-5 py-16 md:px-14' : 'relative px-3.5 py-14'}>
+        className={desktop ? 'relative px-14 py-16' : 'relative px-3.5 py-14'}>
         {halo(420, '-6%', '70%')}
-        <h2 className="relative text-4xl font-black md:text-6xl">{t.pieces}</h2>
+        <h2 className={`relative font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
         <div className="relative mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
@@ -320,7 +321,7 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
         </div>
       </section>
 
-      <footer className="px-5 pb-36 pt-8 text-center md:px-14 md:pb-16">
+      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black tracking-[0.2em]">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

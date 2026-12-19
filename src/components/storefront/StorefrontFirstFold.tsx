@@ -104,6 +104,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
       niche={heroProps.niche}
       category={category}
       logoUrl={logoUrl}
+      showStoreName={heroProps.showStoreName}
       categories={heroProps.categories ?? []}
       activeCategory={heroProps.categories?.[0]}
       navItems={
@@ -153,6 +154,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
       {header}
       <FullBleedHeroSystem
         {...heroProps}
+        logoUrl={logoUrl}
         surface={surface}
         viewportMode={layout}
         layout={layout}

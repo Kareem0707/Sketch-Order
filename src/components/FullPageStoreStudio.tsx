@@ -1295,12 +1295,14 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
         background="var(--acc, #D9722B)"
         color="#FFFFFF"
       />
-      <span
-        className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black"
-        style={serif ? { fontFamily: "'Playfair Display', serif" } : undefined}
-      >
-        <bdi>{config.storeName}</bdi>
-      </span>
+      {!(config.images?.logo && config.showStoreNameWithLogo === false) && (
+        <span
+          className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black"
+          style={serif ? { fontFamily: "'Playfair Display', serif" } : undefined}
+        >
+          <bdi>{config.storeName}</bdi>
+        </span>
+      )}
     </span>
   );
 
@@ -1415,6 +1417,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       onCodSubmit: previewCodSubmit,
       storeName: config.storeName,
       tagline: config.tagline,
+      logoUrl: config.images?.logo ?? null,
+      showStoreNameWithLogo: config.showStoreNameWithLogo,
       textHighlights: config.textHighlights,
       onBackToHome: () => onScreenChange('home'),
     };
@@ -1523,6 +1527,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  niche={config.niche}
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
+        showStoreName={config.showStoreNameWithLogo}
  categories={config.categories}
  activeCategory={selectedCategory}
  navItems={[
@@ -1567,6 +1572,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  niche={config.niche}
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
+        showStoreName={config.showStoreNameWithLogo}
  categories={config.categories}
  activeCategory={selectedCategory}
  navItems={[
@@ -2933,6 +2939,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               storeSlug={studioStoreSlug}
               storeName={config.storeName}
               logoUrl={config.images?.logo}
+              showStoreName={config.showStoreNameWithLogo}
               taglineAr={config.tagline}
               whatsappNumber={config.whatsappNumber}
               paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
@@ -5236,6 +5243,27 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onClear={() => setImages({ logo: '' })}
                 onError={setUploadError}
               />
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-xs font-black">
+                <span>
+                  {lang === 'ar' ? 'إظهار اسم المتجر جنب اللوجو' : 'Show store name beside the logo'}
+                  <span className="block text-[11px] font-bold opacity-60">
+                    {lang === 'ar'
+                      ? 'اقفلها لو اللوجو فيه الاسم أصلاً — هيظهر اللوجو لوحده في الهيدر والفوتر.'
+                      : 'Turn off if the logo already contains the name.'}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[#D9722B]"
+                  checked={storeConfig.showStoreNameWithLogo !== false}
+                  onChange={(e) =>
+                    setStoreConfig((p) => ({
+                      ...p,
+                      showStoreNameWithLogo: e.target.checked ? undefined : false,
+                    }))
+                  }
+                />
+              </label>
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
           </Panel>
@@ -6152,6 +6180,27 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onClear={() => setImages({ banner: '' })}
                 onError={setUploadError}
               />
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-between gap-3 text-xs font-black">
+                <span>
+                  {lang === 'ar' ? 'إظهار اسم المتجر جنب اللوجو' : 'Show store name beside the logo'}
+                  <span className="block text-[11px] font-bold opacity-60">
+                    {lang === 'ar'
+                      ? 'اقفلها لو اللوجو فيه الاسم أصلاً — هيظهر اللوجو لوحده في الهيدر والفوتر.'
+                      : 'Turn off if the logo already contains the name.'}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[#D9722B]"
+                  checked={storeConfig.showStoreNameWithLogo !== false}
+                  onChange={(e) =>
+                    setStoreConfig((p) => ({
+                      ...p,
+                      showStoreNameWithLogo: e.target.checked ? undefined : false,
+                    }))
+                  }
+                />
+              </label>
             </div>
             {uploadError && <p className="text-xs font-bold text-red-500">{uploadError}</p>}
             {paradigmNotice}

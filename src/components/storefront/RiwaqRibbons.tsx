@@ -32,6 +32,7 @@
 // like Hal's duo, the pair math is owned by this component.
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import {
   Armchair,
   BadgeCheck,
@@ -369,7 +370,8 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
       {/* ---------- header ---------- */}
       <header className="riwaq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(34,28,21,0.10)' }}>
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
-          <div className="flex items-center gap-2">
+          <MerchantLogoMark size={34} />
+          <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-black text-white"
               style={{ backgroundColor: BRONZE }}

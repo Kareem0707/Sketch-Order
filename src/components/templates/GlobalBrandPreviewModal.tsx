@@ -71,7 +71,7 @@ const ANALYZE_CAPS = {
   heroTitle: 60,
   description: 200,
   category: 40,
-  products: 6,
+  products: 12,
   productTitle: 80,
   productDescription: 200,
 } as const;
@@ -144,6 +144,7 @@ const NICHE_SUBSTYLES: Record<string, Array<{ id: string; label: string }>> = {
     { id: 'streetwear_oversized', label: 'ستريت وير' },
     { id: 'classic_atelier', label: 'كلاسيك' },
     { id: 'modest_editorial', label: 'محتشم' },
+    { id: 'sportswear', label: 'رياضي' },
   ],
   food: [
     { id: 'culinary_dark', label: 'مطعم' },
@@ -386,6 +387,7 @@ interface Draft {
   nicheBrief: string;
   nicheMatchImages: boolean;
   smartComplete: boolean;
+  showStoreNameWithLogo: boolean;
   /** Exact analysis-suggestion values filled into empty fields;
    *  purged on smartComplete off, merchant edits preserved. */
   suggestedFields?: BrandPreviewSuggestedFields;
@@ -414,6 +416,7 @@ const EMPTY_DRAFT: Draft = {
   nicheBrief: '',
   nicheMatchImages: true,
   smartComplete: true,
+  showStoreNameWithLogo: true,
 };
 
 /**
@@ -484,6 +487,7 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
     nicheBrief: str('nicheBrief'),
     nicheMatchImages: typeof raw.nicheMatchImages === 'boolean' ? raw.nicheMatchImages : true,
     smartComplete: typeof raw.smartComplete === 'boolean' ? raw.smartComplete : true,
+    showStoreNameWithLogo: raw.showStoreNameWithLogo !== false,
     suggestedFields:
       raw.suggestedFields && typeof raw.suggestedFields === 'object'
         ? (raw.suggestedFields as BrandPreviewSuggestedFields)
@@ -1006,6 +1010,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       nicheBrief: draft.nicheBrief.trim() || undefined,
       nicheMatchImages: draft.nicheMatchImages,
       smartComplete: draft.smartComplete,
+      showStoreNameWithLogo: draft.showStoreNameWithLogo,
       suggestedFields: draft.smartComplete ? draft.suggestedFields : undefined,
     };
     const applied = update(
@@ -1416,6 +1421,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               urls?.logo,
               'aspect-[16/7] sm:aspect-[16/5]',
             )}
+            <div className="mt-3">
+              {renderToggle(
+                'إظهار اسم المتجر جنب اللوجو',
+                'اقفلها لو اللوجو فيه اسم المتجر أصلاً — هيظهر اللوجو لوحده في الهيدر والفوتر وكل القوالب.',
+                draft.showStoreNameWithLogo,
+                () => set('showStoreNameWithLogo', !draft.showStoreNameWithLogo),
+              )}
+            </div>
 
             {/* Accent */}
             <fieldset>

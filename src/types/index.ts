@@ -731,6 +731,14 @@ export interface CustomStoreConfig {
   brandNiche?: string;
   brandSubStyle?: string;
   nicheBrief?: string;
+  /** Logo + store-name pairing (forensic module 4, 2026-12-19):
+   *  false = headers/footers show the merchant logo WITHOUT the
+   *  store name beside it (logo-only branding). Absent/true =
+   *  logo + name. Only takes effect when images.logo is set —
+   *  hiding the name with no logo would blank the brand slot.
+   *  Travels Studio -> order -> approval -> live store inside
+   *  store_config like the other brand fields. */
+  showStoreNameWithLogo?: boolean;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

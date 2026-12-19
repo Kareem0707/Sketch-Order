@@ -6,6 +6,7 @@
 // accordion spec sheets, sticky bottom price+buy bar. Cart/COD =
 // shared special sheets. Accent = WCAG engine.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { ChevronDown, Cpu, ShoppingBag } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -163,12 +164,12 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="flex min-w-0 items-center gap-2 font-mono text-lg font-black tracking-widest">
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 font-mono text-lg font-black tracking-widest" data-paradigm-wordmark>
         <Cpu size={20} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
-      </p>
+      </p></span>
       <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} dark />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
@@ -309,8 +310,8 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
       ) : null}
 
       {/* Bento spec grid + scroll spec bars */}
-      <section ref={specRef} data-nx-section="specs" className="px-5 py-16 md:px-14">
-        <h2 className="font-mono text-3xl font-black tracking-wide md:text-5xl">{t.bento}</h2>
+      <section ref={specRef} data-nx-section="specs" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
+        <h2 className={`font-mono font-black tracking-wide ${desktop ? 'text-5xl' : 'text-3xl'}`}>{t.bento}</h2>
         <div className={`mt-8 grid gap-4 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
           {t.bars.map(([label, v]) => (
             <div key={label as string} className="p-5" style={{ border: `1px solid ${tokens.hairline}`, background: CARD }}>
@@ -349,8 +350,8 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
         </div>
       </section>
 
-      <section data-nx-section="devices" className="px-5 py-16 md:px-14">
-        <h2 className="text-4xl font-black md:text-6xl">{t.pieces}</h2>
+      <section data-nx-section="devices" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
+        <h2 className={`font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
@@ -371,7 +372,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
         </div>
       </section>
 
-      <footer className="px-5 pb-40 pt-8 text-center md:px-14 md:pb-16">
+      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-40'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate font-mono text-xl font-black tracking-widest">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

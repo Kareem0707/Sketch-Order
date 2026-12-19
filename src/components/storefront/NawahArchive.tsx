@@ -19,6 +19,7 @@
 // read to gate the cursor-following preview card).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowDown,
@@ -1371,7 +1372,8 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     <>
       {/* A. Top telemetry bar (64px) */}
       <header className="nawah-topbar">
-        <button type="button" className="nawah-brand" onClick={resetAllFilters}>
+        <MerchantLogoMark size={34} />
+        <button type="button" className="nawah-brand" data-paradigm-wordmark onClick={resetAllFilters}>
           <span className="nawah-brand-dot" style={{ backgroundColor: accent }} aria-hidden="true" />
           <span className="nawah-brand-text">نَواة // NAWAH</span>
         </button>
@@ -1491,7 +1493,8 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
             </>
           ) : (
             <>
-              <button type="button" className="nawah-brand" onClick={resetAllFilters}>
+              <MerchantLogoMark size={34} />
+        <button type="button" className="nawah-brand" data-paradigm-wordmark onClick={resetAllFilters}>
                 <span className="nawah-brand-dot" style={{ backgroundColor: accent }} aria-hidden="true" />
                 <span className="nawah-brand-text">نَواة // NAWAH</span>
               </button>

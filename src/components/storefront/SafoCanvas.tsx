@@ -17,6 +17,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
@@ -1490,7 +1491,8 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
       {/* LAYER 1 — floating top HUD (desktop) / compact mobile header */}
       {isMobile ? (
         <div className="safo-mobile-head">
-          <div className="safo-pill">
+          <MerchantLogoMark size={30} />
+          <div className="safo-pill" data-paradigm-wordmark>
             <button type="button" onClick={goOverview}>
               صَفو // SAFO
             </button>
@@ -1521,7 +1523,8 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
       ) : (
         <div className="safo-hud">
           <div style={{ display: 'flex', gap: 8 }}>
-            <div className="safo-pill">
+            <MerchantLogoMark size={34} />
+            <div className="safo-pill" data-paradigm-wordmark>
               <button type="button" onClick={goOverview}>
                 صَفو // SAFO <span className="safo-live-dot" aria-hidden="true" /> معرض مكاني
               </button>

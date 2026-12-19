@@ -10,6 +10,7 @@
 // onCodSubmit (same contract as Inferno). Accent via smart colour
 // tokens (WCAG AA+). Arabic-first, header pill flips en/LTR.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, Check, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
 import type { BundleResult } from '../templateFeatures';
@@ -259,12 +260,12 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-baseline text-lg font-black tracking-[0.22em]" style={{ color: INK }}>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><span className="flex min-w-0 items-baseline text-lg font-black tracking-[0.22em]" style={{ color: INK }} data-paradigm-wordmark>
         <span className="min-w-0 truncate">{(storeName || 'MONOLITH').toUpperCase()}</span>
         <span className="shrink-0" style={{ color: tokens.accentText }}>▮</span>
-      </span>
+      </span></span>
       <span className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} dark onChange={isCover ? undefined : () => flipLang()} />
         <button type="button" onClick={() => !isCover && setCartOpen(true)} aria-label={t.cart}
@@ -309,7 +310,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
       </div>
       <div aria-hidden="true" className="absolute inset-y-0 end-[52%] w-px rotate-[9deg]" style={{ background: tokens.hairlineStrong }} />
       {header}
-      <div className="relative z-10 flex min-h-[inherit] items-center px-10 lg:px-16" style={{ minHeight: firstFoldOnly ? 800 : '100dvh' }}>
+      <div className="relative z-10 flex min-h-[inherit] items-center px-16" style={{ minHeight: firstFoldOnly ? 800 : '100dvh' }}>
         <div className="w-[46%]">{heroCopy}</div>
       </div>
       <p aria-hidden="true" className="absolute bottom-6 start-10 z-10 text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.mutedText }}>
@@ -421,8 +422,8 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         />
       ) : null}
 
-      <section data-mono-section="lookbook" className="px-5 py-12 md:px-10 lg:px-16">
-        <h2 className="text-3xl font-black uppercase tracking-tight md:text-5xl" style={{ color: INK }}>
+      <section data-mono-section="lookbook" className={desktop ? 'px-16 py-12' : 'px-5 py-12'}>
+        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>
           02 — {t.lookbook}
         </h2>
         {desktop ? (
@@ -443,9 +444,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
       </section>
 
       <section data-mono-section="pieces"
-        className={desktop ? 'px-5 py-12 md:px-10 lg:px-16' : 'px-3.5 py-12'}
+        className={desktop ? 'px-16 py-12' : 'px-3.5 py-12'}
         style={{ background: tokens.surfaceTint }}>
-        <h2 className="text-3xl font-black uppercase tracking-tight md:text-5xl" style={{ color: INK }}>
+        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>
           03 — {t.products}
         </h2>
         <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t.products}>
@@ -459,14 +460,14 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
             </button>
           ))}
         </div>
-        <div className={desktop ? 'mt-8 grid grid-cols-3 gap-5 xl:grid-cols-4' : 'mt-6 grid grid-cols-2 gap-3'}>
+        <div className={desktop ? 'mt-8 grid grid-cols-4 gap-5' : 'mt-6 grid grid-cols-2 gap-3'}>
           {shown.map((p) => productCard(p))}
         </div>
       </section>
 
-      <section data-mono-section="manifesto" className="px-5 py-16 md:px-10 lg:px-16">
+      <section data-mono-section="manifesto" className={desktop ? 'px-16 py-16' : 'px-5 py-16'}>
         <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>04 — {t.manifesto}</p>
-        <p className="mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl" style={{ color: INK }}>{t.footer}</p>
+        <p className={`mt-4 max-w-3xl font-black leading-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>{t.footer}</p>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6" style={{ borderColor: tokens.hairline }}>
           <span className="min-w-0 max-w-full truncate text-sm font-black tracking-[0.22em]">{(storeName || 'MONOLITH').toUpperCase()}▮</span>
           <SketchBadge />

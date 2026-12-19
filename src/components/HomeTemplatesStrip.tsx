@@ -36,8 +36,14 @@ import { isSpecialTemplate } from '../../config/template-tiers';
 import { useGlobalBrandPreview } from '../context/GlobalBrandPreviewContext';
 import {
   mergePreviewProductsLite,
+  nicheSuggestionCopyLite,
   nicheUrlsForTemplateLite,
 } from '../lib/brandPreviewRegistry';
+import {
+  brandPreviewNicheRelation,
+  isBrandPreviewAdapted,
+} from '../lib/brandPreviewNicheMatch';
+import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 
 const TemplateLivePreviewModal = React.lazy(() =>
@@ -69,10 +75,17 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
   mode,
 }) => {
   const bp = useGlobalBrandPreview();
+  // Module 1 relation: flagship native niche (id overrides) vs
+  // merchant niche — same preserves native hero/products/copy.
+  const relation = bp.active
+    ? brandPreviewNicheRelation(bp.data.niche, tplIn.id)
+    : 'none';
+  const adapted = bp.active && isBrandPreviewAdapted(relation, bp.data.nicheMatchImages);
+  const suggestionCopy = bp.active ? nicheSuggestionCopyLite(bp.data, relation, tplIn.id) : null;
   // Per-template niche slice seeded on tpl.id (hero + product photos
   // differ per flagship; merchant uploads win) via the lite merge.
   const nicheUrls = bp.active
-    ? nicheUrlsForTemplateLite(tplIn.id, bp.data, bp.urls)
+    ? nicheUrlsForTemplateLite(tplIn.id, bp.data, bp.urls, relation)
     : null;
   const heroUrl = nicheUrls?.hero || tplIn.hero;
   const tpl: HomeFlagshipLite = bp.active
@@ -80,9 +93,17 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
         ...tplIn,
         name: bp.data.storeName?.trim() || tplIn.name,
         hero: heroUrl,
-        tagline: bp.data.heroTitle?.trim() || bp.data.description?.trim() || tplIn.tagline,
+        tagline:
+          bp.data.heroTitle?.trim() ||
+          bp.data.description?.trim() ||
+          (adapted ? suggestionCopy?.heroTitle : undefined) ||
+          tplIn.tagline,
         accent: bp.data.accentColor?.trim() || tplIn.accent,
-        cats: bp.data.categories?.length ? bp.data.categories.slice(0, 4) : tplIn.cats,
+        cats: bp.data.categories?.length
+          ? bp.data.categories.slice(0, 4)
+          : adapted && suggestionCopy?.categories.length
+            ? suggestionCopy.categories
+            : tplIn.cats,
         products: mergePreviewProductsLite(
           tplIn.products.map((p, i) => ({
             id: `home-${tplIn.id}-${i}`,
@@ -95,6 +116,7 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
           bp.urls.products,
           heroUrl,
           tplIn.id,
+          relation,
         )
           .slice(0, Math.max(4, tplIn.products.length))
           .map((p) => ({ n: p.name, p: p.price, img: p.imageUrl })),
@@ -111,9 +133,16 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
         className="flex shrink-0 items-center justify-between gap-2 px-3 py-2"
         style={{ backgroundColor: tpl.card }}
       >
-        <span className="truncate text-[13px] font-black" dir="auto">
-          {tpl.name}
-          <span style={{ color: tpl.accent }}>. </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {bp.active && bp.urls.logo && (
+            <BrandLogoMark customLogoUrl={bp.urls.logo} storeName={tpl.name} size={22} background={tpl.accent} surfaceColor={tpl.card} />
+          )}
+          {!(bp.active && bp.urls.logo && bp.data.showStoreNameWithLogo === false) && (
+            <span className="truncate text-[13px] font-black" dir="auto">
+              {tpl.name}
+              <span style={{ color: tpl.accent }}>. </span>
+            </span>
+          )}
         </span>
         <span
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white"
@@ -145,8 +174,19 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
       </div>
     </div>
   );
-  if (mode === 'desktop') return heroFold;
-  return <LiteMobileStage tpl={tpl} heroFold={heroFold} />;
+  const stage = mode === 'desktop' ? heroFold : <LiteMobileStage tpl={tpl} heroFold={heroFold} />;
+  if (!adapted) return stage;
+  return (
+    <div className="relative h-full w-full">
+      {stage}
+      <span
+        data-brand-adapted-badge
+        className="absolute start-2.5 top-2.5 z-20 rounded-full bg-[#111111]/85 px-2.5 py-1 text-[10px] font-black text-white shadow-lg backdrop-blur-sm"
+      >
+        مُكيّف لمجالك
+      </span>
+    </div>
+  );
 };
 
 /** Mobile stage: the SAME realistic dual-iPhone presentation as the

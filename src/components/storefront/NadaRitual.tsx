@@ -20,6 +20,7 @@
 // PHOTOS: only product.imageUrl from props.products — no external URLs.
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   BadgeCheck,
@@ -342,7 +343,8 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
       >
         <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
+            <MerchantLogoMark size={34} />
+            <div className="flex items-center gap-2" data-paradigm-wordmark>
               <span
                 className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-black text-white"
                 style={{ backgroundColor: '#6B1D3A' }}

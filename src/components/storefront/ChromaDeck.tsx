@@ -16,6 +16,7 @@
 // IMAGES: only product.imageUrl from props.products. No external URLs.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   Check,
@@ -690,7 +691,8 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
       {isMobile ? (
         <>
           <header className="chroma-header chroma-mheader chroma-glass">
-            <div className="chroma-logo">
+            <MerchantLogoMark size={34} />
+            <div className="chroma-logo" data-paradigm-wordmark>
               <div className="chroma-logo-line">
                 <span>كروما</span>
                 <span className="chroma-logo-sep">//</span>
@@ -714,7 +716,8 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
         </>
       ) : (
         <header className="chroma-header chroma-glass">
-          <div className="chroma-logo">
+          <MerchantLogoMark size={34} />
+            <div className="chroma-logo" data-paradigm-wordmark>
             <div className="chroma-logo-line">
               <span>كروما</span>
               <span className="chroma-logo-sep">//</span>

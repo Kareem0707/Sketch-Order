@@ -20,6 +20,11 @@ import type {
 import { generateStoreSlug } from './auto-slugify';
 import { safeUrl } from './safe-url';
 import { getLoadedNicheEngine } from '../lib/brandPreviewRegistry';
+import {
+  brandPreviewNicheRelation,
+  isBrandPreviewAdapted,
+  type BrandPreviewNicheRelation,
+} from '../lib/brandPreviewNicheMatch';
 import type { NicheMediaSelection } from './nicheMediaEngine';
 
 const MAX_CATEGORIES = 4;
@@ -65,9 +70,16 @@ function nicheSelectionFor(
   preview: GlobalBrandPreviewData | null | undefined,
   templateSlug: string | undefined,
   productCount: number,
+  relation: BrandPreviewNicheRelation = 'off',
 ): NicheMediaSelection | null {
   const engine = getLoadedNicheEngine();
-  if (!engine || !preview?.niche || preview.nicheMatchImages === false) {
+  // Same-niche preservation (module 1): native photos stay; only
+  // merchant uploads replace them. 'none' behaves the same.
+  if (
+    !engine ||
+    !preview?.niche ||
+    !isBrandPreviewAdapted(relation, preview.nicheMatchImages)
+  ) {
     return null;
   }
   if (!engine.isBrandPreviewNiche(preview.niche)) return null;
@@ -104,25 +116,35 @@ export function mergePreviewProducts(
   productUrls: Record<string, string>,
   fallbackImage: string,
   templateSlug?: string,
+  relation: BrandPreviewNicheRelation = 'off',
 ): CustomProduct[] {
   const mine = titledProducts(preview);
   const engine = getLoadedNicheEngine();
+  const adapted = isBrandPreviewAdapted(relation, preview?.nicheMatchImages);
   const smart =
+    adapted &&
     engine &&
     preview?.niche &&
     engine.isBrandPreviewNiche(preview.niche) &&
     preview.smartComplete === true &&
     mine.length < 2
       ? engine
-          .smartCompleteSuggestions(preview.niche, preview.subStyle)
+          .smartCompleteSuggestions(preview.niche, preview.subStyle, templateSlug)
           .products.slice(0, 4 - mine.length)
       : [];
-  if (mine.length === 0 && smart.length === 0) return templateProducts;
+  const adaptedNiche =
+    adapted && engine && preview?.niche && engine.isBrandPreviewNiche(preview.niche)
+      ? preview.niche
+      : undefined;
+  if (mine.length === 0 && smart.length === 0 && !adaptedNiche) {
+    return templateProducts;
+  }
 
   const selection = nicheSelectionFor(
     preview,
     templateSlug,
     mine.length + smart.length,
+    relation,
   );
   const categories = previewCategories(preview);
   const converted: CustomProduct[] = mine.map((product, index) => {
@@ -139,9 +161,7 @@ export function mergePreviewProducts(
     const imageUrl =
       ownUpload ||
       selection?.products[index] ||
-      (preview?.nicheMatchImages !== false
-        ? productUrls[product.id]
-        : undefined) ||
+      (adapted ? productUrls[product.id] : undefined) ||
       inherited?.imageUrl ||
       fallbackImage;
     const price = finiteNonNeg(product.price);
@@ -150,7 +170,10 @@ export function mergePreviewProducts(
       id: `brand-preview-${product.id}`,
       name: clean(product.title),
       price,
-      category: clean(product.category) || inherited?.category || categories[0] || 'عام',
+      category:
+        clean(product.category) ||
+        (adaptedNiche ? categories[0] : inherited?.category) ||
+        'عام',
       imageUrl,
       sizes: [...PREVIEW_SIZES],
       visible: true,
@@ -185,9 +208,35 @@ export function mergePreviewProducts(
   });
 
   const head = [...converted, ...suggested];
-  return preview?.productMergeMode === 'only_mine'
-    ? head
-    : [...head, ...templateProducts];
+  if (preview?.productMergeMode === 'only_mine') return head;
+  if (!adaptedNiche || !engine) return [...head, ...templateProducts];
+  // Module 3 zero-leftover tail: off-niche template products are
+  // fully transformed to seeded niche copy (title/category/
+  // description from the 18-product bank, niche image cycling) —
+  // no pizza/plant/keyboard strings survive in a fashion store.
+  const bank = engine.smartCompleteSuggestions(
+    adaptedNiche,
+    preview?.subStyle,
+    templateSlug,
+  );
+  const tailSelection = nicheSelectionFor(preview, templateSlug, 12, relation);
+  const tail = templateProducts.map((product, i) => {
+    const slot = head.length + i;
+    const suggestion = bank.products[slot % bank.products.length];
+    const imageUrl =
+      tailSelection?.products[slot % Math.max(1, tailSelection.products.length)] ||
+      product.imageUrl;
+    return {
+      ...product,
+      name: suggestion?.title || product.name,
+      price: suggestion?.price ?? product.price,
+      category: suggestion?.category || categories[0] || bank.categories[0] || 'عام',
+      description: suggestion?.description || '',
+      imageUrl,
+      gallery: imageUrl ? [imageUrl] : product.gallery,
+    };
+  });
+  return [...head, ...tail];
 }
 
 function hasAnyPreviewField(
@@ -247,6 +296,19 @@ export function applyBrandPreviewToConfig(
 
   const storeName = clean(preview.storeName);
   if (storeName) next.storeName = storeName;
+  // Module 4: logo-only branding travels into Studio/Buy config.
+  if (preview.showStoreNameWithLogo === false) {
+    next.showStoreNameWithLogo = false;
+  }
+  // Module 1 relation: template native niche (config taxonomy +
+  // id overrides) vs merchant niche. Same/none preserve native
+  // photos/copy; off adapts fully.
+  const relation = brandPreviewNicheRelation(
+    preview.niche,
+    config.templateId,
+    config.niche,
+  );
+  const adapted = isBrandPreviewAdapted(relation, preview.nicheMatchImages);
 
   // Module 4 smartComplete: editable niche suggestions fill only
   // the fields the merchant left empty (never overwrite).
@@ -255,15 +317,30 @@ export function applyBrandPreviewToConfig(
     preview.niche && engine?.isBrandPreviewNiche(preview.niche)
       ? preview.niche
       : undefined;
+  // Suggestion copy fills empty fields when the merchant opted
+  // into smartComplete OR the template is off-niche (module 1
+  // full transform: copy adapts even without the toggle).
+  // Same-niche never receives suggestion copy — native copy wins.
   const suggestions =
-    engine && nicheValid && preview.smartComplete === true
-      ? engine.smartCompleteSuggestions(nicheValid, preview.subStyle)
+    engine &&
+    nicheValid &&
+    relation !== 'same' &&
+    (preview.smartComplete === true || adapted)
+      ? engine.smartCompleteSuggestions(nicheValid, preview.subStyle, config.templateId)
       : null;
 
   const description =
     clean(preview.description) || (suggestions?.description ?? '');
   const heroTitle = clean(preview.heroTitle) || (suggestions?.heroTitle ?? '');
-  const tagline = description || heroTitle;
+  // Merchant-typed hero title (not an analysis suggestion still
+  // equal to its tag) is honored over every suggestion: it becomes
+  // the tagline/headline even when a suggested description exists.
+  const merchantHero =
+    clean(preview.heroTitle) &&
+    clean(preview.heroTitle) !== clean(preview.suggestedFields?.heroTitle)
+      ? clean(preview.heroTitle)
+      : '';
+  const tagline = merchantHero || description || heroTitle;
   if (tagline) next.tagline = tagline;
 
   // Image priority: merchant upload (imageId-backed URL) > niche
@@ -273,8 +350,9 @@ export function applyBrandPreviewToConfig(
     preview,
     config.templateId,
     Math.max(6, preview.products?.length ?? 0),
+    relation,
   );
-  const derivedAllowed = preview.nicheMatchImages !== false;
+  const derivedAllowed = adapted;
   const heroImage =
     (preview.heroImageId ? urls.hero : undefined) ||
     selection?.hero ||
@@ -315,10 +393,14 @@ export function applyBrandPreviewToConfig(
     urls.products,
     fallbackImage,
     config.templateId,
+    relation,
   );
 
   const categories = previewCategories(preview);
   if (categories.length > 0) {
+    // Explicit merchant categories replace on every relation;
+    // same-niche card surfaces merge for display, the bought
+    // config keeps exactly what the merchant entered.
     next.categories = categories;
   } else if (suggestions && suggestions.categories.length > 0) {
     next.categories = suggestions.categories.slice(0, MAX_CATEGORIES);

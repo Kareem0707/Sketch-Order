@@ -12,7 +12,7 @@
 // bundle. This is a static, decorative miniature (aria-hidden — the
 // card button carries the accessible name) with tiny local contrast
 // helpers mirroring contrastTextOn/ensureContrast there.
-import React, { memo } from 'react';
+import React, { memo, useSyncExternalStore } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import {
   DEFAULT_PRODUCTS_MAP,
@@ -22,6 +22,14 @@ import {
   type StudioTemplateMeta,
 } from '../studioData';
 import { BrandLogoMark } from '../storefront/BrandLogoMark';
+import {
+  getBrandPreviewSnapshotLite,
+  isBrandPreviewActiveLite,
+  mergePreviewProductsLite,
+  nicheUrlsForTemplateLite,
+  subscribeBrandPreviewLite,
+} from '../../lib/brandPreviewRegistry';
+import { brandPreviewNicheRelation } from '../../lib/brandPreviewNicheMatch';
 
 /** Downscale Unsplash URLs for miniature slots (heroes ship w=2048). */
 export function miniThumbUrl(url: string, w: number): string {
@@ -94,11 +102,32 @@ interface TemplateMiniCoverProps {
 
 export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
   ({ meta, compact = false, className = '' }) => {
-    const storeName = templateDisplayName(meta.nameEn);
+    // Brand Preview merge (module 1): same-niche keeps native
+    // hero/products; off-niche adapts; logo/name always apply.
+    const bp = useSyncExternalStore(
+      subscribeBrandPreviewLite,
+      getBrandPreviewSnapshotLite,
+      getBrandPreviewSnapshotLite,
+    );
+    const bpActive = isBrandPreviewActiveLite(bp);
+    const relation = bpActive
+      ? brandPreviewNicheRelation(bp.data.niche, meta.id, TEMPLATE_NICHES_MAP[meta.id], meta.category)
+      : 'none';
+    const nicheUrls = bpActive
+      ? nicheUrlsForTemplateLite(meta.id, bp.data, bp.urls, relation)
+      : null;
+    const heroImage = nicheUrls?.hero || meta.previewImage;
+    const storeName =
+      (bpActive && bp.data.storeName?.trim()) || templateDisplayName(meta.nameEn);
     const onAccent = contrastTextOn(meta.accentColor);
     const accentStrong = ensureContrast(meta.accentColor, onAccent, 3.5);
     const priceColor = ensureContrast(meta.accentColor, meta.cardBg);
-    const products = (DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta)).slice(0, 3);
+    const nativeProducts = DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta);
+    const products = (
+      bpActive
+        ? mergePreviewProductsLite(nativeProducts, bp.data, bp.urls.products, heroImage, meta.id, relation)
+        : nativeProducts
+    ).slice(0, 3);
     const ctaLabel = meta.eo?.heroCollectionLabel ?? 'تسوق الآن';
 
     return (
@@ -115,14 +144,17 @@ export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
             niche={TEMPLATE_NICHES_MAP[meta.id]}
             category={meta.category}
             storeName={storeName}
+            customLogoUrl={bpActive ? bp.urls.logo : undefined}
             size={16}
             radius={5}
             background={accentStrong}
             color={onAccent}
           />
-          <span className="min-w-0 flex-1 truncate text-[9px] font-black leading-none" dir="ltr">
-            {storeName}
-          </span>
+          {!(bpActive && bp.urls.logo && bp.data.showStoreNameWithLogo === false) && (
+            <span className="min-w-0 flex-1 truncate text-[9px] font-black leading-none" dir="auto">
+              {storeName}
+            </span>
+          )}
           <span
             className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
             style={{ backgroundColor: accentStrong, color: onAccent }}
@@ -140,7 +172,7 @@ export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
           style={{ borderColor: `${meta.accentColor}55`, backgroundColor: `${meta.accentColor}33` }}
         >
           <img
-            src={miniThumbUrl(meta.previewImage, 400)}
+            src={miniThumbUrl(heroImage, 400)}
             alt=""
             loading="lazy"
             decoding="async"

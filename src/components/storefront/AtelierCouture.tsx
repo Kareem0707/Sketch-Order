@@ -16,6 +16,7 @@
 // any merchant accent. Cover = demo = Studio: firstFoldOnly renders
 // this exact hero at native 1280×800 / 390×844.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, ArrowUpRight, Ruler, ShoppingBag } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -231,9 +232,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="min-w-0 truncate text-[15px] font-black tracking-[0.3em] uppercase">{storeName}</p>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="min-w-0 truncate text-[15px] font-black tracking-[0.3em] uppercase" data-paradigm-wordmark>{storeName}</p></span>
       {desktop ? (
         <p aria-hidden="true" className="text-[11px] font-black tracking-[0.42em] tabular-nums"
           style={{ color: tokens.accentText }}>
@@ -514,7 +515,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   );
 
   const sectionHead = (num: string, title: string) => (
-    <div className="flex items-end gap-4 md:gap-6">
+    <div className={`flex items-end ${desktop ? 'gap-6' : 'gap-4'}`}>
       <span aria-hidden="true" className="at-outline select-none font-black tabular-nums"
         style={{
           fontSize: desktop ? 104 : 64, lineHeight: 0.85,
@@ -529,7 +530,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           maxPx={desktop ? 48 : 30} minPx={desktop ? 28 : 19}
           className="mt-1 font-black leading-tight" />
       </div>
-      <span aria-hidden="true" className="mb-3 hidden h-px flex-1 md:block"
+      <span aria-hidden="true" className={`mb-3 h-px flex-1 ${desktop ? 'block' : 'hidden'}`}
         style={{ background: tokens.hairline }} />
     </div>
   );
@@ -552,7 +553,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       {hero}
 
       {/* Hall Nº 02 — the maison story as numbered wall plaques */}
-      <section data-at-section="story" className="relative overflow-hidden px-5 py-20 md:px-16">
+      <section data-at-section="story" className={`relative overflow-hidden py-20 ${desktop ? 'px-16' : 'px-5'}`}>
         <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative">
           {sectionHead('02', t.story)}
@@ -636,7 +637,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
 
       {/* Hall Nº 03 — the pieces, each in its own arch portal */}
       <section data-at-section="pieces"
-        className={desktop ? 'relative px-5 py-20 md:px-16' : 'relative px-3.5 py-14'}>
+        className={desktop ? 'relative px-16 py-20' : 'relative px-3.5 py-14'}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           {sectionHead('03', t.pieces)}
           <button type="button" onClick={() => !isCover && setGuideOpen(true)}
@@ -661,13 +662,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           ))}
         </div>
         <div className={desktop
-          ? 'mt-12 grid grid-cols-4 gap-x-5 gap-y-12 md:gap-x-7'
+          ? 'mt-12 grid grid-cols-4 gap-x-7 gap-y-12'
           : 'mt-8 grid grid-cols-2 gap-3'}>
           {shown.map((p, i) => card(p, i))}
         </div>
       </section>
 
-      <footer className="relative overflow-hidden px-5 pb-36 pt-16 text-center md:px-16 md:pb-16"
+      <footer className={`relative overflow-hidden pt-16 text-center ${desktop ? 'px-16 pb-16' : 'px-5 pb-36'}`}
         style={{ borderTop: `1px solid ${tokens.hairline}` }}>
         <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-50" />
         <div className="relative">

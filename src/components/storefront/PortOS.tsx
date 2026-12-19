@@ -21,6 +21,7 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
@@ -1332,7 +1333,8 @@ function PortDesktop({ props, core }: { props: PortOSProps; core: PortCore }) {
         style={{ height: '100dvh' }}
         topBar={(os) => (
           <div className="port-topbar">
-            <div className="port-brand">
+            <MerchantLogoMark size={34} />
+            <div className="port-brand" data-paradigm-wordmark>
               <span className="port-live-dot" />
               <span className="port-brand-name">بُورت <span style={mono}>// PORT OS</span></span>
               <span className="port-brand-ver" style={mono}>v2.6 • شحن 24 ساعة</span>
@@ -1447,7 +1449,8 @@ function PortMobile({ props, core }: { props: PortOSProps; core: PortCore }) {
       <style>{PORT_CSS}</style>
 
       <div className="port-mstatus">
-        <div className="port-brand">
+        <MerchantLogoMark size={34} />
+            <div className="port-brand" data-paradigm-wordmark>
           <span className="port-live-dot" />
           <span className="port-brand-name">بُورت <span style={mono}>// PORT OS</span></span>
         </div>

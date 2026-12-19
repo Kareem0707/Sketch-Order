@@ -25,6 +25,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
@@ -699,7 +700,8 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
             الرئيسية
           </button>
         )}
-        <div className="naseej-logo">
+        <MerchantLogoMark size={34} />
+        <div className="naseej-logo" data-paradigm-wordmark>
           <span className="naseej-logo-line">
             <span className="naseej-logo-ar">نَسِيج</span>
             <span className="naseej-logo-sep">//</span>

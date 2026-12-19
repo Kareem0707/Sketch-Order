@@ -27,6 +27,7 @@
 // with no readable logo); no women's photos; no branded products.
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeftRight,
@@ -519,7 +520,8 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
       {/* ---------- sticky VS header ---------- */}
       <header className="fariq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(242,245,249,0.10)' }}>
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
-          <div className="flex items-center gap-2">
+          <MerchantLogoMark size={34} />
+          <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
               className="flex h-10 w-10 items-center justify-center rounded-2xl font-black"
               style={{ backgroundColor: accent, color: onAccText }}

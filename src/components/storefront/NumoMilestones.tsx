@@ -18,6 +18,7 @@
 // no photos of girls, no women's photos.
 
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
@@ -368,10 +369,11 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
           boxShadow: '0 10px 30px -12px rgba(28,34,45,.25)',
         }}
       >
+        <MerchantLogoMark size={34} />
         <button
           type="button"
           onClick={() => onBackToHome?.()}
-          aria-label="نُمو — العودة للرئيسية"
+          aria-label="نُمو — العودة للرئيسية" data-paradigm-wordmark
           style={{
             display: 'flex',
             alignItems: 'center',

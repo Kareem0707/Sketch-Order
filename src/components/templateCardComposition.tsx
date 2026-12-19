@@ -100,7 +100,7 @@ import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
 import { headerPresetForAxis, StorefrontHeader } from './storefront/StorefrontHeader';
-import { BrandLogoMark } from './storefront/BrandLogoMark';
+import { BrandLogoMark, StoreBrandProvider } from './storefront/BrandLogoMark';
 import {
   bottomBarStyleForCart,
   StorefrontBottomBar,
@@ -165,9 +165,14 @@ import {
   getBrandPreviewSnapshotLite as getBrandPreviewSnapshot,
   isBrandPreviewActiveLite as isBrandPreviewActive,
   mergePreviewProductsLite as mergePreviewProducts,
+  nicheSuggestionCopyLite,
   nicheUrlsForTemplateLite,
   subscribeBrandPreviewLite,
 } from '../lib/brandPreviewRegistry';
+import {
+  brandPreviewNicheRelation,
+  isBrandPreviewAdapted,
+} from '../lib/brandPreviewNicheMatch';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 
 // ---------------------------------------------------------------------------
@@ -260,6 +265,11 @@ export interface TemplateCardTheme {
   /** Brand-preview («جرّب بيانات متجرك») merchant overrides; absent
    *  when preview inactive — every default renders unchanged. */
   logoUrl?: string;
+  /** False = logo-only branding (hide name beside logo). */
+  showStoreNameWithLogo?: boolean;
+  /** Off-niche Brand Preview adaptation is running on this card
+   *  («مُكيّف لمجالك» badge). Absent/false = native or same-niche. */
+  brandAdapted?: boolean;
   whatsappNumber?: string;
   announcementText?: string;
   locationText?: string;
@@ -339,14 +349,38 @@ export function templateCardTheme(
     const d = bp.data;
     const clean = (v?: string) => (v?.trim() ? v.trim() : undefined);
     bpStoreName = clean(d.storeName);
-    bpTagline = clean(d.description) || clean(d.heroTitle);
+    // Module 1 relation: native niche (catalog/gallery niche +
+    // meta category + id overrides) vs merchant niche. Same/none
+    // preserve native photos/copy (explicit merchant fields, logo
+    // and uploads still apply); off adapts fully + badge.
+    const relation = brandPreviewNicheRelation(
+      d.niche,
+      template.id,
+      cardData?.niche,
+      template.category,
+    );
+    const adapted = isBrandPreviewAdapted(relation, d.nicheMatchImages);
+    const suggestionCopy = nicheSuggestionCopyLite(d, relation, template.id);
+    // Merchant-typed hero title beats suggested description.
+    const merchantHero =
+      clean(d.heroTitle) && clean(d.heroTitle) !== clean(d.suggestedFields?.heroTitle)
+        ? clean(d.heroTitle)
+        : undefined;
+    bpTagline =
+      merchantHero ||
+      clean(d.description) ||
+      clean(d.heroTitle) ||
+      (adapted ? suggestionCopy?.description : undefined);
     // Per-template niche slice (seeded on template.id): covers/home/
     // demo must not all show the brand-seeded derived hero/secondary.
-    const nicheUrls = nicheUrlsForTemplateLite(template.id, d, bp.urls);
+    const nicheUrls = nicheUrlsForTemplateLite(template.id, d, bp.urls, relation);
     const heroUrl = nicheUrls.hero;
     const secondaryUrl = nicheUrls.secondary;
     bpPreviewImage = heroUrl;
-    const headline = clean(d.heroTitle) || clean(d.description);
+    const headline =
+      clean(d.heroTitle) ||
+      clean(d.description) ||
+      (adapted ? suggestionCopy?.heroTitle : undefined);
     // Locked Special templates keep their own typography: the
     // merchant font never applies to a Special preview (accent and
     // copy/images still carry — those are the editable slots).
@@ -371,11 +405,13 @@ export function templateCardTheme(
     // product ended up showing — otherwise the secondary override
     // clobbers the merchant's own first product photo.
     const templateProductsPreMerge = products;
-    products = mergePreviewProducts(products, d, bp.urls.products, heroUrl || template.previewImage, template.id);
+    products = mergePreviewProducts(products, d, bp.urls.products, heroUrl || template.previewImage, template.id, relation);
     if (d.categories && d.categories.length > 0) {
       const mine = d.categories.slice(0, 4);
+      // Off-niche: merchant categories REPLACE native ones (full
+      // transform). Same/none keep the merchant's merge choice.
       rawCats =
-        d.mergeCategories === false
+        adapted || d.mergeCategories === false
           ? mine
           : [
               ...mine,
@@ -383,6 +419,8 @@ export function templateCardTheme(
                 (c) => !mine.some((m) => m.toLowerCase() === c.toLowerCase()),
               ),
             ].slice(0, 8);
+    } else if (adapted && suggestionCopy && suggestionCopy.categories.length > 0) {
+      rawCats = suggestionCopy.categories;
     }
     const overridesMap: Record<string, string> = {};
     if (heroUrl) overridesMap[templateIn.previewImage] = heroUrl;
@@ -400,8 +438,31 @@ export function templateCardTheme(
       )?.imageUrl;
       if (secondaryOriginal) overridesMap[secondaryOriginal] = secondaryUrl;
     }
+    if (adapted && nicheUrls.products.length > 0) {
+      // Paradigm/Special components hardcode native product photos;
+      // map every distinct native product image onto the niche
+      // slice (cycling) so the whole surface adapts, not just
+      // hero/secondary. Merchant product images are never keys.
+      const merchantImages = new Set(
+        products
+          .filter((prod) => prod.id.startsWith('brand-preview-'))
+          .map((prod) => prod.imageUrl),
+      );
+      let slot = 0;
+      for (const prod of templateProductsPreMerge) {
+        const original = prod.imageUrl;
+        if (!original || merchantImages.has(original) || overridesMap[original]) {
+          continue;
+        }
+        overridesMap[original] =
+          nicheUrls.products[slot % nicheUrls.products.length] as string;
+        slot += 1;
+      }
+    }
     bpExtras = {
       logoUrl: bp.urls.logo,
+      showStoreNameWithLogo: d.showStoreNameWithLogo,
+      brandAdapted: adapted,
       whatsappNumber: clean(d.whatsappPhone),
       announcementText: clean(d.announcementBar),
       locationText: clean(d.locationText),
@@ -1937,6 +1998,8 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         }
         currency="ج.م"
         announcement={headerAxis === 'announcement' || headerAxis === 'announcement-ticker-glass' ? theme.template.tag : null}
+        logoUrl={theme.logoUrl}
+        showStoreName={theme.showStoreNameWithLogo}
         accent={theme.accent}
         onAccent={theme.onAccent}
         cardBg={theme.cardBg}
@@ -2010,12 +2073,14 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         background={theme.accentStrong}
         color={theme.onAccent}
       />
-      <span
-        className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide @[22rem]:text-[15px]"
-        style={{ color: theme.textColor }}
-      >
-        {theme.storeName}
-      </span>
+      {!(theme.logoUrl && theme.showStoreNameWithLogo === false) && (
+        <span
+          className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide @[22rem]:text-[15px]"
+          style={{ color: theme.textColor }}
+        >
+          {theme.storeName}
+        </span>
+      )}
     </span>
   );
   const endCluster = (dark = false) => (
@@ -2090,7 +2155,9 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         >
           <span data-header-brand="mobile" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden @[22rem]:max-w-[170px]">
             <BrandLogoMark templateSlug={theme.template.id} niche={theme.niche} category={theme.template.category} storeName={theme.storeName} customLogoUrl={theme.logoUrl} size={20} background={theme.accentStrong} color={theme.onAccent} />
-            <span className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:text-[15px]">{theme.storeName}</span>
+            {!(theme.logoUrl && theme.showStoreNameWithLogo === false) && (
+              <span className="min-w-0 flex-1 truncate font-heading text-[10px] font-black tracking-wide text-white @[22rem]:text-[15px]">{theme.storeName}</span>
+            )}
           </span>
           {endCluster(true)}
         </div>
@@ -2205,10 +2272,15 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
         data-header-mobile=""
         className="absolute inset-x-0 top-0 z-10 grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden bg-gradient-to-b from-black/50 via-black/25 to-transparent px-3 @[64rem]:hidden"
       >
-        <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center overflow-hidden">
-          <span className="truncate font-heading text-[15px] font-black tracking-wide text-white drop-shadow">
-            {theme.storeName}
-          </span>
+        <span data-header-brand="mobile" className="flex max-w-[140px] min-w-0 items-center gap-1.5 overflow-hidden">
+          {theme.logoUrl && (
+            <BrandLogoMark templateSlug={theme.template.id} niche={theme.niche} category={theme.template.category} storeName={theme.storeName} customLogoUrl={theme.logoUrl} size={28} background={theme.accentStrong} color={theme.onAccent} surfaceColor="#101014" />
+          )}
+          {!(theme.logoUrl && theme.showStoreNameWithLogo === false) && (
+            <span className="truncate font-heading text-[15px] font-black tracking-wide text-white drop-shadow">
+              {theme.storeName}
+            </span>
+          )}
         </span>
         <span aria-hidden="true" className="min-w-0" />
         <span className="flex shrink-0 items-center gap-1.5">
@@ -3449,6 +3521,8 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         niche={theme.niche}
         category={theme.template.category}
         storeName={theme.storeName}
+        logoUrl={theme.logoUrl}
+        showStoreName={theme.showStoreNameWithLogo}
         taglineAr={theme.template.description}
         whatsappNumber={theme.whatsappNumber ?? "01090678070"}
         paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
@@ -4545,6 +4619,8 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
       theme.template.category,
     ),
     ctaLabel: heroCtaLabel(theme),
+    logoUrl: theme.logoUrl,
+    showStoreName: theme.showStoreNameWithLogo,
     headerPreset: headerPresetForAxis(theme.axes.header),
     cardBg: theme.cardBg,
     textColor: theme.textColor,
@@ -4582,6 +4658,7 @@ const InfernoCoverFirstFold: React.FC<{
     : theme.template.id === 'noise-street' ? LazyNoiseStreet
     : LazyInfernoPizza;
   return (
+  <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
   <Suspense
     fallback={
       <div className="h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
@@ -4608,9 +4685,12 @@ const InfernoCoverFirstFold: React.FC<{
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
     tagline={theme.tagline}
+    logoUrl={theme.logoUrl}
+    showStoreNameWithLogo={theme.showStoreNameWithLogo}
     initialLang={theme.template.id === 'inferno' ? 'en' : 'ar'}
   />
   </Suspense>
+  </StoreBrandProvider>
   );
 };
 
@@ -4648,6 +4728,7 @@ const ParadigmCoverFirstFold: React.FC<{
     className={`pointer-events-none h-full w-full overflow-hidden select-none dw-${theme.designWorld} ${resolveStoreBackground(null).className}`}
     style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
   >
+    <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
     <Suspense
       fallback={
         <div className="h-full w-full" style={{ backgroundColor: theme.bgPage }} aria-hidden="true" />
@@ -4671,8 +4752,11 @@ const ParadigmCoverFirstFold: React.FC<{
       freeShipThreshold={theme.template.eo?.freeShippingThreshold}
       onCodSubmit={async () => ({ ok: false, error: 'cover' })}
       storeName={theme.storeName}
+      logoUrl={theme.logoUrl}
+      showStoreNameWithLogo={theme.showStoreNameWithLogo}
     />
     </Suspense>
+    </StoreBrandProvider>
   </div>
 );
 
@@ -5148,6 +5232,8 @@ export const TemplateLiveStorefront: React.FC<{
         onCodSubmit={async () => { demo.clearCart(); demo.showToast('محاكاة طلب تجريبي ناجحة ✓'); return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` }; }}
         storeName={theme.storeName}
         tagline={theme.tagline}
+        logoUrl={theme.logoUrl}
+        showStoreNameWithLogo={theme.showStoreNameWithLogo}
         initialLang={storeLangHint ?? 'ar'}
         onLangChange={onStoreLangChange}
       />
@@ -5190,6 +5276,8 @@ export const TemplateLiveStorefront: React.FC<{
           return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` };
         }}
         storeName={theme.storeName}
+        logoUrl={theme.logoUrl}
+        showStoreNameWithLogo={theme.showStoreNameWithLogo}
         initialLang={storeLangHint ?? 'en'}
         onLangChange={onStoreLangChange}
       />
@@ -5200,11 +5288,13 @@ export const TemplateLiveStorefront: React.FC<{
     <MiniStorefront theme={theme} compact={compact} t={t} scrollable fill={fill} interactive={interactive} onStoreLangChange={onStoreLangChange} />
   );
   const body = (
-    <CopyOverrideBoundary overrides={copyOverrides}>
-      <ImageOverrideBoundary overrides={theme.brandImageOverrides}>
-        {rawBody}
-      </ImageOverrideBoundary>
-    </CopyOverrideBoundary>
+    <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
+      <CopyOverrideBoundary overrides={copyOverrides}>
+        <ImageOverrideBoundary overrides={theme.brandImageOverrides}>
+          {rawBody}
+        </ImageOverrideBoundary>
+      </CopyOverrideBoundary>
+    </StoreBrandProvider>
   );
   // Audit C: the demo/preview root binds the template's OWN font +
   // accent tokens (it previously inherited the platform font and set
@@ -5485,6 +5575,14 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           <TemplateDesktopStage template={template} override={override} cardData={cardData} />
         ) : (
           <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} cardData={cardData} />
+        )}
+        {theme.brandAdapted && (
+          <span
+            data-brand-adapted-badge
+            className="absolute start-2.5 top-2.5 z-20 rounded-full bg-[#111111]/85 px-2.5 py-1 text-[10px] font-black text-white shadow-lg backdrop-blur-sm"
+          >
+            مُكيّف لمجالك
+          </span>
         )}
         {/* Hover action capsule (fine pointers only — touch
             gets the always-visible thumb row below). */}

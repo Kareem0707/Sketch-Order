@@ -99,6 +99,11 @@ for (const id of FLAGSHIP_TOP_TEMPLATE_IDS.slice(0, 6)) {
   void loadGalleryCardData(id);
 }
 import { brandMarkFor } from '../config/brand-logos';
+import {
+  classifyStructuralArchitectures,
+  photoSourceFor,
+} from '../config/structural-architectures';
+import { heroPolarityForTemplate } from '../lib/heroArchetypeLite';
 // Dual-tier templates (Phase 1): special templates get a premium
 // dedicated section above the grid in the default view (below).
 import { isSpecialTemplate } from '../../config/template-tiers';
@@ -620,6 +625,23 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           })
           .map(({ tmpl }) => tmpl);
       }
+      // Module 5 structural diversity: classify the visible catalog
+      // into the 16 capped structural architectures, then let the
+      // interleave solver order the middle with 0 same architecture
+      // in any 3x3 window and 0 adjacent same polarity/font
+      // (photo-source at its counting floor). Classification runs
+      // over `out`, which is flagship-pinned GALLERY_INDEX order.
+      const structuralById = classifyStructuralArchitectures(
+        out.map(({ tmpl, family, niche }) => ({
+          id: tmpl.id,
+          arch: tmpl.arch,
+          family,
+          heroStyle: tmpl.heroStyle,
+          cardStyle: tmpl.cardStyle,
+          designWorld: tmpl.designWorld,
+          niche: tmpl.niche ?? niche,
+        })),
+      );
       return interleaveWithFlagshipPins(
         out.map(({ tmpl, family, dark, niche }) => ({
           id: tmpl.id,
@@ -630,6 +652,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           category: tmpl.category,
           arch: tmpl.arch,
           font: tmpl.displayFont,
+          structural: structuralById.get(tmpl.id),
+          polarity: heroPolarityForTemplate(tmpl.id, tmpl.niche ?? niche),
+          photoSource: photoSourceFor(tmpl.previewImage),
           mark: brandMarkFor({
             templateSlug: tmpl.id,
             niche: tmpl.niche ?? niche,

@@ -91,6 +91,9 @@ export interface GlobalBrandPreviewData {
   description?: string;
   announcementBar?: string;
   logoImageId?: string;
+  /** False = logo-only branding (hide store name beside the logo
+   *  in every header/footer/cover). Absent/true = logo + name. */
+  showStoreNameWithLogo?: boolean;
   accentColor?: string;
   fontFamily?: string;
   heroImageId?: string;
@@ -508,6 +511,10 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   }
   if (typeof src.smartComplete === 'boolean') {
     data.smartComplete = src.smartComplete;
+  }
+  // Stored only when false (absent = show name beside logo).
+  if (src.showStoreNameWithLogo === false) {
+    data.showStoreNameWithLogo = false;
   }
   applySuggestedFieldsTag(data, normalizeSuggestedFields(src.suggestedFields));
   // Stored only when false (absent = merge, the default). Alias

@@ -33,6 +33,8 @@ export interface HeroProductLite {
 
 export interface FullBleedHeroSystemProps {
   name: string;
+  logoUrl?: string | null;
+  showStoreName?: boolean;
   slug: string;
   niche?: string;
   heroImage: string;
@@ -260,11 +262,13 @@ const FloatingHeader: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 py-5 text-white ${mode === 'desktop' ? 'px-12' : 'px-4'}`}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <BrandLogoMark templateSlug={props.slug} niche={props.niche} storeName={props.name} size={34} color="#FFFFFF" background={props.accent} />
-        <span dir="auto" className={`truncate text-lg font-black tracking-tight ${SHADOW}`}>
-          {props.name}
-          <span aria-hidden="true" style={{ color: props.accent }}>.</span>
-        </span>
+        <BrandLogoMark templateSlug={props.slug} niche={props.niche} storeName={props.name} customLogoUrl={props.logoUrl} size={34} color="#FFFFFF" background={props.accent} surfaceColor="#101014" />
+        {!(props.logoUrl && props.showStoreName === false) && (
+          <span dir="auto" className={`truncate text-lg font-black tracking-tight ${SHADOW}`}>
+            {props.name}
+            <span aria-hidden="true" style={{ color: props.accent }}>.</span>
+          </span>
+        )}
       </span>
       {mode === 'desktop' && (
         <nav aria-hidden="true" className={`flex items-center gap-5 text-sm font-bold ${SHADOW}`}>

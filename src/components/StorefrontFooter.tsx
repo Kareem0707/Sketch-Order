@@ -28,6 +28,7 @@ export interface StorefrontFooterProps {
   niche?: string | null;
   category?: string | null;
   logoUrl?: string;
+  showStoreName?: boolean;
   tagline?: string;
   /** Configured merchant number (store.ownerPhone || storeConfig.whatsappNumber). */
   whatsappNumber?: string;
@@ -58,6 +59,7 @@ export function StorefrontFooter({
   niche,
   category,
   logoUrl,
+  showStoreName,
   tagline,
   whatsappNumber,
   instapayTag,
@@ -82,6 +84,7 @@ export function StorefrontFooter({
     niche,
     category,
     logoUrl,
+    showStoreName,
     storeName,
     taglineAr: tagline,
     whatsappNumber,

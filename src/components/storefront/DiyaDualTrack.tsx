@@ -21,6 +21,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
 import {
@@ -509,7 +510,8 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
           >
             <Menu className="diya-ic" />
           </button>
-          <button type="button" className="diya-m-wordmark" onClick={onBackToHome}>
+          <MerchantLogoMark size={34} />
+          <button type="button" className="diya-m-wordmark" data-paradigm-wordmark onClick={onBackToHome}>
             ضِياء <span>// DIYA</span>
           </button>
           <span className="diya-m-header-spacer" />
@@ -715,9 +717,10 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
 
       {/* ZONE 1 — fixed vertical Side Rail, 76px */}
       <aside className="diya-rail" aria-label="الشريط الجانبي">
+        <MerchantLogoMark size={36} />
         <button
           type="button"
-          className="diya-rail-wordmark"
+          className="diya-rail-wordmark" data-paradigm-wordmark
           onClick={onBackToHome}
           aria-label={storeName}
         >

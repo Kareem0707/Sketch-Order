@@ -24,6 +24,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowLeft,
@@ -1436,7 +1437,8 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
               <ChevronRight className="w-4 h-4" />
             </button>
           )}
-          <div className="min-w-0 flex-1">
+          <MerchantLogoMark size={34} />
+          <div className="min-w-0 flex-1" data-paradigm-wordmark>
             <p className="font-black text-lg leading-none flex items-center gap-1.5">
               حَل
               <span

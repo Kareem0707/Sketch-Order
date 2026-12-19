@@ -34,6 +34,7 @@
 // Google Maps link only — no map library / CDN tiles).
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import {
   Check,
   ChevronDown,
@@ -694,15 +695,18 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       >
         {desktop ? (
           <div className="mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 px-8">
+            <span className="flex shrink-0 items-center gap-2.5">
+              <MerchantLogoMark size={36} background="#E63926" surfaceColor="#101014" />
             <button
               type="button"
               onClick={() => scrollTo('home')}
-              className="flex shrink-0 items-baseline gap-1 text-lg font-extrabold tracking-[0.18em] text-white"
+              className="flex shrink-0 items-baseline gap-1 text-lg font-extrabold tracking-[0.18em] text-white" data-paradigm-wordmark
               aria-label={storeName || 'Inferno'}
             >
               <span className="min-w-0 max-w-[220px] truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: CRIMSON }} />
             </button>
+            </span>
             <nav className="flex items-center gap-10 text-[13px] font-bold tracking-[0.14em] text-white/85">
               {(
                 [
@@ -744,16 +748,19 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             data-header-mobile=""
             className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3"
           >
+            <span className="flex min-w-0 items-center gap-2">
+              <MerchantLogoMark size={28} background="#E63926" surfaceColor="#101014" />
             <button
               type="button"
               onClick={() => scrollTo('home')}
-              data-header-brand="mobile"
+              data-header-brand="mobile" data-paradigm-wordmark
               className="flex max-w-[140px] min-w-0 items-baseline gap-1 overflow-hidden text-[15px] font-extrabold tracking-[0.12em] text-white"
               aria-label={storeName || 'Inferno'}
             >
               <span className="min-w-0 truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: CRIMSON }} />
             </button>
+            </span>
             <span aria-hidden="true" className="min-w-0" />
             <div className="flex shrink-0 items-center gap-1.5">
               <span data-inferno-lang-pill>

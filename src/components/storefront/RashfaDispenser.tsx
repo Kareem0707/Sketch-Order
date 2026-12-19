@@ -36,6 +36,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   ArrowRight,
@@ -997,7 +998,8 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
       className="rashfa-liquid rashfa-header"
       onPointerMove={handleSpecular}
     >
-      <div className="rashfa-logo">
+      <MerchantLogoMark size={34} />
+      <div className="rashfa-logo" data-paradigm-wordmark>
         <div className="rashfa-logo-line">
           <span className="rashfa-logo-ar">رَشفة</span>
           <span className="rashfa-logo-sep">//</span>
@@ -1071,7 +1073,8 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
         className="rashfa-liquid rashfa-mheader"
         onPointerMove={handleSpecular}
       >
-        <div className="rashfa-logo-line">
+        <MerchantLogoMark size={34} />
+        <div className="rashfa-logo-line" data-paradigm-wordmark>
           <span className="rashfa-logo-ar">رَشفة</span>
           <span className="rashfa-logo-sep">//</span>
           <span className="rashfa-logo-en">RASHFA</span>

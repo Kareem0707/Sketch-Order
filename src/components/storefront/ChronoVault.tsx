@@ -5,6 +5,7 @@
 // (tap/drag), vertical gallery stacks with progress hairline,
 // bottom-sheet checkout. Cart/COD = shared special sheets.
 import React, { useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { Gem, ShoppingBag } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -136,12 +137,12 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
   );
 
   const header = (
-    <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.26em]">
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.26em]" data-paradigm-wordmark>
         <Gem size={19} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
-      </p>
+      </p></span>
       <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} dark />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
@@ -298,8 +299,8 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
       )}
 
       <section data-ch-section="pieces"
-        className={desktop ? 'px-5 py-16 md:px-14' : 'px-3.5 py-14'}>
-        <h2 className="text-4xl font-black md:text-6xl">{t.pieces}</h2>
+        className={desktop ? 'px-14 py-16' : 'px-3.5 py-14'}>
+        <h2 className={`font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={filter === c}
@@ -321,7 +322,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
         </div>
       </section>
 
-      <footer className="px-5 pb-36 pt-8 text-center md:px-14 md:pb-16">
+      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
         <div className="mx-auto mb-8 h-px w-40" style={{ background: tokens.hairlineStrong }} />
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black tracking-[0.24em]">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>

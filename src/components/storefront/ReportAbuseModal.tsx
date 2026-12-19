@@ -143,7 +143,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="@container space-y-3">
           <div>
             <label className="block text-xs font-black mb-1.5" htmlFor="abuse-category">
               {st('نوع المخالفة')}
@@ -172,7 +172,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
               className={`${inputCls} resize-none`}
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 @[24rem]:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-black mb-1.5" htmlFor="abuse-name">
                 {st('اسمك (اختياري)')}

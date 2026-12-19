@@ -709,9 +709,29 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Header brand slot: logo image when the merchant uploaded one, else
  // the store-name text in the branch's own typography. `useSpan`
  // keeps the standard header's <span> fallback identical.
- const storeBrand = (textClassName: string, imgClassName: string, useSpan = false) =>
+ const storeBrand = (textClassName: string, _imgClassName: string, useSpan = false) =>
    storeLogoImg ? (
-     <SmartStoreImage slot="thumbnail" src={storeLogoImg} alt={storeConfig.storeName} className={imgClassName} />
+     <span className="inline-flex min-w-0 items-center gap-2">
+       <BrandLogoMark
+         templateSlug={store.templateId}
+         niche={storeConfig.niche}
+         storeName={storeConfig.storeName}
+         customLogoUrl={storeLogoImg}
+         size={34}
+         background="var(--acc,#D9722B)"
+         color="var(--on-acc,#FFFFFF)"
+         surfaceColor={liveCardBg}
+       />
+       {storeConfig.showStoreNameWithLogo !== false && (
+         useSpan ? (
+           <span className={textClassName}><Bdi>{storeConfig.storeName}</Bdi></span>
+         ) : (
+           <span className={textClassName} style={{ fontFamily: "'Playfair Display', serif" }}>
+             {storeConfig.storeName}
+           </span>
+         )
+       )}
+     </span>
    ) : (
      <span className="inline-flex min-w-0 items-center gap-2">
        <BrandLogoMark
@@ -873,9 +893,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        background="var(--acc,#D9722B)"
        color="var(--on-acc,#FFFFFF)"
      />
-     <span className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black">
-       <Bdi>{storeConfig.storeName}</Bdi>
-     </span>
+     {!(storeLogoImg && storeConfig.showStoreNameWithLogo === false) && (
+       <span className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black">
+         <Bdi>{storeConfig.storeName}</Bdi>
+       </span>
+     )}
    </span>
  );
  const mobileHeaderEnd = (
@@ -1717,6 +1739,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onCodSubmit: handleCodSubmit,
  storeName: storeConfig.storeName,
  tagline: storeConfig.tagline,
+ logoUrl: storeConfig.images?.logo ?? null,
+ showStoreNameWithLogo: storeConfig.showStoreNameWithLogo,
  textHighlights: storeConfig.textHighlights,
  onBackToHome,
  };
@@ -3624,6 +3648,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  niche={storeConfig.niche}
  storeName={storeConfig.storeName}
  logoUrl={storeLogoImg}
+ showStoreName={storeConfig.showStoreNameWithLogo}
  taglineAr={displayTagline}
  whatsappNumber={contactPhone}
  paymentConfig={{

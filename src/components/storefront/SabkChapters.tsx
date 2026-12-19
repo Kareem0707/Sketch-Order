@@ -29,6 +29,7 @@
 // real client photos; see /tmp/b16/sabk-data.txt photo report.
 
 import React, { useMemo, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
   BadgeCheck,
@@ -314,7 +315,8 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
       >
         <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
+            <MerchantLogoMark size={34} />
+            <div className="flex items-center gap-2" data-paradigm-wordmark>
               <span
                 className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
                 style={{ backgroundColor: '#232A31' }}

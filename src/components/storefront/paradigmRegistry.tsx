@@ -16,6 +16,7 @@ import type { BundleResult } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import type { StoreLanguage } from './storeLanguage';
 import type { ParadigmFlag } from './paradigmFlag';
+import { StoreBrandProvider } from './BrandLogoMark';
 
 export {
   PARADIGM_FLAG_ORDER,
@@ -44,6 +45,11 @@ export interface ParadigmProps {
   onCodSubmit: (fields: CodFields, order: CodOrder) => Promise<CodSubmitResult>;
   storeName: string;
   tagline?: string;
+  /** Merchant logo (module 4): published via StoreBrandProvider
+   *  so each paradigm/Special header renders it beside its name
+   *  without geometry changes. */
+  logoUrl?: string | null;
+  showStoreNameWithLogo?: boolean;
   textHighlights?: TextHighlightRule[];
   onBackToHome?: () => void;
   /** Inferno only: mount language + pill sync + cover extraction. */
@@ -121,9 +127,13 @@ export const ParadigmStorefront: React.FC<{
     (flag ? PARADIGM_COMPONENTS[flag] : undefined) ??
     PARADIGM_COMPONENTS.dispenserBox;
   return (
-    <Suspense fallback={fallback}>
-      <Component {...props} />
-    </Suspense>
+    <StoreBrandProvider
+      brand={{ logoUrl: props.logoUrl, showStoreNameWithLogo: props.showStoreNameWithLogo }}
+    >
+      <Suspense fallback={fallback}>
+        <Component {...props} />
+      </Suspense>
+    </StoreBrandProvider>
   );
 };
 

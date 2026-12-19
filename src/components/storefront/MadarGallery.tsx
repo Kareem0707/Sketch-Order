@@ -17,6 +17,7 @@
 // images (pool is men/products only per repo rule).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MerchantLogoMark } from './BrandLogoMark';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1633,7 +1634,8 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         <style>{MADAR_CSS}</style>
         {/* sticky 52px header */}
         <header className="sticky top-0 z-30 h-[52px] bg-[#F5F5F3]/95 backdrop-blur flex items-center justify-between px-4 border-b border-black/5">
-          <span className="font-black text-lg tracking-tight">
+          <MerchantLogoMark size={34} />
+          <span className="font-black text-lg tracking-tight" data-paradigm-wordmark>
             مدار <span className="opacity-40 text-sm" dir="ltr">// MADAR</span>
           </span>
           <span className="text-xs font-black tabular-nums" dir="ltr">
@@ -1907,13 +1909,14 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       <style>{MADAR_CSS}</style>
       {/* LAYER 1 — telemetry bar (60px, NOT a navbar) */}
       <header className="flex items-center justify-between px-[5cqw] bg-[#F5F5F3]" style={{ height: 60 }}>
+        <MerchantLogoMark size={34} />
         <button
           type="button"
           onClick={() => {
             tgtX.current = 0;
             needsMeasure.current = true;
           }}
-          className="font-black text-lg tracking-tight"
+          className="font-black text-lg tracking-tight" data-paradigm-wordmark
         >
           مدار <span className="opacity-40 text-sm" dir="ltr">// MADAR</span>
         </button>

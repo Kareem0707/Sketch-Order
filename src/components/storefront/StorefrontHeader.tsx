@@ -105,6 +105,8 @@ export interface StorefrontHeaderProps {
   storeName: string;
   tagline?: string;
   logoUrl?: string | null;
+  /** False = logo-only branding (hide name beside logo). */
+  showStoreName?: boolean;
   /** Module 4 brand emblem resolution (never a single-letter circle). */
   templateSlug?: string | null;
   niche?: string | null;
@@ -156,6 +158,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
   storeName,
   tagline: _tagline, // M2: never crammed into the 68px bar
   logoUrl,
+  showStoreName,
   templateSlug,
   niche,
   category,
@@ -236,18 +239,21 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         customLogoUrl={logoUrl}
         size={size === 'mobile' ? 28 : 36}
         background={accent}
+        surfaceColor={cardBg}
         color={onAccent}
         borderColor={isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'}
       />
-      <span className="min-w-0 flex-1">
-        <span
-          data-store-name=""
-          className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[140px] text-[15px]' : 'max-w-[220px] text-xl'}`}
-          style={{ color: barText }}
-        >
-          <bdi>{storeName}</bdi>
+      {!(logoUrl && showStoreName === false) && (
+        <span className="min-w-0 flex-1">
+          <span
+            data-store-name=""
+            className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[140px] text-[15px]' : 'max-w-[220px] text-xl'}`}
+            style={{ color: barText }}
+          >
+            <bdi>{storeName}</bdi>
+          </span>
         </span>
-      </span>
+      )}
     </span>
   );
   const navLinks = (count?: number) => {
