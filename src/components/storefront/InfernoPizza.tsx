@@ -175,7 +175,7 @@ const withAlphaHex = (hex: string, alpha: number): string => {
 // constants to make it primary).
 const HERO_IMG =
   'https://images.pexels.com/photos/37417636/pexels-photo-37417636.jpeg?auto=compress&cs=tinysrgb&w=1200';
-const HERO_IMG_LOCAL_FALLBACK = '/templates/inferno/hero-pizza.jpg';
+const HERO_IMG_LOCAL_FALLBACK = '/templates/inferno/hero-pizza.webp';
 const OVEN_IMG =
   'https://images.pexels.com/photos/1082343/pexels-photo-1082343.jpeg?auto=compress&cs=tinysrgb&w=1000';
 const SLICE_IMG =
@@ -499,9 +499,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   // Hero dual-slide headlines, auto-cycle 4.5s.
   const [slide, setSlide] = useState(0);
   useEffect(() => {
+    if (isCover) return;
     const id = window.setInterval(() => setSlide((s) => (s + 1) % 2), 4500);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isCover]);
 
   const [filter, setFilter] = useState<string>('ALL');
   // Native catalog: menu grid = pizzas only (6 SIGNATURE + 6
@@ -902,9 +903,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       <section
         data-inferno-section="home"
         data-inferno-hero-blend
-        className={`relative flex flex-col items-center justify-end overflow-hidden bg-[#080808] px-4 text-center ${
+        className={`relative flex flex-col items-center justify-end overflow-hidden bg-[#080808] bg-cover bg-center px-4 text-center ${
           firstFoldOnly ? 'min-h-0 flex-1 pb-10' : 'min-h-[88vh] pb-14'
         }`}
+        style={{ backgroundImage: `url(${HERO_IMG_LOCAL_FALLBACK})` }}
       >
         <SmartStoreImage slot="hero-desktop"
           src={HERO_IMG}

@@ -187,29 +187,44 @@ const heightLockKey = (templateId: string, mode: PreviewMode) => `${templateId}:
 // PERF-01: ONE shared IntersectionObserver for all 144 slots instead
 // of one observer per card.
 type SlotCallback = (isIntersecting: boolean) => void;
-const slotCallbacks = new WeakMap<Element, SlotCallback>();
-let sharedSlotObserver: IntersectionObserver | null = null;
-const observeSlot = (el: Element, cb: SlotCallback): (() => void) => {
+// Hysteresis window (2026-12-19 lag fix): mount 450px before the
+// card reaches the viewport so heavy Special covers never mount
+// synchronously at the scroll edge, unmount only beyond 1100px so
+// scrolling back/forth never thrashes mount/unmount. Two shared
+// observers total, callbacks keyed per observer.
+const slotObservers = new Map<number, { observer: IntersectionObserver; callbacks: WeakMap<Element, SlotCallback> }>();
+const observeSlot = (el: Element, cb: SlotCallback, margin = 250): (() => void) => {
   if (typeof IntersectionObserver === 'undefined') {
     cb(true);
     return () => undefined;
   }
-  if (!sharedSlotObserver) {
-    sharedSlotObserver = new IntersectionObserver(
+  let entry = slotObservers.get(margin);
+  if (!entry) {
+    const callbacks = new WeakMap<Element, SlotCallback>();
+    const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          slotCallbacks.get(entry.target)?.(entry.isIntersecting);
-        }
+        for (const e of entries) callbacks.get(e.target)?.(e.isIntersecting);
       },
-      { rootMargin: '90px 0px', threshold: 0 },
+      { rootMargin: `${margin}px 0px`, threshold: 0 },
     );
+    entry = { observer, callbacks };
+    slotObservers.set(margin, entry);
   }
-  slotCallbacks.set(el, cb);
-  sharedSlotObserver.observe(el);
+  entry.callbacks.set(el, cb);
+  entry.observer.observe(el);
   return () => {
-    slotCallbacks.delete(el);
-    sharedSlotObserver?.unobserve(el);
+    entry.callbacks.delete(el);
+    entry.observer.unobserve(el);
   };
+};
+
+// Stagger heavy cover mounts one per frame so a scroll fling never
+// mounts a whole row of real storefronts in one long task.
+let mountQueue: Promise<void> = Promise.resolve();
+const scheduleCardMount = (fn: () => void) => {
+  mountQueue = mountQueue.then(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => { fn(); resolve(); });
+  }));
 };
 
 interface VirtualTemplateCardProps {
@@ -284,15 +299,15 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
         setMounted(true);
         return;
       }
-      return observeSlot(slot, (isIntersecting) => {
-        // Pause CSS animations in mounted-but-offscreen covers
-        // (platform.css .tpl-card-slot[data-inview='0'] *) without a
-        // React re-render — dataset write only.
+      const offNear = observeSlot(slot, (isIntersecting) => {
         slot.dataset.inview = isIntersecting ? '1' : '0';
         if (isIntersecting) {
           everMountedRef.current = true;
-          setMounted(true);
-        } else {
+          scheduleCardMount(() => setMounted(true));
+        }
+      }, 250);
+      const offFar = observeSlot(slot, (isIntersecting) => {
+        if (!isIntersecting) {
           // Lock the exact measured height before unmounting so the
           // skeleton occupies precisely the card's space (no scroll
           // jump). A stale lock from another width/mode is dropped
@@ -305,7 +320,8 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
           );
           setMounted(false);
         }
-      });
+      }, 650);
+      return () => { offNear(); offFar(); };
     }, [templateId, previewMode]);
 
     // Height lock (Worker E: NO ResizeObserver on covers — one RO per

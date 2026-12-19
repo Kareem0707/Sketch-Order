@@ -566,11 +566,21 @@ export function applyBrandPreviewToConfig(
         }
       : null;
 
-  const description =
-    freshPreviewField(preview, 'description') ||
-    (suggestions?.description ?? '');
-  const heroTitle =
-    freshPreviewField(preview, 'heroTitle') || (suggestions?.heroTitle ?? '');
+  // AI-auto copy is a single global suggestion; per-template
+  // variants must win or every cover repeats the same headline
+  // (e.g. one fashion phrase across all 153). Merchant-typed
+  // (source=user, or legacy non-suggestion) copy still wins.
+  const isAiField = (field: 'heroTitle' | 'description') =>
+    preview.fieldSources?.[field] === 'ai_auto' ||
+    clean(preview[field]) === clean(preview.suggestedFields?.[field]);
+  const description = isAiField('description')
+    ? suggestions?.description || freshPreviewField(preview, 'description')
+    : freshPreviewField(preview, 'description') ||
+      (suggestions?.description ?? '');
+  const heroTitle = isAiField('heroTitle')
+    ? suggestions?.heroTitle || freshPreviewField(preview, 'heroTitle')
+    : freshPreviewField(preview, 'heroTitle') ||
+      (suggestions?.heroTitle ?? '');
   // Merchant-typed hero title (provenance user; legacy fallback:
   // not equal to its suggestion tag) is honored over every
   // suggestion: it becomes the tagline/headline even when a

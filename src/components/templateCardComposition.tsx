@@ -4883,7 +4883,7 @@ const InfernoCoverFirstFold: React.FC<{
     tagline={theme.tagline}
     logoUrl={theme.logoUrl}
     showStoreNameWithLogo={theme.showStoreNameWithLogo}
-    initialLang={theme.template.id === 'inferno' ? 'en' : 'ar'}
+    initialLang={theme.template.id === 'inferno' && !/[\u0600-\u06FF]/.test(theme.tagline ?? '') ? 'en' : 'ar'}
   />
   </Suspense>
   </StoreBrandProvider>
