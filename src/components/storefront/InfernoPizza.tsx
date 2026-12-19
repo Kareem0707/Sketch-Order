@@ -98,6 +98,13 @@ export interface InfernoPizzaProps {
    *  at native size for the scaled template cover — no menu, heritage,
    *  footer, cart drawer or seal. */
   firstFoldOnly?: boolean;
+  tagline?: string;
+  brandAdapted?: boolean;
+  brandHeadline?: string;
+  brandHeroLine1?: string;
+  brandHeroLine2?: string;
+  brandSubtitle?: string;
+  brandHeroImage?: string;
   /** Cover render: handlers disabled, no cart/lang side effects. */
   isCover?: boolean;
 }
@@ -174,8 +181,8 @@ const withAlphaHex = (hex: string, alpha: number): string => {
 // file in later and it takes over on remote failure; swap the two
 // constants to make it primary).
 const HERO_IMG =
-  'https://images.pexels.com/photos/37417636/pexels-photo-37417636.jpeg?auto=compress&cs=tinysrgb&w=1200';
-const HERO_IMG_LOCAL_FALLBACK = '/templates/inferno/hero-pizza.webp';
+  'https://images.pexels.com/photos/37417636/pexels-photo-37417636.jpeg?auto=compress&cs=tinysrgb&fm=webp&w=1200';
+const HERO_IMG_LOCAL_FALLBACK = '/templates/inferno/hero-pizza.jpg';
 const OVEN_IMG =
   'https://images.pexels.com/photos/1082343/pexels-photo-1082343.jpeg?auto=compress&cs=tinysrgb&w=1000';
 const SLICE_IMG =
@@ -470,7 +477,16 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const BASIL = `var(--store-accent-secondary, ${palette.secondary})`;
   const BASIL_SOFT = `var(--store-accent-secondary-soft, ${withAlphaHex(palette.secondary, 0.16)})`;
   const ctx = useStoreLanguage();
-  const [lang, setLang] = useState<StoreLanguage>(initialLang ?? 'en');
+  const adaptedCatalog =
+    products.length > 0 &&
+    !products.some((prod) => prod.id.startsWith('inferno-')) &&
+    products.some(
+      (prod) => !NATIVE_MENU_CATEGORIES.has(prod.category.trim().toUpperCase()),
+    );
+  const brandAdapted = Boolean(props.brandAdapted || adaptedCatalog);
+  const [lang, setLang] = useState<StoreLanguage>(
+    brandAdapted ? 'ar' : (initialLang ?? 'en'),
+  );
   const ctxLangRef = useRef(ctx.lang);
   // Studio/live: when the merchant flips config.storeLanguage the
   // provider lang changes — follow it. The first value is the mount
@@ -481,8 +497,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       setLang(ctx.lang);
     }
   }, [ctx.lang]);
-  const t = COPY[lang];
-  const dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const t = COPY[brandAdapted ? 'ar' : lang];
+  const dir = brandAdapted || lang === 'ar' ? 'rtl' : 'ltr';
 
   // Heritage serif accent loads on demand (Task B core-only index).
   useEffect(() => {
@@ -499,10 +515,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   // Hero dual-slide headlines, auto-cycle 4.5s.
   const [slide, setSlide] = useState(0);
   useEffect(() => {
-    if (isCover) return;
+    if (isCover || brandAdapted) return;
     const id = window.setInterval(() => setSlide((s) => (s + 1) % 2), 4500);
     return () => window.clearInterval(id);
-  }, [isCover]);
+  }, [isCover, brandAdapted]);
 
   const [filter, setFilter] = useState<string>('ALL');
   // Native catalog: menu grid = pizzas only (6 SIGNATURE + 6
@@ -680,6 +696,20 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const money = (n: number) => `${n.toLocaleString('en-US')} ${t.egp}`;
 
   const headline = (index: number) => {
+    if (brandAdapted) {
+      const line1 = props.brandHeroLine1?.trim();
+      const line2 = props.brandHeroLine2?.trim();
+      const full = props.brandHeadline?.trim() || props.tagline?.trim() || 'تشكيلة مختارة بعناية';
+      if (line1 || line2) {
+        return (
+          <>
+            {line1 ? <span className="block text-white">{line1}</span> : null}
+            {line2 ? <span className="block" style={{ color: BASIL }}>{line2}</span> : null}
+          </>
+        );
+      }
+      return <span className="block text-white">{full}</span>;
+    }
     if (lang === 'ar') {
       return index === 0 ? (
         <>
@@ -906,11 +936,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         className={`relative flex flex-col items-center justify-end overflow-hidden bg-[#080808] bg-cover bg-center px-4 text-center ${
           firstFoldOnly ? 'min-h-0 flex-1 pb-10' : 'min-h-[88vh] pb-14'
         }`}
-        style={{ backgroundImage: `url(${HERO_IMG_LOCAL_FALLBACK})` }}
       >
         <SmartStoreImage slot="hero-desktop"
-          src={HERO_IMG}
-          alt="Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background"
+          src={brandAdapted ? (props.brandHeroImage || products[0]?.imageUrl || HERO_IMG) : HERO_IMG}
+          alt={brandAdapted ? (props.brandHeadline || props.tagline || storeName || 'تشكيلة المتجر') : 'Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background'}
           data-inferno-hero-img
           data-inferno-hero-local-fallback={HERO_IMG_LOCAL_FALLBACK}
           onError={(e) => {
@@ -925,7 +954,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               el.src = HERO_IMG_LOCAL_FALLBACK;
             }
           }}
-          className="absolute inset-0 h-full w-full object-cover object-[50%_38%]"
+          className={`absolute inset-0 h-full w-full object-cover ${brandAdapted ? 'object-[50%_28%]' : 'object-[50%_38%]'}`}
           style={{
             WebkitMaskImage:
               'radial-gradient(ellipse 82% 72% at 50% 40%, black 48%, transparent 78%)',
@@ -935,8 +964,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           // Hero eager only (Task B): store/preview LCP gets high
           // priority; cover cards stay lazy so the gallery never
           // competes with the page hero.
-          loading={isCover ? 'lazy' : 'eager'}
-          fetchPriority={isCover ? 'auto' : 'high'}
+          loading={isCover && !brandAdapted ? 'lazy' : 'eager'}
+          fetchPriority={isCover && !brandAdapted ? 'auto' : 'high'}
         />
         <div
           aria-hidden="true"
@@ -951,7 +980,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         <div
           className={`relative z-10 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
         >
-          {[0, 1].map((i) => (
+          {(brandAdapted ? [0] : [0, 1]).map((i) => (
             <AutoFitText
               as="h1"
               key={i}
@@ -970,8 +999,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             </AutoFitText>
           ))}
         </div>
+        {brandAdapted && (props.brandSubtitle || props.tagline) ? (
+          <p className="relative z-10 mt-3 max-w-[640px] text-sm font-semibold text-white/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.9)]">
+            {props.brandSubtitle || props.tagline}
+          </p>
+        ) : null}
+        {!brandAdapted ? (
         <div className="relative z-10 mt-4 flex items-center gap-2" role="tablist" aria-label="Hero slides">
-          {[0, 1].map((i) => (
+          {(brandAdapted ? [0] : [0, 1]).map((i) => (
             <button
               key={i}
               type="button"
@@ -987,12 +1022,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             />
           ))}
         </div>
+        ) : null}
         <button
           type="button"
           onClick={() => scrollTo('menu')}
           className="group relative z-10 mt-6 flex flex-col items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white/80 transition-colors hover:text-white"
         >
-          {t.explore}
+          {brandAdapted ? 'تسوّق التشكيلة' : t.explore}
           <ChevronDown className="inferno-cue h-5 w-5" style={{ color: BASIL }} />
         </button>
       </section>
@@ -1023,30 +1059,36 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               className="text-[12px] font-extrabold uppercase tracking-[0.3em]"
               style={{ color: BASIL }}
             >
-              {t.heritageEyebrow}
+              {brandAdapted ? 'حكاية المتجر' : t.heritageEyebrow}
             </p>
             <h2
               className={`mt-4 font-extrabold leading-[1.12] tracking-tight ${
                 desktop ? 'text-[48px]' : 'text-[34px]'
               }`}
             >
-              {t.heritageTitleA}{' '}
+              {brandAdapted ? (props.brandHeadline || props.tagline || 'تشكيلة مختارة') : t.heritageTitleA}{' '}
               <span
                 className="font-medium italic text-[#9CA3AF]"
                 style={{ fontFamily: FONT_SERIF }}
               >
-                {t.heritageTitleFire}
+                {brandAdapted ? 'بعناية' : t.heritageTitleFire}
               </span>
               <br />
-              {t.heritageTitleB}{' '}
+              {brandAdapted ? 'وتفاصيل' : t.heritageTitleB}{' '}
               <span
                 className="font-medium italic"
                 style={{ fontFamily: FONT_SERIF, color: specialTokens.accentText }}
               >
-                {t.heritageTitleHand}
+                {brandAdapted ? 'تتشاف.' : t.heritageTitleHand}
               </span>
             </h2>
-            {t.heritage.map((para, i) => (
+            {(brandAdapted
+              ? [
+                  props.brandSubtitle || props.tagline || 'تشكيلة مختارة بعناية لتناسب ذوقك، بجودة واضحة وأسعار معلنة من غير مفاجآت.',
+                  'كل قطعة في التشكيلة معمولة عشان توصلك بسهولة: اختار، اطلب، وادفع عند الاستلام.',
+                ]
+              : t.heritage
+            ).map((para, i) => (
               <p
                 key={i}
                 className="mt-5 max-w-[540px] text-[15px] leading-relaxed"
@@ -1058,14 +1100,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           </div>
           <div className={`relative ${desktop ? 'h-[520px]' : 'h-[400px]'}`}>
             <SmartStoreImage decoding="async"
-              src={OVEN_IMG}
-              alt="Brick oven fire"
+              src={brandAdapted ? (products[1]?.imageUrl || props.brandHeroImage || OVEN_IMG) : OVEN_IMG}
+              alt={brandAdapted ? 'تشكيلة المتجر' : 'Brick oven fire'}
               className="absolute start-0 top-0 h-[72%] w-[74%] rounded-3xl border border-white/[0.07] object-cover"
               loading="lazy"
             />
             <SmartStoreImage decoding="async"
-              src={SLICE_IMG}
-              alt="Sliced Inferno pizza"
+              src={brandAdapted ? (products[2]?.imageUrl || products[0]?.imageUrl || SLICE_IMG) : SLICE_IMG}
+              alt={brandAdapted ? 'منتجات مختارة' : 'Sliced Inferno pizza'}
               className="absolute bottom-0 end-0 h-[64%] w-[66%] rounded-3xl border border-white/10 object-cover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
               loading="lazy"
             />
@@ -1073,7 +1115,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               className="absolute bottom-6 start-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white backdrop-blur"
             >
               <Flame className="h-3.5 w-3.5" style={{ color: specialTokens.accentText }} />
-              450°C · 72H
+              {brandAdapted ? 'تشكيلة مختارة' : '450°C · 72H'}
             </span>
           </div>
         </div>
@@ -1084,10 +1126,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         <div className="mx-auto w-full max-w-[1280px]">
           <div className="text-center">
             <h2 className={`font-extrabold tracking-tight ${desktop ? 'text-[44px]' : 'text-[32px]'}`}>
-              {t.menuTitle}
+              {brandAdapted ? 'التشكيلة' : t.menuTitle}
             </h2>
             <p className="mt-2 text-sm" style={{ color: MUTED }}>
-              {t.menuSub}
+              {brandAdapted ? (props.brandSubtitle || 'اختيارات جاهزة للطلب والدفع عند الاستلام.') : t.menuSub}
             </p>
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-2 px-2">
@@ -1169,7 +1211,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         >
           <div>
             <p className="flex items-baseline gap-1 text-lg font-extrabold tracking-[0.18em]">
-              INFERNO
+              {brandAdapted && storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}
               <span
                 aria-hidden="true"
                 className="inline-block h-2 w-2 rounded-full"
@@ -1177,7 +1219,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               />
             </p>
             <p className="mt-3 max-w-[280px] text-[13px] leading-relaxed" style={{ color: MUTED }}>
-              {t.brandLine}
+              {brandAdapted ? (props.brandSubtitle || props.tagline || 'تشكيلة مختارة بعناية، توصيل سريع ودفع عند الاستلام.') : t.brandLine}
             </p>
             <div className="mt-5 flex items-center gap-2">
               {[
@@ -1242,7 +1284,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         </div>
         <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 overflow-visible border-t border-white/[0.07] pt-7">
           <p className="text-[12px]" style={{ color: MUTED }}>
-            {t.rights}
+            {brandAdapted ? `© 2026 ${storeName || 'المتجر'}. جميع الحقوق محفوظة.` : t.rights}
           </p>
           <span className="ms-auto inline-flex shrink-0"><SketchBadge themeMode="dark" storeSlug="inferno" /></span>
         </div>

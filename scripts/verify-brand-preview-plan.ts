@@ -32,6 +32,8 @@ import {
 } from '../src/lib/brandPreviewRegistry';
 import { applyBrandPreviewToConfig } from '../src/utils/mergeBrandPreview';
 import type { CustomProduct, CustomStoreConfig } from '../src/types';
+import { buildFallbackPlan, customBriefProfile } from '../api/_lib/brand-preview-planner';
+import { analyzeNicheLocally } from '../src/utils/nicheMediaEngine';
 
 let failures = 0;
 const check = (name: string, cond: boolean, detail = '') => {
@@ -351,6 +353,31 @@ const planFixture = (baseNiche = 'food') => ({
     eq('config carries pill', mergedConfig.customNiche?.pillAr, 'برجر سماش');
     check('config carries plan', Boolean(mergedConfig.brandPreviewPlan));
   }
+}
+
+// --- Anime keychains brief beats stale fashion selection (2026-12-19) ---
+{
+  const brief = 'بيع ميداليات باشكال انمي';
+  const analysis = analyzeNicheLocally({ storeName: 'Souq360', description: brief });
+  eq('anime brief classifies handmade', analysis.niche, 'handmade');
+  check('anime profile detected', Boolean(customBriefProfile(brief)));
+  const plan = buildFallbackPlan(
+    { ...analysis, niche: 'handmade', subStyle: 'artisan_craft' },
+    {
+      storeName: 'Souq360', brief, selectedNiche: 'fashion',
+      selectedSubStyle: 'streetwear_oversized', merchantCategories: [],
+      merchantProductTitles: [], lang: 'ar', variantsOverride: null,
+      briefOverrodeSelection: true,
+    },
+  );
+  eq('anime label', plan.customNiche.labelAr, 'ميداليات وإكسسوارات أنمي');
+  eq('anime variants off', plan.variantDecision.enabled, false);
+  check('anime products 18', plan.products.length === 18);
+  check('anime products no fashion',
+    !JSON.stringify(plan.products).match(/هودي|تيشيرت|بنطلون/));
+  check('anime queries keychain',
+    plan.imageSearchQueries.every((q) => /anime|keychain|enamel|figurine/.test(q)));
+  check('anime categories', plan.categories.includes('ميداليات أكريليك'));
 }
 
 if (failures > 0) {

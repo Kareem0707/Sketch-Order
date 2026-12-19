@@ -57,6 +57,12 @@ export interface ParadigmProps {
   onLangChange?: (lang: StoreLanguage) => void;
   firstFoldOnly?: boolean;
   isCover?: boolean;
+  brandAdapted?: boolean;
+  brandHeadline?: string;
+  brandHeroLine1?: string;
+  brandHeroLine2?: string;
+  brandSubtitle?: string;
+  brandHeroImage?: string;
 }
 
 export type ParadigmComponent = React.LazyExoticComponent<

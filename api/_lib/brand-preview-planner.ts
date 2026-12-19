@@ -174,6 +174,106 @@ const POLICY_AVOID = [
 // Custom niche derivation (deterministic fallback).
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// Deterministic custom-brief profiles. A specific brief that the
+// 17-niche taxonomy cannot name must NEVER fall back to the manually
+// selected niche (the 2026-12-19 anime-keychains -> fashion bug):
+// the brief wins with its own label/categories/products/queries and
+// variant policy, whether or not Gemini answers.
+// ---------------------------------------------------------------------------
+
+export interface CustomBriefProfile {
+  labelAr: string;
+  labelEn: string;
+  baseNiche: BrandPreviewNiche;
+  baseSubStyle: string;
+  heroTitle: string;
+  description: string;
+  accentColor: string;
+  categories: string[];
+  products: PlannerProduct[];
+  queries: ImageSearchQuery[];
+}
+
+const ANIME_PRODUCTS: PlannerProduct[] = [
+  ['ميدالية أكريليك أنمي وجهين', 149, 199, 'ميداليات أكريليك'],
+  ['ميدالية معدن أنمي مطلية', 199, 259, 'ميداليات معدن'],
+  ['ميدالية شخصية أنمي تشيبي', 129, 169, 'ميداليات أكريليك'],
+  ['مجسم أنمي مصغر للرف', 349, 449, 'مجسمات مصغرة'],
+  ['باقة هدايا أنمي ميدالية وبروش', 299, 399, 'باقات هدايا أنمي'],
+  ['ميدالية أكريليك لامعة بسلاسل', 159, 209, 'ميداليات أكريليك'],
+  ['ميدالية معدن بتصميم سيف أنمي', 229, 299, 'ميداليات معدن'],
+  ['مجسم أنمي بوضعية قتال', 449, 579, 'مجسمات مصغرة'],
+  ['ميدالية أنمي مزدوجة للشنطة', 179, 229, 'ميداليات أكريليك'],
+  ['بروش أنمي إينامل ملون', 119, 159, 'باقات هدايا أنمي'],
+  ['ميدالية معدن محفورة أنمي', 249, 319, 'ميداليات معدن'],
+  ['مجسم أنمي للمكتب بقاعدة', 399, 499, 'مجسمات مصغرة'],
+  ['ميدالية أكريليك إصدار محدود', 189, 249, 'ميداليات أكريليك'],
+  ['طقم ميداليات أنمي ثلاث قطع', 329, 429, 'باقات هدايا أنمي'],
+  ['ميدالية معدن بتعليقة نجمة', 209, 269, 'ميداليات معدن'],
+  ['مجسم أنمي صغير للهدايا', 279, 349, 'مجسمات مصغرة'],
+  ['ميدالية أنمي بسلاسل معدنية', 169, 219, 'ميداليات أكريليك'],
+  ['باقة أنمي للمبتدئين', 359, 459, 'باقات هدايا أنمي'],
+].map(([title, price, compareAtPrice, category]) => ({
+  title: title as string,
+  price: price as number,
+  compareAtPrice: compareAtPrice as number,
+  category: category as string,
+  description: `${title} — خامة متينة وتفاصيل واضحة، اختيار حلو للشنطة أو المفاتيح أو هدية لعشاق الأنمي.`,
+}));
+
+export function customBriefProfile(brief: string): CustomBriefProfile | null {
+  const text = normalizeNicheText(brief);
+  const anime = /(^| )(انمي|anime)( |$)/.test(text);
+  const keychain = /(ميداليه|ميداليات|keychain|keychains|charm|charms)/.test(text);
+  if (anime && keychain) {
+    return {
+      labelAr: 'ميداليات وإكسسوارات أنمي',
+      labelEn: 'Anime Keychains & Merch',
+      baseNiche: 'handmade',
+      baseSubStyle: 'artisan_craft',
+      heroTitle: 'ميداليات أنمي تليق بشنطتك',
+      description: 'ميداليات أكريليك ومعدن ومجسمات مصغرة بتصاميم أنمي مبهجة، جاهزة للشنطة والمفاتيح والهدايا.',
+      accentColor: '#7c3aed',
+      categories: ['ميداليات أكريليك', 'ميداليات معدن', 'مجسمات مصغرة', 'باقات هدايا أنمي'],
+      products: ANIME_PRODUCTS,
+      queries: [
+        { purpose: 'hero', query: 'anime keychain charm cute acrylic', orientation: 'landscape' },
+        { purpose: 'product', query: 'anime acrylic keychain product photography', orientation: 'square' },
+        { purpose: 'lifestyle', query: 'anime merch keychains bag accessories', orientation: 'landscape' },
+        { purpose: 'texture', query: 'enamel pin keychain aesthetic close up', orientation: 'any' },
+        { purpose: 'category', query: 'japanese anime figurine collectible shelf', orientation: 'portrait' },
+      ],
+    };
+  }
+  return null;
+}
+
+/** A concrete brief the taxonomy missed (classified general) is a
+ *  custom niche, not a reason to resurrect the manual selection. */
+export function isSpecificCustomBrief(brief: string): boolean {
+  if (customBriefProfile(brief)) return true;
+  const stripped = brief
+    .replace(/^(أنا\s+)?(ببيع|بيع|بنبيع|بأبيع|عندي|عندنا|متجر|محل|براند|صفحة|شغلنا|نشاطي)\s+/u, '')
+    .replace(/\s+(أونلاين|اونلاين|على النت|في مصر)$/u, '')
+    .trim();
+  const generic = new Set(['منتجات', 'حاجات', 'حلوه', 'حلوة', 'جديده', 'جديدة', 'متنوعه', 'متنوعة', 'للشباب', 'للبنات', 'اونلاين', 'أونلاين']);
+  const words = normalizeNicheText(stripped).split(' ').filter((w) => w.length >= 3 && !generic.has(w));
+  return words.length >= 2;
+}
+
+
+function genericCustomSubject(input: MerchantPlannerInput): string {
+  if (!input.briefOverrodeSelection || customBriefProfile(input.brief)) return '';
+  if (!isSpecificCustomBrief(input.brief)) return '';
+  const stripped = input.brief
+    .replace(/^(أنا\s+)?(ببيع|بيع|بنبيع|بأبيع|عندي|عندنا|متجر|محل|براند|صفحة|شغلنا|نشاطي)\s+/u, '')
+    .replace(/\s+(أونلاين|اونلاين|على النت|في مصر)$/u, '')
+    .trim();
+  return fitBudget(stripped, 5, 40);
+}
+
 function customNicheFallback(
   analysis: NicheAnalysis,
   input: MerchantPlannerInput,
@@ -182,23 +282,25 @@ function customNicheFallback(
   // Strip merchant-voice lead-ins so the label reads as a niche, not
   // a sentence: «ببيع ملابس شبابي ستريت وير أونلاين» -> «ملابس شبابي ستريت وير».
   const stripped = brief
-    .replace(/^(أنا\s+)?(ببيع|بنبيع|بأبيع|عندي|عندنا|متجر|محل|براند|صفحة|شغلنا|نشاطي)\s+/u, '')
+    .replace(/^(أنا\s+)?(ببيع|بيع|بنبيع|بأبيع|عندي|عندنا|متجر|محل|براند|صفحة|شغلنا|نشاطي)\s+/u, '')
     .replace(/\s+(أونلاين|اونلاين|على النت|في مصر)$/u, '')
     .trim();
   const briefLabel =
     stripped.length >= 8 && stripped.split(/\s+/).length <= 6
       ? fitBudget(stripped, 6, 40)
       : '';
+  const profile = customBriefProfile(input.brief);
   const labelAr =
+    profile?.labelAr ||
     briefLabel ||
     SUBSTYLE_LABEL_AR[analysis.subStyle] ||
     NICHE_LABEL_AR[analysis.niche] ||
     'متجر عام';
   return {
     labelAr,
-    labelEn: NICHE_LABEL_EN[analysis.niche] ?? 'Online Store',
+    labelEn: profile?.labelEn ?? NICHE_LABEL_EN[analysis.niche] ?? 'Online Store',
     pillAr: fitBudget(labelAr, 5, 32),
-    isCustom: Boolean(briefLabel) || input.briefOverrodeSelection,
+    isCustom: Boolean(profile || briefLabel) || input.briefOverrodeSelection,
     baseNiche: analysis.niche,
     baseSubStyle: analysis.subStyle,
     briefOverrodeSelection: input.briefOverrodeSelection,
@@ -208,7 +310,20 @@ function customNicheFallback(
 function mediaDirectiveFallback(
   analysis: NicheAnalysis,
   custom: CustomNiche,
+  input?: MerchantPlannerInput,
 ): MediaDirective {
+  const profile = input ? customBriefProfile(input.brief) : null;
+  if (profile) {
+    return {
+      heroQuery: profile.queries[0]!.query,
+      productQueries: [profile.queries[1]!.query, profile.queries[4]!.query],
+      lifestyleQuery: profile.queries[2]!.query,
+      orientation: 'mixed',
+      avoid: [...POLICY_AVOID],
+      peoplePolicy: 'no-women',
+      queries: profile.queries,
+    };
+  }
   const seed = QUERY_SEED[analysis.niche] ?? QUERY_SEED.general!;
   const queries: ImageSearchQuery[] = [
     { purpose: 'hero', query: seed.hero, orientation: 'landscape' },
@@ -450,6 +565,28 @@ function productsFallback(
   analysis: NicheAnalysis,
   input: MerchantPlannerInput,
 ): PlannerProduct[] {
+  const profile = customBriefProfile(input.brief);
+  const genericSubject = genericCustomSubject(input);
+  if (genericSubject) {
+    const suffixes = ['الأصلي', 'إصدار مميز', 'تشكيلة جديدة', 'الأكثر طلبًا', 'قطعة مختارة', 'إصدار محدود', 'للهدايا', 'كلاسيك', 'عصري', 'فاخر', 'عملي', 'مميز', 'جديد', 'مختار بعناية', 'باقة خاصة', 'تشكيلة الموسم'];
+    return suffixes.map((suffix, i) => ({
+      title: `${genericSubject} — ${suffix}`,
+      price: 149 + i * 50,
+      ...(i % 2 === 0 ? { compareAtPrice: 199 + i * 50 } : {}),
+      category: i % 4 === 0 ? genericSubject : ['الأكثر مبيعًا', 'جديدنا', 'عروض'][i % 3]!,
+      description: `${genericSubject} بجودة مضمونة وتفاصيل مدروسة، مع توصيل سريع ودفع عند الاستلام.`,
+    }));
+  }
+  if (profile) {
+    const merchant = input.merchantProductTitles.map((title, i) => ({
+      title,
+      price: profile.products[i % profile.products.length]!.price,
+      category: profile.categories[0]!,
+      description: `${title} — من تشكيلة ${profile.labelAr}.`,
+    }));
+    const seenTitles = new Set(merchant.map((p) => p.title.toLowerCase()));
+    return [...merchant, ...profile.products.filter((p) => !seenTitles.has(p.title.toLowerCase()))].slice(0, 20);
+  }
   const bank = smartCompleteSuggestions(analysis.niche, analysis.subStyle);
   const seen = new Set<string>();
   const out: PlannerProduct[] = [];
@@ -484,6 +621,14 @@ function categoriesFallback(
   analysis: NicheAnalysis,
   input: MerchantPlannerInput,
 ): string[] {
+  const profile = customBriefProfile(input.brief);
+  if (profile) {
+    return [...new Set([...input.merchantCategories, ...profile.categories])].slice(0, 4);
+  }
+  const genericSubject = genericCustomSubject(input);
+  if (genericSubject) {
+    return [...new Set([...input.merchantCategories, genericSubject, 'الأكثر مبيعًا', 'جديدنا', 'عروض'])].slice(0, 4);
+  }
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of [...input.merchantCategories, ...analysis.categories]) {
@@ -506,11 +651,11 @@ export function buildFallbackPlan(
   input: MerchantPlannerInput,
 ): BrandPreviewPlan {
   const customNiche = customNicheFallback(analysis, input);
-  const mediaDirective = mediaDirectiveFallback(analysis, customNiche);
+  const mediaDirective = mediaDirectiveFallback(analysis, customNiche, input);
   return {
     variantDecision: defaultVariantDecision({
-      niche: analysis.niche,
-      subStyle: analysis.subStyle,
+      niche: customBriefProfile(input.brief)?.baseNiche ?? (genericCustomSubject(input) ? 'handmade' : analysis.niche),
+      subStyle: customBriefProfile(input.brief)?.baseSubStyle ?? analysis.subStyle,
       brief: input.brief,
       override: input.variantsOverride,
     }),
@@ -559,8 +704,7 @@ export function plannerPrompt(
     '"customNiche":{"labelAr"<=40 specific Arabic niche label from the brief,"labelEn"<=40,"pillAr"<=32,"isCustom":bool},',
     '"variantDecision":{"axes":[{"nameAr","values":[<=8]}]} (axes only; enabled/mode are decided by policy server-side),',
     '"mediaDirective":{"heroQuery","productQueries":[2-4],"lifestyleQuery","queries":[{"purpose":"hero|product|lifestyle|texture|category","query","orientation":"landscape|portrait|square|any"}] 5-8 English stock-photo queries},',
-    '"specialTemplatePlans": exactly 10, one per SPECIAL blueprint id: {"templateId","heroTitle" within budget,"subtitle" within budget,"announcement" ("" when ann=none),"ctaAr","widgetCopy":{widgetId: short Arabic},"mediaQuery" English},',
-    '"archetypeCopyVariants": 24-32, covering all 16 family ids at least once: {"familyId","angle","heroTitle","subtitle","ctaAr","announcement"},',
+    '"specialTemplatePlans": exactly 10, one per SPECIAL blueprint id: {"templateId","heroTitle" within budget,"subtitle" within budget} (server derives announcement/cta/widgets/archetypes deterministically for speed),',
     '"categories": exactly 4 Arabic <=40, "products": 16-20 {"title" Arabic <=80,"price" EGP 50..50000,"compareAtPrice" optional above price (at least 6),"category","description" Arabic <=200}}',
     input.lang === 'ar'
       ? 'All merchant-facing copy in Arabic only. Image queries in English only.'
@@ -650,17 +794,6 @@ export function plannerResponseSchema(): Record<string, unknown> {
           required: ['templateId', 'heroTitle', 'subtitle', 'ctaAr'],
         },
       },
-      archetypeCopyVariants: {
-        type: 'ARRAY',
-        items: {
-          type: 'OBJECT',
-          properties: {
-            familyId: { type: 'STRING', enum: STANDARD_FAMILY_BLUEPRINTS.map((b) => b.id) },
-            angle: str, heroTitle: str, subtitle: str, ctaAr: str, announcement: str,
-          },
-          required: ['familyId', 'angle', 'heroTitle', 'subtitle', 'ctaAr'],
-        },
-      },
       categories: { type: 'ARRAY', items: str },
       products: {
         type: 'ARRAY',
@@ -680,7 +813,7 @@ export function plannerResponseSchema(): Record<string, unknown> {
     required: [
       'niche', 'subStyle', 'tone', 'nicheBrief', 'heroTitle', 'description',
       'accentColor', 'confidence', 'customNiche', 'variantDecision',
-      'mediaDirective', 'specialTemplatePlans', 'archetypeCopyVariants',
+      'mediaDirective', 'specialTemplatePlans',
       'categories', 'products',
     ],
   };
@@ -779,6 +912,7 @@ export function sanitizePlan(
   const offNiche = (text: string) => isOffNicheText(text, niche);
 
   // Custom niche: label from model, anchors forced server-side.
+  const profile = customBriefProfile(input.brief);
   const rawCustom = isRecord(raw.customNiche) ? raw.customNiche : {};
   const labelAr = cleanPlannerText(rawCustom.labelAr, 40);
   const customNiche: CustomNiche = {
@@ -786,7 +920,8 @@ export function sanitizePlan(
     ...(labelAr && !URL_LIKE_RE.test(labelAr) && !offNiche(labelAr)
       ? { labelAr, pillAr: fitBudget(cleanPlannerText(rawCustom.pillAr, 32) || labelAr, 5, 32) }
       : {}),
-    labelEn: cleanPlannerText(rawCustom.labelEn, 40) || fallback.customNiche.labelEn,
+    labelEn: profile?.labelEn || cleanPlannerText(rawCustom.labelEn, 40) || fallback.customNiche.labelEn,
+    ...(profile ? { labelAr: profile.labelAr, pillAr: fitBudget(profile.labelAr, 5, 32) } : {}),
     isCustom: typeof rawCustom.isCustom === 'boolean'
       ? rawCustom.isCustom || fallback.customNiche.isCustom
       : fallback.customNiche.isCustom,
@@ -795,7 +930,9 @@ export function sanitizePlan(
     briefOverrodeSelection: input.briefOverrodeSelection,
   };
 
-  const mediaDirective = sanitizeMedia(raw.mediaDirective, fallback.mediaDirective);
+  const mediaDirective = profile
+    ? fallback.mediaDirective
+    : sanitizeMedia(raw.mediaDirective, fallback.mediaDirective);
 
   // Special plans: blueprint order, budgets enforced, missing refilled.
   const rawSpecials = new Map<string, Record<string, unknown>>();

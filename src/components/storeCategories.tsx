@@ -39,25 +39,27 @@ export type StoreNicheId =
   | 'books'
   | 'toys';
 
-/** The 20 categories in the Easy Orders order, with their exact Arabic names. */
+/** Kareem order (2026-12-19): clothing, footwear, restaurants/food,
+ *  electronics first, then the remaining categories. Gallery pills
+ *  and every STORE_CATEGORIES consumer follow this order. */
 export const STORE_CATEGORIES: { id: StoreNicheId; nameAr: string }[] = [
+  { id: 'fashion', nameAr: 'ملابس وأزياء' },
+  { id: 'shoes', nameAr: 'أحذية وشنط' },
+  { id: 'food', nameAr: 'الطعام والمشروبات' },
+  { id: 'electronics', nameAr: 'الإلكترونيات' },
   { id: 'furniture', nameAr: 'الأثاث والديكور' },
   { id: 'home-kitchen', nameAr: 'المنزل والمطبخ' },
-  { id: 'electronics', nameAr: 'الإلكترونيات' },
   { id: 'fitness', nameAr: 'الصحة واللياقة' },
   { id: 'beauty', nameAr: 'مستحضرات تجميل' },
   { id: 'perfume', nameAr: 'عطور' },
   { id: 'watches', nameAr: 'ساعات ونظارات' },
   { id: 'jewelry', nameAr: 'إكسسوارات ومجوهرات' },
-  { id: 'shoes', nameAr: 'أحذية وشنط' },
   { id: 'luggage', nameAr: 'شنط سفر وأمتعة' },
-  { id: 'fashion', nameAr: 'ملابس وأزياء' },
   { id: 'general', nameAr: 'متجر عام' },
   { id: 'plants', nameAr: 'الزراعة والحدائق' },
   { id: 'digital', nameAr: 'المنتجات الرقمية' },
   { id: 'tools', nameAr: 'الأدوات والمعدات' },
   { id: 'handmade', nameAr: 'الهدايا والهاند ميد' },
-  { id: 'food', nameAr: 'الطعام والمشروبات' },
   { id: 'pets', nameAr: 'الحيوانات الأليفة' },
   { id: 'automotive', nameAr: 'السيارات وإكسسوارات' },
   { id: 'books', nameAr: 'الكتب' },

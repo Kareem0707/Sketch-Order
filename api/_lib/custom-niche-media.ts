@@ -290,6 +290,9 @@ const AR_EN_TERMS: Record<string, string> = {
   كورسات: 'online courses', قوالب: 'templates', سياره: 'car',
   سيارات: 'cars', تلميع: 'car polishing', جلد: 'leather',
   طبيعي: 'natural', فاخر: 'luxury', رياضي: 'sport', رياضيه: 'sportswear',
+  ميداليات: 'keychain', ميداليه: 'keychain', انمي: 'anime',
+  مجسمات: 'figurine collectible', اكريليك: 'acrylic charm',
+  اكسسوارات: 'accessories', هدايا: 'gift', عسل: 'honey',
 };
 
 export interface PlannedQueries {

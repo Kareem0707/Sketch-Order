@@ -49,6 +49,8 @@ import { enforceTurnstile } from '../turnstile.ts';
 import {
   buildFallbackPlan,
   cleanPlannerText,
+  customBriefProfile,
+  isSpecificCustomBrief,
   plannerPrompt,
   plannerResponseSchema,
   sanitizePlan,
@@ -66,7 +68,7 @@ import {
 
 const RATE_LIMIT = 12;
 const RATE_WINDOW_SEC = 600;
-const GEMINI_TIMEOUT_MS = 9000;
+const GEMINI_TIMEOUT_MS = 7000;
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 
 const CAPS = {
@@ -227,6 +229,39 @@ function classifyLocally(input: MerchantPlannerInput): {
     storeName: input.storeName,
     description: input.brief,
   });
+  const profile = customBriefProfile(input.brief);
+  if (profile) {
+    const base = sanitizeNicheAnalysis({
+      niche: profile.baseNiche,
+      subStyle: profile.baseSubStyle,
+    }) ?? classified;
+    return {
+      analysis: hardenCore({
+        ...base,
+        niche: profile.baseNiche,
+        subStyle: profile.baseSubStyle as typeof base.subStyle,
+        nicheBrief: profile.labelAr,
+        heroTitle: profile.heroTitle,
+        description: profile.description,
+        accentColor: profile.accentColor,
+        categories: profile.categories,
+        products: profile.products,
+        confidence: 0.92,
+        matchedKeywords: ['انمي', 'ميداليات'],
+      }),
+      briefOverrodeSelection: Boolean(selected && selected !== profile.baseNiche),
+    };
+  }
+  if (selected && classified.niche === 'general' && input.brief && isSpecificCustomBrief(input.brief)) {
+    // Concrete unlisted brief: brief wins over the manual hint.
+    // Handmade/gifts is the adaptation base; plan copy/products/
+    // queries derive from the brief label, variants stay off.
+    const base = sanitizeNicheAnalysis({ niche: 'handmade', subStyle: 'artisan_craft' }) ?? classified;
+    return {
+      analysis: hardenCore({ ...base, confidence: 0.62 }),
+      briefOverrodeSelection: selected !== 'handmade',
+    };
+  }
   if (selected && classified.niche === 'general' && input.brief) {
     // Brief carried no taxonomy signal: keep the merchant's anchor
     // (custom label still derives from the brief text).
@@ -274,7 +309,7 @@ async function planWithGemini(
           generationConfig: {
             temperature: 0.3,
             thinkingConfig: { thinkingLevel: 'minimal' },
-            maxOutputTokens: 8192,
+            maxOutputTokens: 4096,
             responseMimeType: 'application/json',
             ...(geminiSchemaUnsupported
               ? {}
@@ -325,7 +360,20 @@ async function planWithGemini(
       console.warn(`[brand-preview/analyze-niche] gemini ${model} invalid analysis`);
       return null;
     }
-    const analysis = hardenCore(core);
+    const profile = customBriefProfile(input.brief);
+    const analysis = profile
+      ? hardenCore({
+          ...core,
+          niche: profile.baseNiche,
+          subStyle: profile.baseSubStyle as typeof core.subStyle,
+          nicheBrief: profile.labelAr,
+          heroTitle: profile.heroTitle,
+          description: profile.description,
+          accentColor: profile.accentColor,
+          categories: profile.categories,
+          products: profile.products,
+        })
+      : hardenCore(core);
     // Brief-primary, final word: if the brief classified (locally or
     // via Gemini) away from the manual selection, report the override.
     const finalInput: MerchantPlannerInput = {

@@ -131,9 +131,19 @@ const stemAr = (tok: string): string => {
 };
 
 /** True when the product belongs under the display category. */
-export function demoCategoryMatches(category: string, product: CustomProduct): boolean {
+export function demoCategoryMatches(
+  category: string,
+  product: CustomProduct,
+  allProducts?: CustomProduct[],
+): boolean {
   if (category === 'الكل') return true;
   if (product.category === category) return true;
+  // Exact-category products exist for this label (Hal: فرش التنظيف vs
+  // أجهزة التنظيف share the token التنظيف) — fuzzy name matching then
+  // pollutes the filter so clicking a category barely changes the grid
+  // and every tile picks the same first product image. Fuzzy matching
+  // is only a fallback for display labels with NO exact products.
+  if (allProducts?.some((p) => p.category === category)) return false;
   const name = normAr(product.name);
   return normAr(category)
     .split(/\s+/)
@@ -154,7 +164,7 @@ export function filterableCategoriesFor(theme: TemplateCardTheme): string[] {
   const out: string[] = ['الكل'];
   for (const c of theme.categories) {
     if (c === 'الكل' || out.includes(c)) continue;
-    if (theme.products.some((p) => demoCategoryMatches(c, p))) out.push(c);
+    if (theme.products.some((p) => demoCategoryMatches(c, p, theme.products))) out.push(c);
   }
   for (const c of actual) {
     if (!out.includes(c)) out.push(c);
@@ -268,7 +278,7 @@ export const StoreCartProvider: React.FC<{
     const q = normAr(searchQuery);
     return theme.products.filter((p) => {
       if (isHiddenProduct(p)) return false; // Module 7: إظهار في المتجر off
-      if (!demoCategoryMatches(effectiveCategory, p)) return false;
+      if (!demoCategoryMatches(effectiveCategory, p, theme.products)) return false;
       if (offersOnly && !(p.originalPrice && p.originalPrice > p.price)) return false;
       if (q !== '' && !normAr(p.name).includes(q) && !normAr(p.category).includes(q)) return false;
       return true;

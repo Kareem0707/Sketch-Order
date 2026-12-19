@@ -1137,10 +1137,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     const customNote = custom
       ? ` مجالك المخصص: «${custom.labelAr}»${custom.briefOverrodeSelection ? ' — وصفك تقدّم على اختيار المجال اليدوي.' : '.'}`
       : '';
+    const displayLabel = custom?.isCustom ? custom.labelAr : `${nicheLabel(result.niche)}${sub}`;
     setNicheStatus(
       result.source === 'ai'
-        ? `تم تحليل نشاطك: ${nicheLabel(result.niche)}${sub}.${customNote} راجع البيانات واضغط تطبيق.`
-        : `التحليل الذكي مش متاح دلوقتي، فاستخدمنا تحليلًا محليًا سريعًا: ${nicheLabel(result.niche)}${sub}.${customNote} تقدر تغيّر المجال يدويًا.`,
+        ? `تم تحليل نشاطك: ${displayLabel}.${customNote} راجع البيانات واضغط تطبيق.`
+        : `التحليل الذكي مش متاح دلوقتي، فطبّقنا وصفك محليًا: ${displayLabel}.${customNote} تقدر تغيّر المجال يدويًا.`,
     );
   };
 

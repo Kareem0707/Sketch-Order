@@ -470,6 +470,17 @@ const BANK = Array.from(
   }
 }
 
+{
+  const plan = planCustomNicheQueries({
+    brief: 'بيع ميداليات باشكال انمي', storeName: 'Souq360',
+    niche: 'handmade', subStyle: 'artisan_craft',
+  });
+  check(plan.queries.some((q) => q.includes('anime') && q.includes('keychain')),
+    `anime brief maps to keychain query: ${plan.queries.join(' | ')}`);
+  check(!plan.queries.some((q) => /hoodie|clothing|streetwear/.test(q)),
+    'anime queries carry no fashion seeds');
+}
+
 if (failures.length > 0) {
   console.error(`custom-niche-media fixtures: ${failures.length}/${checks} FAILED`);
   for (const failure of failures) console.error(` - ${failure}`);

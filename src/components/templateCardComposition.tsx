@@ -1614,8 +1614,20 @@ const MiniCategoriesInteractive: React.FC<MiniProps> = ({ theme }) => {
     demo?.setActiveCategory(c);
     scrollDemoTo('products');
   };
-  const firstFor = (c: string) =>
-    theme.products.find((p) => demoCategoryMatches(c, p)) ?? theme.products[0];
+  const usedTileImages = new Set<string>();
+  const firstFor = (c: string) => {
+    const exact = theme.products.filter((p) => p.category === c);
+    const pool = exact.length
+      ? exact
+      : theme.products.filter((p) => demoCategoryMatches(c, p, theme.products));
+    const pick =
+      pool.find((p) => !usedTileImages.has(p.imageUrl)) ??
+      theme.products.find((p) => !usedTileImages.has(p.imageUrl)) ??
+      pool[0] ??
+      theme.products[0];
+    if (pick) usedTileImages.add(pick.imageUrl);
+    return pick;
+  };
   const wrap = (children: React.ReactNode) => (
     <div
       className="flex shrink-0 items-center gap-[clamp(4px,2cqw,8px)] overflow-hidden px-[clamp(10px,4cqw,16px)] py-1.5 @[64rem]:mx-auto @[64rem]:w-full @[64rem]:max-w-[1200px] @[64rem]:px-8"
@@ -2932,7 +2944,17 @@ const MiniCategories: React.FC<MiniProps> = ({ theme, compact, t, interactive })
           style={{ backgroundColor: theme.bgPage }}
         >
           {all.slice(0, 4).map((c, i) => {
-            const p = theme.products[i % theme.products.length];
+            const used = new Set(
+              all.slice(0, i).map((prev) =>
+                (theme.products.find((x) => x.category === prev) ?? theme.products[0])?.imageUrl,
+              ),
+            );
+            const exact = theme.products.filter((x) => x.category === c);
+            const p =
+              exact.find((x) => !used.has(x.imageUrl)) ??
+              theme.products.find((x) => !used.has(x.imageUrl)) ??
+              exact[0] ??
+              theme.products[i % theme.products.length];
             // Module 3 cover rule: category label sits BELOW the photo
             // in flex flow, never across it (was white text on a
             // black/35 wash over the tile image).
@@ -4881,9 +4903,15 @@ const InfernoCoverFirstFold: React.FC<{
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
     tagline={theme.tagline}
+    brandAdapted={theme.brandAdapted}
+    brandHeadline={theme.brandHeadline}
+    brandHeroLine1={theme.brandHeroLine1}
+    brandHeroLine2={theme.brandHeroLine2}
+    brandSubtitle={theme.brandSubtitle}
+    brandHeroImage={theme.brandAdapted ? theme.previewImage : undefined}
     logoUrl={theme.logoUrl}
     showStoreNameWithLogo={theme.showStoreNameWithLogo}
-    initialLang={theme.template.id === 'inferno' && !/[\u0600-\u06FF]/.test(theme.tagline ?? '') ? 'en' : 'ar'}
+    initialLang={theme.brandAdapted ? 'ar' : theme.template.id === 'inferno' && !/[\u0600-\u06FF]/.test(theme.tagline ?? '') ? 'en' : 'ar'}
   />
   </Suspense>
   </StoreBrandProvider>
@@ -5502,9 +5530,16 @@ export const TemplateLiveStorefront: React.FC<{
           return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` };
         }}
         storeName={theme.storeName}
+        tagline={theme.tagline}
+        brandAdapted={theme.brandAdapted}
+        brandHeadline={theme.brandHeadline}
+        brandHeroLine1={theme.brandHeroLine1}
+        brandHeroLine2={theme.brandHeroLine2}
+        brandSubtitle={theme.brandSubtitle}
+        brandHeroImage={theme.brandAdapted ? theme.previewImage : undefined}
         logoUrl={theme.logoUrl}
         showStoreNameWithLogo={theme.showStoreNameWithLogo}
-        initialLang={storeLangHint ?? 'en'}
+        initialLang={theme.brandAdapted ? 'ar' : (storeLangHint ?? 'en')}
         onLangChange={onStoreLangChange}
       />
       )}
