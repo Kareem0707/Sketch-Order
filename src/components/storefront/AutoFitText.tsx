@@ -23,9 +23,13 @@
 //    size is applied via state on the outer element. No visual
 //    thrash, no cloned probe nodes (inline text editing keeps
 //    seeing exactly one copy of the text).
-//  - Results memoized module-wide by (text, width, font signature,
-//    min/max/maxLines); ResizeObserver is rAF-throttled and a
-//    measure with an unchanged key is a no-op.
+//  - Results memoized module-wide by (text, DOM structure, direction,
+//    width, font signature, min/max/maxLines); ResizeObserver is
+//    rAF-throttled and a measure with an unchanged key is a no-op.
+//  - Fitting is a HARD constraint with a 4px safety margin
+//    (avail - 4): minPx is only a preferred floor — when even minPx
+//    spills, the search keeps shrinking below it rather than letting
+//    the wordmark overflow its container.
 //  - SSR/headless safe: initial render uses maxPx (or the class
 //    size), layout effect degrades to useEffect without window,
 //    ResizeObserver absence falls back to a window resize listener,
@@ -49,7 +53,7 @@ export interface AutoFitTextProps
   as?: 'span' | 'p' | 'h1' | 'h2' | 'h3' | 'div';
   /** Ceiling size in px. Default: computed class font-size. */
   maxPx?: number;
-  /** Floor size in px — never shrink below this. Default 12. */
+  /** Preferred floor in px. Fitting wins: shrinks below it if needed. Default 12. */
   minPx?: number;
   /** 1 = nowrap wordmark; >1 = wrap, shrink past this many lines. */
   maxLines?: number;
@@ -67,6 +71,38 @@ const FIT_CACHE_MAX = 600;
 
 const half = (px: number) => Math.round(px * 2) / 2;
 
+/** Safety margin: fit against avail - 4 so sub-pixel rounding, letter-
+ *  spacing tails and outline offsets never kiss the container edge. */
+const SAFETY_PX = 4;
+/** Absolute bottom of the search when minPx itself still spills. */
+const ABSOLUTE_MIN_PX = 1;
+
+/**
+ * Cheap structural signature of the rendered children (tags, classes,
+ * inline styles, nesting) — no layout reads. Same textContent with a
+ * different structure (a <br/>, a differently-sized span, a layered
+ * outline) measures differently, so the cache key must tell them apart.
+ */
+function structureSig(root: HTMLElement): string {
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    node.childNodes.forEach((child) => {
+      if (child.nodeType === 1) {
+        const el = child as HTMLElement;
+        parts.push(
+          `<${el.tagName.toLowerCase()}.${el.className}|${el.getAttribute('style') ?? ''}>`,
+        );
+        walk(el);
+        parts.push('</>');
+      } else if (child.nodeType === 3) {
+        parts.push(`#${child.textContent?.length ?? 0}`);
+      }
+    });
+  };
+  walk(root);
+  return parts.join('');
+}
+
 export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
   function AutoFitText({
     text,
@@ -83,9 +119,12 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
     const innerRef = useRef<HTMLSpanElement | null>(null);
     const [fitted, setFitted] = useState<number | null>(null);
     const lastKeyRef = useRef<string>('');
+    const lastContentSigRef = useRef<string>('');
+    const lastObservedWidthRef = useRef<number>(-1);
+    const measuringRef = useRef<boolean>(false);
     const rafRef = useRef<number>(0);
 
-    const measure = useCallback(() => {
+    const measureInner = useCallback(() => {
       const el = outerRef.current;
       const inner = innerRef.current;
       if (!el || !inner || typeof window === 'undefined') return;
@@ -94,6 +133,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
         (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const avail = el.clientWidth - padX;
       if (!(avail > 0)) return; // hidden / headless: defer to RO.
+      const fitAvail = Math.max(1, avail - SAFETY_PX);
 
       // Ceiling: explicit maxPx, else the class-driven size. Clear
       // our inline size first so a previously fitted (smaller) size
@@ -118,10 +158,16 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
         cs.fontStyle,
         cs.letterSpacing,
         cs.textTransform,
+        cs.lineHeight,
+        // Direction changes shaping/overflow side; structure changes
+        // measured size at identical textContent. Both belong in the key.
+        cs.direction,
+        (cs as CSSStyleDeclaration & { fontStretch?: string }).fontStretch ?? '',
+        structureSig(inner),
       ].join('|');
       const key = [
         inner.textContent ?? '',
-        Math.round(avail * 2) / 2,
+        Math.round(fitAvail * 2) / 2,
         fontSig,
         floor,
         ceiling,
@@ -157,7 +203,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       const fits = (size: number): boolean => {
         inner.style.fontSize = `${size}px`;
         const rect = range.getBoundingClientRect();
-        if (rect.width > avail + 1) return false;
+        if (rect.width > fitAvail) return false;
         if (maxLines > 1 && rect.height > lhRatio * size * maxLines + 2) {
           return false;
         }
@@ -167,18 +213,26 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       let result: number;
       if (fits(ceiling)) {
         result = ceiling;
-      } else if (!fits(floor)) {
-        result = floor; // floor wins; caller chose minPx knowingly.
       } else {
         // Binary search on the 0.5px grid: lo fits, hi does not.
-        let lo = Math.round(floor * 2);
-        let hi = Math.round(ceiling * 2);
-        while (hi - lo > 1) {
-          const mid = (lo + hi) >> 1;
-          if (fits(mid / 2)) lo = mid;
-          else hi = mid;
+        // minPx (floor) is a preference, not a hard stop: when it
+        // still spills, keep shrinking below it — a small wordmark
+        // beats a clipped one. Only ABSOLUTE_MIN_PX stops the search.
+        const searchFloor = fits(floor)
+          ? floor
+          : Math.min(floor, ABSOLUTE_MIN_PX);
+        if (!fits(searchFloor)) {
+          result = searchFloor;
+        } else {
+          let lo = Math.round(searchFloor * 2);
+          let hi = Math.round((searchFloor === floor ? ceiling : floor) * 2);
+          while (hi - lo > 1) {
+            const mid = (lo + hi) >> 1;
+            if (fits(mid / 2)) lo = mid;
+            else hi = mid;
+          }
+          result = lo / 2;
         }
-        result = lo / 2;
       }
       inner.style.fontSize = '';
 
@@ -187,17 +241,56 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       setFitted((cur) => (cur === result ? cur : result));
     }, [maxPx, minPx, maxLines, style?.fontSize]);
 
+    const measure = useCallback(() => {
+      if (measuringRef.current) return; // re-entrancy guard
+      measuringRef.current = true;
+      try {
+        measureInner();
+      } finally {
+        measuringRef.current = false;
+      }
+    }, [maxPx, minPx, maxLines, style?.fontSize]);
+
     // Fit before paint on mount and whenever the content/ceiling
     // inputs change. `children` identity changes per parent render,
     // but measure() no-ops on an unchanged key, so this stays cheap
     // and still catches edited text (textContent is part of the key).
     useIsoLayoutEffect(() => {
+      // Cheap precheck (no layout reads): if the content/structure and
+      // sizing props are unchanged since the last fit, skip measure()
+      // entirely — parent re-renders must not force clientWidth /
+      // getComputedStyle thrash. Container resizes still refit via
+      // ResizeObserver below, late fonts via fonts.ready.
+      const inner = innerRef.current;
+      if (inner && fitted !== null) {
+        const sig = [
+          inner.textContent ?? '',
+          structureSig(inner),
+          className,
+          maxPx ?? '',
+          minPx,
+          maxLines,
+          JSON.stringify(style ?? {}),
+          (rest as Record<string, unknown>).dir ?? '',
+          (rest as Record<string, unknown>).lang ?? '',
+        ].join('␟');
+        if (sig === lastContentSigRef.current) return;
+        lastContentSigRef.current = sig;
+      }
       measure();
     });
 
     useEffect(() => {
       const el = outerRef.current;
       if (!el || typeof window === 'undefined') return;
+      // RO loop guard: NEVER measure synchronously inside the RO
+      // callback — mutating font-size there resizes the observed box
+      // in the same frame and Chrome reports "ResizeObserver loop
+      // completed with undelivered notifications". Always defer to
+      // rAF (coalesced), and ignore height-only notifications: our
+      // own fitted size changes height, not width, so a same-width
+      // entry is self-induced and refitting it would loop. Only a
+      // real width change can change the fit.
       const schedule = () => {
         if (rafRef.current) return;
         rafRef.current = window.requestAnimationFrame(() => {
@@ -207,7 +300,12 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       };
       let ro: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
-        ro = new ResizeObserver(schedule);
+        ro = new ResizeObserver((entries) => {
+          const width = entries[0]?.contentRect.width ?? el.clientWidth;
+          if (Math.abs(width - lastObservedWidthRef.current) < 0.5) return;
+          lastObservedWidthRef.current = width;
+          schedule();
+        });
         ro.observe(el);
       } else {
         window.addEventListener('resize', schedule);
@@ -217,6 +315,10 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
       fonts?.ready.then(() => {
         if (cancelled) return;
+        // Glyph widths changed under every cached fit: drop the whole
+        // module cache, not just this instance's key, or other
+        // instances keep serving pre-webfont sizes.
+        fitCache.clear();
         lastKeyRef.current = '';
         schedule();
       }).catch(() => undefined);
@@ -239,6 +341,11 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
           ...style,
           fontSize: fitted ?? maxPx ?? style?.fontSize,
           whiteSpace: singleLine ? 'nowrap' : undefined,
+          // CLS: the fit lands in a layout effect (before paint) on
+          // mount/content change, so no post-paint shrink shift;
+          // overflow-anchor off stops scroll-anchoring jumps when a
+          // resize refit does change the box height.
+          overflowAnchor: 'none',
           // No overflow clip: layered wordmarks (offset outline,
           // text-shadow) legitimately paint a few px outside the
           // text box; the fitted size already prevents real spill.

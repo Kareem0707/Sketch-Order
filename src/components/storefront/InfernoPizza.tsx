@@ -700,7 +700,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               className="flex shrink-0 items-baseline gap-1 text-lg font-extrabold tracking-[0.18em] text-white"
               aria-label={storeName || 'Inferno'}
             >
-              <span className="max-w-[220px] truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
+              <span className="min-w-0 max-w-[220px] truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: CRIMSON }} />
             </button>
             <nav className="flex items-center gap-10 text-[13px] font-bold tracking-[0.14em] text-white/85">
@@ -751,7 +751,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               className="flex max-w-[140px] min-w-0 items-baseline gap-1 overflow-hidden text-[15px] font-extrabold tracking-[0.12em] text-white"
               aria-label={storeName || 'Inferno'}
             >
-              <span className="truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
+              <span className="min-w-0 truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: CRIMSON }} />
             </button>
             <span aria-hidden="true" className="min-w-0" />

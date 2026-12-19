@@ -149,8 +149,8 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
   const header = (
     <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <p className="text-lg font-black italic tracking-tight">{storeName}</p>
-      <div className="flex items-center gap-2">
+      <p className="min-w-0 truncate text-lg font-black italic tracking-tight">{storeName}</p>
+      <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
           className="sp-tap sp-focus relative grid place-items-center rounded-full"
@@ -362,7 +362,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
         </div>
       </section>
       <footer className="px-5 pb-36 pt-8 text-center md:px-14 md:pb-16">
-        <p className="text-xl font-black italic">{storeName}</p>
+        <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black italic">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>
       </footer>

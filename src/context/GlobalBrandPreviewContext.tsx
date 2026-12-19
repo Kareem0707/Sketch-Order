@@ -121,7 +121,21 @@ export interface GlobalBrandPreviewData {
   /** Fill empty heroTitle/description/categories/products (<2)
    *  with editable niche suggestions at merge time. */
   smartComplete?: boolean;
+  /** Exact analysis-suggestion values the modal filled into empty
+   *  fields (tagged, not merchant-entered). Turning smartComplete
+   *  off purges fields still equal to their tag; merchant-edited
+   *  values differ from the tag and are preserved. The tag itself
+   *  never activates the preview or merges anywhere. */
+  suggestedFields?: BrandPreviewSuggestedFields;
   updatedAt: number;
+}
+
+export interface BrandPreviewSuggestedFields {
+  heroTitle?: string;
+  description?: string;
+  announcementBar?: string;
+  categories?: string[];
+  products?: Array<{ id: string; title: string; price: number }>;
 }
 
 export interface BrandPreviewUrls {
@@ -327,6 +341,117 @@ function normalizeProducts(value: unknown): PreviewProductItem[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
+function normalizeSuggestedFields(
+  value: unknown,
+): BrandPreviewSuggestedFields | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: BrandPreviewSuggestedFields = {};
+  const heroTitle = text(value.heroTitle, 120);
+  if (heroTitle) out.heroTitle = heroTitle;
+  const description = text(value.description, 500);
+  if (description) out.description = description;
+  const announcementBar = text(value.announcementBar, 160);
+  if (announcementBar) out.announcementBar = announcementBar;
+  const categories = normalizeCategories(value.categories);
+  if (categories) out.categories = categories;
+  if (Array.isArray(value.products)) {
+    const products = value.products
+      .filter(isRecord)
+      .map((item) => ({
+        id: trimmed(item.id, 120) ?? '',
+        title: typeof item.title === 'string' ? item.title.slice(0, 120) : '',
+        price: safeFiniteNonNeg(item.price, 0),
+      }))
+      .filter((item) => item.id && item.title.trim() !== '')
+      .slice(0, BRAND_PREVIEW_MAX_PRODUCTS);
+    if (products.length > 0) out.products = products;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const sameStringArray = (
+  a: string[] | undefined,
+  b: string[] | undefined,
+): boolean =>
+  Array.isArray(a) &&
+  Array.isArray(b) &&
+  a.length === b.length &&
+  a.every((item, i) => item === b[i]);
+
+/**
+ * Apply the suggestedFields tag to normalized data. smartComplete
+ * not explicitly true -> purge every field still equal to its tag
+ * (analysis suggestions are never baked permanently) and drop the
+ * tag. smartComplete on -> keep only tag entries that still match
+ * the current value (a merchant edit untags that field, so a later
+ * toggle-off preserves it).
+ */
+function applySuggestedFieldsTag(
+  data: GlobalBrandPreviewData,
+  suggested: BrandPreviewSuggestedFields | undefined,
+): void {
+  if (!suggested) return;
+  if (data.smartComplete !== true) {
+    if (suggested.heroTitle && data.heroTitle === suggested.heroTitle) {
+      delete data.heroTitle;
+    }
+    if (suggested.description && data.description === suggested.description) {
+      delete data.description;
+    }
+    if (
+      suggested.announcementBar &&
+      data.announcementBar === suggested.announcementBar
+    ) {
+      delete data.announcementBar;
+    }
+    if (sameStringArray(data.categories, suggested.categories)) {
+      delete data.categories;
+    }
+    if (suggested.products && data.products) {
+      const kept = data.products.filter(
+        (product) =>
+          !suggested.products?.some(
+            (tag) =>
+              tag.id === product.id &&
+              tag.title === product.title &&
+              tag.price === product.price,
+          ),
+      );
+      if (kept.length > 0) data.products = kept;
+      else delete data.products;
+    }
+    return;
+  }
+  const pruned: BrandPreviewSuggestedFields = {};
+  if (suggested.heroTitle && data.heroTitle === suggested.heroTitle) {
+    pruned.heroTitle = suggested.heroTitle;
+  }
+  if (suggested.description && data.description === suggested.description) {
+    pruned.description = suggested.description;
+  }
+  if (
+    suggested.announcementBar &&
+    data.announcementBar === suggested.announcementBar
+  ) {
+    pruned.announcementBar = suggested.announcementBar;
+  }
+  if (sameStringArray(data.categories, suggested.categories)) {
+    pruned.categories = suggested.categories;
+  }
+  if (suggested.products && data.products) {
+    const kept = suggested.products.filter((tag) =>
+      data.products?.some(
+        (product) =>
+          product.id === tag.id &&
+          product.title === tag.title &&
+          product.price === tag.price,
+      ),
+    );
+    if (kept.length > 0) pruned.products = kept;
+  }
+  if (Object.keys(pruned).length > 0) data.suggestedFields = pruned;
+}
+
 function normalizeData(raw: unknown): GlobalBrandPreviewData {
   const src: Record<string, unknown> = isRecord(raw) ? raw : {};
   const data: GlobalBrandPreviewData = {
@@ -384,6 +509,7 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   if (typeof src.smartComplete === 'boolean') {
     data.smartComplete = src.smartComplete;
   }
+  applySuggestedFieldsTag(data, normalizeSuggestedFields(src.suggestedFields));
   // Stored only when false (absent = merge, the default). Alias
   // spellings from the modal draft are honored like the others.
   const mergeCategoriesRaw = pick('mergeCategories', 'categoryMergeMode');

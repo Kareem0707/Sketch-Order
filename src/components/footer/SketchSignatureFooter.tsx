@@ -493,7 +493,7 @@ export function SketchSignatureFooter({
 
   const brandBand = (withContactRow = true): ReactNode => (
     <div className={`border-b ${BORDER} pb-8 pt-6`}>
-      {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="ft-brandname text-xl font-extrabold leading-tight">{storeName}</span></span>}
+      {<span className="flex min-w-0 max-w-full items-center gap-2.5">{brandMark(36)}<span className="ft-brandname min-w-0 truncate text-xl font-extrabold leading-tight">{storeName}</span></span>}
       {taglineAr && (
         <p className={`mt-1.5 line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>
       )}
@@ -671,7 +671,7 @@ export function SketchSignatureFooter({
     case 'simple':
       body = (
         <div data-footer-body="simple" className="flex flex-col items-center gap-4 pt-6 text-center">
-          {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="text-2xl font-extrabold leading-tight">{storeName}</span></span>}
+          {<span className="flex min-w-0 max-w-full items-center gap-2.5">{brandMark(36)}<span className="min-w-0 truncate text-2xl font-extrabold leading-tight">{storeName}</span></span>}
           {taglineAr && <p className={`line-clamp-2 max-w-sm text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
           {compactLinks(true)}
           <div className="w-full">{legalSeal}</div>
@@ -712,7 +712,7 @@ export function SketchSignatureFooter({
       body = (
         <div data-footer-body="newsletter" className="flex flex-col gap-5 pt-6">
           <div className="flex flex-col items-center gap-3">
-            <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
+            <p className="flex min-w-0 max-w-full items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}<span className="min-w-0 truncate">{storeName}</span></p>
             {compactLinks(true)}
           </div>
           {legalSeal}
@@ -734,7 +734,7 @@ export function SketchSignatureFooter({
       ];
       body = (
         <div data-footer-body="social-focus" className="flex flex-col items-center gap-4 pt-6 text-center">
-          {<span className="flex items-center gap-2.5">{brandMark(36)}<span className="text-2xl font-extrabold leading-tight">{storeName}</span></span>}
+          {<span className="flex min-w-0 max-w-full items-center gap-2.5">{brandMark(36)}<span className="min-w-0 truncate text-2xl font-extrabold leading-tight">{storeName}</span></span>}
           {taglineAr && <p className={`line-clamp-2 max-w-md text-[13px] leading-relaxed ${MUTED}`}>{taglineAr}</p>}
           <div className="ft-socialgrid grid w-full max-w-lg grid-cols-2 gap-2.5" data-footer-social-pills>
             {pills.map(({ key, label, href, Icon }) => {
@@ -766,7 +766,7 @@ export function SketchSignatureFooter({
             data-footer-watermark
             className="ft-watermark break-words text-4xl font-black leading-none opacity-90"
           >
-            <span className="flex items-center gap-3">{brandMark(44)}{storeName}</span>
+            <span className="flex min-w-0 max-w-full items-center gap-3">{brandMark(44)}<span className="min-w-0 truncate">{storeName}</span></span>
           </p>
           <p className={`mt-3 max-w-xl text-[13.5px] font-bold leading-relaxed ${MUTED}`}>
             {taglineAr ?? `${storeName} — منتجات مختارة بعناية، توصيل سريع لجميع المحافظات، ودفع عند الاستلام.`}
@@ -788,7 +788,7 @@ export function SketchSignatureFooter({
             className={`ft-infocard flex flex-col items-start gap-4 rounded-3xl border ${BORDER} ${SURFACE} p-5`}
           >
             <div className="space-y-2.5">
-              <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
+              <p className="flex min-w-0 max-w-full items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}<span className="min-w-0 truncate">{storeName}</span></p>
               <p className="flex items-center gap-2 text-[13px] font-bold">
                 <span className={ACCENT}><ClockIcon /></span>
                 {ft('يومياً 10 ص – 11 م')}
@@ -865,7 +865,7 @@ export function SketchSignatureFooter({
       ];
       body = (
         <div data-footer-body="payments-focus" className="pt-6">
-          <p className="flex items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}{storeName}</p>
+          <p className="flex min-w-0 max-w-full items-center gap-2.5 text-lg font-extrabold">{brandMark(32)}<span className="min-w-0 truncate">{storeName}</span></p>
           <p className={`mt-1 text-[12.5px] font-bold ${MUTED}`}>{ft('ادفع بالطريقة اللي تناسبك')}</p>
           <div className="ft-paycards mt-4 grid grid-cols-2 gap-2.5" data-footer-payment-cards>
             {cards.map(({ icon: Icon, title, sub }, i) => (

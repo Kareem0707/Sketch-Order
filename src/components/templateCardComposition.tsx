@@ -165,6 +165,7 @@ import {
   getBrandPreviewSnapshotLite as getBrandPreviewSnapshot,
   isBrandPreviewActiveLite as isBrandPreviewActive,
   mergePreviewProductsLite as mergePreviewProducts,
+  nicheUrlsForTemplateLite,
   subscribeBrandPreviewLite,
 } from '../lib/brandPreviewRegistry';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
@@ -339,7 +340,12 @@ export function templateCardTheme(
     const clean = (v?: string) => (v?.trim() ? v.trim() : undefined);
     bpStoreName = clean(d.storeName);
     bpTagline = clean(d.description) || clean(d.heroTitle);
-    bpPreviewImage = bp.urls.hero;
+    // Per-template niche slice (seeded on template.id): covers/home/
+    // demo must not all show the brand-seeded derived hero/secondary.
+    const nicheUrls = nicheUrlsForTemplateLite(template.id, d, bp.urls);
+    const heroUrl = nicheUrls.hero;
+    const secondaryUrl = nicheUrls.secondary;
+    bpPreviewImage = heroUrl;
     const headline = clean(d.heroTitle) || clean(d.description);
     // Locked Special templates keep their own typography: the
     // merchant font never applies to a Special preview (accent and
@@ -350,7 +356,7 @@ export function templateCardTheme(
     const mergedTemplate: StudioTemplateMeta = {
       ...template,
       ...(headline ? { description: headline } : {}),
-      ...(bp.urls.hero ? { previewImage: bp.urls.hero } : {}),
+      ...(heroUrl ? { previewImage: heroUrl } : {}),
       ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
       ...(merchantFont ? { fontFamily: merchantFont } : {}),
       ...(clean(d.announcementBar) ? { tag: clean(d.announcementBar)! } : {}),
@@ -365,7 +371,7 @@ export function templateCardTheme(
     // product ended up showing — otherwise the secondary override
     // clobbers the merchant's own first product photo.
     const templateProductsPreMerge = products;
-    products = mergePreviewProducts(products, d, bp.urls.products, bp.urls.hero || template.previewImage);
+    products = mergePreviewProducts(products, d, bp.urls.products, heroUrl || template.previewImage, template.id);
     if (d.categories && d.categories.length > 0) {
       const mine = d.categories.slice(0, 4);
       rawCats =
@@ -379,8 +385,8 @@ export function templateCardTheme(
             ].slice(0, 8);
     }
     const overridesMap: Record<string, string> = {};
-    if (bp.urls.hero) overridesMap[templateIn.previewImage] = bp.urls.hero;
-    if (bp.urls.secondary) {
+    if (heroUrl) overridesMap[templateIn.previewImage] = heroUrl;
+    if (secondaryUrl) {
       const merchantProductImages = new Set(
         products
           .filter((p) => p.id.startsWith('brand-preview-'))
@@ -392,7 +398,7 @@ export function templateCardTheme(
           p.imageUrl !== templateIn.previewImage &&
           !merchantProductImages.has(p.imageUrl),
       )?.imageUrl;
-      if (secondaryOriginal) overridesMap[secondaryOriginal] = bp.urls.secondary;
+      if (secondaryOriginal) overridesMap[secondaryOriginal] = secondaryUrl;
     }
     bpExtras = {
       logoUrl: bp.urls.logo,

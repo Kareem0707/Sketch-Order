@@ -70,7 +70,7 @@ export const TrioHeader: React.FC<{
         color={p.tokens.accentInk}
         radius={p.radius}
       />
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         <StyledRichHeadline
           text={p.storeName}
           rules={rulesForFields(p.highlights, ['heroTitle'])}
@@ -306,7 +306,7 @@ export const TrioFooter: React.FC<{
       className="mx-auto mb-8 h-px w-40"
       style={{ background: p.tokens.hairlineStrong }}
     />
-    <p className="text-xl font-black tracking-[0.2em]">{p.storeName}</p>
+    <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black tracking-[0.2em]">{p.storeName}</p>
     <p className="mt-2 text-sm" style={{ color: p.tokens.mutedText }}>
       {p.footer}
     </p>

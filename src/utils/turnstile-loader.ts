@@ -61,7 +61,8 @@ export type TurnstileAction =
   | 'support_guest_send'
   | 'order_track'
   | 'store_checkout'
-  | 'abuse_report';
+  | 'abuse_report'
+  | 'brand_preview_ai';
 
 export const TURNSTILE_CLIENT_ACTIONS: readonly TurnstileAction[] = [
   'admin_login',
@@ -72,6 +73,7 @@ export const TURNSTILE_CLIENT_ACTIONS: readonly TurnstileAction[] = [
   'order_track',
   'store_checkout',
   'abuse_report',
+  'brand_preview_ai',
 ];
 
 /**

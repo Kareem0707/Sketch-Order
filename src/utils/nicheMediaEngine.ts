@@ -148,17 +148,22 @@ export function isValidSubStyle(
   niche: BrandPreviewNiche,
   value: unknown,
 ): value is BrandPreviewSubStyle {
+  // Total over untrusted input: an unknown niche id (future/stale
+  // stored meta) has no subStyles — never throw on it.
+  if (!isBrandPreviewNiche(niche)) return false;
   return (
     typeof value === 'string' &&
     (SUB_STYLES_BY_NICHE[niche] as readonly string[]).includes(value)
   );
 }
 
-/** Valid subStyle for the niche, else the niche default. */
+/** Valid subStyle for the niche, else the niche default. Total:
+ *  an unknown niche id normalizes to the general default. */
 export function normalizeSubStyle(
   niche: BrandPreviewNiche,
   value: unknown,
 ): BrandPreviewSubStyle {
+  if (!isBrandPreviewNiche(niche)) return DEFAULT_SUB_STYLE.general;
   return isValidSubStyle(niche, value) ? value : DEFAULT_SUB_STYLE[niche];
 }
 
@@ -299,6 +304,48 @@ export function hashTemplateSlug(seed: string): number {
   return hash >>> 0;
 }
 
+/**
+ * Murmur3 fmix32 finalizer. Raw FNV-1a low bits are correlated for
+ * similar slugs (hash % poolSize / stride walks cluster neighbouring
+ * templates onto the same photos and identical product sets); the
+ * avalanche mix spreads every bit before seeding the shuffle.
+ */
+function mixHash(hash: number): number {
+  let h = hash >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** mulberry32 — tiny deterministic PRNG seeded from the mixed hash. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
+    t ^= (t + Math.imul(t ^ (t >>> 7), t | 61)) >>> 0;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Seeded Fisher-Yates permutation of [0, size): every pool photo
+ *  exactly once, order fully determined by the seed. */
+function seededShuffle(size: number, seed: number): number[] {
+  const order = Array.from({ length: size }, (_, i) => i);
+  const random = seededRandom(seed);
+  for (let i = size - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    const tmp = order[i] as number;
+    order[i] = order[j] as number;
+    order[j] = tmp;
+  }
+  return order;
+}
+
 export interface NicheMediaSelection {
   hero: string;
   secondary: string;
@@ -307,11 +354,17 @@ export interface NicheMediaSelection {
 }
 
 /**
- * Deterministic diverse slice for one template: hero, secondary
- * (never the hero), and up to `productCount` product photos, all
- * distinct while the pool allows. Same slug + niche always yields
- * the same slice; neighbouring templates land on different offsets
- * and strides. Null only when the niche has no pool at all.
+ * Deterministic diverse slice for one template: a seeded shuffle of
+ * the whole pool (seed = template slug + niche + subStyle, hash
+ * avalanche-mixed so neighbouring slugs do not cluster on the same
+ * photos). Hero, secondary and products are consecutive shuffle
+ * slots — zero duplicates within a render while the pool has enough
+ * photos. Small pools (car_care 7, smart_watch 8) cycle into fresh
+ * reshuffles (new seed per cycle, boundary repeat swapped away) so
+ * every requested product slot fills; repeats then only occur once
+ * slots exceed pool size, never adjacently. Same slug + niche
+ * always yields the same slice. Null only when the niche has no
+ * pool at all.
  */
 export function nicheMediaForTemplate(input: {
   niche: BrandPreviewNiche;
@@ -323,38 +376,38 @@ export function nicheMediaForTemplate(input: {
   const pool = nicheMediaPool(input.niche, input.subStyle);
   if (pool.length === 0) return null;
   const wanted = Math.max(0, Math.min(12, input.productCount ?? 6));
-  const hash = hashTemplateSlug(
-    `${input.templateSlug}|${input.niche}|${normalizeSubStyle(input.niche, input.subStyle)}`,
+  const seed = mixHash(
+    hashTemplateSlug(
+      `${input.templateSlug}|${input.niche}|${normalizeSubStyle(input.niche, input.subStyle)}`,
+    ),
   );
-  const heroIndex = hash % pool.length;
-  // Stride coprime-ish walk: step in 1..n-1 derived from high bits.
-  const step =
-    pool.length > 1 ? 1 + ((hash >>> 8) % (pool.length - 1)) : 1;
-  const order: number[] = [];
-  const seen = new Set<number>();
-  for (let i = 0; order.length < pool.length; i += 1) {
-    const idx = (heroIndex + i * step) % pool.length;
-    if (!seen.has(idx)) {
-      seen.add(idx);
-      order.push(idx);
-    }
-    // step may share a factor with pool.length: after a full cycle
-    // of the stride, fill the remainder in plain order.
-    if (i > pool.length * 2) {
-      for (let j = 0; j < pool.length; j += 1) {
-        if (!seen.has(j)) {
-          seen.add(j);
-          order.push(j);
-        }
-      }
-      break;
-    }
-  }
+  const order = seededShuffle(pool.length, seed);
   const hero = pool[order[0] as number] as string;
   const secondary = pool[(order[1] ?? order[0]) as number] as string;
-  const products = order
-    .slice(2, 2 + wanted)
-    .map((idx) => pool[idx] as string);
+  const products: string[] = [];
+  // First cycle: shuffle slots after hero/secondary (pool <= 2 has
+  // no spare slot, so products start from the last slot).
+  let cycle = order.slice(order.length > 2 ? 2 : order.length - 1);
+  let cycleNo = 0;
+  while (products.length < wanted) {
+    for (const idx of cycle) {
+      if (products.length >= wanted) break;
+      products.push(pool[idx] as string);
+    }
+    if (products.length >= wanted) break;
+    // Reshuffle for the next cycle; swap the head away if it would
+    // repeat the previous product adjacently.
+    cycleNo += 1;
+    cycle = seededShuffle(pool.length, mixHash(seed ^ (cycleNo * 0x9e3779b9)));
+    if (
+      pool.length > 1 &&
+      pool[cycle[0] as number] === products[products.length - 1]
+    ) {
+      const tmp = cycle[0] as number;
+      cycle[0] = cycle[1] as number;
+      cycle[1] = tmp;
+    }
+  }
   return { hero, secondary, products, poolSize: pool.length };
 }
 
@@ -703,8 +756,10 @@ export function smartCompleteSuggestions(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
 ): NicheSuggestions {
-  const bank = NICHE_BANK[niche] ?? NICHE_BANK.general;
-  const sub = normalizeSubStyle(niche, subStyle);
+  // Total over untrusted input: unknown niche -> general bank.
+  const known = isBrandPreviewNiche(niche) ? niche : 'general';
+  const bank = NICHE_BANK[known] ?? NICHE_BANK.general;
+  const sub = normalizeSubStyle(known, subStyle);
   return {
     heroTitle: bank.heroTitleBySubStyle?.[sub] ?? bank.heroTitle,
     description: bank.description,

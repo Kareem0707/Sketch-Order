@@ -224,7 +224,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                 <button
                   type="button"
                   onClick={() => setModalOpen(true)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#F97316] px-4 text-sm font-bold text-white transition hover:bg-[#EA580C] active:scale-[0.98]"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#C2410C] px-4 text-sm font-bold text-white transition hover:bg-[#9A3412] active:scale-[0.98]"
                 >
                   <Pencil size={15} aria-hidden />
                   تعديل البيانات

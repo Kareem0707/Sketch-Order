@@ -15,6 +15,7 @@
 // Object URLs are registered per image id so the same blob is never
 // minted twice; delete/clear revoke them.
 
+import { sniffImageMime } from './imageSniff';
 import {
   processImageForSlot,
   type ProcessOverrides,
@@ -70,39 +71,6 @@ const EXT_TO_MIME: Record<string, string> = {
 
 const fileExt = (name: string): string =>
   name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '';
-
-/**
- * Magic-byte sniff: the declared MIME/extension can lie (an SVG or
- * HTML payload renamed .jpg), the leading bytes cannot. Returns the
- * sniffed MIME or '' when the bytes match none of the allowed types.
- */
-async function sniffImageMime(file: File): Promise<string> {
-  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  const ascii = (from: number, to: number): string =>
-    String.fromCharCode(...head.slice(from, to));
-  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  if (
-    head.length >= 8 &&
-    head[0] === 0x89 &&
-    ascii(1, 4) === 'PNG' &&
-    head[4] === 0x0d &&
-    head[5] === 0x0a &&
-    head[6] === 0x1a &&
-    head[7] === 0x0a
-  ) {
-    return 'image/png';
-  }
-  if (head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
-    return 'image/webp';
-  }
-  // AVIF: ISO-BMFF box — bytes 4..8 'ftyp', major brand 'avif'/'avis'.
-  if (head.length >= 12 && ascii(4, 8) === 'ftyp' && ['avif', 'avis'].includes(ascii(8, 12))) {
-    return 'image/avif';
-  }
-  return '';
-}
 
 /**
  * Reject anything that is not a real JPEG/PNG/WebP/AVIF raster.

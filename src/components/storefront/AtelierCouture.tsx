@@ -416,6 +416,42 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
     </section>
   );
 
+  /* Price plaque line: large prices must never spill the card.
+     The compare-at price wraps to its OWN line when the pair does
+     not fit (flex-wrap), each figure truncates inside min-w-0, and
+     the size steps down as the formatted figure grows. */
+  const priceLine = (p: CustomProduct) => {
+    const price = formatPrice(p.price);
+    const compare =
+      p.originalPrice && p.originalPrice > p.price
+        ? formatPrice(p.originalPrice)
+        : null;
+    const sizeCls =
+      price.length > 13
+        ? 'text-[12px]'
+        : price.length > 10
+          ? 'text-[13.5px]'
+          : 'text-[15px]';
+    return (
+      <p className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 tabular-nums">
+        <bdi
+          className={`min-w-0 max-w-full truncate font-black ${sizeCls}`}
+          style={{ color: tokens.accentText }}
+        >
+          {price}
+        </bdi>
+        {compare ? (
+          <bdi
+            className="min-w-0 max-w-full truncate text-[11px] font-bold line-through"
+            style={{ color: tokens.mutedText }}
+          >
+            {compare}
+          </bdi>
+        ) : null}
+      </p>
+    );
+  };
+
   const card = (p: CustomProduct, i: number) => (
     <article key={p.id} className="at-card" data-at-product={p.id}>
       <div className="relative overflow-hidden"
@@ -450,31 +486,21 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         <h3 className={`mt-1.5 line-clamp-2 min-h-[2.6em] font-black leading-snug ${desktop ? 'text-[15px]' : 'text-[13.5px]'}`}>{p.name}</h3>
         {desktop ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            {commerce.price(p)}
+            <div className="min-w-0 flex-1">{priceLine(p)}</div>
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
               aria-label={`${t.quickAdd}: ${p.name}`}
-              className="sp-tap sp-focus px-4 text-[13px] font-black"
+              className="sp-tap sp-focus shrink-0 px-4 text-[13px] font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.quickAdd}
             </button>
           </div>
         ) : (
-          /* Mobile plaque (~172px card): price + compare-at stay on
-             ONE nowrap tabular line (bdi isolates the currency
-             bidi), quick-add takes its own full-width row instead
-             of squeezing/wrapping beside the price. */
+          /* Mobile plaque (~172px card): priceLine wraps the
+             compare-at onto its own line / shrinks / truncates for
+             large figures instead of spilling; quick-add keeps its
+             own full-width row. */
           <>
-            <p className="mt-2.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
-              <bdi className="text-[15px] font-black" style={{ color: tokens.accentText }}>
-                {formatPrice(p.price)}
-              </bdi>
-              {p.originalPrice && p.originalPrice > p.price ? (
-                <bdi className="text-[11px] font-bold line-through"
-                  style={{ color: tokens.mutedText }}>
-                  {formatPrice(p.originalPrice)}
-                </bdi>
-              ) : null}
-            </p>
+            <div className="mt-2.5">{priceLine(p)}</div>
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
               aria-label={`${t.quickAdd}: ${p.name}`}
               className="sp-tap sp-focus mt-2.5 w-full text-[13px] font-black"
@@ -652,7 +678,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
               lineHeight: 0.9,
               ['--at-stroke' as string]: 'rgba(243,234,216,.28)',
             } as React.CSSProperties} />
-          <p className="mt-5 text-lg font-black">{storeName}</p>
+          <p className="mx-auto mt-5 min-w-0 max-w-full truncate text-lg font-black">{storeName}</p>
           <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
           <div className="mt-8 flex justify-center"><SketchBadge themeMode="dark" /></div>
         </div>

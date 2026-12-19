@@ -1,24 +1,30 @@
-// DragDropImageZone — Module 3 (2026-12-19).
+// DragDropImageZone — Module 3 (2026-12-19), hardened Area A.
 //
 // One reusable image drop zone for Brand Preview + Studio uploaders:
 // HTML5 drag enter/over/leave/drop with a dragCounterRef (nested
 // children never flicker the highlight), click-to-browse, and
 // clipboard paste (when the zone itself is focused, or when the
 // parent marks it pasteActive — e.g. the last-touched slot inside
-// the Brand Preview modal).
+// the Brand Preview modal). Paste is File-blobs ONLY: clipboard
+// text/URLs are ignored and never fetched (no server/client fetch
+// of a pasted URL — SSRF surface stays zero), and a paste aimed at
+// a text field is never hijacked.
 //
-// Validation here is the fast MIME gate: JPEG/PNG/WebP/AVIF only.
-// SVG/HTML (scriptable) are blocked with an Arabic error even when
-// renamed. The deep check (magic bytes) + WebP compression with the
-// per-slot caps (logo 120KB / hero+secondary 280KB / product 160KB)
-// stay in the callers' existing pipelines — Brand Preview goes
-// through previewMediaIdb.putPreviewMedia, Studio through
-// high-res-uploader.processImageForSlot — so this component never
-// duplicates or bypasses them. `allowSvg` exists ONLY for the
-// Studio logo slot, whose existing pipeline deliberately accepts
-// SVG logos and re-encodes them to WebP; Brand Preview never sets it.
+// Validation is ONE unified async validator for single + multi:
+// size cap, declared MIME/extension conjunction, and the shared
+// magic-byte sniff (utils/imageSniff, incl. polyglot scan) so an
+// SVG/HTML payload renamed .jpg is rejected with an Arabic error.
+// Blank MIME (some clipboard/drag sources) is accepted only when
+// extension + sniffed bytes agree (or sniff alone when no ext).
+// `allowSvg` is a conjunction, not a waiver: Studio logo slot only,
+// and only when declared type (or blank) AND .svg extension AND
+// sniffed SVG bytes all agree — an .html file or a PNG-declared
+// SVG never rides it. Brand Preview never sets it. Callers'
+// pipelines (previewMediaIdb / high-res-uploader) still re-encode
+// and enforce per-slot output caps downstream.
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ImagePlus, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { sniffImageMime } from '../../utils/imageSniff';
 
 export const DRAG_DROP_ALLOWED_MIME = [
   'image/jpeg',
@@ -39,14 +45,72 @@ const EXT_TO_MIME: Record<string, string> = {
   svg: 'image/svg+xml',
 };
 
-/** Fast MIME/extension gate. Returns an Arabic error or null. */
+export const DRAG_DROP_DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+
+export interface DragDropValidateOptions {
+  allowSvg?: boolean;
+  /** Input size cap in bytes (single + multi share it). */
+  maxBytes?: number;
+}
+
+const fileExt = (name: string): string =>
+  name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : '';
+
+/**
+ * The unified validator (single + multi, drop/paste/browse all run
+ * it). Returns an Arabic error or null. Async because it sniffs
+ * magic bytes — declared MIME/extension alone can lie.
+ */
+export async function validateDragDropFile(
+  file: File,
+  options: DragDropValidateOptions = {},
+): Promise<string | null> {
+  const { allowSvg = false, maxBytes = DRAG_DROP_DEFAULT_MAX_BYTES } = options;
+  if (file.size === 0) return DRAG_DROP_TYPE_ERROR_AR;
+  if (file.size > maxBytes) {
+    return `الصورة أكبر من الحد المسموح (${Math.round(maxBytes / (1024 * 1024))}MB) — اختار صورة أصغر.`;
+  }
+  const declared = (file.type || '').toLowerCase();
+  const ext = fileExt(file.name);
+  if (ext === 'html' || ext === 'htm' || declared === 'text/html') {
+    return DRAG_DROP_TYPE_ERROR_AR;
+  }
+  const sniffed = await sniffImageMime(file);
+  // SVG: conjunction of allowSvg + (.svg ext) + (declared svg or
+  // blank) + sniffed SVG bytes. Any leg missing => rejected.
+  if (sniffed === 'image/svg+xml' || declared === 'image/svg+xml' || ext === 'svg') {
+    return allowSvg &&
+      ext === 'svg' &&
+      (declared === 'image/svg+xml' || declared === '') &&
+      sniffed === 'image/svg+xml'
+      ? null
+      : DRAG_DROP_TYPE_ERROR_AR;
+  }
+  // HTML / polyglot / unknown bytes: rejected even when renamed or
+  // declared as a raster type.
+  if (!(DRAG_DROP_ALLOWED_MIME as readonly string[]).includes(sniffed)) {
+    return DRAG_DROP_TYPE_ERROR_AR;
+  }
+  if (declared) {
+    return (DRAG_DROP_ALLOWED_MIME as readonly string[]).includes(declared)
+      ? null
+      : DRAG_DROP_TYPE_ERROR_AR;
+  }
+  // Blank MIME: extension (when present) must agree with the bytes;
+  // no extension at all (clipboard blob) stands on the sniff alone.
+  if (ext) {
+    return EXT_TO_MIME[ext] === sniffed ? null : DRAG_DROP_TYPE_ERROR_AR;
+  }
+  return null;
+}
+
+/** @deprecated Sync MIME-only gate kept for import compatibility;
+ *  use validateDragDropFile (magic bytes + size cap). */
 export function dragDropFileError(file: File, allowSvg = false): string | null {
   const declared = (file.type || '').toLowerCase();
-  const ext = file.name.includes('.')
-    ? (file.name.split('.').pop() ?? '').toLowerCase()
-    : '';
+  const ext = fileExt(file.name);
   if (declared === 'image/svg+xml' || ext === 'svg' || ext === 'html' || ext === 'htm') {
-    return allowSvg && (declared === 'image/svg+xml' || ext === 'svg')
+    return allowSvg && ext === 'svg' && (declared === 'image/svg+xml' || declared === '')
       ? null
       : DRAG_DROP_TYPE_ERROR_AR;
   }
@@ -55,7 +119,6 @@ export function dragDropFileError(file: File, allowSvg = false): string | null {
       ? null
       : DRAG_DROP_TYPE_ERROR_AR;
   }
-  // Blank MIME (some clipboard / drag sources): fall back to extension.
   return EXT_TO_MIME[ext] && EXT_TO_MIME[ext] !== 'image/svg+xml'
     ? null
     : DRAG_DROP_TYPE_ERROR_AR;
@@ -95,6 +158,8 @@ export interface DragDropImageZoneProps {
   compact?: boolean;
   /** Studio logo only — see header. Never set in Brand Preview. */
   allowSvg?: boolean;
+  /** Input size cap in bytes, shared by single + multi. Default 10MB. */
+  maxBytes?: number;
 }
 
 export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
@@ -119,6 +184,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
   onActivate,
   compact = false,
   allowSvg = false,
+  maxBytes = DRAG_DROP_DEFAULT_MAX_BYTES,
 }) => {
   const [dragging, setDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -131,59 +197,100 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
     ? 'image/jpeg,image/png,image/webp,image/avif,image/svg+xml'
     : 'image/jpeg,image/png,image/webp,image/avif';
 
+  // Latest-callback refs: validation is async (magic-byte sniff),
+  // so by the time it resolves the parent may have re-rendered with
+  // fresh onFile/onFiles/onError closures. Always call through the
+  // refs — never a stale captured prop (the document-paste effect
+  // likewise reads the ref, so it needs no callback deps).
+  const onFileRef = useRef(onFile);
+  onFileRef.current = onFile;
+  const onFilesRef = useRef(onFiles);
+  onFilesRef.current = onFiles;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
   const reportError = (message: string | null) => {
     setLocalError(message);
-    onError?.(message);
+    onErrorRef.current?.(message);
   };
 
-  const acceptFiles = (incoming: File[]) => {
+  const acceptFiles = async (incoming: File[]): Promise<void> => {
     if (disabled || busy || incoming.length === 0) return;
     const valid: File[] = [];
+    let rejected = 0;
     let firstError: string | null = null;
     for (const file of incoming) {
-      const err = dragDropFileError(file, allowSvg);
-      if (err) firstError = firstError ?? err;
-      else valid.push(file);
+      const err = await validateDragDropFile(file, { allowSvg, maxBytes });
+      if (err) {
+        rejected += 1;
+        firstError = firstError ?? err;
+      } else {
+        valid.push(file);
+      }
     }
     if (valid.length === 0) {
       reportError(firstError ?? DRAG_DROP_TYPE_ERROR_AR);
       return;
     }
-    if (multiple) {
-      const cap = maxFiles && maxFiles > 0 ? maxFiles : valid.length;
-      const taken = valid.slice(0, cap);
-      if (valid.length > cap) {
-        reportError(`أخدنا أول ${cap} صور بس — ده الحد الأقصى المتاح دلوقتي.`);
-      } else if (firstError) {
-        reportError('في ملفات اترفضت لأن صيغتها مش مدعومة (JPG أو PNG أو WebP أو AVIF بس).');
-      } else {
-        reportError(null);
-      }
-      if (onFiles) onFiles(taken);
-      else if (taken[0]) onFile?.(taken[0]);
+    const cap = multiple
+      ? maxFiles === undefined
+        ? valid.length
+        : Math.max(0, maxFiles)
+      : 1;
+    const taken = valid.slice(0, cap);
+    const extras = valid.length - taken.length;
+    // Report BOTH kinds of leftovers (invalid + over-cap extras),
+    // in single mode too — silently dropping files reads as a bug.
+    const notes: string[] = [];
+    if (rejected > 0) {
+      notes.push(
+        firstError ??
+          'في ملفات اترفضت لأن صيغتها مش مدعومة (JPG أو PNG أو WebP أو AVIF بس).',
+      );
+    }
+    if (extras > 0) {
+      notes.push(
+        multiple
+          ? `أخدنا أول ${cap} صور بس — ده الحد الأقصى المتاح دلوقتي، و${extras} زيادة ما اتاخدوش.`
+          : `أخدنا أول صورة بس — ${extras} صورة زيادة ما اتاخدوش.`,
+      );
+    }
+    if (taken.length === 0) {
+      // maxFiles = 0 (no room): report, never call onFiles([]).
+      reportError('مفيش مكان لصور زيادة دلوقتي — امسح صورة الأول.');
       return;
     }
-    reportError(firstError);
-    onFile?.(valid[0]);
+    reportError(notes.length ? notes.join(' ') : null);
+    if (multiple && onFilesRef.current) onFilesRef.current(taken);
+    else if (taken[0]) onFileRef.current?.(taken[0]);
   };
+  const acceptFilesRef = useRef(acceptFiles);
+  acceptFilesRef.current = acceptFiles;
 
   // Document paste while this zone is the modal's active slot.
   useEffect(() => {
     if (!pasteActive || disabled) return;
     const onPaste = (event: ClipboardEvent) => {
-      const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
-        f.type.startsWith('image/'),
-      );
-      if (files.length === 0) return; // plain text paste: leave it alone
+      // Never hijack a paste aimed at a text field / editor.
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
+        )
+      ) {
+        return;
+      }
+      // File blobs ONLY. Clipboard text/URLs are ignored outright —
+      // a pasted image URL is never read, let alone fetched (no
+      // client or server fetch of user-supplied URLs: SSRF-safe).
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (files.length === 0) return;
       event.preventDefault();
-      acceptFiles(files);
+      void acceptFilesRef.current(files);
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-    // acceptFiles is recreated per render; pasteActive/disabled/busy
-    // are the meaningful gates and busy is re-checked inside.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pasteActive, disabled, busy, multiple, maxFiles, allowSvg]);
+  }, [pasteActive, disabled]);
 
   // A drag that ends outside the window must not leave us highlighted.
   useEffect(() => {
@@ -226,12 +333,11 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
           }
         }}
         onPaste={(event) => {
-          const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
-            f.type.startsWith('image/'),
-          );
+          // File blobs only — pasted text/URLs ignored, never fetched.
+          const files = Array.from(event.clipboardData?.files ?? []);
           if (files.length === 0) return;
           event.preventDefault();
-          acceptFiles(files);
+          void acceptFiles(files);
         }}
         onDragEnter={(event) => {
           event.preventDefault();
@@ -253,7 +359,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
           dragCounterRef.current = 0;
           setDragging(false);
           onActivate?.();
-          acceptFiles(Array.from(event.dataTransfer?.files ?? []));
+          void acceptFiles(Array.from(event.dataTransfer?.files ?? []));
         }}
         className={`relative w-full overflow-hidden rounded-2xl border-2 border-dashed outline-none transition focus-visible:ring-2 focus-visible:ring-[#F97316]/60 ${aspectClass} ${
           dragging
@@ -315,7 +421,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          acceptFiles(files);
+          void acceptFiles(files);
         }}
       />
 

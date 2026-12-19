@@ -729,6 +729,7 @@ const ImageUpload: React.FC<{
         aspectClass="aspect-[16/7]"
         busy={busy}
         allowSvg={slot === 'logo'}
+        maxBytes={UPLOAD_LIMITS[slot]}
         emptyLabel={t('studio.238', { label, mb: Math.round(UPLOAD_LIMITS[slot] / (1024 * 1024)) })}
         onFile={(file) => void handleFile(file)}
         onError={(msg) => { if (msg) onError(msg); }}
@@ -3259,8 +3260,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     const blobPaths = brandPreviewBlobPathsRef.current;
     if (blobPaths.length > 0) {
       void (async () => {
+        const generationBefore = getBrandPreviewSnapshot().generation;
         const bp = await awaitBrandPreviewUrls();
-        if (cancelled) return;
+        // Account switch/clear during the wait: the draft and the
+        // preview now belong to different accounts — never rehydrate
+        // the old draft's image slots from the new account's URLs.
+        if (cancelled || bp.generation !== generationBefore) return;
         let stillMissing = false;
         setStoreConfig((prev) => {
           const next = rehydrateBrandPreviewBlobPaths(prev, blobPaths, bp);
@@ -3296,10 +3301,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       if (!isBrandPreviewActive(before)) return false;
       attempting = true;
       try {
-        const bp = before.imageUrlsPending
-          ? await awaitBrandPreviewUrls()
-          : before;
+        // Always await when active: awaitBrandPreviewUrls also waits
+        // for the lazy niche engine (niche media/smartComplete merge
+        // synchronously), not just pending IDB image URLs — importing
+        // from the snapshot alone could stamp a niche-less config.
+        const bp = await awaitBrandPreviewUrls();
         if (cancelled || brandPreviewAppliedRef.current) return true;
+        // Generation changed during the wait (account switch/clear):
+        // do not import across accounts; the subscription retries
+        // against the reset config with the current profile.
+        if (bp.generation !== before.generation) return false;
         if (!isBrandPreviewActive(bp)) return false;
         brandPreviewAppliedRef.current = true;
         const missingImages = missingBrandPreviewImageCount(bp);
@@ -3651,6 +3662,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     draftMatchesRequest ? (initialDraft?.savedAt ?? '') : '',
   );
   const [draftConflict, setDraftConflict] = useState(false);
+  // Account-bleed guard: set on sign-out/switch (same tab event or
+  // cross-tab owner-stamp change) until the reset config renders;
+  // saveStudioDraft refuses while set so the previous account's
+  // in-memory config can never re-save under the new account.
+  const draftBleedBlockRef = useRef(false);
+  const skipNextAutosaveRef = useRef(false);
   const draftServerRevisionRef = useRef<string>('');
 
   const readStoredDraftStamp = (): { revision: string; savedAt: string } | null => {
@@ -3699,6 +3716,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   }, []);
 
   const saveStudioDraft = (showFlash = false, force = false) => {
+    if (draftBleedBlockRef.current) return;
     // Local CAS: if storage no longer holds the revision this tab
     // edited from, another tab saved meanwhile — do not overwrite
     // it locally, in the cloud, or on the live store.
@@ -3811,10 +3829,61 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       studioAutosaveMountedRef.current = true;
       return;
     }
+    // Account-switch reset is not an edit either: skip its autosave
+    // (no fresh draft minted for the new account) and lift the
+    // bleed block now that the fresh config has rendered.
+    if (skipNextAutosaveRef.current) {
+      skipNextAutosaveRef.current = false;
+      draftBleedBlockRef.current = false;
+      return;
+    }
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
+
+  // Draft account bleed: storage wipes (userScope) cannot reach this
+  // mounted Studio's in-memory config. On sign-out/switch — same tab
+  // (sketch:account-switched) or another tab (owner stamp changes
+  // from a non-empty email) — reset to the template default and
+  // block saves until the reset renders, so autosave/cloud-save/Buy
+  // can never carry the previous account's draft into the next one.
+  // Anonymous -> sign-in fires neither signal, so a merchant who
+  // signs in mid-Studio to buy keeps their work.
+  useEffect(() => {
+    const resetForAccountChange = () => {
+      draftBleedBlockRef.current = true;
+      skipNextAutosaveRef.current = true;
+      draftBaseRevisionRef.current = '';
+      draftBaseSavedAtRef.current = '';
+      brandPreviewAppliedRef.current = false;
+      setDraftConflict(false);
+      setSelectedSchemeId(null);
+      setStoreConfig(
+        normalizeStoreSections(buildInitialStoreConfig(selectedTemplateId)),
+      );
+      setBrandPreviewNotice(
+        'اتبدّل الحساب، فمسحنا مسودة الحساب اللي فات من الاستوديو — ابدأ من جديد أو اقفل الاستوديو وافتحه لاستيراد بيانات الحساب الحالي.',
+      );
+    };
+    const onAccountSwitched = () => resetForAccountChange();
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === 'sketch_user_state_owner_email' &&
+        e.oldValue &&
+        e.newValue !== e.oldValue
+      ) {
+        resetForAccountChange();
+      }
+    };
+    window.addEventListener('sketch:account-switched', onAccountSwitched);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('sketch:account-switched', onAccountSwitched);
+      window.removeEventListener('storage', onStorage);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTemplateId]);
 
   // M6: published template overrides merge into the Studio meta +
   // picker (hidden templates leave the picker; the current selection

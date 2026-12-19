@@ -1109,8 +1109,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        !formData.customStoreConfig && isBrandPreviewActive(bpBefore)
          ? await awaitBrandPreviewUrls()
          : bpBefore;
+     // Generation must match the pre-await snapshot: an account
+     // switch/clear during the wait means bpSnap is another
+     // account's profile and must not carry into this order.
      const bpCarries =
-       !formData.customStoreConfig && isBrandPreviewActive(bpSnap);
+       !formData.customStoreConfig &&
+       bpSnap.generation === bpBefore.generation &&
+       isBrandPreviewActive(bpSnap);
      if (bpCarries && missingBrandPreviewImageCount(bpSnap) > 0) {
        throw new Error(
          'في صور من بيانات متجرك ما اتحملتش — افتح «جرّب بيانات متجرك» وارفعها تاني، وبعدين كمّل الطلب.',

@@ -39,9 +39,18 @@ import {
 import { AccessibleModal } from '../ui/AccessibleModal';
 import { DragDropImageZone } from '../ui/DragDropImageZone';
 import {
+  TurnstileWidget,
+  type TurnstileWidgetProps,
+} from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileLocalBlock,
+} from '../../utils/turnstile-loader';
+import {
   brandPreviewClearCounts,
   useGlobalBrandPreview,
   validateBrandPreviewSocial,
+  type BrandPreviewSuggestedFields,
   type GlobalBrandPreviewData,
   type PreviewProductItem,
 } from '../../context/GlobalBrandPreviewContext';
@@ -57,6 +66,19 @@ export interface GlobalBrandPreviewModalProps {
 const MAX_CATEGORIES = 4;
 const MAX_PRODUCTS = 12;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+// Aligned analyze caps — same set the endpoint prompt/handler use.
+const ANALYZE_CAPS = {
+  heroTitle: 60,
+  description: 200,
+  category: 40,
+  products: 6,
+  productTitle: 80,
+  productDescription: 200,
+} as const;
+const ANALYZE_TIMEOUT_MS = 15000;
+const BRAND_PREVIEW_AI_ACTION: TurnstileWidgetProps['action'] =
+  'brand_preview_ai';
+const BRAND_PREVIEW_AI_LOCAL_ACTION = BRAND_PREVIEW_AI_ACTION;
 
 const ACCENT_SWATCHES = [
   '#F97316',
@@ -82,7 +104,7 @@ const ARABIC_FONTS: Array<{ name: string; family: string }> = [
 ];
 
 
-/** Module 3 niche UI — 15 niches (ids align with storeCategories). */
+/** Module 3 niche UI — all 17 engine niches. */
 interface NicheDef {
   id: string;
   label: string;
@@ -91,10 +113,9 @@ interface NicheDef {
   heroTitle: string;
   keywords: string[];
 }
-// Ids/subStyles match src/utils/nicheMediaEngine.ts (parallel
-// worker's contract) so merge/engine selection actually fires.
-// 15 shown here; engine also knows car_care/general (analyze may
-// return them — parseNicheAnalysis accepts and labels them).
+// Ids/subStyles match src/utils/nicheMediaEngine.ts so merge/engine
+// selection actually fires. All 17 are selectable in the grid
+// (car_care/general included); tapping the selected niche deselects.
 const NICHES: NicheDef[] = [
   { id: 'fashion', label: 'ملابس وأزياء', accent: '#141517', categories: ['رجالي', 'حريمي', 'جديدنا'], heroTitle: 'ستايلك يبدأ من هنا', keywords: ['ملابس','أزياء','ازياء','هودي','تيشيرت','fashion','clothing','streetwear','ستريت'] },
   { id: 'food', label: 'طعام ومشروبات', accent: '#C2410C', categories: ['الأكثر مبيعًا', 'وجبات', 'مشروبات'], heroTitle: 'طعم يستاهل التجربة', keywords: ['مطعم','أكل','اكل','طعام','برجر','بيتزا','food','restaurant','قهوة','كافيه','coffee','حلويات','كيك'] },
@@ -111,6 +132,8 @@ const NICHES: NicheDef[] = [
   { id: 'pets', label: 'حيوانات أليفة', accent: '#0F766E', categories: ['أكل حيوانات', 'ألعاب', 'عناية'], heroTitle: 'كل ما يحتاجه أليفك', keywords: ['حيوانات','قطط','كلاب','pets','أليفة'] },
   { id: 'books', label: 'كتب ومكتبة', accent: '#B45309', categories: ['روايات', 'كتب تعليمية', 'أدوات مكتبية'], heroTitle: 'اقرأ أكثر، عيش أكثر', keywords: ['كتب','كتاب','روايات','مكتبة','books'] },
   { id: 'digital', label: 'منتجات رقمية', accent: '#1D4ED8', categories: ['كورسات', 'اشتراكات', 'خدمات رقمية'], heroTitle: 'خدمات رقمية بضغطة زر', keywords: ['رقمية','كورسات','اشتراكات','digital','saas','برامج'] },
+  { id: 'car_care', label: 'عناية بالسيارات', accent: '#0369A1', categories: ['غسيل وتلميع', 'حماية سيراميك', 'عناية داخلية'], heroTitle: 'عربيتك تستاهل العناية', keywords: ['سيارات','سيارة','عربيات','عربية','تلميع','غسيل سيارات','نانو سيراميك','car','detailing'] },
+  { id: 'general', label: 'متجر عام', accent: '#0F766E', categories: ['الأكثر مبيعًا', 'جديدنا', 'عروض'], heroTitle: 'كل احتياجاتك في مكان واحد', keywords: ['متجر عام','منتجات متنوعة','general'] },
 ];
 const EXTRA_NICHE_LABELS: Record<string, string> = {
   car_care: 'عناية بالسيارات',
@@ -175,25 +198,6 @@ const NICHE_SUBSTYLES: Record<string, Array<{ id: string; label: string }>> = {
   car_care: [{ id: 'car_detailing', label: 'عناية وتلميع' }],
   general: [{ id: 'general_store', label: 'متجر عام' }],
 };
-/** Shorthand/legacy ids from specs or the API -> engine ids. */
-const NICHE_ALIASES: Record<string, string> = {
-  shoes: 'footwear',
-  plants: 'plants_home',
-  furniture: 'plants_home',
-  'home-kitchen': 'plants_home',
-  toys: 'kids',
-  automotive: 'car_care',
-  car: 'car_care',
-};
-const SUBSTYLE_ALIASES: Record<string, string> = {
-  streetwear: 'streetwear_oversized',
-  classic: 'classic_atelier',
-  modest: 'modest_editorial',
-  sport: 'sportswear',
-  restaurant: 'culinary_dark',
-  sweets: 'culinary_dark',
-  coffee: 'specialty_coffee',
-};
 const nicheLabel = (id: string) =>
   NICHES.find((n) => n.id === id)?.label ?? EXTRA_NICHE_LABELS[id] ?? id;
 const subStyleLabel = (niche: string, sub: string) =>
@@ -206,7 +210,6 @@ interface NicheAnalysis {
   categories?: string[];
   heroTitle?: string;
   description?: string;
-  announcement?: string;
   products?: PreviewProductItem[];
   source: 'ai' | 'local';
 }
@@ -215,10 +218,14 @@ interface NicheAnalysis {
 function analyzeNicheLocallyInline(storeName: string, description: string): NicheAnalysis {
   const hay = `${storeName} ${description}`.toLowerCase();
   let best: NicheDef = NICHES[0];
-  let bestScore = -1;
+  let bestScore = 0;
   for (const niche of NICHES) {
     const score = niche.keywords.reduce((acc, k) => acc + (hay.includes(k.toLowerCase()) ? 1 : 0), 0);
     if (score > bestScore) { bestScore = score; best = niche; }
+  }
+  if (bestScore === 0) {
+    // Empty / unrecognised input is a general store, never a guess.
+    return { niche: 'general', subStyle: 'general_store', source: 'local' };
   }
   let subStyle = '';
   if (best.id === 'fashion') {
@@ -239,44 +246,108 @@ function analyzeNicheLocallyInline(storeName: string, description: string): Nich
   };
 }
 
-/** Flexible parse of the analyze endpoint / engine module result. */
-function parseNicheAnalysis(raw: unknown, source: 'ai' | 'local'): NicheAnalysis | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const root = raw as Record<string, unknown>;
-  const obj = (root.data && typeof root.data === 'object' ? root.data : root) as Record<string, unknown>;
-  const str = (...keys: string[]) => {
-    for (const k of keys) if (typeof obj[k] === 'string' && (obj[k] as string).trim()) return (obj[k] as string).trim();
-    return '';
+type NicheEngineModule = typeof import('../../utils/nicheMediaEngine');
+type EngineAnalysis = ReturnType<NicheEngineModule['sanitizeNicheAnalysis']>;
+
+// Bidi/zero-width controls can spoof rendered copy; URL-like
+// categories/titles are never storefront copy. Same rules the
+// endpoint applies — repeated here because the client must not
+// trust the payload either.
+const INVISIBLE_RE =
+  /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+const URL_LIKE_RE =
+  /(?:https?:\/\/|www\.)|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|eg|me|info|shop|store|link|xyz|online|site)\b/i;
+
+function cleanAnalyzeText(value: string, max: number): string {
+  return value
+    .replace(INVISIBLE_RE, '')
+    .replace(/[<>]/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+/** WCAG contrast of a #rrggbb against white (accent usability). */
+function accentContrastOnWhite(hex: string): number {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match?.[1]) return 0;
+  const digits = match[1];
+  const channel = (i: number) => {
+    const c = parseInt(digits.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
-  const rawNiche = str('niche', 'nicheId', 'category');
-  const niche = NICHE_ALIASES[rawNiche] ?? rawNiche;
-  if (!NICHES.some((n) => n.id === niche) && !(niche in EXTRA_NICHE_LABELS)) return null;
-  const accent = str('accentColor', 'accent', 'suggestedAccent', 'suggestedAccentColor');
-  const rawCategories = Array.isArray(obj.categories) ? obj.categories : obj.suggestedCategories;
-  const categories = Array.isArray(rawCategories)
-    ? rawCategories.filter((c): c is string => typeof c === 'string' && !!c.trim()).slice(0, MAX_CATEGORIES)
-    : undefined;
-  const rawProducts = Array.isArray(obj.products) ? obj.products : obj.suggestedProducts;
-  const products = Array.isArray(rawProducts)
-    ? (rawProducts as Array<Record<string, unknown>>).slice(0, MAX_PRODUCTS).map((prod) => ({
-        id: typeof prod.id === 'string' && prod.id ? prod.id : newProductId(),
-        title: typeof prod.title === 'string' ? prod.title : typeof prod.name === 'string' ? prod.name : '',
-        price: typeof prod.price === 'number' ? prod.price : Number(prod.price) || 0,
-        category: typeof prod.category === 'string' ? prod.category : '',
-        description: typeof prod.description === 'string' ? prod.description : '',
-      })).filter((prod) => prod.title.trim())
-    : undefined;
+  const luminance =
+    0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return 1.05 / (luminance + 0.05);
+}
+
+/**
+ * Map a sanitizeNicheAnalysis-validated engine analysis into the
+ * modal draft shape, applying the aligned caps and the
+ * bidi/URL/contrast rules. A low-contrast accent is dropped (no
+ * suggestion) rather than offered as an invisible brand colour.
+ */
+function mapEngineAnalysis(
+  analysis: NonNullable<EngineAnalysis>,
+  source: 'ai' | 'local',
+): NicheAnalysis {
+  const categories = analysis.categories
+    .map((c) => cleanAnalyzeText(c, ANALYZE_CAPS.category))
+    .filter((c) => c && !URL_LIKE_RE.test(c))
+    .slice(0, MAX_CATEGORIES);
+  const products = analysis.products
+    .map((prod) => ({
+      id: newProductId(),
+      title: cleanAnalyzeText(prod.title, ANALYZE_CAPS.productTitle),
+      price: prod.price,
+      category:
+        prod.category &&
+        !URL_LIKE_RE.test(cleanAnalyzeText(prod.category, ANALYZE_CAPS.category))
+          ? cleanAnalyzeText(prod.category, ANALYZE_CAPS.category)
+          : '',
+      description: prod.description
+        ? cleanAnalyzeText(prod.description, ANALYZE_CAPS.productDescription)
+        : '',
+    }))
+    .filter((prod) => prod.title && !URL_LIKE_RE.test(prod.title))
+    .slice(0, ANALYZE_CAPS.products);
   return {
-    niche,
-    subStyle: (() => { const rawSub = str('subStyle', 'sub_style', 'style'); return SUBSTYLE_ALIASES[rawSub] ?? rawSub; })(),
-    accentColor: /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : undefined,
-    categories,
-    heroTitle: str('heroTitle', 'suggestedHeroTitle', 'title', 'headline') || undefined,
-    description: str('description', 'suggestedDescription') || undefined,
-    announcement: str('announcement', 'announcementBar') || undefined,
-    products: products && products.length ? products : undefined,
+    niche: analysis.niche,
+    subStyle: analysis.subStyle,
+    accentColor:
+      accentContrastOnWhite(analysis.accentColor) >= 3
+        ? analysis.accentColor
+        : undefined,
+    categories: categories.length ? categories : undefined,
+    heroTitle:
+      cleanAnalyzeText(analysis.heroTitle, ANALYZE_CAPS.heroTitle) || undefined,
+    description:
+      cleanAnalyzeText(analysis.description, ANALYZE_CAPS.description) ||
+      undefined,
+    products: products.length ? products : undefined,
     source,
   };
+}
+
+/**
+ * Parse an endpoint payload through the shared engine sanitizer
+ * (strict niche/subStyle enums, hex, price band, list caps) —
+ * never a hand-rolled flexible parse. The engine is dynamic-
+ * imported so it stays out of the entry bundle.
+ */
+function parseNicheAnalysis(
+  engine: NicheEngineModule,
+  raw: unknown,
+  source: 'ai' | 'local',
+): NicheAnalysis | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const root = raw as Record<string, unknown>;
+  const obj =
+    root.data && typeof root.data === 'object' ? root.data : root;
+  const sanitized = engine.sanitizeNicheAnalysis(obj);
+  return sanitized ? mapEngineAnalysis(sanitized, source) : null;
 }
 
 type TabId = 'identity' | 'images' | 'products' | 'contact';
@@ -315,6 +386,9 @@ interface Draft {
   nicheBrief: string;
   nicheMatchImages: boolean;
   smartComplete: boolean;
+  /** Exact analysis-suggestion values filled into empty fields;
+   *  purged on smartComplete off, merchant edits preserved. */
+  suggestedFields?: BrandPreviewSuggestedFields;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -410,7 +484,40 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
     nicheBrief: str('nicheBrief'),
     nicheMatchImages: typeof raw.nicheMatchImages === 'boolean' ? raw.nicheMatchImages : true,
     smartComplete: typeof raw.smartComplete === 'boolean' ? raw.smartComplete : true,
+    suggestedFields:
+      raw.suggestedFields && typeof raw.suggestedFields === 'object'
+        ? (raw.suggestedFields as BrandPreviewSuggestedFields)
+        : undefined,
   };
+}
+
+/** smartComplete off: drop analysis suggestions still unedited
+ *  (equal to their tag); merchant-entered/edited values survive. */
+function purgeSuggestedFromDraft(draft: Draft): Draft {
+  const tag = draft.suggestedFields;
+  const next: Draft = { ...draft, smartComplete: false, suggestedFields: undefined };
+  if (!tag) return next;
+  if (tag.heroTitle && next.heroTitle === tag.heroTitle) next.heroTitle = '';
+  if (tag.description && next.description === tag.description) next.description = '';
+  if (tag.announcementBar && next.announcement === tag.announcementBar) {
+    next.announcement = '';
+  }
+  if (
+    tag.categories &&
+    next.categories.length === tag.categories.length &&
+    next.categories.every((c, i) => c === tag.categories?.[i])
+  ) {
+    next.categories = [];
+  }
+  if (tag.products) {
+    next.products = next.products.filter(
+      (product) =>
+        !tag.products?.some(
+          (t) => t.id === product.id && t.title === product.title && t.price === product.price,
+        ),
+    );
+  }
+  return next;
 }
 
 function newProductId(): string {
@@ -443,6 +550,44 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const [suggestedAccent, setSuggestedAccent] = useState<string | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const categoryInputRef = useRef<HTMLInputElement>(null);
+  const turnstileTokenRef = useRef<string | null>(null);
+  const turnstileResetRef = useRef<(() => void) | null>(null);
+  // Pending-analysis race guard: a clear / pause / account switch /
+  // unmount while Gemini is in flight must win over the late
+  // response. cancelPendingAnalysis bumps the sequence and aborts
+  // the fetch; analyzeNiche re-checks sequence + generation +
+  // paused before applying anything (including the local fallback
+  // an abort would otherwise trigger).
+  const analyzeSeqRef = useRef(0);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
+  const latestGenerationRef = useRef(generation);
+  latestGenerationRef.current = generation;
+  const latestPausedRef = useRef(paused);
+  latestPausedRef.current = paused;
+  const cancelPendingAnalysis = () => {
+    analyzeSeqRef.current += 1;
+    analyzeAbortRef.current?.abort();
+    analyzeAbortRef.current = null;
+    setAnalyzing(false);
+  };
+  // Unmount (close) mid-flight: abort, never set state after.
+  useEffect(
+    () => () => {
+      analyzeSeqRef.current += 1;
+      analyzeAbortRef.current?.abort();
+      analyzeAbortRef.current = null;
+    },
+    [],
+  );
+  // Pause toggled (TriggerBar) mid-flight: the pending result
+  // belongs to the pre-pause draft — discard it.
+  const prevPausedRef = useRef(paused);
+  useEffect(() => {
+    if (prevPausedRef.current === paused) return;
+    prevPausedRef.current = paused;
+    cancelPendingAnalysis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
   // Generation guard: if the profile was wiped/replaced under this
   // open sheet (account switch, clear, another tab), the local draft
   // belongs to the previous profile — reset it instead of letting
@@ -451,6 +596,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   useEffect(() => {
     if (generationRef.current === generation) return;
     generationRef.current = generation;
+    cancelPendingAnalysis();
     setDraft(draftFromData(data));
     setCategoryInput('');
     setConfirmClear(false);
@@ -486,12 +632,16 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     if (draft.fontFamily) count += 1;
     if (draft.categories.length) count += 1;
     count += draft.products.filter((p) => p.title.trim() || p.price > 0).length;
-    if (urls?.logo) count += 1;
-    if (urls?.hero) count += 1;
-    if (urls?.secondary) count += 1;
-    count += Object.keys(urls?.products ?? {}).length;
+    // Only imageId-backed uploads count as merchant-entered; derived
+    // niche URLs in `urls` (no backing imageId) are suggestions.
+    if (data.logoImageId && urls?.logo) count += 1;
+    if (data.heroImageId && urls?.hero) count += 1;
+    if (data.secondaryImageId && urls?.secondary) count += 1;
+    count += (data.products ?? []).filter(
+      (p) => p.imageId && urls?.products?.[p.id],
+    ).length;
     return count;
-  }, [draft, urls]);
+  }, [draft, urls, data]);
 
   const setSlotError = (slot: string, message: string | null) =>
     setErrors((prev) => {
@@ -532,6 +682,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     }
   };
 
+  /** Removing a derived (suggested) niche image: there is no upload
+   *  to delete, so turn niche-image matching off — in the draft and
+   *  immediately in the committed profile, like image uploads. */
+  const removeDerivedImage = () => {
+    set('nicheMatchImages', false);
+    update({ nicheMatchImages: false }, generationRef.current);
+  };
+
   const handleProductImage = async (productId: string, file: File | null) => {
     const slot = `product-${productId}`;
     if (file && !validateFile(slot, file)) return;
@@ -563,11 +721,30 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       };
       if (prev.smartComplete) {
         // Fill only what is still empty — never overwrite the merchant.
-        if (!next.heroTitle.trim() && result.heroTitle) next.heroTitle = result.heroTitle;
-        if (!next.description.trim() && result.description) next.description = result.description;
-        if (!next.announcement.trim() && result.announcement) next.announcement = result.announcement;
-        if (next.categories.length === 0 && result.categories?.length) next.categories = result.categories;
-        if (next.products.length === 0 && result.products?.length) next.products = result.products;
+        // Tag exactly what analysis filled: suggestions are not baked
+        // permanently; smartComplete off purges unedited tagged values.
+        const tag: BrandPreviewSuggestedFields = { ...prev.suggestedFields };
+        if (!next.heroTitle.trim() && result.heroTitle) {
+          next.heroTitle = result.heroTitle;
+          tag.heroTitle = result.heroTitle;
+        }
+        if (!next.description.trim() && result.description) {
+          next.description = result.description;
+          tag.description = result.description;
+        }
+        if (next.categories.length === 0 && result.categories?.length) {
+          next.categories = result.categories;
+          tag.categories = [...result.categories];
+        }
+        if (next.products.length === 0 && result.products?.length) {
+          next.products = result.products;
+          tag.products = result.products.map((prod) => ({
+            id: prod.id,
+            title: prod.title,
+            price: prod.price,
+          }));
+        }
+        next.suggestedFields = tag;
       }
       return next;
     });
@@ -584,47 +761,112 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
   const analyzeNiche = async () => {
     if (analyzing) return;
-    const brief = draft.nicheBrief.trim() || draft.description.trim();
+    const seq = ++analyzeSeqRef.current;
+    const startGeneration = generation;
+    const startPaused = paused;
+    const isCurrent = () =>
+      seq === analyzeSeqRef.current &&
+      latestGenerationRef.current === startGeneration &&
+      latestPausedRef.current === startPaused;
+    const storeName = draft.storeName.trim().slice(0, 80);
+    const brief = (draft.nicheBrief.trim() || draft.description.trim()).slice(0, 300);
+
+    // Local analysis through the shared engine (dynamic import —
+    // lazy chunk), with the inline classifier as last resort.
+    const localAnalysis = async (): Promise<NicheAnalysis> => {
+      try {
+        const engine = await import('../../utils/nicheMediaEngine');
+        // Empty input with a niche already picked: suggest that
+        // niche's bank copy instead of classifying nothing.
+        const sanitized =
+          !storeName && !brief && draft.niche
+            ? engine.sanitizeNicheAnalysis({
+                niche: draft.niche,
+                subStyle: draft.subStyle || undefined,
+              })
+            : engine.analyzeNicheLocally({ storeName, description: brief });
+        if (sanitized) return mapEngineAnalysis(sanitized, 'local');
+      } catch {
+        /* inline fallback below */
+      }
+      return analyzeNicheLocallyInline(storeName, brief);
+    };
+
     setAnalyzing(true);
     setNicheStatus(null);
     try {
-      const res = await fetch('/api/brand-preview/analyze-niche', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ storeName: draft.storeName.trim(), description: brief }),
-      });
-      if (!res.ok) throw new Error(`analyze-niche ${res.status}`);
-      const payload = await res.json().catch(() => null);
-      const parsed = parseNicheAnalysis(payload, payload?.source === 'gemini' ? 'ai' : 'local');
-      if (!parsed) throw new Error('analyze-niche: unusable payload');
-      applyNicheAnalysis(parsed);
-    } catch {
-      // Endpoint down/absent: prefer the shared engine module when the
-      // parallel niche worker has landed it, else the inline fallback.
-      let local: NicheAnalysis | null = null;
+      // Empty input short-circuits locally: no request, no Gemini
+      // quota, no Turnstile token burned on a content-free call.
+      if (!storeName && !brief) {
+        const local = await localAnalysis();
+        if (isCurrent()) applyNicheAnalysis(local);
+        return;
+      }
+      // Existing protected-form pattern: in enforce mode a missing
+      // token blocks locally with the wait copy; in monitor mode
+      // the request proceeds and the server verifies + logs.
+      if (
+        turnstileLocalBlock(
+          BRAND_PREVIEW_AI_LOCAL_ACTION,
+          turnstileTokenRef.current,
+        )
+      ) {
+        if (isCurrent()) setNicheStatus(TURNSTILE_WAIT_AR);
+        return;
+      }
+      const controller = new AbortController();
+      analyzeAbortRef.current = controller;
+      const timer = window.setTimeout(
+        () => controller.abort(),
+        ANALYZE_TIMEOUT_MS,
+      );
       try {
-        const loaders = import.meta.glob('../../utils/nicheMediaEngine.ts');
-        const loader = loaders['../../utils/nicheMediaEngine.ts'];
-        if (loader) {
-          const mod = (await loader()) as Record<string, unknown>;
-          const fn = mod.analyzeNicheLocally;
-          if (typeof fn === 'function') {
-            const attempts: unknown[] = [
-              () => (fn as (a: unknown) => unknown)({ storeName: draft.storeName.trim(), description: brief }),
-              () => (fn as (a: string, b: string) => unknown)(draft.storeName.trim(), brief),
-            ];
-            for (const attempt of attempts) {
-              try {
-                local = parseNicheAnalysis(await (attempt as () => unknown)(), 'local');
-                if (local) break;
-              } catch { /* try next signature */ }
-            }
-          }
+        const token = turnstileTokenRef.current ?? undefined;
+        const res = await fetch('/api/brand-preview/analyze-niche', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            // Server reads body turnstileToken first, then this
+            // header (api/_lib/turnstile.ts extractToken).
+            ...(token ? { 'x-turnstile-token': token } : {}),
+          },
+          body: JSON.stringify({
+            storeName,
+            description: brief,
+            turnstileToken: token,
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`analyze-niche ${res.status}`);
+        const payload = await res.json().catch(() => null);
+        const engine = await import('../../utils/nicheMediaEngine');
+        const parsed = parseNicheAnalysis(
+          engine,
+          payload,
+          payload?.source === 'gemini' ? 'ai' : 'local',
+        );
+        if (!parsed) throw new Error('analyze-niche: unusable payload');
+        // Late response after clear/pause/switch: discard, the
+        // cleared draft must stay cleared.
+        if (isCurrent()) applyNicheAnalysis(parsed);
+      } catch {
+        // Cancelled by clear/pause/unmount: stay silent — falling
+        // back to local here would resurrect the cleared draft.
+        if (!isCurrent()) return;
+        // Endpoint down / captcha rejected / 15s abort: the local
+        // classifier always answers, so analysis never dead-ends.
+        const local = await localAnalysis();
+        if (isCurrent()) applyNicheAnalysis(local);
+      } finally {
+        window.clearTimeout(timer);
+        if (analyzeAbortRef.current === controller) {
+          analyzeAbortRef.current = null;
         }
-      } catch { /* inline fallback below */ }
-      applyNicheAnalysis(local ?? analyzeNicheLocallyInline(draft.storeName, brief));
+        // Tokens are single-use: mint a fresh one for the next try.
+        turnstileResetRef.current?.();
+      }
     } finally {
-      setAnalyzing(false);
+      if (seq === analyzeSeqRef.current) setAnalyzing(false);
     }
   };
 
@@ -721,19 +963,26 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       setTab('contact');
       return;
     }
+    // smartComplete off: analysis suggestions still unedited are
+    // purged, never baked into the saved profile; edited/merchant
+    // values survive. On: the tag persists so a later off purges.
+    const effective = draft.smartComplete ? draft : purgeSuggestedFromDraft(draft);
+    // Applying commits the current draft; a late analysis result
+    // must not mutate it afterwards.
+    cancelPendingAnalysis();
     const patch = {
       storeName: draft.storeName.trim(),
-      heroTitle: draft.heroTitle.trim(),
-      description: draft.description.trim(),
+      heroTitle: effective.heroTitle.trim(),
+      description: effective.description.trim(),
       accentColor: draft.accentColor,
       accent: draft.accentColor,
       fontFamily: draft.fontFamily,
       font: draft.fontFamily,
-      categories: draft.categories,
+      categories: effective.categories,
       mergeCategories: draft.mergeCategories,
       categoryMergeMode: draft.mergeCategories,
       productMergeMode: draft.productMergeMode,
-      products: draft.products
+      products: effective.products
         .filter((p) => p.title.trim() || p.price > 0)
         .map((p) => ({
           ...p,
@@ -745,7 +994,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       whatsapp: draft.whatsapp.trim(),
       contactEmail: email,
       email,
-      announcement: draft.announcement.trim(),
+      announcement: effective.announcement.trim(),
       location: draft.location.trim(),
       hours: draft.hours.trim(),
       workingHours: draft.hours.trim(),
@@ -757,6 +1006,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       nicheBrief: draft.nicheBrief.trim() || undefined,
       nicheMatchImages: draft.nicheMatchImages,
       smartComplete: draft.smartComplete,
+      suggestedFields: draft.smartComplete ? draft.suggestedFields : undefined,
     };
     const applied = update(
       patch as Partial<GlobalBrandPreviewData>,
@@ -782,15 +1032,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       committedClearCounts.products,
       draft.products.filter((prod) => prod.title.trim()).length,
     ),
-    images: Math.max(
-      committedClearCounts.images,
-      (urls?.logo ? 1 : 0) +
-        (urls?.hero ? 1 : 0) +
-        (urls?.secondary ? 1 : 0) +
-        Object.keys(urls?.products ?? {}).length,
-    ),
+    // imageId-backed uploads only — derived niche suggestions are
+    // not merchant images and must not inflate the delete warning.
+    images: committedClearCounts.images,
   };
   const clearEverything = () => {
+    // A pending analysis must not repopulate the draft we are
+    // about to clear (abort + sequence bump before wiping).
+    cancelPendingAnalysis();
     // Our own clear bumps the generation; pre-accept that exact
     // bump so the guard above does not warn about our own action.
     generationRef.current = generation + 1;
@@ -803,30 +1052,52 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setConfirmClear(false);
   };
 
-  /** Upload card used for logo / hero / secondary (drag/drop/paste). */
+  /** Upload card used for logo / hero / secondary (drag/drop/paste).
+   *  `derived` = niche-suggested URL with no backing imageId: it is
+   *  labeled as suggested (never as the merchant's upload) and its
+   *  remove turns niche-image matching off instead of no-op'ing. */
   const renderImageCard = (
     kind: ImageKind,
     title: string,
     hint: string,
     previewUrl: string | undefined,
     aspectClass: string,
+    derived = false,
   ) => (
     <div>
-      <span className={labelClass}>{title}</span>
+      <span className={labelClass}>
+        {title}
+        {derived && previewUrl && (
+          <span className="ms-2 rounded-full bg-[#F97316]/15 px-2 py-0.5 text-xs font-bold text-[#9A3412] dark:text-[#FDBA74]">
+            صورة مقترحة حسب المجال
+          </span>
+        )}
+      </span>
       <DragDropImageZone
+        maxBytes={MAX_IMAGE_BYTES}
         label={title}
         previewUrl={previewUrl}
         aspectClass={aspectClass}
         busy={busySlot === kind}
-        hint={hint}
+        hint={
+          derived && previewUrl
+            ? 'دي صورة مقترحة حسب مجال نشاطك، مش من رفعك — ارفع صورتك أو أوقف الصور المقترحة.'
+            : hint
+        }
         error={errors[kind] ?? null}
         onError={(msg) => setSlotError(kind, msg)}
         pasteActive={pasteSlot === kind}
         onActivate={() => setPasteSlot(kind)}
         onFile={(file) => void handleImage(kind, file)}
-        onRemove={previewUrl ? () => void handleImage(kind, null) : undefined}
+        onRemove={
+          previewUrl
+            ? derived
+              ? removeDerivedImage
+              : () => void handleImage(kind, null)
+            : undefined
+        }
         changeLabel="تغيير"
-        removeLabel="حذف"
+        removeLabel={derived ? 'إيقاف المقترحة' : 'حذف'}
       />
     </div>
   );
@@ -851,7 +1122,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         onClick={onToggle}
         className="flex min-h-11 shrink-0 items-center"
       >
-        <span className={`relative block h-8 w-14 rounded-full transition ${checked ? 'bg-[#F97316]' : 'bg-black/20 dark:bg-white/25'}`}>
+        <span className={`relative block h-8 w-14 rounded-full transition ${checked ? 'bg-[#C2410C]' : 'bg-black/20 dark:bg-white/25'}`}>
           <span
             className="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all"
             style={{ insetInlineStart: checked ? '1.75rem' : '0.25rem' }}
@@ -915,7 +1186,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               onClick={() => setTab(item.id)}
               className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition ${
                 selected
-                  ? 'bg-[#F97316] text-white'
+                  ? 'bg-[#F97316] text-[#141517]'
                   : 'bg-black/[0.04] text-[#141517] hover:bg-black/[0.08] dark:bg-white/10 dark:text-white dark:hover:bg-white/15'
               }`}
             >
@@ -946,17 +1217,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                           ...prev,
                           niche: selected ? '' : niche.id,
                           subStyle: selected ? '' : prev.niche === niche.id ? prev.subStyle : '',
-                          nicheMatchImages: selected ? prev.nicheMatchImages : true,
+                          // Preserve the merchant's niche-image toggle:
+                          // selecting a niche never re-enables it.
+                          nicheMatchImages: prev.nicheMatchImages,
                         }));
                         setNicheStatus(
                           selected
                             ? null
-                            : `اخترت مجال ${niche.label} — الصور هتتوحد حسب مجالك على كل القوالب.`,
+                            : draft.nicheMatchImages
+                              ? `اخترت مجال ${niche.label} — الصور هتتوحد حسب مجالك على كل القوالب.`
+                              : `اخترت مجال ${niche.label} — وتوحيد الصور متوقف زي ما اخترت.`,
                         );
                       }}
                       className={`flex min-h-11 items-center justify-center rounded-full border px-2 py-2 text-center text-[13px] font-bold leading-5 transition ${
                         selected
-                          ? 'border-[#F97316] bg-[#F97316] text-white'
+                          ? 'border-[#F97316] bg-[#F97316] text-[#141517]'
                           : 'border-black/12 hover:border-[#F97316]/70 dark:border-white/15'
                       }`}
                     >
@@ -998,15 +1273,26 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   id={`${uid}-nicheBrief`}
                   className={inputClass}
                   value={draft.nicheBrief}
+                  maxLength={300}
                   onChange={(e) => set('nicheBrief', e.target.value)}
                   placeholder="مثال: ببيع ملابس شبابي ستريت وير أونلاين"
                 />
               </div>
+              <TurnstileWidget
+                action={BRAND_PREVIEW_AI_ACTION}
+                onToken={(token) => {
+                  turnstileTokenRef.current = token;
+                }}
+                resetRef={turnstileResetRef}
+                theme="auto"
+                language="ar"
+                className="mt-3 flex justify-center empty:mt-0"
+              />
               <button
                 type="button"
                 disabled={analyzing || (!draft.nicheBrief.trim() && !draft.storeName.trim() && !draft.niche)}
                 onClick={() => void analyzeNiche()}
-                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-5 text-base font-bold text-white transition enabled:hover:bg-[#C2410C] disabled:opacity-40"
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 text-base font-bold text-white transition enabled:hover:bg-[#9A3412] disabled:opacity-40"
               >
                 {analyzing ? (
                   <Loader2 size={19} className="animate-spin" aria-hidden />
@@ -1051,7 +1337,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                         set('accentColor', suggestedAccent);
                         setSuggestedAccent(null);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-full bg-[#EA580C] px-4 text-sm font-bold text-white transition hover:bg-[#C2410C]"
+                      className="inline-flex min-h-11 items-center rounded-full bg-[#C2410C] px-4 text-sm font-bold text-white transition hover:bg-[#9A3412]"
                     >
                       تطبيق اللون
                     </button>
@@ -1074,9 +1360,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 )}
                 {renderToggle(
                   'استكمال العناوين والمنتجات الفاضية ذكياً',
-                  'هنكمّل الحقول الفاضية بس، من غير ما نغيّر اللي كتبته.',
+                  'هنكمّل الحقول الفاضية بس، من غير ما نغيّر اللي كتبته. إيقافه بيمسح الاقتراحات اللي لسه ما عدّلتهاش.',
                   draft.smartComplete,
-                  () => set('smartComplete', !draft.smartComplete),
+                  () =>
+                    draft.smartComplete
+                      ? setDraft((prev) => purgeSuggestedFromDraft(prev))
+                      : set('smartComplete', true),
                 )}
               </div>
             </fieldset>
@@ -1241,6 +1530,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               'أول صورة كبيرة في القالب. يفضّل صورة عريضة بجودة عالية.',
               urls?.hero,
               'aspect-video',
+              !data.heroImageId,
             )}
             {renderImageCard(
               'secondary',
@@ -1248,6 +1538,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               'بتظهر في أقسام تانية من القالب زي «عن المتجر» أو العروض.',
               urls?.secondary,
               'aspect-video',
+              !data.secondaryImageId,
             )}
             <p className="rounded-2xl bg-black/[0.03] px-4 py-3 text-sm leading-6 text-[#5A5E68] dark:bg-white/5 dark:text-white/60">
               الصور بتتطبق فورًا على القوالب وانت بترفعها، و«استرجاع الأصلية» بيرجّع صورة كل قالب
@@ -1311,7 +1602,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   type="button"
                   onClick={addCategory}
                   disabled={draft.categories.length >= MAX_CATEGORIES || !categoryInput.trim()}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white transition enabled:hover:bg-[#EA580C] disabled:opacity-40"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#C2410C] px-4 text-sm font-bold text-white transition enabled:hover:bg-[#9A3412] disabled:opacity-40"
                 >
                   <Plus size={16} aria-hidden />
                   إضافة
@@ -1338,7 +1629,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   aria-label="دمج مع تصنيفات القالب"
                   onClick={() => set('mergeCategories', !draft.mergeCategories)}
                   className={`relative h-8 w-14 shrink-0 rounded-full transition ${
-                    draft.mergeCategories ? 'bg-[#F97316]' : 'bg-black/20 dark:bg-white/25'
+                    draft.mergeCategories ? 'bg-[#C2410C]' : 'bg-black/20 dark:bg-white/25'
                   }`}
                 >
                   <span
@@ -1378,6 +1669,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             <div>
               <span className={labelClass}>صور منتجات دفعة واحدة</span>
               <DragDropImageZone
+        maxBytes={MAX_IMAGE_BYTES}
                 label="اسحب عدة صور منتجات دفعة واحدة"
                 multiple
                 maxFiles={Math.max(0, MAX_PRODUCTS - draft.products.length)}
@@ -1405,6 +1697,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               <div className="space-y-3">
                 {draft.products.map((product, index) => {
                   const thumb = urls?.products?.[product.id];
+                  // Own upload is keyed by the committed product's
+                  // imageId; a thumb without one is niche-suggested.
+                  const ownImage = (data.products ?? []).some(
+                    (p) => p.id === product.id && p.imageId,
+                  );
+                  const derivedThumb = Boolean(thumb) && !ownImage;
                   const slot = `product-${product.id}`;
                   return (
                     <div
@@ -1414,6 +1712,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       <div className="flex items-start gap-3">
                         <div className="w-20 shrink-0">
                           <DragDropImageZone
+        maxBytes={MAX_IMAGE_BYTES}
                             compact
                             label={`صورة منتج ${index + 1}`}
                             previewUrl={thumb}
@@ -1423,10 +1722,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                             pasteActive={pasteSlot === slot}
                             onActivate={() => setPasteSlot(slot)}
                             onFile={(file) => void handleProductImage(product.id, file)}
-                            onRemove={thumb ? () => void handleProductImage(product.id, null) : undefined}
+                            onRemove={
+                              thumb
+                                ? derivedThumb
+                                  ? removeDerivedImage
+                                  : () => void handleProductImage(product.id, null)
+                                : undefined
+                            }
                             changeLabel="تغيير"
-                            removeLabel="حذف"
+                            removeLabel={derivedThumb ? 'إيقاف المقترحة' : 'حذف'}
                           />
+                          {derivedThumb && (
+                            <p className="mt-1 text-center text-[11px] font-bold leading-4 text-[#9A3412] dark:text-[#FDBA74]">
+                              صورة مقترحة حسب المجال
+                            </p>
+                          )}
                         </div>
                         <div className="min-w-0 flex-1 space-y-2">
                           <input
@@ -1738,7 +2048,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         <button
           type="button"
           onClick={apply}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-5 text-base font-bold text-white shadow-lg shadow-[#EA580C]/25 transition hover:bg-[#C2410C] active:scale-[0.99]"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 text-base font-bold text-white shadow-lg shadow-[#C2410C]/25 transition hover:bg-[#9A3412] active:scale-[0.99]"
         >
           <Check size={20} aria-hidden />
           تطبيق على الـ{templateCount} قالب الآن

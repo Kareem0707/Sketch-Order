@@ -261,11 +261,11 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const header = (
     <header className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 px-5 py-4 md:px-10"
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="text-lg font-black tracking-[0.22em]" style={{ color: INK }}>
-        {(storeName || 'MONOLITH').toUpperCase()}
-        <span style={{ color: tokens.accentText }}>▮</span>
+      <span className="flex min-w-0 items-baseline text-lg font-black tracking-[0.22em]" style={{ color: INK }}>
+        <span className="min-w-0 truncate">{(storeName || 'MONOLITH').toUpperCase()}</span>
+        <span className="shrink-0" style={{ color: tokens.accentText }}>▮</span>
       </span>
-      <span className="flex items-center gap-2">
+      <span className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} dark onChange={isCover ? undefined : () => flipLang()} />
         <button type="button" onClick={() => !isCover && setCartOpen(true)} aria-label={t.cart}
           className="mono-tap mono-focus relative grid place-items-center px-3 font-black"
@@ -468,7 +468,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>04 — {t.manifesto}</p>
         <p className="mt-4 max-w-3xl text-3xl font-black leading-tight md:text-5xl" style={{ color: INK }}>{t.footer}</p>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6" style={{ borderColor: tokens.hairline }}>
-          <span className="text-sm font-black tracking-[0.22em]">{(storeName || 'MONOLITH').toUpperCase()}▮</span>
+          <span className="min-w-0 max-w-full truncate text-sm font-black tracking-[0.22em]">{(storeName || 'MONOLITH').toUpperCase()}▮</span>
           <SketchBadge />
         </div>
       </section>

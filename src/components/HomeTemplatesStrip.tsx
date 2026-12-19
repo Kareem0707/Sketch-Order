@@ -34,6 +34,10 @@ import { motion, useReducedMotion, type Variants } from 'motion/react';
 // the lite home bundle (unlike templateCardComposition).
 import { isSpecialTemplate } from '../../config/template-tiers';
 import { useGlobalBrandPreview } from '../context/GlobalBrandPreviewContext';
+import {
+  mergePreviewProductsLite,
+  nicheUrlsForTemplateLite,
+} from '../lib/brandPreviewRegistry';
 import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 
 const TemplateLivePreviewModal = React.lazy(() =>
@@ -65,22 +69,35 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
   mode,
 }) => {
   const bp = useGlobalBrandPreview();
+  // Per-template niche slice seeded on tpl.id (hero + product photos
+  // differ per flagship; merchant uploads win) via the lite merge.
+  const nicheUrls = bp.active
+    ? nicheUrlsForTemplateLite(tplIn.id, bp.data, bp.urls)
+    : null;
+  const heroUrl = nicheUrls?.hero || tplIn.hero;
   const tpl: HomeFlagshipLite = bp.active
     ? {
         ...tplIn,
         name: bp.data.storeName?.trim() || tplIn.name,
-        hero: bp.urls.hero || tplIn.hero,
+        hero: heroUrl,
         tagline: bp.data.heroTitle?.trim() || bp.data.description?.trim() || tplIn.tagline,
         accent: bp.data.accentColor?.trim() || tplIn.accent,
         cats: bp.data.categories?.length ? bp.data.categories.slice(0, 4) : tplIn.cats,
-        products: bp.data.products?.length
-          ? [
-              ...bp.data.products
-                .filter((p) => p.title.trim())
-                .map((p) => ({ n: p.title, p: p.price, img: bp.urls.products[p.id] || bp.urls.hero || tplIn.hero })),
-              ...(bp.data.productMergeMode === 'only_mine' ? [] : tplIn.products),
-            ].slice(0, Math.max(4, tplIn.products.length))
-          : tplIn.products,
+        products: mergePreviewProductsLite(
+          tplIn.products.map((p, i) => ({
+            id: `home-${tplIn.id}-${i}`,
+            name: p.n,
+            price: p.p,
+            category: tplIn.cats[0] ?? 'عام',
+            imageUrl: p.img,
+          })),
+          bp.data,
+          bp.urls.products,
+          heroUrl,
+          tplIn.id,
+        )
+          .slice(0, Math.max(4, tplIn.products.length))
+          .map((p) => ({ n: p.name, p: p.price, img: p.imageUrl })),
       }
     : tplIn;
   const inferno = tpl.id === 'inferno';

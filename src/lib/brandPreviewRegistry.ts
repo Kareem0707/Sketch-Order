@@ -6,6 +6,7 @@
 // here; composition reads/subscribes synchronously.
 import type {
   BrandPreviewSnapshot,
+  BrandPreviewUrls,
   GlobalBrandPreviewData,
 } from '../context/GlobalBrandPreviewContext';
 import type { CustomProduct } from '../types';
@@ -127,30 +128,82 @@ export function isBrandPreviewActiveLite(
   );
 }
 
+/**
+ * Per-template niche hero/secondary for covers/home/demo. The
+ * context's derived urls.hero/secondary are seeded on the BRAND
+ * (one slice for every template — right for the modal, wrong for a
+ * catalogue), so card paths re-pick here seeded on template.id:
+ * neighbouring templates show different niche photos, stable per
+ * template. Merchant uploads (imageId-backed) always win; with the
+ * engine not loaded yet the brand-seeded derived URL is the
+ * temporary fallback, and nicheMatchImages off / unknown niche
+ * leaves only the merchant's own uploads.
+ */
+export function nicheUrlsForTemplateLite(
+  templateId: string,
+  preview: GlobalBrandPreviewData,
+  urls: BrandPreviewUrls,
+): { hero?: string; secondary?: string; products: string[] } {
+  const engine = nicheEngine;
+  const selection =
+    engine &&
+    preview.niche &&
+    preview.nicheMatchImages !== false &&
+    engine.isBrandPreviewNiche(preview.niche)
+      ? engine.nicheMediaForTemplate({
+          niche: preview.niche,
+          subStyle: preview.subStyle,
+          templateSlug: templateId,
+          productCount: 12,
+        })
+      : null;
+  return {
+    hero:
+      (preview.heroImageId ? urls.hero : undefined) ||
+      selection?.hero ||
+      (!preview.heroImageId && preview.nicheMatchImages !== false
+        ? urls.hero
+        : undefined),
+    secondary:
+      (preview.secondaryImageId ? urls.secondary : undefined) ||
+      selection?.secondary ||
+      (!preview.secondaryImageId && preview.nicheMatchImages !== false
+        ? urls.secondary
+        : undefined),
+    products: selection?.products ?? [],
+  };
+}
+
 /** Merchant products first (prepend) or only (only_mine); missing
  *  image/category inherit from the template product at that slot.
  *  Module 4 priority for an unfilled image slot: merchant upload
  *  (imageId-backed URL) > niche media (nicheMatchImages !== false)
  *  > template inherit > fallback. smartComplete with <2 titled
  *  merchant products tops the list up to 4 with editable niche
- *  suggestions (ids brand-preview-smart-*). The card path has no
- *  template slug here, so niche picks seed on the brand itself;
- *  Studio/Buy merge re-picks per template (mergeBrandPreview). */
+ *  suggestions (ids brand-preview-smart-*). Niche picks seed on
+ *  `templateSlug` (template.id from covers/home/demo) so every
+ *  template shows a different slice; Studio/Buy merge re-picks the
+ *  same way (mergeBrandPreview). Unknown niche ids yield no niche
+ *  media and no suggestions — never a throw. */
 export function mergePreviewProductsLite(
   templateProducts: CustomProduct[],
   preview: GlobalBrandPreviewData,
   productUrls: Record<string, string>,
   fallbackImage: string,
+  templateSlug?: string,
 ): CustomProduct[] {
   const mine = (preview.products ?? []).filter((p) => p.title.trim()).slice(0, 12);
   const engine = nicheEngine;
-  const niche = preview.niche;
+  const niche =
+    engine && preview.niche && engine.isBrandPreviewNiche(preview.niche)
+      ? preview.niche
+      : undefined;
   const nicheImages =
     engine && niche && preview.nicheMatchImages !== false
       ? engine.nicheMediaForTemplate({
           niche,
           subStyle: preview.subStyle,
-          templateSlug: preview.storeName?.trim() || niche,
+          templateSlug: templateSlug || preview.storeName?.trim() || niche,
           productCount: 12,
         })?.products ?? []
       : [];
@@ -175,7 +228,8 @@ export function mergePreviewProductsLite(
       imageUrl:
         ownUpload ||
         nicheImages[i] ||
-        productUrls[p.id] ||
+        // Derived (non-imageId) URL only while niche matching is on.
+        (preview.nicheMatchImages !== false ? productUrls[p.id] : undefined) ||
         inherit?.imageUrl ||
         fallbackImage,
       sizes: ['M', 'L', 'XL'],
