@@ -16,8 +16,9 @@
 //   - Gemini REST only when process.env.GEMINI_API_KEY is already
 //     present server-side (never VITE_*, never logged/returned).
 //     Model: GEMINI_MODEL when set to a sane id, else
-//     gemini-3.8-flash (verified free-tier; 2.5-flash 404s for
-//     new projects). 6000ms timeout.
+//     gemini-3.8-flash-lite (verified free-tier, fastest;
+//     flash 503s/timeouts under load). Single model, no chain
+//     delay, minimal thinking, 10000ms timeout.
 //   - 100% deterministic fallback: no key, provider error/timeout,
 //     or JSON that fails strict validation (enums, hex, prices
 //     50..50000, categories <=4, products <=6 —
@@ -46,17 +47,14 @@ import {
 
 const RATE_LIMIT = 12;
 const RATE_WINDOW_SEC = 600;
-const GEMINI_TIMEOUT_MS = 9000;
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-// Model availability varies per project/key (2.5-flash 404s on
-// new projects); walk a short chain before local fallback.
-const GEMINI_MODEL_CHAIN = [DEFAULT_GEMINI_MODEL, 'gemini-flash-latest'];
+const GEMINI_TIMEOUT_MS = 10000;
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash-lite';
 
-function geminiModels(): string[] {
+function geminiModel(): string {
   const configured = (env().GEMINI_MODEL || '').trim();
   return /^[a-z0-9][a-z0-9.-]{2,60}$/i.test(configured)
-    ? [configured, ...GEMINI_MODEL_CHAIN]
-    : GEMINI_MODEL_CHAIN;
+    ? configured
+    : DEFAULT_GEMINI_MODEL;
 }
 
 function geminiPrompt(storeName: string, description: string): string {
@@ -85,8 +83,8 @@ async function analyzeWithGemini(
 ): Promise<NicheAnalysis | null> {
   const apiKey = (env().GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
-  for (const model of geminiModels()) {
-   try {
+  const model = geminiModel();
+  try {
     const res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
@@ -102,9 +100,8 @@ async function analyzeWithGemini(
           ],
           generationConfig: {
             temperature: 0.2,
-            // Thinking models spend output budget on reasoning;
-            // 1024 can yield empty text.
-            maxOutputTokens: 4096,
+            thinkingConfig: { thinkingLevel: 'minimal' },
+            maxOutputTokens: 2048,
             responseMimeType: 'application/json',
           },
         }),
@@ -113,7 +110,7 @@ async function analyzeWithGemini(
     );
     if (!res.ok) {
       console.warn(`[brand-preview/analyze-niche] gemini ${model} http_${res.status}`);
-      continue;
+      return null;
     }
     const payload = (await res.json().catch(() => null)) as {
       candidates?: Array<{
@@ -128,26 +125,25 @@ async function analyzeWithGemini(
       .replace(/\s*```$/, '');
     if (!text) {
       console.warn(`[brand-preview/analyze-niche] gemini ${model} empty`);
-      continue;
+      return null;
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text) as unknown;
     } catch {
       console.warn(`[brand-preview/analyze-niche] gemini ${model} non-json`);
-      continue;
+      return null;
     }
     const analysis = sanitizeNicheAnalysis(parsed);
     if (!analysis) {
       console.warn(`[brand-preview/analyze-niche] gemini ${model} invalid analysis`);
-      continue;
+      return null;
     }
     return analysis;
-   } catch {
+  } catch {
     console.warn(`[brand-preview/analyze-niche] gemini ${model} unreachable`);
-   }
+    return null;
   }
-  return null;
 }
 
 export default async function handler(
